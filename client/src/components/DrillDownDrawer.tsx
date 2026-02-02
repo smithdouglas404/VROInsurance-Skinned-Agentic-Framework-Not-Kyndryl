@@ -2368,38 +2368,6 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
 
                 <TabsContent value="agents">
                   <div className="space-y-4">
-                    {/* View in Command Center link */}
-                    <Card className="bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200">
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
-                              <Bot size={20} className="text-purple-600" />
-                            </div>
-                            <div>
-                              <p className="font-medium text-purple-900">Agent Command Center</p>
-                              <p className="text-xs text-purple-600">View interventions and agent activity</p>
-                            </div>
-                          </div>
-                          <Button 
-                            size="sm" 
-                            className="bg-purple-600 hover:bg-purple-700"
-                            onClick={() => {
-                              onClose();
-                              if (relatedInterventionId) {
-                                setLocation(`/command-center?highlight=${relatedInterventionId}`);
-                              } else {
-                                setLocation('/command-center');
-                              }
-                            }}
-                            data-testid="btn-view-command-center"
-                          >
-                            View <ArrowRight size={14} className="ml-1" />
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-
                     {/* Agent-to-Agent Communication Trail */}
                     <Card>
                       <CardHeader className="pb-2">
