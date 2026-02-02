@@ -56,7 +56,8 @@ export function ActionItemsPanel({
         const response = await fetch('/api/interventions');
         if (response.ok) {
           const data = await response.json();
-          let filtered = data.filter((i: Intervention) => i.status === 'pending');
+          const interventionsList = data.interventions || data;
+          let filtered = interventionsList.filter((i: Intervention) => i.status === 'pending');
           
           
           filtered.sort((a: Intervention, b: Intervention) => {
