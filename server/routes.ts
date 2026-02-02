@@ -1590,6 +1590,64 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               }
             }
             
+            // Create resources
+            if (projectData.resources?.length) {
+              for (const res of projectData.resources) {
+                await storage.createResource({
+                  projectId: project.id,
+                  name: res.name,
+                  role: res.role,
+                  allocation: res.allocation?.toString(),
+                  skills: JSON.stringify(res.skills || []),
+                  availability: res.availability
+                });
+              }
+            }
+            
+            // Create dependencies
+            if (projectData.dependencies?.length) {
+              for (const dep of projectData.dependencies) {
+                await storage.createDependency({
+                  projectId: project.id,
+                  name: dep.name,
+                  dependencyType: dep.type || dep.dependencyType,
+                  status: dep.status,
+                  description: dep.description,
+                  targetProjectId: dep.targetProjectId,
+                  impactIfDelayed: dep.impactIfDelayed
+                });
+              }
+            }
+            
+            // Create milestones
+            if (projectData.milestones?.length) {
+              for (const ms of projectData.milestones) {
+                await storage.createMilestone({
+                  projectId: project.id,
+                  name: ms.name,
+                  targetDate: ms.targetDate ? new Date(ms.targetDate) : null,
+                  status: ms.status,
+                  deliverables: JSON.stringify(ms.deliverables || []),
+                  piNumber: ms.piNumber
+                });
+              }
+            }
+            
+            // Create risks
+            if (projectData.risks?.length) {
+              for (const risk of projectData.risks) {
+                await storage.createRisk({
+                  projectId: project.id,
+                  name: risk.name,
+                  probability: risk.probability,
+                  impact: risk.impact,
+                  status: risk.status,
+                  mitigation: risk.mitigation,
+                  owner: risk.owner
+                });
+              }
+            }
+            
             projectsCreated++;
           } catch (err) {
             console.error(`Failed to seed project from template ${template.slug}:`, err);
