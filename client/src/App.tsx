@@ -209,9 +209,10 @@ function App() {
           <EventSimulationProvider>
             <PageContextProvider>
               <TooltipProvider>
-                <Toaster />
-                <RealTimeNotifications />
-                <FloatingAlertBanner />
+                {/* Toaster and RealTimeNotifications disabled to reduce pop-ups */}
+                {/* <Toaster /> */}
+                {/* <RealTimeNotifications /> */}
+                {/* <FloatingAlertBanner /> */}
                 <LiveEventDrawer />
                                 <ConditionalAskPMChat />
                 <Router />
