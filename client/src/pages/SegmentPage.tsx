@@ -1,7 +1,6 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, CheckCircle } from "lucide-react";
-import { useConfirmationToast } from "@/hooks/useConfirmationToast";
+import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,25 +127,6 @@ export default function SegmentPage() {
   const divisionRisks = fullDivisionData?.risks || [];
   
   const [selectedEntity, setSelectedEntity] = useState<{ type: string; id: string } | null>(null);
-  const { showConfirmation } = useConfirmationToast();
-  
-  const handleAlertAction = useCallback((actionLabel: string, alertTitle: string) => {
-    const actionTypeMap: Record<string, 'approved' | 'escalated' | 'acknowledged' | 'created'> = {
-      'Escalate': 'escalated',
-      'Review': 'approved',
-      'Optimize': 'approved',
-      'View': 'acknowledged',
-      'Assign': 'created',
-    };
-    const actionKey = Object.keys(actionTypeMap).find(k => actionLabel.includes(k)) || 'acknowledged';
-    const actionType = actionTypeMap[actionKey] || 'acknowledged';
-    
-    showConfirmation({
-      entityTitle: `${actionLabel} - ${alertTitle}`,
-      actionType,
-      entityType: 'recommendation',
-    });
-  }, [showConfirmation]);
   
   // Update page context for Ask PM
   useEffect(() => {
@@ -500,7 +480,7 @@ export default function SegmentPage() {
                                 size="sm" 
                                 variant={action.type === "primary" ? "default" : "outline"} 
                                 style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                                onClick={() => handleAlertAction(action.label, alert.title)}
+                                onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
                                 data-testid={`alert-action-${alert.id}-${i}`}
                               >
                                 {action.label}
@@ -1217,7 +1197,7 @@ export default function SegmentPage() {
                               size="sm" 
                               variant={action.type === "primary" ? "default" : "outline"} 
                               style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                              onClick={() => handleAlertAction(action.label, alert.title)}
+                              onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
                               data-testid={`alert-btn-${alert.id}-${i}`}
                             >
                               {action.label}
