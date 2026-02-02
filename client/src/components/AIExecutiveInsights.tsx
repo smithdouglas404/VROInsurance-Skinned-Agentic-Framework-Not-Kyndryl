@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
@@ -96,6 +97,7 @@ const kpiStatusColors = {
 export function AIExecutiveInsights() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerEntity, setDrawerEntity] = useState<{ type: string; id: string } | null>(null);
@@ -138,8 +140,14 @@ export function AIExecutiveInsights() {
     if (!actionRef && !action) return;
     
     if (actionRef?.startsWith('OPEN_PROJECT:')) {
-      const projectId = actionRef.replace('OPEN_PROJECT:', '');
-      setLocation(`/project/${projectId}`);
+      const actionId = action 
+        ? action.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 30)
+        : 'project-action';
+      openDrilldown('action', actionId);
+      toast({
+        title: "Action Tracked",
+        description: action || "Opening action details panel",
+      });
     } else if (actionRef?.includes('DEPENDENCY') || actionRef?.includes('DEP')) {
       const depId = actionRef.split(':')[1] || 'dependency-review';
       openDrilldown('dependency', depId);
