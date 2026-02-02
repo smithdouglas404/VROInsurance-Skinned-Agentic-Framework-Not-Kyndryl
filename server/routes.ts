@@ -461,7 +461,7 @@ export async function registerRoutes(
   const askPMSchema = z.object({
     question: z.string().min(1, "Question is required").max(500, "Question too long"),
     pageContext: z.object({
-      pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'other']).optional(),
+      pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'segment', 'other']).optional(),
       entityId: z.string().optional(),
       entityName: z.string().optional(),
       businessUnit: z.string().optional()

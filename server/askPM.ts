@@ -83,7 +83,7 @@ ${projectDetails}
 }
 
 export interface PageContext {
-  pageType?: 'dashboard' | 'division' | 'project' | 'portfolio' | 'other';
+  pageType?: 'dashboard' | 'division' | 'project' | 'portfolio' | 'segment' | 'other';
   entityId?: string;
   entityName?: string;
   businessUnit?: string;
