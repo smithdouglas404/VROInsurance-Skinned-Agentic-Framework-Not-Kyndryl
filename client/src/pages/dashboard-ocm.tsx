@@ -321,10 +321,7 @@ export default function OCMDashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel 
-            onItemClick={handleDrillDown}
-            title="Items Needing Attention"
-          />
+          <ActionItemsPanel title="Items Needing Attention" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-readiness')} data-testid="metric-readiness">

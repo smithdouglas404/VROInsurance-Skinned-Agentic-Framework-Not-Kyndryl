@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { AlertTriangle, CheckCircle2, Clock, DollarSign, Users, GitBranch, Shield, ChevronRight, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, DollarSign, Users, GitBranch, Shield, ChevronDown, ChevronRight, Zap, Lightbulb, Target } from 'lucide-react';
 
 interface Intervention {
   id: string;
@@ -22,7 +22,6 @@ interface Intervention {
 
 interface ActionItemsPanelProps {
   maxItems?: number;
-  onItemClick?: (entityType: string, entityId: string) => void;
   title?: string;
 }
 
@@ -44,11 +43,11 @@ const typeIcons: Record<string, React.ReactNode> = {
 
 export function ActionItemsPanel({ 
   maxItems = 5, 
-  onItemClick,
   title = "Items Needing Attention"
 }: ActionItemsPanelProps) {
   const [interventions, setInterventions] = useState<Intervention[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchInterventions = async () => {
@@ -58,7 +57,6 @@ export function ActionItemsPanel({
           const data = await response.json();
           const interventionsList = data.interventions || data;
           let filtered = interventionsList.filter((i: Intervention) => i.status === 'pending');
-          
           
           filtered.sort((a: Intervention, b: Intervention) => {
             const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -78,6 +76,10 @@ export function ActionItemsPanel({
     const interval = setInterval(fetchInterventions, 30000);
     return () => clearInterval(interval);
   }, [maxItems]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedId(expandedId === id ? null : id);
+  };
 
   if (loading) {
     return (
@@ -121,32 +123,80 @@ export function ActionItemsPanel({
       </CardHeader>
       <CardContent className="pt-0">
         <div className="space-y-2">
-          {interventions.map((item) => (
-            <Button
-              key={item.id}
-              variant="ghost"
-              className="w-full justify-between h-auto py-3 px-3 bg-white hover:bg-amber-100 border border-amber-200 rounded-lg"
-              onClick={() => onItemClick?.('project', item.projectId)}
-              data-testid={`action-item-${item.id}`}
-            >
-              <div className="flex items-start gap-3 text-left">
-                <div className="mt-0.5">
-                  {typeIcons[item.type] || <AlertTriangle size={16} className="text-amber-600" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant="outline" className={severityColors[item.severity]}>
-                      {item.severity}
-                    </Badge>
-                    <span className="text-xs text-gray-500">{item.agentSource}</span>
+          {interventions.map((item) => {
+            const isExpanded = expandedId === item.id;
+            return (
+              <div
+                key={item.id}
+                className="bg-white border border-amber-200 rounded-lg overflow-hidden"
+                data-testid={`action-item-${item.id}`}
+              >
+                <button
+                  className="w-full text-left p-3 hover:bg-amber-50 transition-colors"
+                  onClick={() => toggleExpand(item.id)}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5">
+                      {typeIcons[item.type] || <AlertTriangle size={16} className="text-amber-600" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className={severityColors[item.severity]}>
+                          {item.severity}
+                        </Badge>
+                        <span className="text-xs text-gray-500">{item.agentSource}</span>
+                      </div>
+                      <p className="text-sm font-medium text-gray-900 mt-1">{item.title}</p>
+                      <p className="text-xs text-gray-500">{item.projectName}</p>
+                    </div>
+                    <div className="shrink-0 text-amber-400">
+                      {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </div>
                   </div>
-                  <p className="text-sm font-medium text-gray-900 mt-1 truncate">{item.title}</p>
-                  <p className="text-xs text-gray-500 truncate">{item.projectName}</p>
-                </div>
+                </button>
+
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="border-t border-amber-100"
+                    >
+                      <div className="p-4 bg-amber-50/50 space-y-3">
+                        <div>
+                          <p className="text-xs font-medium text-gray-500 uppercase mb-1">Description</p>
+                          <p className="text-sm text-gray-700">{item.description}</p>
+                        </div>
+                        
+                        <div className="flex items-start gap-2 p-2 bg-blue-50 rounded border border-blue-100">
+                          <Lightbulb size={14} className="text-blue-500 mt-0.5 shrink-0" />
+                          <div>
+                            <p className="text-xs font-medium text-blue-700">Suggested Action</p>
+                            <p className="text-sm text-blue-800">{item.suggestedAction}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start gap-2 p-2 bg-purple-50 rounded border border-purple-100">
+                          <Target size={14} className="text-purple-500 mt-0.5 shrink-0" />
+                          <div>
+                            <p className="text-xs font-medium text-purple-700">Impact</p>
+                            <p className="text-sm text-purple-800">{item.impact}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-amber-100">
+                          <span>Confidence: {(parseFloat(item.confidence) * 100).toFixed(0)}%</span>
+                          <span>Project: {item.projectName}</span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-              <ChevronRight size={16} className="text-amber-400 shrink-0" />
-            </Button>
-          ))}
+            );
+          })}
         </div>
       </CardContent>
     </Card>
