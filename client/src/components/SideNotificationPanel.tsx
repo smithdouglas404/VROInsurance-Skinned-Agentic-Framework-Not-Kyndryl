@@ -1,22 +1,27 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, AlertTriangle, AlertCircle, ChevronRight, ChevronLeft, Bell } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 
 interface Notification {
   id: string;
   type: string;
   severity: 'critical' | 'high';
   title: string;
+  description: string;
   projectName: string;
   agentSource: string;
+  suggestedAction: string;
+  impact: string;
+  confidence: string;
 }
 
 export function SideNotificationPanel() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [, setLocation] = useLocation();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
 
   useEffect(() => {
     const fetchNotifications = async () => {
@@ -50,32 +55,19 @@ export function SideNotificationPanel() {
     setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
-  const handleDrillIn = (notification: Notification) => {
-    handleDismiss(notification.id);
-    setIsOpen(false);
-    const agentRoute = (notification.agentSource || '').toLowerCase();
-    let destination = '/dashboard';
-    
-    if (agentRoute.includes('tmo')) {
-      destination = '/dashboard/tmo';
-    } else if (agentRoute.includes('finops')) {
-      destination = '/dashboard/finops';
-    } else if (agentRoute.includes('ocm')) {
-      destination = '/dashboard/ocm';
-    } else if (agentRoute.includes('planning')) {
-      destination = '/dashboard/planning';
-    } else if (agentRoute.includes('governance')) {
-      destination = '/dashboard/governance';
-    } else if (agentRoute.includes('okr')) {
-      destination = '/dashboard/okr';
-    } else if (agentRoute.includes('risk')) {
-      destination = '/risk-center';
-    } else if (agentRoute.includes('integrated')) {
-      destination = '/agent-command-center';
+  const handleView = (notification: Notification) => {
+    setSelectedNotification(notification);
+  };
+
+  const handleCloseDetail = () => {
+    setSelectedNotification(null);
+  };
+
+  const handleAcknowledge = () => {
+    if (selectedNotification) {
+      handleDismiss(selectedNotification.id);
+      setSelectedNotification(null);
     }
-    
-    // Force navigation
-    window.location.href = destination;
   };
 
   if (notifications.length === 0) return null;
@@ -127,11 +119,12 @@ export function SideNotificationPanel() {
                 <div
                   key={notification.id}
                   className={`
-                    p-3 border-b border-gray-100
+                    p-3 border-b border-gray-100 cursor-pointer hover:brightness-95 transition-all
                     ${notification.severity === 'critical' 
                       ? 'bg-red-50' 
                       : 'bg-amber-50'}
                   `}
+                  onClick={() => handleView(notification)}
                   data-testid={`flyout-notification-${notification.id}`}
                 >
                   <div className="flex items-start gap-2">
@@ -159,22 +152,18 @@ export function SideNotificationPanel() {
                       </p>
                       
                       <div className="flex items-center gap-2 mt-2">
+                        <span className={`text-xs font-medium flex items-center gap-1 ${
+                          notification.severity === 'critical' ? 'text-red-600' : 'text-amber-600'
+                        }`}>
+                          View Details <ChevronRight className="h-3 w-3" />
+                        </span>
                         <button
-                          onClick={() => handleDrillIn(notification)}
-                          className={`
-                            text-xs font-medium flex items-center gap-1
-                            ${notification.severity === 'critical' 
-                              ? 'text-red-600 hover:text-red-800' 
-                              : 'text-amber-600 hover:text-amber-800'}
-                          `}
-                          data-testid={`drill-in-${notification.id}`}
-                        >
-                          View <ChevronRight className="h-3 w-3" />
-                        </button>
-                        <button
-                          onClick={() => handleDismiss(notification.id)}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDismiss(notification.id);
+                          }}
                           className="text-xs text-gray-400 hover:text-gray-600"
-                          data-testid={`dismiss-${notification.id}`}
                         >
                           Dismiss
                         </button>
@@ -187,6 +176,58 @@ export function SideNotificationPanel() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Detail Modal */}
+      <Dialog open={!!selectedNotification} onOpenChange={(open) => !open && handleCloseDetail()}>
+        <DialogContent className="max-w-lg">
+          {selectedNotification && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge variant={selectedNotification.severity === 'critical' ? 'destructive' : 'default'}
+                    className={selectedNotification.severity === 'critical' ? '' : 'bg-amber-500'}>
+                    {selectedNotification.severity.toUpperCase()}
+                  </Badge>
+                  <span className="text-xs text-gray-500">{selectedNotification.agentSource}</span>
+                </div>
+                <DialogTitle>{selectedNotification.title}</DialogTitle>
+                <DialogDescription className="text-sm text-gray-600">
+                  {selectedNotification.projectName}
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-4 mt-4">
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-1">Description</h4>
+                  <p className="text-sm text-gray-600">{selectedNotification.description}</p>
+                </div>
+                
+                <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                  <h4 className="text-sm font-medium text-blue-800 mb-1">Suggested Action</h4>
+                  <p className="text-sm text-blue-700">{selectedNotification.suggestedAction}</p>
+                </div>
+                
+                <div className="bg-purple-50 border border-purple-100 rounded-lg p-3">
+                  <h4 className="text-sm font-medium text-purple-800 mb-1">Impact</h4>
+                  <p className="text-sm text-purple-700">{selectedNotification.impact}</p>
+                </div>
+                
+                <div className="flex items-center justify-between pt-2 border-t">
+                  <span className="text-xs text-gray-500">
+                    Confidence: {(parseFloat(selectedNotification.confidence || '0') * 100).toFixed(0)}%
+                  </span>
+                  <button
+                    onClick={handleAcknowledge}
+                    className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800"
+                  >
+                    Acknowledge & Dismiss
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
