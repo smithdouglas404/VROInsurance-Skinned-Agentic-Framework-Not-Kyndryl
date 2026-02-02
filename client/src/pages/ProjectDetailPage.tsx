@@ -975,6 +975,10 @@ export default function ProjectDetailPage() {
                             <Badge variant="outline" className="text-xs uppercase">{dep.type.replace('-', ' ')}</Badge>
                             <span className="font-semibold">{targetProject?.name || dep.name || dep.targetProjectId || 'External Dependency'}</span>
                           </div>
+                          <div className="text-xs text-gray-500 mb-2 flex items-center gap-1">
+                            <span>From:</span>
+                            <span className="font-medium text-blue-600">{project.name}</span>
+                          </div>
                           <p className="text-sm text-gray-700 mb-2">{dep.description}</p>
                           {dep.impactIfDelayed && (
                             <div className="flex items-start gap-2 p-2 bg-white/50 rounded">
