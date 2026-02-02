@@ -300,7 +300,7 @@ export default function TMODashboard() {
     setPageContext({
       pageType: 'dashboard',
       entityId: 'tmo',
-      entityName: 'AI Operations Hub',
+      entityName: 'Transformation Operations Hub',
       breadcrumb: ['Dashboard', 'TMO']
     });
   }, [setPageContext]);
@@ -334,8 +334,8 @@ export default function TMODashboard() {
                   <Repeat className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-foreground">AI Operations Hub</h1>
-                  <p className="text-muted-foreground">Change Management & Adoption Intelligence</p>
+                  <h1 className="text-3xl font-bold text-foreground">Transformation Operations Hub</h1>
+                  <p className="text-muted-foreground">Enterprise Transformation Management & Adoption Intelligence</p>
                 </div>
                 <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
                   <span className="relative flex h-1.5 w-1.5">
