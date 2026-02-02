@@ -1,5 +1,5 @@
 import { useParams, useLocation } from "wouter";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -16,7 +16,6 @@ import {
   Sparkles,
   Brain,
   TrendingUp,
-  TrendingDown,
   BarChart3,
   ListTodo,
   Layers,
@@ -27,9 +26,7 @@ import {
   Activity,
   ExternalLink,
   Loader2,
-  X,
-  Radio,
-  Pause
+  X
 } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { Button } from "@/components/ui/button";
@@ -76,57 +73,6 @@ export default function ProjectDetailPage() {
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
-  
-  // Live simulation state for demo
-  const [simulationEnabled, setSimulationEnabled] = useState(false);
-  const [simDeltas, setSimDeltas] = useState<{
-    budget: { value: number; direction: 'up' | 'down' | null };
-    velocity: { value: number; direction: 'up' | 'down' | null };
-    resources: { value: number; direction: 'up' | 'down' | null };
-    quality: { value: number; direction: 'up' | 'down' | null };
-  }>({
-    budget: { value: 0, direction: null },
-    velocity: { value: 0, direction: null },
-    resources: { value: 0, direction: null },
-    quality: { value: 0, direction: null }
-  });
-
-  // Live simulation effect
-  useEffect(() => {
-    if (!simulationEnabled) return;
-    
-    const runSimulation = () => {
-      const metrics = ['budget', 'velocity', 'resources', 'quality'] as const;
-      const metric = metrics[Math.floor(Math.random() * metrics.length)];
-      const direction = Math.random() > 0.5 ? 'up' : 'down';
-      
-      let delta = 0;
-      switch (metric) {
-        case 'budget':
-          delta = direction === 'up' ? Math.random() * 0.3 : -Math.random() * 0.2;
-          break;
-        case 'velocity':
-          delta = direction === 'up' ? Math.floor(Math.random() * 3) + 1 : -(Math.floor(Math.random() * 2) + 1);
-          break;
-        case 'resources':
-          delta = direction === 'up' ? Math.floor(Math.random() * 2) + 1 : -(Math.floor(Math.random() * 1) + 1);
-          break;
-        case 'quality':
-          delta = direction === 'up' ? Math.floor(Math.random() * 3) + 1 : -(Math.floor(Math.random() * 2) + 1);
-          break;
-      }
-      
-      setSimDeltas(prev => ({
-        ...prev,
-        [metric]: { value: prev[metric].value + delta, direction }
-      }));
-    };
-    
-    const interval = setInterval(runSimulation, Math.random() * 20000 + 10000); // 10-30 seconds
-    runSimulation(); // Run once immediately
-    
-    return () => clearInterval(interval);
-  }, [simulationEnabled]);
   
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject } = useFullProject(params.id || '');
@@ -467,45 +413,9 @@ export default function ProjectDetailPage() {
       </AnimatePresence>
 
       <main className="container mx-auto px-4 py-6">
-        {/* Live Simulation Toggle */}
-        <div className="flex items-center justify-end mb-4">
-          <Button
-            variant={simulationEnabled ? "default" : "outline"}
-            size="sm"
-            onClick={() => {
-              setSimulationEnabled(!simulationEnabled);
-              if (!simulationEnabled) {
-                setSimDeltas({
-                  budget: { value: 0, direction: null },
-                  velocity: { value: 0, direction: null },
-                  resources: { value: 0, direction: null },
-                  quality: { value: 0, direction: null }
-                });
-              }
-            }}
-            className={simulationEnabled ? "bg-red-500 hover:bg-red-600" : ""}
-            data-testid="button-toggle-simulation"
-          >
-            {simulationEnabled ? (
-              <>
-                <Pause className="h-4 w-4 mr-2" />
-                Stop Simulation
-              </>
-            ) : (
-              <>
-                <Radio className="h-4 w-4 mr-2" />
-                Start Live Simulation
-              </>
-            )}
-          </Button>
-          {simulationEnabled && (
-            <Badge className="ml-2 bg-red-100 text-red-700 animate-pulse">LIVE</Badge>
-          )}
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
           <Card 
-            className={`cursor-pointer hover:shadow-md transition-all hover:border-teal-300 ${simDeltas.budget.direction ? (simDeltas.budget.direction === 'up' ? 'ring-2 ring-green-400' : 'ring-2 ring-red-400') : ''}`}
+            className="cursor-pointer hover:shadow-md transition-shadow hover:border-teal-300"
             onClick={() => openDrilldown('kpi', 'budget-analysis')}
             data-testid="card-kpi-budget"
           >
@@ -517,28 +427,14 @@ export default function ProjectDetailPage() {
                 </div>
                 <ExternalLink className="h-3 w-3 text-gray-400" />
               </div>
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-bold">
-                  ${((project.financials.budget / 1000000) + simDeltas.budget.value).toFixed(1)}M
-                </p>
-                {simulationEnabled && simDeltas.budget.direction && (
-                  <motion.div
-                    initial={{ opacity: 0, y: simDeltas.budget.direction === 'up' ? 10 : -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex items-center text-sm font-medium ${simDeltas.budget.direction === 'up' ? 'text-green-600' : 'text-red-600'}`}
-                  >
-                    {simDeltas.budget.direction === 'up' ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                    <span>{simDeltas.budget.value > 0 ? '+' : ''}{simDeltas.budget.value.toFixed(1)}M</span>
-                  </motion.div>
-                )}
-              </div>
+              <p className="text-2xl font-bold">${(project.financials.budget / 1000000).toFixed(1)}M</p>
               <Progress value={budgetUtilization} className="h-2 mt-2" />
               <p className="text-xs text-gray-500 mt-1">{budgetUtilization}% utilized</p>
             </CardContent>
           </Card>
 
           <Card 
-            className={`cursor-pointer hover:shadow-md transition-all hover:border-blue-300 ${simDeltas.velocity.direction ? (simDeltas.velocity.direction === 'up' ? 'ring-2 ring-green-400' : 'ring-2 ring-red-400') : ''}`}
+            className="cursor-pointer hover:shadow-md transition-shadow hover:border-blue-300"
             onClick={() => openDrilldown('kpi', 'velocity-metrics')}
             data-testid="card-kpi-velocity"
           >
@@ -550,25 +446,13 @@ export default function ProjectDetailPage() {
                 </div>
                 <ExternalLink className="h-3 w-3 text-gray-400" />
               </div>
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-bold">{project.velocity + Math.round(simDeltas.velocity.value)}</p>
-                {simulationEnabled && simDeltas.velocity.direction && (
-                  <motion.div
-                    initial={{ opacity: 0, y: simDeltas.velocity.direction === 'up' ? 10 : -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex items-center text-sm font-medium ${simDeltas.velocity.direction === 'up' ? 'text-green-600' : 'text-red-600'}`}
-                  >
-                    {simDeltas.velocity.direction === 'up' ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                    <span>{simDeltas.velocity.value > 0 ? '+' : ''}{Math.round(simDeltas.velocity.value)}</span>
-                  </motion.div>
-                )}
-              </div>
+              <p className="text-2xl font-bold">{project.velocity}</p>
               <p className="text-xs text-gray-500 mt-1">story points/sprint</p>
             </CardContent>
           </Card>
 
           <Card 
-            className={`cursor-pointer hover:shadow-md transition-all hover:border-purple-300 ${simDeltas.resources.direction ? (simDeltas.resources.direction === 'up' ? 'ring-2 ring-green-400' : 'ring-2 ring-red-400') : ''}`}
+            className="cursor-pointer hover:shadow-md transition-shadow hover:border-purple-300"
             onClick={() => openDrilldown('kpi', 'resource-allocation')}
             data-testid="card-kpi-resources"
           >
@@ -580,25 +464,13 @@ export default function ProjectDetailPage() {
                 </div>
                 <ExternalLink className="h-3 w-3 text-gray-400" />
               </div>
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-bold">{project.totalFTE + Math.round(simDeltas.resources.value)}</p>
-                {simulationEnabled && simDeltas.resources.direction && (
-                  <motion.div
-                    initial={{ opacity: 0, y: simDeltas.resources.direction === 'up' ? 10 : -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex items-center text-sm font-medium ${simDeltas.resources.direction === 'up' ? 'text-green-600' : 'text-red-600'}`}
-                  >
-                    {simDeltas.resources.direction === 'up' ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                    <span>{simDeltas.resources.value > 0 ? '+' : ''}{Math.round(simDeltas.resources.value)}</span>
-                  </motion.div>
-                )}
-              </div>
+              <p className="text-2xl font-bold">{project.totalFTE}</p>
               <p className="text-xs text-gray-500 mt-1">FTE allocated</p>
             </CardContent>
           </Card>
 
           <Card 
-            className={`cursor-pointer hover:shadow-md transition-all hover:border-green-300 ${simDeltas.quality.direction ? (simDeltas.quality.direction === 'up' ? 'ring-2 ring-green-400' : 'ring-2 ring-red-400') : ''}`}
+            className="cursor-pointer hover:shadow-md transition-shadow hover:border-green-300"
             onClick={() => openDrilldown('kpi', 'quality-score')}
             data-testid="card-kpi-quality"
           >
@@ -610,19 +482,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <ExternalLink className="h-3 w-3 text-gray-400" />
               </div>
-              <div className="flex items-center gap-2">
-                <p className="text-2xl font-bold">{Math.min(100, Math.max(0, project.qualityScore + Math.round(simDeltas.quality.value)))}%</p>
-                {simulationEnabled && simDeltas.quality.direction && (
-                  <motion.div
-                    initial={{ opacity: 0, y: simDeltas.quality.direction === 'up' ? 10 : -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex items-center text-sm font-medium ${simDeltas.quality.direction === 'up' ? 'text-green-600' : 'text-red-600'}`}
-                  >
-                    {simDeltas.quality.direction === 'up' ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                    <span>{simDeltas.quality.value > 0 ? '+' : ''}{Math.round(simDeltas.quality.value)}%</span>
-                  </motion.div>
-                )}
-              </div>
+              <p className="text-2xl font-bold">{project.qualityScore}%</p>
               <Progress value={project.qualityScore} className="h-2 mt-2" />
             </CardContent>
           </Card>
