@@ -1808,6 +1808,33 @@ export function getDrilldownContent(entityType: string, entityId: string): Drill
       ],
       aiInsight: 'OKR Agent: Objective tracking at 72% with high confidence in achievement.',
       agentSource: 'okr'
+    }),
+    'dashboard': (id) => ({
+      title: id === 'value' ? 'Value Dashboard' : formatTitle(id),
+      subtitle: 'Executive Dashboard',
+      description: id === 'value' 
+        ? 'Unified value realization dashboard providing real-time visibility into portfolio performance, strategic alignment, and transformation outcomes.'
+        : 'Executive dashboard providing real-time visibility into key performance indicators and strategic metrics.',
+      level: 2,
+      entityType: 'dashboard',
+      entityId: id,
+      metrics: [
+        { label: 'Data Sources', value: '12', trend: 'stable' },
+        { label: 'Last Refresh', value: 'Live', trend: 'stable' },
+        { label: 'Active Widgets', value: '8', trend: 'stable' },
+        { label: 'Data Quality', value: '98%', trend: 'up' }
+      ],
+      actions: [
+        { id: 'dash-1', label: 'Configure Widgets', type: 'navigate', description: 'Customize dashboard layout' },
+        { id: 'dash-2', label: 'Export Report', type: 'investigate', description: 'Generate PDF/Excel report' },
+        { id: 'dash-3', label: 'Share Dashboard', type: 'navigate', description: 'Share with stakeholders' }
+      ],
+      relatedItems: [
+        { id: 'rel-1', name: 'Integrated Management Agent', type: 'Agent', entityType: 'agent', entityId: 'integrated-management', status: 'active' },
+        { id: 'rel-2', name: 'Portfolio Health', type: 'Metric', entityType: 'metric', entityId: 'portfolio-health', status: 'green' }
+      ],
+      aiInsight: 'Dashboard is powered by 12 connected data sources with 98% data quality score. All visualizations are refreshing in real-time.',
+      agentSource: 'integrated-management'
     })
   };
 
