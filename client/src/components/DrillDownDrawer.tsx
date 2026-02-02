@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
-import { useToast } from '@/hooks/use-toast';
+import { useCreateNotification } from '@/hooks/useNotifications';
 import { useEntityDrilldown } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { AICoPilot } from './AICoPilot';
@@ -283,7 +283,7 @@ interface RegistryContentProps {
 }
 
 function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) {
-  const { toast } = useToast();
+  const createNotification = useCreateNotification();
   const [, navigate] = useLocation();
   
   const handleActionClick = (action: { targetEntityType?: string; targetEntityId?: string; type: string }) => {
@@ -298,14 +298,20 @@ function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) 
     if (placeholderIds.includes(item.entityId)) {
       if (item.entityType === 'project') {
         navigate('/');
-        toast({
+        createNotification.mutate({
+          type: 'info',
           title: item.name,
-          description: `View filtered by: ${item.status || item.entityId}`,
+          message: `View filtered by: ${item.status || item.entityId}`,
+          severity: 'info',
+          source: 'navigation',
         });
       } else {
-        toast({
+        createNotification.mutate({
+          type: 'info',
           title: item.name,
-          description: `${item.entityType} • ${item.status || 'View details in related systems'}`,
+          message: `${item.entityType} • ${item.status || 'View details in related systems'}`,
+          severity: 'info',
+          source: 'navigation',
         });
       }
       return;
