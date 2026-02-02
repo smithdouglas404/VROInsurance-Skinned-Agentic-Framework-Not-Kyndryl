@@ -96,6 +96,7 @@ export interface IStorage {
   getProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | undefined>;
   createProject(project: InsertProject): Promise<Project>;
+  deleteProject(id: string): Promise<void>;
   getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]>;
   linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink>;
   unlinkPolicyFromBusinessUnit(policyId: string, businessUnitId: string): Promise<void>;
@@ -419,6 +420,21 @@ export class DatabaseStorage implements IStorage {
   async createProject(proj: InsertProject): Promise<Project> {
     const result = await db.insert(projects).values(proj).returning();
     return result[0];
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    // Cascade delete all related records
+    await db.delete(tasks).where(eq(tasks.projectId, id));
+    await db.delete(stories).where(eq(stories.projectId, id));
+    await db.delete(features).where(eq(features.projectId, id));
+    await db.delete(resources).where(eq(resources.projectId, id));
+    await db.delete(dependencies).where(eq(dependencies.projectId, id));
+    await db.delete(milestones).where(eq(milestones.projectId, id));
+    await db.delete(risks).where(eq(risks.projectId, id));
+    await db.delete(alerts).where(eq(alerts.sourceEntityId, id));
+    await db.delete(interventions).where(eq(interventions.projectId, id));
+    await db.delete(policyProjectLinks).where(eq(policyProjectLinks.projectId, id));
+    await db.delete(projects).where(eq(projects.id, id));
   }
 
   async getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]> {
