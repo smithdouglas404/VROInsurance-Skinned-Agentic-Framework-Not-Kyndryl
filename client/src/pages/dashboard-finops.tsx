@@ -28,6 +28,7 @@ import {
   type TransformedSavingsOpportunity
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
+import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 
 function NavBar() {
   return (
@@ -276,6 +277,12 @@ export default function FinOpsDashboard() {
               </div>
             </div>
           </div>
+
+          <ActionItemsPanel 
+            agentFilter="finops" 
+            onItemClick={handleDrillDown}
+            title="FinOps Items Needing Attention"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-budget')} data-testid="metric-budget">

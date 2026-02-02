@@ -27,6 +27,7 @@ import {
   type TransformedDeadline
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
+import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 
 function NavBar() {
   return (
@@ -288,6 +289,12 @@ export default function PlanningDashboard() {
               </div>
             </div>
           </div>
+
+          <ActionItemsPanel 
+            agentFilter="planning" 
+            onItemClick={handleDrillDown}
+            title="Planning Items Needing Attention"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-phase')} data-testid="metric-phase">

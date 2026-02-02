@@ -27,6 +27,7 @@ import {
   type TransformedInitiative
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
+import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions } from "@/lib/formatters";
 
 function NavBar() {
@@ -364,6 +365,12 @@ export default function TMODashboard() {
               </div>
             </div>
           </div>
+
+          <ActionItemsPanel 
+            agentFilter="tmo" 
+            onItemClick={handleDrillDown}
+            title="TMO Items Needing Attention"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-adoption')} data-testid="metric-adoption">
