@@ -418,7 +418,7 @@ function DashboardContent() {
     setPageContext({
       pageType: 'dashboard',
       entityId: 'integrated-management',
-      entityName: 'Value Realization',
+      entityName: 'Integrated Management Console',
       breadcrumb: ['Dashboard']
     });
   }, [setPageContext]);
@@ -500,10 +500,10 @@ function DashboardContent() {
               transition={{ duration: 0.3 }}
             >
               <h1 className="text-[48px] font-bold text-foreground tracking-tight" data-testid="text-dashboard-title">
-                Value Realization
+                Integrated Management Console
               </h1>
               <p className="text-lg text-muted-foreground max-w-3xl">
-                AI-powered Insights supporting the Value Realization and Project Execution Process
+                AI-powered Insights supporting Enterprise Transformation and Project Execution
               </p>
               <div className="mt-4 w-full max-w-5xl">
                 <AIAlertTicker />
