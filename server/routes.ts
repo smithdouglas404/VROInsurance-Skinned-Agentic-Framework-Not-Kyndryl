@@ -1604,8 +1604,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
                   name: res.name,
                   role: res.role,
                   allocation: res.allocation?.toString(),
-                  skills: JSON.stringify(res.skills || []),
-                  availability: res.availability
+                  skills: JSON.stringify(res.skills || [])
                 });
               }
             }
