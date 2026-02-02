@@ -505,9 +505,6 @@ function DashboardContent() {
               <p className="text-lg text-muted-foreground max-w-3xl">
                 AI-powered Insights supporting Enterprise Transformation and Project Execution
               </p>
-              <div className="mt-4 w-full max-w-5xl">
-                <AIAlertTicker />
-              </div>
             </motion.div>
           </div>
         )}
