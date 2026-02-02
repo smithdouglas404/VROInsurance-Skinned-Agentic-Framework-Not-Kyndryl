@@ -132,7 +132,7 @@ export function ActionItemsPanel({
               key={item.id}
               variant="ghost"
               className="w-full justify-between h-auto py-3 px-3 bg-white hover:bg-amber-100 border border-amber-200 rounded-lg"
-              onClick={() => onItemClick?.('intervention', item.id)}
+              onClick={() => onItemClick?.('project', item.projectId)}
               data-testid={`action-item-${item.id}`}
             >
               <div className="flex items-start gap-3 text-left">
