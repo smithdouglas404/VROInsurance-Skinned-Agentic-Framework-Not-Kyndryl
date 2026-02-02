@@ -1507,7 +1507,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Seed demo data with autonomy labels AND projects from templates
   app.post("/api/demo/seed", async (_req, res) => {
     try {
-      // Seed projects from templates first
+      // Clear existing projects first to allow full reseed with all details
+      const existingProjects = await storage.getProjects();
+      for (const proj of existingProjects) {
+        await storage.deleteProject(proj.id);
+      }
+      
+      // Seed projects from templates
       let projectsCreated = 0;
       const templates = await storage.getProjectTemplates();
       
