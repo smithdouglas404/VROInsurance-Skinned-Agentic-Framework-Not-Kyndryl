@@ -55,24 +55,24 @@ export function ActionItemsPanel({
   useEffect(() => {
     const fetchInterventions = async () => {
       try {
-        const response = await fetch('/api/interventions');
+        // Build URL with query parameters for server-side filtering
+        const params = new URLSearchParams({ status: 'pending' });
+        if (agentFilter) {
+          params.append('agent', agentFilter);
+        }
+        
+        const response = await fetch(`/api/interventions?${params.toString()}`);
         if (response.ok) {
           const data = await response.json();
           const interventionsList = data.interventions || data;
-          let filtered = interventionsList.filter((i: Intervention) => i.status === 'pending');
           
-          if (agentFilter) {
-            filtered = filtered.filter((i: Intervention) => 
-              i.agentSource.toLowerCase().includes(agentFilter.toLowerCase())
-            );
-          }
-          
-          filtered.sort((a: Intervention, b: Intervention) => {
-            const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
-            return severityOrder[a.severity] - severityOrder[b.severity];
+          // Sort by severity (critical first)
+          const sorted = [...interventionsList].sort((a: Intervention, b: Intervention) => {
+            const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+            return (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4);
           });
           
-          setInterventions(filtered.slice(0, maxItems));
+          setInterventions(sorted.slice(0, maxItems));
         }
       } catch (error) {
         console.error('Failed to fetch interventions:', error);

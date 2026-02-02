@@ -1094,7 +1094,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/interventions", async (req, res) => {
     try {
       const status = req.query.status as string | undefined;
-      const interventions = await storage.getInterventions(status);
+      const agent = req.query.agent as string | undefined;
+      let interventions = await storage.getInterventions(status);
+      
+      // Filter by agent if specified
+      if (agent) {
+        interventions = interventions.filter(i => 
+          i.agentSource?.toLowerCase().includes(agent.toLowerCase())
+        );
+      }
+      
       res.json({ interventions });
     } catch (error: any) {
       console.error("Get interventions error:", error);
