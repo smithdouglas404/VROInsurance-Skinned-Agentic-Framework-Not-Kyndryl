@@ -2072,7 +2072,6 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                                   </Badge>
                                   <span className="text-sm">{action.label}</span>
                                 </div>
-                                <ChevronRight size={16} />
                               </Button>
                             ))}
                           </div>
