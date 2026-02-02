@@ -521,6 +521,28 @@ function DashboardContent() {
             {/* Unified Metrics Section - VRO and PMO side by side */}
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
             
+            {/* Data Sources & Citations */}
+            <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <p>† Revenue target ($28bn): NextEra Energy Annual Report 2024</p>
+                    <p>† Clean Energy Capacity (75GW): NextEra Energy 10-K 2024</p>
+                    <p>† Cost efficiency target: NextEra Energy Annual Report 2024</p>
+                    <p>† Operational risk: NextEra Energy Annual Report 2024, Risk Factors</p>
+                    <p>† Capital investment: NextEra Energy Annual Report 2024</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground">Last updated: {new Date().toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {state.isLive ? "Data refreshes every 4 seconds (LIVE)" : "Live updates paused"}
+                  </p>
+                </div>
+              </div>
+            </div>
+            
           </TabsContent>
 
           {/* Portfolios Tab - BU Programs */}
@@ -647,27 +669,9 @@ function DashboardContent() {
       </main>
       </div>
       
-      <footer className="mt-12 py-8 border-t border-border bg-white px-8">
+      <footer className="mt-12 py-6 border-t border-border bg-white px-8">
         <div className="container mx-auto">
-          <div className="flex justify-between items-start mb-6">
-            <div>
-              <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
-              <div className="text-xs text-muted-foreground space-y-1">
-                <p>† Revenue target ($28bn): NextEra Energy Annual Report 2024</p>
-                <p>† Clean Energy Capacity (75GW): NextEra Energy 10-K 2024</p>
-                <p>† Cost efficiency target: NextEra Energy Annual Report 2024</p>
-                <p>† Operational risk: NextEra Energy Annual Report 2024, Risk Factors</p>
-                <p>† Capital investment: NextEra Energy Annual Report 2024</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-sm text-muted-foreground">Last updated: {new Date().toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {state.isLive ? "Data refreshes every 4 seconds (LIVE)" : "Live updates paused"}
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-between items-center text-sm text-muted-foreground border-t border-border pt-4">
+          <div className="flex justify-between items-center text-sm text-muted-foreground">
             <p>© 2026 NextEra Energy. Internal Use Only.</p>
             <div className="flex gap-4">
               <a href="#" className="hover:text-primary">Privacy Policy</a>
