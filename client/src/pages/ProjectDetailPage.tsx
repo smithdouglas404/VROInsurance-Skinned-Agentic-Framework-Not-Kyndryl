@@ -175,10 +175,11 @@ export default function ProjectDetailPage() {
       })),
       dependencies: (fullProject.dependencies || []).map((d: any) => ({
         id: d.id,
-        sourceProjectId: d.sourceProjectId,
+        sourceProjectId: d.sourceProjectId || d.projectId,
         targetProjectId: d.targetProjectId,
-        type: d.type || 'related',
-        health: d.health || 'green',
+        name: d.name || d.targetProjectName || 'Unknown Dependency',
+        type: d.dependencyType || d.type || 'related',
+        health: d.status || d.health || 'green',
         description: d.description || '',
         impactIfDelayed: d.impactIfDelayed || ''
       })),
@@ -972,7 +973,7 @@ export default function ProjectDetailPage() {
                               'bg-red-500'
                             }`} />
                             <Badge variant="outline" className="text-xs uppercase">{dep.type.replace('-', ' ')}</Badge>
-                            <span className="font-semibold">{targetProject?.name || dep.targetProjectId}</span>
+                            <span className="font-semibold">{targetProject?.name || dep.name || dep.targetProjectId || 'External Dependency'}</span>
                           </div>
                           <p className="text-sm text-gray-700 mb-2">{dep.description}</p>
                           {dep.impactIfDelayed && (

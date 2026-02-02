@@ -26,6 +26,7 @@ export interface Dependency {
   id: string;
   sourceProjectId: string;
   targetProjectId: string;
+  name?: string;
   sourceFeatureId?: string;
   targetFeatureId?: string;
   type: 'blocks' | 'blocked-by' | 'related' | 'data-dependency' | 'api-dependency';
