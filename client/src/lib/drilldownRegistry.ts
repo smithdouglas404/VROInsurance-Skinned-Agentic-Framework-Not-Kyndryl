@@ -257,6 +257,81 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
     ],
     aiInsight: 'TMO Agent: Last executive report had 94% stakeholder satisfaction score. Recommend maintaining current format.',
     agentSource: 'tmo'
+  },
+  'notify': {
+    title: 'Agent Notification',
+    subtitle: 'Proactive Alert & Status Update',
+    description: 'An agent has detected a condition requiring attention and is proactively notifying relevant stakeholders.',
+    level: 2,
+    entityType: 'action',
+    entityId: 'notify',
+    isFullDossier: true,
+    metrics: [
+      { label: 'Notification Type', value: 'Proactive', trend: 'stable' },
+      { label: 'Priority', value: 'Standard', trend: 'stable' },
+      { label: 'Recipients', value: 'Team Lead', trend: 'stable' }
+    ],
+    actions: [
+      { id: 'ntf-1', label: 'View Related Project', type: 'navigate', targetEntityType: 'project', targetEntityId: 'current', description: 'Navigate to the related project' },
+      { id: 'ntf-2', label: 'Acknowledge', type: 'mitigate', description: 'Mark notification as acknowledged' },
+      { id: 'ntf-3', label: 'Escalate', type: 'escalate', description: 'Escalate to leadership team' }
+    ],
+    relatedItems: [
+      { id: 'ntf-proj', name: 'Related Project', type: 'Project', entityType: 'project', entityId: 'current', status: 'active' },
+      { id: 'ntf-agent', name: 'Source Agent', type: 'Agent', entityType: 'agent', entityId: 'integrated-management', status: 'monitoring' }
+    ],
+    aiInsight: 'This notification was generated based on pattern recognition from historical project data.',
+    agentSource: 'integrated-management'
+  },
+  'update-status': {
+    title: 'Status Update',
+    subtitle: 'Project Status Change',
+    description: 'An agent has updated the status of a project, milestone, or deliverable based on current conditions.',
+    level: 2,
+    entityType: 'action',
+    entityId: 'update-status',
+    isFullDossier: true,
+    metrics: [
+      { label: 'Update Type', value: 'Automatic', trend: 'stable' },
+      { label: 'Confidence', value: '85%', trend: 'up' },
+      { label: 'Changes Applied', value: '1', trend: 'stable' }
+    ],
+    actions: [
+      { id: 'upd-1', label: 'View Changes', type: 'investigate', description: 'See detailed change log' },
+      { id: 'upd-2', label: 'Revert Change', type: 'mitigate', description: 'Undo this status update' },
+      { id: 'upd-3', label: 'Approve Change', type: 'escalate', description: 'Confirm status change' }
+    ],
+    relatedItems: [
+      { id: 'upd-proj', name: 'Updated Project', type: 'Project', entityType: 'project', entityId: 'current', status: 'updated' },
+      { id: 'upd-hist', name: 'Change History', type: 'History', entityType: 'timeline', entityId: 'changes', status: 'available' }
+    ],
+    aiInsight: 'Status update triggered by velocity metrics exceeding threshold.',
+    agentSource: 'integrated-management'
+  },
+  'approve': {
+    title: 'Approval Action',
+    subtitle: 'Governance & Compliance Approval',
+    description: 'An agent has approved an item that meets compliance and governance requirements.',
+    level: 2,
+    entityType: 'action',
+    entityId: 'approve',
+    isFullDossier: true,
+    metrics: [
+      { label: 'Approval Type', value: 'Automated', trend: 'stable' },
+      { label: 'Compliance Score', value: '100%', trend: 'up' },
+      { label: 'Risk Level', value: 'Low', trend: 'down' }
+    ],
+    actions: [
+      { id: 'apr-1', label: 'View Approval Details', type: 'investigate', description: 'See full approval criteria' },
+      { id: 'apr-2', label: 'Add Conditions', type: 'mitigate', description: 'Add conditional requirements' },
+      { id: 'apr-3', label: 'Request Review', type: 'escalate', description: 'Request manual review' }
+    ],
+    relatedItems: [
+      { id: 'apr-proj', name: 'Approved Item', type: 'Project', entityType: 'project', entityId: 'current', status: 'approved' },
+      { id: 'apr-gov', name: 'Governance Checklist', type: 'Checklist', entityType: 'approval', entityId: 'governance', status: 'complete' }
+    ],
+    aiInsight: 'All governance criteria met. No manual review required.',
+    agentSource: 'governance'
   }
 };
 
