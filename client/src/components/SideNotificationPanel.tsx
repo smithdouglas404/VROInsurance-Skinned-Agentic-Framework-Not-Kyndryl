@@ -36,7 +36,7 @@ export function SideNotificationPanel() {
               (i.severity === 'critical' || i.severity === 'high') && 
               !dismissedIds.has(i.id)
             )
-            .slice(0, 3);
+            .slice(0, 7);
           
           setNotifications(criticalHigh);
         }
