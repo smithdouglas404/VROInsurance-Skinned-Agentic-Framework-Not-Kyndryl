@@ -291,9 +291,8 @@ export default function PlanningDashboard() {
           </div>
 
           <ActionItemsPanel 
-            agentFilter="planning" 
             onItemClick={handleDrillDown}
-            title="Planning Items Needing Attention"
+            title="Items Needing Attention"
           />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">

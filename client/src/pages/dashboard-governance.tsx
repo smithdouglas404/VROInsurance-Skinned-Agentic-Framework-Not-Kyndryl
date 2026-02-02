@@ -268,9 +268,8 @@ export default function GovernanceDashboard() {
           </div>
 
           <ActionItemsPanel 
-            agentFilter="governance" 
             onItemClick={handleDrillDown}
-            title="Governance Items Needing Attention"
+            title="Items Needing Attention"
           />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">

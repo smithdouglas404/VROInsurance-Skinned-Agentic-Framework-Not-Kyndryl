@@ -279,9 +279,8 @@ export default function OKRDashboard() {
           </div>
 
           <ActionItemsPanel 
-            agentFilter="okr" 
             onItemClick={handleDrillDown}
-            title="OKR Items Needing Attention"
+            title="Items Needing Attention"
           />
 
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">

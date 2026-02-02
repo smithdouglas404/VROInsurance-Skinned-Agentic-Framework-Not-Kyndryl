@@ -367,9 +367,8 @@ export default function TMODashboard() {
           </div>
 
           <ActionItemsPanel 
-            agentFilter="tmo" 
             onItemClick={handleDrillDown}
-            title="TMO Items Needing Attention"
+            title="Items Needing Attention"
           />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">

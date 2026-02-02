@@ -21,7 +21,6 @@ interface Intervention {
 }
 
 interface ActionItemsPanelProps {
-  agentFilter?: string;
   maxItems?: number;
   onItemClick?: (entityType: string, entityId: string) => void;
   title?: string;
@@ -44,7 +43,6 @@ const typeIcons: Record<string, React.ReactNode> = {
 };
 
 export function ActionItemsPanel({ 
-  agentFilter, 
   maxItems = 5, 
   onItemClick,
   title = "Items Needing Attention"
@@ -60,11 +58,6 @@ export function ActionItemsPanel({
           const data = await response.json();
           let filtered = data.filter((i: Intervention) => i.status === 'pending');
           
-          if (agentFilter) {
-            filtered = filtered.filter((i: Intervention) => 
-              i.agentSource.toLowerCase().includes(agentFilter.toLowerCase())
-            );
-          }
           
           filtered.sort((a: Intervention, b: Intervention) => {
             const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -83,7 +76,7 @@ export function ActionItemsPanel({
     fetchInterventions();
     const interval = setInterval(fetchInterventions, 30000);
     return () => clearInterval(interval);
-  }, [agentFilter, maxItems]);
+  }, [maxItems]);
 
   if (loading) {
     return (
