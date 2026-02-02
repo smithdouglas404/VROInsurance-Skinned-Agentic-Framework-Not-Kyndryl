@@ -51,7 +51,23 @@ export function SideNotificationPanel() {
 
   const handleDrillIn = (notification: Notification) => {
     handleDismiss(notification.id);
-    setLocation(`/interventions?id=${notification.id}`);
+    // Navigate to the agent dashboard based on the agent source
+    const agentRoute = notification.agentSource.toLowerCase();
+    if (agentRoute.includes('tmo')) {
+      setLocation('/dashboard/tmo');
+    } else if (agentRoute.includes('finops')) {
+      setLocation('/dashboard/finops');
+    } else if (agentRoute.includes('ocm')) {
+      setLocation('/dashboard/ocm');
+    } else if (agentRoute.includes('planning')) {
+      setLocation('/dashboard/planning');
+    } else if (agentRoute.includes('governance')) {
+      setLocation('/dashboard/governance');
+    } else if (agentRoute.includes('okr')) {
+      setLocation('/dashboard/okr');
+    } else {
+      setLocation('/dashboard');
+    }
   };
 
   if (notifications.length === 0) return null;
