@@ -86,9 +86,9 @@ export function ActionItemsPanel({
     return (
       <Card className="border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 mb-6">
         <CardContent className="p-4">
-          <div className="animate-pulse flex items-center gap-2">
-            <div className="h-4 w-4 bg-amber-200 rounded" />
-            <div className="h-4 w-32 bg-amber-200 rounded" />
+          <div className="flex items-center gap-3">
+            <div className="h-4 w-4 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm font-medium text-amber-700 animate-pulse">Loading items...</span>
           </div>
         </CardContent>
       </Card>
