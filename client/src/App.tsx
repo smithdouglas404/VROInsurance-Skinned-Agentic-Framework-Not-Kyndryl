@@ -213,8 +213,7 @@ function App() {
                 <RealTimeNotifications />
                 <FloatingAlertBanner />
                 <LiveEventDrawer />
-                <GlobalAIOverlay />
-                <ConditionalAskPMChat />
+                                <ConditionalAskPMChat />
                 <Router />
               </TooltipProvider>
             </PageContextProvider>
