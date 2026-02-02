@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
-import { useCreateNotification } from '@/hooks/useNotifications';
 import { useEntityDrilldown } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { AICoPilot } from './AICoPilot';
@@ -283,7 +282,6 @@ interface RegistryContentProps {
 }
 
 function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) {
-  const createNotification = useCreateNotification();
   const [, navigate] = useLocation();
   
   const handleActionClick = (action: { targetEntityType?: string; targetEntityId?: string; type: string }) => {
@@ -298,21 +296,6 @@ function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) 
     if (placeholderIds.includes(item.entityId)) {
       if (item.entityType === 'project') {
         navigate('/');
-        createNotification.mutate({
-          type: 'info',
-          title: item.name,
-          message: `View filtered by: ${item.status || item.entityId}`,
-          severity: 'info',
-          source: 'navigation',
-        });
-      } else {
-        createNotification.mutate({
-          type: 'info',
-          title: item.name,
-          message: `${item.entityType} • ${item.status || 'View details in related systems'}`,
-          severity: 'info',
-          source: 'navigation',
-        });
       }
       return;
     }
