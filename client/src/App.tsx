@@ -193,6 +193,14 @@ function GlobalAIOverlay() {
   );
 }
 
+function ConditionalAskPMChat() {
+  const [location] = useLocation();
+  if (location === '/' || location === '/home') {
+    return null;
+  }
+  return <AskPMChat />;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -206,7 +214,7 @@ function App() {
                 <FloatingAlertBanner />
                 <LiveEventDrawer />
                 <GlobalAIOverlay />
-                <AskPMChat />
+                <ConditionalAskPMChat />
                 <Router />
               </TooltipProvider>
             </PageContextProvider>
