@@ -1507,51 +1507,63 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Seed demo data with autonomy labels AND projects from templates
   app.post("/api/demo/seed", async (_req, res) => {
     try {
+      console.log('[Seed] Starting full project reseed...');
+      
       // Clear existing projects first to allow full reseed with all details
       const existingProjects = await storage.getProjects();
+      console.log(`[Seed] Deleting ${existingProjects.length} existing projects...`);
       for (const proj of existingProjects) {
         await storage.deleteProject(proj.id);
       }
+      console.log('[Seed] Existing projects deleted.');
       
       // Seed projects from templates
       let projectsCreated = 0;
       const templates = await storage.getProjectTemplates();
+      console.log(`[Seed] Found ${templates.length} templates to seed.`);
       
       if (templates.length > 0) {
         
         for (const template of templates) {
           try {
-            const projectData = JSON.parse(template.templateData);
+            const rawData = JSON.parse(template.templateData);
+            // Handle both { project: {...}, features: [...] } and flat { name: ..., features: [...] } structures
+            const projectData = rawData.project || rawData;
+            const featuresData = rawData.features || projectData.features || [];
+            const resourcesData = rawData.resources || projectData.resources || [];
+            const dependenciesData = rawData.dependencies || projectData.dependencies || [];
+            const milestonesData = rawData.milestones || projectData.milestones || [];
+            const risksData = rawData.risks || projectData.risks || [];
             
             const project = await storage.createProject({
               name: projectData.name,
               description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
-              businessUnitId: projectData.bu,
-              divisionId: projectData.division,
+              businessUnitId: projectData.businessUnitId || projectData.bu,
+              divisionId: projectData.divisionId || projectData.division,
               status: projectData.status || 'planning',
-              startDate: projectData.timeline?.startDate ? new Date(projectData.timeline.startDate) : null,
-              endDate: projectData.timeline?.endDate ? new Date(projectData.timeline.endDate) : null,
+              startDate: projectData.startDate ? new Date(projectData.startDate) : (projectData.timeline?.startDate ? new Date(projectData.timeline.startDate) : null),
+              endDate: projectData.endDate ? new Date(projectData.endDate) : (projectData.timeline?.endDate ? new Date(projectData.timeline.endDate) : null),
               priority: projectData.priority,
-              expectedRoi: projectData.expectedROI,
+              expectedRoi: projectData.expectedRoi || projectData.expectedROI,
               roiValue: projectData.roiValue?.toString(),
               artName: projectData.artName,
               portfolioTheme: projectData.portfolioTheme,
               safeStage: projectData.safeStage || 'funnel',
-              currentPi: projectData.safe?.currentPI,
-              totalPis: projectData.safe?.totalPIs?.toString(),
-              velocity: projectData.safe?.velocity?.toString(),
-              predictability: projectData.safe?.predictability?.toString(),
-              flowEfficiency: projectData.safe?.flowEfficiency?.toString(),
-              epicId: projectData.safe?.epicId,
-              epicName: projectData.safe?.epicName,
-              epicProgress: projectData.safe?.epicProgress?.toString(),
-              budgetSpent: projectData.budget?.spent?.toString(),
-              budgetTotal: projectData.budget?.total?.toString(),
-              budgetUnit: projectData.budget?.unit || '$m'
+              currentPi: projectData.currentPi || projectData.safe?.currentPI,
+              totalPis: (projectData.totalPis || projectData.safe?.totalPIs)?.toString(),
+              velocity: (projectData.velocity || projectData.safe?.velocity)?.toString(),
+              predictability: (projectData.predictability || projectData.safe?.predictability)?.toString(),
+              flowEfficiency: (projectData.flowEfficiency || projectData.safe?.flowEfficiency)?.toString(),
+              epicId: projectData.epicId || projectData.safe?.epicId,
+              epicName: projectData.epicName || projectData.safe?.epicName,
+              epicProgress: (projectData.epicProgress || projectData.safe?.epicProgress)?.toString(),
+              budgetSpent: (projectData.budgetSpent || projectData.budget?.spent)?.toString(),
+              budgetTotal: (projectData.budgetTotal || projectData.budget?.total)?.toString(),
+              budgetUnit: projectData.budgetUnit || projectData.budget?.unit || '$m'
             });
             
-            if (projectData.features?.length) {
-              for (const feat of projectData.features) {
+            if (featuresData.length) {
+              for (const feat of featuresData) {
                 const feature = await storage.createFeature({
                   projectId: project.id,
                   name: feat.name,
@@ -1597,8 +1609,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
             
             // Create resources
-            if (projectData.resources?.length) {
-              for (const res of projectData.resources) {
+            if (resourcesData.length) {
+              for (const res of resourcesData) {
                 await storage.createResource({
                   projectId: project.id,
                   name: res.name,
@@ -1610,8 +1622,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
             
             // Create dependencies
-            if (projectData.dependencies?.length) {
-              for (const dep of projectData.dependencies) {
+            if (dependenciesData.length) {
+              for (const dep of dependenciesData) {
                 await storage.createDependency({
                   projectId: project.id,
                   name: dep.name,
@@ -1625,8 +1637,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
             
             // Create milestones
-            if (projectData.milestones?.length) {
-              for (const ms of projectData.milestones) {
+            if (milestonesData.length) {
+              for (const ms of milestonesData) {
                 await storage.createMilestone({
                   projectId: project.id,
                   name: ms.name,
@@ -1639,8 +1651,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
             
             // Create risks
-            if (projectData.risks?.length) {
-              for (const risk of projectData.risks) {
+            if (risksData.length) {
+              for (const risk of risksData) {
                 await storage.createRisk({
                   projectId: project.id,
                   name: risk.name,
@@ -1654,22 +1666,25 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
             
             projectsCreated++;
+            console.log(`[Seed] Created project ${projectsCreated}: ${projectData.name}`);
           } catch (err) {
-            console.error(`Failed to seed project from template ${template.slug}:`, err);
+            console.error(`[Seed] Failed to seed project from template ${template.slug}:`, err);
           }
         }
       }
       
       // Then seed interventions
+      console.log('[Seed] Seeding interventions...');
       await storage.seedDemoInterventions();
       
+      console.log(`[Seed] Complete! ${projectsCreated} projects seeded.`);
       res.json({ 
         success: true, 
         message: `Demo seeded: ${projectsCreated} projects from templates, plus intervention examples.`,
       });
     } catch (error: any) {
-      console.error("Demo seed error:", error);
-      res.status(500).json({ error: "Failed to seed demo" });
+      console.error("[Seed] Demo seed error:", error);
+      res.status(500).json({ error: "Failed to seed demo: " + (error.message || 'Unknown error') });
     }
   });
 
