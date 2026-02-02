@@ -13,7 +13,6 @@ import { Progress } from '@/components/ui/progress';
 import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
-import { AlertBubble } from '@/components/AlertBubble';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { riskData } from '@/lib/lgData';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -283,9 +282,6 @@ export default function GovernanceDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-pending')} data-testid="metric-pending">
-              {(liveData.metrics.pendingActions > 0 || pendingCount > 0) && (
-                <AlertBubble count={liveData.metrics.pendingActions || pendingCount} severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -310,9 +306,6 @@ export default function GovernanceDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-high-risks')} data-testid="metric-high-risks">
-              {(liveData.metrics.atRiskProjects > 0 || riskMetrics.high > 0) && (
-                <AlertBubble count={liveData.metrics.atRiskProjects || riskMetrics.high} severity="critical" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

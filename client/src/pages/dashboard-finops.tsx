@@ -13,7 +13,6 @@ import { Progress } from '@/components/ui/progress';
 import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
-import { AlertBubble } from '@/components/AlertBubble';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { divisions } from '@/lib/lgData';
 import { formatMoney } from '@/lib/formatters';
@@ -282,9 +281,6 @@ export default function FinOpsDashboard() {
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-budget')} data-testid="metric-budget">
-              {liveData.metrics.activeAlerts > 0 && (
-                <AlertBubble count={liveData.metrics.activeAlerts} severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -309,9 +305,6 @@ export default function FinOpsDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-forecast')} data-testid="metric-forecast">
-              {forecastVariance > 5 && (
-                <AlertBubble severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -338,9 +331,6 @@ export default function FinOpsDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-profit')} data-testid="metric-profit">
-              {liveData.metrics.atRiskProjects > 0 && (
-                <AlertBubble count={liveData.metrics.atRiskProjects} severity="critical" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

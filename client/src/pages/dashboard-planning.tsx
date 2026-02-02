@@ -13,7 +13,6 @@ import { Progress } from '@/components/ui/progress';
 import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
-import { AlertBubble } from '@/components/AlertBubble';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { divisions } from '@/lib/lgData';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -294,9 +293,6 @@ export default function PlanningDashboard() {
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-phase')} data-testid="metric-phase">
-              {liveData.metrics.activeAlerts > 0 && (
-                <AlertBubble count={liveData.metrics.activeAlerts} severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -333,9 +329,6 @@ export default function PlanningDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-deadlines')} data-testid="metric-deadlines">
-              {(liveData.metrics.atRiskProjects > 0 || atRiskDeadlines > 0) && (
-                <AlertBubble count={liveData.metrics.atRiskProjects || atRiskDeadlines} severity="critical" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

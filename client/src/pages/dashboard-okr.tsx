@@ -14,7 +14,6 @@ import { Progress } from '@/components/ui/progress';
 import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
-import { AlertBubble } from '@/components/AlertBubble';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { divisions } from '@/lib/lgData';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -282,9 +281,6 @@ export default function OKRDashboard() {
 
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-progress')} data-testid="metric-progress">
-              {liveData.metrics.activeAlerts > 0 && (
-                <AlertBubble count={liveData.metrics.activeAlerts} severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -333,9 +329,6 @@ export default function OKRDashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-at-risk')} data-testid="metric-at-risk">
-              {(liveData.metrics.atRiskProjects > 0 || atRiskCount > 0) && (
-                <AlertBubble count={liveData.metrics.atRiskProjects || atRiskCount} severity="critical" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

@@ -13,7 +13,6 @@ import { Progress } from '@/components/ui/progress';
 import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
-import { AlertBubble } from '@/components/AlertBubble';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { divisions } from '@/lib/lgData';
 import { useSimulation } from '@/contexts/SimulationContext';
@@ -370,9 +369,6 @@ export default function TMODashboard() {
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-adoption')} data-testid="metric-adoption">
-              {liveData.metrics.activeAlerts > 0 && (
-                <AlertBubble count={liveData.metrics.activeAlerts} severity="warning" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -409,9 +405,6 @@ export default function TMODashboard() {
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-at-risk')} data-testid="metric-at-risk">
-              {(liveData.metrics.atRiskProjects > 0 || atRiskInitiatives > 0) && (
-                <AlertBubble count={liveData.metrics.atRiskProjects || atRiskInitiatives} severity="critical" />
-              )}
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
