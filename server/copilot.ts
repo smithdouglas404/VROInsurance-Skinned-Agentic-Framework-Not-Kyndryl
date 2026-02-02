@@ -8,6 +8,7 @@ const anthropic = new Anthropic({
 interface DrilldownContext {
   entityType: string;
   entityName: string;
+  entityDescription?: string;
   bu: string;
   metrics: Record<string, string | number>;
   agentId: string;
@@ -40,10 +41,14 @@ Response format (JSON):
   "questions": ["Array of 2-3 questions to help the user explore further"]
 }`;
 
+      const descriptionSection = context.entityDescription 
+        ? `\nDescription: ${context.entityDescription}\n` 
+        : '';
+      
       const userPrompt = `Analyze this drilldown data and provide insights:
 
 Entity: ${context.entityName}
-Type: ${context.entityType}
+Type: ${context.entityType}${descriptionSection}
 Business Unit: ${context.bu}
 Monitoring Agents: ${context.relatedAgents.join(', ')}
 Active Events: ${context.eventsCount}
@@ -51,6 +56,8 @@ Pending Actions: ${context.actionsCount}
 
 Metrics:
 ${Object.entries(context.metrics).map(([k, v]) => `- ${k}: ${v}`).join('\n')}
+
+IMPORTANT: Your analysis MUST be specifically about "${context.entityName}"${context.entityDescription ? ` which involves: ${context.entityDescription}` : ''}. Do not generate generic risk analysis - focus on the specific entity and its description.
 
 Analyze these metrics for any issues (low confidence, at-risk items, budget overruns, missed targets) and provide your assessment as the ${context.agentId.toUpperCase()} Agent.`;
 

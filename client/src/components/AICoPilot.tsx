@@ -171,6 +171,7 @@ function AgentCard({
           body: JSON.stringify({
             entityType: drilldown.entityType,
             entityName: drilldown.entityName,
+            entityDescription: drilldown.summary || drilldown.aiInsight || '',
             bu: drilldown.bu,
             metrics: drilldown.metrics,
             agentId: agent,
