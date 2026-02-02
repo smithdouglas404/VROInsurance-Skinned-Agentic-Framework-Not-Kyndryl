@@ -2117,7 +2117,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                                   data-testid={`related-entity-${entity.id}`}
                                   onClick={() => {
                                     if (onNavigate && entity.id) {
-                                      onNavigate('project', entity.id);
+                                      const navType = entity.type?.toLowerCase() || 'project';
+                                      onNavigate(navType, entity.id);
                                     }
                                   }}
                                 >
