@@ -13,6 +13,7 @@ import { CrossAgentActivityFeed } from "@/components/CrossAgentActivityFeed";
 import { AlertBubble } from "@/components/AlertBubble";
 import { AskPMChat } from "@/components/AskPMChat";
 import { RealTimeNotifications } from "@/components/RealTimeNotifications";
+import { SideNotificationPanel } from "@/components/SideNotificationPanel";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { motion, AnimatePresence } from "framer-motion";
@@ -213,6 +214,7 @@ function App() {
                 {/* <Toaster /> */}
                 {/* <RealTimeNotifications /> */}
                 {/* <FloatingAlertBanner /> */}
+                <SideNotificationPanel />
                 <LiveEventDrawer />
                                 <ConditionalAskPMChat />
                 <Router />
