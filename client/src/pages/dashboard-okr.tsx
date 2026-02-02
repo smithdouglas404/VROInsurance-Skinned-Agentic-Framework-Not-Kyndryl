@@ -277,7 +277,7 @@ export default function OKRDashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="Items Needing Attention" />
+          <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-progress')} data-testid="metric-progress">

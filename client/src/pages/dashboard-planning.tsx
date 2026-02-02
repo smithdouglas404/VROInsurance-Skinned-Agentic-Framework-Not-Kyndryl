@@ -289,7 +289,7 @@ export default function PlanningDashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="Items Needing Attention" />
+          <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-phase')} data-testid="metric-phase">

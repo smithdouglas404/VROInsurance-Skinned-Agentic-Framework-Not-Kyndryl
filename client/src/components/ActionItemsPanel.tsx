@@ -23,6 +23,7 @@ interface Intervention {
 interface ActionItemsPanelProps {
   maxItems?: number;
   title?: string;
+  agentFilter?: string;
 }
 
 const severityColors: Record<string, string> = {
@@ -43,7 +44,8 @@ const typeIcons: Record<string, React.ReactNode> = {
 
 export function ActionItemsPanel({ 
   maxItems = 5, 
-  title = "Items Needing Attention"
+  title = "Items Needing Attention",
+  agentFilter
 }: ActionItemsPanelProps) {
   const [interventions, setInterventions] = useState<Intervention[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +60,12 @@ export function ActionItemsPanel({
           const data = await response.json();
           const interventionsList = data.interventions || data;
           let filtered = interventionsList.filter((i: Intervention) => i.status === 'pending');
+          
+          if (agentFilter) {
+            filtered = filtered.filter((i: Intervention) => 
+              i.agentSource.toLowerCase().includes(agentFilter.toLowerCase())
+            );
+          }
           
           filtered.sort((a: Intervention, b: Intervention) => {
             const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -76,7 +84,7 @@ export function ActionItemsPanel({
     fetchInterventions();
     const interval = setInterval(fetchInterventions, 30000);
     return () => clearInterval(interval);
-  }, [maxItems]);
+  }, [maxItems, agentFilter]);
 
   const toggleExpand = (id: string) => {
     setExpandedId(expandedId === id ? null : id);

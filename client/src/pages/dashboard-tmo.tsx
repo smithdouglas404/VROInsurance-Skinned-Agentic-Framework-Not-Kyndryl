@@ -365,7 +365,7 @@ export default function TMODashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="Items Needing Attention" />
+          <ActionItemsPanel title="TMO Items Needing Attention" agentFilter="TMO" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-adoption')} data-testid="metric-adoption">

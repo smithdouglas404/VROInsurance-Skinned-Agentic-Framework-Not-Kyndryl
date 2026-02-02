@@ -277,7 +277,7 @@ export default function FinOpsDashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="Items Needing Attention" />
+          <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-budget')} data-testid="metric-budget">

@@ -266,7 +266,7 @@ export default function GovernanceDashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="Items Needing Attention" />
+          <ActionItemsPanel title="Governance Items Needing Attention" agentFilter="Governance" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
             <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-decisions')} data-testid="metric-decisions">
