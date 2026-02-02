@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
+import { useToast } from '@/hooks/use-toast';
 import { useEntityDrilldown } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { AICoPilot } from './AICoPilot';
@@ -282,13 +283,34 @@ interface RegistryContentProps {
 }
 
 function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) {
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
+  
   const handleActionClick = (action: { targetEntityType?: string; targetEntityId?: string; type: string }) => {
     if (onNavigate && action.targetEntityType && action.targetEntityId) {
       onNavigate(action.targetEntityType, action.targetEntityId);
     }
   };
 
-  const handleRelatedItemClick = (item: { entityType: string; entityId: string }) => {
+  const handleRelatedItemClick = (item: { entityType: string; entityId: string; name: string; status?: string }) => {
+    const placeholderIds = ['at-risk', 'blocking', 'risk-owners', 'all', 'recent', 'anomalies', 'data-quality', 'integrations'];
+    
+    if (placeholderIds.includes(item.entityId)) {
+      if (item.entityType === 'project') {
+        navigate('/');
+        toast({
+          title: item.name,
+          description: `View filtered by: ${item.status || item.entityId}`,
+        });
+      } else {
+        toast({
+          title: item.name,
+          description: `${item.entityType} • ${item.status || 'View details in related systems'}`,
+        });
+      }
+      return;
+    }
+    
     if (onNavigate) {
       onNavigate(item.entityType, item.entityId);
     }
