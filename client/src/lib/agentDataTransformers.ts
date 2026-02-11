@@ -246,20 +246,12 @@ export function getChangeReadinessFromDivisions(mode: DataMode): TransformedRead
     'Sustainment practices'
   ];
   const targets = [90, 80, 85, 75, 70];
-  
-  const avgDivisionProgress = divisions.reduce((sum, d) => {
-    const avgOkrProgress = d.okrs.reduce((s, o) => {
-      const avgKrProgress = o.keyResults.reduce((ks, kr) => ks + kr.progress, 0) / (o.keyResults.length || 1);
-      return s + avgKrProgress;
-    }, 0) / (d.okrs.length || 1);
-    return sum + avgOkrProgress;
-  }, 0) / divisions.length;
-  
-  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
+
+  const vroScores = [82, 74, 68, 58, 52];
+  const pmoScores = [65, 55, 48, 38, 32];
   
   return categories.map((cat, i) => {
-    const baseScore = Math.round(avgDivisionProgress * (1 - i * 0.05));
-    const score = Math.max(20, Math.min(100, baseScore + mult.readinessBoost));
+    const score = mode === 'VRO' ? vroScores[i] : pmoScores[i];
     
     return {
       category: cat,
@@ -284,20 +276,28 @@ export interface TransformedStakeholderGroup {
 }
 
 export function getStakeholderGroupsFromDivisions(mode: DataMode): TransformedStakeholderGroup[] {
-  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  return divisions.map((div, i) => {
-    const baseEngagement = 50 + Math.round(div.changePercent * 2) + (div.okrs.length * 5);
-    const engagement = Math.max(20, Math.min(100, baseEngagement + mult.adoptionBoost));
-    
-    const sentiment = engagement > 80 ? 'positive' : engagement > 60 ? 'neutral' : engagement > 40 ? 'mixed' : 'negative';
-    const estimatedStaff = Math.round(lgCompanyOverview.employees / divisions.length);
+  const segmentProfiles: Record<string, { staff: number; vroEngagement: number; pmoEngagement: number }> = {
+    'Motor Insurance':       { staff: 4200, vroEngagement: 88, pmoEngagement: 62 },
+    'Non-Motor Insurance':   { staff: 2800, vroEngagement: 72, pmoEngagement: 48 },
+    'Health Insurance':      { staff: 1650, vroEngagement: 81, pmoEngagement: 55 },
+    'Life Insurance':        { staff: 2100, vroEngagement: 76, pmoEngagement: 51 },
+    'Agency Network':        { staff: 3400, vroEngagement: 84, pmoEngagement: 59 },
+    'Bancassurance':         { staff: 950,  vroEngagement: 68, pmoEngagement: 42 },
+    'Corporate & Holding':   { staff: 1100, vroEngagement: 91, pmoEngagement: 65 },
+  };
+
+  return divisions.map((div) => {
+    const profile = segmentProfiles[div.name] || { staff: 1200, vroEngagement: 70, pmoEngagement: 45 };
+    const engagement = mode === 'VRO' ? profile.vroEngagement : profile.pmoEngagement;
+
+    const sentiment: 'positive' | 'neutral' | 'mixed' | 'negative' =
+      engagement > 82 ? 'positive' : engagement > 70 ? 'neutral' : engagement > 55 ? 'mixed' : 'negative';
     
     return {
       name: div.name,
-      sentiment: sentiment as 'positive' | 'neutral' | 'mixed' | 'negative',
+      sentiment,
       engagement,
-      count: estimatedStaff,
+      count: profile.staff,
       aiActions: mode === 'VRO'
         ? `AI-personalized change support with ${div.kpis.length} KPI alignment points`
         : `Standard communication channels, ${div.kpis.length} KPIs tracked manually`,
@@ -443,24 +443,26 @@ export interface TransformedAdoptionMetric {
 }
 
 export function getAdoptionMetricsFromDivisions(mode: DataMode): TransformedAdoptionMetric[] {
-  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
+  const adoptionProfiles: Record<string, { vroAdopt: number; pmoAdopt: number; users: number }> = {
+    'Motor Insurance':       { vroAdopt: 85, pmoAdopt: 58, users: 4200 },
+    'Non-Motor Insurance':   { vroAdopt: 71, pmoAdopt: 44, users: 2800 },
+    'Health Insurance':      { vroAdopt: 78, pmoAdopt: 52, users: 1650 },
+    'Life Insurance':        { vroAdopt: 74, pmoAdopt: 49, users: 2100 },
+    'Agency Network':        { vroAdopt: 82, pmoAdopt: 56, users: 3400 },
+    'Bancassurance':         { vroAdopt: 65, pmoAdopt: 38, users: 950 },
+    'Corporate & Holding':   { vroAdopt: 89, pmoAdopt: 63, users: 1100 },
+  };
+
   return divisions.map((div, i) => {
-    const digitalKpi = div.kpis.find(k => k.name.toLowerCase().includes('digital'));
-    const baseAdoption = digitalKpi && typeof digitalKpi.value2024 === 'number' 
-      ? digitalKpi.value2024 
-      : 50 + div.changePercent * 2;
-    
-    const adoption = Math.max(20, Math.min(100, Math.round(baseAdoption + mult.adoptionBoost)));
-    const estimatedUsers = Math.round(lgCompanyOverview.employees / divisions.length);
-    
+    const profile = adoptionProfiles[div.name] || { vroAdopt: 70, pmoAdopt: 45, users: 1200 };
+    const adoption = mode === 'VRO' ? profile.vroAdopt : profile.pmoAdopt;
     const trendValue = mode === 'VRO' ? 8 + i * 2 : 2 + i;
     
     return {
       division: div.name,
       adoption,
       target: 90,
-      users: estimatedUsers,
+      users: profile.users,
       trend: `+${trendValue}%`,
       aiInsight: mode === 'VRO'
         ? `AI-driven onboarding achieving ${adoption + 5}% activation rate`
@@ -521,7 +523,11 @@ export function getInitiativesFromDivisions(mode: DataMode): TransformedInitiati
     const baseProgress = project.status === 'completed' ? 100 : project.status === 'in-progress' ? 50 : 10;
     const progress = Math.min(100, Math.max(0, baseProgress + mult.progressBoost));
     
-    const estimatedUsers = Math.round(lgCompanyOverview.employees / divisions.length);
+    const staffLookup: Record<string, number> = {
+      'Motor Insurance': 4200, 'Non-Motor Insurance': 2800, 'Health Insurance': 1650,
+      'Life Insurance': 2100, 'Agency Network': 3400, 'Bancassurance': 950, 'Corporate & Holding': 1100,
+    };
+    const estimatedUsers = staffLookup[project.division] || 1200;
     
     const initiativeStatus: 'on-track' | 'at-risk' | 'complete' = mode === 'VRO'
       ? (project.status === 'completed' ? 'complete' : 'on-track')
