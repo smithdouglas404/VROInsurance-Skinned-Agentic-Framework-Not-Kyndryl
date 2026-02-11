@@ -282,11 +282,11 @@ export type Project = typeof projects.$inferSelect;
 export const projectTemplates = pgTable("project_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  slug: text("slug").notNull().unique(), // URL-friendly identifier (e.g., "FPL-Grid-Modernization")
+  slug: text("slug").notNull().unique(), // URL-friendly identifier (e.g., "Motor-Pricing-Engine")
   bu: text("bu"), // Business unit
   division: text("division"),
   description: text("description"),
-  category: text("category"), // FPL, NEER, Corporate
+  category: text("category"), // Motor, Non-Motor, Corporate
   templateData: text("template_data").notNull(), // Full JSON template
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
@@ -789,7 +789,7 @@ export const kpis = pgTable("kpis", {
   unit: text("unit").default("%"),
   trend: text("trend").default("stable"), // up, down, stable
   weight: text("weight").default("1"),
-  dataSource: text("data_source"), // e.g., "FPL 2024 10-K Filing"
+  dataSource: text("data_source"), // e.g., "Unipol Consolidated Interim Financial Report H1 2025"
   dataSourceUrl: text("data_source_url"),
   dataSourceDate: text("data_source_date"),
   measurementFrequency: text("measurement_frequency").default("quarterly"),

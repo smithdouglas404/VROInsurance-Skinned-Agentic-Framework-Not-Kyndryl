@@ -2928,9 +2928,9 @@ async function seedProjectTemplates() {
       
       const slug = file.replace('.json', '');
       let category = 'Other';
-      if (slug.startsWith('FPL-') || slug.startsWith('fpl-') || slug.startsWith('Motor-') || slug.startsWith('motor-')) category = 'Motor Insurance';
-      else if (slug.startsWith('NEER-') || slug.startsWith('neer-') || slug.startsWith('NonMotor-') || slug.startsWith('nonmotor-')) category = 'Non-Motor Insurance';
-      else if (slug.startsWith('Corp-') || slug.startsWith('corp-') || slug.startsWith('nee-')) category = 'Corporate';
+      if (slug.startsWith('Motor-') || slug.startsWith('motor-')) category = 'Motor Insurance';
+      else if (slug.startsWith('NonMotor-') || slug.startsWith('nonmotor-')) category = 'Non-Motor Insurance';
+      else if (slug.startsWith('Corp-') || slug.startsWith('corp-')) category = 'Corporate';
       
       await storage.createProjectTemplate({
         name: data.name || slug.replace(/-/g, ' '),

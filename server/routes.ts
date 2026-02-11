@@ -644,7 +644,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/templates/:name", async (req, res) => {
     try {
-      // Support both "Motor-Claims-Platform.json" and "Motor-Claims-Platform" (and legacy FPL- prefixes)
+      // Support both "Motor-Claims-Platform.json" and "Motor-Claims-Platform"
       const slug = req.params.name.replace('.json', '');
       const template = await storage.getProjectTemplateBySlug(slug);
       
@@ -2817,7 +2817,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         description: 'Enterprise transformation portfolio managing all strategic initiatives across Motor Insurance, Non-Motor Insurance, and Bancassurance',
         vision: 'To be a leading integrated insurance and financial services group, delivering innovative, customer-centric solutions while maximizing shareholder value',
         strategicThemes: JSON.stringify(themeIds),
-        owner: 'John Ketchum - Chairman & CEO',
+        owner: 'Carlo Cimbri - Chairman & CEO',
         status: 'active',
         budgetAllocation: '8500',
         budgetUnit: '€M',
