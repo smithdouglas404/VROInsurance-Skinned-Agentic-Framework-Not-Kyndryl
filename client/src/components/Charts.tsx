@@ -87,7 +87,7 @@ export function CycleTimeChart({ mode, refreshKey }: ChartProps) {
         </div>
         <CardDescription className="flex items-center gap-2">
           Average days from intake to approval (Target: &lt;7 days)
-          <Citation citation={citations.forecastAccuracy} />
+          <Citation citation={citations.combinedRatio} />
         </CardDescription>
       </CardHeader>
       <CardContent>

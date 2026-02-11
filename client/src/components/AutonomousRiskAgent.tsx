@@ -70,52 +70,52 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
     const er = risk as EnterpriseRisk;
     const interventions: Record<string, { intervention: string; impact: string; confidence: number; agentSource: string }> = {
       'Natural catastrophe and severe weather exposure': {
-        intervention: 'Activate catastrophe reserve acceleration program. Pre-position claims adjusters and engage reinsurance capacity. Review retrocession agreements with partner reinsurers.',
-        impact: 'Reduce claims settlement time by 40%, minimize policyholder impact',
+        intervention: 'Activate catastrophe reserve acceleration for Q4 storm season. Atmospheric events at 6.1% of Non-Life loss ratio (up from 5.4% FY24). Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty — current attachment point may need raising given 2025 frequency trends. Accelerate parametric flood product pilot (EPIC-NM-203).',
+        impact: 'Each +1pp atmospheric event impact = ~€68m additional claims. Protect €703m Non-Life pre-tax result',
         confidence: 92,
-        agentSource: 'Resilience Agent'
+        agentSource: 'Catastrophe Risk Agent'
       },
-      'Project execution and development': {
-        intervention: 'Implement parallel permitting workflows. Engage additional interconnection consultants. Prioritize projects with highest execution certainty.',
-        impact: 'Maintain 85%+ of buildout target, protect pipeline value',
-        confidence: 84,
-        agentSource: 'Planning Agent'
-      },
-      'Equipment and infrastructure reliability': {
-        intervention: 'Accelerate predictive maintenance analytics deployment. Increase spare parts inventory for critical transformers. Expedite substation automation upgrades.',
-        impact: 'Reduce claims processing delays by 25%, improve settlement time metrics',
+      'Motor underwriting risk': {
+        intervention: 'Motor CoR at 94.2% (loss 71.0%, expense 23.2%) — 0.8pp below 95% target. Accelerate Smart Move telematics rollout to remaining 2.1m unequipped vehicles. Review MTPL pricing in regions where retention is below 82%. Monitor atmospheric events exposure in Northern Italy flood zones.',
+        impact: 'Lock in €42m underwriting profit outperformance vs plan. Protect 3.4m telematics-driven frequency gains',
         confidence: 88,
-        agentSource: 'Operations Agent'
+        agentSource: 'Underwriting Agent'
       },
-      'Rate case outcomes': {
-        intervention: 'Strengthen regulatory stakeholder engagement. Document capital investment benefits for customers. Prepare multi-scenario financial models.',
-        impact: 'Protect ROE within approved band, maintain capital access',
-        confidence: 79,
-        agentSource: 'Governance Agent'
+      'Life guarantee and lapse risk': {
+        intervention: 'CSM at €2,619m with 60% of €40.1bn Life reserves at 0% guaranteed rate — lapse risk is elevated in rising rate environment. NB CSM at €173m vs release of €211m creates net consumption. Increase Unit-Linked mix (currently 11.4% of premiums, +48.1% growth) to improve CSM generation. Review Arca Vita bancassurance product mix through BPER.',
+        impact: 'Protect €2,619m CSM. Accelerate toward €1.0bn cumulative NBV target (currently €231m annualized)',
+        confidence: 84,
+        agentSource: 'Life Actuarial Agent'
       },
-      'Interest rate exposure': {
-        intervention: 'Evaluate interest rate hedging opportunities. Accelerate high-priority financings before further rate increases. Optimize capital structure.',
-        impact: 'Lock in favorable rates for €5B+ of planned issuances',
-        confidence: 76,
-        agentSource: 'FinOps Agent'
-      },
-      'Supply chain constraints': {
-        intervention: 'Diversify supplier base for solar panels and batteries. Negotiate long-term supply agreements. Qualify domestic manufacturing alternatives.',
-        impact: 'Reduce supply chain risk by 50%, ensure project timelines',
-        confidence: 82,
-        agentSource: 'Procurement Agent'
-      },
-      'Power price volatility': {
-        intervention: 'Increase hedge ratios for merchant exposure. Pursue additional long-term PPA opportunities. Optimize real-time trading strategies.',
-        impact: 'Reduce earnings volatility, protect margin certainty',
-        confidence: 81,
-        agentSource: 'Trading Agent'
-      },
-      'Nuclear operations': {
-        intervention: 'Enhance NRC compliance monitoring. Strengthen safety culture programs. Expedite license extension applications.',
-        impact: 'Maintain 90%+ capacity factor, ensure continued operations',
+      'Regulatory and compliance risk': {
+        intervention: 'DORA compliance at 78% — IVASS post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment. IFRS 17 CSM disclosure requirements increasing for FY25 annual report. CSRD first full reporting year 2025 — double materiality assessment required. Engage Big4 for DORA gap assessment.',
+        impact: 'Avoid potential IVASS supervisory measures. Estimated remediation cost if deadline missed: €15-25m',
         confidence: 94,
-        agentSource: 'Nuclear Safety Agent'
+        agentSource: 'Regulatory Compliance Agent'
+      },
+      'Investment and market risk': {
+        intervention: 'Investment portfolio at €60.1bn with bonds at 79.5% (IT Govies 29.4%, Corporate 30.9%). Duration mismatch +0.3y (assets 5.2y vs liabilities 5.8y). Total yield 5.5% (coupons 4.3% + gains 1.3%). Evaluate reallocation of €400m from low-yield government bonds to infrastructure debt. Review alternative investments allocation (5.6%) for uplift to 7.2%.',
+        impact: 'Incremental yield: +12bps = €72m/year. Optimize €6,502m excess capital over SCR',
+        confidence: 81,
+        agentSource: 'Investment Risk Agent'
+      },
+      'Health segment capacity risk': {
+        intervention: 'Health premiums at €923m (+12.7%) exceeding 7.7% CAGR plan. UniSalute with 51 medical centres at 78% utilization — approaching capacity constraints in key regions. Evaluate 3 new centres in Puglia, Sardegna, Calabria. Expand SiSalute digital health platform to absorb 15% of routine consultations and reduce physical centre pressure.',
+        impact: 'Enable Health premium growth to €1.4-1.6bn by 2027. Protect 87.7% CoR advantage',
+        confidence: 82,
+        agentSource: 'Health Operations Agent'
+      },
+      'Cyber underwriting risk': {
+        intervention: 'Italian SME cyber insurance market growing 28% YoY. Unipol cyber product (EPIC-NM-204) in portfolio-backlog stage. Claims frequency data scarcity creates pricing uncertainty. Partner with cyber security firms for integrated risk assessment. Build actuarial pricing model using EU ENISA threat landscape data.',
+        impact: 'Capture 5% Italian SME cyber market within 18 months. Target €30m GWP from new cyber line',
+        confidence: 76,
+        agentSource: 'Specialty Lines Agent'
+      },
+      'Distribution concentration risk': {
+        intervention: 'Agent channel at 88% of distribution — concentration risk if agent demographics shift. Average agent age 52, 15% expected retirement within 5 years. Bancassurance (BPER) at only 5% of NL distribution vs 44% of Life. Accelerate BPER NL product penetration. Launch digital direct channel (Linear at €207m) for younger demographics.',
+        impact: 'Reduce agent dependency from 88% to 75% by 2027. Achieve €1.0bn NL bancassurance target',
+        confidence: 79,
+        agentSource: 'Distribution Strategy Agent'
       }
     };
     
@@ -342,7 +342,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
           </Button>
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          AI agents continuously monitor your portfolio and propose interventions based on 10-K risk factors
+          AI agents continuously monitor your portfolio and propose interventions based on 9M25 financial data, Solvency II reporting, and IVASS regulatory requirements
         </p>
       </CardHeader>
       
@@ -382,7 +382,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
                           <div className="flex items-center gap-2">
                             <p className="text-xs text-gray-500">Detected by {risk.agentSource}</p>
                             {risk.source === 'enterprise' && (
-                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">10-K Risk Factor</Badge>
+                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">9M25 Risk Factor</Badge>
                             )}
                             {getTrendBadge(risk.trend)}
                           </div>

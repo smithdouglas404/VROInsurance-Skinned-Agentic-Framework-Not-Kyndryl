@@ -798,7 +798,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       entityName = `${config.name} - Compliance Status`;
       metrics = {
         'Compliance Score': `${agentData.metrics.avgConfidence}%`,
-        'FCA Aligned': 'Yes',
+        'IVASS Aligned': 'Yes',
         'Last Audit': 'Q4 2025',
         'Open Issues': agentData.risks.filter(r => r.severity === 'high').length
       };

@@ -97,7 +97,7 @@ const BUSINESS_CASES: BusinessCase[] = [
     riskLevel: 'medium',
     aiRecommendations: [
       { type: 'opportunity', text: 'Expand scope to include motor insurance for 40% additional benefit', impact: '+€1.2m NPV' },
-      { type: 'improvement', text: 'Add model explainability requirements for FCA compliance', impact: 'Regulatory alignment' }
+      { type: 'improvement', text: 'Add model explainability requirements for IVASS compliance', impact: 'Regulatory alignment' }
     ],
     governanceStage: 'Technical Review Board',
     nextMilestone: 'Architecture Approval - Jan 12'

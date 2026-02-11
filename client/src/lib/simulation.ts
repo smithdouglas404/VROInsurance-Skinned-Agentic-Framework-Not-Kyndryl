@@ -187,14 +187,14 @@ export const generatePMOGovernanceHealth = () => {
 
 export const generateVROStats = () => ({
   cycleTime: { value: randomInt(4, 6), unit: "days", change: randomInt(-82, -78) },
-  forecastAccuracy: { value: randomInt(83, 87), unit: "%", change: randomInt(38, 45) },
+  combinedRatio: { value: randomInt(83, 87), unit: "%", change: randomInt(38, 45) },
   costVariance: { value: randomInt(8, 12), unit: "±%", change: randomInt(-58, -52) },
   overheadReduction: { value: randomInt(73, 78), unit: "%", change: randomInt(70, 78) }
 });
 
 export const generatePMOStats = () => ({
   cycleTime: { value: randomInt(22, 28), unit: "days", change: randomInt(-12, -8) },
-  forecastAccuracy: { value: randomInt(58, 65), unit: "%", change: randomInt(5, 12) },
+  combinedRatio: { value: randomInt(58, 65), unit: "%", change: randomInt(5, 12) },
   costVariance: { value: randomInt(22, 28), unit: "±%", change: randomInt(-8, -2) },
   overheadReduction: { value: randomInt(12, 18), unit: "%", change: randomInt(8, 15) }
 });
@@ -206,10 +206,10 @@ export const citations = {
     source: "Unipol Consolidated Interim Financial Report H1 2025, p.12",
     context: "Gross Written Premium target"
   },
-  forecastAccuracy: {
-    value: "85%",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.45",
-    context: "Strategic planning accuracy target"
+  combinedRatio: {
+    value: "93.5%",
+    source: "9M25 Consolidated Results (7 Nov 2025), p.14",
+    context: "Group combined ratio target"
   },
   transformationRisk: {
     value: "Principal Risk",

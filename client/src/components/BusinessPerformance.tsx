@@ -53,28 +53,28 @@ function CorporateKPIs() {
       value: lgAnnualReportData.prtVolume.actual2025,
       unit: lgAnnualReportData.prtVolume.unit,
       baseline: `2024: €${lgAnnualReportData.prtVolume.baseline2024}bn`,
-      target: `Target: €${lgAnnualReportData.prtVolume.target2026}bn`,
-      progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2026) * 100),
+      target: `Target: €${lgAnnualReportData.prtVolume.target2027}bn`,
+      progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2027) * 100),
       color: "text-[#183A56]",
       source: lgAnnualReportData.prtVolume.source
     },
     { 
-      label: "Forecast Accuracy", 
-      value: lgAnnualReportData.forecastAccuracy.actual2025,
-      unit: lgAnnualReportData.forecastAccuracy.unit,
-      baseline: `2024: ${lgAnnualReportData.forecastAccuracy.baseline2024}%`,
-      target: `Target: ${lgAnnualReportData.forecastAccuracy.target2026}%`,
-      progress: Math.round((lgAnnualReportData.forecastAccuracy.actual2025 / lgAnnualReportData.forecastAccuracy.target2026) * 100),
+      label: "Combined Ratio", 
+      value: lgAnnualReportData.combinedRatio.actual2025,
+      unit: lgAnnualReportData.combinedRatio.unit,
+      baseline: `2024: ${lgAnnualReportData.combinedRatio.baseline2024}%`,
+      target: `Target: ${lgAnnualReportData.combinedRatio.target2027}%`,
+      progress: Math.round((lgAnnualReportData.combinedRatio.actual2025 / lgAnnualReportData.combinedRatio.target2027) * 100),
       color: "text-[#2E7D32]",
-      source: lgAnnualReportData.forecastAccuracy.source
+      source: lgAnnualReportData.combinedRatio.source
     },
     { 
       label: "Cost Savings", 
       value: lgAnnualReportData.costSavings.actual2025,
       unit: "€m",
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.costSavings.baseline2024)}`,
-      target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2026)}`,
-      progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2026) * 100),
+      target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2027)}`,
+      progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2027) * 100),
       color: "text-[#2E7D32]",
       source: lgAnnualReportData.costSavings.source
     },
@@ -83,8 +83,8 @@ function CorporateKPIs() {
       value: lgAnnualReportData.digitalInvestment.actual2025,
       unit: "€m",
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.baseline2024)}`,
-      target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2026)}`,
-      progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2026) * 100),
+      target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2027)}`,
+      progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2027) * 100),
       color: "text-[#183A56]",
       source: lgAnnualReportData.digitalInvestment.source
     }
@@ -94,7 +94,7 @@ function CorporateKPIs() {
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
         <Building2 className="h-4 w-4 text-gray-500" />
-        <span className="text-sm font-medium text-gray-600">Corporate KPIs (Unipol Interim Financial Report H1 2025)</span>
+        <span className="text-sm font-medium text-gray-600">Corporate KPIs (9M25 Consolidated Results)</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {kpis.map((kpi, i) => (
@@ -475,7 +475,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">
-            {mode === "VRO" ? "Unipol Energy Business Performance (VRO)" : "Unipol Energy Business Performance (PMO)"}
+            {mode === "VRO" ? "Unipol Group Business Performance (VRO)" : "Unipol Group Business Performance (PMO)"}
           </h2>
           <p className="text-muted-foreground">
             {mode === "VRO" 
@@ -503,7 +503,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <MetricCard 
           title="Core Operating Profit" 
-          value={`$${mode === "VRO" ? coreOperatingProfit.value2024 : Math.round(coreOperatingProfit.value2024 * pmoMultiplier)}`}
+          value={`€${mode === "VRO" ? coreOperatingProfit.value2024 : Math.round(coreOperatingProfit.value2024 * pmoMultiplier)}`}
           change={mode === "VRO" ? coreOperatingProfit.change : Math.round(coreOperatingProfit.change * pmoMultiplier)}
           unit="m"
           icon={TrendingUp}

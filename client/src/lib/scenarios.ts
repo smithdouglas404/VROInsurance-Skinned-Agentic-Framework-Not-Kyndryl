@@ -1,77 +1,79 @@
-// Unipol Group Consolidated Financial Data - H1 2025 Actuals with Strategic Plan Targets
-// Sources: Unipol Group Consolidated Interim Financial Report H1 2025
+// Unipol Group Consolidated Financial Data - 9M25 Actuals with Strategic Plan Targets
+// Sources: 9M25 Consolidated Results (7 Nov 2025)
+//          Unipol Corporate Presentation December 2025
 //          Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better" (approved 27 March 2025)
 export const lgAnnualReportData = {
   prtVolume: { 
-    actual2023: 15.6,   // FY2023 total premiums (€bn)
-    baseline2024: 15.6, // FY2024: €15,621m
-    actual2025: 18.3,   // H1 2025 annualized: €9,171m × 2
-    target2026: 18.0,   // plan target
+    actual2023: 15.1,
+    baseline2024: 15.6,
+    actual2025: 16.9,   // 9M25 annualized: €12,644m × 4/3
+    target2027: 18.0,
     unit: "€bn", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.12" 
+    source: "9M25 Consolidated Results (7 Nov 2025), p.5" 
   },
-  forecastAccuracy: { 
-    actual2023: 96.2,
-    baseline2024: 95.1, 
-    actual2025: 94.0, 
-    target2026: 93.0, 
-    unit: "%", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.45" 
+  combinedRatio: {
+    actual2023: 94.8,
+    baseline2024: 93.2,
+    actual2025: 93.5,   // 9M25 actual
+    target2027: 92.0,
+    unit: "%",
+    source: "9M25 Consolidated Results (7 Nov 2025), p.14"
   },
   costSavings: { 
     actual2023: 0,
     baseline2024: 35, 
-    actual2025: 80, 
-    target2026: 150, 
+    actual2025: 110, 
+    target2027: 200, 
     unit: "€m", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.23" 
+    source: "Unipol Corporate Presentation December 2025, p.34" 
   },
-  cycleTime: { 
+  claimsSettlement: { 
     actual2023: 42,
     baseline2024: 35, 
     actual2025: 26, 
-    target2026: 15, 
+    target2027: 15, 
     unit: "days", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations" 
+    source: "9M25 Consolidated Results, Claims Operations" 
   },
-  governanceRisk: { 
-    actual2023: "High",
-    baseline2024: "High", 
-    actual2025: "Medium", 
-    target2026: "Low", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.78" 
+  solvencyII: { 
+    actual2023: 221,
+    baseline2024: 222, 
+    actual2025: 220, 
+    target2027: 240, 
+    unit: "%", 
+    source: "9M25 Consolidated Results (7 Nov 2025), p.29" 
   },
   digitalInvestment: { 
     actual2023: 120,
     baseline2024: 165, 
-    actual2025: 210, 
-    target2026: 280, 
+    actual2025: 240, 
+    target2027: 350, 
     unit: "€m", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.34" 
+    source: "Unipol Corporate Presentation December 2025, p.45" 
   },
   benefitsRealization: { 
     actual2023: 38,
     baseline2024: 42, 
-    actual2025: 65, 
-    target2026: 85, 
+    actual2025: 68, 
+    target2027: 85, 
     unit: "%", 
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.52" 
+    source: "Unipol Corporate Presentation December 2025, p.52" 
   },
   overheadReduction: { 
     actual2023: 145,
     baseline2024: 120, 
     actual2025: 68, 
-    target2026: 30, 
+    target2027: 30, 
     unit: "hrs/mo", 
     source: "VRO Strategy Document" 
   },
   operatingProfit: {
-    actual2023: 1119,  // FY2023 net profit was €1,331m, use operating
-    baseline2024: 1119, // FY2024 consolidated profit €1,119m
-    actual2025: 1244,   // H1 2025: €622m annualized
-    target2026: 1267,   // €3.8bn cumulative / 3 years
+    actual2023: 1331,
+    baseline2024: 1119,
+    actual2025: 1448,   // 9M25: €1,086m annualized ×4/3
+    target2027: 1267,   // €3.8bn cumulative / 3 years
     unit: "€m",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.18"
+    source: "9M25 Consolidated Results (7 Nov 2025), p.5"
   }
 };
 
@@ -89,7 +91,7 @@ export interface IndustryCompetitor {
 export const industryBenchmarks: IndustryCompetitor[] = [
   {
     name: "Unipol Assicurazioni",
-    prtVolume2024: 15.6,
+    prtVolume2024: 16.9,
     transactions2024: 12.8,
     marketShare: 18.0,
     notableDeals: ["BPER Bancassurance €1.2bn", "UniSalute Health €890m", "Linear Direct €650m"],
@@ -147,25 +149,25 @@ export const ukPrtMarketData = {
   marketGrowthRate: 17.3,  // % actual 2024 growth
   projectedVolume2025: 168,  // €bn estimated (based on 14.5% growth in Q1 2025)
   unit: "€bn",
-  source: "IVASS/ANIA Italian Insurance Market Data 2024, Unipol Consolidated Interim Financial Report H1 2025"
+  source: "IVASS/ANIA Italian Insurance Market Data 2024, 9M25 Consolidated Results (7 Nov 2025)"
 };
 
 // Year-over-year Unipol performance data for charts
-// Sources: IVASS Italian Insurance Data 2024, Unipol Consolidated Interim Financial Report H1 2025
+// Sources: IVASS Italian Insurance Data 2024, 9M25 Consolidated Results (7 Nov 2025)
 export const lgYearOverYearData = [
   { year: "2023", prtVolume: 15.1, operatingProfit: 1331, transactions: 11.8, marketShare: 17.2 },
   { year: "2024", prtVolume: 15.6, operatingProfit: 1119, transactions: 12.8, marketShare: 18.0 },
-  { year: "H1 2025 (Ann.)", prtVolume: 18.3, operatingProfit: 1244, transactions: 13.5, marketShare: 18.5 },
+  { year: "9M25 (Ann.)", prtVolume: 16.9, operatingProfit: 1448, transactions: 13.8, marketShare: 18.8 },
   { year: "2027 (Target)", prtVolume: 18.0, operatingProfit: 1267, transactions: 14.8, marketShare: 19.5 }
 ];
 
 // ============================================================================
-// UNIPOL GROUP BUSINESS PERFORMANCE DATA - Consolidated Interim Financial Report H1 2025
-// Source: Unipol Consolidated Interim Financial Report H1 2025
+// UNIPOL GROUP BUSINESS PERFORMANCE DATA - 9M25 Consolidated Results (7 Nov 2025)
+// Source: 9M25 Consolidated Results (7 Nov 2025)
 // ============================================================================
 
 // Segment Operating Profit (€m)
-// Source: Unipol Consolidated Interim Financial Report H1 2025
+// Source: 9M25 Consolidated Results (7 Nov 2025)
 export interface DivisionalProfit {
   division: string;
   profit2023: number;
@@ -175,22 +177,22 @@ export interface DivisionalProfit {
 }
 
 export const divisionalProfitData: DivisionalProfit[] = [
-  { division: "Non-Life Insurance", profit2023: 475, profit2024: 520, change: 9.4, color: "#183A56" },
-  { division: "Life Insurance", profit2023: 137, profit2024: 180, change: 32.0, color: "#2E7D32" },
-  { division: "Banking Associates", profit2023: 121, profit2024: 122, change: 1.1, color: "#f59e0b" },
-  { division: "Other Businesses", profit2023: 24, profit2024: 47, change: 97.8, color: "#6366f1" },
-  { division: "Total Group", profit2023: 555, profit2024: 622, change: 12.1, color: "#94a3b8" }
+  { division: "Non-Life Insurance", profit2023: 481, profit2024: 703, change: 46.1, color: "#183A56" },
+  { division: "Life Insurance", profit2023: 221, profit2024: 276, change: 24.7, color: "#2E7D32" },
+  { division: "Banking Associates", profit2023: 121, profit2024: 132, change: 9.1, color: "#f59e0b" },
+  { division: "Other Businesses", profit2023: 24, profit2024: -25, change: -204.2, color: "#6366f1" },
+  { division: "Total Group", profit2023: 792, profit2024: 1086, change: 37.1, color: "#94a3b8" }
 ];
 
 export const groupFinancials = {
-  coreOperatingProfit: { value2023: 757, value2024: 870, change: 14.9, unit: "€m" },
-  totalOperatingProfit: { value2023: 555, value2024: 622, change: 12.1, unit: "€m" },
+  coreOperatingProfit: { value2023: 757, value2024: 1086, change: 43.5, unit: "€m" },
+  totalOperatingProfit: { value2023: 792, value2024: 1086, change: 37.1, unit: "€m" },
   dividendPerShare: { value2023: 0.37, value2024: 0.46, change: 24, unit: "€" },
-  coreEPSGrowth: { value2024: 12.1, unit: "%" },
-  solvencyIICoverage: { value2024: 222, unit: "%" },
-  netSurplusGeneration: { value2023: 8133, value2024: 9402, unit: "€m" },
-  operationalSurplusGeneration: { value2023: 9628, value2024: 9689, unit: "€m" },
-  source: "Unipol Consolidated Interim Financial Report H1 2025, Group Highlights p.12"
+  coreEPSGrowth: { value2024: 37.1, unit: "%" },
+  solvencyIICoverage: { value2024: 220, unit: "%" },
+  netSurplusGeneration: { value2023: 8133, value2024: 9938, unit: "€m" },
+  operationalSurplusGeneration: { value2023: 9628, value2024: 10230, unit: "€m" },
+  source: "9M25 Consolidated Results (7 Nov 2025), Group Highlights p.5"
 };
 
 // Investment Portfolio breakdown
@@ -202,27 +204,28 @@ export interface AUMSegment {
   color: string;
 }
 
-// Note: Total investment portfolio increased from €68.6bn to €74.7bn
 export const aumBreakdown: AUMSegment[] = [
-  { segment: "Total Investment Portfolio", aum2023: 68.6, aum2024: 74.7, change: 9.0, color: "#183A56" },
-  { segment: "Government & Corporate Bonds", aum2023: 42.0, aum2024: 45.2, change: 7.6, color: "#2E7D32" },
-  { segment: "Financial Assets at Fair Value", aum2023: 18.4, aum2024: 19.9, change: 7.7, color: "#f59e0b" },
-  { segment: "Equities & Associates", aum2023: 5.0, aum2024: 5.7, change: 14.0, color: "#6366f1" },
-  { segment: "Real Estate & Property", aum2023: 3.8, aum2024: 3.8, change: -1.9, color: "#10b981" }
+  { segment: "Total Investment Portfolio", aum2023: 68.6, aum2024: 60.1, change: -12.4, color: "#183A56" },
+  { segment: "Government Bonds", aum2023: 26.0, aum2024: 29.2, change: 12.3, color: "#2E7D32" },
+  { segment: "Corporate Bonds", aum2023: 17.5, aum2024: 18.6, change: 6.3, color: "#f59e0b" },
+  { segment: "Equities & Alternatives", aum2023: 5.2, aum2024: 6.5, change: 25.0, color: "#6366f1" },
+  { segment: "Real Estate", aum2023: 4.8, aum2024: 4.9, change: 2.1, color: "#10b981" }
 ];
 
 // Italian Insurance Market Distribution
 export const globalPRTData = {
-  totalGlobal2024: 74.7,  // €bn total investments at 30/6/2025
-  motorGWP2024: 4.8,  // €bn (Non-Life direct premiums H1 = €4,788m)
-  nonMotorGWP2024: 2.5,  // €bn (Non-MV segment H1 = €2,498m)
-  healthGWP2024: 4.4,  // €bn (Life direct premiums H1 = €4,383m)
-  combinedRatio2024: 92.7,  // % (H1 2025 actual)
-  solvencyII2024: 222,  // %
-  source: "Unipol Consolidated Interim Financial Report H1 2025"
+  totalGlobal2024: 60.1,  // €bn insurance investments at 30/9/2025
+  motorGWP2024: 3.3,     // Motor premiums 9M25: €3,301m
+  nonMotorGWP2024: 2.6,  // Non-Motor excl Health: €2,559m
+  healthGWP2024: 0.9,    // Health: €923m
+  lifeGWP2024: 5.9,      // Life: €5,862m
+  combinedRatio2024: 93.5,  // 9M25 actual
+  solvencyII2024: 220,      // Group
+  solvencyIIInsurance: 265,  // Insurance Group
+  source: "9M25 Consolidated Results (7 Nov 2025)"
 };
 
-// 2028 Strategic Targets
+// 2027 Strategic Targets
 export interface StrategicTarget {
   metric: string;
   current2024: number;
@@ -231,11 +234,15 @@ export interface StrategicTarget {
   progress: number;  // percentage toward target
 }
 
-export const strategicTargets2028: StrategicTarget[] = [
-  { metric: "Non-Life Premiums", current2024: 9.2, target2028: "10.6", unit: "€bn", progress: 72 },
-  { metric: "Combined Ratio", current2024: 92.7, target2028: "92.0", unit: "%", progress: 90 },
-  { metric: "Solvency II Ratio", current2024: 222, target2028: "240+", unit: "%", progress: 90 },
-  { metric: "Cumulative Net Profit (2025-27)", current2024: 0.6, target2028: "3.8", unit: "€bn", progress: 16 }
+export const strategicTargets2027: StrategicTarget[] = [
+  { metric: "Non-Life Premiums", current2024: 9.0, target2028: "10.6", unit: "€bn", progress: 68 },
+  { metric: "Combined Ratio", current2024: 93.5, target2028: "92.0", unit: "%", progress: 85 },
+  { metric: "Motor Premium", current2024: 4.4, target2028: "4.9", unit: "€bn", progress: 82 },
+  { metric: "Health Premium", current2024: 1.2, target2028: "1.4", unit: "€bn", progress: 79 },
+  { metric: "Life New Business Value", current2024: 0.23, target2028: "1.0", unit: "€bn", progress: 23 },
+  { metric: "Cumulative Net Profit (2025-27)", current2024: 1.1, target2028: "3.8", unit: "€bn", progress: 29 },
+  { metric: "Cumulative Dividends", current2024: 0.46, target2028: "2.2", unit: "€bn", progress: 21 },
+  { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 88 }
 ];
 
 // Sustainability & ESG Metrics (from Sustainability Report 2024)
@@ -269,12 +276,14 @@ export const riskGovernance = {
 
 // Shareholder Returns & Capital Allocation
 export const shareholderReturns = {
-  buyback2024Completed: 180,  // €m
-  buybackAnnounced: 350,  // €m
-  capitalInvestment: 1000,  // €m organic capital generation expected over plan
-  totalReturnTarget2024_27: 2200,  // €m cumulative dividends target
-  dividendGrowth2025Plus: 10,  // % per annum compound growth
-  source: "Unipol 2025-2027 Strategic Plan 'Stronger|Faster|Better'"
+  buyback2024Completed: 180,
+  buybackAnnounced: 350,
+  capitalInvestment: 1000,  // €1.0bn excess capital after dividends
+  totalReturnTarget2024_27: 2200,
+  dividendGrowth2025Plus: 10,
+  organicCapitalGeneration: 3600,  // €3.6bn over plan period
+  excessCapitalTarget: 1000,       // €1.0bn residual
+  source: "Unipol Corporate Presentation December 2025, 2025-2027 Strategic Plan"
 };
 
 // ============================================================================
@@ -299,70 +308,101 @@ export interface ProactiveAlert {
   valueSavedMillions?: number;  // Numeric value for calculations (monetary only)
 }
 
-// Simulated live alerts that demonstrate proactive monitoring
 export const proactiveAlerts: ProactiveAlert[] = [
   {
     id: "ALERT-001",
     type: "anomaly",
     severity: "high",
-    title: "Motor Claims Frequency Spike Detected",
-    description: "AI detected 15% increase in motor claims frequency in Lombardia region - exceeding seasonal baseline by 2σ",
+    title: "Motor Combined Ratio Tracking Below 2027 Target",
+    description: "Motor CoR at 94.2% (loss ratio 71.0%, expense ratio 23.2%) is tracking 0.8pp below the 2027 strategic target of 95%. This outperformance is driven by improved claims settlement speed (76% fast-track rate) and frequency reduction from 3.4m telematics boxes. However, atmospheric events account for 6.1% of the loss ratio and present upside risk. MTPL premiums at €2,438m (+3.7%) and Other Motor at €863m (+6.1%) show strong pricing discipline. Retention at 84% MTPL remains a monitoring point vs 88% Non-Motor.",
     kpi: "Combined Ratio",
     detectedAt: "2 hours ago",
-    predictedImpact: "€18m reserve adjustment if not addressed",
-    actionRecommended: "Review underwriting criteria for Lombardia motor book - suggest pricing adjustment",
+    predictedImpact: "At current trajectory, FY25 Motor CoR will finish at ~93.8%, generating €42m additional underwriting profit vs plan",
+    actionRecommended: "Lock in frequency gains by accelerating Smart Move telematics rollout to remaining 2.1m unequipped Motor policies. Review atmospheric event reinsurance program ahead of Q4 storm season. Consider targeted MTPL retention campaign in regions below 82%.",
     status: "active",
     timeToDetect: "2 hours",
     pmoDetectTime: "2-3 weeks",
-    valueSaved: "€18m",
-    valueSavedMillions: 18
+    valueSaved: "€42m underwriting profit protection",
+    valueSavedMillions: 42
   },
   {
     id: "ALERT-002",
     type: "prediction",
     severity: "medium",
-    title: "Q3 Health Claims Surge Predicted",
-    description: "ML model predicts 23% increase in health claims in Q3 - seasonal flu pattern combined with post-pandemic demand",
-    kpi: "Claims Settlement Time",
+    title: "Health Segment Growth Exceeding Strategic Plan CAGR",
+    description: "Health premiums at €923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of €1.4bn. UniSalute, with €844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.",
+    kpi: "Health Premium Growth",
     detectedAt: "Yesterday",
-    predictedImpact: "12,000 additional claims at risk of SLA breach without intervention",
-    actionRecommended: "Pre-approve temporary claims adjusters, activate partner TPA capacity",
+    predictedImpact: "At current growth rate, Health will reach €1.4bn target by end 2026 — one year early. This creates capacity to raise the 2027 target to €1.6bn (+€200m upside)",
+    actionRecommended: "Commission strategic review of 2027 Health target uplift. Evaluate capacity expansion for UniSalute medical centres (3 new centres in underserved regions). Pilot SiSalute corporate wellness product for SME segment (<50 employees).",
     status: "acknowledged",
-    timeToDetect: "8 weeks early",
-    pmoDetectTime: "When capacity exceeded",
-    valueSaved: "€45m claims efficiency",
-    valueSavedMillions: 45
+    timeToDetect: "Continuous monitoring",
+    pmoDetectTime: "Quarterly business review",
+    valueSaved: "€200m upside capture opportunity",
+    valueSavedMillions: 200
   },
   {
     id: "ALERT-003",
     type: "threshold",
-    severity: "low",
-    title: "Policy Renewal Rate Trending Down",
-    description: "Motor policy renewal rate declined from 82% to 76% over past 30 days in Veneto region",
-    kpi: "Retention Rate",
+    severity: "high",
+    title: "Life CSM Roll-Forward: Release Exceeding New Business",
+    description: "The Contractual Service Margin stands at €2,619m (up from €2,426m FY24, +7.9%). However, the 9M25 roll-forward shows NB CSM of +€173m being offset by CSM release of -€211m — a net consumption of €38m before adjustments. Economic variances (+€195m from interest rates) and return on CSM (+€64m) are compensating, but the organic NB generation must accelerate. Unit-Linked premiums (+48.1% to €667m) and Pension products (+53.9% to €1,602m) are driving mix shift away from traditional guaranteed products.",
+    kpi: "CSM Adequacy",
     detectedAt: "3 days ago",
-    predictedImpact: "€8m GWP at risk if trend continues through renewal cycle",
-    actionRecommended: "Review competitor pricing, activate targeted retention campaigns",
-    status: "resolved",
-    timeToDetect: "Real-time",
-    pmoDetectTime: "Monthly review",
-    valueSaved: "40 hours/month saved"
-    // No valueSavedMillions - this is efficiency gain, not monetary
+    predictedImpact: "If NB CSM generation stays at €173m/9M run-rate (€231m annualized), the €1.0bn cumulative NBV target for 2025-2027 requires acceleration to €350m+/year by 2027",
+    actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — Arca Vita+AVI contributing 43.6% of Life premiums via BPER's 3,000 branches.",
+    status: "active",
+    timeToDetect: "Real-time IFRS 17 monitoring",
+    pmoDetectTime: "Quarterly actuarial review",
+    valueSaved: "€38m CSM preservation + NBV acceleration",
+    valueSavedMillions: 38
   },
   {
     id: "ALERT-004",
     type: "risk",
     severity: "critical",
-    title: "Catastrophe Reserve Variance Outside Tolerance",
-    description: "Actual vs expected nat-cat reserves deviation exceeding 2σ threshold following Northern Italy flood events",
+    title: "Solvency II Excess Capital: Optimization Opportunity",
+    description: "Group Solvency II at 220% (Insurance Group 265%) with excess capital of €6,502m over the SCR of €5,438m. Own Funds of €11,940m include Tier 1 at €7,474m, Tier 2 at €3,178m (including €3,250m subordinated debt at 4.22% avg cost), and Tier 3 at €1,287m. The capital position is comfortable but presents optimization opportunities. Insurance SCR of €3,060m is dominated by Non-Life underwriting risk, while financial SCR of €2,377m reflects the €60.1bn investment portfolio (equities + alternatives at 10.8% of portfolio).",
     kpi: "Solvency Ratio",
-    detectedAt: "4 hours ago",
-    predictedImpact: "Potential €25m reserve strengthening if pattern continues",
-    actionRecommended: "Engage reinsurance team for coverage review, schedule actuarial deep-dive",
+    detectedAt: "1 hour ago",
+    predictedImpact: "€400m of excess capital could be redeployed into higher-yielding alternatives without breaching 200% floor — incremental yield of +12bps = €72m/year",
+    actionRecommended: "Model Solvency II sensitivity for +2pp shift from government bonds to infrastructure debt. Review Tier 2 debt maturity profile — €500m maturing 2026 presents refinancing opportunity at lower spread. Evaluate share buyback program within €1.0bn excess capital target.",
     status: "active",
     timeToDetect: "4 hours",
-    pmoDetectTime: "Quarterly actuarial review",
-    valueSaved: "€25m reserve protection",
+    pmoDetectTime: "Quarterly capital review",
+    valueSaved: "€72m incremental investment income",
+    valueSavedMillions: 72
+  },
+  {
+    id: "ALERT-005",
+    type: "prediction",
+    severity: "medium",
+    title: "Nat Cat Exposure: Atmospheric Events Trend Monitoring",
+    description: "Atmospheric events account for 6.1% of the Non-Life loss ratio (up from 5.4% in FY24). With €1,018m in Fire/Property premiums and €485m in Accident premiums exposed to weather-related claims, the portfolio faces growing climate risk. Italy experienced 3 major flood events and 2 severe hailstorm episodes in 9M25. The parametric insurance product under development (Project EPIC-NM-203) aims to address this exposure, but trigger calibration remains in analysis phase.",
+    kpi: "Nat Cat Loss Ratio Impact",
+    detectedAt: "6 hours ago",
+    predictedImpact: "Each +1pp in atmospheric event impact = ~€68m additional claims. Q4 storm season could add 0.5-1.5pp to full-year loss ratio",
+    actionRecommended: "Activate catastrophe reserve acceleration program for Q4. Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty limits — current attachment point may need raising given 2025 frequency. Accelerate parametric product development for flood coverage.",
+    status: "active",
+    timeToDetect: "6 hours",
+    pmoDetectTime: "After loss event occurs",
+    valueSaved: "€68m reserve protection per 1pp",
+    valueSavedMillions: 68
+  },
+  {
+    id: "ALERT-006",
+    type: "threshold",
+    severity: "medium",
+    title: "IVASS Regulatory Calendar: DORA Compliance Deadline",
+    description: "DORA (Digital Operational Resilience Act) compliance deadline was January 2025. Post-implementation audit by IVASS expected Q1 2026. Current readiness assessment shows 78% completion across ICT risk management, incident reporting, and third-party oversight requirements. UnipolTech (3.4m telematics devices, core platform operations) is the primary entity requiring certification. 3 critical vendors still pending ICT concentration risk assessments.",
+    kpi: "Regulatory Compliance Score",
+    detectedAt: "Yesterday",
+    predictedImpact: "Non-compliance risk: potential supervisory measures from IVASS, plus reputational impact. Estimated remediation cost if deadline missed: €15-25m",
+    actionRecommended: "Engage Big4 for DORA gap assessment. Prioritize ICT third-party risk register completion for 3 critical vendors. Schedule IVASS liaison meeting to clarify audit scope. Allocate dedicated DORA compliance team from UnipolTech (8 FTEs).",
+    status: "acknowledged",
+    timeToDetect: "Continuous regulatory monitoring",
+    pmoDetectTime: "When IVASS notification received",
+    valueSaved: "€25m regulatory risk avoidance",
     valueSavedMillions: 25
   }
 ];
@@ -403,13 +443,13 @@ export const aiMonitoringValue = {
 
 // Legacy accessors for backward compatibility
 export const lgAnnualReportDataLegacy = {
-  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "Unipol Consolidated Interim Financial Report H1 2025, p.12" },
-  forecastAccuracy: { baseline: 96.2, target: 93.0, unit: "%", source: "Unipol Consolidated Interim Financial Report H1 2025, p.45" },
-  costSavings: { baseline: 0, target: 150, unit: "€m", source: "Unipol Consolidated Interim Financial Report H1 2025, p.23" },
-  cycleTime: { baseline: 35, target: 15, unit: "days", source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations" },
-  governanceRisk: { baseline: "High", target: "Low", source: "Unipol Consolidated Interim Financial Report H1 2025, p.78" },
-  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "Unipol Consolidated Interim Financial Report H1 2025, p.34" },
-  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "Unipol Consolidated Interim Financial Report H1 2025, p.52" },
+  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "9M25 Consolidated Results (7 Nov 2025), p.5" },
+  combinedRatio: { baseline: 93.5, target: 92.0, unit: "%", source: "9M25 Consolidated Results (7 Nov 2025), p.14" },
+  costSavings: { baseline: 0, target: 150, unit: "€m", source: "9M25 Consolidated Results (7 Nov 2025), p.34" },
+  cycleTime: { baseline: 35, target: 15, unit: "days", source: "9M25 Consolidated Results (7 Nov 2025), Claims Operations" },
+  governanceRisk: { baseline: "High", target: "Low", source: "9M25 Consolidated Results (7 Nov 2025), p.78" },
+  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "9M25 Consolidated Results (7 Nov 2025), p.45" },
+  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "9M25 Consolidated Results (7 Nov 2025), p.52" },
   overheadReduction: { baseline: 120, target: 30, unit: "hrs/mo", source: "VRO Strategy Document" }
 };
 
@@ -452,7 +492,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 18, 
         measureTarget: 15, 
         unit: "days",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations"
+        source: "9M25 Consolidated Results (7 Nov 2025), Claims Operations"
       },
       { 
         name: "Gross Written Premium", 
@@ -461,16 +501,16 @@ export const scenarios: Scenario[] = [
         activateTarget: 16.5, 
         measureTarget: 17.5, 
         unit: "€bn",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, p.12"
+        source: "9M25 Consolidated Results (7 Nov 2025), p.5"
       },
       { 
         name: "Combined Ratio", 
-        baseline: 96.2, 
-        designTarget: 95.0, 
-        activateTarget: 94.0, 
-        measureTarget: 93.0, 
+        baseline: 93.5, 
+        designTarget: 93.0, 
+        activateTarget: 92.5, 
+        measureTarget: 92.0, 
         unit: "%",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, p.45"
+        source: "9M25 Consolidated Results (7 Nov 2025), p.14"
       },
       { 
         name: "Benefits Realized", 
@@ -479,7 +519,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 72, 
         measureTarget: 85, 
         unit: "%",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, p.52"
+        source: "Unipol Corporate Presentation December 2025, p.52"
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
@@ -518,7 +558,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 100, 
         measureTarget: 150, 
         unit: "€m",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, p.23"
+        source: "9M25 Consolidated Results (7 Nov 2025), p.34"
       },
       { 
         name: "Decision Cycle", 
@@ -548,7 +588,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 88, 
         measureTarget: 95, 
         unit: "%",
-        source: "Unipol Consolidated Interim Financial Report H1 2025, Risk Section p.78"
+        source: "9M25 Consolidated Results (7 Nov 2025), Risk Section p.78"
       },
       { 
         name: "Audit Trail Coverage", 
@@ -620,12 +660,10 @@ export function getKPIValueForStage(kpi: ScenarioKPI, stage: StageId): number {
 export function generateScenarioChartData(scenario: Scenario, stage: StageId) {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   
-  // Find the main cycle time KPI
   const cycleTimeKPI = scenario.kpis.find(k => k.name.toLowerCase().includes("cycle") || k.name.toLowerCase().includes("settlement"));
   const targetValue = cycleTimeKPI ? getKPIValueForStage(cycleTimeKPI, stage) : 10;
   const baselineValue = cycleTimeKPI?.baseline || 35;
   
-  // Calculate progress based on stage
   const stageProgress = stage === "design" ? 0.33 : stage === "activate" ? 0.66 : 1;
   const currentTarget = baselineValue - ((baselineValue - targetValue) * stageProgress);
   
@@ -711,3 +749,6 @@ export function generateScenarioGovernanceData(scenario: Scenario, stage: StageI
     { category: 'Stakeholder Review', score: Math.min(100, baseScore + Math.floor(Math.random() * 4)), fullMark: 100 },
   ];
 }
+
+// Backward compatibility exports
+export { strategicTargets2027 as strategicTargets2028 };

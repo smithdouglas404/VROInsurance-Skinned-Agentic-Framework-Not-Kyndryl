@@ -108,7 +108,7 @@ const FINANCIAL_SCENARIOS: ScenarioTemplate[] = [
     domain: 'financial',
     severity: 'critical',
     titleTemplate: 'Funding Request Needed',
-    descriptionTemplate: '{project} requires additional ${amount}M to complete Phase 2',
+    descriptionTemplate: '{project} requires additional €{amount}M to complete Phase 2',
     agentId: 'finops',
     actionTemplate: 'Funding request drafted',
     impactTemplate: 'Business case updated, sponsor briefing scheduled'
@@ -146,11 +146,11 @@ const DELIVERY_SCENARIOS: ScenarioTemplate[] = [
 ];
 
 const PROJECT_NAMES = [
-  'Trading Platform', 'Customer Portal', 'ESG Analytics', 'Risk Engine',
-  'Private Markets', 'Digital Onboarding', 'Claims Automation', 'Workplace App'
+  'Smart Move Telematics', 'Digital FNOL Platform', 'SiSalute Health Portal', 'Solvency II Engine',
+  'UniSalute AI Triage', 'BPER Bancassurance Integration', 'Claims Automation', 'Agent Digital Dashboard'
 ];
 
-const TEAM_NAMES = ['Platform', 'Data Engineering', 'Trading', 'Operations', 'Customer Success'];
+const TEAM_NAMES = ['Motor Underwriting', 'Claims Operations', 'Health Services', 'Actuarial', 'Distribution'];
 
 function randomChoice<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -212,8 +212,7 @@ export function generateDomainScenario(domain: 'governance' | 'ocm' | 'financial
 }
 
 const AGENT_ICONS: Record<AgentType, string> = {
-  vro: '📊',
-  pmo: '📋',
+  'integrated-management': '📊',
   tmo: '🔧',
   finops: '💰',
   okr: '🎯',
@@ -223,8 +222,7 @@ const AGENT_ICONS: Record<AgentType, string> = {
 };
 
 const AGENT_NAMES: Record<AgentType, string> = {
-  vro: 'Value Agent',
-  pmo: 'PMO Agent',
+  'integrated-management': 'Value Agent',
   tmo: 'Delivery Agent',
   finops: 'Finance Agent',
   okr: 'OKR Agent',
