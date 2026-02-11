@@ -507,10 +507,10 @@ function DashboardContent() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <h1 className="text-[48px] font-bold text-foreground tracking-tight" data-testid="text-dashboard-title">
+              <h1 className="text-2xl font-semibold text-foreground tracking-tight" data-testid="text-dashboard-title">
                 Integrated Management Console
               </h1>
-              <p className="text-lg text-muted-foreground max-w-3xl">
+              <p className="text-sm text-muted-foreground max-w-3xl">
                 AI-powered Insights supporting Enterprise Transformation and Project Execution
               </p>
             </motion.div>
