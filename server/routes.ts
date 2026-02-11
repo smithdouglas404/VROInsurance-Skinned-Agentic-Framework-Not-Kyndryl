@@ -3143,7 +3143,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           automaticMeterReaders: g("operational", "automaticMeterReaders", { value: 10000000, changeFrom2023: 12 }),
           viztaPlatformAssets: g("operational", "viztaPlatformAssets", { value: 16900000 }),
           iesProjects: g("operational", "iesProjects", { count: 40 }),
-          substationAutomation: g("operational", "substationAutomation", { value: 85, unit: "%" }),
+          agencyDigitalAdoption: g("operational", "agencyDigitalAdoption", { value: 85, unit: "%" }),
           digitalInfrastructure: g("operational", "digitalInfrastructure", { value: 2.4, unit: "MW" }),
           batteryStorage: g("operational", "batteryStorage", { value: 0, unit: "MW" }),
           source: "Unipol Assicurazioni Sustainability Report 2024"

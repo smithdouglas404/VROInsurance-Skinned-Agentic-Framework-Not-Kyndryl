@@ -62,10 +62,10 @@ export default function SustainabilityPage() {
   ];
 
   const gridInfrastructureProgress = [
-    { category: "Smart Meter Deployment", current: 99, target: 100 },
-    { category: "Substation Automation", current: 99, target: 100 },
-    { category: "Claims Resilience", current: 88, target: 100 },
-    { category: "Renewable Integration", current: 52, target: 80 }
+    { category: "Telematics Device Rollout", current: 99, target: 100 },
+    { category: "Agency Digital Adoption", current: 85, target: 100 },
+    { category: "Claims Process Resilience", current: 88, target: 100 },
+    { category: "ESG Investment Alignment", current: 52, target: 80 }
   ];
 
   return (

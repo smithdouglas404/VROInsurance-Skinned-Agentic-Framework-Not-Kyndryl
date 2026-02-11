@@ -2804,8 +2804,8 @@ export const safeProjects: SAFeProject[] = [
             sprint: 7,
             assignedTeam: 'Procurement & Sustainability',
             tasks: [
-              { id: 'task-cc-011', storyId: 'story-cc-005', title: 'PPA market assessment', description: 'Evaluate renewable PPA market options and pricing in Italy', status: 'done', assignee: 'Elena Marchetti', estimatedHours: 16, actualHours: 14, priority: 'high' },
-              { id: 'task-cc-012', storyId: 'story-cc-005', title: 'PPA contract negotiation', description: 'Negotiate terms with shortlisted renewable energy providers', status: 'in-progress', assignee: 'Elena Marchetti', estimatedHours: 24, actualHours: 16, priority: 'high' }
+              { id: 'task-cc-011', storyId: 'story-cc-005', title: 'Green bond assessment', description: 'Evaluate green bond investment options for ESG-aligned portfolio allocation', status: 'done', assignee: 'Elena Marchetti', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-012', storyId: 'story-cc-005', title: 'ESG vendor contract review', description: 'Negotiate terms with shortlisted ESG data and ratings providers', status: 'in-progress', assignee: 'Elena Marchetti', estimatedHours: 24, actualHours: 16, priority: 'high' }
             ]
           },
           {
@@ -2869,8 +2869,8 @@ export const safeProjects: SAFeProject[] = [
       'Energy Management: 22 buildings with smart monitoring, 8 retrofit complete'
     ],
     riskFlags: [
-      'PPA contract negotiations extended due to Italian energy market volatility',
-      'EV charging infrastructure permitting delays at 3 heritage building locations'
+      'Reinsurance treaty renewal negotiations extended due to hardening market conditions',
+      'ESG data collection process delays at 3 subsidiary entities'
     ],
     velocity: 38,
     burndownHealth: 85,

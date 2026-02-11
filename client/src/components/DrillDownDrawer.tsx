@@ -694,7 +694,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     label: string;
     category: 'VRO' | 'PMO';
     metrics: Record<string, string>;
-    projectBreakdown: { name: string; value: string; budget: string }[];
+    projectBreakdown: { name: string; value: string; budget: string; id?: string }[];
     insight: string;
     summary: string;
   }> = {
@@ -965,14 +965,14 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'On-Time Rate': '87%'
       },
       projectBreakdown: [
-        { name: 'Grid Reliability Assessment', value: 'Complete', budget: 'On schedule' },
-        { name: 'Energy Market Risk Review', value: 'Complete', budget: '1 day ahead' },
-        { name: 'Regulatory Compliance Review', value: 'Complete', budget: 'On schedule' },
-        { name: 'Environmental Compliance Audit', value: 'In Review', budget: 'Due in 4 days' }
+        { name: 'IVASS Solvency II Attestation', value: 'Complete', budget: 'On schedule' },
+        { name: 'DDL 1182 Nat Cat Product Filing', value: 'Complete', budget: '1 day ahead' },
+        { name: 'DORA ICT Risk Framework Review', value: 'Complete', budget: 'On schedule' },
+        { name: 'IDD Distribution Compliance Audit', value: 'In Review', budget: 'Due in 4 days' }
       ],
       pendingAlerts: [],
-      insight: '3 of 4 governance decisions completed this cycle. Environmental Compliance Audit is currently in review and expected to complete within SLA.',
-      summary: 'Governance queue performing well with 87% on-time completion rate. One decision pending final review.'
+      insight: '3 of 4 governance decisions completed this cycle. IDD Distribution Compliance Audit is currently in review and expected to complete within SLA.',
+      summary: 'Governance queue performing well with 87% on-time completion rate. One regulatory decision pending final review.'
     },
     'governance-pending': {
       label: 'Pending Actions',
@@ -1059,10 +1059,10 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'Last Review': 'Jan 15, 2026'
       },
       projectBreakdown: [
-        { name: 'Operational Risk', value: '4 sub-risks', budget: 'Actively managed' },
-        { name: 'Regulatory Risk', value: '4 sub-risks', budget: 'Under review' },
-        { name: 'Market Risk', value: '4 sub-risks', budget: 'Monitored' },
-        { name: 'Climate & Environmental', value: '3 sub-risks', budget: 'High priority' }
+        { name: 'Underwriting Risk', value: '4 sub-risks', budget: 'Nat Cat, Motor, Health, Life' },
+        { name: 'Regulatory Risk', value: '4 sub-risks', budget: 'IVASS, Solvency II, EIOPA, DDL 1182' },
+        { name: 'Market Risk', value: '4 sub-risks', budget: 'Interest rate, BTP spread, Equity, Real estate' },
+        { name: 'Technology & Cyber Risk', value: '4 sub-risks', budget: 'DORA, AI/ML, Data privacy' }
       ],
       pendingAlerts: [
         { id: 'cro-1', title: 'Executive Escalation: Claims Reliability', severity: 'critical', description: 'Requires CRO decision by end of week', dueDate: '3 days', actionLabel: 'Review & Decide', agent: 'Risk Agent' },
@@ -1646,7 +1646,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       ? linkedEnrichedProjects.map(p => ({
           name: p.name,
           value: p.status === 'green' ? 'On Track' : p.status === 'amber' ? 'At Risk' : 'Critical',
-          budget: `${formatValueWithUnit(p.budget.spent, p.budget.unit)} / ${formatValueWithUnit(p.budget.total, p.budget.unit)}`
+          budget: `${formatValueWithUnit(p.budget.spent, p.budget.unit)} / ${formatValueWithUnit(p.budget.total, p.budget.unit)}`,
+          id: p.id
         }))
       : metricConfig.projectBreakdown,
     actions: (metricConfig as any).pendingAlerts?.length > 0 ? [] : [
@@ -2108,16 +2109,28 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                         <CardContent>
                           <div className="space-y-3">
                             {metricDrilldown.projectBreakdown.map((project, index) => (
-                              <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                              <div 
+                                key={index} 
+                                className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100 ${project.id ? 'cursor-pointer hover:bg-gray-100 transition-colors' : ''}`}
+                                data-testid={`breakdown-project-${project.id || index}`}
+                                onClick={() => {
+                                  if (project.id) {
+                                    handleInternalNavigate('project', project.id);
+                                  }
+                                }}
+                              >
                                 <div className="flex items-center gap-3">
                                   <span className="w-6 h-6 bg-gray-700 text-white rounded-full flex items-center justify-center text-xs font-bold">
                                     {index + 1}
                                   </span>
                                   <span className="font-medium text-sm">{project.name}</span>
                                 </div>
-                                <div className="text-right">
-                                  <p className="font-bold text-sm">{project.value}</p>
-                                  <p className="text-xs text-gray-500">{project.budget}</p>
+                                <div className="flex items-center gap-2">
+                                  <div className="text-right">
+                                    <p className="font-bold text-sm">{project.value}</p>
+                                    <p className="text-xs text-gray-500">{project.budget}</p>
+                                  </div>
+                                  {project.id && <ChevronRight size={14} className="text-gray-400" />}
                                 </div>
                               </div>
                             ))}

@@ -134,27 +134,27 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
   
   const uniqueItemData = [
     {
-      title: 'Grid Reliability Assessment',
-      type: 'review' as const,
-      owner: lgCompanyOverview.ceo,
-      priority: 'medium' as const,
+      title: 'IVASS Solvency II Annual Attestation',
+      type: 'compliance' as const,
+      owner: lgCompanyOverview.cro,
+      priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -5 : 10,
-      aiStatusVRO: 'ML model analyzed 35,052 policy assets, identified 12 potential claims patterns. IVASS compliance verified automatically with 99.2% accuracy.',
-      aiStatusPMO: 'Manual review of 156 substation reports required. Spreadsheet-based tracking with quarterly reporting cycle.',
+      aiStatusVRO: 'AI validated Solvency II ratio at 222% against 150% threshold. Own Funds €9.4bn confirmed. All quantitative reporting templates auto-populated with 99.2% accuracy.',
+      aiStatusPMO: 'Manual compilation of QRTs from 4 legal entities. Spreadsheet-based Solvency II ratio calculation pending actuarial sign-off.',
       completionVRO: '2 days ahead of schedule',
       completionPMO: 'On schedule',
       statusVRO: 'complete' as const,
       statusPMO: 'in-review' as const,
-      relatedRisks: 3
+      relatedRisks: 4
     },
     {
-      title: 'Energy Market Risk Review',
+      title: 'DDL 1182 Nat Cat Product Filing',
       type: 'approval' as const,
-      owner: lgCompanyOverview.cfo,
+      owner: lgCompanyOverview.ceo,
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -2 : 15,
-      aiStatusVRO: 'Real-time premium pricing monitoring active. AI detected 3 risk positions exceeding thresholds, auto-escalated to Kirk Crews for immediate review.',
-      aiStatusPMO: 'Monthly market exposure report pending manual compilation. Commodity price sensitivity analysis scheduled for next committee meeting.',
+      aiStatusVRO: 'Mandatory Nat Cat product filing prepared. AI-driven risk maps covering 71% of Italian municipalities. Pricing models validated against satellite imagery and ISTAT data.',
+      aiStatusPMO: 'Nat Cat product design document pending legal review. Municipality risk mapping spreadsheets being consolidated from 3 reinsurance partners.',
       completionVRO: '1 day ahead of schedule',
       completionPMO: 'Delayed 6 days',
       statusVRO: 'complete' as const,
@@ -162,32 +162,32 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
       relatedRisks: 5
     },
     {
-      title: 'Regulatory Compliance Review',
-      type: 'compliance' as const,
-      owner: lgCompanyOverview.cro,
-      priority: 'low' as const,
+      title: 'DORA ICT Risk Framework Review',
+      type: 'review' as const,
+      owner: lgCompanyOverview.cfo,
+      priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 1 : 20,
-      aiStatusVRO: 'IVASS and Solvency II compliance dashboard updated hourly. AI scoring model shows 94% regulatory readiness. 2 compliance items flagged for attention.',
-      aiStatusPMO: 'Quarterly regulatory filing review in progress. Compliance updates awaiting manual verification from legal team.',
+      aiStatusVRO: 'Digital Operational Resilience Act compliance dashboard live. 680 of 1,200 employees completed ICT risk training. Third-party ICT provider registry 92% complete.',
+      aiStatusPMO: 'DORA gap analysis report in progress. ICT incident register awaiting manual reconciliation across 6 IT departments.',
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 9 days',
       statusVRO: 'complete' as const,
       statusPMO: 'pending' as const,
-      relatedRisks: 2
+      relatedRisks: 3
     },
     {
-      title: 'Environmental Compliance Audit',
+      title: 'IDD Distribution Compliance Audit',
       type: 'decision' as const,
       owner: 'Compliance',
-      priority: 'low' as const,
+      priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 4 : 25,
-      aiStatusVRO: 'ESG monitoring systems achieving 98% accuracy. Sustainability tracking on target for Net Zero goals. No regulatory compliance breaches detected.',
-      aiStatusPMO: 'Manual ESG reports being consolidated from 4 business units. Regulatory filing data pending compliance team reconciliation.',
+      aiStatusVRO: 'Insurance Distribution Directive compliance across 2,400 agencies and BPER bank network. Product suitability monitoring live for bancassurance channel. No conduct breaches detected.',
+      aiStatusPMO: 'Manual IDD compliance reports being consolidated from agency network and bancassurance partners. IVASS filing data pending legal team review.',
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 12 days',
       statusVRO: 'in-review' as const,
       statusPMO: 'pending' as const,
-      relatedRisks: 1
+      relatedRisks: 2
     }
   ];
   

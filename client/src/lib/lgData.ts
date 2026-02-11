@@ -713,7 +713,7 @@ export const climateData = {
     automaticMeterReaders: { value: 10000000, changeFrom2023: 12 },
     viztaPlatformAssets: { value: 16900000, description: "Customers served across insurance ecosystem" },
     iesProjects: { count: 40, description: "Products with environmental/social impact (%)" },
-    substationAutomation: { value: 85, unit: "%", description: "Digital tool adoption across agency network" },
+    agencyDigitalAdoption: { value: 85, unit: "%", description: "Digital tool adoption across agency network" },
     source: "Unipol Assicurazioni Sustainability Report 2024"
   },
 
