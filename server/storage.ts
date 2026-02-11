@@ -821,7 +821,7 @@ export class DatabaseStorage implements IStorage {
     // 9M25 Actuals from Unipol 9M25 Consolidated Results
     const divisionData: InsertDivision[] = [
       {
-        id: "motor-insurance",
+        id: "motor",
         name: "Motor Insurance",
         ceo: "Enrico San Pietro",
         profit2023: 3165,
@@ -831,7 +831,7 @@ export class DatabaseStorage implements IStorage {
         color: "#1E40AF"
       },
       {
-        id: "non-motor-insurance",
+        id: "non-motor",
         name: "Non-Motor Insurance",
         ceo: "Matteo Laterza",
         profit2023: 2504,
@@ -841,7 +841,7 @@ export class DatabaseStorage implements IStorage {
         color: "#059669"
       },
       {
-        id: "health-insurance",
+        id: "health",
         name: "Health Insurance",
         ceo: "Roberto Giay",
         profit2023: 819,
@@ -851,7 +851,17 @@ export class DatabaseStorage implements IStorage {
         color: "#DC2626"
       },
       {
-        id: "agency-network",
+        id: "life",
+        name: "Life Insurance",
+        ceo: "Carlo Cimbri",
+        profit2023: 4928,
+        profit2024: 5862,
+        changePercent: 19.0,
+        description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m, Pension Funds €1,602m, Unit-Linked €667m. CSM €2,619m. Source: Unipol 9M25 Results.",
+        color: "#7C3AED"
+      },
+      {
+        id: "agency",
         name: "Agency Network",
         ceo: "Giacomo Campora",
         profit2023: 1078,
@@ -869,6 +879,26 @@ export class DatabaseStorage implements IStorage {
         changePercent: 8.5,
         description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
         color: "#0891B2"
+      },
+      {
+        id: "corporate",
+        name: "Corporate & Holding",
+        ceo: "Carlo Cimbri",
+        profit2023: 46,
+        profit2024: 66,
+        changePercent: 43.5,
+        description: "Group-level functions. IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation. Source: Unipol 9M25 Results.",
+        color: "#6B7280"
+      },
+      {
+        id: "tech",
+        name: "Technology & Innovation",
+        ceo: "Carlo Cimbri",
+        profit2023: 0,
+        profit2024: 0,
+        changePercent: 0,
+        description: "Enterprise technology platform, data & analytics, digital transformation, and innovation initiatives. Source: Unipol Strategic Plan.",
+        color: "#8B5CF6"
       }
     ];
 
@@ -878,10 +908,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
-      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "motor", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of motorKpis) {
@@ -890,10 +920,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
-      { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "non-motor", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+      { divisionId: "non-motor", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of nonMotorKpis) {
@@ -903,7 +933,7 @@ export class DatabaseStorage implements IStorage {
     // Seed OKRs
     const divOkrs: InsertDivisionOkr[] = [
       { 
-        divisionId: "motor-insurance", 
+        divisionId: "motor", 
         objective: "Accelerate claims processing through digital automation",
         keyResults: JSON.stringify([
           { result: "Reduce average claims cycle time", progress: 10, target: 8, unit: "days" },
@@ -914,7 +944,7 @@ export class DatabaseStorage implements IStorage {
         dueDate: "Q4 2025"
       },
       { 
-        divisionId: "non-motor-insurance", 
+        divisionId: "non-motor", 
         objective: "Expand digital underwriting and product innovation",
         keyResults: JSON.stringify([
           { result: "Launch new digital insurance products", progress: 4, target: 8, unit: "products" },
@@ -932,10 +962,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
-      { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
-      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
-      { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
-      { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
+      { divisionId: "motor", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
+      { divisionId: "motor", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "non-motor", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
+      { divisionId: "non-motor", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
 
     for (const risk of divRisks) {
@@ -1912,7 +1942,7 @@ export class DatabaseStorage implements IStorage {
 
     const divisionData: InsertDivision[] = [
       {
-        id: "motor-insurance",
+        id: "motor",
         name: "Motor Insurance",
         ceo: "Enrico San Pietro",
         profit2023: 3165,
@@ -1922,7 +1952,7 @@ export class DatabaseStorage implements IStorage {
         color: "#1E40AF"
       },
       {
-        id: "non-motor-insurance",
+        id: "non-motor",
         name: "Non-Motor Insurance",
         ceo: "Matteo Laterza",
         profit2023: 2504,
@@ -1932,7 +1962,7 @@ export class DatabaseStorage implements IStorage {
         color: "#059669"
       },
       {
-        id: "health-insurance",
+        id: "health",
         name: "Health Insurance",
         ceo: "Roberto Giay",
         profit2023: 819,
@@ -1942,7 +1972,17 @@ export class DatabaseStorage implements IStorage {
         color: "#DC2626"
       },
       {
-        id: "agency-network",
+        id: "life",
+        name: "Life Insurance",
+        ceo: "Carlo Cimbri",
+        profit2023: 4928,
+        profit2024: 5862,
+        changePercent: 19.0,
+        description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m, Pension Funds €1,602m, Unit-Linked €667m. CSM €2,619m. Source: Unipol 9M25 Results.",
+        color: "#7C3AED"
+      },
+      {
+        id: "agency",
         name: "Agency Network",
         ceo: "Giacomo Campora",
         profit2023: 1078,
@@ -1960,6 +2000,26 @@ export class DatabaseStorage implements IStorage {
         changePercent: 8.5,
         description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
         color: "#0891B2"
+      },
+      {
+        id: "corporate",
+        name: "Corporate & Holding",
+        ceo: "Carlo Cimbri",
+        profit2023: 46,
+        profit2024: 66,
+        changePercent: 43.5,
+        description: "Group-level functions. IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation. Source: Unipol 9M25 Results.",
+        color: "#6B7280"
+      },
+      {
+        id: "tech",
+        name: "Technology & Innovation",
+        ceo: "Carlo Cimbri",
+        profit2023: 0,
+        profit2024: 0,
+        changePercent: 0,
+        description: "Enterprise technology platform, data & analytics, digital transformation, and innovation initiatives. Source: Unipol Strategic Plan.",
+        color: "#8B5CF6"
       }
     ];
 
@@ -1969,10 +2029,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
-      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "motor", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of motorKpis) {
@@ -1981,10 +2041,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
-      { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "non-motor", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+      { divisionId: "non-motor", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of nonMotorKpis) {
@@ -1994,7 +2054,7 @@ export class DatabaseStorage implements IStorage {
     // Seed OKRs
     const divOkrs: InsertDivisionOkr[] = [
       { 
-        divisionId: "motor-insurance", 
+        divisionId: "motor", 
         objective: "Accelerate claims processing through digital automation",
         keyResults: JSON.stringify([
           { result: "Reduce average claims cycle time", progress: 10, target: 8, unit: "days" },
@@ -2005,7 +2065,7 @@ export class DatabaseStorage implements IStorage {
         dueDate: "Q4 2025"
       },
       { 
-        divisionId: "non-motor-insurance", 
+        divisionId: "non-motor", 
         objective: "Expand digital underwriting and product innovation",
         keyResults: JSON.stringify([
           { result: "Launch new digital insurance products", progress: 4, target: 8, unit: "products" },
@@ -2023,10 +2083,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
-      { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
-      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
-      { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
-      { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
+      { divisionId: "motor", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
+      { divisionId: "motor", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "non-motor", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
+      { divisionId: "non-motor", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
 
     for (const risk of divRisks) {

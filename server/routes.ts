@@ -1453,7 +1453,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       res.json({ 
         success: true, 
-        message: 'Division data reset complete. Divisions reseeded with correct IDs (motor-insurance, non-motor-insurance, bancassurance).',
+        message: 'Division data reset complete. Divisions reseeded with correct IDs (motor, non-motor, health, life, agency, bancassurance, corporate, tech).',
       });
     } catch (error: any) {
       console.error("Division reset error:", error);

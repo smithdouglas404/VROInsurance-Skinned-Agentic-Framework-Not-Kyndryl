@@ -7,14 +7,14 @@ async function seed() {
 
   // ============ 8 DIVISIONS (9M25 Actuals from Unipol 9M25 Consolidated Results) ============
   const divisionData = [
-    { id: "div-motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Unipol 9M25 Results.", color: "#1E40AF", portfolioId: "portfolio-motor" },
-    { id: "div-nonmotor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 2504, profit2024: 2560, changePercent: 4.8, description: "Property, liability, agriculture, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. ~88% retention, ~600 data scientists. CoR 94.6% (9M25). Leading Nat Cat coverage with DDL 1182 readiness. Source: Unipol 9M25 Results.", color: "#059669", portfolioId: "portfolio-nonmotor" },
-    { id: "div-health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 819, profit2024: 923, changePercent: 12.7, description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. SiSalute welfare services, Santagostino ~50 health centers, ~11m Health customers. CoR 87.7% (9M25). Source: Unipol 9M25 Results.", color: "#DC2626", portfolioId: "portfolio-health" },
-    { id: "div-life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 4928, profit2024: 5862, changePercent: 19.0, description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m (57%), Pension Funds €1,602m (27%), Unit-Linked €667m (11%), Capitalization €237m (4%). CSM €2,619m. Pre-tax result €276m (+24.7%). Net inflows +€2,020m. Source: Unipol 9M25 Results.", color: "#7C3AED", portfolioId: "portfolio-life" },
-    { id: "div-agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 1078, profit2024: 1249, changePercent: 15.9, description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY) via agent channel. 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. ~16.9m Group customers. Source: Unipol 9M25 Results.", color: "#EA580C", portfolioId: "portfolio-agency" },
-    { id: "div-bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 2361, profit2024: 2564, changePercent: 8.5, description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca and banking partners. Uniport platform, including Arca Assicurazioni €257m Non-Life (+11.6%). Total bank-distributed premiums growing across Life and Non-Life. Source: Unipol 9M25 Results.", color: "#0891B2", portfolioId: "portfolio-banca" },
-    { id: "div-corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 46, profit2024: 66, changePercent: 43.5, description: "Group-level functions. Other segment pre-tax result €66m (9M25 vs €46m 9M24). IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation, enterprise data platform. Source: Unipol 9M25 Results.", color: "#6B7280", portfolioId: "portfolio-corporate" },
-    { id: "div-climate", name: "Climate Change", ceo: "Carlo Cimbri", profit2023: 0, profit2024: 0, changePercent: 0, description: "Group-wide climate strategy per Unipol Climate Change Strategy (Feb 2025). Triple role: risk carrier, risk manager, institutional investor. 46.2% Scope 1&2 reduction by 2030 (1.5°C science-based), Net Zero by 2050, 40% ESG premiums target, €1,800M SDG investments. Source: Unipol Climate Change Strategy Feb 2025.", color: "#16A34A", portfolioId: "portfolio-climate" },
+    { id: "motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Unipol 9M25 Results.", color: "#1E40AF", portfolioId: "portfolio-motor" },
+    { id: "non-motor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 2504, profit2024: 2560, changePercent: 4.8, description: "Property, liability, agriculture, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. ~88% retention, ~600 data scientists. CoR 94.6% (9M25). Leading Nat Cat coverage with DDL 1182 readiness. Source: Unipol 9M25 Results.", color: "#059669", portfolioId: "portfolio-nonmotor" },
+    { id: "health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 819, profit2024: 923, changePercent: 12.7, description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. SiSalute welfare services, Santagostino ~50 health centers, ~11m Health customers. CoR 87.7% (9M25). Source: Unipol 9M25 Results.", color: "#DC2626", portfolioId: "portfolio-health" },
+    { id: "life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 4928, profit2024: 5862, changePercent: 19.0, description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m (57%), Pension Funds €1,602m (27%), Unit-Linked €667m (11%), Capitalization €237m (4%). CSM €2,619m. Pre-tax result €276m (+24.7%). Net inflows +€2,020m. Source: Unipol 9M25 Results.", color: "#7C3AED", portfolioId: "portfolio-life" },
+    { id: "agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 1078, profit2024: 1249, changePercent: 15.9, description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY) via agent channel. 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. ~16.9m Group customers. Source: Unipol 9M25 Results.", color: "#EA580C", portfolioId: "portfolio-agency" },
+    { id: "bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 2361, profit2024: 2564, changePercent: 8.5, description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca and banking partners. Uniport platform, including Arca Assicurazioni €257m Non-Life (+11.6%). Total bank-distributed premiums growing across Life and Non-Life. Source: Unipol 9M25 Results.", color: "#0891B2", portfolioId: "portfolio-banca" },
+    { id: "corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 46, profit2024: 66, changePercent: 43.5, description: "Group-level functions. Other segment pre-tax result €66m (9M25 vs €46m 9M24). IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation, enterprise data platform. Source: Unipol 9M25 Results.", color: "#6B7280", portfolioId: "portfolio-corporate" },
+    { id: "climate", name: "Climate Change", ceo: "Carlo Cimbri", profit2023: 0, profit2024: 0, changePercent: 0, description: "Group-wide climate strategy per Unipol Climate Change Strategy (Feb 2025). Triple role: risk carrier, risk manager, institutional investor. 46.2% Scope 1&2 reduction by 2030 (1.5°C science-based), Net Zero by 2050, 40% ESG premiums target, €1,800M SDG investments. Source: Unipol Climate Change Strategy Feb 2025.", color: "#16A34A", portfolioId: "portfolio-climate" },
   ];
 
   await db.insert(divisions).values(divisionData).onConflictDoNothing();
@@ -37,40 +37,40 @@ async function seed() {
 
   // ============ DIVISION KPIs (9M25 Actuals from Unipol 9M25 Consolidated Results) ============
   const kpiData = [
-    { divisionId: "div-motor", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "MTPL Premiums", value2023: "€2,350m", value2024: "€2,438m", target2025: "+4.2% CAGR", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Motor Other Damage", value2023: "€815m", value2024: "€863m", target2025: "+6.1% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Telematics Insured Vehicles", value2023: ">9M", value2024: ">10M", target2025: "Scale-up", unit: "vehicles", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "Combined Ratio (Non-Motor excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
-    { divisionId: "div-nonmotor", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "General TPL Premiums", value2023: "€522m", value2024: "€518m", target2025: "Stabilize", unit: "€m", trend: "stable", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Health Combined Ratio", value2023: "n/a", value2024: "87.7%", target2025: "<88%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Health Premiums (Group)", value2023: "€819m", value2024: "€923m", target2025: "€1,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "UniSalute Premiums", value2023: "€716m", value2024: "€844m", target2025: "+17.8% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Health Customers", value2023: "~10M", value2024: "~11M", target2025: "Growth", unit: "customers", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Santagostino Centers", value2023: "~40", value2024: "~50", target2025: "Expand", unit: "centers", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Life Premiums (9M25)", value2023: "€4,928m", value2024: "€5,862m", target2025: "€7,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Life Pre-Tax Result", value2023: "€221m", value2024: "€276m", target2025: "+24.7% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "CSM (Contractual Service Margin)", value2023: "€2,426m", value2024: "€2,619m", target2025: "+7.9%", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Unit-Linked Premiums", value2023: "€450m", value2024: "€667m", target2025: "+48.1% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Pension Fund Premiums", value2023: "€1,041m", value2024: "€1,602m", target2025: "+53.9% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Solvency II Ratio (Insurance Group)", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-agency", name: "Agent Channel Life Premiums", value2023: "€1,078m", value2024: "€1,249m", target2025: "+15.9% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-agency", name: "Active Agencies", value2023: "2,380", value2024: "2,400+", target2025: "2,450", unit: "agencies", trend: "stable", status: "on-track" },
-    { divisionId: "div-agency", name: "Policies per Household", value2023: "2.1", value2024: "2.3", target2025: "3.0 (2027)", unit: "policies", trend: "up", status: "at-risk" },
-    { divisionId: "div-agency", name: "Insurance Family Specialists", value2023: "1,500", value2024: "1,800", target2025: "1,800 certified", unit: "specialists", trend: "up", status: "on-track" },
-    { divisionId: "div-bancassurance", name: "Bancassurance Life Premiums", value2023: "€2,361m", value2024: "€2,564m", target2025: "+8.5% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-bancassurance", name: "Arca Assicurazioni (Non-Life)", value2023: "€230m", value2024: "€257m", target2025: "+11.6% YoY", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-bancassurance", name: "Active Bank Advisors", value2023: "4,200", value2024: "6,800", target2025: "10,000 (2027)", unit: "advisors", trend: "up", status: "at-risk" },
-    { divisionId: "div-corporate", name: "Group Solvency II (Consolidated)", value2023: "212%", value2024: "220%", target2025: ">200%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-corporate", name: "Insurance Group Solvency II", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-corporate", name: "Group Net Result (9M25)", value2023: "€681m", value2024: "€1,086m", target2025: "€3,800m cumul. (2025-2027)", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-corporate", name: "DORA Compliance", value2023: "35%", value2024: "62%", target2025: "100%", unit: "%", trend: "up", status: "at-risk" },
+    { divisionId: "motor", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "MTPL Premiums", value2023: "€2,350m", value2024: "€2,438m", target2025: "+4.2% CAGR", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "Motor Other Damage", value2023: "€815m", value2024: "€863m", target2025: "+6.1% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "Telematics Insured Vehicles", value2023: ">9M", value2024: ">10M", target2025: "Scale-up", unit: "vehicles", trend: "up", status: "on-track" },
+    { divisionId: "motor", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "non-motor", name: "Combined Ratio (Non-Motor excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+    { divisionId: "non-motor", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "non-motor", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "non-motor", name: "General TPL Premiums", value2023: "€522m", value2024: "€518m", target2025: "Stabilize", unit: "€m", trend: "stable", status: "on-track" },
+    { divisionId: "non-motor", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "health", name: "Health Combined Ratio", value2023: "n/a", value2024: "87.7%", target2025: "<88%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "health", name: "Health Premiums (Group)", value2023: "€819m", value2024: "€923m", target2025: "€1,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "health", name: "UniSalute Premiums", value2023: "€716m", value2024: "€844m", target2025: "+17.8% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "health", name: "Health Customers", value2023: "~10M", value2024: "~11M", target2025: "Growth", unit: "customers", trend: "up", status: "on-track" },
+    { divisionId: "health", name: "Santagostino Centers", value2023: "~40", value2024: "~50", target2025: "Expand", unit: "centers", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "Life Premiums (9M25)", value2023: "€4,928m", value2024: "€5,862m", target2025: "€7,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "Life Pre-Tax Result", value2023: "€221m", value2024: "€276m", target2025: "+24.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "CSM (Contractual Service Margin)", value2023: "€2,426m", value2024: "€2,619m", target2025: "+7.9%", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "Unit-Linked Premiums", value2023: "€450m", value2024: "€667m", target2025: "+48.1% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "Pension Fund Premiums", value2023: "€1,041m", value2024: "€1,602m", target2025: "+53.9% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "life", name: "Solvency II Ratio (Insurance Group)", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "agency", name: "Agent Channel Life Premiums", value2023: "€1,078m", value2024: "€1,249m", target2025: "+15.9% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "agency", name: "Active Agencies", value2023: "2,380", value2024: "2,400+", target2025: "2,450", unit: "agencies", trend: "stable", status: "on-track" },
+    { divisionId: "agency", name: "Policies per Household", value2023: "2.1", value2024: "2.3", target2025: "3.0 (2027)", unit: "policies", trend: "up", status: "at-risk" },
+    { divisionId: "agency", name: "Insurance Family Specialists", value2023: "1,500", value2024: "1,800", target2025: "1,800 certified", unit: "specialists", trend: "up", status: "on-track" },
+    { divisionId: "bancassurance", name: "Bancassurance Life Premiums", value2023: "€2,361m", value2024: "€2,564m", target2025: "+8.5% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "bancassurance", name: "Arca Assicurazioni (Non-Life)", value2023: "€230m", value2024: "€257m", target2025: "+11.6% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "bancassurance", name: "Active Bank Advisors", value2023: "4,200", value2024: "6,800", target2025: "10,000 (2027)", unit: "advisors", trend: "up", status: "at-risk" },
+    { divisionId: "corporate", name: "Group Solvency II (Consolidated)", value2023: "212%", value2024: "220%", target2025: ">200%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "corporate", name: "Insurance Group Solvency II", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "corporate", name: "Group Net Result (9M25)", value2023: "€681m", value2024: "€1,086m", target2025: "€3,800m cumul. (2025-2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "corporate", name: "DORA Compliance", value2023: "35%", value2024: "62%", target2025: "100%", unit: "%", trend: "up", status: "at-risk" },
   ];
 
   await db.insert(divisionKpis).values(kpiData).onConflictDoNothing();
@@ -78,15 +78,15 @@ async function seed() {
 
   // ============ DIVISION OKRs ============
   const okrData = [
-    { divisionId: "div-motor", objective: "Achieve industry-leading Motor combined ratio of 92%", keyResults: JSON.stringify(["Deploy ML pricing to 100% of MTPL portfolio", "Reduce claims frequency 12% via telematics", "Digitalize 80% of motor claims FNOL"]), owner: "Enrico San Pietro", dueDate: "2027-12-31" },
-    { divisionId: "div-motor", objective: "Scale telematics leadership to 10M+ connected policies", keyResults: JSON.stringify(["Deploy next-gen Smart Move device", "Launch UBI pricing for younger demographics", "Achieve 15% claims reduction for connected policyholders"]), owner: "Connected Vehicles ART", dueDate: "2026-12-31" },
-    { divisionId: "div-nonmotor", objective: "Capture €5B Nat Cat mandatory insurance market", keyResults: JSON.stringify(["Launch compliant Nat Cat products for DDL 1182", "Deploy real-time alerting to 100% of property portfolio", "Achieve sub-24h satellite damage assessment"]), owner: "Matteo Laterza", dueDate: "2027-06-30" },
-    { divisionId: "div-nonmotor", objective: "Improve Non-Motor combined ratio to 93%", keyResults: JSON.stringify(["Deploy granular risk maps to all municipalities", "Launch parametric insurance products", "Reduce concentration risk PML by 20%"]), owner: "Product Engineering ART", dueDate: "2027-12-31" },
-    { divisionId: "div-health", objective: "Build Italy's #1 integrated health ecosystem", keyResults: JSON.stringify(["Unify SiSalute-Santagostino to 8,000+ providers", "Launch phygital health platform with modular products", "Achieve 50,000 telemedicine consultations/month"]), owner: "Roberto Giay", dueDate: "2026-12-31" },
-    { divisionId: "div-life", objective: "Shift to 50% capital-light product mix", keyResults: JSON.stringify(["Grow unit-linked GWP by €500M", "Launch PIR-compliant investment products", "Achieve 20% protection attach rate on motor policies"]), owner: "Life Product ART", dueDate: "2027-12-31" },
-    { divisionId: "div-agency", objective: "Transform agency network into advisory excellence", keyResults: JSON.stringify(["Certify 1,800 Insurance Family Specialists", "Deploy CRM with Customer 360° view to all agencies", "Increase policies per household from 2.1 to 3.0"]), owner: "Giacomo Campora", dueDate: "2027-12-31" },
-    { divisionId: "div-bancassurance", objective: "Achieve €2.5B bancassurance GWP by 2027", keyResults: JSON.stringify(["Launch Uniport platform across BPER branches", "Grow Non-Life bank GWP to €1B", "Enable 10,000 bank advisors for insurance selling"]), owner: "Isabella Fumagalli", dueDate: "2027-12-31" },
-    { divisionId: "div-corporate", objective: "Complete DORA and IFRS17 regulatory compliance", keyResults: JSON.stringify(["Achieve 100% DORA compliance by Jan 2025 deadline", "Deploy IFRS17 reporting across all entities", "Implement enterprise data platform for all divisions"]), owner: "Carlo Cimbri", dueDate: "2025-12-31" },
+    { divisionId: "motor", objective: "Achieve industry-leading Motor combined ratio of 92%", keyResults: JSON.stringify(["Deploy ML pricing to 100% of MTPL portfolio", "Reduce claims frequency 12% via telematics", "Digitalize 80% of motor claims FNOL"]), owner: "Enrico San Pietro", dueDate: "2027-12-31" },
+    { divisionId: "motor", objective: "Scale telematics leadership to 10M+ connected policies", keyResults: JSON.stringify(["Deploy next-gen Smart Move device", "Launch UBI pricing for younger demographics", "Achieve 15% claims reduction for connected policyholders"]), owner: "Connected Vehicles ART", dueDate: "2026-12-31" },
+    { divisionId: "non-motor", objective: "Capture €5B Nat Cat mandatory insurance market", keyResults: JSON.stringify(["Launch compliant Nat Cat products for DDL 1182", "Deploy real-time alerting to 100% of property portfolio", "Achieve sub-24h satellite damage assessment"]), owner: "Matteo Laterza", dueDate: "2027-06-30" },
+    { divisionId: "non-motor", objective: "Improve Non-Motor combined ratio to 93%", keyResults: JSON.stringify(["Deploy granular risk maps to all municipalities", "Launch parametric insurance products", "Reduce concentration risk PML by 20%"]), owner: "Product Engineering ART", dueDate: "2027-12-31" },
+    { divisionId: "health", objective: "Build Italy's #1 integrated health ecosystem", keyResults: JSON.stringify(["Unify SiSalute-Santagostino to 8,000+ providers", "Launch phygital health platform with modular products", "Achieve 50,000 telemedicine consultations/month"]), owner: "Roberto Giay", dueDate: "2026-12-31" },
+    { divisionId: "life", objective: "Shift to 50% capital-light product mix", keyResults: JSON.stringify(["Grow unit-linked GWP by €500M", "Launch PIR-compliant investment products", "Achieve 20% protection attach rate on motor policies"]), owner: "Life Product ART", dueDate: "2027-12-31" },
+    { divisionId: "agency", objective: "Transform agency network into advisory excellence", keyResults: JSON.stringify(["Certify 1,800 Insurance Family Specialists", "Deploy CRM with Customer 360° view to all agencies", "Increase policies per household from 2.1 to 3.0"]), owner: "Giacomo Campora", dueDate: "2027-12-31" },
+    { divisionId: "bancassurance", objective: "Achieve €2.5B bancassurance GWP by 2027", keyResults: JSON.stringify(["Launch Uniport platform across BPER branches", "Grow Non-Life bank GWP to €1B", "Enable 10,000 bank advisors for insurance selling"]), owner: "Isabella Fumagalli", dueDate: "2027-12-31" },
+    { divisionId: "corporate", objective: "Complete DORA and IFRS17 regulatory compliance", keyResults: JSON.stringify(["Achieve 100% DORA compliance by Jan 2025 deadline", "Deploy IFRS17 reporting across all entities", "Implement enterprise data platform for all divisions"]), owner: "Carlo Cimbri", dueDate: "2025-12-31" },
   ];
 
   await db.insert(divisionOkrs).values(okrData).onConflictDoNothing();
@@ -94,22 +94,22 @@ async function seed() {
 
   // ============ DIVISION RISKS ============
   const riskData = [
-    { divisionId: "div-motor", type: "Regulatory", level: "high", description: "IVASS review of ML-based pricing models may require additional explainability documentation", mitigation: "Pre-emptive IVASS engagement and model documentation program" },
-    { divisionId: "div-motor", type: "Technology", level: "medium", description: "Telematics device firmware upgrade rollout to 10M devices carries deployment risk", mitigation: "Phased OTA rollout with automatic rollback capability" },
-    { divisionId: "div-motor", type: "Competitive", level: "medium", description: "Generali and Allianz deploying similar ML pricing engines", mitigation: "Leverage proprietary telematics data advantage for differentiation" },
-    { divisionId: "div-nonmotor", type: "Regulatory", level: "high", description: "Italian Nat Cat mandatory insurance (DDL 1182) timeline may accelerate", mitigation: "Parallel workstream for compliance readiness ahead of deadline" },
-    { divisionId: "div-nonmotor", type: "Climate", level: "high", description: "Climate change increasing Nat Cat frequency 3% annually in Italy", mitigation: "Advanced risk mapping and dynamic pricing with climate projections" },
-    { divisionId: "div-nonmotor", type: "Data", level: "medium", description: "Satellite imagery costs exceeding budget for damage assessment", mitigation: "Leverage EU Copernicus free satellite data and negotiate volume discounts" },
-    { divisionId: "div-health", type: "Integration", level: "high", description: "SiSalute-Santagostino provider data reconciliation taking longer than planned", mitigation: "Dedicated data quality team and fuzzy matching algorithms" },
-    { divisionId: "div-health", type: "Regulatory", level: "medium", description: "Telemedicine regulatory framework evolving in Italy", mitigation: "Close engagement with Italian medical board and health ministry" },
-    { divisionId: "div-life", type: "Market", level: "medium", description: "Interest rate environment impacting traditional life product attractiveness", mitigation: "Accelerate shift to unit-linked and protection products" },
-    { divisionId: "div-life", type: "Regulatory", level: "medium", description: "PRIIP KID regulatory requirements evolving, may require product redesign", mitigation: "Automated KID generation system with rapid update capability" },
-    { divisionId: "div-agency", type: "Change Management", level: "high", description: "2,400 agencies require comprehensive CRM adoption program", mitigation: "Phased rollout with dedicated change management team and super-user network" },
-    { divisionId: "div-agency", type: "Data Quality", level: "medium", description: "Legacy CRM data migration quality issues impacting Customer 360° view", mitigation: "Data cleansing program and progressive enrichment strategy" },
-    { divisionId: "div-bancassurance", type: "Integration", level: "high", description: "BPER system integration complexity exceeding estimates", mitigation: "API-first approach with additional integration testing sprints" },
-    { divisionId: "div-bancassurance", type: "Regulatory", level: "medium", description: "IDD compliance for bank-sold insurance requires regulatory sign-off", mitigation: "Early IVASS engagement and parallel compliance documentation" },
-    { divisionId: "div-corporate", type: "Regulatory", level: "high", description: "DORA compliance deadline January 2025 with extensive ICT risk requirements", mitigation: "Dedicated DORA program with third-party audit support" },
-    { divisionId: "div-corporate", type: "Technology", level: "medium", description: "Legacy system modernization complexity across multiple entities", mitigation: "Incremental modernization with strangler fig pattern" },
+    { divisionId: "motor", type: "Regulatory", level: "high", description: "IVASS review of ML-based pricing models may require additional explainability documentation", mitigation: "Pre-emptive IVASS engagement and model documentation program" },
+    { divisionId: "motor", type: "Technology", level: "medium", description: "Telematics device firmware upgrade rollout to 10M devices carries deployment risk", mitigation: "Phased OTA rollout with automatic rollback capability" },
+    { divisionId: "motor", type: "Competitive", level: "medium", description: "Generali and Allianz deploying similar ML pricing engines", mitigation: "Leverage proprietary telematics data advantage for differentiation" },
+    { divisionId: "non-motor", type: "Regulatory", level: "high", description: "Italian Nat Cat mandatory insurance (DDL 1182) timeline may accelerate", mitigation: "Parallel workstream for compliance readiness ahead of deadline" },
+    { divisionId: "non-motor", type: "Climate", level: "high", description: "Climate change increasing Nat Cat frequency 3% annually in Italy", mitigation: "Advanced risk mapping and dynamic pricing with climate projections" },
+    { divisionId: "non-motor", type: "Data", level: "medium", description: "Satellite imagery costs exceeding budget for damage assessment", mitigation: "Leverage EU Copernicus free satellite data and negotiate volume discounts" },
+    { divisionId: "health", type: "Integration", level: "high", description: "SiSalute-Santagostino provider data reconciliation taking longer than planned", mitigation: "Dedicated data quality team and fuzzy matching algorithms" },
+    { divisionId: "health", type: "Regulatory", level: "medium", description: "Telemedicine regulatory framework evolving in Italy", mitigation: "Close engagement with Italian medical board and health ministry" },
+    { divisionId: "life", type: "Market", level: "medium", description: "Interest rate environment impacting traditional life product attractiveness", mitigation: "Accelerate shift to unit-linked and protection products" },
+    { divisionId: "life", type: "Regulatory", level: "medium", description: "PRIIP KID regulatory requirements evolving, may require product redesign", mitigation: "Automated KID generation system with rapid update capability" },
+    { divisionId: "agency", type: "Change Management", level: "high", description: "2,400 agencies require comprehensive CRM adoption program", mitigation: "Phased rollout with dedicated change management team and super-user network" },
+    { divisionId: "agency", type: "Data Quality", level: "medium", description: "Legacy CRM data migration quality issues impacting Customer 360° view", mitigation: "Data cleansing program and progressive enrichment strategy" },
+    { divisionId: "bancassurance", type: "Integration", level: "high", description: "BPER system integration complexity exceeding estimates", mitigation: "API-first approach with additional integration testing sprints" },
+    { divisionId: "bancassurance", type: "Regulatory", level: "medium", description: "IDD compliance for bank-sold insurance requires regulatory sign-off", mitigation: "Early IVASS engagement and parallel compliance documentation" },
+    { divisionId: "corporate", type: "Regulatory", level: "high", description: "DORA compliance deadline January 2025 with extensive ICT risk requirements", mitigation: "Dedicated DORA program with third-party audit support" },
+    { divisionId: "corporate", type: "Technology", level: "medium", description: "Legacy system modernization complexity across multiple entities", mitigation: "Incremental modernization with strangler fig pattern" },
   ];
 
   const existingRisks = await db.select().from(divisionRisks).limit(1);
@@ -122,18 +122,18 @@ async function seed() {
 
   // ============ MAP BU NAMES TO DIVISION IDs ============
   const buToDivision: Record<string, string> = {
-    'Motor Insurance': 'div-motor',
-    'Non-Motor Insurance': 'div-nonmotor',
-    'Health Insurance': 'div-health',
-    'Life Insurance': 'div-life',
-    'Agency Network': 'div-agency',
-    'Bancassurance': 'div-bancassurance',
-    'Climate Change': 'div-climate',
+    'Motor Insurance': 'motor',
+    'Non-Motor Insurance': 'non-motor',
+    'Health Insurance': 'health',
+    'Life Insurance': 'life',
+    'Agency Network': 'agency',
+    'Bancassurance': 'bancassurance',
+    'Climate Change': 'climate',
   };
 
   // ============ 18 PROJECTS ============
   for (const proj of safeProjects) {
-    const divId = buToDivision[proj.bu] || 'div-corporate';
+    const divId = buToDivision[proj.bu] || 'corporate';
     
     await db.insert(projects).values({
       id: proj.id,
