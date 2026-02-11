@@ -55,7 +55,7 @@ const THRESHOLDS: ThresholdConfig[] = [
     escalateTo: ['integrated-management', 'governance'],
     checkFn: () => {
       const overBudget = EXPANDED_PMO_PROJECTS.filter(p => (p.budget?.spent || 0) > (p.budget?.total || 1) * 1.1);
-      return (overBudget.length / EXPANDED_PMO_PROJECTS.length) * 100;
+      return (overBudget.length / Math.max(1, EXPANDED_PMO_PROJECTS.length)) * 100;
     }
   },
   {
@@ -66,8 +66,10 @@ const THRESHOLDS: ThresholdConfig[] = [
     responsibleAgent: 'tmo',
     escalateTo: ['integrated-management'],
     checkFn: () => {
-      const avgProgress = EXPANDED_PMO_PROJECTS.reduce((sum, p) => 
-        sum + (p.deliverables.completed / p.deliverables.total) * 100, 0) / EXPANDED_PMO_PROJECTS.length;
+      const projectsWithDeliverables = EXPANDED_PMO_PROJECTS.filter(p => p.deliverables && p.deliverables.total > 0);
+      if (projectsWithDeliverables.length === 0) return 100;
+      const avgProgress = projectsWithDeliverables.reduce((sum, p) => 
+        sum + (p.deliverables.completed / p.deliverables.total) * 100, 0) / projectsWithDeliverables.length;
       return avgProgress;
     }
   }
