@@ -534,7 +534,7 @@ function DashboardContent() {
                 </div>
               </div>
               <p className="text-sm text-muted-foreground -mt-1">
-                AI agents continuously analyze 9M25 financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
+                100% Unipol data — all sourced from 9M25 actuals cross-referenced with the 2025-2027 Strategic Plan "Stronger|Faster|Better" targets. AI agents continuously analyze 9M25 financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
               </p>
               <div className="space-y-3">
                 {aiAlerts.slice(0, 5).map(alert => (
