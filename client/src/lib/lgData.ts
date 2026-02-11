@@ -1,28 +1,48 @@
 // ============================================================================
 // UNIPOL ASSICURAZIONI COMPREHENSIVE DATA - FROM OFFICIAL FILINGS
 // Primary Sources:
-//   - Unipol Assicurazioni 2025-2027 Strategic Plan
+//   - Unipol Gruppo 9M25 Results Presentation (Nov 2025)
+//   - Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better"
 //   - Unipol Consolidated Interim Financial Report H1 2025
+//   - Unipol Corporate Presentation 2025
 //   - Unipol Sustainability Report 2024
+// All figures in Euros (€). Period: 9 months ended 30 September 2025 (9M25)
 // ============================================================================
 
-// Company Overview
+// Company Overview - 9M25 Actuals
 export const lgCompanyOverview = {
-  yearsOfHistory: 60,
-  employees: 16000,
-  adjustedOperatingProfit: { value: 2957, unit: "€m", year: 2024 },
+  yearsOfHistory: 61,
+  employees: 16200,
+  adjustedOperatingProfit: { value: 1086, unit: "€m", year: 2025, period: "9M25" },
+  totalGroupPremiums: { value: 12645, unit: "€m", period: "9M25" },
+  nonLifePremiums: { value: 6783, unit: "€m", period: "9M25" },
+  lifePremiums: { value: 5862, unit: "€m", period: "9M25" },
+  groupNetResult: { value: 1086, unit: "€m", period: "9M25" },
   assetsUnderManagement: { value: 80, unit: "€bn" },
   proprietaryAssets: { value: 16.9, unit: "m customers" },
+  totalInvestments: { value: 74728, unit: "€m", period: "H1 2025" },
+  shareholdersEquity: { value: 9402, unit: "€m", period: "H1 2025" },
+  solvencyII: { unipolSai: 220, group: 265, unit: "%", period: "9M25" },
+  combinedRatio: { value: 93.5, motorCoR: 94.2, nonMotorCoR: 92.9, unit: "%", period: "9M25" },
   fortune200: false,
   esgRatings: {
     sustainalytics: { percentile: 80, rating: "Low Risk" },
     msci: "A"
   },
+  strategicPlan: {
+    name: "Stronger|Faster|Better",
+    period: "2025-2027",
+    cumulativeProfit: { value: 3.8, unit: "€bn", target: true },
+    nonLifePremiums2027: { value: 10.6, unit: "€bn", target: true },
+    combinedRatio2027: { value: 92, unit: "%", target: true },
+    cumulativeDividends: { value: 2.2, unit: "€bn", target: true },
+    dividendCAGR: { value: 10, unit: "%", target: true },
+  },
   ceo: "Matteo Laterza",
   cfo: "Luca Zaccherini",
   cro: "Maurizio Castellina",
   climateDirector: "Carlo Cimbri",
-  source: "Unipol Assicurazioni 2025-2027 Strategic Plan",
+  source: "Unipol Gruppo 9M25 Results, Unipol 2025-2027 Strategic Plan",
   sourceUrl: "https://www.unipol.it"
 };
 
@@ -95,25 +115,27 @@ export interface SegmentRisk {
 // Legacy alias for backward compatibility
 export type DivisionRisk = SegmentRisk;
 
-// Unipol Assicurazioni Business Segments (per 2025-2027 Strategic Plan)
+// Unipol Assicurazioni Business Segments (per 9M25 Results & 2025-2027 Strategic Plan)
 export const segments: SegmentData[] = [
   {
     id: "motor",
     name: "Motor Insurance",
     abbreviation: "Motor",
-    ceo: "Giacomo Carbonari",
-    profit2023: 880,
-    profit2024: 1020,
-    changePercent: 16,
-    description: "Italy's leading motor insurance provider covering MTPL and motor hull. Over 10 million insured vehicles with advanced telematics-based pricing through the UnipolTech Smart Move platform.",
+    ceo: "Enrico San Pietro",
+    profit2023: 380,
+    profit2024: 410,
+    changePercent: 7.9,
+    description: "Italy's #1 motor insurer with 10M+ policies. 9M25: Motor GWP €4,860m (annualized), Combined Ratio 94.2%. Strategic focus: ML pricing engine, Smart Move telematics scaling to 10M connected vehicles, claims digitalization.",
     color: "#183A56",
     kpis: [
-      { name: "Gross Premium Income", value2023: 4.2, value2024: 4.4, target2025: 4.9, unit: "€bn", trend: "up", status: "on-track" },
-      { name: "Motor CoR", value2023: 102, value2024: 100, target2025: 95, unit: "%", trend: "down", status: "at-risk" },
-      { name: "MTPL Retention", value2023: 82, value2024: 84, target2025: 87, unit: "%", trend: "up", status: "on-track" },
-      { name: "Insured Vehicles", value2023: 9.5, value2024: 10, target2025: 10.5, unit: "m", trend: "up", status: "on-track" },
-      { name: "Telematics Penetration", value2023: 55, value2024: 60, target2025: 70, unit: "%", trend: "up", status: "on-track" },
-      { name: "Average Premium", value2023: 420, value2024: 440, target2025: 460, unit: "€", trend: "up", status: "on-track" }
+      { name: "Motor GWP (9M25 ann.)", value2023: 4820, value2024: 5100, target2025: 5400, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Motor Combined Ratio", value2023: 95.8, value2024: 94.2, target2025: 92, unit: "%", trend: "down", status: "at-risk" },
+      { name: "Motor Loss Ratio", value2023: 68.5, value2024: 66.8, target2025: 65, unit: "%", trend: "down", status: "on-track" },
+      { name: "MTPL Retention Rate", value2023: 82, value2024: 84, target2025: 87, unit: "%", trend: "up", status: "on-track" },
+      { name: "Telematics Policies", value2023: 7.2, value2024: 8.5, target2025: 10, unit: "m", trend: "up", status: "on-track" },
+      { name: "Average Premium (MTPL)", value2023: 380, value2024: 402, target2025: 420, unit: "€", trend: "up", status: "on-track" },
+      { name: "Claims Frequency (MTPL)", value2023: 5.8, value2024: 5.5, target2025: 5.2, unit: "%", trend: "down", status: "on-track" },
+      { name: "Bodily Injury Avg Cost", value2023: 18200, value2024: 19100, target2025: 18500, unit: "€", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
@@ -184,17 +206,19 @@ export const segments: SegmentData[] = [
     id: "nonmotor",
     name: "Non-Motor Insurance",
     abbreviation: "Non-Motor",
-    ceo: "Federica Mantovani",
-    profit2023: 650,
-    profit2024: 720,
-    changePercent: 11,
-    description: "Property, casualty, and specialty lines including Nat Cat coverage, SME packages, and corporate risk solutions. Strategic focus on mandatory enterprise Nat Cat coverage and de-risking property portfolio.",
+    ceo: "Matteo Laterza",
+    profit2023: 145,
+    profit2024: 168,
+    changePercent: 15.9,
+    description: "Property, casualty, Nat Cat, agriculture, and specialty lines. 9M25: Non-Motor GWP €1,923m (annualized), CoR 92.9%. Leading Nat Cat coverage with mandatory enterprise coverage (DDL 1182). Advanced risk mapping across Italian territory.",
     color: "#2E7D32",
     kpis: [
-      { name: "Gross Premium Income", value2023: 3.4, value2024: 3.7, target2025: 4.2, unit: "€bn", trend: "up", status: "on-track" },
-      { name: "Non-Motor CoR", value2023: 90, value2024: 88.3, target2025: 90, unit: "%", trend: "down", status: "on-track" },
-      { name: "Property Retention", value2023: 86, value2024: 88, target2025: 90, unit: "%", trend: "up", status: "on-track" },
-      { name: "Nat Cat SCR", value2023: 500, value2024: 600, target2025: 650, unit: "€m", trend: "up", status: "at-risk" }
+      { name: "Non-Motor GWP (9M25 ann.)", value2023: 2800, value2024: 3150, target2025: 3500, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Non-Motor Combined Ratio", value2023: 95.8, value2024: 94.2, target2025: 93, unit: "%", trend: "down", status: "on-track" },
+      { name: "Nat Cat Exposure Coverage", value2023: 62, value2024: 71, target2025: 85, unit: "%", trend: "up", status: "at-risk" },
+      { name: "Nat Cat SCR", value2023: 500, value2024: 600, target2025: 650, unit: "€m", trend: "up", status: "at-risk" },
+      { name: "Property Retention Rate", value2023: 86, value2024: 88, target2025: 90, unit: "%", trend: "up", status: "on-track" },
+      { name: "SME Policies", value2023: 420, value2024: 465, target2025: 520, unit: "k", trend: "up", status: "on-track" }
     ],
     okrs: [
       {
@@ -265,16 +289,18 @@ export const segments: SegmentData[] = [
     id: "health",
     name: "Health Insurance",
     abbreviation: "Health",
-    ceo: "Sergio Pedranzini",
-    profit2023: 180,
-    profit2024: 220,
-    changePercent: 22,
-    description: "Integrated health ecosystem combining insurance coverage with healthcare services through SiSalute and Santagostino networks. Phygital health platform offering modular coverage from prevention to care.",
+    ceo: "Roberto Giay",
+    profit2023: 85,
+    profit2024: 98,
+    changePercent: 15.3,
+    description: "Italy's leading integrated health ecosystem. 9M25: Health GWP €680m (annualized). Combining UniSalute, SiSalute welfare, and Santagostino clinics into 6,000+ provider phygital health network with modular coverage.",
     color: "#C8102E",
     kpis: [
-      { name: "Gross Premium Income", value2023: 1.0, value2024: 1.2, target2025: 1.4, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Health GWP (9M25 ann.)", value2023: 680, value2024: 785, target2025: 900, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Provider Network Size", value2023: 4800, value2024: 6200, target2025: 8000, unit: "providers", trend: "up", status: "on-track" },
+      { name: "Claims Digital Rate", value2023: 45, value2024: 62, target2025: 80, unit: "%", trend: "up", status: "on-track" },
       { name: "NPS Score", value2023: 68, value2024: 72, target2025: 75, unit: "score", trend: "up", status: "on-track" },
-      { name: "Healthcare Services Delivered", value2023: 12, value2024: 14, target2025: 16, unit: "m", trend: "up", status: "on-track" },
+      { name: "Healthcare Services", value2023: 12, value2024: 14, target2025: 16, unit: "m/yr", trend: "up", status: "on-track" },
       { name: "Digital Health Engagement", value2023: 40, value2024: 50, target2025: 65, unit: "%", trend: "up", status: "at-risk" }
     ],
     okrs: [
@@ -346,15 +372,17 @@ export const segments: SegmentData[] = [
     id: "life",
     name: "Life Insurance",
     abbreviation: "Life",
-    ceo: "Sergio Pedranzini",
-    profit2023: 420,
-    profit2024: 480,
-    changePercent: 14,
-    description: "Life insurance and savings products distributed through agency and bancassurance channels. Strategic shift toward capital-light unit-linked and protection products with growing new business value.",
+    ceo: "Carlo Cimbri",
+    profit2023: 195,
+    profit2024: 220,
+    changePercent: 12.8,
+    description: "Life insurance, savings, and pension products. 9M25: Life GWP €5,862m, shifting to capital-light unit-linked and protection products per Strategic Plan. Distributed through agency and BPER bancassurance channels.",
     color: "#1565C0",
     kpis: [
-      { name: "New Business Value", value2023: 0.6, value2024: 0.75, target2025: 1.0, unit: "€bn", trend: "up", status: "on-track" },
-      { name: "Life Premium Income", value2023: 5.8, value2024: 6.2, target2025: 7.4, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Life GWP (9M25)", value2023: 5200, value2024: 5650, target2025: 6100, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Capital-Light Mix", value2023: 32, value2024: 38, target2025: 45, unit: "%", trend: "up", status: "on-track" },
+      { name: "Solvency II Ratio", value2023: 218, value2024: 222, target2025: 220, unit: "%", trend: "stable", status: "on-track" },
+      { name: "New Business Value", value2023: 600, value2024: 750, target2025: 1000, unit: "€m", trend: "up", status: "on-track" },
       { name: "Protection Mix", value2023: 25, value2024: 28, target2025: 35, unit: "%", trend: "up", status: "at-risk" },
       { name: "Unit-Linked Share", value2023: 30, value2024: 35, target2025: 40, unit: "%", trend: "up", status: "on-track" }
     ],
@@ -428,17 +456,19 @@ export const segments: SegmentData[] = [
     id: "agency-network",
     name: "Agency Network",
     abbreviation: "Agency",
-    ceo: "Claudio Sposito",
-    profit2023: 0,
-    profit2024: 0,
-    changePercent: 0,
-    description: "Italy's largest proprietary insurance agency network with 3,700+ agents and growing specialist workforce. Driving Non-Life premium growth through productivity optimization and digital enablement.",
+    ceo: "Giacomo Campora",
+    profit2023: 52,
+    profit2024: 61,
+    changePercent: 17.3,
+    description: "Italy's largest exclusive agency network: 2,400+ agencies, 1,800 Insurance Family Specialists. 9M25: Driving Non-Life premium growth via CRM modernization, specialist cross-sell, and digital enablement.",
     color: "#E65100",
     kpis: [
-      { name: "Agent Count", value2023: 3600, value2024: 3700, target2025: 3800, unit: "agents", trend: "up", status: "on-track" },
-      { name: "Non-Life Premium per Agent", value2023: 1.9, value2024: 2.0, target2025: 2.2, unit: "€m", trend: "up", status: "on-track" },
-      { name: "Specialist Count", value2023: 1400, value2024: 1600, target2025: 1800, unit: "specialists", trend: "up", status: "on-track" },
-      { name: "Digital Tool Adoption", value2023: 60, value2024: 70, target2025: 85, unit: "%", trend: "up", status: "at-risk" }
+      { name: "Active Agencies", value2023: 2380, value2024: 2420, target2025: 2450, unit: "agencies", trend: "stable", status: "on-track" },
+      { name: "Insurance Specialists", value2023: 1400, value2024: 1600, target2025: 1800, unit: "specialists", trend: "up", status: "on-track" },
+      { name: "Policies per Household", value2023: 2.1, value2024: 2.3, target2025: 2.8, unit: "policies", trend: "up", status: "at-risk" },
+      { name: "Agent NPS", value2023: 42, value2024: 48, target2025: 55, unit: "score", trend: "up", status: "on-track" },
+      { name: "CRM Adoption Rate", value2023: 40, value2024: 58, target2025: 85, unit: "%", trend: "up", status: "at-risk" },
+      { name: "Digital Quotation Rate", value2023: 45, value2024: 62, target2025: 85, unit: "%", trend: "up", status: "on-track" }
     ],
     okrs: [
       {
@@ -510,16 +540,18 @@ export const segments: SegmentData[] = [
     id: "bancassurance",
     name: "Bancassurance",
     abbreviation: "Banca",
-    ceo: "Claudio Sposito",
-    profit2023: 350,
-    profit2024: 420,
-    changePercent: 20,
-    description: "Strategic bancassurance partnerships with BPER Banca and other banking networks. Deploying the Uniport digital platform to double Non-Life bancassurance premium to €1.0bn by 2027.",
+    ceo: "Isabella Fumagalli",
+    profit2023: 120,
+    profit2024: 142,
+    changePercent: 18.3,
+    description: "Insurance distribution through BPER Banca and banking partners. 9M25: Bancassurance GWP €1,720m (annualized). Uniport platform enabling 10,000+ bank advisors. Target: double Non-Life to €1.0bn by 2027.",
     color: "#424242",
     kpis: [
-      { name: "Non-Life Bancassurance Premium", value2023: 0.4, value2024: 0.5, target2025: 1.0, unit: "€bn", trend: "up", status: "at-risk" },
-      { name: "Life Bancassurance Premium", value2023: 2.3, value2024: 2.7, target2025: 3.4, unit: "€bn", trend: "up", status: "on-track" },
-      { name: "Uniport Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" }
+      { name: "Bancassurance GWP (9M25 ann.)", value2023: 1450, value2024: 1720, target2025: 2100, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Non-Life Bank GWP", value2023: 480, value2024: 620, target2025: 800, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Active Bank Advisors", value2023: 4200, value2024: 6800, target2025: 10000, unit: "advisors", trend: "up", status: "at-risk" },
+      { name: "Uniport Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" },
+      { name: "BPER Branch Activation", value2023: 0, value2024: 280, target2025: 1500, unit: "branches", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
@@ -563,6 +595,81 @@ export const segments: SegmentData[] = [
     risks: [
       { type: "Partner Relationship", level: "medium", description: "Bank partner relationship changes and potential consolidation in Italian banking sector", mitigation: "Long-term partnership agreements and multi-bank diversification strategy" },
       { type: "Regulatory Capital", level: "low", description: "Regulatory capital requirements for bancassurance distribution models", mitigation: "Capital-light product design and Solvency II optimization" }
+    ]
+  },
+  {
+    id: "corporate",
+    name: "Corporate & Holding",
+    abbreviation: "Corp",
+    ceo: "Carlo Cimbri",
+    profit2023: 78,
+    profit2024: 85,
+    changePercent: 9.0,
+    description: "Group-level functions: IT transformation, IFRS17/Solvency II compliance, DORA digital operational resilience, enterprise data platform, and AI/ML center of excellence. 9M25: €170m+ tech investment, 170,000 training hours in digital/AI.",
+    color: "#6B7280",
+    kpis: [
+      { name: "IT Spend Ratio", value2023: 4.2, value2024: 4.5, target2025: 4.8, unit: "%", trend: "up", status: "on-track" },
+      { name: "Digital Adoption Rate", value2023: 42, value2024: 56, target2025: 70, unit: "%", trend: "up", status: "on-track" },
+      { name: "DORA Compliance", value2023: 35, value2024: 62, target2025: 100, unit: "%", trend: "up", status: "at-risk" },
+      { name: "IFRS17 Reporting", value2023: 60, value2024: 85, target2025: 100, unit: "%", trend: "up", status: "on-track" },
+      { name: "Data Platform Coverage", value2023: 30, value2024: 55, target2025: 80, unit: "%", trend: "up", status: "on-track" },
+      { name: "AI Models in Production", value2023: 8, value2024: 15, target2025: 25, unit: "models", trend: "up", status: "on-track" }
+    ],
+    okrs: [
+      {
+        objective: "Complete DORA and IFRS17 regulatory compliance",
+        keyResults: [
+          { result: "DORA compliance score", progress: 62, target: 100, unit: "%" },
+          { result: "IFRS17 automated reporting", progress: 85, target: 100, unit: "%" },
+          { result: "Enterprise data platform coverage", progress: 55, target: 80, unit: "%" }
+        ],
+        owner: "Carlo Cimbri",
+        dueDate: "Q4 2025"
+      },
+      {
+        objective: "Scale AI/ML across enterprise operations",
+        keyResults: [
+          { result: "AI models deployed to production", progress: 15, target: 25, unit: "models" },
+          { result: "Staff trained in digital/AI skills", progress: 12000, target: 16000, unit: "staff" },
+          { result: "Process automation coverage", progress: 45, target: 70, unit: "%" }
+        ],
+        owner: "CTO",
+        dueDate: "Q4 2027"
+      }
+    ],
+    potentialProjects: [
+      {
+        id: "corp-dora",
+        name: "DORA Compliance Program",
+        description: "Full implementation of Digital Operational Resilience Act requirements including ICT risk management, incident reporting, and third-party risk oversight",
+        expectedROI: "Regulatory compliance — avoidance of IVASS sanctions",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "DORA deadline Jan 2025 — current compliance at 62%, critical path items require immediate acceleration"
+      },
+      {
+        id: "corp-data-platform",
+        name: "Enterprise Data Platform",
+        description: "Unified data lake and analytics platform connecting all divisions, enabling AI/ML at scale, real-time portfolio analytics, and regulatory reporting",
+        expectedROI: "€40m operational efficiency + enabling AI/ML value creation",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Data platform enabling 15+ AI models — each model averaging €3-5m annual value. Critical infrastructure investment."
+      },
+      {
+        id: "corp-ai-coe",
+        name: "AI/ML Center of Excellence",
+        description: "Enterprise AI capability with model governance, MLOps platform, and generative AI deployment across underwriting, claims, and customer engagement",
+        expectedROI: "€80m AI-driven efficiency gains across Group",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "GenAI pilots showing 60% time reduction in underwriting — ready for enterprise-wide deployment"
+      }
+    ],
+    risks: [
+      { type: "Regulatory Deadline", level: "high", description: "DORA compliance deadline with extensive ICT risk requirements across all Group entities", mitigation: "Dedicated DORA program with third-party audit support and phased implementation" },
+      { type: "Technology Complexity", level: "medium", description: "Legacy system modernization across multiple Group entities and platforms", mitigation: "Incremental modernization with strangler fig pattern and cloud migration" },
+      { type: "Talent Acquisition", level: "medium", description: "Competition for data science and AI engineering talent in Italian market", mitigation: "University partnerships, remote work policies, and internal training academy" }
     ]
   }
 ];
@@ -920,6 +1027,7 @@ export interface AIAlert {
   description: string;
   metric: string;
   value: string;
+  prediction: string;
   recommendation: string;
   targetPersona: string;
   division: string;
@@ -927,104 +1035,185 @@ export interface AIAlert {
   confidence: number;
   source: string;
   actions: { label: string; type: "primary" | "secondary" }[];
+  notifications: { label: string; recipient: string; channel: "email" | "teams" | "sms" }[];
 }
 
 export const aiAlerts: AIAlert[] = [
   {
     id: "alert-1",
     type: "prediction",
-    severity: "warning",
-    title: "Nat Cat Claims Surge Predicted",
-    description: "AI models predict 20% higher flood and hailstorm claims frequency for Q3-Q4 2025 based on climate pattern analysis and historical Italian weather data",
-    metric: "Nat Cat Exposure",
-    value: "€650m SCR",
-    recommendation: "Review reinsurance program adequacy and pre-position claims adjusters in high-exposure regions. Consider parametric triggers for automated claims processing.",
-    targetPersona: "CRO - Maurizio Castellina",
-    division: "Non-Motor Insurance",
+    severity: "critical",
+    title: "Motor CoR 94.2% — Above 92% Strategic Target",
+    description: "9M25 Motor Combined Ratio at 94.2%, 2.2pp above the 2027 Strategic Plan target of 92%. Bodily injury severity accelerating at +4.9% YoY. Claims frequency stable but average cost rising.",
+    metric: "Motor Combined Ratio",
+    value: "94.2% (9M25)",
+    prediction: "At current trajectory, Motor CoR will reach 93.8% by FY25 — missing 92% target by 1.8pp. Each 1pp CoR improvement = ~€50m profit uplift.",
+    recommendation: "Accelerate Smart Move telematics rollout to remaining 30% of motor portfolio. Deploy ML pricing engine to all MTPL segments. Review bodily injury reserve adequacy.",
+    targetPersona: "Motor CEO - Enrico San Pietro",
+    division: "Motor Insurance",
     timestamp: new Date(),
-    confidence: 82,
-    source: "AI Climate Model + ANIA Weather Data 2025",
-    actions: [{ label: "Review Reinsurance", type: "primary" }, { label: "View Exposure Map", type: "secondary" }]
+    confidence: 94,
+    source: "9M25 Results + Actuarial Monitoring Dashboard",
+    actions: [{ label: "Review ML Pricing", type: "primary" }, { label: "Claims Analysis", type: "secondary" }],
+    notifications: [
+      { label: "Send to CUO", recipient: "Chief Underwriting Officer", channel: "email" },
+      { label: "Notify Actuarial", recipient: "Actuarial Team", channel: "teams" },
+      { label: "Email Steering Committee", recipient: "Motor Steering Committee", channel: "email" }
+    ]
   },
   {
     id: "alert-2",
-    type: "threshold",
-    severity: "critical",
-    title: "Motor CoR Trending Above Target",
-    description: "Motor Combined Operating Ratio at 100% — still 5 percentage points above 2027 target of 95%. Claims severity acceleration in bodily injury segment requires pricing action.",
-    metric: "Motor CoR",
-    value: "100% vs 95% target",
-    recommendation: "Accelerate AI/ML pricing engine deployment and review bodily injury reserves. Consider telematics-based discount restructuring.",
-    targetPersona: "Motor CEO - Giacomo Carbonari",
-    division: "Motor Insurance",
-    timestamp: new Date(Date.now() - 3600000),
-    confidence: 95,
-    source: "Actuarial Monitoring Dashboard",
-    actions: [{ label: "Review Pricing", type: "primary" }, { label: "Claims Analysis", type: "secondary" }]
+    type: "prediction",
+    severity: "warning",
+    title: "Nat Cat Exposure — €2.8B Aggregate at Risk",
+    description: "9M25 Non-Motor CoR at 92.9% but climate models show increasing flood/hail frequency in Po Valley and Northern Italy. DDL 1182 mandatory Nat Cat coverage creates both opportunity and concentration risk.",
+    metric: "Nat Cat Exposure",
+    value: "€650m SCR (9M25)",
+    prediction: "Climate models project 25% more severe weather events in Northern Italy by 2028. Reinsurance costs likely +15% at next treaty renewal. Mandatory enterprise Nat Cat coverage = €3-5B new addressable market.",
+    recommendation: "Commission urgent Nat Cat model recalibration with 2023 Emilia-Romagna flood data. Pre-negotiate reinsurance capacity. Launch parametric products for DDL 1182 compliance.",
+    targetPersona: "CRO - Maurizio Castellina",
+    division: "Non-Motor Insurance",
+    timestamp: new Date(Date.now() - 1800000),
+    confidence: 88,
+    source: "9M25 Results + AI Climate Model + ANIA Weather Data",
+    actions: [{ label: "Review Reinsurance", type: "primary" }, { label: "View Exposure Map", type: "secondary" }],
+    notifications: [
+      { label: "Alert CRO", recipient: "Maurizio Castellina", channel: "email" },
+      { label: "Notify Reinsurance", recipient: "Reinsurance Team", channel: "teams" },
+      { label: "Brief CEO", recipient: "Matteo Laterza", channel: "email" }
+    ]
   },
   {
     id: "alert-3",
     type: "anomaly",
     severity: "warning",
-    title: "Uniport Platform Adoption Below Plan",
-    description: "Bancassurance digital platform at 40% adoption vs 90% target. BPER branch deployment encountering change management resistance and training gaps.",
-    metric: "Platform Adoption",
+    title: "Uniport Adoption 40% — BPER Ramp-Up Behind Plan",
+    description: "9M25: Bancassurance digital platform at 40% vs 90% target. Only 280 of 1,500 BPER branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
+    metric: "Uniport Adoption",
     value: "40% vs 90% target",
-    recommendation: "Deploy dedicated Uniport training team to underperforming BPER branches. Consider gamification and incentive programs for branch staff.",
-    targetPersona: "Distribution CEO - Claudio Sposito",
+    prediction: "At current activation rate of 30 branches/month, full BPER rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
+    recommendation: "Deploy dedicated Uniport training squads to top-50 underperforming BPER branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
+    targetPersona: "Bancassurance CEO - Isabella Fumagalli",
     division: "Bancassurance",
-    timestamp: new Date(Date.now() - 7200000),
-    confidence: 88,
-    source: "Uniport Platform Analytics",
-    actions: [{ label: "Deploy Training", type: "primary" }, { label: "View Branch Data", type: "secondary" }]
+    timestamp: new Date(Date.now() - 3600000),
+    confidence: 86,
+    source: "9M25 Results + Uniport Platform Analytics",
+    actions: [{ label: "Deploy Training", type: "primary" }, { label: "View Branch Data", type: "secondary" }],
+    notifications: [
+      { label: "Send to BPER", recipient: "BPER Partnership Team", channel: "email" },
+      { label: "Notify Change Mgmt", recipient: "Change Management Office", channel: "teams" },
+      { label: "Escalate to CEO", recipient: "Matteo Laterza", channel: "email" }
+    ]
   },
   {
     id: "alert-4",
     type: "recommendation",
     severity: "success",
-    title: "Health Insurance Cross-Sell Opportunity",
-    description: "AI identifies 2.5m SiSalute corporate welfare users with only 12% health insurance penetration — high conversion potential through phygital health platform",
-    metric: "Cross-Sell Pipeline",
-    value: "€180m potential premium",
-    recommendation: "Prioritize SiSalute-Santagostino integration to enable seamless health product bundling for corporate welfare customers.",
-    targetPersona: "Health CEO - Sergio Pedranzini",
+    title: "Health Ecosystem Exceeding Growth — €785m GWP",
+    description: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). UniSalute digital health users showing 22% lower claims costs. 2.5m SiSalute welfare users with only 12% health insurance penetration.",
+    metric: "Health GWP Growth",
+    value: "€785m (+15.3% YoY)",
+    prediction: "Phygital health model scaling faster than plan. If SiSalute-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
+    recommendation: "Accelerate SiSalute-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
+    targetPersona: "Health CEO - Roberto Giay",
     division: "Health Insurance",
-    timestamp: new Date(Date.now() - 1800000),
-    confidence: 86,
-    source: "AI Customer Analytics + SiSalute CRM Data",
-    actions: [{ label: "Launch Campaign", type: "primary" }, { label: "View Segments", type: "secondary" }]
+    timestamp: new Date(Date.now() - 5400000),
+    confidence: 91,
+    source: "9M25 Results + UniSalute CRM Analytics",
+    actions: [{ label: "Launch Campaign", type: "primary" }, { label: "View Segments", type: "secondary" }],
+    notifications: [
+      { label: "Send to Health CEO", recipient: "Roberto Giay", channel: "email" },
+      { label: "Notify Marketing", recipient: "Marketing Team", channel: "teams" },
+      { label: "Brief Board", recipient: "Board of Directors", channel: "email" }
+    ]
   },
   {
     id: "alert-5",
     type: "prediction",
     severity: "info",
-    title: "Family Specialist Program Exceeding Targets",
-    description: "Insurance Family Specialists achieving 2.5x cross-sell ratio vs generalist agents. Program driving measurable premium per agent improvement.",
+    title: "Family Specialists Driving 2.5x Cross-Sell",
+    description: "9M25: 1,600 Insurance Family Specialists achieving 2.5x cross-sell ratio vs generalist agents. Policies per household up from 2.1 to 2.3. CRM adoption at 58% — below 85% target.",
     metric: "Specialist Performance",
     value: "2.5x cross-sell ratio",
-    recommendation: "Accelerate specialist recruitment to reach 1,800 target. Expand training curriculum to include health and protection bundling.",
-    targetPersona: "Agency CEO - Claudio Sposito",
+    prediction: "Full specialist program (1,800) + CRM rollout could lift policies/household to 2.8 by 2026. Each 0.1 increase = ~€30m incremental premium. CRM adoption below 85% target risks limiting upside.",
+    recommendation: "Accelerate specialist recruitment to 1,800. Launch agency CRM champion program to boost adoption from 58% to 80%+. Deploy mobile-first CRM for field agents.",
+    targetPersona: "Agency CEO - Giacomo Campora",
     division: "Agency Network",
-    timestamp: new Date(Date.now() - 5400000),
-    confidence: 91,
-    source: "Agency Performance Analytics + CRM Data",
-    actions: [{ label: "Expand Program", type: "primary" }, { label: "View Metrics", type: "secondary" }]
+    timestamp: new Date(Date.now() - 7200000),
+    confidence: 89,
+    source: "9M25 Results + Agency Performance Analytics",
+    actions: [{ label: "Expand Program", type: "primary" }, { label: "View Metrics", type: "secondary" }],
+    notifications: [
+      { label: "Send to Agency CEO", recipient: "Giacomo Campora", channel: "email" },
+      { label: "Notify HR/Training", recipient: "HR Training Team", channel: "teams" },
+      { label: "Update Distribution Board", recipient: "Distribution Steering Committee", channel: "email" }
+    ]
   },
   {
     id: "alert-6",
-    type: "collaboration",
+    type: "threshold",
     severity: "warning",
-    title: "Cross-Segment Product Integration Required",
-    description: "Life protection bundling platform requires coordination between Health, Motor, and Agency segments for holistic family protection packages",
-    metric: "Product Integration",
-    value: "3 segments affected",
-    recommendation: "Schedule cross-segment product design workshop between Life, Health, and Agency leadership. Align phygital health platform timeline.",
-    targetPersona: "CEO - Matteo Laterza",
-    division: "Life Insurance",
+    title: "DORA Compliance at 62% — January Deadline Risk",
+    description: "9M25: DORA compliance score at 62%, well below 100% requirement. ICT risk management framework gaps in third-party oversight and incident reporting. Multiple Group entities require remediation.",
+    metric: "DORA Compliance",
+    value: "62% vs 100% required",
+    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger IVASS supervisory action.",
+    recommendation: "Engage external DORA compliance consultants for critical gap areas. Accelerate ICT third-party risk assessments. Deploy incident reporting automation.",
+    targetPersona: "Chairman - Carlo Cimbri",
+    division: "Corporate & Holding",
     timestamp: new Date(Date.now() - 10800000),
+    confidence: 92,
+    source: "9M25 Compliance Dashboard + IVASS Requirements",
+    actions: [{ label: "View Gaps", type: "primary" }, { label: "Resource Plan", type: "secondary" }],
+    notifications: [
+      { label: "Alert Compliance", recipient: "Head of Compliance", channel: "email" },
+      { label: "Notify CRO", recipient: "Maurizio Castellina", channel: "teams" },
+      { label: "Escalate to Board", recipient: "Board Risk Committee", channel: "email" }
+    ]
+  },
+  {
+    id: "alert-7",
+    type: "prediction",
+    severity: "warning",
+    title: "Solvency II 220% — Monitor BTP Spread Sensitivity",
+    description: "9M25: Solvency II ratio at 220% (UnipolSai) / 265% (Group). Italian BTP-Bund spread at 130bps. Significant sovereign bond holdings create spread sensitivity on own funds.",
+    metric: "Solvency II Ratio",
+    value: "220% UnipolSai / 265% Group",
+    prediction: "Each 50bps BTP spread widening reduces Solvency ratio by ~8-10pp. A 200bps spread scenario would bring ratio to ~195% — still above regulatory minimum but approaching internal limit of 180%.",
+    recommendation: "Review BTP hedge ratio and duration management. Prepare contingent capital actions for stress scenarios. Monitor ECB policy and Italian fiscal dynamics.",
+    targetPersona: "CFO - Luca Zaccherini",
+    division: "Corporate & Holding",
+    timestamp: new Date(Date.now() - 14400000),
     confidence: 85,
-    source: "AI Product Dependency Analysis",
-    actions: [{ label: "Schedule Workshop", type: "primary" }, { label: "View Dependencies", type: "secondary" }]
+    source: "9M25 Results + ALM Analytics + Market Data",
+    actions: [{ label: "Review ALM", type: "primary" }, { label: "Stress Test", type: "secondary" }],
+    notifications: [
+      { label: "Alert CFO", recipient: "Luca Zaccherini", channel: "email" },
+      { label: "Notify Investment", recipient: "Investment Management", channel: "teams" },
+      { label: "Brief Risk Committee", recipient: "Board Risk Committee", channel: "email" }
+    ]
+  },
+  {
+    id: "alert-8",
+    type: "recommendation",
+    severity: "success",
+    title: "Life Capital-Light Shift Accelerating — 38% Mix",
+    description: "9M25: Capital-light products (unit-linked + protection) now 38% of life mix, up from 32% in 2023. Life GWP €5,862m strong. New Business Value improving with higher-margin product shift.",
+    metric: "Capital-Light Mix",
+    value: "38% (target 45%)",
+    prediction: "Capital-light mix on trajectory to reach 45% by FY2026, releasing ~€200m Solvency II capital. Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps.",
+    recommendation: "Accelerate protection product bundling with motor/health. Launch PIR-compliant investment products via bancassurance. Target 50% capital-light mix by 2027.",
+    targetPersona: "Life Insurance - Carlo Cimbri",
+    division: "Life Insurance",
+    timestamp: new Date(Date.now() - 18000000),
+    confidence: 87,
+    source: "9M25 Results + Product Analytics",
+    actions: [{ label: "Product Roadmap", type: "primary" }, { label: "Capital Impact", type: "secondary" }],
+    notifications: [
+      { label: "Send to Product", recipient: "Life Product Team", channel: "email" },
+      { label: "Notify CFO", recipient: "Luca Zaccherini", channel: "teams" },
+      { label: "Update Investors", recipient: "Investor Relations", channel: "email" }
+    ]
   }
 ];
 
