@@ -267,11 +267,15 @@ async function rotateEnterpriseRisks(): Promise<void> {
     const allRisks = await db.select().from(enterpriseRisks);
     if (allRisks.length === 0) return;
 
-    const highRisks = allRisks.filter(r => r.severity === 'high' && (r.trend === 'worsening' || r.trend === 'volatile'));
+    const allHighRisks = allRisks.filter(r => r.severity === 'high');
+    const highRisks = allHighRisks.filter(r => r.trend === 'worsening' || r.trend === 'volatile');
     const mediumRisks = allRisks.filter(r => r.severity === 'medium');
-    const stableHighRisks = allRisks.filter(r => r.severity === 'high' && r.trend !== 'worsening' && r.trend !== 'volatile');
+    const stableHighRisks = allHighRisks.filter(r => r.trend !== 'worsening' && r.trend !== 'volatile');
 
-    if (Math.random() < 0.5 && mediumRisks.length > 0) {
+    const MAX_HIGH = Math.ceil(allRisks.length * 0.6);
+    const MIN_MEDIUM = Math.floor(allRisks.length * 0.25);
+
+    if (Math.random() < 0.5 && mediumRisks.length > MIN_MEDIUM && allHighRisks.length < MAX_HIGH) {
       const escalate = pickRandom(mediumRisks);
       const newTrend = pickRandom(['worsening', 'volatile']);
       await db.update(enterpriseRisks)
@@ -295,13 +299,20 @@ async function rotateEnterpriseRisks(): Promise<void> {
         .set({ trend: newTrend })
         .where(eq(enterpriseRisks.id, deescalate.id));
       console.log(`[AgentSimulation] Risk DE-ESCALATED: "${deescalate.name}" → trend now ${newTrend}`);
+
+      const activity: InsertAgentActivityLog = {
+        eventType: 'observation',
+        primaryAgentId: 'risk',
+        primaryAgentName: 'Risk Agent',
+        summary: `Risk Agent de-escalated "${deescalate.name}" — trend improved to ${newTrend}`,
+      };
+      await storage.createAgentActivityLog(activity);
     }
 
     if (Math.random() < 0.3 && stableHighRisks.length > 2) {
       const shift = pickRandom(stableHighRisks);
-      const newSeverity = 'medium';
       await db.update(enterpriseRisks)
-        .set({ severity: newSeverity, trend: 'improving' })
+        .set({ severity: 'medium', trend: 'improving' })
         .where(eq(enterpriseRisks.id, shift.id));
       console.log(`[AgentSimulation] Risk DOWNGRADED: "${shift.name}" → medium/improving`);
 
