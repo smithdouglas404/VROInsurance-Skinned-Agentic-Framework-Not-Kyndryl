@@ -1,0 +1,160 @@
+import { useState } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, ChevronDown, ChevronUp, CheckCircle2, Zap } from "lucide-react";
+import type { AIAlert } from "@/lib/lgData";
+
+const severityConfig = {
+  critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },
+  warning: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700" },
+  info: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700" },
+  success: { bg: "bg-green-50", border: "border-l-green-500", iconBg: "bg-green-100", iconColor: "text-green-600", badge: "bg-green-100 text-green-700" },
+};
+
+const channelIcons = {
+  email: Mail,
+  teams: MessageSquare,
+  sms: Send,
+};
+
+interface AIAgentRecommendationProps {
+  alert: AIAlert;
+  accentColor?: string;
+  onAction?: (alertId: string, actionLabel: string) => void;
+  onNotify?: (alertId: string, recipient: string, channel: string) => void;
+}
+
+export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", onAction, onNotify }: AIAgentRecommendationProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
+  const config = severityConfig[alert.severity];
+
+  const handleNotify = (label: string, recipient: string, channel: string) => {
+    const key = `${alert.id}-${recipient}-${channel}`;
+    setSentNotifications(prev => new Set(prev).add(key));
+    onNotify?.(alert.id, recipient, channel);
+  };
+
+  const isSent = (recipient: string, channel: string) => sentNotifications.has(`${alert.id}-${recipient}-${channel}`);
+
+  return (
+    <Card className={`border-l-4 ${config.border} overflow-hidden`} data-testid={`agent-rec-${alert.id}`}>
+      <CardContent className="p-0">
+        <div className={`px-5 py-4 ${config.bg}`}>
+          <div className="flex items-start gap-3">
+            <div className={`p-2 rounded-full ${config.iconBg} mt-0.5`}>
+              {alert.severity === "success" ? (
+                <TrendingUp className={`h-5 w-5 ${config.iconColor}`} />
+              ) : alert.severity === "info" ? (
+                <Brain className={`h-5 w-5 ${config.iconColor}`} />
+              ) : (
+                <AlertTriangle className={`h-5 w-5 ${config.iconColor}`} />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <h3 className="font-semibold text-gray-900" data-testid={`agent-rec-title-${alert.id}`}>{alert.title}</h3>
+                <Badge className={`text-[10px] px-1.5 py-0 ${config.badge} border-0`}>{alert.type}</Badge>
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0">{alert.confidence}%</Badge>
+              </div>
+              <p className="text-sm text-gray-700 leading-relaxed">{alert.description}</p>
+
+              <div className="mt-3 p-3 bg-white/80 rounded-lg border border-gray-200">
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <TrendingUp className="h-3.5 w-3.5 text-purple-600" />
+                  <span className="text-xs font-semibold text-purple-700 uppercase tracking-wide">Prediction</span>
+                </div>
+                <p className="text-sm text-gray-800 leading-relaxed" data-testid={`agent-rec-prediction-${alert.id}`}>{alert.prediction}</p>
+              </div>
+
+              <div className="mt-2 p-3 bg-white/80 rounded-lg border border-gray-200">
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <Zap className="h-3.5 w-3.5 text-blue-600" />
+                  <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Recommendation</span>
+                </div>
+                <p className="text-sm text-gray-800 leading-relaxed">{alert.recommendation}</p>
+              </div>
+
+              <div className="flex items-center gap-3 mt-3 text-xs text-gray-500">
+                <span>{alert.targetPersona}</span>
+                <span className="text-gray-300">|</span>
+                <span>{alert.source}</span>
+                <span className="text-gray-300">|</span>
+                <span>{alert.metric}: {alert.value}</span>
+              </div>
+
+              <div className="flex items-center gap-2 mt-3 flex-wrap">
+                {alert.actions.map((action, i) => (
+                  <Button
+                    key={i}
+                    size="sm"
+                    variant={action.type === "primary" ? "default" : "outline"}
+                    style={action.type === "primary" ? { backgroundColor: accentColor } : {}}
+                    onClick={() => onAction?.(alert.id, action.label)}
+                    data-testid={`agent-action-${alert.id}-${i}`}
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+
+                <div className="ml-auto">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-xs text-gray-500 gap-1"
+                    onClick={() => setExpanded(!expanded)}
+                    data-testid={`agent-notify-toggle-${alert.id}`}
+                  >
+                    <Bell className="h-3.5 w-3.5" />
+                    Route to ({alert.notifications.length})
+                    {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  </Button>
+                </div>
+              </div>
+
+              {expanded && (
+                <div className="mt-3 p-3 bg-white rounded-lg border border-gray-100 space-y-2">
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Route to Executive</p>
+                  {alert.notifications.map((notif, i) => {
+                    const ChannelIcon = channelIcons[notif.channel];
+                    const sent = isSent(notif.recipient, notif.channel);
+                    return (
+                      <div key={i} className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-sm text-gray-700">
+                          <ChannelIcon className="h-3.5 w-3.5 text-gray-400" />
+                          <span>{notif.recipient}</span>
+                          <Badge variant="outline" className="text-[10px] px-1 py-0">{notif.channel}</Badge>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={sent ? "ghost" : "outline"}
+                          className={`text-xs h-7 ${sent ? "text-green-600" : ""}`}
+                          disabled={sent}
+                          onClick={() => handleNotify(notif.label, notif.recipient, notif.channel)}
+                          data-testid={`agent-notify-${alert.id}-${i}`}
+                        >
+                          {sent ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              Sent
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-3 w-3 mr-1" />
+                              {notif.label}
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

@@ -402,6 +402,120 @@ export const pmoProjects: PMOProject[] = [
       { id: "pa-020", action: "Integrate AI triage output with existing claims management workflow", impact: "Achieve 85% STP rate", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W20", value: 38 }, { week: "W21", value: 46 }, { week: "W22", value: 52 }, { week: "W23", value: 58 }, { week: "W24", value: 64 }]
+  },
+  {
+    id: "pmo-life-001",
+    name: "Capital-Light Product Suite",
+    bu: "Life Insurance",
+    status: "amber",
+    budget: { spent: 4.2, total: 9.0, unit: "€m" },
+    timeline: { elapsed: 10, total: 18, unit: "months" },
+    scope: { delivered: 62, total: 100, unit: "%" },
+    milestones: [
+      { name: "Unit-linked platform redesign", date: "2025-06-30", status: "done" },
+      { name: "PIR-compliant products filed", date: "2025-09-30", status: "done" },
+      { name: "Protection bundling engine", date: "2025-12-31", status: "in-progress" },
+      { name: "Full capital-light shelf launch", date: "2026-06-30", status: "planned" }
+    ],
+    risks: [
+      { risk: "PRIIP KID regulatory updates may require product redesign", severity: "medium", mitigation: "Automated KID generation with rapid update capability" },
+      { risk: "Interest rate uncertainty affecting guaranteed product demand", severity: "high", mitigation: "Accelerate shift to unit-linked and protection products" }
+    ],
+    safe: {
+      velocity: 52,
+      predictability: 82,
+      flowEfficiency: 68,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-LIFE-001",
+      epicName: "Capital-Light Product Transformation",
+      epicProgress: 62,
+      piTrend: [{ pi: "PI 24.2", velocity: 44, predictability: 76 }, { pi: "PI 24.3", velocity: 47, predictability: 78 }, { pi: "PI 24.4", velocity: 50, predictability: 80 }, { pi: "PI 25.1", velocity: 52, predictability: 82 }]
+    },
+    aiSignals: [
+      { type: "prediction", message: "9M25: Capital-light mix at 38%, on trajectory to 45% by FY26. Each 1pp shift improves NBV margin by ~15bps.", confidence: 87, dataSource: "9M25 Results + Product Analytics" },
+      { type: "opportunity", message: "PIR-compliant products showing strong demand — €500M addressable asset opportunity via bancassurance", confidence: 82, dataSource: "BPER Distribution Data" }
+    ],
+    proactiveActions: [
+      { id: "pa-life-001", action: "Accelerate protection bundling with motor and health products", impact: "Achieve 20% protection attach rate", urgency: "this-month", type: "accelerate" },
+      { id: "pa-life-002", action: "Launch PIR investment products via BPER bancassurance channel", impact: "Capture €500M PIR asset opportunity", urgency: "this-week", type: "accelerate" }
+    ],
+    trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 36 }, { week: "W30", value: 37 }, { week: "W31", value: 37 }, { week: "W32", value: 38 }]
+  },
+  {
+    id: "pmo-corporate-001",
+    name: "DORA Compliance Program",
+    bu: "Corporate & Holding",
+    status: "red",
+    budget: { spent: 6.8, total: 12.0, unit: "€m" },
+    timeline: { elapsed: 14, total: 18, unit: "months" },
+    scope: { delivered: 62, total: 100, unit: "%" },
+    milestones: [
+      { name: "ICT risk management framework", date: "2025-03-31", status: "done" },
+      { name: "Incident reporting automation", date: "2025-06-30", status: "done" },
+      { name: "Third-party risk oversight", date: "2025-09-30", status: "in-progress" },
+      { name: "Full DORA compliance", date: "2025-12-31", status: "at-risk" }
+    ],
+    risks: [
+      { risk: "DORA compliance at 62% with January deadline — critical path items in ICT third-party oversight", severity: "critical", mitigation: "External consultants engaged for critical gap remediation" },
+      { risk: "Multiple Group entities require parallel remediation", severity: "high", mitigation: "Centralized program management with entity-specific workstreams" }
+    ],
+    safe: {
+      velocity: 48,
+      predictability: 72,
+      flowEfficiency: 60,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-CORP-001",
+      epicName: "DORA Regulatory Compliance",
+      epicProgress: 62,
+      piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 65 }, { pi: "PI 24.3", velocity: 42, predictability: 68 }, { pi: "PI 24.4", velocity: 45, predictability: 70 }, { pi: "PI 25.1", velocity: 48, predictability: 72 }]
+    },
+    aiSignals: [
+      { type: "warning", message: "9M25: DORA compliance 62% vs 100% required. At current velocity, ~85% by deadline — IVASS supervisory risk", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
+      { type: "prediction", message: "ICT third-party risk assessment gap is critical path — 38% of vendors unassessed. Remediation timeline: 4-6 months.", confidence: 88, dataSource: "Third-Party Risk Registry" }
+    ],
+    proactiveActions: [
+      { id: "pa-corp-001", action: "Engage 3 external DORA compliance consultants immediately for critical gaps", impact: "Close compliance gap by 20pp in 8 weeks", urgency: "immediate", type: "escalate" },
+      { id: "pa-corp-002", action: "Deploy automated ICT incident reporting platform across all entities", impact: "Eliminate manual reporting gap", urgency: "immediate", type: "accelerate" }
+    ],
+    trendData: [{ week: "W28", value: 52 }, { week: "W29", value: 55 }, { week: "W30", value: 57 }, { week: "W31", value: 59 }, { week: "W32", value: 62 }]
+  },
+  {
+    id: "pmo-corporate-002",
+    name: "Enterprise Data Platform",
+    bu: "Corporate & Holding",
+    status: "amber",
+    budget: { spent: 8.5, total: 18.0, unit: "€m" },
+    timeline: { elapsed: 12, total: 24, unit: "months" },
+    scope: { delivered: 55, total: 100, unit: "%" },
+    milestones: [
+      { name: "Data lake infrastructure", date: "2025-03-31", status: "done" },
+      { name: "Motor & Non-Motor data onboarded", date: "2025-06-30", status: "done" },
+      { name: "Health & Life data integration", date: "2025-12-31", status: "in-progress" },
+      { name: "Full enterprise analytics platform", date: "2026-06-30", status: "planned" }
+    ],
+    risks: [
+      { risk: "Data quality issues in legacy systems slowing migration", severity: "medium", mitigation: "Data cleansing pipeline with automated quality scores" },
+      { risk: "Cross-entity data governance alignment required", severity: "medium", mitigation: "Enterprise data governance council established" }
+    ],
+    safe: {
+      velocity: 55,
+      predictability: 80,
+      flowEfficiency: 70,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-CORP-002",
+      epicName: "Enterprise Data & Analytics Platform",
+      epicProgress: 55,
+      piTrend: [{ pi: "PI 24.2", velocity: 45, predictability: 72 }, { pi: "PI 24.3", velocity: 48, predictability: 75 }, { pi: "PI 24.4", velocity: 52, predictability: 78 }, { pi: "PI 25.1", velocity: 55, predictability: 80 }]
+    },
+    aiSignals: [
+      { type: "insight", message: "9M25: Data platform enabling 15 AI models in production — each model averaging €3-5m annual value", confidence: 85, dataSource: "AI CoE Analytics" },
+      { type: "opportunity", message: "Unified customer data view could enable €120m cross-sell opportunity across Motor/Health/Life", confidence: 78, dataSource: "Customer Analytics Pilot" }
+    ],
+    proactiveActions: [
+      { id: "pa-corp-003", action: "Prioritize Health data integration to enable cross-sell analytics", impact: "Unlock €120m cross-sell pipeline", urgency: "this-month", type: "accelerate" },
+      { id: "pa-corp-004", action: "Deploy real-time portfolio analytics dashboard for executive team", impact: "Enable data-driven strategic decisions", urgency: "this-month", type: "accelerate" }
+    ],
+    trendData: [{ week: "W28", value: 48 }, { week: "W29", value: 50 }, { week: "W30", value: 52 }, { week: "W31", value: 53 }, { week: "W32", value: 55 }]
   }
 ];
 
@@ -721,6 +835,84 @@ export const vroPrograms: VROProgram[] = [
       { id: "vpa-016", action: "Expand GenAI underwriting pilot to Non-Motor lines", impact: "€20m underwriting cost savings", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 18 }, { week: "W29", value: 20 }, { week: "W30", value: 22 }, { week: "W31", value: 24 }, { week: "W32", value: 25 }]
+  },
+  {
+    id: "vro-life-001",
+    name: "Capital-Light Transformation Value",
+    bu: "Life Insurance",
+    valueStatus: "on-track",
+    expectedROI: "€200m capital release",
+    roiValue: 200,
+    valueRealized: 38,
+    strategicAlignment: 92,
+    aiInsight: "9M25: Capital-light mix at 38% (target 45%). Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps and releases ~€30m Solvency II capital.",
+    prediction: "Capital-light mix on trajectory to reach 45% by FY2026, releasing ~€200m Solvency II capital. Protection bundling with motor/health could accelerate to 50% by 2027.",
+    keyOutcomes: [
+      { outcome: "Capital-light product mix", progress: 38, target: 50, unit: "%" },
+      { outcome: "New Business Value growth", progress: 750, target: 1000, unit: "€m" },
+      { outcome: "Protection attach rate on motor", progress: 12, target: 20, unit: "%" }
+    ],
+    collaborators: ["Life Product ART", "Bancassurance Team", "Investment Management"],
+    riskMitigation: "Interest rate hedging strategy in place — unit-linked product design reduces balance sheet risk",
+    safe: {
+      velocity: 52,
+      predictability: 82,
+      flowEfficiency: 68,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-VRO-LIFE-01",
+      epicName: "Capital-Light Value Realization",
+      epicProgress: 62,
+      okr: { objective: "Shift to 50% capital-light product mix by 2027", keyResult: "38% capital-light mix achieved", progress: 76 },
+      piTrend: [{ pi: "PI 24.2", velocity: 44, predictability: 76 }, { pi: "PI 24.3", velocity: 47, predictability: 78 }, { pi: "PI 24.4", velocity: 50, predictability: 80 }, { pi: "PI 25.1", velocity: 52, predictability: 82 }]
+    },
+    aiSignals: [
+      { type: "prediction", message: "9M25: Capital-light shift accelerating — 38% mix will release ~€200m Solvency II capital by FY2026", confidence: 87, dataSource: "9M25 Results + ALM Analytics" },
+      { type: "opportunity", message: "PIR products via BPER could capture €500M asset flows — strong retail investor demand", confidence: 82, dataSource: "BPER Distribution + Market Data" }
+    ],
+    proactiveActions: [
+      { id: "vpa-life-001", action: "Launch protection bundling with motor and health products", impact: "Achieve 20% protection attach rate = €120m NBV", urgency: "this-month", type: "accelerate" },
+      { id: "vpa-life-002", action: "Expand PIR product range via bancassurance channel", impact: "Capture €500M addressable asset opportunity", urgency: "this-week", type: "accelerate" }
+    ],
+    trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 36 }, { week: "W30", value: 37 }, { week: "W31", value: 37 }, { week: "W32", value: 38 }]
+  },
+  {
+    id: "vro-corporate-001",
+    name: "DORA & Digital Resilience Value",
+    bu: "Corporate & Holding",
+    valueStatus: "at-risk",
+    expectedROI: "Regulatory compliance — sanction avoidance",
+    roiValue: 50,
+    valueRealized: 62,
+    strategicAlignment: 95,
+    aiInsight: "9M25: DORA compliance at 62% with January deadline. ICT third-party risk oversight is critical gap — 38% of vendors unassessed. IVASS supervisory action risk if compliance below 85%.",
+    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger IVASS supervisory action.",
+    keyOutcomes: [
+      { outcome: "DORA compliance score", progress: 62, target: 100, unit: "%" },
+      { outcome: "ICT vendors assessed", progress: 62, target: 100, unit: "%" },
+      { outcome: "Incident reporting automation", progress: 78, target: 100, unit: "%" }
+    ],
+    collaborators: ["Head of Compliance", "CRO", "IT Risk Management"],
+    riskMitigation: "External DORA consultants engaged — phased remediation with weekly executive steering",
+    safe: {
+      velocity: 48,
+      predictability: 72,
+      flowEfficiency: 60,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-VRO-CORP-01",
+      epicName: "DORA Compliance & Digital Resilience",
+      epicProgress: 62,
+      okr: { objective: "Achieve 100% DORA compliance by January 2025", keyResult: "62% compliance score", progress: 62 },
+      piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 65 }, { pi: "PI 24.3", velocity: 42, predictability: 68 }, { pi: "PI 24.4", velocity: 45, predictability: 70 }, { pi: "PI 25.1", velocity: 48, predictability: 72 }]
+    },
+    aiSignals: [
+      { type: "warning", message: "9M25: DORA compliance 62% — at current velocity reaching only ~85% by deadline. IVASS risk.", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
+      { type: "prediction", message: "ICT third-party risk gap is critical — 38% vendors unassessed, remediation timeline 4-6 months", confidence: 88, dataSource: "Third-Party Risk Registry" }
+    ],
+    proactiveActions: [
+      { id: "vpa-corp-001", action: "Engage 3 external DORA consultants for critical ICT gaps immediately", impact: "Close compliance gap by 20pp in 8 weeks", urgency: "immediate", type: "escalate", isAutonomous: false },
+      { id: "vpa-corp-002", action: "Mandate ICT risk training completion for remaining 520 employees by month-end", impact: "Achieve 100% DORA training completion", urgency: "immediate", type: "escalate", isAutonomous: false }
+    ],
+    trendData: [{ week: "W28", value: 52 }, { week: "W29", value: 55 }, { week: "W30", value: 57 }, { week: "W31", value: 59 }, { week: "W32", value: 62 }]
   }
 ];
 

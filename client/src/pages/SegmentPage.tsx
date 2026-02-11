@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { aiAlerts, industryBenchmarks } from "@/lib/lgData";
+import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { useFullDivision } from "@/hooks/useUnipolData";
 import { formatMoney, formatValueWithUnit } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
@@ -1179,45 +1180,15 @@ export default function SegmentPage() {
               </Card>
             ) : (
               divisionAlerts.map(alert => (
-                <Card key={alert.id} className={`border-l-4 ${alert.severity === "critical" ? "border-l-red-500" : alert.severity === "warning" ? "border-l-amber-500" : alert.severity === "success" ? "border-l-green-500" : "border-l-blue-500"}`}>
-                  <CardContent className="py-4">
-                    <div className="flex items-start gap-4">
-                      <div className={`p-2 rounded-full ${alert.severity === "critical" ? "bg-red-100" : alert.severity === "warning" ? "bg-amber-100" : alert.severity === "success" ? "bg-green-100" : "bg-blue-100"}`}>
-                        <AlertTriangle className={`h-5 w-5 ${alert.severity === "critical" ? "text-red-600" : alert.severity === "warning" ? "text-amber-600" : alert.severity === "success" ? "text-green-600" : "text-blue-600"}`} />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-semibold">{alert.title}</h3>
-                          <Badge variant="outline">{alert.type}</Badge>
-                        </div>
-                        <p className="text-gray-700">{alert.description}</p>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
-                          <span>Target: {alert.targetPersona}</span>
-                          <span>Confidence: {alert.confidence}%</span>
-                          <span>Source: {alert.source}</span>
-                        </div>
-                        <div className="p-3 bg-gray-50 rounded-lg mt-3">
-                          <p className="text-sm font-medium">AI Recommendation:</p>
-                          <p className="text-sm text-gray-700">{alert.recommendation}</p>
-                        </div>
-                        <div className="flex gap-2 mt-3">
-                          {alert.actions.map((action, i) => (
-                            <Button 
-                              key={i} 
-                              size="sm" 
-                              variant={action.type === "primary" ? "default" : "outline"} 
-                              style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                              onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
-                              data-testid={`alert-btn-${alert.id}-${i}`}
-                            >
-                              {action.label}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                <AIAgentRecommendation
+                  key={alert.id}
+                  alert={alert}
+                  accentColor={division.color || '#666'}
+                  onAction={(alertId, actionLabel) => handleDrillDown('alert-action', `${alertId}-${actionLabel}`)}
+                  onNotify={(alertId, recipient, channel) => {
+                    console.log(`Notification routed: ${recipient} via ${channel} for alert ${alertId}`);
+                  }}
+                />
               ))
             )}
           </TabsContent>

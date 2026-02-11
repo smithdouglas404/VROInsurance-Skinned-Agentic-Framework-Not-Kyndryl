@@ -18,7 +18,7 @@ async function seed() {
   ];
 
   await db.insert(divisions).values(divisionData).onConflictDoNothing();
-  console.log("✅ 7 divisions inserted");
+  console.log("✅ 8 divisions inserted");
 
   // ============ PORTFOLIOS ============
   const portfolioData = [
@@ -33,7 +33,7 @@ async function seed() {
   ];
 
   await db.insert(portfolios).values(portfolioData).onConflictDoNothing();
-  console.log("✅ 7 portfolios inserted");
+  console.log("✅ 8 portfolios inserted");
 
   // ============ DIVISION KPIs ============
   const kpiData = [
