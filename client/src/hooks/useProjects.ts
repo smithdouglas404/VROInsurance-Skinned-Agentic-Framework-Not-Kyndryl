@@ -135,7 +135,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     divisionId: p.divisionId || '',
     description: p.description,
     expectedROI: p.expectedRoi,
-    roiValue: parseInt(p.roiValue) || 0,
+    roiValue: parseFloat(p.roiValue) || 0,
     priority: p.priority,
     aiRecommendation: p.aiRecommendation || "",
     status: p.status,

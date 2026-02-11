@@ -20,37 +20,41 @@ import { Brain } from "lucide-react";
 
 // Helper function to format KPI values based on their unit type
 function formatKpiValue(value: string | number | null, unit: string | null): string {
-  const numValue = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
+  let numValue: number;
+  if (typeof value === 'string') {
+    const cleaned = value.replace(/[€$,]/g, '').trim();
+    numValue = parseFloat(cleaned);
+  } else {
+    numValue = value ?? 0;
+  }
+  if (isNaN(numValue)) numValue = 0;
+  
   const unitStr = unit || '';
   
-  // Handle currency values in millions (€m)
   if (unitStr === '€m' || unitStr === '€M' || unitStr === '$m' || unitStr === '$M') {
     if (numValue >= 1000) {
       return `€${(numValue / 1000).toFixed(1)}B`;
     }
-    return `€${numValue}M`;
+    return `€${numValue.toFixed(1)}M`;
   }
   
-  // Handle currency values in billions (€bn or €B)
   if (unitStr === '€bn' || unitStr === '€B' || unitStr === '€b' || unitStr === '$bn' || unitStr === '$B' || unitStr === '$b') {
-    return `€${numValue}B`;
+    return `€${numValue.toFixed(1)}B`;
   }
   
-  // Handle percentages
-  if (unitStr === '%') {
+  if (unitStr === '%' || unitStr === '% reduction') {
     return `${numValue}%`;
   }
   
-  // Handle large numbers with K/M/B notation
   if (numValue >= 1000000) {
-    return `${(numValue / 1000000).toFixed(1)}M${unitStr}`;
+    return `${(numValue / 1000000).toFixed(1)}M ${unitStr}`.trim();
   }
   if (numValue >= 1000) {
-    return `${(numValue / 1000).toFixed(1)}K${unitStr}`;
+    return `${(numValue / 1000).toFixed(1)}K ${unitStr}`.trim();
   }
   
-  // Default: number with unit
-  return `${numValue}${unitStr}`;
+  const needsSpace = unitStr && !unitStr.startsWith('%') && !unitStr.startsWith('€') && !unitStr.startsWith('x');
+  return `${numValue}${needsSpace ? ' ' : ''}${unitStr}`;
 }
 
 const legacySlugs: Record<string, string> = {
@@ -193,7 +197,19 @@ interface ParsedKeyResult {
 function parseKeyResults(keyResults: string | null): ParsedKeyResult[] {
   if (!keyResults) return [];
   try {
-    return JSON.parse(keyResults);
+    const parsed = JSON.parse(keyResults);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item: any) => {
+      if (typeof item === 'string') {
+        return { result: item, progress: 0, target: 100, unit: '%' };
+      }
+      return {
+        result: item.result || '',
+        progress: typeof item.progress === 'number' ? item.progress : parseFloat(item.progress) || 0,
+        target: typeof item.target === 'number' ? item.target : parseFloat(item.target) || 100,
+        unit: item.unit || '%'
+      };
+    });
   } catch {
     return [];
   }

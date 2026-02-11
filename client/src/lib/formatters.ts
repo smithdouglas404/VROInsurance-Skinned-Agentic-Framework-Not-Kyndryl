@@ -95,5 +95,6 @@ export function formatValueWithUnit(value: number, unit: string): string {
   if (unit.startsWith('€') || unit.startsWith('$')) {
     return `€${value}${unit.slice(1).toUpperCase()}`;
   }
-  return `${value}${unit}`;
+  const needsSpace = unit && !unit.startsWith('%') && !unit.startsWith('x');
+  return `${value}${needsSpace ? ' ' : ''}${unit}`;
 }
