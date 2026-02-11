@@ -1,8 +1,8 @@
 import { storage } from "./storage";
 import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
 import { db } from "./db";
-import { vroMetrics } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { vroMetrics, enterpriseRisks } from "@shared/schema";
+import { eq, sql } from "drizzle-orm";
 
 const AGENTS = [
   { id: 'finops', name: 'FinOps Agent', focus: 'budget, cost, CPI, spending, financial', autonomy: 'full' },
@@ -257,6 +257,67 @@ let simulationInterval: NodeJS.Timeout | null = null;
 let isRunning = false;
 let selfApprovedCounter = 0;
 let pendingAlertCounter = 0;
+let riskRotationCounter = 0;
+
+async function rotateEnterpriseRisks(): Promise<void> {
+  riskRotationCounter++;
+  if (riskRotationCounter % 8 !== 0) return;
+
+  try {
+    const allRisks = await db.select().from(enterpriseRisks);
+    if (allRisks.length === 0) return;
+
+    const highRisks = allRisks.filter(r => r.severity === 'high' && (r.trend === 'worsening' || r.trend === 'volatile'));
+    const mediumRisks = allRisks.filter(r => r.severity === 'medium');
+    const stableHighRisks = allRisks.filter(r => r.severity === 'high' && r.trend !== 'worsening' && r.trend !== 'volatile');
+
+    if (Math.random() < 0.5 && mediumRisks.length > 0) {
+      const escalate = pickRandom(mediumRisks);
+      const newTrend = pickRandom(['worsening', 'volatile']);
+      await db.update(enterpriseRisks)
+        .set({ severity: 'high', trend: newTrend })
+        .where(eq(enterpriseRisks.id, escalate.id));
+      console.log(`[AgentSimulation] Risk ESCALATED: "${escalate.name}" → high/${newTrend}`);
+
+      const activity: InsertAgentActivityLog = {
+        eventType: 'detection',
+        primaryAgentId: 'risk',
+        primaryAgentName: 'Risk Agent',
+        summary: `Risk Agent detected escalating threat: ${escalate.name} — severity raised to HIGH, trend ${newTrend}`,
+      };
+      await storage.createAgentActivityLog(activity);
+    }
+
+    if (Math.random() < 0.4 && highRisks.length > 3) {
+      const deescalate = pickRandom(highRisks);
+      const newTrend = pickRandom(['improving', 'stable']);
+      await db.update(enterpriseRisks)
+        .set({ trend: newTrend })
+        .where(eq(enterpriseRisks.id, deescalate.id));
+      console.log(`[AgentSimulation] Risk DE-ESCALATED: "${deescalate.name}" → trend now ${newTrend}`);
+    }
+
+    if (Math.random() < 0.3 && stableHighRisks.length > 2) {
+      const shift = pickRandom(stableHighRisks);
+      const newSeverity = 'medium';
+      await db.update(enterpriseRisks)
+        .set({ severity: newSeverity, trend: 'improving' })
+        .where(eq(enterpriseRisks.id, shift.id));
+      console.log(`[AgentSimulation] Risk DOWNGRADED: "${shift.name}" → medium/improving`);
+
+      const activity: InsertAgentActivityLog = {
+        eventType: 'autonomous_action',
+        primaryAgentId: 'risk',
+        primaryAgentName: 'Risk Agent',
+        summary: `Risk Agent downgraded "${shift.name}" to MEDIUM — mitigation measures showing results`,
+      };
+      await storage.createAgentActivityLog(activity);
+    }
+
+  } catch (error) {
+    console.error('[AgentSimulation] Error rotating enterprise risks:', error);
+  }
+}
 
 async function maybeCreatePendingAlert(): Promise<void> {
   pendingAlertCounter++;
@@ -352,6 +413,7 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
       await maybeCreateSelfApprovedIntervention();
       await maybeCreatePendingAlert();
       await updateDashboardMetrics();
+      await rotateEnterpriseRisks();
     } catch (error) {
       console.error('[AgentSimulation] Error generating activity:', error);
     }

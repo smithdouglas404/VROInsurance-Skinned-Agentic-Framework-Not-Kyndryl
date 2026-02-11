@@ -307,7 +307,6 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
   const [expanded, setExpanded] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  // Fetch enterprise risks from database
   const { data: enterpriseRisks = [], isLoading: loadingEnterprise } = useQuery<EnterpriseRisk[]>({
     queryKey: ['enterprise-risks'],
     queryFn: async () => {
@@ -315,7 +314,8 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
       if (!res.ok) throw new Error('Failed to fetch enterprise risks');
       return res.json();
     },
-    staleTime: 60000
+    staleTime: 30000,
+    refetchInterval: 45000,
   });
 
   // Fetch projects with risks
