@@ -34,12 +34,14 @@ interface ExecutiveInsight {
     mitigation: string;
     severity: 'high' | 'medium' | 'low';
     linkedEntity?: string;
+    linkedProjectId?: string;
   }>;
   opportunities: Array<{
     title: string;
     potentialValue: string;
     action: string;
     linkedEntity?: string;
+    linkedProjectId?: string;
   }>;
   recommendations: Array<{
     action: string;
@@ -122,18 +124,31 @@ export function AIExecutiveInsights() {
     }
   });
 
-  const handleRiskClick = (risk: { title: string; linkedEntity?: string }) => {
-    const id = risk.linkedEntity 
-      ? risk.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-      : risk.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    openDrilldown('risk', id);
+  const handleRiskClick = (risk: { title: string; linkedEntity?: string; linkedProjectId?: string }) => {
+    if (risk.linkedProjectId) {
+      openDrilldown('project', risk.linkedProjectId);
+    } else {
+      const id = risk.linkedEntity 
+        ? risk.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+        : risk.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      openDrilldown('risk', id);
+    }
   };
 
-  const handleOpportunityClick = (opp: { title: string; linkedEntity?: string }) => {
-    const id = opp.linkedEntity 
-      ? opp.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-      : opp.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    openDrilldown('opportunity', id);
+  const handleOpportunityClick = (opp: { title: string; linkedEntity?: string; linkedProjectId?: string }) => {
+    if (opp.linkedProjectId) {
+      openDrilldown('project', opp.linkedProjectId);
+    } else {
+      const id = opp.linkedEntity 
+        ? opp.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+        : opp.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      openDrilldown('opportunity', id);
+    }
+  };
+
+  const handleLinkedProjectClick = (e: React.MouseEvent, projectId: string) => {
+    e.stopPropagation();
+    openDrilldown('project', projectId);
   };
 
   const handleActionClick = (actionRef?: string, action?: string) => {
@@ -206,18 +221,32 @@ export function AIExecutiveInsights() {
 
   if (error || !insights) {
     return (
-      <Card className="mb-6 border-2 border-red-100">
-        <CardContent className="py-6 text-center text-red-600">
-          <AlertTriangle className="h-8 w-8 mx-auto mb-2" />
-          <p>Failed to load executive insights</p>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className="mt-2"
-            onClick={() => refreshMutation.mutate()}
-          >
-            Retry
-          </Button>
+      <Card className="mb-6 border-2 border-red-200 bg-gradient-to-r from-red-50/30 to-white">
+        <CardContent className="py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-red-50">
+                <Brain className="h-5 w-5 text-red-500" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                  AI Executive Intelligence
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">Anthropic Offline</span>
+                </p>
+                <p className="text-xs text-red-600">Unable to reach Anthropic API — insights unavailable</p>
+              </div>
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="border-red-200 text-red-700 hover:bg-red-50"
+              onClick={() => refreshMutation.mutate()}
+              disabled={refreshMutation.isPending}
+            >
+              <RefreshCw className={`h-3 w-3 mr-1 ${refreshMutation.isPending ? 'animate-spin' : ''}`} />
+              Retry
+            </Button>
+          </div>
         </CardContent>
       </Card>
     );
@@ -246,7 +275,7 @@ export function AIExecutiveInsights() {
               <div>
                 <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                   AI Executive Intelligence
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">Anthropic LLM</span>
                   <Badge variant="outline" className={`text-xs ${health.light} ${health.text} border-0`}>
                     <span className={`w-2 h-2 rounded-full ${health.bg} mr-1`} />
                     {insights.portfolioHealth.toUpperCase()}
@@ -345,9 +374,19 @@ export function AIExecutiveInsights() {
                   <p className="text-xs text-red-600 font-medium mb-1">{risk.impact}</p>
                   <p className="text-xs text-gray-600">{risk.mitigation}</p>
                   {risk.linkedEntity && (
-                    <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                      <Shield className="h-3 w-3" />
-                      {risk.linkedEntity}
+                    <p className="text-xs mt-1 flex items-center gap-1">
+                      <Shield className="h-3 w-3 text-gray-400" />
+                      {risk.linkedProjectId ? (
+                        <span 
+                          className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
+                          onClick={(e) => handleLinkedProjectClick(e, risk.linkedProjectId!)}
+                          data-testid={`risk-project-link-${i}`}
+                        >
+                          {risk.linkedEntity} <ArrowUpRight className="h-3 w-3 inline" />
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">{risk.linkedEntity}</span>
+                      )}
                     </p>
                   )}
                 </motion.div>
@@ -373,9 +412,19 @@ export function AIExecutiveInsights() {
                   <p className="text-xs text-emerald-600 font-medium mt-1">{opp.potentialValue}</p>
                   <p className="text-xs text-gray-600 mt-1">{opp.action}</p>
                   {opp.linkedEntity && (
-                    <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
-                      <Target className="h-3 w-3" />
-                      {opp.linkedEntity}
+                    <p className="text-xs mt-1 flex items-center gap-1">
+                      <Target className="h-3 w-3 text-gray-400" />
+                      {opp.linkedProjectId ? (
+                        <span 
+                          className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer font-medium"
+                          onClick={(e) => handleLinkedProjectClick(e, opp.linkedProjectId!)}
+                          data-testid={`opportunity-project-link-${i}`}
+                        >
+                          {opp.linkedEntity} <ArrowUpRight className="h-3 w-3 inline" />
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">{opp.linkedEntity}</span>
+                      )}
                     </p>
                   )}
                 </motion.div>

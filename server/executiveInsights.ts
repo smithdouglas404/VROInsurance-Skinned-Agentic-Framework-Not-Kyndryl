@@ -13,13 +13,15 @@ const ExecutiveInsightSchema = z.object({
     impact: z.string(),
     mitigation: z.string(),
     severity: z.enum(['high', 'medium', 'low']),
-    linkedEntity: z.string().optional()
+    linkedEntity: z.string().optional(),
+    linkedProjectId: z.string().optional()
   })).min(1).max(5),
   opportunities: z.array(z.object({
     title: z.string(),
     potentialValue: z.string(),
     action: z.string(),
-    linkedEntity: z.string().optional()
+    linkedEntity: z.string().optional(),
+    linkedProjectId: z.string().optional()
   })).min(1).max(4),
   recommendations: z.array(z.object({
     action: z.string(),
@@ -44,12 +46,14 @@ interface ExecutiveInsight {
     mitigation: string;
     severity: 'high' | 'medium' | 'low';
     linkedEntity?: string;
+    linkedProjectId?: string;
   }>;
   opportunities: Array<{
     title: string;
     potentialValue: string;
     action: string;
     linkedEntity?: string;
+    linkedProjectId?: string;
   }>;
   recommendations: Array<{
     action: string;
@@ -158,6 +162,9 @@ ${allDivisionKpis.map(d =>
 RISK REGISTER:
 - Critical/High Risks: ${criticalRisks.length}
 ${criticalRisks.slice(0, 5).map(r => `  🔴 ${r.type}: ${r.description || 'No description'} | Mitigation: ${r.mitigation || 'Pending'}`).join('\n')}
+
+ACTIVE PROJECTS (use these exact IDs for linkedProjectId):
+${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'} | Health: ${p.health || 'N/A'}`).join('\n')}
 `;
 }
 
@@ -209,7 +216,8 @@ Generate a JSON response with this exact structure:
       "impact": "Quantified impact (e.g., '€2.5M potential value leakage')",
       "mitigation": "Recommended mitigation action",
       "severity": "high" | "medium" | "low",
-      "linkedEntity": "Related project or epic name"
+      "linkedEntity": "Related project display name",
+      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-claims')"
     }
   ],
   "opportunities": [
@@ -217,7 +225,8 @@ Generate a JSON response with this exact structure:
       "title": "Opportunity title",
       "potentialValue": "Quantified value (e.g., '€4M acceleration opportunity')",
       "action": "Specific action to capture value",
-      "linkedEntity": "Related project or epic name"
+      "linkedEntity": "Related project display name",
+      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-telematics')"
     }
   ],
   "recommendations": [
@@ -286,21 +295,24 @@ Focus on insurance industry issues: combined ratio optimization, claims processi
           impact: "€45M potential operational disruption if migration timeline slips",
           mitigation: "Accelerate parallel testing and phased rollout across regional offices",
           severity: "high",
-          linkedEntity: "Motor Insurance Claims Platform"
+          linkedEntity: "Motor Claims Digitalization",
+          linkedProjectId: "proj-motor-claims"
         },
         {
           title: "Digital Underwriting Integration Delays",
           impact: "€21M in premium processing at risk of missing Q4 targets",
           mitigation: "Engage IVASS on expedited approval for new digital product filings",
           severity: "high",
-          linkedEntity: "Non-Motor Insurance Digital Underwriting"
+          linkedEntity: "Product Design Engineering",
+          linkedProjectId: "proj-nonmotor-product"
         },
         {
           title: "Agency Network Portal Dependencies",
           impact: "€12M potential rework if agency portal integration delayed",
           mitigation: "Establish dedicated integration team with Agency Network platform owners",
           severity: "medium",
-          linkedEntity: "Agency Network Management System"
+          linkedEntity: "Agency CRM Modernization",
+          linkedProjectId: "proj-agency-crm"
         }
       ],
       opportunities: [
@@ -308,13 +320,15 @@ Focus on insurance industry issues: combined ratio optimization, claims processi
           title: "Accelerate Telematics-Based Pricing",
           potentialValue: "€85M in improved loss ratio through usage-based insurance",
           action: "Fast-track telematics data integration for motor pricing models",
-          linkedEntity: "UnipolSai Telematics & IoT Platform"
+          linkedEntity: "Smart Move Telematics Platform",
+          linkedProjectId: "proj-motor-telematics"
         },
         {
           title: "Digital Self-Service Cost Reduction",
           potentialValue: "€18M annual operational savings with 75% digital claims adoption",
           action: "Approve expanded digital claims marketing campaign",
-          linkedEntity: "Digital Customer Platform"
+          linkedEntity: "Phygital Health Platform",
+          linkedProjectId: "proj-health-phygital"
         }
       ],
       recommendations: [
