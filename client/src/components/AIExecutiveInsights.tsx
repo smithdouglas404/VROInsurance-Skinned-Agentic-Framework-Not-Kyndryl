@@ -22,7 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { DrillDownDrawer } from "@/components/DrillDownDrawer";
+import { DrillDownDrawer, type InsightDrilldownData } from "@/components/DrillDownDrawer";
 
 interface ExecutiveInsight {
   headline: string;
@@ -103,10 +103,12 @@ export function AIExecutiveInsights() {
   
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerEntity, setDrawerEntity] = useState<{ type: string; id: string } | null>(null);
+  const [drawerInsightData, setDrawerInsightData] = useState<InsightDrilldownData | undefined>(undefined);
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const openDrilldown = (type: string, id: string) => {
+  const openDrilldown = (type: string, id: string, insightData?: InsightDrilldownData) => {
     setDrawerEntity({ type, id });
+    setDrawerInsightData(insightData);
     setDrawerOpen(true);
   };
 
@@ -124,26 +126,70 @@ export function AIExecutiveInsights() {
     }
   });
 
-  const handleRiskClick = (risk: { title: string; linkedEntity?: string; linkedProjectId?: string }) => {
+  const handleRiskClick = (risk: { title: string; impact: string; mitigation: string; severity: string; linkedEntity?: string; linkedProjectId?: string }) => {
+    const riskId = risk.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    
+    const relatedItems: InsightDrilldownData['relatedItems'] = [];
     if (risk.linkedProjectId) {
-      openDrilldown('project', risk.linkedProjectId);
-    } else {
-      const id = risk.linkedEntity 
-        ? risk.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-        : risk.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-      openDrilldown('risk', id);
+      relatedItems.push({
+        id: risk.linkedProjectId,
+        name: risk.linkedEntity || risk.linkedProjectId,
+        type: 'Project',
+        entityType: 'project',
+        entityId: risk.linkedProjectId,
+        status: 'active',
+      });
     }
+
+    openDrilldown('risk', riskId, {
+      title: risk.title,
+      subtitle: `Risk Severity: ${risk.severity.toUpperCase()}`,
+      description: `${risk.impact}\n\n${risk.mitigation}`,
+      aiInsight: `This risk was identified by the AI Executive Intelligence engine based on current portfolio data and strategic plan targets. Severity: ${risk.severity}.`,
+      actions: [
+        { id: `${riskId}-investigate`, label: 'Investigate Root Cause', description: 'Analyze underlying factors driving this risk' },
+        { id: `${riskId}-mitigate`, label: 'Review Mitigation Plan', description: risk.mitigation },
+        { id: `${riskId}-escalate`, label: 'Escalate to Steering Committee', description: 'Raise visibility with executive sponsors' },
+      ],
+      relatedItems,
+      metrics: [
+        { label: 'Severity', value: risk.severity.toUpperCase(), color: risk.severity === 'high' ? 'red' : risk.severity === 'medium' ? 'amber' : 'blue' },
+        { label: 'Status', value: 'Active', trend: 'stable' },
+      ],
+    });
   };
 
-  const handleOpportunityClick = (opp: { title: string; linkedEntity?: string; linkedProjectId?: string }) => {
+  const handleOpportunityClick = (opp: { title: string; potentialValue: string; action: string; linkedEntity?: string; linkedProjectId?: string }) => {
+    const oppId = opp.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    
+    const relatedItems: InsightDrilldownData['relatedItems'] = [];
     if (opp.linkedProjectId) {
-      openDrilldown('project', opp.linkedProjectId);
-    } else {
-      const id = opp.linkedEntity 
-        ? opp.linkedEntity.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-        : opp.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-      openDrilldown('opportunity', id);
+      relatedItems.push({
+        id: opp.linkedProjectId,
+        name: opp.linkedEntity || opp.linkedProjectId,
+        type: 'Project',
+        entityType: 'project',
+        entityId: opp.linkedProjectId,
+        status: 'active',
+      });
     }
+
+    openDrilldown('opportunity', oppId, {
+      title: opp.title,
+      subtitle: `Potential Value: ${opp.potentialValue}`,
+      description: opp.action,
+      aiInsight: `This opportunity was identified by the AI Executive Intelligence engine. Estimated value: ${opp.potentialValue}.`,
+      actions: [
+        { id: `${oppId}-evaluate`, label: 'Evaluate Opportunity', description: 'Assess feasibility, resource requirements, and timeline' },
+        { id: `${oppId}-plan`, label: 'Create Action Plan', description: opp.action },
+        { id: `${oppId}-assign`, label: 'Assign Ownership', description: 'Designate responsible team and budget allocation' },
+      ],
+      relatedItems,
+      metrics: [
+        { label: 'Potential Value', value: opp.potentialValue, color: 'teal' },
+        { label: 'Status', value: 'Identified', trend: 'up' },
+      ],
+    });
   };
 
   const handleLinkedProjectClick = (e: React.MouseEvent, projectId: string) => {
@@ -151,43 +197,40 @@ export function AIExecutiveInsights() {
     openDrilldown('project', projectId);
   };
 
-  const handleActionClick = (actionRef?: string, action?: string) => {
-    if (!actionRef && !action) return;
+  const handleActionClick = (rec: { action: string; rationale: string; priority: string; actionRef?: string }) => {
+    const actionId = rec.action.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
     
-    if (actionRef?.startsWith('OPEN_PROJECT:')) {
-      const actionId = action 
-        ? action.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 30)
-        : 'project-action';
-      openDrilldown('action', actionId);
-      toast({
-        title: "Action Tracked",
-        description: action || "Opening action details panel",
-      });
-    } else if (actionRef?.includes('DEPENDENCY') || actionRef?.includes('DEP')) {
-      const depId = actionRef.split(':')[1] || 'dependency-review';
-      openDrilldown('dependency', depId);
-    } else if (actionRef?.includes('RISK')) {
-      const riskId = actionRef.split(':')[1] || 'risk-review';
-      openDrilldown('risk', riskId);
-    } else if (actionRef?.includes('BUDGET') || actionRef?.includes('ALLOCATION')) {
-      const budgetId = actionRef.split(':')[1] || 'budget-analysis';
-      openDrilldown('action', budgetId);
-    } else if (actionRef?.includes('PI') && actionRef?.includes('REVIEW')) {
-      openDrilldown('metric', 'pi-review');
-    } else if (actionRef?.includes('OKR')) {
-      openDrilldown('metric', 'okr-progress');
-    } else if (actionRef?.includes('EPIC') || actionRef?.includes('PRIORITIZE')) {
-      const epicId = actionRef?.split(':')[1] || 'epic-prioritization';
-      openDrilldown('action', epicId);
-    } else if (actionRef?.includes('GOVERNANCE') || actionRef?.includes('IMPLEMENT')) {
-      const govId = actionRef?.split(':')[1] || 'governance-action';
-      openDrilldown('action', govId);
-    } else {
-      const fallbackId = action 
-        ? action.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 30)
-        : 'action-detail';
-      openDrilldown('action', fallbackId);
+    const relatedItems: InsightDrilldownData['relatedItems'] = [];
+    if (rec.actionRef) {
+      const parts = rec.actionRef.split(':');
+      if (parts.length >= 2 && parts[1]) {
+        relatedItems.push({
+          id: parts[1],
+          name: parts[1].replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          type: parts[0] === 'OPEN_PROJECT' ? 'Project' : parts[0],
+          entityType: parts[0] === 'OPEN_PROJECT' ? 'project' : parts[0].toLowerCase(),
+          entityId: parts[1],
+          status: 'active',
+        });
+      }
     }
+
+    openDrilldown('action', actionId, {
+      title: rec.action,
+      subtitle: `Priority: ${rec.priority.toUpperCase()}`,
+      description: rec.rationale,
+      aiInsight: `This recommendation was generated by the AI Executive Intelligence engine based on portfolio performance analysis. Priority: ${rec.priority}.`,
+      actions: [
+        { id: `${actionId}-execute`, label: 'Execute Action', description: rec.rationale },
+        { id: `${actionId}-track`, label: 'Track Progress', description: 'Monitor execution status and outcomes' },
+        { id: `${actionId}-review`, label: 'Schedule Review', description: 'Set up a review checkpoint for this recommendation' },
+      ],
+      relatedItems,
+      metrics: [
+        { label: 'Priority', value: rec.priority.toUpperCase(), color: rec.priority === 'urgent' ? 'red' : rec.priority === 'high' ? 'amber' : 'blue' },
+        { label: 'Status', value: 'Pending', trend: 'stable' },
+      ],
+    });
   };
 
   const keyRisks = insights?.keyRisks || [];
@@ -443,7 +486,7 @@ export function AIExecutiveInsights() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.4 + i * 0.1 }}
                   className="p-3 rounded-lg bg-white border border-gray-200 hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer group"
-                  onClick={() => handleActionClick(rec.actionRef, rec.action)}
+                  onClick={() => handleActionClick(rec)}
                   data-testid={`recommendation-card-${i}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
@@ -477,9 +520,11 @@ export function AIExecutiveInsights() {
           onClose={() => {
             setDrawerOpen(false);
             setDrawerEntity(null);
+            setDrawerInsightData(undefined);
           }}
           entityType={drawerEntity.type}
           entityId={drawerEntity.id}
+          insightData={drawerInsightData}
         />
       )}
     </motion.div>

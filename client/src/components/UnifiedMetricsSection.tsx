@@ -135,7 +135,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
   const prevMetricsRef = useRef<Record<string, number>>({});
   const [prevValues, setPrevValues] = useState<Record<string, number>>({});
 
-  const { data, isLoading, isError, error } = useQuery<DashboardMetricsResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<DashboardMetricsResponse>({
     queryKey: ['dashboard-metrics'],
     queryFn: async () => {
       const res = await fetch('/api/dashboard-metrics');
@@ -144,8 +144,8 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     },
     refetchInterval: 8000,
     staleTime: 4000,
-    retry: 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
+    retry: 5,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
   });
 
   useEffect(() => {
@@ -173,6 +173,13 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     prevMetricsRef.current = newMap;
   }, [data]);
 
+  useEffect(() => {
+    if (isError) {
+      const timer = setTimeout(() => refetch(), 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [isError, refetch]);
+
   const vroMetrics = data?.vro || [];
   const pmoMetrics = data?.pmo || [];
   const lastUpdate = data?.timestamp ? new Date(data.timestamp) : new Date();
@@ -189,9 +196,9 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
   if (isError) {
     return (
-      <div className="flex items-center justify-center py-8 px-4 bg-red-50 border border-red-200 rounded-lg" data-testid="metrics-error">
-        <AlertCircle className="h-5 w-5 text-red-500 mr-2 flex-shrink-0" />
-        <span className="text-sm text-red-700">Unable to load metrics: {(error as Error)?.message || 'Connection error'}</span>
+      <div className="flex items-center justify-center py-8 px-4 bg-amber-50 border border-amber-200 rounded-lg" data-testid="metrics-error">
+        <Loader2 className="h-5 w-5 text-amber-500 mr-2 flex-shrink-0 animate-spin" />
+        <span className="text-sm text-amber-700">Connecting to metrics server... retrying automatically</span>
       </div>
     );
   }

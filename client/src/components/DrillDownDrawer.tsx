@@ -21,6 +21,16 @@ import type { Feature, Story, Task } from '@/lib/safe6Model';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
 import { formatValueWithUnit } from '@/lib/formatters';
 
+export interface InsightDrilldownData {
+  title: string;
+  subtitle?: string;
+  description: string;
+  actions: Array<{ id: string; label: string; description?: string; targetEntityType?: string; targetEntityId?: string }>;
+  relatedItems: Array<{ id: string; name: string; type: string; entityType: string; entityId: string; status?: string }>;
+  metrics?: Array<{ label: string; value: string; trend?: 'up' | 'down' | 'stable'; color?: string }>;
+  aiInsight?: string;
+}
+
 interface DrillDownDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -28,6 +38,7 @@ interface DrillDownDrawerProps {
   entityId: string;
   dataMode?: 'VRO' | 'PMO';
   onNavigate?: (entityType: string, entityId: string) => void;
+  insightData?: InsightDrilldownData;
 }
 
 const agentColors: Record<AgentType, string> = {
@@ -461,7 +472,7 @@ function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) 
   );
 }
 
-export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMode = 'VRO', onNavigate }: DrillDownDrawerProps) {
+export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMode = 'VRO', onNavigate, insightData }: DrillDownDrawerProps) {
   const [, setLocation] = useLocation();
   const { data: enrichedProjects = [] } = useEnrichedProjects();
   const [activeTab, setActiveTab] = useState('overview');
@@ -545,7 +556,32 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
   const safeDrilldown = safeEntity ? buildSAFeDrilldown(entityType, entityId, safeEntity) : null;
 
   // Look up registry content for actions, metrics, teams, agents, dependencies
-  const registryContent = getDrilldownContent(entityType, entityId);
+  const staticRegistryContent = getDrilldownContent(entityType, entityId);
+
+  // Build registry content from insightData if provided (AI Executive Insights drill-downs)
+  const insightRegistryContent: DrilldownContent | null = insightData ? {
+    title: insightData.title,
+    subtitle: insightData.subtitle || 'AI Executive Intelligence',
+    description: insightData.description,
+    level: 2,
+    entityType,
+    entityId,
+    metrics: insightData.metrics,
+    actions: insightData.actions.map(a => ({
+      id: a.id,
+      label: a.label,
+      type: 'navigate' as const,
+      description: a.description,
+      targetEntityType: a.targetEntityType,
+      targetEntityId: a.targetEntityId,
+    })),
+    relatedItems: insightData.relatedItems,
+    aiInsight: insightData.aiInsight,
+    agentSource: 'integrated-management' as AgentType,
+    isFullDossier: true,
+  } : null;
+
+  const registryContent = insightRegistryContent || staticRegistryContent;
 
   // Don't render if drawer is not open or entity is not selected
   if (!isOpen || !entityType || !entityId) return null;
