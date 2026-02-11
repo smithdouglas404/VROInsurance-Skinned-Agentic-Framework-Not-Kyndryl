@@ -2111,7 +2111,14 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             {metricDrilldown.projectBreakdown.map((project, index) => (
                               <div 
                                 key={index} 
-                                className={`flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100 ${project.id ? 'cursor-pointer hover:bg-gray-100 transition-colors' : ''}`}
+                                className={`flex items-center justify-between p-3 rounded-lg border ${
+                                  project.value?.toLowerCase().includes('at risk') ? 'bg-red-50 border-red-200' :
+                                  project.value?.toLowerCase().includes('critical') ? 'bg-red-100 border-red-300' :
+                                  project.value?.toLowerCase().includes('delayed') ? 'bg-orange-50 border-orange-200' :
+                                  project.value?.toLowerCase().includes('on track') ? 'bg-green-50 border-green-200' :
+                                  project.value?.toLowerCase().includes('complete') ? 'bg-emerald-50 border-emerald-200' :
+                                  'bg-gray-50 border-gray-100'
+                                } ${project.id ? 'cursor-pointer hover:opacity-80 transition-colors' : ''}`}
                                 data-testid={`breakdown-project-${project.id || index}`}
                                 onClick={() => {
                                   if (project.id) {
@@ -2127,7 +2134,14 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <div className="text-right">
-                                    <p className="font-bold text-sm">{project.value}</p>
+                                    <p className={`font-bold text-sm ${
+                                      project.value?.toLowerCase().includes('at risk') ? 'text-red-600' :
+                                      project.value?.toLowerCase().includes('critical') ? 'text-red-700' :
+                                      project.value?.toLowerCase().includes('delayed') ? 'text-orange-600' :
+                                      project.value?.toLowerCase().includes('on track') ? 'text-green-600' :
+                                      project.value?.toLowerCase().includes('complete') ? 'text-emerald-600' :
+                                      ''
+                                    }`}>{project.value}</p>
                                     <p className="text-xs text-gray-500">{project.budget}</p>
                                   </div>
                                   {project.id && <ChevronRight size={14} className="text-gray-400" />}
