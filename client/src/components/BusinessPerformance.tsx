@@ -36,7 +36,7 @@ import {
   PieChart as PieChartIcon, 
   Target, 
   Leaf,
-  DollarSign,
+  Euro,
   BarChart3,
   Globe,
   Info
@@ -171,7 +171,7 @@ function MetricCard({
 
 function DivisionalProfitChart() {
   const data = divisionalProfitData.map(d => ({
-    name: d.division.replace("Florida Power & Light", "Inst. Retirement").replace("Corporate & Other", "Corp. Inv."),
+    name: d.division.replace("Motor Insurance", "Motor Ins.").replace("Non-Motor Insurance", "Non-Motor Ins.").replace("Health Insurance", "Health Ins.").replace("Agency Network", "Agency").replace("Bancassurance", "Banca."),
     "2023": d.profit2023,
     "2024": d.profit2024,
     change: d.change
@@ -186,7 +186,7 @@ function DivisionalProfitChart() {
               <BarChart3 size={18} className="text-[#183A56]" />
               Operating Profit by Division
             </CardTitle>
-            <CardDescription>2023 vs 2024 comparison ($m)</CardDescription>
+            <CardDescription>2023 vs 2024 comparison (€m)</CardDescription>
           </div>
           <Badge className="bg-green-100 text-green-700">+6% Core Growth</Badge>
         </div>
@@ -239,9 +239,9 @@ function AUMBreakdownChart() {
               <PieChartIcon size={18} className="text-[#2E7D32]" />
               Assets Under Management
             </CardTitle>
-            <CardDescription>Key AUM segments ($bn)</CardDescription>
+            <CardDescription>Key AUM segments (€bn)</CardDescription>
           </div>
-          <Badge variant="outline" className="text-xs">$1.1tn Total (vs $1.2tn 2023)</Badge>
+          <Badge variant="outline" className="text-xs">€1.1tn Total (vs €1.2tn 2023)</Badge>
         </div>
       </CardHeader>
       <CardContent>
@@ -262,7 +262,7 @@ function AUMBreakdownChart() {
                 ))}
               </Pie>
               <RechartsTooltip 
-                formatter={(value: number) => [`$${value}bn`, '']}
+                formatter={(value: number) => [`€${value}bn`, '']}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -285,9 +285,9 @@ function AUMBreakdownChart() {
 
 function GlobalPRTChart() {
   const data = [
-    { region: "UK", value: globalPRTData.ukPRT2024, color: NEE_BLUE },
-    { region: "US", value: globalPRTData.usPRT2024, color: NEE_GREEN },
-    { region: "Canada", value: globalPRTData.canadaPRT2024, color: "#6366f1" }
+    { region: "Motor", value: globalPRTData.motorGWP2024, color: NEE_BLUE },
+    { region: "Non-Motor", value: globalPRTData.nonMotorGWP2024, color: NEE_GREEN },
+    { region: "Health", value: globalPRTData.healthGWP2024, color: "#6366f1" }
   ];
 
   return (
@@ -295,9 +295,9 @@ function GlobalPRTChart() {
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
           <Globe size={18} className="text-[#183A56]" />
-          Global PRT Written 2024
+          Insurance Portfolio 2024
         </CardTitle>
-        <CardDescription>${globalPRTData.totalGlobal2024}bn total across regions</CardDescription>
+        <CardDescription>€{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
@@ -305,13 +305,13 @@ function GlobalPRTChart() {
             <div key={i}>
               <div className="flex justify-between text-sm mb-1">
                 <span>{d.region}</span>
-                <span className="font-medium">${d.value}bn</span>
+                <span className="font-medium">€{d.value}bn</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-3">
                 <div 
                   className="h-3 rounded-full transition-all duration-500"
                   style={{ 
-                    width: `${(d.value / globalPRTData.totalGlobal2024) * 100}%`,
+                    width: `${(d.value / (globalPRTData.motorGWP2024 + globalPRTData.nonMotorGWP2024 + globalPRTData.healthGWP2024)) * 100}%`,
                     backgroundColor: d.color
                   }}
                 />
@@ -321,12 +321,12 @@ function GlobalPRTChart() {
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t">
           <div className="text-center">
-            <span className="text-lg font-bold text-[#183A56]">{globalPRTData.ukSolvencyMargin2024}%</span>
-            <p className="text-xs text-muted-foreground">UK Solvency II Margin</p>
+            <span className="text-lg font-bold text-[#183A56]">{globalPRTData.combinedRatio2024}%</span>
+            <p className="text-xs text-muted-foreground">Combined Ratio</p>
           </div>
           <div className="text-center">
-            <span className="text-lg font-bold text-[#2E7D32]">{globalPRTData.ifrsNewBusinessMargin2024}%</span>
-            <p className="text-xs text-muted-foreground">IFRS New Business Margin</p>
+            <span className="text-lg font-bold text-[#2E7D32]">{globalPRTData.solvencyII2024}%</span>
+            <p className="text-xs text-muted-foreground">Solvency II Coverage</p>
           </div>
         </div>
       </CardContent>
@@ -400,8 +400,8 @@ function ClimateMetricsCard() {
             <p className="text-[10px] text-muted-foreground">Target: 1.5°C Paris</p>
           </div>
           <div className="p-3 bg-purple-50 rounded-lg text-center">
-            <span className="text-xl font-bold text-purple-700">${climateMetrics.transitionFinance.current}bn</span>
-            <p className="text-xs text-purple-600">Transition Finance</p>
+            <span className="text-xl font-bold text-purple-700">€{climateMetrics.cleanEnergyInvestment.current}bn</span>
+            <p className="text-xs text-purple-600">Clean Energy Investment</p>
           </div>
           <div className="p-3 bg-amber-50 rounded-lg text-center">
             <span className="text-xl font-bold text-amber-700">{climateMetrics.climateImpactPledgeCoverage.current}%</span>
@@ -419,20 +419,20 @@ function ClimateMetricsCard() {
 }
 
 function ShareholderReturnsCard() {
-  const totalBuybacks = shareholderReturns.buyback2024Completed + shareholderReturns.buybackAnnounced + shareholderReturns.additionalBuybackPostUSSale;
+  const totalBuybacks = shareholderReturns.buyback2024Completed + shareholderReturns.buybackAnnounced;
   
   return (
     <Card className="bg-card" data-testid="card-shareholder-returns">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <PoundSterling size={18} className="text-[#183A56]" />
+          <Euro size={18} className="text-[#183A56]" />
           Shareholder Returns
         </CardTitle>
         <CardDescription>Capital allocation 2024-2027</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[#183A56]">${(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[#183A56]">€{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">
@@ -445,8 +445,8 @@ function ShareholderReturnsCard() {
             <Badge className="bg-[#183A56]">{formatValueInMillions(shareholderReturns.buybackAnnounced)}</Badge>
           </div>
           <div className="flex justify-between items-center p-2 bg-green-50 rounded">
-            <span className="text-sm">Post-US Sale Buyback</span>
-            <Badge className="bg-[#2E7D32]">{formatValueInMillions(shareholderReturns.additionalBuybackPostUSSale)}</Badge>
+            <span className="text-sm">Digital Transformation Investment</span>
+            <Badge className="bg-[#2E7D32]">{formatValueInMillions(shareholderReturns.capitalInvestment)}</Badge>
           </div>
         </div>
         <div className="mt-3 text-center text-xs text-muted-foreground">
@@ -513,7 +513,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
           value={mode === "VRO" ? dividendPerShare.value2024 : (dividendPerShare.value2024 * pmoMultiplier).toFixed(2)}
           change={mode === "VRO" ? dividendPerShare.change : Math.round(dividendPerShare.change * pmoMultiplier)}
           unit="p"
-          icon={PoundSterling}
+          icon={Euro}
         />
         <MetricCard 
           title="Solvency II Coverage" 

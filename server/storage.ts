@@ -525,18 +525,18 @@ export class DatabaseStorage implements IStorage {
     if (existingBUs.length > 0) return;
 
     await db.insert(businessUnits).values([
-      { id: 'bu-renewables', name: 'Unipol Resources', description: 'Clean energy generation and battery storage', department: 'Renewables Division', owner: 'Rebecca Kujawa' },
-      { id: 'bu-fpl', name: 'Florida Power & Light', description: 'Electric utility serving Florida customers', department: 'Utility Division', owner: 'Armando Pimentel' },
-      { id: 'bu-transmission', name: 'Unipol Transmission', description: 'Grid modernization and transmission assets', department: 'Infrastructure Division', owner: 'John Ketchum' },
+      { id: 'bu-motor', name: 'UnipolSai Motor Division', description: 'Motor insurance policies and claims management', department: 'Motor Insurance', owner: 'Matteo Laterza' },
+      { id: 'bu-nonmotor', name: 'UnipolSai Non-Motor Division', description: 'Property, liability, and specialty insurance lines', department: 'Non-Motor Insurance', owner: 'Enrico Zoboli' },
+      { id: 'bu-health', name: 'UnipolSai Health Division', description: 'Health and welfare insurance products', department: 'Health Insurance', owner: 'Carlo Cimbri' },
     ]);
 
     await db.insert(projects).values([
-      { id: 'proj-1', name: 'Solar Array Expansion Phase 4', description: 'Adding 500MW of solar capacity', status: 'active', businessUnitId: 'bu-renewables' },
-      { id: 'proj-2', name: 'Smart Grid Modernization', description: 'Next-gen smart meter and grid automation', status: 'active', businessUnitId: 'bu-fpl' },
-      { id: 'proj-3', name: 'Green Hydrogen Pilot', description: 'Testing industrial hydrogen production', status: 'active', businessUnitId: 'bu-renewables' },
-      { id: 'proj-4', name: 'Substation Digitization', description: 'IoT sensor deployment in Florida grid', status: 'active', businessUnitId: 'bu-fpl' },
-      { id: 'proj-5', name: 'Wind Asset Optimization', description: 'AI-driven turbine performance tuning', status: 'active', businessUnitId: 'bu-renewables' },
-      { id: 'proj-6', name: 'Battery Storage Utility Scale', description: 'Large scale BESS deployment', status: 'active', businessUnitId: 'bu-transmission' },
+      { id: 'proj-1', name: 'Claims Platform Modernization', description: 'Next-generation motor claims processing system', status: 'active', businessUnitId: 'bu-motor' },
+      { id: 'proj-2', name: 'Digital Underwriting Platform', description: 'AI-powered underwriting and risk assessment', status: 'active', businessUnitId: 'bu-nonmotor' },
+      { id: 'proj-3', name: 'Telematics Integration', description: 'IoT-based usage-based insurance platform', status: 'active', businessUnitId: 'bu-motor' },
+      { id: 'proj-4', name: 'Agency Portal Transformation', description: 'Digital tools for agent network management', status: 'active', businessUnitId: 'bu-nonmotor' },
+      { id: 'proj-5', name: 'Health Claims Automation', description: 'AI-driven health claims adjudication', status: 'active', businessUnitId: 'bu-health' },
+      { id: 'proj-6', name: 'Bancassurance Platform', description: 'Insurance distribution through banking channels', status: 'active', businessUnitId: 'bu-health' },
     ]);
     
     await this.seedPortfolioMetrics();
@@ -547,16 +547,16 @@ export class DatabaseStorage implements IStorage {
     if (existingMetrics.length > 0) return;
     
     const portfolioMetrics = [
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'renewable_gw', metricName: 'Renewable Capacity (GW)', currentValue: '45.2', threshold: '40.0', criticalThreshold: '35.0', direction: 'higher_is_better', agentOwner: 'planning' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'grid_uptime', metricName: 'Grid Reliability Index', currentValue: '99.98', threshold: '99.95', criticalThreshold: '99.90', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'decarbonization', metricName: 'Carbon Intensity Reduction', currentValue: '12.5', threshold: '10.0', criticalThreshold: '5.0', direction: 'higher_is_better', agentOwner: 'okr' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'combined_ratio', metricName: 'Combined Ratio (%)', currentValue: '93.2', threshold: '95.0', criticalThreshold: '98.0', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'solvency_ratio', metricName: 'Solvency II Ratio', currentValue: '198', threshold: '150', criticalThreshold: '130', direction: 'higher_is_better', agentOwner: 'finops' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'customer_retention', metricName: 'Customer Retention Rate', currentValue: '94.2', threshold: '92.0', criticalThreshold: '88.0', direction: 'higher_is_better', agentOwner: 'okr' },
       { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'change_adoption', metricName: 'Change Adoption Rate', currentValue: '0.78', threshold: '0.75', criticalThreshold: '0.60', direction: 'higher_is_better', agentOwner: 'ocm' },
       { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.08', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
-      { projectId: 'proj-solar-expansion', projectName: 'Solar Array Expansion Phase 4', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.94', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
-      { projectId: 'proj-solar-expansion', projectName: 'Solar Array Expansion Phase 4', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.88', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'proj-smart-grid', projectName: 'Smart Grid Modernization', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.91', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
-      { projectId: 'proj-smart-grid', projectName: 'Smart Grid Modernization', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.82', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'proj-battery-storage', projectName: 'Battery Storage Utility Scale', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.12', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'proj-claims-platform', projectName: 'Claims Platform Modernization', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.94', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
+      { projectId: 'proj-claims-platform', projectName: 'Claims Platform Modernization', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.88', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
+      { projectId: 'proj-digital-underwriting', projectName: 'Digital Underwriting Platform', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.91', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
+      { projectId: 'proj-digital-underwriting', projectName: 'Digital Underwriting Platform', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.82', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
+      { projectId: 'proj-bancassurance', projectName: 'Bancassurance Platform', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.12', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
     ];
     
     for (const metric of portfolioMetrics) {
@@ -820,34 +820,54 @@ export class DatabaseStorage implements IStorage {
     // Now seed - the existing check will pass since we cleared
     const divisionData: InsertDivision[] = [
       {
-        id: "fpl",
-        name: "Florida Power & Light",
-        ceo: "Armando Pimentel",
+        id: "motor-insurance",
+        name: "Motor Insurance",
+        ceo: "Matteo Laterza",
         profit2023: 4850,
         profit2024: 5200,
         changePercent: 7,
-        description: "Rate-regulated electric utility serving Florida. One of the largest electric utilities in the U.S. with 35,052 MW net generating capacity.",
+        description: "Italy's leading motor insurance provider with over 10 million policies. Comprehensive auto, motorcycle, and fleet insurance products with integrated telematics.",
         color: "#0072CE"
       },
       {
-        id: "neer",
-        name: "Unipol Resources",
-        ceo: "Rebecca Kujawa",
+        id: "non-motor-insurance",
+        name: "Non-Motor Insurance",
+        ceo: "Enrico Zoboli",
         profit2023: 2100,
         profit2024: 2350,
         changePercent: 12,
-        description: "World's largest generator of renewable energy from wind and solar. Leading battery storage provider with 33,410 MW net generating capacity.",
+        description: "Property, liability, and specialty insurance lines including home, business, and professional indemnity coverage across Italy.",
         color: "#00A651"
       },
       {
-        id: "corporate-other",
-        name: "Corporate & Other",
-        ceo: "John Ketchum",
+        id: "health-insurance",
+        name: "Health Insurance",
+        ceo: "Carlo Cimbri",
+        profit2023: 850,
+        profit2024: 920,
+        changePercent: 8,
+        description: "Growing health and welfare insurance segment providing medical, dental, and long-term care coverage to individuals and corporate clients.",
+        color: "#E91E63"
+      },
+      {
+        id: "agency-network",
+        name: "Agency Network",
+        ceo: "Salvatore Militello",
         profit2023: 450,
         profit2024: 480,
         changePercent: 7,
-        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting Unipol Assicurazioni operations.",
+        description: "Extensive distribution network of over 7,000 agents across Italy, providing insurance advisory and policy management services.",
         color: "#8B5CF6"
+      },
+      {
+        id: "bancassurance",
+        name: "Bancassurance",
+        ceo: "Giuseppe Santella",
+        profit2023: 380,
+        profit2024: 420,
+        changePercent: 11,
+        description: "Insurance distribution through banking partnerships including BPER Banca and Unipol Banca, offering life and non-life products.",
+        color: "#F59E0B"
       }
     ];
 
@@ -855,52 +875,52 @@ export class DatabaseStorage implements IStorage {
       await db.insert(divisions).values(div);
     }
 
-    // Seed KPIs for FPL
-    const fplKpis: InsertDivisionKpi[] = [
-      { divisionId: "fpl", name: "Operating Revenue", value2023: "17200", value2024: "18500", target2025: "19500", unit: "$m", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "Net Generating Capacity", value2023: "33500", value2024: "35052", target2025: "37000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "Customer Accounts", value2023: "5.7", value2024: "5.9", target2025: "6.1", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "System Reliability", value2023: "99.96", value2024: "99.98", target2025: "99.99", unit: "%", trend: "up", status: "on-track" }
+    // Seed KPIs for Motor Insurance
+    const motorKpis: InsertDivisionKpi[] = [
+      { divisionId: "motor-insurance", name: "Gross Written Premium", value2023: "8200", value2024: "8750", target2025: "9200", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "94.2", value2024: "93.1", target2025: "92.0", unit: "%", trend: "down", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Active Policies", value2023: "9.8", value2024: "10.2", target2025: "10.8", unit: "m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Claims Settlement Speed", value2023: "12", value2024: "10", target2025: "8", unit: "days", trend: "down", status: "on-track" }
     ];
 
-    for (const kpi of fplKpis) {
+    for (const kpi of motorKpis) {
       await db.insert(divisionKpis).values(kpi);
     }
 
-    // Seed KPIs for NEER
-    const neerKpis: InsertDivisionKpi[] = [
-      { divisionId: "neer", name: "Operating Revenue", value2023: "6200", value2024: "6800", target2025: "7500", unit: "$m", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Wind Capacity", value2023: "21000", value2024: "22500", target2025: "25000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Solar Capacity", value2023: "5800", value2024: "7200", target2025: "9000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Battery Storage", value2023: "2800", value2024: "3700", target2025: "5000", unit: "MW", trend: "up", status: "on-track" }
+    // Seed KPIs for Non-Motor Insurance
+    const nonMotorKpis: InsertDivisionKpi[] = [
+      { divisionId: "non-motor-insurance", name: "Gross Written Premium", value2023: "3800", value2024: "4200", target2025: "4600", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Property Policies", value2023: "2.8", value2024: "3.1", target2025: "3.5", unit: "m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Loss Ratio", value2023: "62", value2024: "60", target2025: "58", unit: "%", trend: "down", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Digital Underwriting Rate", value2023: "45", value2024: "58", target2025: "75", unit: "%", trend: "up", status: "on-track" }
     ];
 
-    for (const kpi of neerKpis) {
+    for (const kpi of nonMotorKpis) {
       await db.insert(divisionKpis).values(kpi);
     }
 
     // Seed OKRs
     const divOkrs: InsertDivisionOkr[] = [
       { 
-        divisionId: "fpl", 
-        objective: "Accelerate grid modernization through automation",
+        divisionId: "motor-insurance", 
+        objective: "Accelerate claims processing through digital automation",
         keyResults: JSON.stringify([
-          { result: "Reduce outage duration", progress: 18, target: 5, unit: "minutes" },
-          { result: "Increase smart meter coverage", progress: 92, target: 100, unit: "%" },
-          { result: "Automate grid switching", progress: 75, target: 95, unit: "%" }
+          { result: "Reduce average claims cycle time", progress: 10, target: 8, unit: "days" },
+          { result: "Increase digital claims filing rate", progress: 72, target: 90, unit: "%" },
+          { result: "Automate fraud detection coverage", progress: 75, target: 95, unit: "%" }
         ]),
-        owner: "Armando Pimentel",
+        owner: "Matteo Laterza",
         dueDate: "Q4 2025"
       },
       { 
-        divisionId: "neer", 
-        objective: "Expand renewable energy generation capacity",
+        divisionId: "non-motor-insurance", 
+        objective: "Expand digital underwriting and product innovation",
         keyResults: JSON.stringify([
-          { result: "Add new wind capacity", progress: 1500, target: 3000, unit: "MW" },
-          { result: "Deploy solar installations", progress: 1200, target: 2000, unit: "MW" },
-          { result: "Secure long-term contracts", progress: 4, target: 8, unit: "GW" }
+          { result: "Launch new digital insurance products", progress: 4, target: 8, unit: "products" },
+          { result: "Increase online policy sales", progress: 35, target: 50, unit: "%" },
+          { result: "Reduce underwriting cycle time", progress: 5, target: 3, unit: "days" }
         ]),
-        owner: "Rebecca Kujawa",
+        owner: "Enrico Zoboli",
         dueDate: "2026"
       }
     ];
@@ -911,17 +931,17 @@ export class DatabaseStorage implements IStorage {
 
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
-      { divisionId: "fpl", type: "Hurricane", level: "high", description: "Florida exposure to severe weather events", mitigation: "Grid hardening and storm preparation protocols" },
-      { divisionId: "fpl", type: "Regulatory", level: "medium", description: "Rate case outcomes and regulatory changes", mitigation: "Proactive regulatory engagement" },
-      { divisionId: "neer", type: "Supply Chain", level: "medium", description: "Solar panel and battery component availability", mitigation: "Diversified supplier relationships" },
-      { divisionId: "neer", type: "Policy", level: "medium", description: "Changes to renewable energy incentives", mitigation: "Geographic and technology diversification" }
+      { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
+      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
+      { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
 
     for (const risk of divRisks) {
       await db.insert(divisionRisks).values(risk);
     }
 
-    console.log("[Storage] Force reseeded 3 divisions with KPIs, OKRs, and risks");
+    console.log("[Storage] Force reseeded 5 divisions with KPIs, OKRs, and risks");
   }
 
   async seedDemoInterventions(): Promise<void> {
@@ -930,12 +950,12 @@ export class DatabaseStorage implements IStorage {
         type: 'budget',
         severity: 'critical',
         title: '[AUTONOMOUS] Budget Overrun Detected',
-        description: 'FinOps Agent detected CPI dropped below 0.85 threshold on grid modernization. Automatic cost analysis triggered.',
-        projectId: 'nee-fpl-001',
-        projectName: 'FPL Grid Modernization & Automation',
+        description: 'FinOps Agent detected CPI dropped below 0.85 threshold on claims platform modernization. Automatic cost analysis triggered.',
+        projectId: 'motor-claims-001',
+        projectName: 'Motor Insurance Claims Platform Modernization',
         confidence: '0.95',
-        suggestedAction: 'Reallocate $2M from contingency reserve and renegotiate smart meter procurement contracts.',
-        impact: 'Without intervention, project will exceed budget by $8M by Q2.',
+        suggestedAction: 'Reallocate €2M from contingency reserve and renegotiate platform vendor contracts.',
+        impact: 'Without intervention, project will exceed budget by €8M by Q2.',
         status: 'pending',
         agentSource: 'FinOps Agent',
         isAutonomous: 'true',
@@ -944,13 +964,13 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'timeline',
         severity: 'critical',
-        title: '[AUTONOMOUS] Hurricane Season Schedule Risk',
-        description: 'TMO Agent detected SPI at 0.78 - storm hardening must complete before June 1 hurricane season.',
-        projectId: 'fpl-storm-hardening',
-        projectName: 'FPL Storm Secure Underground Program',
+        title: '[AUTONOMOUS] IVASS Compliance Deadline Risk',
+        description: 'TMO Agent detected SPI at 0.78 - Solvency II reporting automation must complete before regulatory deadline.',
+        projectId: 'compliance-solvency-001',
+        projectName: 'Solvency II Compliance Automation Program',
         confidence: '0.92',
-        suggestedAction: 'Fast-track critical path activities and add parallel construction crews in Miami-Dade.',
-        impact: 'Current trajectory shows 4-week delay to hurricane season deadline.',
+        suggestedAction: 'Fast-track critical path activities and add parallel development teams for reporting modules.',
+        impact: 'Current trajectory shows 4-week delay to IVASS regulatory deadline.',
         status: 'pending',
         agentSource: 'TMO Agent',
         isAutonomous: 'true',
@@ -960,12 +980,12 @@ export class DatabaseStorage implements IStorage {
         type: 'dependency',
         severity: 'high',
         title: '[AGENT→AGENT] Cross-ART Dependency Risk',
-        description: 'Planning Agent escalated to Governance Agent: SCADA integration blocking 3 downstream solar projects.',
-        projectId: 'nee-fpl-001',
-        projectName: 'FPL Grid Modernization & Automation',
+        description: 'Planning Agent escalated to Governance Agent: Core policy system integration blocking 3 downstream underwriting projects.',
+        projectId: 'motor-claims-001',
+        projectName: 'Motor Insurance Claims Platform Modernization',
         confidence: '0.88',
-        suggestedAction: 'Convene emergency dependency resolution meeting with Grid Resilience and Renewable Generation ARTs.',
-        impact: 'Blocking 18 story points across Solar and Battery Storage teams.',
+        suggestedAction: 'Convene emergency dependency resolution meeting with Claims Processing and Underwriting ARTs.',
+        impact: 'Blocking 18 story points across Underwriting and Agency Portal teams.',
         status: 'pending',
         agentSource: 'Governance Agent',
         isAutonomous: 'true',
@@ -975,13 +995,13 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'quality',
         severity: 'high',
-        title: '[AUTONOMOUS] Quality Gate Failure - NERC CIP',
-        description: 'Integrated Management Agent detected cybersecurity test coverage dropped to 62%, below NERC CIP 80% threshold.',
-        projectId: 'nee-corp-002',
+        title: '[AUTONOMOUS] Quality Gate Failure - IVASS Compliance',
+        description: 'Integrated Management Agent detected cybersecurity test coverage dropped to 62%, below IVASS 80% threshold.',
+        projectId: 'corp-cyber-002',
         projectName: 'Unipol Cybersecurity Enhancement Program',
         confidence: '0.91',
-        suggestedAction: 'Pause feature development and allocate sprint capacity to security test coverage for NERC audit.',
-        impact: 'Risk of NERC CIP audit findings increased by 40%.',
+        suggestedAction: 'Pause feature development and allocate sprint capacity to security test coverage for IVASS audit.',
+        impact: 'Risk of IVASS audit findings increased by 40%.',
         status: 'pending',
         agentSource: 'Integrated Management Agent',
         isAutonomous: 'true',
@@ -990,13 +1010,13 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'resource',
         severity: 'medium',
-        title: '[AUTONOMOUS] Solar Development Team Utilization Warning',
-        description: 'OCM Agent detected Solar Development Team velocity declining 15% over last 3 sprints.',
-        projectId: 'fpl-solar-expansion',
-        projectName: 'FPL SolarTogether Phase III',
+        title: '[AUTONOMOUS] Underwriting Team Utilization Warning',
+        description: 'OCM Agent detected Digital Underwriting Team velocity declining 15% over last 3 sprints.',
+        projectId: 'nonmotor-underwriting-001',
+        projectName: 'Non-Motor Insurance Digital Underwriting',
         confidence: '0.85',
-        suggestedAction: 'Review team capacity and address permitting delay fatigue.',
-        impact: 'Continued decline will delay 200MW commissioning by 2 sprints.',
+        suggestedAction: 'Review team capacity and address regulatory approval delay fatigue.',
+        impact: 'Continued decline will delay product launch by 2 sprints.',
         status: 'pending',
         agentSource: 'OCM Agent',
         isAutonomous: 'true',
@@ -1007,12 +1027,12 @@ export class DatabaseStorage implements IStorage {
         type: 'budget',
         severity: 'medium',
         title: '[Agent Self Approved] Cloud Infrastructure Optimization',
-        description: 'FinOps Agent autonomously renegotiated AWS reserved instances for grid analytics, saving $120K/quarter.',
-        projectId: 'nee-corp-001',
+        description: 'FinOps Agent autonomously renegotiated AWS reserved instances for claims analytics, saving €120K/quarter.',
+        projectId: 'corp-data-001',
         projectName: 'Unipol Enterprise Data Platform',
         confidence: '0.96',
-        suggestedAction: 'Applied 3-year reserved instance commitment for SCADA data processing workloads.',
-        impact: 'Annual savings of $480K with no service impact.',
+        suggestedAction: 'Applied 3-year reserved instance commitment for claims data processing workloads.',
+        impact: 'Annual savings of €480K with no service impact.',
         status: 'approved',
         agentSource: 'FinOps Agent',
         isAutonomous: 'true',
@@ -1023,10 +1043,10 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'timeline',
         severity: 'medium',
-        title: '[Agent Self Approved] Sprint Rebalancing - Battery Storage',
-        description: 'TMO Agent automatically redistributed 8 story points from overloaded Storage Solutions Team to Grid Modernization Team.',
-        projectId: 'fpl-battery-storage',
-        projectName: 'FPL Manatee Battery Storage',
+        title: '[Agent Self Approved] Sprint Rebalancing - Bancassurance',
+        description: 'TMO Agent automatically redistributed 8 story points from overloaded Bancassurance Team to Claims Platform Team.',
+        projectId: 'bancassurance-001',
+        projectName: 'Bancassurance Integration Platform',
         confidence: '0.93',
         suggestedAction: 'Moved non-critical commissioning stories to available capacity.',
         impact: 'Prevented 2-day delay on critical path items.',
@@ -1041,11 +1061,11 @@ export class DatabaseStorage implements IStorage {
         type: 'quality',
         severity: 'low',
         title: '[Agent Self Approved] Automated Test Suite Expansion',
-        description: 'Integrated Management Agent added 23 unit tests to critical SCADA integration module.',
-        projectId: 'nee-fpl-001',
-        projectName: 'FPL Grid Modernization & Automation',
+        description: 'Integrated Management Agent added 23 unit tests to critical policy system integration module.',
+        projectId: 'motor-claims-001',
+        projectName: 'Motor Insurance Claims Platform Modernization',
         confidence: '0.97',
-        suggestedAction: 'Generated test cases for uncovered edge cases in substation communication.',
+        suggestedAction: 'Generated test cases for uncovered edge cases in claims adjudication workflow.',
         impact: 'Test coverage increased from 62% to 78%.',
         status: 'approved',
         agentSource: 'Integrated Management Agent',
@@ -1058,9 +1078,9 @@ export class DatabaseStorage implements IStorage {
         type: 'resource',
         severity: 'low',
         title: '[Agent Self Approved] Team Communication Optimization',
-        description: 'OCM Agent consolidated 3 redundant daily standups into one cross-team sync for wind development.',
-        projectId: 'nee-neer-001',
-        projectName: 'NEER Wind Portfolio Expansion 2024-2027',
+        description: 'OCM Agent consolidated 3 redundant daily standups into one cross-team sync for underwriting development.',
+        projectId: 'nonmotor-underwriting-001',
+        projectName: 'Non-Motor Insurance Digital Underwriting',
         confidence: '0.89',
         suggestedAction: 'Merged overlapping ceremonies to reduce meeting fatigue.',
         impact: 'Recovered 4.5 hours/week of developer time across teams.',
@@ -1242,9 +1262,9 @@ export class DatabaseStorage implements IStorage {
       },
       {
         id: 'disc-003',
-        topic: 'Hurricane Season Preparedness - Resource Allocation',
+        topic: 'Claims Season Preparedness - Resource Allocation',
         projectId: 'nee-storm-001',
-        projectName: 'FPL Storm Hardening Phase III',
+        projectName: 'Motor Insurance Claims Hardening Phase III',
         priority: 'high',
         status: 'resolved',
         consensusReached: 'true',
@@ -1277,7 +1297,7 @@ export class DatabaseStorage implements IStorage {
 
     const demoMessages = [
       // Discussion 1: Budget reallocation
-      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Current spend rate on Google Data Center Partnership is 18% above forecast. Q1 burn rate at $127M vs $107M planned. Recommend immediate cost review.' },
+      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Current spend rate on Google Data Center Partnership is 18% above forecast. Q1 burn rate at €127M vs €107M planned. Recommend immediate cost review.' },
       { discussionId: 'disc-001', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Accelerated timeline is driving the overspend. We pulled forward 3 workstreams to meet Google milestone dates. This was approved in December steering committee.' },
       { discussionId: 'disc-001', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'recommendation', content: 'Based on velocity data, we can absorb 60% of the overspend through efficiency gains in PI-4. Remaining 40% needs budget reallocation from contingency.' },
       { discussionId: 'disc-001', agentId: 'governance', agentName: 'Governance Agent', messageType: 'question', content: 'What is the risk to other portfolio projects if we reallocate contingency? Need approval threshold analysis.' },
@@ -1287,18 +1307,18 @@ export class DatabaseStorage implements IStorage {
       { discussionId: 'disc-002', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'API Platform team blocking 3 downstream teams: Solar Analytics, Battery Management, and Customer Portal. Total of 34 story points blocked.' },
       { discussionId: 'disc-002', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'analysis', content: 'API team is at 110% capacity utilization. Cannot absorb additional work without impacting their own commitments.' },
       { discussionId: 'disc-002', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Recommend temporary resource augmentation. Have identified 2 contractors with relevant API experience available within 2 weeks.' },
-      { discussionId: 'disc-002', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Contractor augmentation would cost $85K for 8-week engagement. Cost of delay to downstream teams is estimated at $240K in opportunity cost.' },
+      { discussionId: 'disc-002', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Contractor augmentation would cost €85K for 8-week engagement. Cost of delay to downstream teams is estimated at €240K in opportunity cost.' },
       { discussionId: 'disc-002', agentId: 'governance', agentName: 'Governance Agent', messageType: 'action', content: 'Escalating to Portfolio Steering Committee for emergency resource approval. ROI clearly supports intervention.' },
       
       // Discussion 3: Hurricane preparedness (resolved)
-      { discussionId: 'disc-003', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Hurricane season starts June 1. Current storm hardening progress at 67%. Need to accelerate critical path activities.' },
-      { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Acceleration requires $12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.' },
+      { discussionId: 'disc-003', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Claims surge season starts June 1. Current claims hardening progress at 67%. Need to accelerate critical path activities.' },
+      { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Acceleration requires €12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.' },
       { discussionId: 'disc-003', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Phased resource deployment recommended: Critical circuits first (May), secondary circuits (July), tertiary (September).' },
-      { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with FPSC regulatory requirements for storm resilience.' },
+      { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with IVASS regulatory requirements for claims resilience.' },
       
       // Discussion 4: AI/ML Governance
       { discussionId: 'disc-004', agentId: 'governance', agentName: 'Governance Agent', messageType: 'analysis', content: 'AI models for grid load prediction need governance framework. Current models operating without formal model risk management.' },
-      { discussionId: 'disc-004', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'question', content: 'What validation requirements are needed before production deployment? NERC CIP compliance implications?' },
+      { discussionId: 'disc-004', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'question', content: 'What validation requirements are needed before production deployment? IVASS/Solvency II compliance implications?' },
       { discussionId: 'disc-004', agentId: 'planning', agentName: 'Planning Agent', messageType: 'recommendation', content: 'Propose adding Model Validation Sprint before each major release. 2-week cycle with defined acceptance criteria.' },
       
       // Discussion 5: Change fatigue (resolved)
@@ -1886,34 +1906,54 @@ export class DatabaseStorage implements IStorage {
 
     const divisionData: InsertDivision[] = [
       {
-        id: "fpl",
-        name: "Florida Power & Light",
-        ceo: "Armando Pimentel",
+        id: "motor-insurance",
+        name: "Motor Insurance",
+        ceo: "Matteo Laterza",
         profit2023: 4850,
         profit2024: 5200,
         changePercent: 7,
-        description: "Rate-regulated electric utility serving Florida. One of the largest electric utilities in the U.S. with 35,052 MW net generating capacity.",
+        description: "Italy's leading motor insurance provider with over 10 million policies. Comprehensive auto, motorcycle, and fleet insurance products with integrated telematics.",
         color: "#0072CE"
       },
       {
-        id: "neer",
-        name: "Unipol Resources",
-        ceo: "Rebecca Kujawa",
+        id: "non-motor-insurance",
+        name: "Non-Motor Insurance",
+        ceo: "Enrico Zoboli",
         profit2023: 2100,
         profit2024: 2350,
         changePercent: 12,
-        description: "World's largest generator of renewable energy from wind and solar. Leading battery storage provider with 33,410 MW net generating capacity.",
+        description: "Property, liability, and specialty insurance lines including home, business, and professional indemnity coverage across Italy.",
         color: "#00A651"
       },
       {
-        id: "corporate-other",
-        name: "Corporate & Other",
-        ceo: "John Ketchum",
+        id: "health-insurance",
+        name: "Health Insurance",
+        ceo: "Carlo Cimbri",
+        profit2023: 850,
+        profit2024: 920,
+        changePercent: 8,
+        description: "Growing health and welfare insurance segment providing medical, dental, and long-term care coverage to individuals and corporate clients.",
+        color: "#E91E63"
+      },
+      {
+        id: "agency-network",
+        name: "Agency Network",
+        ceo: "Salvatore Militello",
         profit2023: 450,
         profit2024: 480,
         changePercent: 7,
-        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting Unipol Assicurazioni operations.",
+        description: "Extensive distribution network of over 7,000 agents across Italy, providing insurance advisory and policy management services.",
         color: "#8B5CF6"
+      },
+      {
+        id: "bancassurance",
+        name: "Bancassurance",
+        ceo: "Giuseppe Santella",
+        profit2023: 380,
+        profit2024: 420,
+        changePercent: 11,
+        description: "Insurance distribution through banking partnerships including BPER Banca and Unipol Banca, offering life and non-life products.",
+        color: "#F59E0B"
       }
     ];
 
@@ -1921,52 +1961,52 @@ export class DatabaseStorage implements IStorage {
       await db.insert(divisions).values(div);
     }
 
-    // Seed KPIs for FPL
-    const fplKpis: InsertDivisionKpi[] = [
-      { divisionId: "fpl", name: "Operating Revenue", value2023: "17200", value2024: "18500", target2025: "19500", unit: "$m", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "Net Generating Capacity", value2023: "33500", value2024: "35052", target2025: "37000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "Customer Accounts", value2023: "5.7", value2024: "5.9", target2025: "6.1", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "fpl", name: "System Reliability", value2023: "99.96", value2024: "99.98", target2025: "99.99", unit: "%", trend: "up", status: "on-track" }
+    // Seed KPIs for Motor Insurance
+    const motorKpis: InsertDivisionKpi[] = [
+      { divisionId: "motor-insurance", name: "Gross Written Premium", value2023: "8200", value2024: "8750", target2025: "9200", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "94.2", value2024: "93.1", target2025: "92.0", unit: "%", trend: "down", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Active Policies", value2023: "9.8", value2024: "10.2", target2025: "10.8", unit: "m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Claims Settlement Speed", value2023: "12", value2024: "10", target2025: "8", unit: "days", trend: "down", status: "on-track" }
     ];
 
-    for (const kpi of fplKpis) {
+    for (const kpi of motorKpis) {
       await db.insert(divisionKpis).values(kpi);
     }
 
-    // Seed KPIs for NEER
-    const neerKpis: InsertDivisionKpi[] = [
-      { divisionId: "neer", name: "Operating Revenue", value2023: "6200", value2024: "6800", target2025: "7500", unit: "$m", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Wind Capacity", value2023: "21000", value2024: "22500", target2025: "25000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Solar Capacity", value2023: "5800", value2024: "7200", target2025: "9000", unit: "MW", trend: "up", status: "on-track" },
-      { divisionId: "neer", name: "Battery Storage", value2023: "2800", value2024: "3700", target2025: "5000", unit: "MW", trend: "up", status: "on-track" }
+    // Seed KPIs for Non-Motor Insurance
+    const nonMotorKpis: InsertDivisionKpi[] = [
+      { divisionId: "non-motor-insurance", name: "Gross Written Premium", value2023: "3800", value2024: "4200", target2025: "4600", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Property Policies", value2023: "2.8", value2024: "3.1", target2025: "3.5", unit: "m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Loss Ratio", value2023: "62", value2024: "60", target2025: "58", unit: "%", trend: "down", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Digital Underwriting Rate", value2023: "45", value2024: "58", target2025: "75", unit: "%", trend: "up", status: "on-track" }
     ];
 
-    for (const kpi of neerKpis) {
+    for (const kpi of nonMotorKpis) {
       await db.insert(divisionKpis).values(kpi);
     }
 
     // Seed OKRs
     const divOkrs: InsertDivisionOkr[] = [
       { 
-        divisionId: "fpl", 
-        objective: "Accelerate grid modernization through automation",
+        divisionId: "motor-insurance", 
+        objective: "Accelerate claims processing through digital automation",
         keyResults: JSON.stringify([
-          { result: "Reduce outage duration", progress: 18, target: 5, unit: "minutes" },
-          { result: "Increase smart meter coverage", progress: 92, target: 100, unit: "%" },
-          { result: "Automate grid switching", progress: 75, target: 95, unit: "%" }
+          { result: "Reduce average claims cycle time", progress: 10, target: 8, unit: "days" },
+          { result: "Increase digital claims filing rate", progress: 72, target: 90, unit: "%" },
+          { result: "Automate fraud detection coverage", progress: 75, target: 95, unit: "%" }
         ]),
-        owner: "Armando Pimentel",
+        owner: "Matteo Laterza",
         dueDate: "Q4 2025"
       },
       { 
-        divisionId: "neer", 
-        objective: "Expand renewable energy generation capacity",
+        divisionId: "non-motor-insurance", 
+        objective: "Expand digital underwriting and product innovation",
         keyResults: JSON.stringify([
-          { result: "Add new wind capacity", progress: 1500, target: 3000, unit: "MW" },
-          { result: "Deploy solar installations", progress: 1200, target: 2000, unit: "MW" },
-          { result: "Secure long-term contracts", progress: 4, target: 8, unit: "GW" }
+          { result: "Launch new digital insurance products", progress: 4, target: 8, unit: "products" },
+          { result: "Increase online policy sales", progress: 35, target: 50, unit: "%" },
+          { result: "Reduce underwriting cycle time", progress: 5, target: 3, unit: "days" }
         ]),
-        owner: "Rebecca Kujawa",
+        owner: "Enrico Zoboli",
         dueDate: "2026"
       }
     ];
@@ -1977,17 +2017,17 @@ export class DatabaseStorage implements IStorage {
 
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
-      { divisionId: "fpl", type: "Hurricane", level: "high", description: "Florida exposure to severe weather events", mitigation: "Grid hardening and storm preparation protocols" },
-      { divisionId: "fpl", type: "Regulatory", level: "medium", description: "Rate case outcomes and regulatory changes", mitigation: "Proactive regulatory engagement" },
-      { divisionId: "neer", type: "Supply Chain", level: "medium", description: "Solar panel and battery component availability", mitigation: "Diversified supplier relationships" },
-      { divisionId: "neer", type: "Policy", level: "medium", description: "Changes to renewable energy incentives", mitigation: "Geographic and technology diversification" }
+      { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
+      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
+      { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
 
     for (const risk of divRisks) {
       await db.insert(divisionRisks).values(risk);
     }
 
-    console.log("[Seed] Seeded 3 divisions with KPIs, OKRs, and risks");
+    console.log("[Seed] Seeded 5 divisions with KPIs, OKRs, and risks");
   }
 
   // ============================================================================
@@ -2077,17 +2117,17 @@ export class DatabaseStorage implements IStorage {
       yearsOfHistory: 100,
       employees: 16800,
       adjustedOperatingProfitValue: 24753,
-      adjustedOperatingProfitUnit: "$m",
+      adjustedOperatingProfitUnit: "€m",
       adjustedOperatingProfitYear: 2024,
-      assetsUnderManagementValue: 180,
-      assetsUnderManagementUnit: "$bn",
-      proprietaryAssetsValue: 68,
-      proprietaryAssetsUnit: "GW",
+      assetsUnderManagementValue: 80,
+      assetsUnderManagementUnit: "€bn",
+      proprietaryAssetsValue: 16,
+      proprietaryAssetsUnit: "€bn",
       fortune200: true,
-      ceo: "John Ketchum",
-      cfo: "Kirk Crews",
-      cro: "Rebecca Kujawa",
-      climateDirector: "Eric Silagy",
+      ceo: "Carlo Cimbri",
+      cfo: "Matteo Laterza",
+      cro: "Enrico Zoboli",
+      climateDirector: "Marisa Parmigiani",
       source: "Unipol Assicurazioni Annual Report 2024",
       sustainalyticsPercentile: 85,
       sustainalyticsRating: "Low Risk",
@@ -2097,26 +2137,26 @@ export class DatabaseStorage implements IStorage {
     // Seed climate metrics
     const climateData: InsertClimateMetric[] = [
       // Headline metrics
-      { category: "headline", metricName: "Operational Footprint Reduction", value: 65, unit: "%", description: "CO2 emissions rate reduction since 2005", baseYear: 2005 },
-      { category: "headline", metricName: "Renewable Capacity", value: 33, unit: "GW", description: "Total renewable generation capacity" },
-      { category: "headline", metricName: "Clean Energy Investment", value: 12, unit: "$bn", description: "Annual clean energy investment" },
-      { category: "headline", metricName: "Net Zero Target Year", value: 2045, unit: "year", description: "Target year for net zero operations" },
+      { category: "headline", metricName: "Operational Footprint Reduction", value: 42, unit: "%", description: "CO2 emissions reduction since 2019", baseYear: 2019 },
+      { category: "headline", metricName: "ESG Investment Portfolio", value: 8.5, unit: "€bn", description: "Sustainable investment portfolio value" },
+      { category: "headline", metricName: "Green Insurance Products", value: 15, unit: "products", description: "Sustainability-linked insurance offerings" },
+      { category: "headline", metricName: "Net Zero Target Year", value: 2040, unit: "year", description: "Target year for net zero operations" },
       // Operational metrics
-      { category: "operational", metricName: "Total Carbon Footprint", value: 25000000, unit: "tCO2e", description: "Total operational carbon footprint 2024" },
-      { category: "operational", metricName: "Scope 1&2 Reduction", value: 12, unit: "%", description: "Fleet-wide emissions reduction vs 2023" },
-      { category: "operational", metricName: "Smart Grid Assets", value: 5900000, unit: "meters", description: "Smart meters deployed" },
-      { category: "operational", metricName: "Solar Installations", value: 7200, unit: "MW", description: "Utility-scale solar capacity" },
-      { category: "operational", metricName: "Battery Storage", value: 3700, unit: "MW", description: "Grid-scale battery storage" },
+      { category: "operational", metricName: "Total Carbon Footprint", value: 85000, unit: "tCO2e", description: "Total operational carbon footprint 2024" },
+      { category: "operational", metricName: "Scope 1&2 Reduction", value: 18, unit: "%", description: "Operational emissions reduction vs 2023" },
+      { category: "operational", metricName: "Digital Policies", value: 5900000, unit: "policies", description: "Paperless digital policies issued" },
+      { category: "operational", metricName: "Green Claims Processed", value: 320000, unit: "claims", description: "Claims with sustainable repair options" },
+      { category: "operational", metricName: "Remote Assessments", value: 78, unit: "%", description: "Claims assessed remotely via digital tools" },
       // Targets
-      { category: "targets", metricName: "Carbon Intensity Reduction", value: 65, targetValue: 70, unit: "%", targetYear: 2025, baseYear: 2005, progress: 65 },
-      { category: "targets", metricName: "Renewable Expansion", value: 33, targetValue: 50, unit: "GW", targetYear: 2030, progress: 66 },
-      // Clean energy
-      { category: "cleanEnergy", metricName: "Wind Capacity", value: 22500, unit: "MW", description: "Wind generation capacity" },
-      { category: "cleanEnergy", metricName: "Solar Capacity", value: 7200, unit: "MW", description: "Solar generation capacity" },
-      { category: "cleanEnergy", metricName: "Hydrogen Projects", value: 5, unit: "projects", description: "Green hydrogen pilot initiatives" },
-      // Nature
-      { category: "nature", metricName: "Land Conservation", value: 50000, unit: "acres", description: "Protected habitat and conservation lands" },
-      { category: "nature", metricName: "Manatee Protection", value: 12, unit: "projects", description: "Manatee habitat protection initiatives" }
+      { category: "targets", metricName: "Carbon Intensity Reduction", value: 42, targetValue: 55, unit: "%", targetYear: 2025, baseYear: 2019, progress: 76 },
+      { category: "targets", metricName: "ESG Portfolio Growth", value: 8.5, targetValue: 12, unit: "€bn", targetYear: 2030, progress: 71 },
+      // Sustainable products
+      { category: "cleanEnergy", metricName: "Green Motor Policies", value: 850000, unit: "policies", description: "EV and hybrid vehicle insurance policies" },
+      { category: "cleanEnergy", metricName: "Sustainable Property Insurance", value: 420000, unit: "policies", description: "Green building and energy-efficient home policies" },
+      { category: "cleanEnergy", metricName: "Climate Risk Assessments", value: 25, unit: "assessments", description: "Regional climate risk assessment studies" },
+      // Social
+      { category: "nature", metricName: "Community Investments", value: 45, unit: "€m", description: "Community development and social initiatives" },
+      { category: "nature", metricName: "Road Safety Programs", value: 18, unit: "programs", description: "Road safety and accident prevention initiatives" }
     ];
 
     for (const metric of climateData) {
@@ -2139,23 +2179,23 @@ export class DatabaseStorage implements IStorage {
     // Seed enterprise risks
     const riskItems: InsertEnterpriseRisk[] = [
       // Operational risks
-      { categoryId: "operational", name: "Hurricane and severe weather exposure", description: "FPL service territory in Florida exposed to hurricanes, tropical storms, and severe weather. Storm damage restoration costs can exceed $1B per major event.", severity: "high", trend: "worsening" },
-      { categoryId: "operational", name: "Project execution and development", description: "NEER's 36.5-46.5 GW renewable buildout through 2027 faces execution risks including permitting delays and interconnection queue backlogs.", severity: "high", trend: "stable" },
-      { categoryId: "operational", name: "Equipment and infrastructure reliability", description: "Critical dependence on generation, transmission, and distribution infrastructure. Equipment failures or extended maintenance periods impact reliability.", severity: "high", trend: "improving" },
-      { categoryId: "operational", name: "Nuclear operations", description: "Point Beach and other nuclear facilities require NRC compliance, safe operations, and extended license renewals.", severity: "medium", trend: "stable" },
+      { categoryId: "operational", name: "Natural catastrophe exposure", description: "Italian territory exposed to earthquakes, floods, and extreme weather events. Catastrophe claims can exceed €1B per major event.", severity: "high", trend: "worsening" },
+      { categoryId: "operational", name: "Claims processing transformation", description: "Digital claims platform migration across 5 business segments faces execution risks including integration delays and data migration challenges.", severity: "high", trend: "stable" },
+      { categoryId: "operational", name: "IT infrastructure reliability", description: "Critical dependence on core policy administration, claims, and underwriting systems. System outages directly impact customer service and agent operations.", severity: "high", trend: "improving" },
+      { categoryId: "operational", name: "Fraud management", description: "Insurance fraud detection and prevention requires continuous investment in AI/ML capabilities and investigation teams.", severity: "medium", trend: "stable" },
       // Regulatory risks
-      { categoryId: "regulatory", name: "Rate case outcomes", description: "FPL rate-regulated earnings depend on Florida PSC approval. Rate case filings every 4 years determine allowed ROE. Current ROE range 10.15-11.15%.", severity: "high", trend: "stable" },
-      { categoryId: "regulatory", name: "Federal energy policy changes", description: "IRA tax credits, PTC/ITC provisions, and federal renewable energy policy significantly impact NEER economics.", severity: "high", trend: "worsening" },
-      { categoryId: "regulatory", name: "Environmental compliance", description: "EPA regulations on emissions, water usage, and waste disposal. Coal combustion residuals management at legacy sites.", severity: "medium", trend: "stable" },
+      { categoryId: "regulatory", name: "IVASS regulatory compliance", description: "Solvency II capital requirements and IVASS supervisory expectations. Regular reporting obligations and stress testing requirements impact operations.", severity: "high", trend: "stable" },
+      { categoryId: "regulatory", name: "EU insurance regulation changes", description: "EIOPA guidelines, IDD implementation, and evolving EU regulatory framework significantly impact product design and distribution.", severity: "high", trend: "worsening" },
+      { categoryId: "regulatory", name: "Data privacy compliance", description: "GDPR requirements for policyholder data, consent management, and cross-border data transfers. Regular audits by Garante della Privacy.", severity: "medium", trend: "stable" },
       // Market risks  
-      { categoryId: "market", name: "Power price volatility", description: "NEER merchant power exposure to wholesale electricity price fluctuations. Basis risk between contracted prices and delivery points.", severity: "high", trend: "stable" },
-      { categoryId: "market", name: "Interest rate exposure", description: "Rate increases impact cost of capital and refinancing. Significant impact on $35B+ development capital program.", severity: "medium", trend: "worsening" },
-      { categoryId: "market", name: "Supply chain constraints", description: "Solar panel, battery, and transformer availability. Global competition for clean energy equipment.", severity: "high", trend: "improving" },
+      { categoryId: "market", name: "Investment portfolio volatility", description: "Insurance investment portfolio exposed to interest rate and credit spread fluctuations. Impact on Solvency II capital ratio.", severity: "high", trend: "stable" },
+      { categoryId: "market", name: "Pricing competition", description: "Intense price competition in motor insurance market. InsurTech and comparison site disruption affecting customer acquisition costs.", severity: "medium", trend: "worsening" },
+      { categoryId: "market", name: "Loss ratio deterioration", description: "Rising repair costs, medical inflation, and changing claims patterns impacting underwriting profitability.", severity: "high", trend: "improving" },
       // Credit risks
-      { categoryId: "credit", name: "Counterparty credit risk", description: "Long-term PPA counterparty creditworthiness. Large utility and corporate offtakers concentration.", severity: "medium", trend: "stable" },
+      { categoryId: "credit", name: "Reinsurance counterparty risk", description: "Reinsurance counterparty creditworthiness. Concentration risk in reinsurance panel and treaty renewal pricing.", severity: "medium", trend: "stable" },
       // Strategic risks
-      { categoryId: "strategic", name: "Technology disruption", description: "Emerging technologies in storage, hydrogen, and distributed generation may disrupt current business models.", severity: "medium", trend: "stable" },
-      { categoryId: "strategic", name: "Talent and succession", description: "Competition for skilled workforce in growing clean energy sector. Leadership succession planning.", severity: "medium", trend: "stable" }
+      { categoryId: "strategic", name: "InsurTech disruption", description: "Emerging InsurTech competitors and embedded insurance models may disrupt traditional distribution and underwriting models.", severity: "medium", trend: "stable" },
+      { categoryId: "strategic", name: "Talent and succession", description: "Competition for actuarial, data science, and digital talent in evolving insurance sector. Leadership succession planning.", severity: "medium", trend: "stable" }
     ];
 
     for (const risk of riskItems) {
@@ -2477,7 +2517,7 @@ export class DatabaseStorage implements IStorage {
 
     const defaultMetrics: InsertVroMetric[] = [
       { metricKey: 'current-roi', label: 'Current ROI', value: '64', unit: '%', color: 'text-[#D50032]', source: 'VRO Financial Analysis', category: 'vro', sortOrder: 1 },
-      { metricKey: 'net-present-value', label: 'Net Present Value', value: '$36.25', unit: 'M', color: 'text-[#0072CE]', source: '5-year projection', category: 'vro', sortOrder: 2 },
+      { metricKey: 'net-present-value', label: 'Net Present Value', value: '€36.25', unit: 'M', color: 'text-[#0072CE]', source: '5-year projection', category: 'vro', sortOrder: 2 },
       { metricKey: 'timeline-progress', label: 'Timeline Progress', value: '69', unit: '%', color: 'text-[#00A651]', source: 'Value Stream Mapping', category: 'vro', sortOrder: 3 },
       { metricKey: 'budget-utilization', label: 'Budget Utilization', value: '94', unit: '%', color: 'text-[#FFD700]', source: 'FinOps Tracking', category: 'vro', sortOrder: 4 },
     ];
@@ -2882,8 +2922,8 @@ async function seedProjectTemplates() {
       
       const slug = file.replace('.json', '');
       let category = 'Other';
-      if (slug.startsWith('FPL-') || slug.startsWith('fpl-')) category = 'FPL';
-      else if (slug.startsWith('NEER-') || slug.startsWith('neer-')) category = 'NEER';
+      if (slug.startsWith('FPL-') || slug.startsWith('fpl-') || slug.startsWith('Motor-') || slug.startsWith('motor-')) category = 'Motor Insurance';
+      else if (slug.startsWith('NEER-') || slug.startsWith('neer-') || slug.startsWith('NonMotor-') || slug.startsWith('nonmotor-')) category = 'Non-Motor Insurance';
       else if (slug.startsWith('Corp-') || slug.startsWith('corp-') || slug.startsWith('nee-')) category = 'Corporate';
       
       await storage.createProjectTemplate({

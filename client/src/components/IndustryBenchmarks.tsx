@@ -214,8 +214,8 @@ export function CompetitorCards() {
               data-testid={`competitor-card-${index}`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-medium text-sm truncate">{competitor.name.replace("Pension Insurance Corp (PIC)", "PIC").replace("Phoenix/Standard Life", "Phoenix")}</span>
-                <span className="font-semibold">${competitor.prtVolume2024}bn</span>
+                <span className="font-medium text-sm truncate">{competitor.name.replace("Generali Italia", "Generali").replace("Allianz Italia", "Allianz")}</span>
+                <span className="font-semibold">€{competitor.prtVolume2024}bn</span>
               </div>
               <div className="flex gap-2 text-xs text-muted-foreground">
                 <span>{competitor.transactions2024} deals</span>
@@ -242,9 +242,9 @@ export function MarketOverview() {
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <Target size={18} className="text-[#183A56]" />
-          US Clean Energy Market Overview
+          Italian Insurance Market Overview
         </CardTitle>
-        <CardDescription>Source: EIA Energy Data 2024, S&P Global Energy Research</CardDescription>
+        <CardDescription>Source: IVASS Insurance Data 2024, ANIA Market Research</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -258,7 +258,7 @@ export function MarketOverview() {
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="text-2xl font-bold text-amber-600">{ukPrtMarketData.largeDeals2024}</div>
-            <div className="text-xs text-muted-foreground">Deals Over $1bn</div>
+            <div className="text-xs text-muted-foreground">Deals Over €1bn</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="text-2xl font-bold text-purple-600">{ukPrtMarketData.marketGrowthRate}%</div>
@@ -284,7 +284,7 @@ export function IndustryBenchmarksSection() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Industry Benchmarks & Comparison</h2>
-          <p className="text-muted-foreground">Unipol performance vs US clean energy market competitors (2023-2026)</p>
+          <p className="text-muted-foreground">Unipol performance vs Italian insurance market competitors (2023-2026)</p>
         </div>
       </div>
 

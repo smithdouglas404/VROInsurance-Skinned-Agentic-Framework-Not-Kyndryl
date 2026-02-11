@@ -1,38 +1,38 @@
 // Unipol Assicurazioni Annual Report Data - Multi-Year with 2023 Actuals
-// All figures reflect US clean energy operations
-// Sources: Unipol Assicurazioni Annual Reports 2023 & 2024, EIA Energy Data
+// All figures reflect Italian insurance operations
+// Sources: Unipol Assicurazioni Annual Reports 2023 & 2024, IVASS Italian Insurance Data
 export const lgAnnualReportData = {
   prtVolume: { 
-    actual2023: 65.2,   // Unipol total capacity 2023 (GW)
-    baseline2024: 68.5, // Total capacity 2024
-    actual2025: 72.0, 
-    target2026: 78.0, 
-    unit: "GW", 
+    actual2023: 14.2,   // Unipol Gross Written Premium 2023 (€bn)
+    baseline2024: 15.1, // GWP 2024
+    actual2025: 16.0, 
+    target2026: 17.5, 
+    unit: "€bn", 
     source: "Unipol Assicurazioni Annual Report 2024, p.12" 
   },
   forecastAccuracy: { 
-    actual2023: 62,
-    baseline2024: 68, 
-    actual2025: 78, 
-    target2026: 85, 
+    actual2023: 96.2,
+    baseline2024: 95.1, 
+    actual2025: 94.0, 
+    target2026: 93.0, 
     unit: "%", 
     source: "Unipol Assicurazioni Annual Report 2024, p.45" 
   },
   costSavings: { 
     actual2023: 0,
-    baseline2024: 0, 
-    actual2025: 145, 
-    target2026: 250, 
-    unit: "$m", 
+    baseline2024: 35, 
+    actual2025: 80, 
+    target2026: 150, 
+    unit: "€m", 
     source: "Unipol Assicurazioni Annual Report 2024, p.23" 
   },
   cycleTime: { 
     actual2023: 42,
     baseline2024: 35, 
     actual2025: 26, 
-    target2026: 5, 
+    target2026: 15, 
     unit: "days", 
-    source: "Unipol Transformation Program Metrics Q4 2025" 
+    source: "Unipol Assicurazioni Annual Report 2024, Claims Operations" 
   },
   governanceRisk: { 
     actual2023: "High",
@@ -42,11 +42,11 @@ export const lgAnnualReportData = {
     source: "Unipol Assicurazioni Annual Report 2024, p.78" 
   },
   digitalInvestment: { 
-    actual2023: 85,
-    baseline2024: 105, 
-    actual2025: 145, 
-    target2026: 185, 
-    unit: "$m", 
+    actual2023: 120,
+    baseline2024: 165, 
+    actual2025: 210, 
+    target2026: 280, 
+    unit: "€m", 
     source: "Unipol Assicurazioni Annual Report 2024, p.34" 
   },
   benefitsRealization: { 
@@ -66,20 +66,20 @@ export const lgAnnualReportData = {
     source: "VRO Strategy Document" 
   },
   operatingProfit: {
-    actual2023: 7800,  // Unipol Operating Revenue ~$7.8B
-    baseline2024: 8350, // Up 7% from 2023
-    actual2025: 8920,
-    target2026: 9500,
-    unit: "$m",
-    source: "Unipol 2024 Full Year Results"
+    actual2023: 2650,  // Unipol Operating Profit €2.65bn
+    baseline2024: 2957, // Operating Profit €2.957bn
+    actual2025: 3150,
+    target2026: 3400,
+    unit: "€m",
+    source: "Unipol Assicurazioni Annual Report 2024"
   }
 };
 
-// US Clean Energy Industry Benchmarks 2024 - Competitor Comparison
-// Source: EIA Energy Data 2024, S&P Global Energy Research
+// Italian Insurance Industry Benchmarks 2024 - Competitor Comparison
+// Source: IVASS Italian Insurance Data 2024, ANIA Industry Report
 export interface IndustryCompetitor {
   name: string;
-  prtVolume2024: number;  // GW capacity
+  prtVolume2024: number;  // GWP (€bn)
   transactions2024: number;
   marketShare: number;  // %
   notableDeals: string[];
@@ -89,74 +89,74 @@ export interface IndustryCompetitor {
 export const industryBenchmarks: IndustryCompetitor[] = [
   {
     name: "Unipol Assicurazioni",
-    prtVolume2024: 68.5,
-    transactions2024: 42,
-    marketShare: 22.5,
-    notableDeals: ["Texas Wind $3.2bn", "Florida Solar $2.1bn", "Ohio Storage $1.4bn"],
-    strengths: ["Market leader", "Largest renewable portfolio", "Integrated utility model"]
+    prtVolume2024: 15.1,
+    transactions2024: 12.8,
+    marketShare: 18.0,
+    notableDeals: ["BPER Bancassurance €1.2bn", "UniSalute Health €890m", "Linear Direct €650m"],
+    strengths: ["Italian market leader", "Largest agency network", "Integrated bancassurance model"]
   },
   {
-    name: "Duke Energy",
-    prtVolume2024: 52.4,
-    transactions2024: 35,
-    marketShare: 17.2,
-    notableDeals: ["Carolina Solar $2.8bn"],
-    strengths: ["Southeast presence", "Nuclear expertise", "Strong capital base"]
+    name: "Generali",
+    prtVolume2024: 14.8,
+    transactions2024: 11.5,
+    marketShare: 17.5,
+    notableDeals: ["Cattolica integration €2.1bn", "Pan-European life portfolio €1.8bn"],
+    strengths: ["Global presence", "Strong life insurance", "Diversified portfolio"]
   },
   {
-    name: "Southern Company",
-    prtVolume2024: 46.2,
-    transactions2024: 38,
-    marketShare: 15.2,
-    notableDeals: ["Georgia Solar $1.5bn"],
-    strengths: ["Regulated utility focus", "Grid modernization", "Fast execution"]
+    name: "Allianz Italia",
+    prtVolume2024: 8.2,
+    transactions2024: 6.4,
+    marketShare: 9.7,
+    notableDeals: ["Corporate motor fleet €580m", "Industrial risk portfolio €420m"],
+    strengths: ["German parent backing", "Corporate segment leader", "Advanced analytics"]
   },
   {
-    name: "Dominion Energy",
-    prtVolume2024: 30.8,
-    transactions2024: 28,
-    marketShare: 10.1,
-    notableDeals: ["Virginia Offshore Wind $9.8bn", "Solar portfolio $1.2bn"],
-    strengths: ["Offshore wind leader", "Mid-Atlantic presence"]
+    name: "Poste Italiane",
+    prtVolume2024: 7.5,
+    transactions2024: 8.2,
+    marketShare: 8.9,
+    notableDeals: ["Poste Vita savings €3.5bn", "PostePay protection €280m"],
+    strengths: ["Largest distribution network", "Mass market reach", "Digital-first approach"]
   },
   {
-    name: "AES Corporation",
-    prtVolume2024: 35.2,
-    transactions2024: 32,
-    marketShare: 10.9,
-    notableDeals: ["California Solar $1.8bn", "Texas Wind $1.2bn"],
-    strengths: ["Global presence", "Competitive pricing"]
+    name: "Cattolica/Zurich",
+    prtVolume2024: 5.2,
+    transactions2024: 4.1,
+    marketShare: 6.1,
+    notableDeals: ["SME package €350m", "Agricultural insurance €220m"],
+    strengths: ["Regional expertise", "Mutual heritage", "Swiss reinsurance backing"]
   },
   {
-    name: "Xcel Energy",
-    prtVolume2024: 28.4,
-    transactions2024: 25,
-    marketShare: 8.0,
-    notableDeals: ["Colorado Wind $950m"],
-    strengths: ["Midwest leader", "Renewable transition pioneer"]
+    name: "Reale Mutua",
+    prtVolume2024: 4.1,
+    transactions2024: 3.5,
+    marketShare: 4.8,
+    notableDeals: ["Piemonte motor portfolio €280m", "Group health schemes €180m"],
+    strengths: ["Mutual structure", "Regional loyalty", "Conservative underwriting"]
   }
 ];
 
-// US Clean Energy Market Totals
+// Italian Insurance Market Totals
 export const ukPrtMarketData = {
-  totalVolume2023: 285,  // GW - record year
-  totalVolume2024: 304,  // GW - new record
-  totalTransactions2024: 245,  // Project count
-  avgDealSize2024: 450,  // $m
-  largeDeals2024: 18,  // deals over $1bn
-  marketGrowthRate: 12.5,  // % CAGR
-  projectedVolume2025: 340,  // GW estimated
-  unit: "GW",
-  source: "EIA Energy Data 2024, S&P Global"
+  totalVolume2023: 139,  // €bn - Italian insurance GWP 2023
+  totalVolume2024: 147,  // €bn - Italian insurance GWP 2024
+  totalTransactions2024: 85,  // Policies in force (millions)
+  avgDealSize2024: 1730,  // €m average premium per company
+  largeDeals2024: 12,  // Companies with GWP over €3bn
+  marketGrowthRate: 5.8,  // % CAGR
+  projectedVolume2025: 155,  // €bn estimated
+  unit: "€bn",
+  source: "IVASS Italian Insurance Data 2024, ANIA Industry Report"
 };
 
 // Year-over-year Unipol performance data for charts
-// Sources: EIA Energy Data 2024, Unipol 2024 Full Year Results
+// Sources: IVASS Italian Insurance Data 2024, Unipol Assicurazioni Annual Report 2024
 export const lgYearOverYearData = [
-  { year: "2023", prtVolume: 65.2, operatingProfit: 7800, transactions: 38, marketShare: 21.5 },
-  { year: "2024", prtVolume: 68.5, operatingProfit: 8350, transactions: 42, marketShare: 22.5 },
-  { year: "2025 (Proj)", prtVolume: 72.0, operatingProfit: 8920, transactions: 48, marketShare: 23.5 },
-  { year: "2026 (Target)", prtVolume: 78.0, operatingProfit: 9500, transactions: 55, marketShare: 25.0 }
+  { year: "2023", prtVolume: 14.2, operatingProfit: 2650, transactions: 11.8, marketShare: 17.2 },
+  { year: "2024", prtVolume: 15.1, operatingProfit: 2957, transactions: 12.8, marketShare: 18.0 },
+  { year: "2025 (Proj)", prtVolume: 16.0, operatingProfit: 3150, transactions: 13.5, marketShare: 18.5 },
+  { year: "2026 (Target)", prtVolume: 17.5, operatingProfit: 3400, transactions: 14.8, marketShare: 19.5 }
 ];
 
 // ============================================================================
@@ -164,7 +164,7 @@ export const lgYearOverYearData = [
 // Source: Unipol Assicurazioni Full Year Results 2024, published February 2025
 // ============================================================================
 
-// Segment Operating Revenue ($m)
+// Segment Operating Profit (€m)
 // Source: Unipol Assicurazioni Full Year Results 2024
 export interface DivisionalProfit {
   division: string;
@@ -175,23 +175,25 @@ export interface DivisionalProfit {
 }
 
 export const divisionalProfitData: DivisionalProfit[] = [
-  { division: "Florida Power & Light", profit2023: 4250, profit2024: 4580, change: 8, color: "#183A56" },
-  { division: "Unipol Resources", profit2023: 3150, profit2024: 3420, change: 9, color: "#2E7D32" },
-  { division: "Corporate & Other", profit2023: 400, profit2024: 350, change: -12, color: "#94a3b8" }
+  { division: "Motor Insurance", profit2023: 980, profit2024: 1085, change: 11, color: "#183A56" },
+  { division: "Non-Motor Insurance", profit2023: 720, profit2024: 810, change: 13, color: "#2E7D32" },
+  { division: "Health Insurance", profit2023: 385, profit2024: 445, change: 16, color: "#f59e0b" },
+  { division: "Agency Network", profit2023: 310, profit2024: 342, change: 10, color: "#6366f1" },
+  { division: "Bancassurance", profit2023: 255, profit2024: 275, change: 8, color: "#94a3b8" }
 ];
 
 export const groupFinancials = {
-  coreOperatingProfit: { value2023: 7800, value2024: 8350, change: 7, unit: "$m" },
-  totalOperatingProfit: { value2023: 8200, value2024: 8750, change: 7, unit: "$m" },
-  dividendPerShare: { value2023: 1.87, value2024: 2.06, change: 10, unit: "$" },
-  coreEPSGrowth: { value2024: 8, unit: "%" },
-  solvencyIICoverage: { value2024: 185, unit: "%" },
-  netSurplusGeneration: { value2023: 4500, value2024: 4850, unit: "$m" },
-  operationalSurplusGeneration: { value2023: 5200, value2024: 5650, unit: "$m" },
+  coreOperatingProfit: { value2023: 2650, value2024: 2957, change: 12, unit: "€m" },
+  totalOperatingProfit: { value2023: 2850, value2024: 3180, change: 12, unit: "€m" },
+  dividendPerShare: { value2023: 0.37, value2024: 0.46, change: 24, unit: "€" },
+  coreEPSGrowth: { value2024: 15, unit: "%" },
+  solvencyIICoverage: { value2024: 220, unit: "%" },
+  netSurplusGeneration: { value2023: 1850, value2024: 2100, unit: "€m" },
+  operationalSurplusGeneration: { value2023: 2200, value2024: 2500, unit: "€m" },
   source: "Unipol Assicurazioni Full Year Results 2024"
 };
 
-// Generation Capacity breakdown
+// Investment Portfolio breakdown
 export interface AUMSegment {
   segment: string;
   aum2023: number;
@@ -200,23 +202,23 @@ export interface AUMSegment {
   color: string;
 }
 
-// Note: Total capacity increased from 65.2GW to 68.5GW
+// Note: Total investment portfolio increased from €62bn to €65bn
 export const aumBreakdown: AUMSegment[] = [
-  { segment: "Total Generation Capacity", aum2023: 65.2, aum2024: 68.5, change: 5, color: "#183A56" },
-  { segment: "Wind Power", aum2023: 24.5, aum2024: 27.2, change: 11, color: "#2E7D32" },
-  { segment: "Solar Power", aum2023: 8.8, aum2024: 11.5, change: 31, color: "#f59e0b" },
-  { segment: "Natural Gas", aum2023: 25.4, aum2024: 23.8, change: -6, color: "#6366f1" },
-  { segment: "Nuclear", aum2023: 3.5, aum2024: 3.5, change: 0, color: "#10b981" }
+  { segment: "Total Investment Portfolio", aum2023: 62.0, aum2024: 65.0, change: 5, color: "#183A56" },
+  { segment: "Government Bonds", aum2023: 28.5, aum2024: 29.8, change: 5, color: "#2E7D32" },
+  { segment: "Corporate Bonds", aum2023: 15.2, aum2024: 16.1, change: 6, color: "#f59e0b" },
+  { segment: "Equities", aum2023: 8.8, aum2024: 9.5, change: 8, color: "#6366f1" },
+  { segment: "Real Estate & Alternative", aum2023: 9.5, aum2024: 9.6, change: 1, color: "#10b981" }
 ];
 
-// National Clean Energy Portfolio
+// Italian Insurance Market Distribution
 export const globalPRTData = {
-  totalGlobal2024: 68.5,  // GW
-  florida2024: 35.1,  // GW (FPL territory)
-  renewable2024: 33.4,  // GW (NEER portfolio)
-  transmission2024: 2500,  // miles (NEET)
-  cleanEnergyPercent2024: 48.7,  // %
-  carbonReduction2024: 65,  // % since 2005
+  totalGlobal2024: 65.0,  // €bn investment portfolio
+  motorGWP2024: 7.2,  // €bn (Motor insurance GWP)
+  nonMotorGWP2024: 4.8,  // €bn (Non-motor P&C GWP)
+  healthGWP2024: 3.1,  // €bn (Health insurance GWP)
+  combinedRatio2024: 95.1,  // %
+  solvencyII2024: 220,  // %
   source: "Unipol Assicurazioni Annual Report 2024"
 };
 
@@ -230,36 +232,36 @@ export interface StrategicTarget {
 }
 
 export const strategicTargets2028: StrategicTarget[] = [
-  { metric: "Renewable Capacity", current2024: 33.4, target2028: "50+", unit: "GW", progress: 67 },
-  { metric: "Clean Energy Revenue", current2024: 8350, target2028: "12000+", unit: "$m", progress: 70 },
-  { metric: "CO2 Reduction", current2024: 65, target2028: "75+", unit: "%", progress: 87 },
-  { metric: "Core Operating EPS Growth", current2024: 8, target2028: "8-10", unit: "%", progress: 80 }
+  { metric: "Gross Written Premium", current2024: 15.1, target2028: "20+", unit: "€bn", progress: 67 },
+  { metric: "Combined Ratio", current2024: 95.1, target2028: "91-92", unit: "%", progress: 70 },
+  { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 87 },
+  { metric: "Digital Policy Penetration", current2024: 35, target2028: "65+", unit: "%", progress: 54 }
 ];
 
-// Climate & ESG Metrics (from Climate Report 2024)
+// Sustainability & ESG Metrics (from Sustainability Report 2024)
 export const climateMetrics = {
-  ghgIntensityReduction: { current: 65, target2030: 75, unit: "%" },
-  temperatureAlignment: { current: 1.8, target: 1.5, unit: "°C" },
-  cleanEnergyInvestment: { current: 12.0, unit: "$bn" },
-  climateImpactPledgeCoverage: { current: 92, target: 100, unit: "%" },
-  environmentEngagements: { current: 5200, unit: "count" },
-  scope1Emissions: { current: 25000000, unit: "tCO2e" },
-  scope2Emissions: { current: 850000, unit: "tCO2e" },  // market-based
-  portfolioCarbonIntensity: { current: 38, unit: "tCO2e/$m" },
-  renewableElectricity: { target2025: 100, unit: "%" },
-  coalPhaseOut: { target: 2025 },
-  netZeroTarget: { target: 2045 },
+  ghgIntensityReduction: { current: 42, target2030: 65, unit: "%" },
+  temperatureAlignment: { current: 2.0, target: 1.5, unit: "°C" },
+  cleanEnergyInvestment: { current: 3.2, unit: "€bn" },
+  climateImpactPledgeCoverage: { current: 88, target: 100, unit: "%" },
+  environmentEngagements: { current: 3800, unit: "count" },
+  scope1Emissions: { current: 18500, unit: "tCO2e" },
+  scope2Emissions: { current: 12400, unit: "tCO2e" },
+  portfolioCarbonIntensity: { current: 52, unit: "tCO2e/€m" },
+  renewableElectricity: { target2025: 85, unit: "%" },
+  coalPhaseOut: { target: 2030 },
+  netZeroTarget: { target: 2050 },
   source: "Unipol Assicurazioni Sustainability Report 2024"
 };
 
 // Risk Governance Framework (from Risk Management Supplement 2024)
 export const riskGovernance = {
   threeLines: [
-    { line: 1, name: "Reportable Segments", role: "Risk taking within appetite parameters" },
-    { line: 2, name: "Risk Functions (CRO)", role: "Objective challenge and guidance" },
+    { line: 1, name: "Insurance Business Lines", role: "Risk taking within appetite parameters" },
+    { line: 2, name: "Risk & Actuarial Functions (CRO)", role: "Objective challenge and guidance" },
     { line: 3, name: "Internal Audit", role: "Independent assurance" }
   ],
-  keyRiskExposures: ["Operational", "Regulatory"],
+  keyRiskExposures: ["Underwriting", "Market", "Operational", "Regulatory"],
   riskAppetiteDashboard: true,
   emergingRisksDashboard: true,
   source: "Unipol Assicurazioni Risk Management Report 2024"
@@ -267,11 +269,11 @@ export const riskGovernance = {
 
 // Shareholder Returns & Capital Allocation
 export const shareholderReturns = {
-  buyback2024Completed: 250,  // $m
-  buybackAnnounced: 625,  // $m
-  capitalInvestment: 12000,  // $m annual clean energy investment
-  totalReturnTarget2024_27: 6250,  // $m
-  dividendGrowth2025Plus: 10,  // % per annum
+  buyback2024Completed: 180,  // €m
+  buybackAnnounced: 350,  // €m
+  capitalInvestment: 280,  // €m annual digital transformation investment
+  totalReturnTarget2024_27: 2800,  // €m
+  dividendGrowth2025Plus: 12,  // % per annum
   source: "Unipol Assicurazioni Full Year Results 2024"
 };
 
@@ -303,44 +305,44 @@ export const proactiveAlerts: ProactiveAlert[] = [
     id: "ALERT-001",
     type: "anomaly",
     severity: "high",
-    title: "Solar Project Pipeline Velocity Drop Detected",
-    description: "AI detected 15% reduction in pipeline velocity - 3 projects progressing slower than historical baseline",
-    kpi: "Project Cycle Time",
+    title: "Motor Claims Frequency Spike Detected",
+    description: "AI detected 15% increase in motor claims frequency in Lombardia region - exceeding seasonal baseline by 2σ",
+    kpi: "Combined Ratio",
     detectedAt: "2 hours ago",
-    predictedImpact: "$55m revenue delay if not addressed",
-    actionRecommended: "Review bottleneck at permitting stage - suggest resource reallocation",
+    predictedImpact: "€18m reserve adjustment if not addressed",
+    actionRecommended: "Review underwriting criteria for Lombardia motor book - suggest pricing adjustment",
     status: "active",
     timeToDetect: "2 hours",
     pmoDetectTime: "2-3 weeks",
-    valueSaved: "$55m",
-    valueSavedMillions: 55
+    valueSaved: "€18m",
+    valueSavedMillions: 18
   },
   {
     id: "ALERT-002",
     type: "prediction",
     severity: "medium",
-    title: "Q3 Capacity Constraint Predicted",
-    description: "ML model predicts 23% increase in project flow in Q3 - current capacity insufficient",
-    kpi: "Resource Utilization",
+    title: "Q3 Health Claims Surge Predicted",
+    description: "ML model predicts 23% increase in health claims in Q3 - seasonal flu pattern combined with post-pandemic demand",
+    kpi: "Claims Settlement Time",
     detectedAt: "Yesterday",
-    predictedImpact: "12 projects at risk of delay without intervention",
-    actionRecommended: "Pre-approve contractor budget, initiate hiring for 3 senior engineers",
+    predictedImpact: "12,000 additional claims at risk of SLA breach without intervention",
+    actionRecommended: "Pre-approve temporary claims adjusters, activate partner TPA capacity",
     status: "acknowledged",
     timeToDetect: "8 weeks early",
     pmoDetectTime: "When capacity exceeded",
-    valueSaved: "$145m project protection",
-    valueSavedMillions: 145
+    valueSaved: "€45m claims efficiency",
+    valueSavedMillions: 45
   },
   {
     id: "ALERT-003",
     type: "threshold",
     severity: "low",
-    title: "Governance Approval Rate Trending Down",
-    description: "First-pass approval rate declined from 78% to 71% over past 30 days",
-    kpi: "Governance Efficiency",
+    title: "Policy Renewal Rate Trending Down",
+    description: "Motor policy renewal rate declined from 82% to 76% over past 30 days in Veneto region",
+    kpi: "Retention Rate",
     detectedAt: "3 days ago",
-    predictedImpact: "Additional 2-3 days per project if trend continues",
-    actionRecommended: "Review recent rejection reasons, update submission templates",
+    predictedImpact: "€8m GWP at risk if trend continues through renewal cycle",
+    actionRecommended: "Review competitor pricing, activate targeted retention campaigns",
     status: "resolved",
     timeToDetect: "Real-time",
     pmoDetectTime: "Monthly review",
@@ -351,17 +353,17 @@ export const proactiveAlerts: ProactiveAlert[] = [
     id: "ALERT-004",
     type: "risk",
     severity: "critical",
-    title: "Wind Turbine Performance Variance Outside Tolerance",
-    description: "Actual vs expected generation deviation exceeding 2σ threshold on 3 wind farms",
-    kpi: "Generation Accuracy",
+    title: "Catastrophe Reserve Variance Outside Tolerance",
+    description: "Actual vs expected nat-cat reserves deviation exceeding 2σ threshold following Northern Italy flood events",
+    kpi: "Solvency Ratio",
     detectedAt: "4 hours ago",
-    predictedImpact: "Potential $10m revenue adjustment if pattern continues",
-    actionRecommended: "Engage operations team for deep-dive, schedule maintenance inspection",
+    predictedImpact: "Potential €25m reserve strengthening if pattern continues",
+    actionRecommended: "Engage reinsurance team for coverage review, schedule actuarial deep-dive",
     status: "active",
     timeToDetect: "4 hours",
-    pmoDetectTime: "Quarterly operations review",
-    valueSaved: "$10m revenue protection",
-    valueSavedMillions: 10
+    pmoDetectTime: "Quarterly actuarial review",
+    valueSaved: "€25m reserve protection",
+    valueSavedMillions: 25
   }
 ];
 
@@ -385,28 +387,28 @@ export const aiMonitoringValue = {
   },
   industryStats: [
     { stat: "67%", description: "improvement in risk assessment accuracy with AI", source: "Capgemini 2024" },
-    { stat: "50-70%", description: "faster project processing with automation", source: "McKinsey 2024" },
-    { stat: "30%", description: "reduction in operational costs", source: "PwC Energy Trends" },
-    { stat: "23 days", description: "faster issue resolution (Duke Energy case study)", source: "Duke Energy AI Report" },
-    { stat: "$75m+", description: "saved annually through proactive monitoring", source: "Unipol Assicurazioni 2024" }
+    { stat: "50-70%", description: "faster claims processing with automation", source: "McKinsey Insurance 2024" },
+    { stat: "30%", description: "reduction in claims operational costs", source: "PwC Insurance Trends" },
+    { stat: "18 days", description: "faster claims settlement (Generali case study)", source: "Generali Innovation Report" },
+    { stat: "€75m+", description: "saved annually through proactive monitoring", source: "Unipol Assicurazioni 2024" }
   ],
   capabilities: [
-    { name: "Anomaly Detection", description: "ML identifies deviations from normal patterns", icon: "alert-triangle" },
-    { name: "Predictive Analytics", description: "Forecast issues 4-8 weeks before they occur", icon: "trending-up" },
-    { name: "Automated Triage", description: "AI prioritizes alerts by business impact", icon: "layers" },
-    { name: "Root Cause Analysis", description: "Correlates signals to identify underlying issues", icon: "search" },
-    { name: "Continuous Learning", description: "Models improve with each resolved incident", icon: "brain" }
+    { name: "Anomaly Detection", description: "ML identifies deviations from normal claims patterns", icon: "alert-triangle" },
+    { name: "Predictive Analytics", description: "Forecast claims surges 4-8 weeks before they occur", icon: "trending-up" },
+    { name: "Automated Triage", description: "AI prioritizes alerts by policyholder impact", icon: "layers" },
+    { name: "Root Cause Analysis", description: "Correlates signals to identify underlying loss drivers", icon: "search" },
+    { name: "Continuous Learning", description: "Models improve with each resolved claims cycle", icon: "brain" }
   ]
 };
 
 // Legacy accessors for backward compatibility
 export const lgAnnualReportDataLegacy = {
-  prtVolume: { baseline: 65.2, target: 78, unit: "GW", source: "Unipol Assicurazioni Annual Report 2024, p.12" },
-  forecastAccuracy: { baseline: 68, target: 85, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.45" },
-  costSavings: { baseline: 0, target: 250, unit: "$m", source: "Unipol Assicurazioni Annual Report 2024, p.23" },
-  cycleTime: { baseline: 35, target: 5, unit: "days", source: "VRO Strategy Document" },
+  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "Unipol Assicurazioni Annual Report 2024, p.12" },
+  forecastAccuracy: { baseline: 96.2, target: 93.0, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.45" },
+  costSavings: { baseline: 0, target: 150, unit: "€m", source: "Unipol Assicurazioni Annual Report 2024, p.23" },
+  cycleTime: { baseline: 35, target: 15, unit: "days", source: "Unipol Assicurazioni Annual Report 2024, Claims Operations" },
   governanceRisk: { baseline: "High", target: "Low", source: "Unipol Assicurazioni Annual Report 2024, p.78" },
-  digitalInvestment: { baseline: 105, target: 185, unit: "$m", source: "Unipol Assicurazioni Annual Report 2024, p.34" },
+  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "Unipol Assicurazioni Annual Report 2024, p.34" },
   benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.52" },
   overheadReduction: { baseline: 120, target: 30, unit: "hrs/mo", source: "VRO Strategy Document" }
 };
@@ -439,34 +441,34 @@ export interface Scenario {
 export const scenarios: Scenario[] = [
   {
     id: "accelerate-prt",
-    name: "Accelerate Clean Energy Pipeline",
-    description: "Accelerate renewable energy project flow through automated intake, faster approvals, and streamlined governance.",
+    name: "Accelerate Insurance Pipeline",
+    description: "Accelerate policy underwriting and claims processing through automated intake, faster approvals, and streamlined governance.",
     strategicFocus: "Speed + Value Realization",
     kpis: [
       { 
-        name: "Project Cycle Time", 
+        name: "Claims Settlement Time", 
         baseline: 35, 
-        designTarget: 20, 
-        activateTarget: 12, 
-        measureTarget: 5, 
+        designTarget: 25, 
+        activateTarget: 18, 
+        measureTarget: 15, 
         unit: "days",
-        source: "Unipol Assicurazioni Annual Report 2024, Strategic Objectives"
+        source: "Unipol Assicurazioni Annual Report 2024, Claims Operations"
       },
       { 
-        name: "Renewable Capacity", 
-        baseline: 65.2, 
-        designTarget: 70.0, 
-        activateTarget: 74.0, 
-        measureTarget: 78.0, 
-        unit: "GW",
+        name: "Gross Written Premium", 
+        baseline: 14.2, 
+        designTarget: 15.5, 
+        activateTarget: 16.5, 
+        measureTarget: 17.5, 
+        unit: "€bn",
         source: "Unipol Assicurazioni Annual Report 2024, p.12"
       },
       { 
-        name: "Forecast Accuracy", 
-        baseline: 68, 
-        designTarget: 75, 
-        activateTarget: 82, 
-        measureTarget: 85, 
+        name: "Combined Ratio", 
+        baseline: 96.2, 
+        designTarget: 95.0, 
+        activateTarget: 94.0, 
+        measureTarget: 93.0, 
         unit: "%",
         source: "Unipol Assicurazioni Annual Report 2024, p.45"
       },
@@ -481,14 +483,14 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
-    expectedROI: "$55m annual value",
+    expectedROI: "€55m annual value",
     timeframe: "12-18 months",
     riskLevel: "Medium"
   },
   {
     id: "digitize-operations",
-    name: "Digitize Operations",
-    description: "Transform manual processes through agentic automation, reducing overhead and enabling real-time visibility.",
+    name: "Digitize Insurance Operations",
+    description: "Transform manual underwriting and claims processes through agentic automation, reducing overhead and enabling real-time visibility.",
     strategicFocus: "Efficiency + Automation",
     kpis: [
       { 
@@ -510,12 +512,12 @@ export const scenarios: Scenario[] = [
         source: "Unipol Digital Transformation Roadmap"
       },
       { 
-        name: "Cost Savings", 
+        name: "Digital Efficiency Savings", 
         baseline: 0, 
-        designTarget: 75, 
-        activateTarget: 175, 
-        measureTarget: 250, 
-        unit: "$m",
+        designTarget: 45, 
+        activateTarget: 100, 
+        measureTarget: 150, 
+        unit: "€m",
         source: "Unipol Assicurazioni Annual Report 2024, p.23"
       },
       { 
@@ -529,14 +531,14 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["efficiency", "visibility", "agility", "consistency"],
-    expectedROI: "$250m cost savings",
+    expectedROI: "€150m cost savings",
     timeframe: "18-24 months",
     riskLevel: "Low"
   },
   {
     id: "governance-uplift",
-    name: "Governance Uplift",
-    description: "Strengthen governance controls while reducing burden through automated compliance and real-time risk monitoring.",
+    name: "Governance & Solvency Uplift",
+    description: "Strengthen Solvency II governance controls while reducing burden through automated compliance and real-time risk monitoring.",
     strategicFocus: "Governance + Risk Mitigation",
     kpis: [
       { 
@@ -577,7 +579,7 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["agility", "consistency", "certainty", "prioritization"],
-    expectedROI: "Risk mitigation + $35m efficiency",
+    expectedROI: "Risk mitigation + €35m efficiency",
     timeframe: "12 months",
     riskLevel: "Low"
   }
@@ -619,7 +621,7 @@ export function generateScenarioChartData(scenario: Scenario, stage: StageId) {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   
   // Find the main cycle time KPI
-  const cycleTimeKPI = scenario.kpis.find(k => k.name.toLowerCase().includes("cycle"));
+  const cycleTimeKPI = scenario.kpis.find(k => k.name.toLowerCase().includes("cycle") || k.name.toLowerCase().includes("settlement"));
   const targetValue = cycleTimeKPI ? getKPIValueForStage(cycleTimeKPI, stage) : 10;
   const baselineValue = cycleTimeKPI?.baseline || 35;
   

@@ -145,7 +145,7 @@ export default function ProjectDetailPage() {
         budget: budgetTotal * 1000000,
         spent: budgetSpent * 1000000,
         forecast: budgetTotal * 1100000,
-        currency: '$',
+        currency: '€',
         laborCost: budgetSpent * 700000,
         vendorCost: budgetSpent * 200000,
         infrastructureCost: budgetSpent * 100000,
@@ -332,11 +332,13 @@ export default function ProjectDetailPage() {
               size="icon" 
               onClick={() => {
                 const segmentMap: Record<string, string> = {
-                  'Florida Power & Light': 'fpl',
-                  'Unipol Resources': 'neer',
-                  'Corporate & Other': 'corporate-other'
+                  'Motor Insurance': 'motor',
+                  'Non-Motor Insurance': 'non-motor',
+                  'Health Insurance': 'health',
+                  'Agency Network': 'agency',
+                  'Bancassurance': 'bancassurance'
                 };
-                const segmentId = segmentMap[project.bu] || 'fpl';
+                const segmentId = segmentMap[project.bu] || 'motor';
                 setLocation(`/segment/${segmentId}`);
               }} 
               data-testid="button-back"

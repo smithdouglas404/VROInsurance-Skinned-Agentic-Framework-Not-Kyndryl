@@ -76,7 +76,7 @@ const initialInterventions: RiskIntervention[] = [
     projectName: 'Sustainability Analytics Platform',
     confidence: 94,
     suggestedAction: 'Escalate to RTE and implement interim mock API for parallel development',
-    impact: '$1.2M schedule cost if unresolved',
+    impact: '€1.2M schedule cost if unresolved',
     timestamp: new Date(),
     status: 'pending',
     agentSource: 'Planning Agent'
@@ -86,12 +86,12 @@ const initialInterventions: RiskIntervention[] = [
     type: 'budget',
     severity: 'high',
     title: 'Budget Overrun Trajectory',
-    description: 'Current burn rate projects $850K overrun by PI 25.1. Primary driver: unplanned infrastructure costs.',
+    description: 'Current burn rate projects €850K overrun by PI 25.1. Primary driver: unplanned infrastructure costs.',
     projectId: 'pmo-grp-001',
     projectName: 'Enterprise Data Platform',
     confidence: 87,
-    suggestedAction: 'Defer AI/ML Infrastructure feature to Phase 2, release $400K contingency',
-    impact: 'Saves $1.1M, maintains core deliverables',
+    suggestedAction: 'Defer AI/ML Infrastructure feature to Phase 2, release €400K contingency',
+    impact: 'Saves €1.1M, maintains core deliverables',
     timestamp: new Date(),
     status: 'pending',
     agentSource: 'FinOps Agent'
@@ -101,7 +101,7 @@ const initialInterventions: RiskIntervention[] = [
     type: 'timeline',
     severity: 'high',
     title: 'Regulatory Deadline Risk',
-    description: 'NERC CIP compliance may miss Q1 2025 deadline based on current velocity.',
+    description: 'IVASS compliance may miss Q1 2025 deadline based on current velocity.',
     projectId: 'nee-corp-001',
     projectName: 'Unipol Cybersecurity Enhancement',
     confidence: 82,
@@ -116,9 +116,9 @@ const initialInterventions: RiskIntervention[] = [
     type: 'resource',
     severity: 'medium',
     title: 'Key Resource Allocation Conflict',
-    description: 'Lead grid engineer assigned to 3 overlapping projects with 150% allocation.',
+    description: 'Lead platform engineer assigned to 3 overlapping projects with 150% allocation.',
     projectId: 'nee-fpl-001',
-    projectName: 'FPL Grid Modernization & Automation',
+    projectName: 'Motor Insurance Platform Modernization',
     confidence: 78,
     suggestedAction: 'Reassign secondary architect from Client Portal; defer non-critical design reviews',
     impact: 'Prevents burnout, maintains quality',
@@ -131,9 +131,9 @@ const initialInterventions: RiskIntervention[] = [
     type: 'quality',
     severity: 'high',
     title: 'Technical Debt Threshold Exceeded',
-    description: 'FPL Smart Meter Data Analytics has 23 critical code quality issues blocking deployment.',
+    description: 'Motor Insurance Claims Analytics has 23 critical code quality issues blocking deployment.',
     projectId: 'nee-fpl-002',
-    projectName: 'FPL Advanced Metering Infrastructure',
+    projectName: 'Motor Insurance Digital Infrastructure',
     confidence: 91,
     suggestedAction: 'Allocate 1 sprint for tech debt remediation before next feature release',
     impact: 'Reduces production incident risk by 65%',
@@ -144,22 +144,22 @@ const initialInterventions: RiskIntervention[] = [
 ];
 
 const agentDiscussion: AgentMessage[] = [
-  { id: 'msg-1', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "I've analyzed the Enterprise Data Foundation budget trajectory. Current burn rate suggests $850K overrun by PI 25.1.", type: 'analysis' },
+  { id: 'msg-1', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "I've analyzed the Enterprise Data Foundation budget trajectory. Current burn rate suggests €850K overrun by PI 25.1.", type: 'analysis' },
   { id: 'msg-2', agent: 'Planning Agent', agentColor: 'bg-blue-500', message: "Looking at the feature backlog, AI/ML Infrastructure could be deferred to Phase 2 without impacting dependent projects. This would reduce scope by ~25%.", type: 'recommendation' },
   { id: 'msg-3', agent: 'TMO Agent', agentColor: 'bg-teal-500', message: "Change impact assessment: Deferring AI/ML affects 8 stakeholders. I can prepare communications if we proceed.", type: 'analysis' },
   { id: 'msg-4', agent: 'Governance Agent', agentColor: 'bg-purple-500', message: "Scope reduction requires steering committee approval. I can fast-track through CAB with proper documentation.", type: 'question' },
-  { id: 'msg-5', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "Deferral saves $1.1M. Combined with $400K contingency release, we're back within budget tolerance.", type: 'analysis' },
+  { id: 'msg-5', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "Deferral saves €1.1M. Combined with €400K contingency release, we're back within budget tolerance.", type: 'analysis' },
   { id: 'msg-6', agent: 'OKR Agent', agentColor: 'bg-orange-500', message: "This aligns with Q4 objective 'Optimize Portfolio Delivery'. Key result KR2.3 would improve from 65% to 78% achievement.", type: 'agreement' },
   { id: 'msg-7', agent: 'Planning Agent', agentColor: 'bg-blue-500', message: "Consensus reached. Proposed: 1) Defer AI/ML to Phase 2, 2) Release contingency, 3) Fast-track CAB. Ready for human approval.", type: 'action' }
 ];
 
 const projects = [
-  { id: 'nee-fpl-001', name: 'FPL Grid Modernization & Automation', status: 'amber' },
-  { id: 'nee-fpl-002', name: 'FPL Advanced Metering Infrastructure', status: 'green' },
-  { id: 'nee-fpl-003', name: 'FPL SolarTogether Phase III', status: 'green' },
-  { id: 'nee-fpl-004', name: 'FPL Storm Protection Plan', status: 'amber' },
-  { id: 'nee-neer-001', name: 'NEER Wind Portfolio Expansion', status: 'green' },
-  { id: 'nee-neer-002', name: 'NEER Battery Energy Storage Systems', status: 'green' },
+  { id: 'nee-fpl-001', name: 'Motor Insurance Platform Modernization', status: 'amber' },
+  { id: 'nee-fpl-002', name: 'Motor Insurance Digital Infrastructure', status: 'green' },
+  { id: 'nee-fpl-003', name: 'Motor Insurance Telematics Phase III', status: 'green' },
+  { id: 'nee-fpl-004', name: 'Motor Insurance Claims Protection Plan', status: 'amber' },
+  { id: 'nee-neer-001', name: 'Non-Motor Portfolio Expansion', status: 'green' },
+  { id: 'nee-neer-002', name: 'Non-Motor Digital Claims Systems', status: 'green' },
   { id: 'nee-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
   { id: 'nee-corp-002', name: 'Google Data Center Partnership', status: 'green' }
 ];

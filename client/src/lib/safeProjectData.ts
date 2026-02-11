@@ -10,7 +10,7 @@ export interface Resource {
   role: 'RTE' | 'PM' | 'PO' | 'Architect' | 'Developer' | 'QA' | 'BA' | 'Scrum Master';
   allocation: number; // 0-100 percentage
   team: string;
-  costRate: number; // daily rate in $
+  costRate: number; // daily rate in €
 }
 
 export interface Milestone {
@@ -33,14 +33,14 @@ export interface Dependency {
   health: 'green' | 'yellow' | 'red';
   description: string;
   impactIfDelayed: string;
-  financialImpact?: number; // $ impact if delayed
+  financialImpact?: number; // € impact if delayed
 }
 
 export interface Financials {
   budget: number;
   spent: number;
   forecast: number;
-  currency: '$';
+  currency: '€';
   laborCost: number;
   vendorCost: number;
   infrastructureCost: number;
@@ -101,7 +101,7 @@ export interface SAFeProject {
   id: string;
   name: string;
   description: string;
-  bu: 'Florida Power & Light' | 'Unipol Resources' | 'Corporate & Other';
+  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance';
   portfolioTheme: string;
   artName: string; // Agile Release Train name
   
@@ -147,17 +147,17 @@ export interface SAFeProject {
 }
 
 // ============ PROJECT DATA ============
-// 18 richly detailed projects (3-4 per Group Function Portfolio)
+// 18 Unipol Assicurazioni insurance transformation projects (3 per segment)
 
 export const safeProjects: SAFeProject[] = [
-  // ============ INSTITUTIONAL RETIREMENT (4 projects) ============
+  // ============ MOTOR INSURANCE (3 projects) ============
   {
-    id: 'proj-prt-platform',
-    name: 'PRT Platform Modernization',
-    description: 'Complete modernization of the Pension Risk Transfer platform to support $10bn+ annual volume. Includes API-first architecture, real-time pricing engine, and automated underwriting workflows.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Digital Transformation',
-    artName: 'Retirement Solutions ART',
+    id: 'proj-motor-pricing',
+    name: 'AI/ML Motor Pricing Engine',
+    description: 'Deploying machine learning for MTPL pricing with 130+ rating variables, telematics integration, and bonus-malus optimization. Transforms traditional actuarial pricing into real-time AI-driven tariff computation for 10M+ motor policies.',
+    bu: 'Motor Insurance',
+    portfolioTheme: 'AI & Advanced Analytics',
+    artName: 'Motor Pricing ART',
     safeStage: 'implementing',
     status: 'amber',
     priority: 'critical',
@@ -167,155 +167,318 @@ export const safeProjects: SAFeProject[] = [
     totalPIs: 6,
     features: [
       {
-        id: 'feat-prt-pricing',
-        epicId: 'proj-prt-platform',
-        title: 'Real-Time Pricing Engine',
-        description: 'Sub-second pricing calculations for bulk annuity quotes using actuarial models',
-        benefitHypothesis: 'Reduce quote turnaround from 5 days to 4 hours, improving win rate by 15%',
-        acceptanceCriteria: ['Price 10,000 lives in <30 seconds', 'Support longevity hedging scenarios', 'Audit trail for all calculations'],
-        wsjfScore: 28,
+        id: 'feat-mp-realtime-api',
+        epicId: 'proj-motor-pricing',
+        title: 'Real-Time Pricing API',
+        description: 'Sub-second MTPL pricing API serving agency and digital channels with 130+ variables',
+        benefitHypothesis: 'Reduce quote-to-bind time from 15 minutes to under 30 seconds, improving conversion by 18%',
+        acceptanceCriteria: ['Response time <200ms at p99', 'Support 130+ rating variables', 'A/B testing capability for pricing models', 'Full audit trail for IVASS compliance'],
+        wsjfScore: 34,
         status: 'implementing',
         targetPI: 3,
         stories: [
           {
-            id: 'story-prt-001',
-            featureId: 'feat-prt-pricing',
-            title: 'Mortality table integration',
-            description: 'Integrate CMI mortality projections with pricing model',
-            acceptanceCriteria: ['Load 2024 CMI tables', 'Apply improvement factors', 'Validate against legacy system'],
-            storyPoints: 8,
+            id: 'story-mp-001',
+            featureId: 'feat-mp-realtime-api',
+            title: 'MTPL rating variable ingestion pipeline',
+            description: 'Ingest and validate 130+ rating variables from ANIA database, vehicle registry, and claims history',
+            acceptanceCriteria: ['Load ANIA tariff tables', 'Validate vehicle data against PRA', 'Apply bonus-malus class correctly', 'Handle missing data gracefully'],
+            storyPoints: 13,
             status: 'done',
             sprint: 7,
-            assignedTeam: 'Actuarial Engineering',
+            assignedTeam: 'Pricing Data Team',
             tasks: [
-              { id: 'task-001', storyId: 'story-prt-001', title: 'Parse CMI XML format', description: 'Extract mortality rates from CMI data files', status: 'done', assignee: 'James Chen', estimatedHours: 8, actualHours: 6, priority: 'high' },
-              { id: 'task-002', storyId: 'story-prt-001', title: 'Build rate interpolation', description: 'Interpolate rates for non-standard ages', status: 'done', assignee: 'Sarah Williams', estimatedHours: 12, actualHours: 14, priority: 'high' },
-              { id: 'task-003', storyId: 'story-prt-001', title: 'Validation test suite', description: 'Compare outputs against Excel model', status: 'done', assignee: 'Michael Brown', estimatedHours: 6, actualHours: 8, priority: 'medium' }
+              { id: 'task-mp-001', storyId: 'story-mp-001', title: 'ANIA data connector', description: 'Build ANIA tariff data ingestion pipeline', status: 'done', assignee: 'Marco Rossi', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-mp-002', storyId: 'story-mp-001', title: 'Vehicle registry integration', description: 'Connect to Motorizzazione Civile for vehicle data', status: 'done', assignee: 'Giulia Bianchi', estimatedHours: 12, actualHours: 15, priority: 'high' },
+              { id: 'task-mp-003', storyId: 'story-mp-001', title: 'Bonus-malus calculator', description: 'Implement CU class calculation with Bersani law support', status: 'done', assignee: 'Alessandro Ferrari', estimatedHours: 8, actualHours: 10, priority: 'high' }
             ]
           },
           {
-            id: 'story-prt-002',
-            featureId: 'feat-prt-pricing',
-            title: 'Bulk pricing API endpoint',
-            description: 'REST API to accept member data CSV and return pricing',
-            acceptanceCriteria: ['Handle 50,000 row CSV', 'Return JSON with member-level prices', 'Async processing for large files'],
-            storyPoints: 13,
+            id: 'story-mp-002',
+            featureId: 'feat-mp-realtime-api',
+            title: 'ML model serving infrastructure',
+            description: 'Deploy gradient boosted model for real-time scoring with feature store integration',
+            acceptanceCriteria: ['Model latency <50ms', 'Feature store freshness <1 hour', 'Model versioning and rollback', 'Shadow mode for new models'],
+            storyPoints: 21,
             status: 'in-progress',
             sprint: 8,
-            assignedTeam: 'Platform API Team',
+            assignedTeam: 'ML Platform Team',
             tasks: [
-              { id: 'task-004', storyId: 'story-prt-002', title: 'Design API schema', description: 'OpenAPI spec for pricing endpoint', status: 'done', assignee: 'Emily Davis', estimatedHours: 4, actualHours: 4, priority: 'high' },
-              { id: 'task-005', storyId: 'story-prt-002', title: 'Implement file upload', description: 'S3 integration for CSV storage', status: 'done', assignee: 'David Wilson', estimatedHours: 8, actualHours: 10, priority: 'high' },
-              { id: 'task-006', storyId: 'story-prt-002', title: 'Build async queue', description: 'SQS-based job queue for large files', status: 'in-progress', assignee: 'Lisa Anderson', estimatedHours: 16, actualHours: 12, priority: 'high' },
-              { id: 'task-007', storyId: 'story-prt-002', title: 'Response aggregation', description: 'Compile member results into response', status: 'todo', assignee: 'Tom Harris', estimatedHours: 8, actualHours: 0, priority: 'medium' }
-            ]
-          },
-          {
-            id: 'story-prt-003',
-            featureId: 'feat-prt-pricing',
-            title: 'Longevity scenario modeling',
-            description: 'Run multiple mortality improvement scenarios for risk analysis',
-            acceptanceCriteria: ['Support 5 standard scenarios', 'Calculate confidence intervals', 'Export to Excel for trustees'],
-            storyPoints: 8,
-            status: 'ready',
-            sprint: 9,
-            assignedTeam: 'Actuarial Engineering',
-            tasks: [
-              { id: 'task-008', storyId: 'story-prt-003', title: 'Define scenario parameters', description: 'CMI scenarios S1-S5 configuration', status: 'done', assignee: 'James Chen', estimatedHours: 4, actualHours: 3, priority: 'medium' },
-              { id: 'task-009', storyId: 'story-prt-003', title: 'Monte Carlo simulation', description: 'Stochastic mortality model', status: 'todo', assignee: 'Sarah Williams', estimatedHours: 20, actualHours: 0, priority: 'high' }
+              { id: 'task-mp-004', storyId: 'story-mp-002', title: 'Feature store setup', description: 'Configure Feast feature store for real-time features', status: 'done', assignee: 'Luca Moretti', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-mp-005', storyId: 'story-mp-002', title: 'Model deployment pipeline', description: 'MLflow-based model registry and serving', status: 'in-progress', assignee: 'Chiara Romano', estimatedHours: 24, actualHours: 16, priority: 'high' },
+              { id: 'task-mp-006', storyId: 'story-mp-002', title: 'A/B testing framework', description: 'Traffic splitting for champion-challenger models', status: 'todo', assignee: 'Marco Rossi', estimatedHours: 16, actualHours: 0, priority: 'medium' }
             ]
           }
         ],
-        dependencies: ['feat-data-lake']
+        dependencies: ['feat-mp-telematics']
       },
       {
-        id: 'feat-prt-underwriting',
-        epicId: 'proj-prt-platform',
-        title: 'Automated Underwriting Workflow',
-        description: 'Rules-based underwriting with exception handling for medical evidence',
-        benefitHypothesis: 'Reduce underwriting time by 60% and improve consistency',
-        acceptanceCriteria: ['Auto-approve 70% of standard cases', 'Route exceptions to specialists', 'Full audit trail'],
-        wsjfScore: 21,
+        id: 'feat-mp-telematics',
+        epicId: 'proj-motor-pricing',
+        title: 'Telematics Data Pipeline',
+        description: 'Real-time ingestion of driving behavior data from UnipolSai telematics devices for usage-based pricing',
+        benefitHypothesis: 'Improve loss ratio by 3-5 points through behavior-based risk segmentation',
+        acceptanceCriteria: ['Process 500M+ daily telematics events', 'Derive 25+ driving scores', 'GDPR-compliant data handling', 'Real-time risk scoring'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-mp-003',
+            featureId: 'feat-mp-telematics',
+            title: 'Telematics event streaming',
+            description: 'Kafka-based streaming pipeline for device events from 10M+ vehicles',
+            acceptanceCriteria: ['Handle 500M events/day', 'Event deduplication', 'Schema validation', 'Dead letter queue for failures'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Data Engineering',
+            tasks: [
+              { id: 'task-mp-007', storyId: 'story-mp-003', title: 'Kafka cluster scaling', description: 'Scale Kafka to handle telematics throughput', status: 'done', assignee: 'Stefano Colombo', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-mp-008', storyId: 'story-mp-003', title: 'Event schema registry', description: 'Avro schema for telematics events', status: 'in-progress', assignee: 'Valentina Ricci', estimatedHours: 8, actualHours: 5, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-mp-004',
+            featureId: 'feat-mp-telematics',
+            title: 'Driving behavior scoring model',
+            description: 'ML model to derive driving scores from raw telematics data',
+            acceptanceCriteria: ['25+ behavior metrics', 'Score stability over 30 days', 'Explainability for agents', 'Validated against claims data'],
+            storyPoints: 21,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'ML Platform Team',
+            tasks: [
+              { id: 'task-mp-009', storyId: 'story-mp-004', title: 'Feature engineering pipeline', description: 'Extract driving features from raw GPS/accelerometer data', status: 'todo', assignee: 'Chiara Romano', estimatedHours: 32, actualHours: 0, priority: 'high' },
+              { id: 'task-mp-010', storyId: 'story-mp-004', title: 'Score validation framework', description: 'Validate scores against historical claims frequency', status: 'todo', assignee: 'Luca Moretti', estimatedHours: 16, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-mp-segmentation',
+        epicId: 'proj-motor-pricing',
+        title: 'Risk Segmentation Model',
+        description: 'Advanced customer segmentation combining traditional actuarial factors with behavioral and telematics data',
+        benefitHypothesis: 'Identify 15% of portfolio currently mispriced, recovering €40M in premium adequacy',
+        acceptanceCriteria: ['Segment 10M+ policies', 'Gini coefficient >0.45', 'IVASS regulatory approval', 'Integration with agency quoting tools'],
+        wsjfScore: 26,
         status: 'analyzing',
         targetPI: 4,
         stories: [
           {
-            id: 'story-prt-004',
-            featureId: 'feat-prt-underwriting',
-            title: 'Rules engine integration',
-            description: 'Connect to Drools for underwriting rules execution',
-            acceptanceCriteria: ['Load 50+ underwriting rules', 'Sub-second decision time', 'Rules versioning'],
-            storyPoints: 13,
+            id: 'story-mp-005',
+            featureId: 'feat-mp-segmentation',
+            title: 'Segmentation model development',
+            description: 'Build XGBoost segmentation model with actuarial constraints',
+            acceptanceCriteria: ['Train on 5 years of claims data', 'Regulatory-compliant variables only', 'Backtesting framework'],
+            storyPoints: 21,
             status: 'backlog',
             sprint: 10,
-            assignedTeam: 'Underwriting Tech',
+            assignedTeam: 'Actuarial Analytics',
             tasks: []
           }
         ],
-        dependencies: ['feat-prt-pricing']
+        dependencies: ['feat-mp-telematics', 'feat-mp-realtime-api']
       }
     ],
     resources: [
-      { id: 'res-001', name: 'Sarah Mitchell', role: 'RTE', allocation: 100, team: 'Retirement Solutions ART', costRate: 850 },
-      { id: 'res-002', name: 'James Chen', role: 'Architect', allocation: 80, team: 'Actuarial Engineering', costRate: 950 },
-      { id: 'res-003', name: 'Emily Davis', role: 'PO', allocation: 100, team: 'Platform API Team', costRate: 750 },
-      { id: 'res-004', name: 'David Wilson', role: 'Developer', allocation: 100, team: 'Platform API Team', costRate: 650 },
-      { id: 'res-005', name: 'Lisa Anderson', role: 'Developer', allocation: 100, team: 'Platform API Team', costRate: 600 },
-      { id: 'res-006', name: 'Michael Brown', role: 'QA', allocation: 50, team: 'Actuarial Engineering', costRate: 550 }
+      { id: 'res-mp-001', name: 'Marco Rossi', role: 'RTE', allocation: 100, team: 'Motor Pricing ART', costRate: 850 },
+      { id: 'res-mp-002', name: 'Chiara Romano', role: 'Architect', allocation: 80, team: 'ML Platform Team', costRate: 900 },
+      { id: 'res-mp-003', name: 'Luca Moretti', role: 'Developer', allocation: 100, team: 'ML Platform Team', costRate: 700 },
+      { id: 'res-mp-004', name: 'Giulia Bianchi', role: 'PO', allocation: 100, team: 'Pricing Data Team', costRate: 750 }
     ],
-    totalFTE: 5.3,
+    totalFTE: 6.5,
     milestones: [
-      { id: 'ms-001', name: 'PI 2 Demo - Pricing MVP', targetDate: '2025-06-15', status: 'completed', deliverables: ['Basic pricing API', 'Single life calculations'], piNumber: 2 },
-      { id: 'ms-002', name: 'PI 3 Demo - Bulk Processing', targetDate: '2025-09-20', status: 'on-track', deliverables: ['Bulk upload capability', 'Async processing'], piNumber: 3 },
-      { id: 'ms-003', name: 'PI 4 Demo - Underwriting', targetDate: '2025-12-15', status: 'on-track', deliverables: ['Rules engine integration', 'Exception workflows'], piNumber: 4 },
-      { id: 'ms-004', name: 'Go-Live', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Full platform launch', 'Legacy decommission'], piNumber: 6 }
+      { id: 'ms-mp-001', name: 'PI 2 Demo - Pricing MVP', targetDate: '2025-06-15', status: 'completed', deliverables: ['Basic MTPL pricing API', 'Traditional variable set'], piNumber: 2 },
+      { id: 'ms-mp-002', name: 'PI 3 Demo - Telematics Integration', targetDate: '2025-09-20', status: 'at-risk', deliverables: ['Telematics data pipeline', 'Behavior scores'], piNumber: 3 },
+      { id: 'ms-mp-003', name: 'PI 4 Demo - ML Scoring', targetDate: '2025-12-15', status: 'on-track', deliverables: ['Full ML pricing model', 'A/B testing live'], piNumber: 4 },
+      { id: 'ms-mp-004', name: 'Production Launch', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Full rollout to agency network', 'Legacy pricing decommission'], piNumber: 6 }
     ],
     dependencies: [
-      { id: 'dep-001', sourceProjectId: 'proj-prt-platform', targetProjectId: 'proj-data-foundation', type: 'data-dependency', health: 'yellow', description: 'Requires unified customer data from Data Lake', impactIfDelayed: 'Cannot consolidate member data for pricing', financialImpact: 2500000 },
-      { id: 'dep-002', sourceProjectId: 'proj-prt-platform', targetProjectId: 'proj-api-gateway', type: 'api-dependency', health: 'green', description: 'Needs API Gateway for external partner access', impactIfDelayed: 'Delays consultant portal integration', financialImpact: 500000 }
+      { id: 'dep-mp-001', sourceProjectId: 'proj-motor-pricing', targetProjectId: 'proj-motor-telematics', type: 'data-dependency', health: 'yellow', description: 'Requires telematics driving scores from Smart Move platform', impactIfDelayed: 'Cannot deploy behavior-based pricing models', financialImpact: 3500000 },
+      { id: 'dep-mp-002', sourceProjectId: 'proj-motor-pricing', targetProjectId: 'proj-agency-crm', type: 'api-dependency', health: 'green', description: 'Pricing API must integrate with agency quoting workflow', impactIfDelayed: 'Agents cannot access new pricing in CRM', financialImpact: 1200000 }
     ],
     financials: {
-      budget: 8500000,
-      spent: 4200000,
-      forecast: 8900000,
-      currency: '$',
-      laborCost: 3800000,
-      vendorCost: 1200000,
-      infrastructureCost: 800000,
-      contingency: 700000,
-      roi: { projected: 45000000, confidence: 78, paybackMonths: 18 }
+      budget: 12000000,
+      spent: 5800000,
+      forecast: 12500000,
+      currency: '€',
+      laborCost: 5200000,
+      vendorCost: 1800000,
+      infrastructureCost: 1400000,
+      contingency: 1000000,
+      roi: { projected: 65000000, confidence: 75, paybackMonths: 18 }
     },
     aiRecommendations: [
-      'Consider parallel-path development for underwriting rules to recover schedule',
-      'Data Lake dependency on amber - recommend daily syncs with Data Foundation team',
-      'Resource utilization at 92% - risk of burnout in PI 4, recommend 1 additional developer'
+      'Telematics pipeline dependency on yellow - recommend daily standups with Smart Move team',
+      'ML model accuracy plateauing at Gini 0.42 - consider adding external data sources (weather, traffic)',
+      'Resource utilization at 95% - risk of burnout, recommend 1 additional ML engineer for PI 4'
     ],
     vroInsights: [
-      'VRO pattern match: Similar PRT modernization at competitor achieved 23% cost savings',
-      'Value tracking: Current velocity suggests 85% probability of hitting $45M ROI target',
-      'Risk-adjusted timeline: 72% confidence in June 2026 delivery based on dependency health'
+      'VRO pattern: Competitors with ML pricing show 3-5pt loss ratio improvement within 12 months',
+      'Value tracking: Current model backtesting shows €40M premium adequacy recovery potential',
+      'Risk-adjusted timeline: 68% confidence in June 2026 delivery based on telematics dependency'
     ],
     pmoDataFeeds: [
-      'Jira: 47 stories completed, 12 in progress, 8 in backlog',
-      'ServiceNow: 3 incidents linked to legacy integration',
-      'PowerBI: Sprint burndown at 94% completion rate'
+      'Jira: 52 stories completed, 14 in progress, 22 in backlog',
+      'MLflow: 47 model experiments tracked, best Gini 0.42',
+      'Grafana: API latency p99 at 180ms (target <200ms)'
     ],
     riskFlags: [
-      'Data Lake dependency health degraded from green to yellow',
-      'Key architect (James Chen) has competing priorities with Data Foundation'
+      'Telematics data pipeline dependency degraded to yellow',
+      'IVASS regulatory review pending for ML-based pricing variables',
+      'Key ML architect (Chiara Romano) has competing priorities with Nat Cat project'
     ],
-    velocity: 42,
-    burndownHealth: 88,
-    qualityScore: 91
+    velocity: 45,
+    burndownHealth: 78,
+    qualityScore: 88
   },
 
   {
-    id: 'proj-member-portal',
-    name: 'Pensioner Digital Portal',
-    description: 'Self-service portal for 500,000+ pensioners to manage their retirement benefits, update personal details, and access payment information.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Customer Experience',
-    artName: 'Member Services ART',
+    id: 'proj-motor-telematics',
+    name: 'Smart Move Telematics Platform',
+    description: 'Single integrated device for telematics data collection and electronic toll payment, serving 10M+ insured vehicles. Platform consolidates driving behavior analytics, crash detection, and stolen vehicle recovery.',
+    bu: 'Motor Insurance',
+    portfolioTheme: 'Connected Insurance',
+    artName: 'Connected Vehicles ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-02-01',
+    targetEndDate: '2026-03-31',
+    currentPI: 3,
+    totalPIs: 5,
+    features: [
+      {
+        id: 'feat-mt-device',
+        epicId: 'proj-motor-telematics',
+        title: 'Next-Gen Telematics Device',
+        description: 'Hardware and firmware for combined telematics, toll, and crash detection device',
+        benefitHypothesis: 'Reduce device cost by 30% while adding toll functionality, increasing customer adoption by 25%',
+        acceptanceCriteria: ['Combined telematics + Telepass functionality', 'OTA firmware updates', 'Battery life >3 years', 'E-call compliance'],
+        wsjfScore: 32,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-mt-001',
+            featureId: 'feat-mt-device',
+            title: 'Device firmware v3.0',
+            description: 'New firmware supporting dual-mode telematics and toll transponder',
+            acceptanceCriteria: ['Simultaneous GPS and toll functions', 'Power consumption <50mA', 'Crash detection sensitivity calibrated', 'OTA update mechanism'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'IoT Engineering',
+            tasks: [
+              { id: 'task-mt-001', storyId: 'story-mt-001', title: 'Dual-mode radio stack', description: 'Implement combined DSRC and cellular radio firmware', status: 'done', assignee: 'Roberto Conti', estimatedHours: 24, actualHours: 28, priority: 'high' },
+              { id: 'task-mt-002', storyId: 'story-mt-001', title: 'Power management optimization', description: 'Reduce standby power for 3-year battery life', status: 'in-progress', assignee: 'Francesca Marino', estimatedHours: 16, actualHours: 10, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-mt-002',
+            featureId: 'feat-mt-device',
+            title: 'Crash detection algorithm',
+            description: 'ML-based crash detection with false positive reduction',
+            acceptanceCriteria: ['Detection accuracy >98%', 'False positive rate <0.1%', 'Automatic e-call trigger', 'Severity classification'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'IoT Engineering',
+            tasks: [
+              { id: 'task-mt-003', storyId: 'story-mt-002', title: 'Accelerometer signal processing', description: 'Edge ML model for crash event classification', status: 'todo', assignee: 'Roberto Conti', estimatedHours: 20, actualHours: 0, priority: 'high' },
+              { id: 'task-mt-004', storyId: 'story-mt-002', title: 'E-call integration', description: 'Automatic emergency call with location data', status: 'todo', assignee: 'Elisa Gallo', estimatedHours: 12, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-mt-platform',
+        epicId: 'proj-motor-telematics',
+        title: 'Telematics Cloud Platform',
+        description: 'Scalable cloud platform for processing telematics data from 10M+ devices',
+        benefitHypothesis: 'Enable real-time fleet-wide analytics driving €20M+ in data monetization',
+        acceptanceCriteria: ['Process 1B+ events/day', '99.9% uptime SLA', 'Real-time dashboards', 'API for third-party integrations'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-mt-003',
+            featureId: 'feat-mt-platform',
+            title: 'Event processing pipeline',
+            description: 'Scalable event processing for telematics data streams',
+            acceptanceCriteria: ['Handle burst traffic 3x average', 'Event ordering guarantees', 'Geographic partitioning', 'Real-time aggregations'],
+            storyPoints: 21,
+            status: 'done',
+            sprint: 6,
+            assignedTeam: 'Platform Engineering',
+            tasks: [
+              { id: 'task-mt-005', storyId: 'story-mt-003', title: 'Kafka Streams topology', description: 'Design and implement stream processing topology', status: 'done', assignee: 'Andrea Lombardi', estimatedHours: 24, actualHours: 20, priority: 'high' },
+              { id: 'task-mt-006', storyId: 'story-mt-003', title: 'Geographic sharding', description: 'Partition processing by Italian region', status: 'done', assignee: 'Simone Costa', estimatedHours: 16, actualHours: 18, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      }
+    ],
+    resources: [
+      { id: 'res-mt-001', name: 'Roberto Conti', role: 'Architect', allocation: 100, team: 'IoT Engineering', costRate: 850 },
+      { id: 'res-mt-002', name: 'Francesca Marino', role: 'Developer', allocation: 100, team: 'IoT Engineering', costRate: 650 },
+      { id: 'res-mt-003', name: 'Andrea Lombardi', role: 'PO', allocation: 100, team: 'Connected Vehicles ART', costRate: 750 },
+      { id: 'res-mt-004', name: 'Simone Costa', role: 'Developer', allocation: 80, team: 'Platform Engineering', costRate: 600 }
+    ],
+    totalFTE: 5.0,
+    milestones: [
+      { id: 'ms-mt-001', name: 'Platform MVP', targetDate: '2025-06-30', status: 'completed', deliverables: ['Cloud platform live', '1M devices connected'], piNumber: 2 },
+      { id: 'ms-mt-002', name: 'Device v3.0 Certification', targetDate: '2025-10-15', status: 'on-track', deliverables: ['CE certification', 'Toll interoperability'], piNumber: 3 },
+      { id: 'ms-mt-003', name: 'Full Rollout', targetDate: '2026-03-31', status: 'on-track', deliverables: ['10M devices migrated', 'Legacy device sunset'], piNumber: 5 }
+    ],
+    dependencies: [
+      { id: 'dep-mt-001', sourceProjectId: 'proj-motor-telematics', targetProjectId: 'proj-motor-pricing', type: 'related', health: 'green', description: 'Driving scores feed into pricing engine', impactIfDelayed: 'Pricing engine limited to traditional variables only', financialImpact: 2000000 }
+    ],
+    financials: {
+      budget: 8000000,
+      spent: 3800000,
+      forecast: 7800000,
+      currency: '€',
+      laborCost: 3200000,
+      vendorCost: 1500000,
+      infrastructureCost: 1200000,
+      contingency: 600000,
+      roi: { projected: 35000000, confidence: 82, paybackMonths: 14 }
+    },
+    aiRecommendations: [
+      'Device certification timeline on track - maintain vendor relationship with hardware supplier',
+      'Consider edge computing for crash detection to reduce cloud latency',
+      'Toll integration testing with Telepass scheduled for PI 3 - critical path item'
+    ],
+    vroInsights: [
+      'Market leadership: UnipolSai is largest telematics insurer in Europe with 10M+ devices',
+      'Revenue opportunity: Toll integration adds €15/device/year in ancillary revenue',
+      'Competitive moat: Proprietary driving data is 5+ year strategic advantage'
+    ],
+    pmoDataFeeds: [
+      'Jira: 38 stories completed, 8 in progress, 12 in backlog',
+      'AWS IoT: 4.2M devices currently connected',
+      'Grafana: 99.97% platform uptime last 30 days'
+    ],
+    riskFlags: [],
+    velocity: 42,
+    burndownHealth: 92,
+    qualityScore: 90
+  },
+
+  {
+    id: 'proj-motor-claims',
+    name: 'Motor Claims Digitalization',
+    description: 'End-to-end digital motor claims journey from FNOL through settlement. Includes AI-powered damage assessment from photos, automated body shop network integration, and real-time claims tracking for policyholders.',
+    bu: 'Motor Insurance',
+    portfolioTheme: 'Claims Excellence',
+    artName: 'Claims Digital ART',
     safeStage: 'implementing',
     status: 'green',
     priority: 'high',
@@ -325,888 +488,654 @@ export const safeProjects: SAFeProject[] = [
     totalPIs: 4,
     features: [
       {
-        id: 'feat-portal-auth',
-        epicId: 'proj-member-portal',
-        title: 'Secure Authentication',
-        description: 'Multi-factor authentication with Gov.uk Verify integration',
-        benefitHypothesis: 'Reduce call center volume by 30% through secure self-service',
-        acceptanceCriteria: ['MFA for all logins', 'Gov.uk Verify option', 'Biometric on mobile'],
-        wsjfScore: 32,
-        status: 'done',
-        targetPI: 1,
-        stories: [
-          {
-            id: 'story-portal-001',
-            featureId: 'feat-portal-auth',
-            title: 'MFA implementation',
-            description: 'SMS and authenticator app options for second factor',
-            acceptanceCriteria: ['SMS delivery <10 seconds', 'TOTP support', 'Backup codes'],
-            storyPoints: 8,
-            status: 'done',
-            sprint: 3,
-            assignedTeam: 'Identity Team',
-            tasks: [
-              { id: 'task-p-001', storyId: 'story-portal-001', title: 'Twilio SMS integration', description: 'Send OTP via Twilio', status: 'done', assignee: 'Rachel Green', estimatedHours: 8, actualHours: 7, priority: 'high' },
-              { id: 'task-p-002', storyId: 'story-portal-001', title: 'TOTP library setup', description: 'otplib integration for authenticator apps', status: 'done', assignee: 'Mark Taylor', estimatedHours: 4, actualHours: 4, priority: 'high' }
-            ]
-          }
-        ],
-        dependencies: []
-      },
-      {
-        id: 'feat-portal-payments',
-        epicId: 'proj-member-portal',
-        title: 'Payment Information Dashboard',
-        description: 'View pension payments, tax codes, and download P60s',
-        benefitHypothesis: 'Reduce payment queries by 40% with transparent information',
-        acceptanceCriteria: ['12-month payment history', 'Tax breakdown', 'PDF P60 download'],
-        wsjfScore: 28,
+        id: 'feat-mc-fnol',
+        epicId: 'proj-motor-claims',
+        title: 'Digital FNOL & Photo Assessment',
+        description: 'Mobile-first claims notification with AI damage assessment from smartphone photos',
+        benefitHypothesis: 'Reduce FNOL processing time from 3 days to 15 minutes, cut claims handling cost by 25%',
+        acceptanceCriteria: ['Photo-based damage assessment accuracy >85%', 'FNOL completion <10 minutes', 'Multi-language support (IT/EN/DE)', 'Integration with CONSAP database'],
+        wsjfScore: 35,
         status: 'implementing',
         targetPI: 2,
         stories: [
           {
-            id: 'story-portal-002',
-            featureId: 'feat-portal-payments',
-            title: 'Payment history API',
-            description: 'Fetch and display historical payments from SAP',
-            acceptanceCriteria: ['Last 24 months data', 'Gross/net breakdown', 'Tax year grouping'],
+            id: 'story-mc-001',
+            featureId: 'feat-mc-fnol',
+            title: 'Mobile FNOL flow',
+            description: 'Step-by-step mobile claims notification with photo upload',
+            acceptanceCriteria: ['Guided photo capture with quality validation', 'CAI (Constatazione Amichevole) digital form', 'GPS location capture', 'Offline mode support'],
             storyPoints: 13,
             status: 'in-progress',
             sprint: 6,
-            assignedTeam: 'Portal Dev Team',
+            assignedTeam: 'Mobile Claims Team',
             tasks: [
-              { id: 'task-p-003', storyId: 'story-portal-002', title: 'SAP BAPI connector', description: 'Call SAP for payment data', status: 'done', assignee: 'Chris Evans', estimatedHours: 12, actualHours: 14, priority: 'high' },
-              { id: 'task-p-004', storyId: 'story-portal-002', title: 'Payment history UI', description: 'React component for payment table', status: 'in-progress', assignee: 'Amy Liu', estimatedHours: 8, actualHours: 4, priority: 'high' }
+              { id: 'task-mc-001', storyId: 'story-mc-001', title: 'Photo capture component', description: 'React Native camera component with damage guidance overlay', status: 'done', assignee: 'Paolo Gentile', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-mc-002', storyId: 'story-mc-001', title: 'Digital CAI form', description: 'Electronic version of amicable claim form', status: 'in-progress', assignee: 'Laura Ferrara', estimatedHours: 12, actualHours: 8, priority: 'high' },
+              { id: 'task-mc-003', storyId: 'story-mc-001', title: 'CONSAP integration', description: 'Check counterparty insurance validity', status: 'todo', assignee: 'Matteo Russo', estimatedHours: 8, actualHours: 0, priority: 'medium' }
             ]
-          }
-        ],
-        dependencies: ['feat-portal-auth']
-      }
-    ],
-    resources: [
-      { id: 'res-p-001', name: 'Jennifer Walsh', role: 'PM', allocation: 100, team: 'Member Services ART', costRate: 800 },
-      { id: 'res-p-002', name: 'Chris Evans', role: 'Developer', allocation: 100, team: 'Portal Dev Team', costRate: 650 },
-      { id: 'res-p-003', name: 'Amy Liu', role: 'Developer', allocation: 100, team: 'Portal Dev Team', costRate: 600 },
-      { id: 'res-p-004', name: 'Rachel Green', role: 'Developer', allocation: 50, team: 'Identity Team', costRate: 700 }
-    ],
-    totalFTE: 3.5,
-    milestones: [
-      { id: 'ms-p-001', name: 'Authentication Go-Live', targetDate: '2025-06-01', status: 'completed', deliverables: ['MFA enabled', 'Gov.uk Verify'], piNumber: 1 },
-      { id: 'ms-p-002', name: 'Payments Dashboard', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Payment history', 'P60 downloads'], piNumber: 2 },
-      { id: 'ms-p-003', name: 'Full Portal Launch', targetDate: '2025-12-31', status: 'on-track', deliverables: ['All self-service features', 'Mobile app'], piNumber: 4 }
-    ],
-    dependencies: [
-      { id: 'dep-p-001', sourceProjectId: 'proj-member-portal', targetProjectId: 'proj-prt-platform', type: 'data-dependency', health: 'green', description: 'Shares member data model with PRT Platform', impactIfDelayed: 'Duplicate data entry required', financialImpact: 150000 }
-    ],
-    financials: {
-      budget: 3200000,
-      spent: 1400000,
-      forecast: 3100000,
-      currency: '$',
-      laborCost: 1100000,
-      vendorCost: 400000,
-      infrastructureCost: 300000,
-      contingency: 200000,
-      roi: { projected: 8500000, confidence: 85, paybackMonths: 12 }
-    },
-    aiRecommendations: [
-      'Portal adoption trending above forecast - consider accelerating mobile app development',
-      'Call center data shows top query type is address changes - prioritize this feature'
-    ],
-    vroInsights: [
-      'Value pattern: Similar portals show 35% call volume reduction within 6 months',
-      'Benchmark: Current development velocity 15% above industry average for member portals'
-    ],
-    pmoDataFeeds: [
-      'Jira: 28 stories completed, 5 in progress, 15 in backlog',
-      'Google Analytics: Beta users averaging 4.2 sessions/month'
-    ],
-    riskFlags: [],
-    velocity: 38,
-    burndownHealth: 94,
-    qualityScore: 88
-  },
-
-  {
-    id: 'proj-bulk-annuity-automation',
-    name: 'Bulk Annuity Processing Automation',
-    description: 'End-to-end automation of bulk annuity administration including member onboarding, benefit calculations, and payment setup for scheme transfers.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Operational Excellence',
-    artName: 'Operations Excellence ART',
-    safeStage: 'analyzing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2025-06-01',
-    targetEndDate: '2026-03-31',
-    currentPI: 1,
-    totalPIs: 4,
-    features: [
-      {
-        id: 'feat-ba-onboarding',
-        epicId: 'proj-bulk-annuity-automation',
-        title: 'Automated Member Onboarding',
-        description: 'Ingest scheme data and auto-create member records with validation',
-        benefitHypothesis: 'Reduce onboarding time from 6 weeks to 2 weeks per scheme',
-        acceptanceCriteria: ['Parse multiple data formats', 'Auto-validation rules', 'Exception reporting'],
-        wsjfScore: 25,
-        status: 'analyzing',
-        targetPI: 2,
-        stories: [],
-        dependencies: []
-      }
-    ],
-    resources: [
-      { id: 'res-ba-001', name: 'Peter Clarke', role: 'PM', allocation: 50, team: 'Operations Excellence ART', costRate: 800 },
-      { id: 'res-ba-002', name: 'Helen Wright', role: 'BA', allocation: 100, team: 'Operations Excellence ART', costRate: 600 }
-    ],
-    totalFTE: 1.5,
-    milestones: [
-      { id: 'ms-ba-001', name: 'Requirements Complete', targetDate: '2025-08-15', status: 'on-track', deliverables: ['User stories defined', 'Process maps'], piNumber: 1 }
-    ],
-    dependencies: [
-      { id: 'dep-ba-001', sourceProjectId: 'proj-bulk-annuity-automation', targetProjectId: 'proj-prt-platform', type: 'blocks', health: 'green', description: 'Builds on PRT Platform member data model', impactIfDelayed: 'Cannot start feature development', financialImpact: 300000 }
-    ],
-    financials: {
-      budget: 2800000,
-      spent: 280000,
-      forecast: 2800000,
-      currency: '$',
-      laborCost: 200000,
-      vendorCost: 0,
-      infrastructureCost: 50000,
-      contingency: 280000,
-      roi: { projected: 12000000, confidence: 72, paybackMonths: 14 }
-    },
-    aiRecommendations: [
-      'Early engagement with schemes already in pipeline recommended',
-      'Consider RPA for legacy system integration as interim solution'
-    ],
-    vroInsights: [
-      'Value opportunity: $4M annual savings from reduced manual processing',
-      'Risk pattern: Similar automation projects average 20% scope creep - recommend fixed scope gates'
-    ],
-    pmoDataFeeds: [
-      'Confluence: 12 process discovery sessions completed',
-      'Miro: Current state process maps available'
-    ],
-    riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
-  },
-
-  // ============ ASSET MANAGEMENT (3 projects) ============
-  {
-    id: 'proj-trading-platform',
-    name: 'Next-Gen Trading Platform',
-    description: 'Unified multi-asset trading platform supporting equities, fixed income, and derivatives with real-time risk analytics.',
-    bu: 'Unipol Resources',
-    portfolioTheme: 'Digital Transformation',
-    artName: 'Trading Technology ART',
-    safeStage: 'implementing',
-    status: 'amber',
-    priority: 'critical',
-    startDate: '2024-09-01',
-    targetEndDate: '2026-03-31',
-    currentPI: 5,
-    totalPIs: 7,
-    features: [
-      {
-        id: 'feat-trade-equities',
-        epicId: 'proj-trading-platform',
-        title: 'Equities Trading Module',
-        description: 'Order management and execution for global equity markets',
-        benefitHypothesis: 'Consolidate 5 legacy systems into 1, reducing operational risk',
-        acceptanceCriteria: ['Support 40+ exchanges', 'FIX 4.4 connectivity', '<10ms order routing'],
-        wsjfScore: 35,
-        status: 'done',
-        targetPI: 3,
-        stories: [
+          },
           {
-            id: 'story-trade-001',
-            featureId: 'feat-trade-equities',
-            title: 'FIX engine integration',
-            description: 'Connect to market makers via FIX protocol',
-            acceptanceCriteria: ['Support all major brokers', 'Session management', 'Message logging'],
+            id: 'story-mc-002',
+            featureId: 'feat-mc-fnol',
+            title: 'AI damage estimation',
+            description: 'Computer vision model to estimate repair costs from vehicle photos',
+            acceptanceCriteria: ['Damage severity classification', 'Part identification', 'Cost estimate within ±15% of expert', 'Fraud indicator flags'],
             storyPoints: 21,
-            status: 'done',
-            sprint: 10,
-            assignedTeam: 'Connectivity Team',
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'AI Claims Team',
             tasks: [
-              { id: 'task-t-001', storyId: 'story-trade-001', title: 'QuickFIX configuration', description: 'Setup FIX engine for each broker', status: 'done', assignee: 'Alex Johnson', estimatedHours: 40, actualHours: 45, priority: 'high' }
+              { id: 'task-mc-004', storyId: 'story-mc-002', title: 'Training data pipeline', description: 'Prepare labeled dataset from historical claims photos', status: 'done', assignee: 'Elena Vitale', estimatedHours: 20, actualHours: 24, priority: 'high' },
+              { id: 'task-mc-005', storyId: 'story-mc-002', title: 'CNN model training', description: 'Fine-tune ResNet for vehicle damage classification', status: 'todo', assignee: 'Elena Vitale', estimatedHours: 32, actualHours: 0, priority: 'high' }
             ]
           }
         ],
         dependencies: []
       },
       {
-        id: 'feat-trade-fixed-income',
-        epicId: 'proj-trading-platform',
-        title: 'Fixed Income Trading',
-        description: 'Bond trading with pricing, inventory, and RFQ workflows',
-        benefitHypothesis: 'Enable best execution across bond markets, saving $2M/year in spreads',
-        acceptanceCriteria: ['Multi-dealer RFQ', 'Real-time pricing', 'Inventory management'],
-        wsjfScore: 30,
-        status: 'implementing',
-        targetPI: 5,
-        stories: [
-          {
-            id: 'story-trade-002',
-            featureId: 'feat-trade-fixed-income',
-            title: 'RFQ workflow engine',
-            description: 'Request for quote workflow with dealer selection',
-            acceptanceCriteria: ['Send to 10+ dealers', 'Auto-select best price', 'Audit trail'],
-            storyPoints: 13,
-            status: 'in-progress',
-            sprint: 14,
-            assignedTeam: 'Fixed Income Dev',
-            tasks: [
-              { id: 'task-t-002', storyId: 'story-trade-002', title: 'Dealer adapter framework', description: 'Generic adapter for dealer APIs', status: 'done', assignee: 'Maria Garcia', estimatedHours: 24, actualHours: 28, priority: 'high' },
-              { id: 'task-t-003', storyId: 'story-trade-002', title: 'Price comparison engine', description: 'Normalize and compare dealer quotes', status: 'in-progress', assignee: 'Robert Kim', estimatedHours: 16, actualHours: 10, priority: 'high' }
-            ]
-          }
-        ],
-        dependencies: ['feat-trade-equities']
-      }
-    ],
-    resources: [
-      { id: 'res-t-001', name: 'Daniel Morgan', role: 'RTE', allocation: 100, team: 'Trading Technology ART', costRate: 950 },
-      { id: 'res-t-002', name: 'Alex Johnson', role: 'Architect', allocation: 100, team: 'Connectivity Team', costRate: 1000 },
-      { id: 'res-t-003', name: 'Maria Garcia', role: 'Developer', allocation: 100, team: 'Fixed Income Dev', costRate: 750 },
-      { id: 'res-t-004', name: 'Robert Kim', role: 'Developer', allocation: 100, team: 'Fixed Income Dev', costRate: 700 }
-    ],
-    totalFTE: 4.0,
-    milestones: [
-      { id: 'ms-t-001', name: 'Equities Live', targetDate: '2025-03-31', status: 'completed', deliverables: ['Equities trading live', '15 brokers connected'], piNumber: 3 },
-      { id: 'ms-t-002', name: 'Fixed Income Live', targetDate: '2025-12-31', status: 'at-risk', deliverables: ['Bond trading live', 'RFQ workflows'], piNumber: 5 },
-      { id: 'ms-t-003', name: 'Full Platform', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Derivatives module', 'Legacy decommission'], piNumber: 7 }
-    ],
-    dependencies: [
-      { id: 'dep-t-001', sourceProjectId: 'proj-trading-platform', targetProjectId: 'proj-data-foundation', type: 'data-dependency', health: 'red', description: 'Requires market data from unified data lake', impactIfDelayed: 'Cannot calculate real-time P&L', financialImpact: 5000000 },
-      { id: 'dep-t-002', sourceProjectId: 'proj-trading-platform', targetProjectId: 'proj-risk-engine', type: 'api-dependency', health: 'yellow', description: 'Real-time risk limits from risk engine', impactIfDelayed: 'Manual risk checks required', financialImpact: 1000000 }
-    ],
-    financials: {
-      budget: 15000000,
-      spent: 9500000,
-      forecast: 16200000,
-      currency: '$',
-      laborCost: 7500000,
-      vendorCost: 3500000,
-      infrastructureCost: 2000000,
-      contingency: 1200000,
-      roi: { projected: 35000000, confidence: 68, paybackMonths: 24 }
-    },
-    aiRecommendations: [
-      'CRITICAL: Market data dependency is blocking fixed income pricing - escalate to Data Foundation immediately',
-      'Consider phased derivatives rollout to protect core timeline',
-      'Resource conflict with Risk Engine project on shared architect'
-    ],
-    vroInsights: [
-      'Value at risk: $5M annual benefit delayed due to data dependency',
-      'Benchmark: Platform is 15% over budget - typical for trading platform programs',
-      'Pattern match: Similar programs show 80% of value in first 2 asset classes'
-    ],
-    pmoDataFeeds: [
-      'Jira: 156 stories completed, 23 in progress, 45 in backlog',
-      'SonarQube: Code quality at 87%, test coverage 78%'
-    ],
-    riskFlags: [
-      'Market data dependency RED - requires executive escalation',
-      'Fixed Income milestone at-risk due to dealer integration delays'
-    ],
-    velocity: 48,
-    burndownHealth: 72,
-    qualityScore: 87
-  },
-
-  {
-    id: 'proj-client-reporting',
-    name: 'Institutional Client Reporting Platform',
-    description: 'Automated client reporting with customizable templates, performance attribution, and ESG metrics.',
-    bu: 'Unipol Resources',
-    portfolioTheme: 'Customer Experience',
-    artName: 'Client Solutions ART',
-    safeStage: 'implementing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2025-01-01',
-    targetEndDate: '2025-11-30',
-    currentPI: 3,
-    totalPIs: 4,
-    features: [
-      {
-        id: 'feat-report-templates',
-        epicId: 'proj-client-reporting',
-        title: 'Dynamic Report Templates',
-        description: 'Customizable report templates with drag-and-drop configuration',
-        benefitHypothesis: 'Reduce report production time from 5 days to same-day',
-        acceptanceCriteria: ['50+ chart types', 'Client branding', 'Automated scheduling'],
-        wsjfScore: 28,
-        status: 'implementing',
+        id: 'feat-mc-bodyshop',
+        epicId: 'proj-motor-claims',
+        title: 'Body Shop Network Integration',
+        description: 'Digital integration with 3,000+ authorized repair shops for automated repair scheduling and cost management',
+        benefitHypothesis: 'Reduce average repair cycle time by 40% and negotiate 10% better repair rates',
+        acceptanceCriteria: ['Real-time shop availability', 'Automated repair authorization', 'Digital repair tracking', 'Quality feedback loop'],
+        wsjfScore: 24,
+        status: 'backlog',
         targetPI: 3,
         stories: [
           {
-            id: 'story-rep-001',
-            featureId: 'feat-report-templates',
-            title: 'Template builder UI',
-            description: 'React-based template designer with drag-drop',
-            acceptanceCriteria: ['Component library', 'Preview mode', 'Save/load templates'],
+            id: 'story-mc-003',
+            featureId: 'feat-mc-bodyshop',
+            title: 'Body shop portal',
+            description: 'Web portal for repair shops to receive assignments and submit invoices',
+            acceptanceCriteria: ['Digital work order receipt', 'Photo-based repair progress updates', 'Electronic invoice submission', 'SLA tracking'],
             storyPoints: 13,
-            status: 'done',
-            sprint: 8,
-            assignedTeam: 'Reporting UI Team',
-            tasks: [
-              { id: 'task-r-001', storyId: 'story-rep-001', title: 'React DnD setup', description: 'Drag and drop framework', status: 'done', assignee: 'Sophie Turner', estimatedHours: 12, actualHours: 10, priority: 'high' }
-            ]
+            status: 'backlog',
+            sprint: 9,
+            assignedTeam: 'Claims Integration Team',
+            tasks: []
           }
         ],
-        dependencies: []
+        dependencies: ['feat-mc-fnol']
       }
     ],
     resources: [
-      { id: 'res-r-001', name: 'Oliver Scott', role: 'PM', allocation: 100, team: 'Client Solutions ART', costRate: 800 },
-      { id: 'res-r-002', name: 'Sophie Turner', role: 'Developer', allocation: 100, team: 'Reporting UI Team', costRate: 650 }
+      { id: 'res-mc-001', name: 'Paolo Gentile', role: 'PM', allocation: 100, team: 'Claims Digital ART', costRate: 800 },
+      { id: 'res-mc-002', name: 'Laura Ferrara', role: 'Developer', allocation: 100, team: 'Mobile Claims Team', costRate: 650 },
+      { id: 'res-mc-003', name: 'Elena Vitale', role: 'Architect', allocation: 80, team: 'AI Claims Team', costRate: 850 }
     ],
-    totalFTE: 2.0,
+    totalFTE: 4.0,
     milestones: [
-      { id: 'ms-r-001', name: 'Template Builder Live', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Template designer', '20 standard templates'], piNumber: 3 }
+      { id: 'ms-mc-001', name: 'Digital FNOL Beta', targetDate: '2025-07-31', status: 'on-track', deliverables: ['Mobile FNOL flow', 'Photo upload'], piNumber: 2 },
+      { id: 'ms-mc-002', name: 'AI Assessment Live', targetDate: '2025-10-15', status: 'on-track', deliverables: ['Damage estimation model', 'Agent dashboard'], piNumber: 3 },
+      { id: 'ms-mc-003', name: 'Full Digital Claims', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Body shop integration', 'Real-time tracking'], piNumber: 4 }
     ],
-    dependencies: [],
+    dependencies: [
+      { id: 'dep-mc-001', sourceProjectId: 'proj-motor-claims', targetProjectId: 'proj-motor-telematics', type: 'data-dependency', health: 'green', description: 'Crash detection data from telematics triggers automatic FNOL', impactIfDelayed: 'Manual FNOL only, no proactive claims initiation', financialImpact: 800000 }
+    ],
     financials: {
-      budget: 2500000,
-      spent: 1600000,
-      forecast: 2400000,
-      currency: '$',
-      laborCost: 1300000,
-      vendorCost: 200000,
-      infrastructureCost: 200000,
-      contingency: 200000,
-      roi: { projected: 6000000, confidence: 82, paybackMonths: 10 }
+      budget: 6000000,
+      spent: 2200000,
+      forecast: 5800000,
+      currency: '€',
+      laborCost: 1800000,
+      vendorCost: 600000,
+      infrastructureCost: 400000,
+      contingency: 500000,
+      roi: { projected: 25000000, confidence: 80, paybackMonths: 12 }
     },
     aiRecommendations: [
-      'Client feedback shows ESG metrics highest priority - consider fast-tracking',
-      'Template adoption accelerating - prepare for scale testing'
+      'AI damage assessment training data quality is critical - invest in expert labeling',
+      'Consider partnering with existing photo AI providers for faster time-to-market',
+      'Body shop network digitalization requires change management program'
     ],
     vroInsights: [
-      'Value tracking: 15 clients already expressing interest in new templates',
-      'Competitive advantage: First to market with integrated ESG reporting'
+      'Value pattern: Digital FNOL reduces average claims cost by 8-12% at leading European insurers',
+      'Customer satisfaction: Digital claims filing increases NPS by 15-20 points',
+      'Fraud detection: AI photo analysis catches 30% more staged claims'
     ],
     pmoDataFeeds: [
-      'Jira: 42 stories completed, 8 in progress'
+      'Jira: 22 stories completed, 6 in progress, 18 in backlog',
+      'Firebase: Mobile app beta with 2,000 test users'
     ],
     riskFlags: [],
     velocity: 35,
-    burndownHealth: 92,
-    qualityScore: 90
-  },
-
-  {
-    id: 'proj-risk-engine',
-    name: 'Real-Time Risk Analytics Engine',
-    description: 'Unified risk calculation engine providing VaR, stress testing, and limit monitoring across all asset classes.',
-    bu: 'Unipol Resources',
-    portfolioTheme: 'Risk Management',
-    artName: 'Risk Technology ART',
-    safeStage: 'implementing',
-    status: 'amber',
-    priority: 'critical',
-    startDate: '2024-06-01',
-    targetEndDate: '2025-12-31',
-    currentPI: 6,
-    totalPIs: 7,
-    features: [
-      {
-        id: 'feat-risk-var',
-        epicId: 'proj-risk-engine',
-        title: 'Value at Risk Calculation',
-        description: 'Parametric and historical VaR with Monte Carlo simulation',
-        benefitHypothesis: 'Regulatory compliance and improved risk management',
-        acceptanceCriteria: ['Daily VaR reports', '99% confidence', 'Backtesting'],
-        wsjfScore: 35,
-        status: 'done',
-        targetPI: 4,
-        stories: [],
-        dependencies: []
-      }
-    ],
-    resources: [
-      { id: 'res-risk-001', name: 'Andrew Phillips', role: 'RTE', allocation: 100, team: 'Risk Technology ART', costRate: 900 }
-    ],
-    totalFTE: 6.0,
-    milestones: [
-      { id: 'ms-risk-001', name: 'VaR Engine Live', targetDate: '2025-06-30', status: 'completed', deliverables: ['Daily VaR', 'Regulatory reports'], piNumber: 4 },
-      { id: 'ms-risk-002', name: 'Stress Testing', targetDate: '2025-12-31', status: 'at-risk', deliverables: ['Scenario engine', 'Historical stress'], piNumber: 7 }
-    ],
-    dependencies: [
-      { id: 'dep-risk-001', sourceProjectId: 'proj-risk-engine', targetProjectId: 'proj-trading-platform', type: 'blocked-by', health: 'yellow', description: 'Needs position data from trading platform', impactIfDelayed: 'Risk calculations on stale data', financialImpact: 2000000 }
-    ],
-    financials: {
-      budget: 8000000,
-      spent: 6200000,
-      forecast: 8500000,
-      currency: '$',
-      laborCost: 5000000,
-      vendorCost: 1800000,
-      infrastructureCost: 700000,
-      contingency: 500000,
-      roi: { projected: 15000000, confidence: 75, paybackMonths: 20 }
-    },
-    aiRecommendations: [
-      'Stress testing scope at risk - consider MVP approach for first release',
-      'Synergy opportunity with Trading Platform on shared data layer'
-    ],
-    vroInsights: [
-      'Regulatory deadline: PRA expects enhanced risk reporting by Q1 2026',
-      'Value pattern: Real-time risk reduces capital requirements by 10-15%'
-    ],
-    pmoDataFeeds: [
-      'Jira: 89 stories completed, 15 in progress, 22 in backlog'
-    ],
-    riskFlags: [
-      'Stress testing milestone at-risk',
-      'Shared resource conflict with Trading Platform'
-    ],
-    velocity: 44,
-    burndownHealth: 78,
+    burndownHealth: 90,
     qualityScore: 85
   },
 
-  // ============ RETAIL (3 projects) ============
+  // ============ NON-MOTOR INSURANCE (3 projects) ============
   {
-    id: 'proj-digital-onboarding',
-    name: 'Digital Customer Onboarding',
-    description: 'Fully digital onboarding journey for retail customers including ID verification, risk assessment, and instant account opening.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Customer Experience',
-    artName: 'FPL Digital ART',
+    id: 'proj-nonmotor-natcat',
+    name: 'Nat Cat Claims Settlement Model',
+    description: 'AI-powered real-time natural catastrophe alerting system with automatic claims process orchestration. Integrates satellite imagery, weather data, and IoT sensors for proactive Nat Cat response across property, agriculture, and business interruption lines.',
+    bu: 'Non-Motor Insurance',
+    portfolioTheme: 'Climate Resilience',
+    artName: 'Catastrophe Management ART',
     safeStage: 'implementing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2025-02-01',
-    targetEndDate: '2025-10-31',
-    currentPI: 2,
-    totalPIs: 3,
-    features: [
-      {
-        id: 'feat-digital-kyc',
-        epicId: 'proj-digital-onboarding',
-        title: 'Digital KYC Verification',
-        description: 'Automated ID verification with document scanning and liveness check',
-        benefitHypothesis: 'Reduce onboarding dropoff from 40% to 15%',
-        acceptanceCriteria: ['Passport/driving license scanning', 'Face match', '<2 min verification'],
-        wsjfScore: 32,
-        status: 'done',
-        targetPI: 1,
-        stories: [],
-        dependencies: []
-      }
-    ],
-    resources: [
-      { id: 'res-do-001', name: 'Emma Roberts', role: 'PM', allocation: 100, team: 'FPL Digital ART', costRate: 750 }
-    ],
-    totalFTE: 4.0,
-    milestones: [
-      { id: 'ms-do-001', name: 'KYC Live', targetDate: '2025-05-31', status: 'completed', deliverables: ['ID verification', 'Liveness check'], piNumber: 1 },
-      { id: 'ms-do-002', name: 'Full Onboarding', targetDate: '2025-10-31', status: 'on-track', deliverables: ['Complete digital journey', 'Instant accounts'], piNumber: 3 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 2200000,
-      spent: 1100000,
-      forecast: 2100000,
-      currency: '$',
-      laborCost: 850000,
-      vendorCost: 450000,
-      infrastructureCost: 150000,
-      contingency: 150000,
-      roi: { projected: 5500000, confidence: 88, paybackMonths: 8 }
-    },
-    aiRecommendations: [
-      'Conversion rates exceeding target - consider expanding to additional products',
-      'Mobile completion rate 20% higher than desktop - prioritize mobile optimization'
-    ],
-    vroInsights: [
-      'Value achieved: 65% reduction in manual processing already realized',
-      'Benchmark: Outperforming industry average on customer satisfaction'
-    ],
-    pmoDataFeeds: [
-      'Jira: 35 stories completed, 6 in progress'
-    ],
-    riskFlags: [],
-    velocity: 40,
-    burndownHealth: 95,
-    qualityScore: 92
-  },
-
-  {
-    id: 'proj-mobile-app-refresh',
-    name: 'Retail Mobile App Modernization',
-    description: 'Complete refresh of the retail mobile app with modern UX, biometric login, and expanded self-service capabilities.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Digital Transformation',
-    artName: 'Mobile Experience ART',
-    safeStage: 'backlog',
-    status: 'green',
-    priority: 'medium',
-    startDate: '2025-10-01',
+    status: 'amber',
+    priority: 'critical',
+    startDate: '2024-10-01',
     targetEndDate: '2026-06-30',
-    currentPI: 0,
-    totalPIs: 3,
-    features: [],
-    resources: [
-      { id: 'res-ma-001', name: 'Jack Thompson', role: 'PO', allocation: 50, team: 'Mobile Experience ART', costRate: 700 }
-    ],
-    totalFTE: 0.5,
-    milestones: [
-      { id: 'ms-ma-001', name: 'Design Sprint Complete', targetDate: '2025-11-30', status: 'on-track', deliverables: ['UX designs', 'Prototype'], piNumber: 1 }
-    ],
-    dependencies: [
-      { id: 'dep-ma-001', sourceProjectId: 'proj-mobile-app-refresh', targetProjectId: 'proj-digital-onboarding', type: 'related', health: 'green', description: 'Will reuse onboarding components', impactIfDelayed: 'Duplicate development effort', financialImpact: 200000 }
-    ],
-    financials: {
-      budget: 3500000,
-      spent: 75000,
-      forecast: 3500000,
-      currency: '$',
-      laborCost: 50000,
-      vendorCost: 0,
-      infrastructureCost: 0,
-      contingency: 350000,
-      roi: { projected: 8000000, confidence: 70, paybackMonths: 15 }
-    },
-    aiRecommendations: [
-      'Consider React Native for cross-platform efficiency',
-      'Early user research showing strong demand for investment tracking'
-    ],
-    vroInsights: [
-      'Market opportunity: Competitor apps averaging 4.5 stars, ours at 3.8',
-      'Strategic alignment: Supports 2026 digital-first customer strategy'
-    ],
-    pmoDataFeeds: [
-      'Figma: 15 initial screens designed'
-    ],
-    riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
-  },
-
-  {
-    id: 'proj-advisor-portal',
-    name: 'Financial Advisor Portal',
-    description: 'B2B portal for financial advisors to manage client portfolios, submit applications, and access commission statements.',
-    bu: 'Florida Power & Light',
-    portfolioTheme: 'Partner Ecosystem',
-    artName: 'Partner Solutions ART',
-    safeStage: 'reviewing',
-    status: 'green',
-    priority: 'medium',
-    startDate: '2025-09-01',
-    targetEndDate: '2026-05-31',
-    currentPI: 0,
-    totalPIs: 3,
-    features: [],
-    resources: [
-      { id: 'res-ap-001', name: 'Hannah Lee', role: 'BA', allocation: 100, team: 'Partner Solutions ART', costRate: 600 }
-    ],
-    totalFTE: 1.0,
-    milestones: [
-      { id: 'ms-ap-001', name: 'Business Case Approved', targetDate: '2025-08-31', status: 'on-track', deliverables: ['Requirements', 'ROI analysis'], piNumber: 0 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 2800000,
-      spent: 45000,
-      forecast: 2800000,
-      currency: '$',
-      laborCost: 30000,
-      vendorCost: 0,
-      infrastructureCost: 0,
-      contingency: 280000,
-      roi: { projected: 6500000, confidence: 65, paybackMonths: 16 }
-    },
-    aiRecommendations: [
-      'Survey top 50 advisors before finalizing requirements',
-      'Consider API-first approach for flexibility'
-    ],
-    vroInsights: [
-      'Channel opportunity: Advisors represent 35% of new business',
-      'Competitive gap: Major competitors already have advisor portals'
-    ],
-    pmoDataFeeds: [
-      'Confluence: Discovery sessions ongoing'
-    ],
-    riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
-  },
-
-  // ============ GROUP FUNCTIONS (3 projects) ============
-  {
-    id: 'proj-data-foundation',
-    name: 'Enterprise Data Foundation',
-    description: 'Unified data lake and master data management platform providing single source of truth across all business units.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Data & Analytics',
-    artName: 'Data Platform ART',
-    safeStage: 'implementing',
-    status: 'amber',
-    priority: 'critical',
-    startDate: '2024-03-01',
-    targetEndDate: '2025-12-31',
-    currentPI: 7,
-    totalPIs: 8,
-    features: [
-      {
-        id: 'feat-data-lake',
-        epicId: 'proj-data-foundation',
-        title: 'Cloud Data Lake',
-        description: 'AWS-based data lake with S3, Glue, and Athena',
-        benefitHypothesis: 'Reduce data preparation time by 70% across organization',
-        acceptanceCriteria: ['100TB capacity', 'Sub-minute query time', 'Data lineage'],
-        wsjfScore: 40,
-        status: 'implementing',
-        targetPI: 7,
-        stories: [
-          {
-            id: 'story-data-001',
-            featureId: 'feat-data-lake',
-            title: 'S3 data ingestion pipelines',
-            description: 'Automated ingestion from 50+ source systems',
-            acceptanceCriteria: ['CDC from major databases', 'File drop zones', 'Schema evolution'],
-            storyPoints: 21,
-            status: 'in-progress',
-            sprint: 22,
-            assignedTeam: 'Data Engineering',
-            tasks: [
-              { id: 'task-d-001', storyId: 'story-data-001', title: 'Glue job templates', description: 'Reusable Glue job for CDC', status: 'done', assignee: 'Kevin Zhang', estimatedHours: 24, actualHours: 28, priority: 'high' },
-              { id: 'task-d-002', storyId: 'story-data-001', title: 'Source connectors', description: 'Connect to SAP, Oracle, SQL Server', status: 'in-progress', assignee: 'Priya Patel', estimatedHours: 40, actualHours: 25, priority: 'high' }
-            ]
-          }
-        ],
-        dependencies: []
-      },
-      {
-        id: 'feat-mdm',
-        epicId: 'proj-data-foundation',
-        title: 'Master Data Management',
-        description: 'Golden record management for customer, product, and counterparty data',
-        benefitHypothesis: 'Eliminate duplicate customer records across 12 systems',
-        acceptanceCriteria: ['Match/merge algorithms', 'Data stewardship UI', 'API access'],
-        wsjfScore: 35,
-        status: 'analyzing',
-        targetPI: 8,
-        stories: [],
-        dependencies: ['feat-data-lake']
-      }
-    ],
-    resources: [
-      { id: 'res-d-001', name: 'Marcus Johnson', role: 'RTE', allocation: 100, team: 'Data Platform ART', costRate: 900 },
-      { id: 'res-d-002', name: 'Kevin Zhang', role: 'Architect', allocation: 100, team: 'Data Engineering', costRate: 950 },
-      { id: 'res-d-003', name: 'Priya Patel', role: 'Developer', allocation: 100, team: 'Data Engineering', costRate: 700 }
-    ],
-    totalFTE: 8.0,
-    milestones: [
-      { id: 'ms-d-001', name: 'Data Lake MVP', targetDate: '2025-03-31', status: 'completed', deliverables: ['Core lake operational', '20 sources connected'], piNumber: 5 },
-      { id: 'ms-d-002', name: 'Full Data Lake', targetDate: '2025-09-30', status: 'at-risk', deliverables: ['All 50 sources', 'Self-service analytics'], piNumber: 7 },
-      { id: 'ms-d-003', name: 'MDM Live', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Customer golden record', 'Data quality dashboard'], piNumber: 8 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 12000000,
-      spent: 8500000,
-      forecast: 13200000,
-      currency: '$',
-      laborCost: 6500000,
-      vendorCost: 3000000,
-      infrastructureCost: 2000000,
-      contingency: 1000000,
-      roi: { projected: 40000000, confidence: 72, paybackMonths: 24 }
-    },
-    aiRecommendations: [
-      'CRITICAL: This project is blocking 4 other initiatives - needs resource surge',
-      'Consider phased MDM rollout starting with customer data only',
-      'Data quality issues in source systems causing 30% rework'
-    ],
-    vroInsights: [
-      'Value enabler: $40M+ downstream value dependent on this platform',
-      'Pattern: 70% of enterprise data projects miss original deadline - plan for contingency',
-      'Strategic priority: CEO visibility on this initiative'
-    ],
-    pmoDataFeeds: [
-      'Jira: 178 stories completed, 28 in progress, 56 in backlog',
-      'AWS Cost Explorer: $85K/month cloud spend'
-    ],
-    riskFlags: [
-      'Full data lake milestone at-risk - 15 sources still pending',
-      'Budget overrun of $1.2M expected',
-      'Key architect shared with Trading Platform project'
-    ],
-    velocity: 52,
-    burndownHealth: 68,
-    qualityScore: 82
-  },
-
-  {
-    id: 'proj-api-gateway',
-    name: 'Enterprise API Gateway',
-    description: 'Centralized API management platform for internal and external API consumption with security, rate limiting, and analytics.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Digital Infrastructure',
-    artName: 'Platform Services ART',
-    safeStage: 'implementing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2025-01-01',
-    targetEndDate: '2025-09-30',
-    currentPI: 2,
-    totalPIs: 3,
-    features: [
-      {
-        id: 'feat-api-security',
-        epicId: 'proj-api-gateway',
-        title: 'API Security Layer',
-        description: 'OAuth 2.0, JWT validation, and API key management',
-        benefitHypothesis: 'Standardized security reduces breach risk by 60%',
-        acceptanceCriteria: ['OAuth 2.0 flows', 'Rate limiting', 'Threat detection'],
-        wsjfScore: 35,
-        status: 'done',
-        targetPI: 1,
-        stories: [],
-        dependencies: []
-      }
-    ],
-    resources: [
-      { id: 'res-api-001', name: 'Laura Chen', role: 'PM', allocation: 100, team: 'Platform Services ART', costRate: 800 }
-    ],
-    totalFTE: 3.0,
-    milestones: [
-      { id: 'ms-api-001', name: 'Security Layer Live', targetDate: '2025-04-30', status: 'completed', deliverables: ['OAuth 2.0', 'API keys'], piNumber: 1 },
-      { id: 'ms-api-002', name: 'Full Gateway', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Rate limiting', 'Analytics', 'Developer portal'], piNumber: 3 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 1800000,
-      spent: 950000,
-      forecast: 1750000,
-      currency: '$',
-      laborCost: 750000,
-      vendorCost: 300000,
-      infrastructureCost: 200000,
-      contingency: 150000,
-      roi: { projected: 4500000, confidence: 85, paybackMonths: 10 }
-    },
-    aiRecommendations: [
-      'Early adoption exceeding expectations - expand capacity planning',
-      'Consider GraphQL gateway for future phases'
-    ],
-    vroInsights: [
-      'Enabler value: 12 projects depend on API gateway services',
-      'Security improvement: 100% API traffic now monitored'
-    ],
-    pmoDataFeeds: [
-      'Jira: 28 stories completed, 4 in progress'
-    ],
-    riskFlags: [],
-    velocity: 32,
-    burndownHealth: 94,
-    qualityScore: 91
-  },
-
-  {
-    id: 'proj-cloud-migration',
-    name: 'Cloud Infrastructure Migration',
-    description: 'Migration of on-premises infrastructure to AWS with hybrid connectivity, disaster recovery, and cost optimization.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Digital Infrastructure',
-    artName: 'Infrastructure ART',
-    safeStage: 'implementing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2024-06-01',
-    targetEndDate: '2025-12-31',
-    currentPI: 5,
-    totalPIs: 6,
-    features: [],
-    resources: [
-      { id: 'res-cm-001', name: 'Steve Richards', role: 'Architect', allocation: 100, team: 'Infrastructure ART', costRate: 950 }
-    ],
-    totalFTE: 5.0,
-    milestones: [
-      { id: 'ms-cm-001', name: 'Non-Prod Migrated', targetDate: '2025-06-30', status: 'completed', deliverables: ['Dev/Test in AWS', 'CI/CD pipelines'], piNumber: 4 },
-      { id: 'ms-cm-002', name: 'Production Migrated', targetDate: '2025-12-31', status: 'on-track', deliverables: ['All prod workloads', 'DR capability'], piNumber: 6 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 6500000,
-      spent: 4200000,
-      forecast: 6200000,
-      currency: '$',
-      laborCost: 2800000,
-      vendorCost: 1500000,
-      infrastructureCost: 1200000,
-      contingency: 500000,
-      roi: { projected: 15000000, confidence: 80, paybackMonths: 18 }
-    },
-    aiRecommendations: [
-      'Reserved instance purchases could save $400K annually',
-      'Consider Spot instances for batch workloads'
-    ],
-    vroInsights: [
-      'Value achieved: 25% infrastructure cost reduction already realized',
-      'Agility improvement: Deployment time reduced from weeks to hours'
-    ],
-    pmoDataFeeds: [
-      'AWS Migration Hub: 75% of workloads migrated'
-    ],
-    riskFlags: [],
-    velocity: 38,
-    burndownHealth: 88,
-    qualityScore: 89
-  },
-
-  // ============ RISK & COMPLIANCE (3 projects) ============
-  {
-    id: 'proj-regulatory-reporting',
-    name: 'Regulatory Reporting Automation',
-    description: 'Automated generation of regulatory returns for PRA, FCA, and EIOPA with data lineage and audit trails.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Regulatory Excellence',
-    artName: 'Regulatory Tech ART',
-    safeStage: 'implementing',
-    status: 'amber',
-    priority: 'critical',
-    startDate: '2024-09-01',
-    targetEndDate: '2025-09-30',
     currentPI: 4,
-    totalPIs: 5,
+    totalPIs: 7,
     features: [
       {
-        id: 'feat-solvency-ii',
-        epicId: 'proj-regulatory-reporting',
-        title: 'Solvency II QRTs',
-        description: 'Automated Quantitative Reporting Templates for EIOPA',
-        benefitHypothesis: 'Reduce reporting effort by 50% and improve accuracy',
-        acceptanceCriteria: ['All mandatory QRTs', 'XBRL generation', 'Validation rules'],
+        id: 'feat-nc-alerting',
+        epicId: 'proj-nonmotor-natcat',
+        title: 'Real-Time Nat Cat Alert System',
+        description: 'AI-driven monitoring of weather, seismic, and flood data for proactive policyholder alerts',
+        benefitHypothesis: 'Reduce Nat Cat claims severity by 15% through proactive policyholder warnings',
+        acceptanceCriteria: ['Integration with Protezione Civile data', 'Alert delivery <5 minutes from event detection', 'Geographic precision to municipality level', 'Multi-channel delivery (SMS, push, email)'],
         wsjfScore: 38,
         status: 'implementing',
         targetPI: 4,
         stories: [
           {
-            id: 'story-reg-001',
-            featureId: 'feat-solvency-ii',
-            title: 'S.02 Balance Sheet automation',
-            description: 'Automated generation of balance sheet QRT',
-            acceptanceCriteria: ['Pull from GL', 'Apply taxonomy', 'Validation checks'],
+            id: 'story-nc-001',
+            featureId: 'feat-nc-alerting',
+            title: 'Weather data integration',
+            description: 'Real-time ingestion of meteorological data from ECMWF and Italian civil protection',
+            acceptanceCriteria: ['ECMWF forecast data every 6 hours', 'Protezione Civile alerts in real-time', 'Historical event database', 'Geocoded event polygons'],
             storyPoints: 13,
+            status: 'done',
+            sprint: 10,
+            assignedTeam: 'Nat Cat Data Team',
+            tasks: [
+              { id: 'task-nc-001', storyId: 'story-nc-001', title: 'ECMWF API integration', description: 'Ingest ECMWF weather forecast data', status: 'done', assignee: 'Giovanni Pellegrini', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-nc-002', storyId: 'story-nc-001', title: 'Civil protection feed', description: 'Real-time feed from Protezione Civile', status: 'done', assignee: 'Silvia Marchetti', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-nc-003', storyId: 'story-nc-001', title: 'Event geocoding engine', description: 'Map weather events to policy exposure areas', status: 'done', assignee: 'Davide Santoro', estimatedHours: 20, actualHours: 22, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-nc-002',
+            featureId: 'feat-nc-alerting',
+            title: 'Policyholder alert engine',
+            description: 'Multi-channel alert system for policyholders in affected areas',
+            acceptanceCriteria: ['SMS alert delivery <30 seconds', 'Push notification support', 'Alert severity levels', 'Opt-out management'],
+            storyPoints: 8,
             status: 'in-progress',
             sprint: 12,
-            assignedTeam: 'RegTech Dev',
+            assignedTeam: 'Communication Platform',
             tasks: [
-              { id: 'task-reg-001', storyId: 'story-reg-001', title: 'GL data extraction', description: 'Connect to SAP GL module', status: 'done', assignee: 'Nina Patel', estimatedHours: 16, actualHours: 20, priority: 'high' },
-              { id: 'task-reg-002', storyId: 'story-reg-001', title: 'XBRL template', description: 'S.02 XBRL structure', status: 'in-progress', assignee: 'George Clark', estimatedHours: 24, actualHours: 15, priority: 'high' }
+              { id: 'task-nc-004', storyId: 'story-nc-002', title: 'Alert routing logic', description: 'Match events to affected policies and route alerts', status: 'done', assignee: 'Silvia Marchetti', estimatedHours: 12, actualHours: 14, priority: 'high' },
+              { id: 'task-nc-005', storyId: 'story-nc-002', title: 'Multi-channel dispatcher', description: 'Send alerts via SMS, push, and email simultaneously', status: 'in-progress', assignee: 'Nicola Rizzo', estimatedHours: 16, actualHours: 10, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-nc-orchestrator',
+        epicId: 'proj-nonmotor-natcat',
+        title: 'Automatic Claims Process Orchestrator',
+        description: 'Automated claims workflow triggered by Nat Cat events, including exposure assessment, reserve setting, and adjuster deployment',
+        benefitHypothesis: 'Reduce Nat Cat claims settlement time from 90 days to 30 days',
+        acceptanceCriteria: ['Automatic reserve estimation', 'Adjuster deployment optimization', 'Satellite damage assessment', 'Regulatory reporting (IVASS Nat Cat)'],
+        wsjfScore: 32,
+        status: 'implementing',
+        targetPI: 5,
+        stories: [
+          {
+            id: 'story-nc-003',
+            featureId: 'feat-nc-orchestrator',
+            title: 'Exposure assessment engine',
+            description: 'Automatically calculate portfolio exposure when Nat Cat event detected',
+            acceptanceCriteria: ['Cross-reference event area with policy locations', 'Estimate affected policy count', 'Calculate preliminary reserves', 'Generate IVASS Nat Cat report'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 13,
+            assignedTeam: 'Nat Cat Analytics',
+            tasks: [
+              { id: 'task-nc-006', storyId: 'story-nc-003', title: 'Geospatial policy matching', description: 'Match event polygons to geocoded policies', status: 'in-progress', assignee: 'Giovanni Pellegrini', estimatedHours: 24, actualHours: 15, priority: 'high' },
+              { id: 'task-nc-007', storyId: 'story-nc-003', title: 'Reserve estimation model', description: 'ML model for preliminary Nat Cat reserve setting', status: 'todo', assignee: 'Davide Santoro', estimatedHours: 32, actualHours: 0, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-nc-004',
+            featureId: 'feat-nc-orchestrator',
+            title: 'Satellite damage assessment',
+            description: 'Use satellite imagery to assess property damage after catastrophic events',
+            acceptanceCriteria: ['Before/after satellite image comparison', 'Damage classification by building', 'Integration with loss adjuster mobile app', 'Automated severity scoring'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 14,
+            assignedTeam: 'Remote Sensing Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-nc-alerting']
+      },
+      {
+        id: 'feat-nc-reinsurance',
+        epicId: 'proj-nonmotor-natcat',
+        title: 'Reinsurance Recovery Automation',
+        description: 'Automated reinsurance treaty matching and recovery calculation for Nat Cat events',
+        benefitHypothesis: 'Accelerate reinsurance recovery by 60%, improving cash flow by €50M annually',
+        acceptanceCriteria: ['Treaty matching engine', 'Automated bordereau generation', 'Recovery tracking dashboard', 'Multi-treaty waterfall calculation'],
+        wsjfScore: 25,
+        status: 'analyzing',
+        targetPI: 6,
+        stories: [
+          {
+            id: 'story-nc-005',
+            featureId: 'feat-nc-reinsurance',
+            title: 'Treaty matching engine',
+            description: 'Automatically match claims to applicable reinsurance treaties',
+            acceptanceCriteria: ['Support excess of loss and quota share treaties', 'Multi-layer matching', 'Currency conversion', 'Audit trail'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 16,
+            assignedTeam: 'Reinsurance Tech',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-nc-orchestrator']
+      }
+    ],
+    resources: [
+      { id: 'res-nc-001', name: 'Giovanni Pellegrini', role: 'RTE', allocation: 100, team: 'Catastrophe Management ART', costRate: 900 },
+      { id: 'res-nc-002', name: 'Silvia Marchetti', role: 'PO', allocation: 100, team: 'Nat Cat Data Team', costRate: 800 },
+      { id: 'res-nc-003', name: 'Davide Santoro', role: 'Architect', allocation: 100, team: 'Nat Cat Analytics', costRate: 850 },
+      { id: 'res-nc-004', name: 'Nicola Rizzo', role: 'Developer', allocation: 80, team: 'Communication Platform', costRate: 650 }
+    ],
+    totalFTE: 7.5,
+    milestones: [
+      { id: 'ms-nc-001', name: 'Alert System MVP', targetDate: '2025-06-30', status: 'completed', deliverables: ['Weather data integration', 'Basic alert engine'], piNumber: 3 },
+      { id: 'ms-nc-002', name: 'Alert System Full', targetDate: '2025-12-15', status: 'at-risk', deliverables: ['Multi-channel alerts', 'Policyholder app integration'], piNumber: 4 },
+      { id: 'ms-nc-003', name: 'Claims Orchestrator', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Automatic exposure assessment', 'Satellite damage analysis'], piNumber: 5 },
+      { id: 'ms-nc-004', name: 'Full Nat Cat Platform', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Reinsurance automation', 'End-to-end Nat Cat management'], piNumber: 7 }
+    ],
+    dependencies: [
+      { id: 'dep-nc-001', sourceProjectId: 'proj-nonmotor-natcat', targetProjectId: 'proj-nonmotor-product', type: 'data-dependency', health: 'yellow', description: 'Requires updated risk maps and exposure data from Product Design Engineering', impactIfDelayed: 'Alert accuracy reduced without current risk maps', financialImpact: 4000000 },
+      { id: 'dep-nc-002', sourceProjectId: 'proj-nonmotor-natcat', targetProjectId: 'proj-agency-crm', type: 'api-dependency', health: 'green', description: 'Agent notifications for affected clients routed through CRM', impactIfDelayed: 'Agents cannot proactively contact affected clients', financialImpact: 1500000 }
+    ],
+    financials: {
+      budget: 15000000,
+      spent: 7200000,
+      forecast: 15800000,
+      currency: '€',
+      laborCost: 6500000,
+      vendorCost: 2500000,
+      infrastructureCost: 2000000,
+      contingency: 1500000,
+      roi: { projected: 80000000, confidence: 72, paybackMonths: 20 }
+    },
+    aiRecommendations: [
+      'CRITICAL: Italian Nat Cat mandatory insurance law (DDL 1182) deadline approaching - accelerate compliance features',
+      'Satellite imagery vendor selection delayed - recommend parallel evaluation of Maxar and Planet',
+      'Consider integration with EU Copernicus Emergency Management Service for free satellite data'
+    ],
+    vroInsights: [
+      'Regulatory driver: Italian Nat Cat insurance becoming mandatory - massive market expansion',
+      'Value pattern: Proactive alerts reduce average Nat Cat claim severity by 12-18% at peer insurers',
+      'Strategic importance: Climate change increasing Nat Cat frequency 3% annually in Italy'
+    ],
+    pmoDataFeeds: [
+      'Jira: 68 stories completed, 15 in progress, 35 in backlog',
+      'Weather API: Processing 2.4M data points daily',
+      'Alert System: 45,000 test alerts sent during simulation exercises'
+    ],
+    riskFlags: [
+      'Multi-channel alert milestone at-risk due to SMS gateway vendor issues',
+      'Italian Nat Cat mandatory insurance regulation timeline may accelerate',
+      'Budget overrun of €800K expected due to satellite imagery costs'
+    ],
+    velocity: 48,
+    burndownHealth: 72,
+    qualityScore: 84
+  },
+
+  {
+    id: 'proj-nonmotor-product',
+    name: 'Product Design Engineering',
+    description: 'Dynamic pricing platform with new tariff variables, advanced risk maps, and weather analysis for Non-Motor lines including property, liability, and agriculture insurance.',
+    bu: 'Non-Motor Insurance',
+    portfolioTheme: 'Product Innovation',
+    artName: 'Product Engineering ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-02-01',
+    targetEndDate: '2026-01-31',
+    currentPI: 3,
+    totalPIs: 5,
+    features: [
+      {
+        id: 'feat-np-riskmap',
+        epicId: 'proj-nonmotor-product',
+        title: 'Advanced Risk Mapping Engine',
+        description: 'Granular risk maps combining geological, hydrological, and climate data for property underwriting',
+        benefitHypothesis: 'Improve property pricing accuracy by 20%, reducing adverse selection',
+        acceptanceCriteria: ['Municipality-level risk scores', 'Flood, earthquake, and landslide layers', 'Integration with ISPRA data', 'Annual refresh capability'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-np-001',
+            featureId: 'feat-np-riskmap',
+            title: 'ISPRA geological data integration',
+            description: 'Ingest ISPRA geological hazard maps for seismic and hydrogeological risk',
+            acceptanceCriteria: ['All Italian municipalities covered', 'Seismic zone classification', 'Landslide susceptibility data', 'Historical event overlay'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Risk Analytics',
+            tasks: [
+              { id: 'task-np-001', storyId: 'story-np-001', title: 'ISPRA data parser', description: 'Parse ISPRA shapefiles and raster data', status: 'done', assignee: 'Federico Mancini', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-np-002', storyId: 'story-np-001', title: 'Risk score calculator', description: 'Composite risk score from multiple hazard layers', status: 'in-progress', assignee: 'Arianna Fabbri', estimatedHours: 20, actualHours: 12, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-np-002',
+            featureId: 'feat-np-riskmap',
+            title: 'Climate projection integration',
+            description: 'Integrate IPCC climate projections for forward-looking risk assessment',
+            acceptanceCriteria: ['RCP 4.5 and 8.5 scenarios', '10/25/50 year projections', 'Impact on flood and drought frequency', 'Visualizations for underwriters'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'Climate Risk Team',
+            tasks: [
+              { id: 'task-np-003', storyId: 'story-np-002', title: 'IPCC data pipeline', description: 'Ingest and process IPCC scenario data for Italy', status: 'todo', assignee: 'Federico Mancini', estimatedHours: 24, actualHours: 0, priority: 'high' },
+              { id: 'task-np-004', storyId: 'story-np-002', title: 'Risk projection model', description: 'Adjust current risk scores with climate projections', status: 'todo', assignee: 'Arianna Fabbri', estimatedHours: 20, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-np-dynamicpricing',
+        epicId: 'proj-nonmotor-product',
+        title: 'Dynamic Pricing Engine',
+        description: 'Real-time pricing with weather-based adjustments and parametric triggers for Non-Motor products',
+        benefitHypothesis: 'Enable parametric insurance products generating €30M new premium income',
+        acceptanceCriteria: ['Weather-indexed pricing', 'Parametric trigger definitions', 'Real-time premium calculation', 'Regulatory filing support'],
+        wsjfScore: 28,
+        status: 'analyzing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-np-003',
+            featureId: 'feat-np-dynamicpricing',
+            title: 'Weather-indexed pricing module',
+            description: 'Adjust premiums based on real-time weather conditions and forecasts',
+            acceptanceCriteria: ['Precipitation index for agriculture', 'Temperature index for energy', 'Wind speed for property', 'Automated trigger calculation'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 11,
+            assignedTeam: 'Pricing Innovation',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-np-riskmap']
+      }
+    ],
+    resources: [
+      { id: 'res-np-001', name: 'Federico Mancini', role: 'Architect', allocation: 100, team: 'Risk Analytics', costRate: 850 },
+      { id: 'res-np-002', name: 'Arianna Fabbri', role: 'Developer', allocation: 100, team: 'Risk Analytics', costRate: 700 },
+      { id: 'res-np-003', name: 'Tommaso De Luca', role: 'PO', allocation: 80, team: 'Product Engineering ART', costRate: 750 }
+    ],
+    totalFTE: 4.5,
+    milestones: [
+      { id: 'ms-np-001', name: 'Risk Maps v1', targetDate: '2025-07-31', status: 'on-track', deliverables: ['Seismic risk maps', 'Flood risk maps'], piNumber: 2 },
+      { id: 'ms-np-002', name: 'Risk Maps v2 + Climate', targetDate: '2025-11-30', status: 'on-track', deliverables: ['Climate projections', 'Landslide maps'], piNumber: 3 },
+      { id: 'ms-np-003', name: 'Dynamic Pricing Live', targetDate: '2026-01-31', status: 'on-track', deliverables: ['Weather-indexed pricing', 'Parametric products'], piNumber: 5 }
+    ],
+    dependencies: [
+      { id: 'dep-np-001', sourceProjectId: 'proj-nonmotor-product', targetProjectId: 'proj-nonmotor-natcat', type: 'related', health: 'green', description: 'Risk maps shared with Nat Cat alerting for exposure assessment', impactIfDelayed: 'Nat Cat exposure assessment less accurate', financialImpact: 1500000 }
+    ],
+    financials: {
+      budget: 9000000,
+      spent: 3600000,
+      forecast: 8800000,
+      currency: '€',
+      laborCost: 3000000,
+      vendorCost: 1200000,
+      infrastructureCost: 800000,
+      contingency: 700000,
+      roi: { projected: 42000000, confidence: 78, paybackMonths: 16 }
+    },
+    aiRecommendations: [
+      'Risk map granularity exceeding expectations - consider municipality-to-census-tract upgrade',
+      'Parametric insurance products require IVASS pre-approval - start filing process early',
+      'Climate projection integration can leverage EU Copernicus Climate Data Store (free)'
+    ],
+    vroInsights: [
+      'Market opportunity: Italian Nat Cat mandatory insurance creates €5B+ addressable market',
+      'Competitive advantage: Granular risk maps enable adverse selection avoidance worth €15M/year',
+      'Innovation: Parametric products are fastest-growing insurance segment in Europe (+35% YoY)'
+    ],
+    pmoDataFeeds: [
+      'Jira: 32 stories completed, 8 in progress, 15 in backlog',
+      'GIS Platform: 7,904 Italian municipalities mapped'
+    ],
+    riskFlags: [],
+    velocity: 38,
+    burndownHealth: 88,
+    qualityScore: 92
+  },
+
+  {
+    id: 'proj-nonmotor-portfolio',
+    name: 'Portfolio Management & De-risking',
+    description: 'Risk-return optimization platform across all Non-Motor lines of business. Provides portfolio-level analytics, concentration risk management, and strategic de-risking recommendations.',
+    bu: 'Non-Motor Insurance',
+    portfolioTheme: 'Risk Management',
+    artName: 'Portfolio Analytics ART',
+    safeStage: 'implementing',
+    status: 'amber',
+    priority: 'high',
+    startDate: '2025-04-01',
+    targetEndDate: '2026-03-31',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-pm-analytics',
+        epicId: 'proj-nonmotor-portfolio',
+        title: 'Portfolio Analytics Dashboard',
+        description: 'Real-time portfolio performance analytics across all Non-Motor lines',
+        benefitHypothesis: 'Enable data-driven portfolio decisions, improving combined ratio by 2 points',
+        acceptanceCriteria: ['Loss ratio by line/region/product', 'Concentration risk heat maps', 'Trend analysis with forecasting', 'Executive reporting'],
+        wsjfScore: 26,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-pm-001',
+            featureId: 'feat-pm-analytics',
+            title: 'Loss ratio analytics engine',
+            description: 'Real-time loss ratio calculation across dimensions',
+            acceptanceCriteria: ['By line of business', 'By geographic region', 'By distribution channel', 'Quarterly trending'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 6,
+            assignedTeam: 'Portfolio Data Team',
+            tasks: [
+              { id: 'task-pm-001', storyId: 'story-pm-001', title: 'Data warehouse queries', description: 'Optimized queries for loss ratio calculation', status: 'done', assignee: 'Emanuele Greco', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-pm-002', storyId: 'story-pm-001', title: 'Dashboard visualizations', description: 'Power BI dashboards for portfolio metrics', status: 'in-progress', assignee: 'Beatrice Monti', estimatedHours: 20, actualHours: 12, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-pm-002',
+            featureId: 'feat-pm-analytics',
+            title: 'Concentration risk mapping',
+            description: 'Geographic and sector concentration risk visualization',
+            acceptanceCriteria: ['Heat maps by province', 'Sector concentration limits', 'PML calculation', 'Reinsurance adequacy check'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'Risk Analytics',
+            tasks: [
+              { id: 'task-pm-003', storyId: 'story-pm-002', title: 'GIS integration', description: 'Map portfolio exposure on geographic grid', status: 'todo', assignee: 'Emanuele Greco', estimatedHours: 16, actualHours: 0, priority: 'high' },
+              { id: 'task-pm-004', storyId: 'story-pm-002', title: 'PML calculation engine', description: 'Probable Maximum Loss by peril and region', status: 'todo', assignee: 'Beatrice Monti', estimatedHours: 24, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-pm-derisking',
+        epicId: 'proj-nonmotor-portfolio',
+        title: 'De-risking Recommendation Engine',
+        description: 'AI-powered recommendations for portfolio optimization and risk reduction',
+        benefitHypothesis: 'Identify €100M+ in portfolio improvements through systematic de-risking',
+        acceptanceCriteria: ['Automatic de-risking alerts', 'What-if scenario analysis', 'Reinsurance optimization', 'Board-ready reporting'],
+        wsjfScore: 22,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-pm-003',
+            featureId: 'feat-pm-derisking',
+            title: 'What-if scenario engine',
+            description: 'Simulate portfolio changes and their impact on risk metrics',
+            acceptanceCriteria: ['Rate change simulation', 'Underwriting rule changes', 'Treaty structure optimization', 'Capital impact calculation'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 9,
+            assignedTeam: 'Portfolio Optimization',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-pm-analytics']
+      }
+    ],
+    resources: [
+      { id: 'res-pm-001', name: 'Emanuele Greco', role: 'PM', allocation: 100, team: 'Portfolio Analytics ART', costRate: 800 },
+      { id: 'res-pm-002', name: 'Beatrice Monti', role: 'Developer', allocation: 100, team: 'Portfolio Data Team', costRate: 700 },
+      { id: 'res-pm-003', name: 'Cristiano Esposito', role: 'BA', allocation: 80, team: 'Risk Analytics', costRate: 650 }
+    ],
+    totalFTE: 3.5,
+    milestones: [
+      { id: 'ms-pm-001', name: 'Analytics Dashboard MVP', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Loss ratio analytics', 'Basic reporting'], piNumber: 2 },
+      { id: 'ms-pm-002', name: 'Concentration Risk', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Risk heat maps', 'PML calculations'], piNumber: 3 },
+      { id: 'ms-pm-003', name: 'De-risking Engine', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Scenario analysis', 'Optimization recommendations'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-pm-001', sourceProjectId: 'proj-nonmotor-portfolio', targetProjectId: 'proj-nonmotor-product', type: 'data-dependency', health: 'yellow', description: 'Requires risk maps from Product Design for concentration analysis', impactIfDelayed: 'Concentration analysis limited to historical data only', financialImpact: 2000000 }
+    ],
+    financials: {
+      budget: 7000000,
+      spent: 2100000,
+      forecast: 7200000,
+      currency: '€',
+      laborCost: 1800000,
+      vendorCost: 600000,
+      infrastructureCost: 400000,
+      contingency: 500000,
+      roi: { projected: 30000000, confidence: 74, paybackMonths: 18 }
+    },
+    aiRecommendations: [
+      'Portfolio analytics showing concentration risk in Northern Italy property - recommend immediate review',
+      'De-risking engine should incorporate Solvency II SCR optimization',
+      'Consider real-time portfolio monitoring vs batch processing for faster response'
+    ],
+    vroInsights: [
+      'Value pattern: Portfolio optimization at peer insurers yields 2-3pt combined ratio improvement',
+      'Strategic alignment: Supports Unipol target of 93% combined ratio by 2027',
+      'Risk reduction: Systematic de-risking expected to reduce PML by 20%'
+    ],
+    pmoDataFeeds: [
+      'Jira: 18 stories completed, 6 in progress, 12 in backlog',
+      'Power BI: 15 active dashboard users during beta'
+    ],
+    riskFlags: [
+      'Risk map dependency from Product Design project on yellow',
+      'Data warehouse performance issues with large portfolio queries'
+    ],
+    velocity: 30,
+    burndownHealth: 76,
+    qualityScore: 82
+  },
+
+  // ============ HEALTH INSURANCE (3 projects) ============
+  {
+    id: 'proj-health-phygital',
+    name: 'Phygital Health Platform',
+    description: 'Omnichannel modular health insurance product platform combined with SiSalute services. Enables seamless physical-digital health journey from policy purchase through care delivery, integrating insurance coverage with health service access.',
+    bu: 'Health Insurance',
+    portfolioTheme: 'Health Ecosystem',
+    artName: 'Health Platform ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-01-15',
+    targetEndDate: '2026-03-31',
+    currentPI: 3,
+    totalPIs: 5,
+    features: [
+      {
+        id: 'feat-hp-modular',
+        epicId: 'proj-health-phygital',
+        title: 'Modular Health Product Engine',
+        description: 'Configurable health insurance products with mix-and-match coverage modules',
+        benefitHypothesis: 'Increase health policy attach rate by 40% through personalized product bundles',
+        acceptanceCriteria: ['15+ coverage modules configurable', 'Real-time premium calculation', 'Cross-sell recommendations', 'Compliance with Italian health insurance regulation'],
+        wsjfScore: 32,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-hp-001',
+            featureId: 'feat-hp-modular',
+            title: 'Coverage module builder',
+            description: 'Tool for product managers to configure health coverage modules',
+            acceptanceCriteria: ['Define coverage limits', 'Set waiting periods', 'Configure exclusions', 'Price each module independently'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Health Product Team',
+            tasks: [
+              { id: 'task-hp-001', storyId: 'story-hp-001', title: 'Module configuration UI', description: 'React-based product configuration interface', status: 'done', assignee: 'Isabella Caruso', estimatedHours: 20, actualHours: 18, priority: 'high' },
+              { id: 'task-hp-002', storyId: 'story-hp-001', title: 'Pricing engine integration', description: 'Connect module configs to actuarial pricing', status: 'in-progress', assignee: 'Lorenzo Parisi', estimatedHours: 16, actualHours: 10, priority: 'high' },
+              { id: 'task-hp-003', storyId: 'story-hp-001', title: 'Compliance validation', description: 'Ensure product configurations meet regulatory requirements', status: 'todo', assignee: 'Sofia Amato', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-hp-002',
+            featureId: 'feat-hp-modular',
+            title: 'Cross-sell recommendation engine',
+            description: 'AI-driven recommendations for health coverage add-ons based on customer profile',
+            acceptanceCriteria: ['Personalized recommendations', 'Conversion rate tracking', 'A/B testing support', 'GDPR-compliant profiling'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'Health Product Team',
+            tasks: [
+              { id: 'task-hp-004', storyId: 'story-hp-002', title: 'Recommendation model', description: 'Collaborative filtering for health product recommendations', status: 'todo', assignee: 'Lorenzo Parisi', estimatedHours: 24, actualHours: 0, priority: 'high' },
+              { id: 'task-hp-005', storyId: 'story-hp-002', title: 'A/B testing framework', description: 'Framework for testing recommendation strategies', status: 'todo', assignee: 'Isabella Caruso', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-hp-sisalute',
+        epicId: 'proj-health-phygital',
+        title: 'SiSalute Service Integration',
+        description: 'Seamless integration with SiSalute network for health service access, appointment booking, and claims-free service delivery',
+        benefitHypothesis: 'Reduce health claims processing cost by 35% through direct provider settlement',
+        acceptanceCriteria: ['Direct booking at 6,000+ SiSalute providers', 'Cashless service delivery', 'Real-time eligibility check', 'Digital health card'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-hp-003',
+            featureId: 'feat-hp-sisalute',
+            title: 'Provider booking API',
+            description: 'Real-time appointment booking with SiSalute network providers',
+            acceptanceCriteria: ['Search by specialty and location', 'Real-time availability', 'Booking confirmation', 'Reminder notifications'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 7,
+            assignedTeam: 'Integration Team',
+            tasks: [
+              { id: 'task-hp-006', storyId: 'story-hp-003', title: 'SiSalute API connector', description: 'Connect to SiSalute provider availability system', status: 'done', assignee: 'Mattia Fontana', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-hp-007', storyId: 'story-hp-003', title: 'Eligibility verification', description: 'Real-time coverage check before booking', status: 'in-progress', assignee: 'Sofia Amato', estimatedHours: 12, actualHours: 8, priority: 'high' }
             ]
           }
         ],
@@ -1214,195 +1143,388 @@ export const safeProjects: SAFeProject[] = [
       }
     ],
     resources: [
-      { id: 'res-reg-001', name: 'Victoria Adams', role: 'PM', allocation: 100, team: 'Regulatory Tech ART', costRate: 850 },
-      { id: 'res-reg-002', name: 'Nina Patel', role: 'Developer', allocation: 100, team: 'RegTech Dev', costRate: 700 },
-      { id: 'res-reg-003', name: 'George Clark', role: 'Developer', allocation: 100, team: 'RegTech Dev', costRate: 650 }
+      { id: 'res-hp-001', name: 'Isabella Caruso', role: 'PM', allocation: 100, team: 'Health Platform ART', costRate: 800 },
+      { id: 'res-hp-002', name: 'Lorenzo Parisi', role: 'Architect', allocation: 100, team: 'Health Product Team', costRate: 850 },
+      { id: 'res-hp-003', name: 'Sofia Amato', role: 'BA', allocation: 100, team: 'Health Product Team', costRate: 650 },
+      { id: 'res-hp-004', name: 'Mattia Fontana', role: 'Developer', allocation: 80, team: 'Integration Team', costRate: 700 }
     ],
-    totalFTE: 4.0,
+    totalFTE: 5.5,
     milestones: [
-      { id: 'ms-reg-001', name: 'QRT Automation', targetDate: '2025-06-30', status: 'at-risk', deliverables: ['20 QRTs automated', 'XBRL generation'], piNumber: 4 },
-      { id: 'ms-reg-002', name: 'Full Reporting Suite', targetDate: '2025-09-30', status: 'on-track', deliverables: ['All regulatory returns', 'Audit dashboard'], piNumber: 5 }
+      { id: 'ms-hp-001', name: 'Product Engine MVP', targetDate: '2025-06-30', status: 'completed', deliverables: ['Basic module builder', 'Core pricing'], piNumber: 2 },
+      { id: 'ms-hp-002', name: 'SiSalute Integration', targetDate: '2025-10-31', status: 'on-track', deliverables: ['Provider booking', 'Eligibility check'], piNumber: 3 },
+      { id: 'ms-hp-003', name: 'Full Phygital Launch', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Cross-sell engine', 'Digital health card', 'Mobile app'], piNumber: 5 }
     ],
     dependencies: [
-      { id: 'dep-reg-001', sourceProjectId: 'proj-regulatory-reporting', targetProjectId: 'proj-data-foundation', type: 'data-dependency', health: 'yellow', description: 'Requires consolidated financial data from data lake', impactIfDelayed: 'Manual data extraction required', financialImpact: 800000 }
+      { id: 'dep-hp-001', sourceProjectId: 'proj-health-phygital', targetProjectId: 'proj-life-protection', type: 'related', health: 'green', description: 'Health products bundled with life protection offerings', impactIfDelayed: 'Cannot launch health-life bundle products', financialImpact: 1800000 },
+      { id: 'dep-hp-002', sourceProjectId: 'proj-health-phygital', targetProjectId: 'proj-health-integration', type: 'api-dependency', health: 'yellow', description: 'Depends on SiSalute-Santagostino network unification', impactIfDelayed: 'Limited provider network at launch', financialImpact: 2500000 }
     ],
     financials: {
-      budget: 4500000,
-      spent: 3100000,
-      forecast: 4800000,
-      currency: '$',
-      laborCost: 2400000,
-      vendorCost: 800000,
-      infrastructureCost: 400000,
-      contingency: 400000,
-      roi: { projected: 8000000, confidence: 75, paybackMonths: 16 }
+      budget: 10000000,
+      spent: 4200000,
+      forecast: 9800000,
+      currency: '€',
+      laborCost: 3500000,
+      vendorCost: 1500000,
+      infrastructureCost: 1000000,
+      contingency: 800000,
+      roi: { projected: 45000000, confidence: 80, paybackMonths: 16 }
     },
     aiRecommendations: [
-      'QRT milestone at-risk - consider parallel development of remaining templates',
-      'EIOPA deadline is fixed - escalate blockers immediately',
-      'Data Foundation dependency causing 2-week delays'
+      'Health product adoption tracking shows strong demand for dental and optical modules',
+      'SiSalute provider network coverage gaps in Southern Italy - prioritize onboarding',
+      'Consider wellness program integration to reduce claims frequency'
     ],
     vroInsights: [
-      'Compliance risk: Late filing penalties could exceed $5M',
-      'Process improvement: Automation will free 12 FTE annually',
-      'Pattern: Similar projects show highest risk in data mapping phase'
+      'Market growth: Italian health insurance market growing 8% annually',
+      'Value pattern: Phygital health platforms show 25% higher retention at peer companies',
+      'Strategic fit: Health is key growth pillar in Unipol 2025-2027 plan'
     ],
     pmoDataFeeds: [
-      'Jira: 52 stories completed, 12 in progress, 18 in backlog'
-    ],
-    riskFlags: [
-      'QRT automation milestone at-risk',
-      'Data Foundation dependency on yellow',
-      'EIOPA deadline is regulatory requirement'
-    ],
-    velocity: 35,
-    burndownHealth: 72,
-    qualityScore: 88
-  },
-
-  {
-    id: 'proj-fraud-detection',
-    name: 'AI-Powered Fraud Detection',
-    description: 'Machine learning platform for real-time fraud detection across all transaction types with automated alerting.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Risk Management',
-    artName: 'Security Intelligence ART',
-    safeStage: 'analyzing',
-    status: 'green',
-    priority: 'high',
-    startDate: '2025-07-01',
-    targetEndDate: '2026-06-30',
-    currentPI: 1,
-    totalPIs: 4,
-    features: [],
-    resources: [
-      { id: 'res-fraud-001', name: 'Dr. Rebecca Stone', role: 'Architect', allocation: 50, team: 'Security Intelligence ART', costRate: 1100 }
-    ],
-    totalFTE: 0.5,
-    milestones: [
-      { id: 'ms-fraud-001', name: 'ML Model Design', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Algorithm selection', 'Training data requirements'], piNumber: 1 }
-    ],
-    dependencies: [
-      { id: 'dep-fraud-001', sourceProjectId: 'proj-fraud-detection', targetProjectId: 'proj-data-foundation', type: 'data-dependency', health: 'green', description: 'Requires transaction data from data lake', impactIfDelayed: 'Limited training data availability', financialImpact: 500000 }
-    ],
-    financials: {
-      budget: 3200000,
-      spent: 120000,
-      forecast: 3200000,
-      currency: '$',
-      laborCost: 80000,
-      vendorCost: 0,
-      infrastructureCost: 20000,
-      contingency: 320000,
-      roi: { projected: 12000000, confidence: 70, paybackMonths: 14 }
-    },
-    aiRecommendations: [
-      'Early results show 40% reduction in false positives achievable',
-      'Consider ensemble model approach for best accuracy'
-    ],
-    vroInsights: [
-      'Value potential: $8M annual fraud loss reduction',
-      'Benchmark: Industry leaders achieving 95% detection rate'
-    ],
-    pmoDataFeeds: [
-      'Confluence: Research phase documentation'
+      'Jira: 42 stories completed, 10 in progress, 16 in backlog',
+      'SiSalute: 6,200 providers in network',
+      'Analytics: 15,000 module configurations tested in sandbox'
     ],
     riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
+    velocity: 40,
+    burndownHealth: 88,
+    qualityScore: 90
   },
 
   {
-    id: 'proj-grc-platform',
-    name: 'Integrated GRC Platform',
-    description: 'Unified Governance, Risk, and Compliance platform consolidating policy management, risk registers, and control testing.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Regulatory Excellence',
-    artName: 'GRC Technology ART',
-    safeStage: 'funnel',
-    status: 'green',
-    priority: 'medium',
-    startDate: '2026-01-01',
-    targetEndDate: '2026-12-31',
-    currentPI: 0,
-    totalPIs: 4,
-    features: [],
-    resources: [
-      { id: 'res-grc-001', name: 'Thomas Wright', role: 'BA', allocation: 25, team: 'GRC Technology ART', costRate: 600 }
-    ],
-    totalFTE: 0.25,
-    milestones: [
-      { id: 'ms-grc-001', name: 'RFP Complete', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Vendor shortlist', 'Business case'], piNumber: 0 }
-    ],
-    dependencies: [],
-    financials: {
-      budget: 5000000,
-      spent: 25000,
-      forecast: 5000000,
-      currency: '$',
-      laborCost: 15000,
-      vendorCost: 0,
-      infrastructureCost: 0,
-      contingency: 500000,
-      roi: { projected: 10000000, confidence: 60, paybackMonths: 24 }
-    },
-    aiRecommendations: [
-      'Strong build vs buy candidates - recommend thorough evaluation',
-      'Integration with existing ServiceNow GRC module possible'
-    ],
-    vroInsights: [
-      'Strategic alignment: Supports 2027 audit efficiency targets',
-      'Process consolidation: Currently 8 systems for GRC activities'
-    ],
-    pmoDataFeeds: [
-      'SharePoint: Initial requirements gathering'
-    ],
-    riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
-  },
-
-  // ============ CORPORATE INVESTMENTS (2 projects) ============
-  {
-    id: 'proj-esg-reporting',
-    name: 'ESG Analytics & Reporting',
-    description: 'Comprehensive ESG scoring, carbon footprint tracking, and sustainability reporting for investment portfolios.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Sustainable Finance',
-    artName: 'Sustainable Investment ART',
+    id: 'proj-health-virtual',
+    name: 'Virtual Care & Care Manager',
+    description: 'Digital health advisory platform with telemedicine, AI-powered triage, and personalized care management. Combines virtual consultations with proactive health monitoring for Unipol health policyholders.',
+    bu: 'Health Insurance',
+    portfolioTheme: 'Digital Health',
+    artName: 'Digital Care ART',
     safeStage: 'implementing',
     status: 'green',
     priority: 'high',
-    startDate: '2025-02-01',
-    targetEndDate: '2025-11-30',
+    startDate: '2025-04-01',
+    targetEndDate: '2026-01-31',
     currentPI: 2,
     totalPIs: 4,
     features: [
       {
-        id: 'feat-esg-scoring',
-        epicId: 'proj-esg-reporting',
-        title: 'ESG Scoring Engine',
-        description: 'Proprietary ESG scoring methodology with third-party data integration',
-        benefitHypothesis: 'Differentiated ESG insights driving $500M+ in sustainable AUM',
-        acceptanceCriteria: ['Score 10,000+ securities', 'Monthly refresh', 'Audit trail'],
+        id: 'feat-hv-telemedicine',
+        epicId: 'proj-health-virtual',
+        title: 'Telemedicine Platform',
+        description: 'Video consultation platform with integrated medical record sharing',
+        benefitHypothesis: 'Reduce unnecessary ER visits by 20% through virtual triage, saving €8M annually',
+        acceptanceCriteria: ['HD video consultations', 'Multi-specialty support', 'Prescription generation', 'Medical record integration'],
         wsjfScore: 30,
         status: 'implementing',
         targetPI: 2,
         stories: [
           {
-            id: 'story-esg-001',
-            featureId: 'feat-esg-scoring',
-            title: 'MSCI ESG data integration',
-            description: 'Ingest MSCI ESG ratings and scores',
-            acceptanceCriteria: ['Daily data feed', 'Historical scores', 'Coverage tracking'],
-            storyPoints: 8,
-            status: 'done',
+            id: 'story-hv-001',
+            featureId: 'feat-hv-telemedicine',
+            title: 'Video consultation module',
+            description: 'WebRTC-based video consultation with screen sharing for medical imaging',
+            acceptanceCriteria: ['Low-latency video (<150ms)', 'Screen sharing for test results', 'Session recording (with consent)', 'Mobile and desktop support'],
+            storyPoints: 13,
+            status: 'in-progress',
             sprint: 5,
-            assignedTeam: 'ESG Tech Team',
+            assignedTeam: 'Telehealth Team',
             tasks: [
-              { id: 'task-esg-001', storyId: 'story-esg-001', title: 'MSCI API connector', description: 'Build MSCI API integration', status: 'done', assignee: 'Anna Schmidt', estimatedHours: 16, actualHours: 14, priority: 'high' }
+              { id: 'task-hv-001', storyId: 'story-hv-001', title: 'WebRTC video engine', description: 'Build video consultation infrastructure', status: 'done', assignee: 'Antonio Bruno', estimatedHours: 24, actualHours: 26, priority: 'high' },
+              { id: 'task-hv-002', storyId: 'story-hv-001', title: 'Doctor scheduling system', description: 'Appointment and availability management', status: 'in-progress', assignee: 'Margherita Serra', estimatedHours: 16, actualHours: 10, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-hv-002',
+            featureId: 'feat-hv-telemedicine',
+            title: 'E-prescription integration',
+            description: 'Digital prescription generation compliant with Italian pharmacy regulations',
+            acceptanceCriteria: ['SSN-compliant prescriptions', 'Pharmacy network integration', 'Drug interaction checking', 'Patient notification'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 6,
+            assignedTeam: 'Telehealth Team',
+            tasks: [
+              { id: 'task-hv-003', storyId: 'story-hv-002', title: 'SSN prescription API', description: 'Integration with Sistema Sanitario Nazionale', status: 'todo', assignee: 'Antonio Bruno', estimatedHours: 20, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-hv-triage',
+        epicId: 'proj-health-virtual',
+        title: 'AI Triage & Care Navigation',
+        description: 'AI-powered symptom assessment and care pathway recommendation',
+        benefitHypothesis: 'Route 60% of care requests to appropriate channel automatically, reducing wait times by 50%',
+        acceptanceCriteria: ['Symptom assessment chatbot', 'Urgency classification', 'Care pathway recommendations', 'Escalation to human triage'],
+        wsjfScore: 26,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-hv-003',
+            featureId: 'feat-hv-triage',
+            title: 'Symptom assessment chatbot',
+            description: 'Conversational AI for initial symptom evaluation',
+            acceptanceCriteria: ['Cover 200+ symptoms', 'Medical accuracy validated by physicians', 'Multi-language (IT/EN)', 'Urgency scoring'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'AI Health Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-hv-telemedicine']
+      }
+    ],
+    resources: [
+      { id: 'res-hv-001', name: 'Antonio Bruno', role: 'Architect', allocation: 100, team: 'Digital Care ART', costRate: 850 },
+      { id: 'res-hv-002', name: 'Margherita Serra', role: 'Developer', allocation: 100, team: 'Telehealth Team', costRate: 650 },
+      { id: 'res-hv-003', name: 'Claudia Martini', role: 'PO', allocation: 100, team: 'Digital Care ART', costRate: 750 }
+    ],
+    totalFTE: 4.0,
+    milestones: [
+      { id: 'ms-hv-001', name: 'Telemedicine Beta', targetDate: '2025-08-31', status: 'on-track', deliverables: ['Video consultations', 'Doctor scheduling'], piNumber: 2 },
+      { id: 'ms-hv-002', name: 'AI Triage Launch', targetDate: '2025-11-30', status: 'on-track', deliverables: ['Symptom chatbot', 'Care navigation'], piNumber: 3 },
+      { id: 'ms-hv-003', name: 'Full Platform Launch', targetDate: '2026-01-31', status: 'on-track', deliverables: ['E-prescriptions', 'Care manager'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-hv-001', sourceProjectId: 'proj-health-virtual', targetProjectId: 'proj-health-phygital', type: 'api-dependency', health: 'green', description: 'Virtual care integrated into phygital health journey', impactIfDelayed: 'Virtual care operates as standalone service', financialImpact: 1200000 }
+    ],
+    financials: {
+      budget: 6000000,
+      spent: 1800000,
+      forecast: 5800000,
+      currency: '€',
+      laborCost: 1500000,
+      vendorCost: 500000,
+      infrastructureCost: 400000,
+      contingency: 500000,
+      roi: { projected: 22000000, confidence: 78, paybackMonths: 14 }
+    },
+    aiRecommendations: [
+      'Telemedicine adoption accelerating post-COVID - consider expanding specialist network',
+      'AI triage model should be validated by Italian medical board before launch',
+      'Consider integration with wearable devices for proactive health monitoring'
+    ],
+    vroInsights: [
+      'Market trend: Italian telemedicine market growing 15% annually',
+      'Value pattern: Virtual care reduces average health claim cost by 12%',
+      'Customer satisfaction: Digital health services increase NPS by 20+ points'
+    ],
+    pmoDataFeeds: [
+      'Jira: 20 stories completed, 4 in progress, 14 in backlog',
+      'Telemedicine: 500 beta consultations completed with 4.6/5 satisfaction'
+    ],
+    riskFlags: [],
+    velocity: 32,
+    burndownHealth: 90,
+    qualityScore: 88
+  },
+
+  {
+    id: 'proj-health-integration',
+    name: 'SiSalute-Santagostino Integration',
+    description: 'Integration of SiSalute welfare platform with Santagostino health center network to create Italy\'s leading phygital health ecosystem. Unifies provider network, medical records, and service delivery across both entities.',
+    bu: 'Health Insurance',
+    portfolioTheme: 'Health Ecosystem',
+    artName: 'Health Integration ART',
+    safeStage: 'implementing',
+    status: 'amber',
+    priority: 'high',
+    startDate: '2025-03-01',
+    targetEndDate: '2026-02-28',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-hi-network',
+        epicId: 'proj-health-integration',
+        title: 'Unified Provider Network',
+        description: 'Merge SiSalute and Santagostino provider databases into single searchable network',
+        benefitHypothesis: 'Create Italy\'s largest integrated health network with 8,000+ providers',
+        acceptanceCriteria: ['Single provider directory', 'Unified credentialing', 'Fee schedule harmonization', 'Quality metrics integration'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-hi-001',
+            featureId: 'feat-hi-network',
+            title: 'Provider data migration',
+            description: 'Migrate and reconcile provider data from both platforms',
+            acceptanceCriteria: ['Deduplicate providers', 'Standardize specialties taxonomy', 'Migrate fee schedules', 'Validate contact information'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Data Migration Team',
+            tasks: [
+              { id: 'task-hi-001', storyId: 'story-hi-001', title: 'Provider deduplication', description: 'Match and merge provider records across systems', status: 'done', assignee: 'Riccardo Neri', estimatedHours: 20, actualHours: 24, priority: 'high' },
+              { id: 'task-hi-002', storyId: 'story-hi-001', title: 'Specialty taxonomy mapping', description: 'Harmonize specialty codes between platforms', status: 'in-progress', assignee: 'Giorgia Villa', estimatedHours: 12, actualHours: 8, priority: 'high' },
+              { id: 'task-hi-003', storyId: 'story-hi-001', title: 'Fee schedule reconciliation', description: 'Align fee schedules across networks', status: 'todo', assignee: 'Riccardo Neri', estimatedHours: 16, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-hi-records',
+        epicId: 'proj-health-integration',
+        title: 'Integrated Medical Records',
+        description: 'Unified medical record view across SiSalute and Santagostino services',
+        benefitHypothesis: 'Improve care coordination and reduce duplicate tests by 25%',
+        acceptanceCriteria: ['GDPR-compliant data sharing', 'Patient consent management', 'Cross-platform record view', 'HL7 FHIR compliance'],
+        wsjfScore: 24,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-hi-002',
+            featureId: 'feat-hi-records',
+            title: 'FHIR interoperability layer',
+            description: 'HL7 FHIR API for medical record exchange between platforms',
+            acceptanceCriteria: ['FHIR R4 compliance', 'Patient, Encounter, Observation resources', 'OAuth2 authorization', 'Audit logging'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'Health Interop Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-hi-network']
+      }
+    ],
+    resources: [
+      { id: 'res-hi-001', name: 'Riccardo Neri', role: 'PM', allocation: 100, team: 'Health Integration ART', costRate: 800 },
+      { id: 'res-hi-002', name: 'Giorgia Villa', role: 'Developer', allocation: 100, team: 'Data Migration Team', costRate: 650 },
+      { id: 'res-hi-003', name: 'Filippo Barbieri', role: 'Architect', allocation: 80, team: 'Health Interop Team', costRate: 850 }
+    ],
+    totalFTE: 3.5,
+    milestones: [
+      { id: 'ms-hi-001', name: 'Provider Network Unified', targetDate: '2025-09-30', status: 'at-risk', deliverables: ['Single directory', 'Fee harmonization'], piNumber: 2 },
+      { id: 'ms-hi-002', name: 'Medical Records Integration', targetDate: '2025-12-31', status: 'on-track', deliverables: ['FHIR API', 'Cross-platform records'], piNumber: 3 },
+      { id: 'ms-hi-003', name: 'Full Integration', targetDate: '2026-02-28', status: 'on-track', deliverables: ['Unified platform', 'Single patient experience'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-hi-001', sourceProjectId: 'proj-health-integration', targetProjectId: 'proj-health-phygital', type: 'blocks', health: 'yellow', description: 'Phygital health platform depends on unified provider network', impactIfDelayed: 'Phygital platform launches with limited provider network', financialImpact: 2500000 }
+    ],
+    financials: {
+      budget: 5000000,
+      spent: 1600000,
+      forecast: 5300000,
+      currency: '€',
+      laborCost: 1300000,
+      vendorCost: 500000,
+      infrastructureCost: 300000,
+      contingency: 400000,
+      roi: { projected: 18000000, confidence: 72, paybackMonths: 18 }
+    },
+    aiRecommendations: [
+      'Provider deduplication taking longer than expected - consider fuzzy matching algorithms',
+      'Fee schedule harmonization requires business stakeholder alignment - escalate to steering committee',
+      'FHIR compliance will future-proof integration for Fascicolo Sanitario Elettronico (FSE)'
+    ],
+    vroInsights: [
+      'Strategic value: Unified network creates defensible competitive moat in Italian health market',
+      'Scale advantage: Combined network of 8,000+ providers is 3x nearest competitor',
+      'Synergy tracking: €15M annual synergy target from network unification'
+    ],
+    pmoDataFeeds: [
+      'Jira: 15 stories completed, 4 in progress, 10 in backlog',
+      'Data quality: 82% of provider records reconciled'
+    ],
+    riskFlags: [
+      'Provider network unification milestone at-risk due to data quality issues',
+      'Fee schedule harmonization requires sensitive commercial negotiations',
+      'Budget overrun of €300K expected due to data migration complexity'
+    ],
+    velocity: 28,
+    burndownHealth: 72,
+    qualityScore: 80
+  },
+
+  // ============ LIFE INSURANCE (3 projects) ============
+  {
+    id: 'proj-life-capitallight',
+    name: 'Capital-Light Product Suite',
+    description: 'Development of unit-linked and pure protection life insurance products to reduce Solvency II capital requirements. Shifts portfolio from traditional guaranteed products to capital-efficient structures.',
+    bu: 'Life Insurance',
+    portfolioTheme: 'Capital Optimization',
+    artName: 'Life Product ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-02-01',
+    targetEndDate: '2025-12-31',
+    currentPI: 3,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-lc-unitlinked',
+        epicId: 'proj-life-capitallight',
+        title: 'Next-Gen Unit-Linked Platform',
+        description: 'Flexible unit-linked products with ESG fund options and lifecycle investment strategies',
+        benefitHypothesis: 'Grow unit-linked GWP by €500M while reducing SCR by 15%',
+        acceptanceCriteria: ['20+ fund options including ESG', 'Lifecycle auto-rebalancing', 'Real-time NAV calculation', 'PRIIP KID generation'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-lc-001',
+            featureId: 'feat-lc-unitlinked',
+            title: 'Fund management module',
+            description: 'Administration of internal and external fund links',
+            acceptanceCriteria: ['Fund NAV daily import', 'Switch processing', 'Fee calculation', 'Fund performance reporting'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Life Systems Team',
+            tasks: [
+              { id: 'task-lc-001', storyId: 'story-lc-001', title: 'NAV import pipeline', description: 'Daily NAV feed from asset managers', status: 'done', assignee: 'Vincenzo Palumbo', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-lc-002', storyId: 'story-lc-001', title: 'Switch engine', description: 'Fund switching with validation rules', status: 'in-progress', assignee: 'Alessia Rinaldi', estimatedHours: 16, actualHours: 10, priority: 'high' },
+              { id: 'task-lc-003', storyId: 'story-lc-001', title: 'Fee calculation module', description: 'Management fee, entry/exit fee computation', status: 'todo', assignee: 'Vincenzo Palumbo', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-lc-002',
+            featureId: 'feat-lc-unitlinked',
+            title: 'PRIIP KID generator',
+            description: 'Automated generation of PRIIP Key Information Documents',
+            acceptanceCriteria: ['Comply with EU PRIIP regulation', 'Performance scenario calculations', 'Cost disclosure', 'Multi-language support (IT/EN/DE)'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'Regulatory Compliance',
+            tasks: [
+              { id: 'task-lc-004', storyId: 'story-lc-002', title: 'KID template engine', description: 'PDF generation for PRIIP KID documents', status: 'todo', assignee: 'Alessia Rinaldi', estimatedHours: 16, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-lc-protection',
+        epicId: 'proj-life-capitallight',
+        title: 'Pure Protection Product Range',
+        description: 'Term life and critical illness products with simplified underwriting',
+        benefitHypothesis: 'Capture €200M protection gap with capital-efficient term products',
+        acceptanceCriteria: ['Term life up to 30 years', 'Critical illness cover', 'Simplified underwriting for <€200K', 'Accelerated issue for young lives'],
+        wsjfScore: 26,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-lc-003',
+            featureId: 'feat-lc-protection',
+            title: 'Simplified underwriting engine',
+            description: 'Rules-based underwriting for standard risk profiles',
+            acceptanceCriteria: ['Auto-accept 70% of applications', 'Medical questionnaire scoring', 'BMI and lifestyle factors', 'Referral for non-standard risks'],
+            storyPoints: 13,
+            status: 'done',
+            sprint: 6,
+            assignedTeam: 'Underwriting Tech',
+            tasks: [
+              { id: 'task-lc-005', storyId: 'story-lc-003', title: 'Underwriting rules engine', description: 'Drools-based rules for life underwriting', status: 'done', assignee: 'Pietro Valenti', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-lc-006', storyId: 'story-lc-003', title: 'Medical scoring algorithm', description: 'Score medical questionnaire responses', status: 'done', assignee: 'Giuliana Leone', estimatedHours: 16, actualHours: 14, priority: 'high' }
             ]
           }
         ],
@@ -1410,93 +1532,1148 @@ export const safeProjects: SAFeProject[] = [
       }
     ],
     resources: [
-      { id: 'res-esg-001', name: 'Dr. Michael Foster', role: 'PO', allocation: 100, team: 'Sustainable Investment ART', costRate: 850 },
-      { id: 'res-esg-002', name: 'Anna Schmidt', role: 'Developer', allocation: 100, team: 'ESG Tech Team', costRate: 700 }
+      { id: 'res-lc-001', name: 'Vincenzo Palumbo', role: 'PM', allocation: 100, team: 'Life Product ART', costRate: 800 },
+      { id: 'res-lc-002', name: 'Alessia Rinaldi', role: 'Developer', allocation: 100, team: 'Life Systems Team', costRate: 700 },
+      { id: 'res-lc-003', name: 'Pietro Valenti', role: 'Architect', allocation: 80, team: 'Underwriting Tech', costRate: 850 },
+      { id: 'res-lc-004', name: 'Giuliana Leone', role: 'BA', allocation: 60, team: 'Regulatory Compliance', costRate: 650 }
+    ],
+    totalFTE: 4.5,
+    milestones: [
+      { id: 'ms-lc-001', name: 'Protection Products Live', targetDate: '2025-07-31', status: 'completed', deliverables: ['Term life product', 'Simplified underwriting'], piNumber: 2 },
+      { id: 'ms-lc-002', name: 'Unit-Linked Platform', targetDate: '2025-10-31', status: 'on-track', deliverables: ['Fund management', 'NAV processing'], piNumber: 3 },
+      { id: 'ms-lc-003', name: 'Full Product Suite', targetDate: '2025-12-31', status: 'on-track', deliverables: ['ESG funds', 'PRIIP KIDs', 'Lifecycle strategies'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-lc-001', sourceProjectId: 'proj-life-capitallight', targetProjectId: 'proj-life-protection', type: 'related', health: 'green', description: 'Capital-light products feed into protection bundling platform', impactIfDelayed: 'Bundling limited to existing product range', financialImpact: 1500000 }
+    ],
+    financials: {
+      budget: 8000000,
+      spent: 3800000,
+      forecast: 7800000,
+      currency: '€',
+      laborCost: 3200000,
+      vendorCost: 800000,
+      infrastructureCost: 600000,
+      contingency: 600000,
+      roi: { projected: 38000000, confidence: 82, paybackMonths: 14 }
+    },
+    aiRecommendations: [
+      'Unit-linked demand strong among millennials - consider digital-first distribution',
+      'ESG fund selection critical for differentiation - partner with top-tier ESG managers',
+      'PRIIP KID automation will save 2,000+ hours annually in regulatory compliance'
+    ],
+    vroInsights: [
+      'Capital efficiency: Unit-linked products require 1/3 of SCR vs traditional guaranteed',
+      'Market trend: Italian unit-linked market growing 12% annually',
+      'Strategic alignment: Supports Unipol target of 50% capital-light mix by 2027'
+    ],
+    pmoDataFeeds: [
+      'Jira: 35 stories completed, 6 in progress, 10 in backlog',
+      'Fund platform: 22 funds configured for launch'
+    ],
+    riskFlags: [],
+    velocity: 38,
+    burndownHealth: 90,
+    qualityScore: 92
+  },
+
+  {
+    id: 'proj-life-protection',
+    name: 'Protection Bundling Platform',
+    description: 'Platform for bundling life protection products with Non-Life products to increase protection penetration. Enables seamless cross-sell of life cover at point of Non-Life purchase.',
+    bu: 'Life Insurance',
+    portfolioTheme: 'Cross-Sell Excellence',
+    artName: 'Bundling Technology ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-04-01',
+    targetEndDate: '2026-01-31',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-lp-engine',
+        epicId: 'proj-life-protection',
+        title: 'Bundle Configuration Engine',
+        description: 'Rules engine for creating and pricing protection bundles with Non-Life products',
+        benefitHypothesis: 'Increase life protection attach rate from 8% to 20% on motor policies',
+        acceptanceCriteria: ['Bundle motor + life protection', 'Bundle home + life protection', 'Dynamic discount calculation', 'Regulatory compliance checks'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-lp-001',
+            featureId: 'feat-lp-engine',
+            title: 'Bundle rules configuration',
+            description: 'Define eligible product combinations and pricing rules',
+            acceptanceCriteria: ['Motor + term life bundle', 'Home + accident bundle', 'Discount tiers based on coverage', 'Exclude conflicting coverages'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Bundle Product Team',
+            tasks: [
+              { id: 'task-lp-001', storyId: 'story-lp-001', title: 'Rules engine setup', description: 'Configure bundle eligibility rules', status: 'done', assignee: 'Daniele Vitali', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-lp-002', storyId: 'story-lp-001', title: 'Discount calculation', description: 'Dynamic pricing for bundle discounts', status: 'in-progress', assignee: 'Serena Gatti', estimatedHours: 12, actualHours: 8, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-lp-002',
+            featureId: 'feat-lp-engine',
+            title: 'Agent quoting integration',
+            description: 'Integrate bundle recommendations into agency quoting workflow',
+            acceptanceCriteria: ['Show bundle options during quote', 'One-click add to cart', 'Combined premium display', 'Training materials for agents'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 6,
+            assignedTeam: 'Agency Integration',
+            tasks: [
+              { id: 'task-lp-003', storyId: 'story-lp-002', title: 'Quote flow integration', description: 'Add bundle step to agency quoting tool', status: 'todo', assignee: 'Daniele Vitali', estimatedHours: 16, actualHours: 0, priority: 'high' },
+              { id: 'task-lp-004', storyId: 'story-lp-002', title: 'Bundle analytics', description: 'Track bundle conversion rates', status: 'todo', assignee: 'Serena Gatti', estimatedHours: 8, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-lp-analytics',
+        epicId: 'proj-life-protection',
+        title: 'Protection Gap Analytics',
+        description: 'AI-driven analysis of customer protection gaps to drive targeted bundle recommendations',
+        benefitHypothesis: 'Identify €2B protection gap in existing customer base for targeted cross-sell',
+        acceptanceCriteria: ['Protection gap score per customer', 'Life event triggers', 'Propensity-to-buy model', 'Agent dashboard for gap insights'],
+        wsjfScore: 24,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-lp-003',
+            featureId: 'feat-lp-analytics',
+            title: 'Protection gap scoring model',
+            description: 'ML model to estimate individual customer protection gaps',
+            acceptanceCriteria: ['Income-based coverage adequacy', 'Family composition analysis', 'Existing coverage deduction', 'Gap visualization for agents'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'Analytics Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-lp-engine']
+      }
+    ],
+    resources: [
+      { id: 'res-lp-001', name: 'Daniele Vitali', role: 'PM', allocation: 100, team: 'Bundling Technology ART', costRate: 800 },
+      { id: 'res-lp-002', name: 'Serena Gatti', role: 'Developer', allocation: 100, team: 'Bundle Product Team', costRate: 650 },
+      { id: 'res-lp-003', name: 'Fabio Santini', role: 'BA', allocation: 80, team: 'Agency Integration', costRate: 600 }
     ],
     totalFTE: 3.0,
     milestones: [
-      { id: 'ms-esg-001', name: 'Scoring Engine Live', targetDate: '2025-08-31', status: 'on-track', deliverables: ['ESG scores for all holdings', 'Client reports'], piNumber: 2 },
-      { id: 'ms-esg-002', name: 'Carbon Analytics', targetDate: '2025-11-30', status: 'on-track', deliverables: ['Scope 1-3 emissions', 'Net zero pathway'], piNumber: 4 }
+      { id: 'ms-lp-001', name: 'Bundle Engine MVP', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Motor-life bundles', 'Basic pricing'], piNumber: 2 },
+      { id: 'ms-lp-002', name: 'Agency Integration', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Agent quoting integration', 'Bundle analytics'], piNumber: 3 },
+      { id: 'ms-lp-003', name: 'Full Bundling Platform', targetDate: '2026-01-31', status: 'on-track', deliverables: ['All bundle types', 'Gap analytics', 'Performance tracking'], piNumber: 4 }
     ],
-    dependencies: [],
+    dependencies: [
+      { id: 'dep-lp-001', sourceProjectId: 'proj-life-protection', targetProjectId: 'proj-agency-crm', type: 'api-dependency', health: 'green', description: 'Bundle recommendations displayed in CRM during customer interactions', impactIfDelayed: 'Agents cannot see bundle options in CRM', financialImpact: 1800000 },
+      { id: 'dep-lp-002', sourceProjectId: 'proj-life-protection', targetProjectId: 'proj-life-capitallight', type: 'related', health: 'green', description: 'Depends on capital-light product availability for bundling', impactIfDelayed: 'Limited to existing product range', financialImpact: 1000000 }
+    ],
     financials: {
-      budget: 2200000,
-      spent: 850000,
-      forecast: 2100000,
-      currency: '$',
-      laborCost: 650000,
-      vendorCost: 350000,
-      infrastructureCost: 150000,
-      contingency: 200000,
-      roi: { projected: 15000000, confidence: 78, paybackMonths: 8 }
+      budget: 5000000,
+      spent: 1500000,
+      forecast: 4800000,
+      currency: '€',
+      laborCost: 1200000,
+      vendorCost: 400000,
+      infrastructureCost: 300000,
+      contingency: 400000,
+      roi: { projected: 28000000, confidence: 80, paybackMonths: 12 }
     },
     aiRecommendations: [
-      'Client demand exceeding expectations - consider accelerating timeline',
-      'TCFD reporting requirements coming - prepare disclosure templates'
+      'Bundle conversion data shows motor-life combination most popular - prioritize this bundle type',
+      'Consider micro-insurance options for younger demographics',
+      'Agent training on bundle selling is critical for adoption'
     ],
     vroInsights: [
-      'Market opportunity: ESG AUM growing 25% annually',
-      'Competitive advantage: Proprietary scoring methodology differentiator',
-      'Regulatory driver: SFDR requirements making this mandatory'
+      'Value pattern: Protection bundling increases customer lifetime value by 35% at peer insurers',
+      'Market opportunity: Italian protection gap estimated at €200B',
+      'Cross-sell efficiency: Bundle approach 3x more effective than standalone life campaigns'
     ],
     pmoDataFeeds: [
-      'Jira: 25 stories completed, 6 in progress'
+      'Jira: 16 stories completed, 4 in progress, 8 in backlog',
+      'Sales: 1,200 agents enrolled in bundle training program'
     ],
     riskFlags: [],
-    velocity: 28,
-    burndownHealth: 90,
+    velocity: 30,
+    burndownHealth: 88,
     qualityScore: 86
   },
 
   {
-    id: 'proj-alt-investments',
-    name: 'Alternative Investments Platform',
-    description: 'Platform for managing private equity, real estate, and infrastructure investments with valuation and reporting.',
-    bu: 'Corporate & Other',
-    portfolioTheme: 'Investment Capability',
-    artName: 'Private Markets ART',
-    safeStage: 'backlog',
-    status: 'green',
+    id: 'proj-life-savings',
+    name: 'Investment & Savings Product Enlargement',
+    description: 'Expansion of savings and investment product portfolio with new multi-asset solutions, PIR-compliant products, and pension integration for the Italian retail market.',
+    bu: 'Life Insurance',
+    portfolioTheme: 'Product Innovation',
+    artName: 'Savings Platform ART',
+    safeStage: 'implementing',
+    status: 'amber',
     priority: 'medium',
-    startDate: '2025-11-01',
-    targetEndDate: '2026-09-30',
-    currentPI: 0,
+    startDate: '2025-05-01',
+    targetEndDate: '2026-04-30',
+    currentPI: 2,
     totalPIs: 4,
-    features: [],
+    features: [
+      {
+        id: 'feat-ls-multiasset',
+        epicId: 'proj-life-savings',
+        title: 'Multi-Asset Investment Platform',
+        description: 'Platform for creating and managing multi-asset investment products with goal-based investing',
+        benefitHypothesis: 'Attract €1B+ in new savings AUM through differentiated investment solutions',
+        acceptanceCriteria: ['Multi-asset model portfolios', 'Goal-based investment planning', 'Risk profiling (MiFID II compliant)', 'Performance attribution'],
+        wsjfScore: 24,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-ls-001',
+            featureId: 'feat-ls-multiasset',
+            title: 'Risk profiling questionnaire',
+            description: 'MiFID II compliant investor risk profiling with suitability assessment',
+            acceptanceCriteria: ['ESMA-compliant questionnaire', 'Risk profile classification', 'Suitability matching to products', 'Annual review reminders'],
+            storyPoints: 8,
+            status: 'in-progress',
+            sprint: 6,
+            assignedTeam: 'Investment Platform Team',
+            tasks: [
+              { id: 'task-ls-001', storyId: 'story-ls-001', title: 'Questionnaire builder', description: 'Configurable MiFID II questionnaire', status: 'done', assignee: 'Carlo Morandi', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-ls-002', storyId: 'story-ls-001', title: 'Risk scoring engine', description: 'Classify investors into risk profiles', status: 'in-progress', assignee: 'Eleonora Bassi', estimatedHours: 8, actualHours: 5, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-ls-002',
+            featureId: 'feat-ls-multiasset',
+            title: 'Model portfolio engine',
+            description: 'Create and manage model portfolios with automatic rebalancing',
+            acceptanceCriteria: ['5+ model portfolios', 'Quarterly rebalancing', 'Drift tolerance alerts', 'Performance benchmarking'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'Investment Platform Team',
+            tasks: [
+              { id: 'task-ls-003', storyId: 'story-ls-002', title: 'Portfolio construction tool', description: 'Define model portfolio asset allocations', status: 'todo', assignee: 'Carlo Morandi', estimatedHours: 16, actualHours: 0, priority: 'high' },
+              { id: 'task-ls-004', storyId: 'story-ls-002', title: 'Rebalancing engine', description: 'Automated portfolio rebalancing logic', status: 'todo', assignee: 'Eleonora Bassi', estimatedHours: 20, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-ls-pir',
+        epicId: 'proj-life-savings',
+        title: 'PIR Product Integration',
+        description: 'Tax-advantaged Piano Individuale di Risparmio products integrated into savings platform',
+        benefitHypothesis: 'Capture €500M in PIR assets leveraging tax advantage for Italian investors',
+        acceptanceCriteria: ['PIR regulatory compliance', 'Italian investment requirements (70% rule)', 'Tax reporting integration', 'Annual limit tracking'],
+        wsjfScore: 22,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-ls-003',
+            featureId: 'feat-ls-pir',
+            title: 'PIR compliance engine',
+            description: 'Automated PIR eligibility and investment constraint monitoring',
+            acceptanceCriteria: ['Track 70% Italian investment requirement', 'Annual contribution limit enforcement', 'Automatic compliance reporting', 'Tax benefit calculation'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 9,
+            assignedTeam: 'Regulatory Tech',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-ls-multiasset']
+      }
+    ],
     resources: [
-      { id: 'res-alt-001', name: 'James Morrison', role: 'PM', allocation: 25, team: 'Private Markets ART', costRate: 850 }
+      { id: 'res-ls-001', name: 'Carlo Morandi', role: 'PM', allocation: 100, team: 'Savings Platform ART', costRate: 800 },
+      { id: 'res-ls-002', name: 'Eleonora Bassi', role: 'Developer', allocation: 100, team: 'Investment Platform Team', costRate: 700 },
+      { id: 'res-ls-003', name: 'Massimo Testa', role: 'Architect', allocation: 60, team: 'Regulatory Tech', costRate: 850 }
     ],
-    totalFTE: 0.25,
+    totalFTE: 3.5,
     milestones: [
-      { id: 'ms-alt-001', name: 'Vendor Selection', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Platform selection', 'Implementation plan'], piNumber: 0 }
+      { id: 'ms-ls-001', name: 'Risk Profiling Live', targetDate: '2025-09-30', status: 'on-track', deliverables: ['MiFID II profiling', 'Suitability assessment'], piNumber: 2 },
+      { id: 'ms-ls-002', name: 'Model Portfolios', targetDate: '2025-12-31', status: 'at-risk', deliverables: ['5 model portfolios', 'Rebalancing engine'], piNumber: 3 },
+      { id: 'ms-ls-003', name: 'PIR Products Live', targetDate: '2026-04-30', status: 'on-track', deliverables: ['PIR compliance', 'Tax reporting'], piNumber: 4 }
     ],
-    dependencies: [],
+    dependencies: [
+      { id: 'dep-ls-001', sourceProjectId: 'proj-life-savings', targetProjectId: 'proj-banca-life', type: 'related', health: 'yellow', description: 'Savings products distributed through bancassurance channel', impactIfDelayed: 'Bancassurance channel has limited product range', financialImpact: 2000000 }
+    ],
     financials: {
-      budget: 4500000,
-      spent: 50000,
-      forecast: 4500000,
-      currency: '$',
-      laborCost: 35000,
-      vendorCost: 0,
-      infrastructureCost: 0,
-      contingency: 450000,
-      roi: { projected: 18000000, confidence: 65, paybackMonths: 18 }
+      budget: 6000000,
+      spent: 1800000,
+      forecast: 6300000,
+      currency: '€',
+      laborCost: 1500000,
+      vendorCost: 500000,
+      infrastructureCost: 300000,
+      contingency: 500000,
+      roi: { projected: 25000000, confidence: 70, paybackMonths: 20 }
     },
     aiRecommendations: [
-      'Consider cloud-native vendors for flexibility',
-      'Early stakeholder engagement critical for requirements'
+      'PIR market growing 20% - accelerate regulatory compliance workstream',
+      'Model portfolio engine should integrate with Unipol asset management for fund selection',
+      'Consider robo-advisory features for younger demographic targeting'
     ],
     vroInsights: [
-      'Growth opportunity: Alt investments target 20% of AUM by 2027',
-      'Operational risk: Current spreadsheet-based tracking is unsustainable'
+      'Market trend: Italian savings market shifting from deposits to investment products',
+      'Competitive pressure: Bancassurance competitors already offering goal-based investing',
+      'Regulatory opportunity: PIR tax advantages drive significant customer demand'
     ],
     pmoDataFeeds: [
-      'Confluence: Initial scoping'
+      'Jira: 14 stories completed, 4 in progress, 10 in backlog',
+      'Asset Management: 8 fund partners in negotiation'
+    ],
+    riskFlags: [
+      'Model portfolio milestone at-risk due to fund partner onboarding delays',
+      'MiFID II compliance review pending from legal department'
+    ],
+    velocity: 26,
+    burndownHealth: 74,
+    qualityScore: 84
+  },
+
+  // ============ AGENCY NETWORK (3 projects) ============
+  {
+    id: 'proj-agency-crm',
+    name: 'Agency CRM Modernization',
+    description: 'Advanced CRM platform for Unipol\'s 2,400+ exclusive agencies enabling customer centricity, intelligent targeting, and 360-degree client view. Replaces legacy contact management with AI-powered relationship platform.',
+    bu: 'Agency Network',
+    portfolioTheme: 'Distribution Excellence',
+    artName: 'Agency Digital ART',
+    safeStage: 'implementing',
+    status: 'amber',
+    priority: 'critical',
+    startDate: '2024-10-01',
+    targetEndDate: '2026-06-30',
+    currentPI: 4,
+    totalPIs: 7,
+    features: [
+      {
+        id: 'feat-ac-360view',
+        epicId: 'proj-agency-crm',
+        title: 'Customer 360° View',
+        description: 'Unified customer view aggregating all policies, claims, interactions, and life events',
+        benefitHypothesis: 'Increase cross-sell conversion by 25% through complete customer understanding',
+        acceptanceCriteria: ['All active policies visible', 'Claims history', 'Interaction timeline', 'Household/family linkage', 'Risk profile summary'],
+        wsjfScore: 35,
+        status: 'implementing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-ac-001',
+            featureId: 'feat-ac-360view',
+            title: 'Customer data aggregation',
+            description: 'Aggregate customer data from policy admin, claims, and CRM systems',
+            acceptanceCriteria: ['Motor, Non-Motor, Life, Health policies', 'Real-time claims updates', 'Address and contact info consolidated', 'GDPR consent management'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 11,
+            assignedTeam: 'CRM Data Team',
+            tasks: [
+              { id: 'task-ac-001', storyId: 'story-ac-001', title: 'Policy data connector', description: 'Connect all policy admin systems to CRM', status: 'done', assignee: 'Gabriele Martini', estimatedHours: 24, actualHours: 28, priority: 'high' },
+              { id: 'task-ac-002', storyId: 'story-ac-001', title: 'Claims data sync', description: 'Real-time claims data synchronization', status: 'in-progress', assignee: 'Teresa Colombo', estimatedHours: 16, actualHours: 12, priority: 'high' },
+              { id: 'task-ac-003', storyId: 'story-ac-001', title: 'Household linkage', description: 'Link family members and shared policies', status: 'todo', assignee: 'Gabriele Martini', estimatedHours: 20, actualHours: 0, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-ac-002',
+            featureId: 'feat-ac-360view',
+            title: 'Customer dashboard UI',
+            description: 'Agent-facing dashboard with complete customer profile',
+            acceptanceCriteria: ['Policy summary cards', 'Claims timeline', 'Interaction log', 'Next best action suggestions', 'Mobile-responsive design'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 12,
+            assignedTeam: 'CRM Frontend Team',
+            tasks: [
+              { id: 'task-ac-004', storyId: 'story-ac-002', title: 'Dashboard components', description: 'React components for customer profile view', status: 'todo', assignee: 'Camilla Greco', estimatedHours: 24, actualHours: 0, priority: 'high' },
+              { id: 'task-ac-005', storyId: 'story-ac-002', title: 'Next best action widget', description: 'AI-driven suggestion panel for agents', status: 'todo', assignee: 'Teresa Colombo', estimatedHours: 16, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-ac-targeting',
+        epicId: 'proj-agency-crm',
+        title: 'Intelligent Customer Targeting',
+        description: 'AI-powered campaign targeting and lead scoring for agency sales activities',
+        benefitHypothesis: 'Improve campaign response rates by 40% through precision targeting',
+        acceptanceCriteria: ['Propensity models for all product lines', 'Automated campaign lists', 'Lead scoring and prioritization', 'Campaign performance tracking'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 5,
+        stories: [
+          {
+            id: 'story-ac-003',
+            featureId: 'feat-ac-targeting',
+            title: 'Lead scoring model',
+            description: 'ML model to score and prioritize sales leads for agents',
+            acceptanceCriteria: ['Score all customers monthly', 'Product-specific propensity', 'Explainable scoring for agents', 'Performance feedback loop'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 12,
+            assignedTeam: 'Marketing Analytics',
+            tasks: [
+              { id: 'task-ac-006', storyId: 'story-ac-003', title: 'Feature engineering', description: 'Extract predictive features from customer data', status: 'done', assignee: 'Niccolò Farina', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-ac-007', storyId: 'story-ac-003', title: 'Model training pipeline', description: 'Train and validate propensity models', status: 'in-progress', assignee: 'Camilla Greco', estimatedHours: 24, actualHours: 15, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: ['feat-ac-360view']
+      },
+      {
+        id: 'feat-ac-mobile',
+        epicId: 'proj-agency-crm',
+        title: 'Mobile CRM for Agents',
+        description: 'Native mobile app for agents to access CRM, manage appointments, and process quotes on-the-go',
+        benefitHypothesis: 'Increase agent productivity by 20% through mobile-first CRM access',
+        acceptanceCriteria: ['Offline-capable', 'Push notifications for renewals', 'Mobile quoting', 'GPS-based client visit tracking'],
+        wsjfScore: 22,
+        status: 'backlog',
+        targetPI: 6,
+        stories: [
+          {
+            id: 'story-ac-004',
+            featureId: 'feat-ac-mobile',
+            title: 'Mobile CRM app MVP',
+            description: 'Core CRM functionality in native mobile app',
+            acceptanceCriteria: ['Customer search and profile view', 'Appointment calendar', 'Basic quoting', 'Offline data sync'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 15,
+            assignedTeam: 'Mobile Development',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-ac-360view', 'feat-ac-targeting']
+      }
+    ],
+    resources: [
+      { id: 'res-ac-001', name: 'Gabriele Martini', role: 'RTE', allocation: 100, team: 'Agency Digital ART', costRate: 850 },
+      { id: 'res-ac-002', name: 'Teresa Colombo', role: 'Developer', allocation: 100, team: 'CRM Data Team', costRate: 700 },
+      { id: 'res-ac-003', name: 'Camilla Greco', role: 'Developer', allocation: 100, team: 'CRM Frontend Team', costRate: 650 },
+      { id: 'res-ac-004', name: 'Niccolò Farina', role: 'Architect', allocation: 80, team: 'Marketing Analytics', costRate: 900 }
+    ],
+    totalFTE: 7.0,
+    milestones: [
+      { id: 'ms-ac-001', name: 'Data Foundation', targetDate: '2025-06-30', status: 'completed', deliverables: ['Customer data model', 'Initial data migration'], piNumber: 3 },
+      { id: 'ms-ac-002', name: 'Customer 360 View', targetDate: '2025-12-15', status: 'at-risk', deliverables: ['Full customer profile', 'Household linkage'], piNumber: 4 },
+      { id: 'ms-ac-003', name: 'Targeting Engine', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Lead scoring', 'Campaign targeting'], piNumber: 5 },
+      { id: 'ms-ac-004', name: 'Full CRM Launch', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Mobile CRM', 'Full agency rollout'], piNumber: 7 }
+    ],
+    dependencies: [
+      { id: 'dep-ac-001', sourceProjectId: 'proj-agency-crm', targetProjectId: 'proj-motor-pricing', type: 'api-dependency', health: 'green', description: 'CRM integrates pricing API for real-time quoting', impactIfDelayed: 'Agents cannot quote from CRM', financialImpact: 2000000 },
+      { id: 'dep-ac-002', sourceProjectId: 'proj-agency-crm', targetProjectId: 'proj-banca-uniport', type: 'data-dependency', health: 'yellow', description: 'CRM customer data shared with bancassurance platform', impactIfDelayed: 'Duplicate customer management across channels', financialImpact: 1500000 }
+    ],
+    financials: {
+      budget: 12000000,
+      spent: 5500000,
+      forecast: 12800000,
+      currency: '€',
+      laborCost: 4800000,
+      vendorCost: 2000000,
+      infrastructureCost: 1500000,
+      contingency: 1000000,
+      roi: { projected: 55000000, confidence: 75, paybackMonths: 20 }
+    },
+    aiRecommendations: [
+      'Customer 360 milestone at-risk - data quality issues in legacy CRM migration',
+      'Recommend parallel-path development for mobile CRM to recover schedule',
+      'Lead scoring model showing promising results - consider expanding to renewal retention'
+    ],
+    vroInsights: [
+      'Value pattern: Modern CRM implementations yield 15-20% productivity gain at peer agencies',
+      'Strategic importance: CRM is foundational for all distribution excellence initiatives',
+      'Risk: 2,400 agencies require comprehensive change management program for adoption'
+    ],
+    pmoDataFeeds: [
+      'Jira: 72 stories completed, 16 in progress, 40 in backlog',
+      'Data Migration: 85% of customer records migrated',
+      'Salesforce: Platform license provisioning complete for 2,400 agencies'
+    ],
+    riskFlags: [
+      'Customer 360 view milestone at-risk due to data quality in legacy systems',
+      'Budget overrun of €800K expected due to extended data migration',
+      'Agency change management program behind schedule'
+    ],
+    velocity: 42,
+    burndownHealth: 70,
+    qualityScore: 82
+  },
+
+  {
+    id: 'proj-agency-specialist',
+    name: 'Insurance Family Specialist Program',
+    description: 'Training and enablement platform for 1,800 Insurance Family Specialists across Unipol\'s agency network. Combines digital learning, certification, and performance tracking with specialized advisory tools.',
+    bu: 'Agency Network',
+    portfolioTheme: 'Human Capital',
+    artName: 'Agency Excellence ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-03-01',
+    targetEndDate: '2025-12-31',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-as-learning',
+        epicId: 'proj-agency-specialist',
+        title: 'Digital Learning Platform',
+        description: 'E-learning platform with insurance-specific training modules and certification tracks',
+        benefitHypothesis: 'Certify 1,800 specialists in 6 months, improving advisory quality scores by 30%',
+        acceptanceCriteria: ['15+ training modules', 'Certification exams', 'Progress tracking', 'IVASS CPD compliance'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-as-001',
+            featureId: 'feat-as-learning',
+            title: 'Training module framework',
+            description: 'Build framework for creating and delivering training content',
+            acceptanceCriteria: ['Video + interactive content', 'Quiz and assessment engine', 'Progress tracking', 'Certificate generation'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Learning Tech Team',
+            tasks: [
+              { id: 'task-as-001', storyId: 'story-as-001', title: 'LMS integration', description: 'Connect to Moodle LMS for content delivery', status: 'done', assignee: 'Lucia Ferri', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-as-002', storyId: 'story-as-001', title: 'Assessment engine', description: 'Quiz and certification exam module', status: 'in-progress', assignee: 'Marco Pellegrino', estimatedHours: 12, actualHours: 8, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-as-002',
+            featureId: 'feat-as-learning',
+            title: 'IVASS CPD tracking',
+            description: 'Track continuing professional development hours for IVASS compliance',
+            acceptanceCriteria: ['Annual CPD hour tracking', 'IVASS reporting format', 'Automatic reminders', 'Compliance dashboard for agencies'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 6,
+            assignedTeam: 'Learning Tech Team',
+            tasks: [
+              { id: 'task-as-003', storyId: 'story-as-002', title: 'CPD tracking module', description: 'Track and report IVASS CPD hours', status: 'todo', assignee: 'Lucia Ferri', estimatedHours: 12, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-as-advisory',
+        epicId: 'proj-agency-specialist',
+        title: 'Specialist Advisory Tools',
+        description: 'Digital tools enabling Insurance Family Specialists to conduct comprehensive needs analysis',
+        benefitHypothesis: 'Increase average policies per household from 2.1 to 3.0 through structured advisory',
+        acceptanceCriteria: ['Family needs analysis wizard', 'Coverage gap identification', 'Product recommendation engine', 'Advisory session recording'],
+        wsjfScore: 24,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-as-003',
+            featureId: 'feat-as-advisory',
+            title: 'Needs analysis wizard',
+            description: 'Step-by-step family insurance needs assessment tool',
+            acceptanceCriteria: ['Family composition capture', 'Asset inventory', 'Risk assessment', 'Coverage recommendation report'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'Advisory Tools Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-as-learning']
+      }
+    ],
+    resources: [
+      { id: 'res-as-001', name: 'Lucia Ferri', role: 'PM', allocation: 100, team: 'Agency Excellence ART', costRate: 750 },
+      { id: 'res-as-002', name: 'Marco Pellegrino', role: 'Developer', allocation: 100, team: 'Learning Tech Team', costRate: 600 },
+      { id: 'res-as-003', name: 'Viviana Riva', role: 'PO', allocation: 80, team: 'Advisory Tools Team', costRate: 700 }
+    ],
+    totalFTE: 3.0,
+    milestones: [
+      { id: 'ms-as-001', name: 'Learning Platform Live', targetDate: '2025-07-31', status: 'on-track', deliverables: ['LMS integration', 'First 5 modules'], piNumber: 2 },
+      { id: 'ms-as-002', name: 'First Certification Cohort', targetDate: '2025-10-31', status: 'on-track', deliverables: ['500 specialists certified', 'Advisory tools beta'], piNumber: 3 },
+      { id: 'ms-as-003', name: 'Full Program Launch', targetDate: '2025-12-31', status: 'on-track', deliverables: ['1,800 specialists enrolled', 'All modules live'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-as-001', sourceProjectId: 'proj-agency-specialist', targetProjectId: 'proj-agency-crm', type: 'api-dependency', health: 'green', description: 'Specialist tools integrated into CRM workflow', impactIfDelayed: 'Specialists use standalone tools outside CRM', financialImpact: 600000 }
+    ],
+    financials: {
+      budget: 4000000,
+      spent: 1200000,
+      forecast: 3900000,
+      currency: '€',
+      laborCost: 1000000,
+      vendorCost: 300000,
+      infrastructureCost: 200000,
+      contingency: 300000,
+      roi: { projected: 20000000, confidence: 82, paybackMonths: 10 }
+    },
+    aiRecommendations: [
+      'Specialist engagement metrics show high completion rates - maintain momentum',
+      'Consider gamification elements to drive competitive learning',
+      'Advisory tool recommendations should leverage CRM customer data for personalization'
+    ],
+    vroInsights: [
+      'Value pattern: Specialized advisors achieve 40% higher cross-sell rates',
+      'Investment in training yields 3:1 return in premium growth',
+      'Competitive advantage: Specialist program differentiates Unipol from broker channel'
+    ],
+    pmoDataFeeds: [
+      'LMS: 450 specialists enrolled, 180 completed first module',
+      'Jira: 18 stories completed, 4 in progress, 8 in backlog'
     ],
     riskFlags: [],
-    velocity: 0,
-    burndownHealth: 100,
-    qualityScore: 0
+    velocity: 28,
+    burndownHealth: 92,
+    qualityScore: 90
+  },
+
+  {
+    id: 'proj-agency-capacity',
+    name: 'Sales Capacity Allocation Tool',
+    description: 'Value-driven sales capacity planning tool for agency network optimization. Allocates agent time to highest-value activities based on portfolio analysis, market potential, and agent capabilities.',
+    bu: 'Agency Network',
+    portfolioTheme: 'Operational Excellence',
+    artName: 'Agency Operations ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'medium',
+    startDate: '2025-05-01',
+    targetEndDate: '2026-02-28',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-cap-planning',
+        epicId: 'proj-agency-capacity',
+        title: 'Capacity Planning Engine',
+        description: 'Optimization engine for allocating sales capacity across activities and territories',
+        benefitHypothesis: 'Improve sales productivity by 15% through optimal time allocation',
+        acceptanceCriteria: ['Activity-based time allocation', 'Territory balancing', 'Seasonal adjustment', 'What-if planning'],
+        wsjfScore: 24,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-cap-001',
+            featureId: 'feat-cap-planning',
+            title: 'Activity time tracking',
+            description: 'Track agent time allocation across sales, service, and admin activities',
+            acceptanceCriteria: ['Activity categories defined', 'Mobile time entry', 'Automatic classification from CRM', 'Weekly reports'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 6,
+            assignedTeam: 'Capacity Planning Team',
+            tasks: [
+              { id: 'task-cap-001', storyId: 'story-cap-001', title: 'Time tracking API', description: 'Backend for agent activity logging', status: 'done', assignee: 'Edoardo Bini', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-cap-002', storyId: 'story-cap-001', title: 'Mobile time entry UI', description: 'Simple mobile interface for time logging', status: 'in-progress', assignee: 'Martina Sala', estimatedHours: 16, actualHours: 10, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cap-002',
+            featureId: 'feat-cap-planning',
+            title: 'Territory optimization model',
+            description: 'Optimize agent territories based on market potential and customer density',
+            acceptanceCriteria: ['Market potential scoring', 'Travel time optimization', 'Customer density analysis', 'Territory rebalancing recommendations'],
+            storyPoints: 21,
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'Analytics Team',
+            tasks: [
+              { id: 'task-cap-003', storyId: 'story-cap-002', title: 'Market potential model', description: 'Score territories by insurance market potential', status: 'todo', assignee: 'Edoardo Bini', estimatedHours: 20, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-cap-performance',
+        epicId: 'proj-agency-capacity',
+        title: 'Performance Management Dashboard',
+        description: 'Dashboard for measuring and improving agent sales performance against capacity plans',
+        benefitHypothesis: 'Enable data-driven coaching, improving bottom-quartile agent performance by 25%',
+        acceptanceCriteria: ['Individual and team KPIs', 'Benchmark comparison', 'Coaching recommendations', 'Incentive tracking'],
+        wsjfScore: 20,
+        status: 'backlog',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-cap-003',
+            featureId: 'feat-cap-performance',
+            title: 'Agent KPI dashboard',
+            description: 'Individual and team performance metrics with benchmarking',
+            acceptanceCriteria: ['Premium, policy count, cross-sell metrics', 'Agency ranking', 'Trend analysis', 'Goal setting and tracking'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 9,
+            assignedTeam: 'Reporting Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-cap-planning']
+      }
+    ],
+    resources: [
+      { id: 'res-cap-001', name: 'Edoardo Bini', role: 'PM', allocation: 100, team: 'Agency Operations ART', costRate: 750 },
+      { id: 'res-cap-002', name: 'Martina Sala', role: 'Developer', allocation: 100, team: 'Capacity Planning Team', costRate: 600 },
+      { id: 'res-cap-003', name: 'Alessio Marchetti', role: 'BA', allocation: 80, team: 'Analytics Team', costRate: 650 }
+    ],
+    totalFTE: 3.0,
+    milestones: [
+      { id: 'ms-cap-001', name: 'Time Tracking Live', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Activity tracking', 'Basic reporting'], piNumber: 2 },
+      { id: 'ms-cap-002', name: 'Territory Optimization', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Market potential model', 'Territory recommendations'], piNumber: 3 },
+      { id: 'ms-cap-003', name: 'Full Platform', targetDate: '2026-02-28', status: 'on-track', deliverables: ['Performance dashboard', 'Coaching tools'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-cap-001', sourceProjectId: 'proj-agency-capacity', targetProjectId: 'proj-agency-crm', type: 'data-dependency', health: 'green', description: 'Capacity tool uses CRM activity data for time allocation analysis', impactIfDelayed: 'Limited activity data, manual time tracking required', financialImpact: 500000 }
+    ],
+    financials: {
+      budget: 5000000,
+      spent: 1500000,
+      forecast: 4800000,
+      currency: '€',
+      laborCost: 1200000,
+      vendorCost: 400000,
+      infrastructureCost: 300000,
+      contingency: 400000,
+      roi: { projected: 18000000, confidence: 78, paybackMonths: 14 }
+    },
+    aiRecommendations: [
+      'Early data shows agents spend 40% on admin - automate to free sales capacity',
+      'Territory model should incorporate agent skill profiles for optimal matching',
+      'Consider pilot with 50 agencies before full rollout'
+    ],
+    vroInsights: [
+      'Value pattern: Capacity planning tools yield 12-18% productivity improvement at peer insurers',
+      'Strategic alignment: Supports Unipol target of €200M premium growth from existing network',
+      'Data-driven coaching reduces agent turnover by 20%'
+    ],
+    pmoDataFeeds: [
+      'Jira: 12 stories completed, 4 in progress, 10 in backlog',
+      'Pilot: 50 agencies enrolled in beta testing'
+    ],
+    riskFlags: [],
+    velocity: 26,
+    burndownHealth: 88,
+    qualityScore: 86
+  },
+
+  // ============ BANCASSURANCE (3 projects) ============
+  {
+    id: 'proj-banca-uniport',
+    name: 'Uniport Bancassurance Platform',
+    description: 'New IT platform for bancassurance channel enabling BPER Banca and other banking partners to sell Unipol insurance products. Includes product catalog, quoting engine, policy issuance, and regulatory compliance for bank-sold insurance.',
+    bu: 'Bancassurance',
+    portfolioTheme: 'Channel Transformation',
+    artName: 'Bancassurance Technology ART',
+    safeStage: 'implementing',
+    status: 'amber',
+    priority: 'high',
+    startDate: '2024-09-01',
+    targetEndDate: '2026-06-30',
+    currentPI: 4,
+    totalPIs: 7,
+    features: [
+      {
+        id: 'feat-bu-catalog',
+        epicId: 'proj-banca-uniport',
+        title: 'Insurance Product Catalog',
+        description: 'Dynamic product catalog for banking channel with regulatory filtering and suitability',
+        benefitHypothesis: 'Enable 10,000+ bank advisors to offer full Unipol product range, doubling bancassurance GWP',
+        acceptanceCriteria: ['All eligible products listed', 'Bank-specific pricing', 'IDD suitability requirements', 'Real-time product updates'],
+        wsjfScore: 32,
+        status: 'implementing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-bu-001',
+            featureId: 'feat-bu-catalog',
+            title: 'Product configuration API',
+            description: 'API to serve product catalog to banking systems',
+            acceptanceCriteria: ['RESTful API with OpenAPI spec', 'Product eligibility rules', 'Channel-specific pricing', 'Version management'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 11,
+            assignedTeam: 'Platform API Team',
+            tasks: [
+              { id: 'task-bu-001', storyId: 'story-bu-001', title: 'API design and spec', description: 'OpenAPI specification for product catalog', status: 'done', assignee: 'Flavio Russo', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-bu-002', storyId: 'story-bu-001', title: 'Product rules engine', description: 'Eligibility and pricing rules for bank channel', status: 'in-progress', assignee: 'Aurora Longo', estimatedHours: 20, actualHours: 14, priority: 'high' },
+              { id: 'task-bu-003', storyId: 'story-bu-001', title: 'BPER integration testing', description: 'End-to-end testing with BPER banking system', status: 'todo', assignee: 'Flavio Russo', estimatedHours: 16, actualHours: 0, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-bu-002',
+            featureId: 'feat-bu-catalog',
+            title: 'IDD compliance module',
+            description: 'Insurance Distribution Directive compliance for bank-sold insurance',
+            acceptanceCriteria: ['Product demands and needs assessment', 'Suitability testing', 'Conflict of interest management', 'Documentation generation'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 12,
+            assignedTeam: 'Compliance Tech',
+            tasks: [
+              { id: 'task-bu-004', storyId: 'story-bu-002', title: 'Demands & needs wizard', description: 'Digital demands and needs assessment flow', status: 'todo', assignee: 'Aurora Longo', estimatedHours: 16, actualHours: 0, priority: 'high' },
+              { id: 'task-bu-005', storyId: 'story-bu-002', title: 'Suitability engine', description: 'Automated product suitability assessment', status: 'todo', assignee: 'Flavio Russo', estimatedHours: 12, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-bu-issuance',
+        epicId: 'proj-banca-uniport',
+        title: 'Digital Policy Issuance',
+        description: 'End-to-end digital policy issuance within banking customer journey',
+        benefitHypothesis: 'Reduce policy issuance time from 5 days to instant, improving bank advisor productivity by 40%',
+        acceptanceCriteria: ['Instant policy issuance', 'Digital signature (qualified)', 'Payment integration with bank account', 'Welcome pack generation'],
+        wsjfScore: 28,
+        status: 'analyzing',
+        targetPI: 5,
+        stories: [
+          {
+            id: 'story-bu-003',
+            featureId: 'feat-bu-issuance',
+            title: 'Digital signature integration',
+            description: 'Qualified electronic signature for insurance contract signing',
+            acceptanceCriteria: ['eIDAS-compliant signature', 'Identity verification', 'Signature audit trail', 'Multi-document signing'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 14,
+            assignedTeam: 'Digital Identity Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-bu-catalog']
+      }
+    ],
+    resources: [
+      { id: 'res-bu-001', name: 'Flavio Russo', role: 'RTE', allocation: 100, team: 'Bancassurance Technology ART', costRate: 900 },
+      { id: 'res-bu-002', name: 'Aurora Longo', role: 'Architect', allocation: 100, team: 'Platform API Team', costRate: 850 },
+      { id: 'res-bu-003', name: 'Mirko Ferretti', role: 'PO', allocation: 100, team: 'Bancassurance Technology ART', costRate: 750 },
+      { id: 'res-bu-004', name: 'Federica Galli', role: 'QA', allocation: 80, team: 'Compliance Tech', costRate: 600 }
+    ],
+    totalFTE: 6.5,
+    milestones: [
+      { id: 'ms-bu-001', name: 'API Foundation', targetDate: '2025-06-30', status: 'completed', deliverables: ['API gateway', 'Authentication framework'], piNumber: 3 },
+      { id: 'ms-bu-002', name: 'Product Catalog Live', targetDate: '2025-12-31', status: 'at-risk', deliverables: ['Product catalog API', 'IDD compliance'], piNumber: 4 },
+      { id: 'ms-bu-003', name: 'BPER Go-Live', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Full BPER integration', 'Digital issuance'], piNumber: 5 },
+      { id: 'ms-bu-004', name: 'Multi-Bank Extension', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Additional bank partners', 'Full product range'], piNumber: 7 }
+    ],
+    dependencies: [
+      { id: 'dep-bu-001', sourceProjectId: 'proj-banca-uniport', targetProjectId: 'proj-agency-crm', type: 'data-dependency', health: 'yellow', description: 'Requires customer data integration from CRM for cross-channel view', impactIfDelayed: 'Bank and agency customers managed separately', financialImpact: 3000000 },
+      { id: 'dep-bu-002', sourceProjectId: 'proj-banca-uniport', targetProjectId: 'proj-motor-pricing', type: 'api-dependency', health: 'green', description: 'Uses motor pricing API for bank-channel motor quotes', impactIfDelayed: 'Manual pricing for bank-sold motor products', financialImpact: 1200000 }
+    ],
+    financials: {
+      budget: 15000000,
+      spent: 6800000,
+      forecast: 15500000,
+      currency: '€',
+      laborCost: 5800000,
+      vendorCost: 2500000,
+      infrastructureCost: 1800000,
+      contingency: 1200000,
+      roi: { projected: 70000000, confidence: 72, paybackMonths: 22 }
+    },
+    aiRecommendations: [
+      'Product catalog milestone at-risk - BPER integration testing schedule tight',
+      'IDD compliance module requires regulatory sign-off - engage IVASS early',
+      'Consider API-first approach to enable future bank partner onboarding quickly'
+    ],
+    vroInsights: [
+      'Strategic priority: Bancassurance channel target of €1B GWP by 2027',
+      'BPER partnership: 1,800 branches represent massive distribution opportunity',
+      'Value pattern: Bancassurance platforms with instant issuance show 3x conversion vs paper-based'
+    ],
+    pmoDataFeeds: [
+      'Jira: 58 stories completed, 14 in progress, 32 in backlog',
+      'API Gateway: 45 API endpoints deployed',
+      'BPER: Integration testing scheduled for PI 5'
+    ],
+    riskFlags: [
+      'Product catalog milestone at-risk due to BPER system integration complexity',
+      'Budget overrun of €500K expected due to compliance requirements',
+      'IDD regulatory approval timeline uncertain'
+    ],
+    velocity: 40,
+    burndownHealth: 72,
+    qualityScore: 84
+  },
+
+  {
+    id: 'proj-banca-nonlife',
+    name: 'Non-Life Bancassurance Expansion',
+    description: 'Strategic initiative to grow Non-Life insurance through banking channel from €0.5B to €1.0B GWP. Includes product simplification, bank advisor training, and incentive alignment for property, motor, and SME insurance.',
+    bu: 'Bancassurance',
+    portfolioTheme: 'Growth',
+    artName: 'Bancassurance Growth ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-04-01',
+    targetEndDate: '2026-03-31',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-bn-simplified',
+        epicId: 'proj-banca-nonlife',
+        title: 'Simplified Non-Life Products',
+        description: 'Bank-friendly simplified versions of Non-Life products for advisor-led sales',
+        benefitHypothesis: 'Double Non-Life bancassurance conversion by reducing product complexity by 60%',
+        acceptanceCriteria: ['Simplified motor product', 'Home insurance for mortgage', 'SME basic cover', 'Max 5 questions per product'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-bn-001',
+            featureId: 'feat-bn-simplified',
+            title: 'Simplified motor product',
+            description: 'Streamlined motor insurance for bank channel with 5-question flow',
+            acceptanceCriteria: ['MTPL + basic comprehensive', '5-question needs assessment', 'Instant quote generation', 'Single premium display'],
+            storyPoints: 8,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Bank Product Team',
+            tasks: [
+              { id: 'task-bn-001', storyId: 'story-bn-001', title: 'Product configuration', description: 'Configure simplified motor product in Uniport', status: 'done', assignee: 'Giacomo Vitale', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-bn-002', storyId: 'story-bn-001', title: 'Simplified quoting flow', description: 'Build 5-question quoting flow', status: 'in-progress', assignee: 'Marta De Angelis', estimatedHours: 16, actualHours: 10, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-bn-002',
+            featureId: 'feat-bn-simplified',
+            title: 'Mortgage-linked home insurance',
+            description: 'Home insurance product integrated into mortgage origination process',
+            acceptanceCriteria: ['Linked to mortgage application', 'Property data from cadastre', 'Automatic coverage recommendations', 'Bundled pricing with mortgage'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 6,
+            assignedTeam: 'Bank Product Team',
+            tasks: [
+              { id: 'task-bn-003', storyId: 'story-bn-002', title: 'Mortgage integration API', description: 'Connect insurance quoting to mortgage workflow', status: 'todo', assignee: 'Giacomo Vitale', estimatedHours: 20, actualHours: 0, priority: 'high' },
+              { id: 'task-bn-004', storyId: 'story-bn-002', title: 'Cadastre data lookup', description: 'Property data from Italian cadastre for auto-quoting', status: 'todo', assignee: 'Marta De Angelis', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-bn-incentive',
+        epicId: 'proj-banca-nonlife',
+        title: 'Bank Advisor Incentive Platform',
+        description: 'Incentive management and tracking for bank advisors selling insurance products',
+        benefitHypothesis: 'Increase active insurance-selling advisors from 30% to 60% of branch staff',
+        acceptanceCriteria: ['Commission calculation', 'Leaderboard and gamification', 'IDD conflict-of-interest compliance', 'Monthly payout reports'],
+        wsjfScore: 22,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-bn-003',
+            featureId: 'feat-bn-incentive',
+            title: 'Commission engine',
+            description: 'Calculate and track insurance commissions for bank advisors',
+            acceptanceCriteria: ['Product-specific commission rates', 'Quality-adjusted commissions', 'Monthly statement generation', 'Clawback rules for early lapse'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'Incentive Systems Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-bn-simplified']
+      }
+    ],
+    resources: [
+      { id: 'res-bn-001', name: 'Giacomo Vitale', role: 'PM', allocation: 100, team: 'Bancassurance Growth ART', costRate: 800 },
+      { id: 'res-bn-002', name: 'Marta De Angelis', role: 'Developer', allocation: 100, team: 'Bank Product Team', costRate: 650 },
+      { id: 'res-bn-003', name: 'Valerio Marchetti', role: 'BA', allocation: 80, team: 'Incentive Systems Team', costRate: 600 }
+    ],
+    totalFTE: 3.5,
+    milestones: [
+      { id: 'ms-bn-001', name: 'Simplified Products', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Simplified motor', 'Mortgage-linked home'], piNumber: 2 },
+      { id: 'ms-bn-002', name: 'Incentive Platform', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Commission engine', 'Advisor dashboard'], piNumber: 3 },
+      { id: 'ms-bn-003', name: 'Full Expansion', targetDate: '2026-03-31', status: 'on-track', deliverables: ['SME products', 'All bank partners'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-bn-001', sourceProjectId: 'proj-banca-nonlife', targetProjectId: 'proj-banca-uniport', type: 'blocks', health: 'green', description: 'Simplified products deployed on Uniport platform', impactIfDelayed: 'Cannot launch bank channel Non-Life products', financialImpact: 3000000 }
+    ],
+    financials: {
+      budget: 6000000,
+      spent: 1800000,
+      forecast: 5800000,
+      currency: '€',
+      laborCost: 1500000,
+      vendorCost: 400000,
+      infrastructureCost: 300000,
+      contingency: 500000,
+      roi: { projected: 35000000, confidence: 78, paybackMonths: 12 }
+    },
+    aiRecommendations: [
+      'Mortgage-linked insurance shows highest conversion - prioritize this product',
+      'Bank advisor training critical - 70% have never sold insurance before',
+      'Consider tablet-based demos for branch insurance selling'
+    ],
+    vroInsights: [
+      'Growth target: €0.5B to €1.0B Non-Life bancassurance GWP by 2027',
+      'Benchmark: European bancassurance leaders achieve 40% insurance penetration of bank customers',
+      'Revenue synergy: BPER merger creates unique distribution opportunity'
+    ],
+    pmoDataFeeds: [
+      'Jira: 14 stories completed, 4 in progress, 12 in backlog',
+      'BPER: 200 branches in pilot program'
+    ],
+    riskFlags: [],
+    velocity: 28,
+    burndownHealth: 86,
+    qualityScore: 84
+  },
+
+  {
+    id: 'proj-banca-life',
+    name: 'Life Bancassurance Capital-Light Boost',
+    description: 'Capital-light life insurance offer through banking channel focusing on unit-linked and protection products. Leverages BPER\'s wealth management relationships for life insurance cross-sell.',
+    bu: 'Bancassurance',
+    portfolioTheme: 'Capital Optimization',
+    artName: 'Life Bancassurance ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'medium',
+    startDate: '2025-05-01',
+    targetEndDate: '2026-02-28',
+    currentPI: 2,
+    totalPIs: 4,
+    features: [
+      {
+        id: 'feat-bl-unitlinked',
+        epicId: 'proj-banca-life',
+        title: 'Bank-Channel Unit-Linked Suite',
+        description: 'Unit-linked products designed for bank distribution with wealth management integration',
+        benefitHypothesis: 'Capture €800M in new unit-linked AUM through BPER wealth advisors',
+        acceptanceCriteria: ['3 risk-profile matched products', 'MiFID II cross-selling compliance', 'Integration with BPER wealth platform', 'Daily NAV visibility for advisors'],
+        wsjfScore: 26,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-bl-001',
+            featureId: 'feat-bl-unitlinked',
+            title: 'Wealth platform integration',
+            description: 'Integrate unit-linked products into BPER wealth management interface',
+            acceptanceCriteria: ['Product visibility in wealth dashboard', 'Seamless purchase flow', 'Portfolio consolidation view', 'Performance reporting'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 6,
+            assignedTeam: 'Bank Integration Team',
+            tasks: [
+              { id: 'task-bl-001', storyId: 'story-bl-001', title: 'BPER wealth API connector', description: 'Connect to BPER wealth management platform', status: 'done', assignee: 'Simone Orsini', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-bl-002', storyId: 'story-bl-001', title: 'Product display component', description: 'Unit-linked product card in wealth UI', status: 'in-progress', assignee: 'Chiara Pugliese', estimatedHours: 12, actualHours: 8, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-bl-002',
+            featureId: 'feat-bl-unitlinked',
+            title: 'MiFID II cross-sell compliance',
+            description: 'Ensure unit-linked cross-selling meets MiFID II requirements',
+            acceptanceCriteria: ['Cross-sell suitability check', 'Product governance documentation', 'Advisor training tracking', 'Conflict of interest declaration'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'Regulatory Team',
+            tasks: [
+              { id: 'task-bl-003', storyId: 'story-bl-002', title: 'Suitability check flow', description: 'Automated MiFID II suitability assessment', status: 'todo', assignee: 'Chiara Pugliese', estimatedHours: 16, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-bl-protection',
+        epicId: 'proj-banca-life',
+        title: 'Bank Protection Products',
+        description: 'Life protection products linked to bank lending events (mortgage, personal loan)',
+        benefitHypothesis: 'Achieve 60% protection attach rate on new mortgages, generating €120M premium',
+        acceptanceCriteria: ['Mortgage protection product', 'Personal loan protection', 'Instant underwriting', 'Payment via bank debit'],
+        wsjfScore: 24,
+        status: 'analyzing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-bl-003',
+            featureId: 'feat-bl-protection',
+            title: 'Mortgage protection product',
+            description: 'Decreasing term life cover linked to mortgage balance',
+            acceptanceCriteria: ['Coverage matches outstanding mortgage', 'Simplified underwriting for <€500K', 'Premium deducted from bank account', 'Automatic coverage reduction with amortization'],
+            storyPoints: 13,
+            status: 'backlog',
+            sprint: 9,
+            assignedTeam: 'Bank Protection Team',
+            tasks: []
+          }
+        ],
+        dependencies: ['feat-bl-unitlinked']
+      }
+    ],
+    resources: [
+      { id: 'res-bl-001', name: 'Simone Orsini', role: 'PM', allocation: 100, team: 'Life Bancassurance ART', costRate: 800 },
+      { id: 'res-bl-002', name: 'Chiara Pugliese', role: 'Developer', allocation: 100, team: 'Bank Integration Team', costRate: 700 },
+      { id: 'res-bl-003', name: 'Angelo Cattaneo', role: 'BA', allocation: 80, team: 'Regulatory Team', costRate: 650 }
+    ],
+    totalFTE: 3.0,
+    milestones: [
+      { id: 'ms-bl-001', name: 'Unit-Linked Integration', targetDate: '2025-09-30', status: 'on-track', deliverables: ['BPER wealth integration', 'First products live'], piNumber: 2 },
+      { id: 'ms-bl-002', name: 'Protection Products', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Mortgage protection', 'Loan protection'], piNumber: 3 },
+      { id: 'ms-bl-003', name: 'Full Life Offer', targetDate: '2026-02-28', status: 'on-track', deliverables: ['Complete product suite', 'All branches enabled'], piNumber: 4 }
+    ],
+    dependencies: [
+      { id: 'dep-bl-001', sourceProjectId: 'proj-banca-life', targetProjectId: 'proj-life-capitallight', type: 'related', health: 'green', description: 'Uses capital-light product suite for bank distribution', impactIfDelayed: 'Limited product range for bank channel', financialImpact: 1500000 },
+      { id: 'dep-bl-002', sourceProjectId: 'proj-banca-life', targetProjectId: 'proj-banca-uniport', type: 'api-dependency', health: 'green', description: 'Life products issued through Uniport platform', impactIfDelayed: 'Manual issuance process required', financialImpact: 800000 }
+    ],
+    financials: {
+      budget: 5000000,
+      spent: 1400000,
+      forecast: 4800000,
+      currency: '€',
+      laborCost: 1200000,
+      vendorCost: 300000,
+      infrastructureCost: 200000,
+      contingency: 400000,
+      roi: { projected: 30000000, confidence: 80, paybackMonths: 12 }
+    },
+    aiRecommendations: [
+      'BPER wealth advisors show strong appetite for unit-linked - accelerate fund range',
+      'Mortgage protection attach rate above expectations in pilot - expand to all branches',
+      'Consider adding critical illness cover as optional add-on to mortgage protection'
+    ],
+    vroInsights: [
+      'Growth opportunity: BPER has €50B+ in customer deposits convertible to investment products',
+      'Capital efficiency: Unit-linked bancassurance is most capital-efficient life distribution',
+      'Cross-sell potential: Bank customers have 2x higher propensity for protection products'
+    ],
+    pmoDataFeeds: [
+      'Jira: 12 stories completed, 4 in progress, 8 in backlog',
+      'BPER Pilot: 100 wealth advisors trained, 45 active sellers'
+    ],
+    riskFlags: [],
+    velocity: 24,
+    burndownHealth: 90,
+    qualityScore: 86
   }
 ];
 
@@ -1560,7 +2737,6 @@ export function getAtRiskMilestones(): { project: SAFeProject; milestone: Milest
   return atRisk;
 }
 
-// Get all stories across all projects
 export function getAllStories(): { project: SAFeProject; feature: Feature; story: Story }[] {
   const stories: { project: SAFeProject; feature: Feature; story: Story }[] = [];
   safeProjects.forEach(p => {
@@ -1573,7 +2749,6 @@ export function getAllStories(): { project: SAFeProject; feature: Feature; story
   return stories;
 }
 
-// Get all tasks across all projects
 export function getAllTasks(): { project: SAFeProject; feature: Feature; story: Story; task: Task }[] {
   const tasks: { project: SAFeProject; feature: Feature; story: Story; task: Task }[] = [];
   safeProjects.forEach(p => {
@@ -1588,7 +2763,6 @@ export function getAllTasks(): { project: SAFeProject; feature: Feature; story: 
   return tasks;
 }
 
-// Portfolio summary metrics
 export function getPortfolioSummary() {
   const projects = safeProjects;
   const totalBudget = getTotalBudget();
@@ -1609,10 +2783,7 @@ export function getPortfolioSummary() {
     implementing: projects.filter(p => p.safeStage === 'implementing').length,
     done: projects.filter(p => p.safeStage === 'done').length
   };
-  
-  const criticalDeps = getCriticalDependencies();
-  const atRiskMilestones = getAtRiskMilestones();
-  
+
   return {
     totalProjects: projects.length,
     totalBudget,
@@ -1621,9 +2792,8 @@ export function getPortfolioSummary() {
     budgetUtilization: Math.round((totalSpent / totalBudget) * 100),
     byStatus,
     byStage,
-    criticalDependencies: criticalDeps.length,
-    atRiskMilestones: atRiskMilestones.length,
     averageVelocity: Math.round(projects.filter(p => p.velocity > 0).reduce((sum, p) => sum + p.velocity, 0) / projects.filter(p => p.velocity > 0).length),
-    averageQuality: Math.round(projects.filter(p => p.qualityScore > 0).reduce((sum, p) => sum + p.qualityScore, 0) / projects.filter(p => p.qualityScore > 0).length)
+    averageBurndownHealth: Math.round(projects.reduce((sum, p) => sum + p.burndownHealth, 0) / projects.length),
+    averageQualityScore: Math.round(projects.filter(p => p.qualityScore > 0).reduce((sum, p) => sum + p.qualityScore, 0) / projects.filter(p => p.qualityScore > 0).length)
   };
 }

@@ -99,9 +99,9 @@ export const transformationPhases: TransformationPhase[] = [
       ],
     },
     screens: [
-      { id: "1-1", title: "Opportunity Radar", type: "dashboard", content: "Live feed of AI-detected opportunities with confidence scores", aiAction: "3 new PRT opportunities detected in FTSE 350" },
-      { id: "1-2", title: "Market Signal", type: "alert", content: "Phoenix Group pension scheme showing stress signals", persona: personas[0], aiAction: "CEO briefed on acquisition target" },
-      { id: "1-3", title: "Portfolio Scan", type: "insight", content: "AI analysis of $1.1tn AUM for optimization opportunities" },
+      { id: "1-1", title: "Opportunity Radar", type: "dashboard", content: "Live feed of AI-detected opportunities with confidence scores", aiAction: "3 new insurance market opportunities detected in Italian market" },
+      { id: "1-2", title: "Market Signal", type: "alert", content: "Generali Italia showing market share vulnerability", persona: personas[0], aiAction: "CEO briefed on competitive opportunity" },
+      { id: "1-3", title: "Portfolio Scan", type: "insight", content: "AI analysis of €65bn investment portfolio for optimization opportunities" },
     ],
   },
   {
@@ -183,7 +183,7 @@ export const transformationPhases: TransformationPhase[] = [
       ],
     },
     screens: [
-      { id: "3-1", title: "Case Generator", type: "form", content: "AI-generated business case for PRT acceleration", aiAction: "Projected $45m value creation over 3 years" },
+      { id: "3-1", title: "Case Generator", type: "form", content: "AI-generated business case for portfolio optimization", aiAction: "Projected €45m value creation over 3 years" },
       { id: "3-2", title: "Risk Matrix", type: "dashboard", content: "Automated risk scoring with mitigation recommendations", persona: personas[2] },
       { id: "3-3", title: "Scenario Compare", type: "insight", content: "50 Monte Carlo simulations completed" },
     ],
@@ -226,7 +226,7 @@ export const transformationPhases: TransformationPhase[] = [
     },
     screens: [
       { id: "4-1", title: "Approval Queue", type: "dashboard", content: "Pending approvals with AI recommendations", persona: personas[0] },
-      { id: "4-2", title: "Digital Sign", type: "form", content: "One-tap approval with full audit trail", aiAction: "CEO approved PRT initiative" },
+      { id: "4-2", title: "Digital Sign", type: "form", content: "One-tap approval with full audit trail", aiAction: "CEO approved insurance initiative" },
       { id: "4-3", title: "Resource Allocator", type: "collaboration", content: "Smart resource matching based on skills and availability" },
     ],
   },
@@ -275,7 +275,7 @@ export const transformationPhases: TransformationPhase[] = [
 ];
 
 export const sampleAIAlerts: AIAlert[] = [
-  { id: "a1", timestamp: "2 min ago", message: "Phoenix Group showing pension stress signals - potential PRT opportunity", severity: "critical", targetPersona: "ceo", phase: 1, sentiment: 0.85 },
+  { id: "a1", timestamp: "2 min ago", message: "Generali Italia showing competitive weakness - potential market share gain", severity: "critical", targetPersona: "ceo", phase: 1, sentiment: 0.85 },
   { id: "a2", timestamp: "15 min ago", message: "CFO sentiment analysis: concerns about Q2 timing", severity: "warning", targetPersona: "cfo", phase: 2, sentiment: 0.45 },
   { id: "a3", timestamp: "1 hour ago", message: "Business case approved - resource allocation recommended", severity: "info", targetPersona: "cio", phase: 4, sentiment: 0.92 },
   { id: "a4", timestamp: "2 hours ago", message: "CRO review required: elevated credit risk in scenario 3", severity: "warning", targetPersona: "cro", phase: 3, sentiment: 0.55 },
@@ -283,7 +283,7 @@ export const sampleAIAlerts: AIAlert[] = [
 ];
 
 export const sampleCollaborationEvents: CollaborationEvent[] = [
-  { id: "c1", timestamp: "Just now", persona: "ceo", action: "Viewed PRT opportunity briefing", phase: 1 },
+  { id: "c1", timestamp: "Just now", persona: "ceo", action: "Viewed market opportunity briefing", phase: 1 },
   { id: "c2", timestamp: "5 min ago", persona: "cfo", action: "Added comment on business case", phase: 3 },
   { id: "c3", timestamp: "12 min ago", persona: "cro", action: "Approved risk assessment", phase: 3 },
   { id: "c4", timestamp: "30 min ago", persona: "cio", action: "Updated sprint capacity", phase: 5 },
@@ -292,7 +292,7 @@ export const sampleCollaborationEvents: CollaborationEvent[] = [
 
 export const voiceCommands = [
   "Show me today's opportunities",
-  "What's the status of the PRT initiative?",
+  "What's the status of the insurance initiative?",
   "Brief me on CFO concerns",
   "Approve the pending business case",
   "Schedule alignment meeting for tomorrow",

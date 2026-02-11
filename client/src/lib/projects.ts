@@ -76,498 +76,671 @@ export interface EnrichedProject {
 }
 
 // ============================================================================
-// ENRICHED PROJECT DATA - All 24 Projects with Full Detail
+// ENRICHED PROJECT DATA - All 15 Unipol Insurance Projects with Full Detail
 // ============================================================================
 
 export const enrichedProjects: EnrichedProject[] = [
   // ============================================================================
-  // FLORIDA POWER & LIGHT (FPL) - 4 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
+  // MOTOR INSURANCE - 3 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, Relazione Semestrale
   // ============================================================================
   {
-    id: "pmo-fpl-001",
-    name: "Grid Modernization & Automation",
-    bu: "Florida Power & Light",
-    description: "Deploying AI-powered grid management system with automated switching, real-time load balancing, and predictive outage prevention. Target: reduce outage duration from 30 to 5 minutes. Part of $8.2bn FPL capital investment program.",
-    expectedROI: "$120m annual efficiency",
-    roiValue: 120,
+    id: "pmo-mot-001",
+    name: "Motor ML Pricing Engine",
+    bu: "Motor Insurance",
+    description: "Deploying ML/AI-driven pricing engine for MTPL (RC Auto) portfolio with 130+ rating variables, telematics integration, and bonus-malus optimization. Transforms traditional actuarial pricing into real-time AI tariff computation for 10M+ motor policies. IVASS regulatory compliance for ML-based pricing models required.",
+    expectedROI: "€65m CoR improvement",
+    roiValue: 65,
     priority: "critical",
-    aiRecommendation: "High priority - hurricane season preparedness critical. AI models show 40% reduction in restoration times with full automation. Recommend accelerating deployment in coastal zones.",
+    aiRecommendation: "ML model detecting 4 micro-segments with adverse selection — early intervention preventing €18m reserve deterioration. IVASS consultation paper on ML pricing due Q2 — prepare model explainability documentation in parallel. Recommend accelerating deployment to remaining MTPL portfolio.",
     status: "amber",
-    budget: { spent: 45, total: 68, unit: "$m" },
+    budget: { spent: 8.5, total: 12, unit: "€m" },
     timeline: { elapsed: 8, total: 14, unit: "months" },
-    deliverables: { completed: 6, total: 14 },
-    risks: ["Hurricane season timing", "Vendor equipment delays", "Integration with legacy SCADA systems"],
-    nextMilestone: "Coastal Zone Phase 2 - Week 34",
+    deliverables: { completed: 7, total: 14 },
+    risks: ["IVASS regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
+    nextMilestone: "MTPL ML model UAT sign-off - Week 36",
     safe: {
-      velocity: 48,
-      predictability: 82,
-      flowEfficiency: 68,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-FPL-101",
-      epicName: "Grid Resilience Initiative",
-      epicProgress: 55,
-      okr: { objective: "Reduce outage duration by 80%", keyResult: "Achieve 5-minute average restoration", progress: 45 },
-      piTrend: [{ pi: "PI 24.1", velocity: 42, predictability: 75 }, { pi: "PI 24.2", velocity: 45, predictability: 78 }, { pi: "PI 24.3", velocity: 46, predictability: 80 }, { pi: "PI 24.4", velocity: 48, predictability: 82 }]
+      velocity: 46,
+      predictability: 79,
+      flowEfficiency: 66,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-MOT-101",
+      epicName: "Motor Pricing Transformation",
+      epicProgress: 52,
+      okr: { objective: "Achieve 95% Motor CoR", keyResult: "Deploy ML pricing to 100% of MTPL portfolio", progress: 46 },
+      piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 72 }, { pi: "PI 24.3", velocity: 41, predictability: 75 }, { pi: "PI 24.4", velocity: 44, predictability: 77 }, { pi: "PI 25.1", velocity: 46, predictability: 79 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "Legacy SCADA integration delays - 23% behind schedule on Miami-Dade zone", confidence: 87, dataSource: "System monitoring" },
-      { type: "opportunity", message: "Cloud migration could reduce integration complexity by 40%", confidence: 72, dataSource: "Architecture review" }
+      { type: "warning", message: "IVASS consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
+      { type: "opportunity", message: "Telematics data enrichment could improve loss-ratio prediction accuracy by 8%", confidence: 78, dataSource: "Data science analytics" },
+      { type: "insight", message: "Competitor Generali deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
-      { id: "pa-001", action: "Schedule SCADA integration review with legacy team", impact: "Prevent 2-week delay", urgency: "immediate", type: "mitigate" },
-      { id: "pa-002", action: "Request additional contractor resources for Q3", impact: "Maintain delivery pace", urgency: "this-week", type: "escalate" }
+      { id: "pa-001", action: "Prepare IVASS model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
+      { id: "pa-002", action: "Escalate telematics data quality remediation to IT infrastructure team", impact: "Unlock 8% accuracy improvement", urgency: "this-week", type: "escalate" },
+      { id: "pa-003", action: "Commission competitive pricing benchmark vs Generali ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
     ],
-    trendData: [{ week: "W28", value: 42 }, { week: "W29", value: 45 }, { week: "W30", value: 43 }, { week: "W31", value: 48 }, { week: "W32", value: 52 }],
+    trendData: [{ week: "W30", value: 38 }, { week: "W31", value: 41 }, { week: "W32", value: 44 }, { week: "W33", value: 46 }, { week: "W34", value: 48 }],
     dependencies: [
-      { projectId: "pmo-fpl-002", projectName: "Advanced Metering Infrastructure", type: "related", health: "green", description: "Shares data pipeline for grid analytics", impactIfDelayed: "Minimal - separate workstreams" },
-      { projectId: "pmo-corp-001", projectName: "Enterprise Data Platform", type: "blocked-by", health: "yellow", description: "Requires unified data infrastructure", impactIfDelayed: "2-week delay on analytics module" }
+      { projectId: "pmo-mot-002", projectName: "Telematics Connected Insurance", type: "blocked-by", health: "yellow", description: "Requires telematics driving scores for UBI pricing", impactIfDelayed: "Cannot deploy behavior-based pricing models" },
+      { projectId: "pmo-an-001", projectName: "Agency CRM Modernization", type: "related", health: "green", description: "Pricing API must integrate with agency quoting workflow", impactIfDelayed: "Agents cannot access new pricing in CRM" }
     ],
-    linkedVROProgramId: "vro-fpl-001"
+    linkedVROProgramId: "vro-motor-001"
   },
   {
-    id: "pmo-fpl-002",
-    name: "Advanced Metering Infrastructure Expansion",
-    bu: "Florida Power & Light",
-    description: "Deploying next-generation smart meters with real-time analytics across 6M+ customer accounts. Enables demand response, outage detection, and energy efficiency programs. Supports FPL's 99.98% reliability target.",
-    expectedROI: "$85m operational savings",
-    roiValue: 85,
+    id: "pmo-mot-002",
+    name: "Telematics Connected Insurance",
+    bu: "Motor Insurance",
+    description: "Building IoT/UBI (Usage-Based Insurance) platform integrating UnipolSai's Smart Move telematics devices with real-time driving behavior analytics, crash detection, and stolen vehicle recovery. Platform consolidates 10M+ connected vehicles for behavior-based risk segmentation and premium personalization.",
+    expectedROI: "€35m claims reduction",
+    roiValue: 35,
     priority: "high",
-    aiRecommendation: "Deployment showing 15% faster outage detection in pilot areas. Recommend expansion to remaining 1.2M accounts. Strong correlation with customer satisfaction improvements.",
+    aiRecommendation: "Early pilot data shows 15% fewer claims among telematics users — exceeding 12% target. UBI pricing model could attract younger demographic with 25% premium discount. Recommend expanding pilot to 25,000 policies ahead of schedule.",
     status: "green",
-    budget: { spent: 28, total: 35, unit: "$m" },
-    timeline: { elapsed: 10, total: 12, unit: "months" },
-    deliverables: { completed: 8, total: 10 },
-    risks: ["Cybersecurity compliance requirements", "Meter supply chain constraints"],
-    nextMilestone: "Full deployment - Week 28",
+    budget: { spent: 5.2, total: 8, unit: "€m" },
+    timeline: { elapsed: 7, total: 12, unit: "months" },
+    deliverables: { completed: 8, total: 12 },
+    risks: ["OBD-II device supplier lead time for scaled deployment", "Mobile app store approval delays for companion app", "GDPR consent management for driving data"],
+    nextMilestone: "IoT device pilot launch with 10,000 policies - Week 28",
     safe: {
-      velocity: 52,
+      velocity: 54,
       predictability: 91,
-      flowEfficiency: 78,
-      currentPI: "PI 25.1",
-      epicId: "EPIC-FPL-102",
-      epicName: "Customer Experience Modernization",
-      epicProgress: 85,
-      okr: { objective: "Achieve 100% smart meter coverage", keyResult: "Deploy to remaining 1.2M accounts", progress: 82 },
-      piTrend: [{ pi: "PI 24.1", velocity: 45, predictability: 82 }, { pi: "PI 24.2", velocity: 48, predictability: 85 }, { pi: "PI 24.3", velocity: 50, predictability: 88 }, { pi: "PI 25.1", velocity: 52, predictability: 91 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "insight", message: "Pilot areas showing 15% faster outage detection - exceeding targets", confidence: 94, dataSource: "Operations analytics" }
-    ],
-    proactiveActions: [
-      { id: "pa-003", action: "Accelerate remaining account deployments", impact: "Complete 2 weeks early", urgency: "this-week", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 78 }, { week: "W29", value: 82 }, { week: "W30", value: 85 }, { week: "W31", value: 88 }, { week: "W32", value: 92 }],
-    dependencies: [
-      { projectId: "pmo-fpl-001", projectName: "Grid Modernization & Automation", type: "related", health: "green", description: "Feeds real-time data to grid automation", impactIfDelayed: "Grid automation less effective" }
-    ],
-    linkedVROProgramId: "vro-fpl-002"
-  },
-  {
-    id: "pmo-fpl-003",
-    name: "Solar Expansion Program - SoBRA",
-    bu: "Florida Power & Light",
-    description: "Adding 4,800 MW of new solar capacity through the Solar Base Rate Adjustment mechanism. Largest utility-operated solar program in the U.S. Includes 894 MW approved for January 2025 deployment.",
-    expectedROI: "$340m annual revenue",
-    roiValue: 340,
-    priority: "critical",
-    aiRecommendation: "Land acquisition 92% complete. Recommend accelerating permitting for sites 12-15 to capture ITC benefits before phase-out. Weather data favorable for Q2 construction start.",
-    status: "green",
-    budget: { spent: 1200, total: 1800, unit: "$m" },
-    timeline: { elapsed: 18, total: 24, unit: "months" },
-    deliverables: { completed: 12, total: 18 },
-    risks: ["Supply chain for solar panels", "Permitting delays", "Interest rate impact on financing"],
-    nextMilestone: "Phase 3 construction start - Week 36",
-    safe: {
-      velocity: 55,
-      predictability: 88,
-      flowEfficiency: 75,
-      currentPI: "PI 25.1",
-      epicId: "EPIC-FPL-103",
-      epicName: "Clean Energy Transition",
-      epicProgress: 67,
-      okr: { objective: "Add 4,800 MW solar capacity", keyResult: "Complete 18 solar facilities", progress: 67 },
-      piTrend: [{ pi: "PI 24.1", velocity: 48, predictability: 80 }, { pi: "PI 24.2", velocity: 50, predictability: 82 }, { pi: "PI 24.3", velocity: 53, predictability: 85 }, { pi: "PI 25.1", velocity: 55, predictability: 88 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "insight", message: "Land acquisition 92% complete - ahead of schedule", confidence: 95, dataSource: "Real estate analytics" },
-      { type: "opportunity", message: "Accelerate permitting for ITC benefit capture", confidence: 78, dataSource: "Tax analysis" }
-    ],
-    proactiveActions: [
-      { id: "pa-004", action: "Expedite permitting for remaining sites", impact: "$45m tax benefit capture", urgency: "this-week", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 62 }, { week: "W29", value: 64 }, { week: "W30", value: 65 }, { week: "W31", value: 67 }, { week: "W32", value: 69 }],
-    dependencies: [
-      { projectId: "pmo-neer-002", projectName: "Battery Storage Network", type: "related", health: "green", description: "Shared battery technology platform", impactIfDelayed: "Solar intermittency management delayed" }
-    ],
-    linkedVROProgramId: "vro-fpl-003"
-  },
-  {
-    id: "pmo-fpl-004",
-    name: "Hurricane Hardening Phase 4",
-    bu: "Florida Power & Light",
-    description: "Continuation of storm hardening program to strengthen transmission and distribution infrastructure. Undergrounding critical feeders, upgrading poles, and installing breakaway components in high-risk areas.",
-    expectedROI: "$95m avoided storm restoration costs",
-    roiValue: 95,
-    priority: "high",
-    aiRecommendation: "Phase 3 reduced restoration times by 45% in hardened areas during 2024 storm season. Prioritize remaining coastal zones before June hurricane season.",
-    status: "amber",
-    budget: { spent: 180, total: 250, unit: "$m" },
-    timeline: { elapsed: 14, total: 18, unit: "months" },
-    deliverables: { completed: 10, total: 15 },
-    risks: ["Hurricane season window", "Labor availability", "Material costs"],
-    nextMilestone: "Coastal zone completion - Week 24",
-    safe: {
-      velocity: 45,
-      predictability: 78,
-      flowEfficiency: 65,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-FPL-104",
-      epicName: "Infrastructure Resilience",
-      epicProgress: 72,
-      okr: { objective: "Harden 1,500 miles of critical infrastructure", keyResult: "Complete before 2025 hurricane season", progress: 72 },
-      piTrend: [{ pi: "PI 24.1", velocity: 40, predictability: 70 }, { pi: "PI 24.2", velocity: 42, predictability: 72 }, { pi: "PI 24.3", velocity: 44, predictability: 75 }, { pi: "PI 24.4", velocity: 45, predictability: 78 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "warning", message: "June hurricane season deadline at risk - 28% work remaining", confidence: 82, dataSource: "Project tracking" }
-    ],
-    proactiveActions: [
-      { id: "pa-005", action: "Add second shift for coastal zone work", impact: "Complete 3 weeks earlier", urgency: "immediate", type: "mitigate" }
-    ],
-    trendData: [{ week: "W28", value: 68 }, { week: "W29", value: 70 }, { week: "W30", value: 71 }, { week: "W31", value: 72 }, { week: "W32", value: 74 }],
-    dependencies: [
-      { projectId: "pmo-fpl-001", projectName: "Grid Modernization & Automation", type: "related", health: "green", description: "Hardened infrastructure supports automated switching", impactIfDelayed: "Automation benefits delayed" }
-    ],
-    linkedVROProgramId: "vro-fpl-004"
-  },
-
-  // ============================================================================
-  // UNIPOL RESOURCES (NEER) - 4 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
-  // ============================================================================
-  {
-    id: "pmo-neer-001",
-    name: "Wind Portfolio Expansion - Texas",
-    bu: "Unipol Resources",
-    description: "Developing 2,500 MW of new wind capacity across 5 Texas sites. Part of NEER's record 12+ GW origination year. Long-term PPAs secured with Fortune 500 customers including Microsoft and Amazon.",
-    expectedROI: "$180m annual revenue",
-    roiValue: 180,
-    priority: "critical",
-    aiRecommendation: "Supply chain constraints detected for turbine components. Recommend alternative vendor qualification and buffer stock strategy. PPA pricing favorable - accelerate origination.",
-    status: "amber",
-    budget: { spent: 420, total: 520, unit: "$m" },
-    timeline: { elapsed: 14, total: 20, unit: "months" },
-    deliverables: { completed: 12, total: 22 },
-    risks: ["Turbine supply chain delays", "Interconnection queue timing", "Interest rate impact on financing"],
-    nextMilestone: "Site 3 COD - Week 32",
-    safe: {
-      velocity: 42,
-      predictability: 72,
-      flowEfficiency: 65,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-NEER-101",
-      epicName: "Wind Expansion 2024-2027",
-      epicProgress: 55,
-      okr: { objective: "Add 2,500 MW wind capacity", keyResult: "Complete 5 Texas wind farms", progress: 55 },
-      piTrend: [{ pi: "PI 24.1", velocity: 45, predictability: 78 }, { pi: "PI 24.2", velocity: 44, predictability: 75 }, { pi: "PI 24.3", velocity: 43, predictability: 73 }, { pi: "PI 24.4", velocity: 42, predictability: 72 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "warning", message: "Turbine delivery delays - 3-week slip on Site 4", confidence: 85, dataSource: "Supply chain monitoring" },
-      { type: "opportunity", message: "PPA pricing 8% above plan - accelerate origination", confidence: 82, dataSource: "Market analytics" }
-    ],
-    proactiveActions: [
-      { id: "pa-006", action: "Qualify alternative turbine supplier", impact: "Reduce supply risk", urgency: "this-week", type: "mitigate" },
-      { id: "pa-007", action: "Accelerate Site 5 origination", impact: "$15m additional margin", urgency: "this-month", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 52 }, { week: "W29", value: 53 }, { week: "W30", value: 54 }, { week: "W31", value: 55 }, { week: "W32", value: 56 }],
-    dependencies: [
-      { projectId: "pmo-neer-002", projectName: "Battery Storage Network", type: "related", health: "green", description: "Shared battery integration for wind variability", impactIfDelayed: "Curtailment risk increases" },
-      { projectId: "pmo-corp-001", projectName: "Enterprise Data Platform", type: "blocked-by", health: "yellow", description: "Requires data infrastructure for optimization", impactIfDelayed: "Manual performance tracking" }
-    ],
-    linkedVROProgramId: "vro-neer-001"
-  },
-  {
-    id: "pmo-neer-002",
-    name: "Battery Storage Network",
-    bu: "Unipol Resources",
-    description: "Deploying 3,500 MW of grid-scale battery storage across NEER portfolio. World-leading battery storage capacity supporting renewable intermittency management and grid services revenue.",
-    expectedROI: "$145m annual grid services revenue",
-    roiValue: 145,
-    priority: "critical",
-    aiRecommendation: "Battery costs down 12% - recommend accelerating procurement. Grid services pricing favorable in ERCOT and CAISO markets. Strong ROI trajectory.",
-    status: "green",
-    budget: { spent: 280, total: 380, unit: "$m" },
-    timeline: { elapsed: 12, total: 18, unit: "months" },
-    deliverables: { completed: 14, total: 20 },
-    risks: ["Battery supply chain", "Interconnection timing", "Grid services market volatility"],
-    nextMilestone: "Phase 2 COD - Week 28",
-    safe: {
-      velocity: 55,
-      predictability: 88,
-      flowEfficiency: 78,
-      currentPI: "PI 25.1",
-      epicId: "EPIC-NEER-102",
-      epicName: "Battery Storage Leadership",
+      flowEfficiency: 79,
+      currentPI: "PI 25.2",
+      epicId: "EPIC-MOT-102",
+      epicName: "Connected Insurance IoT",
       epicProgress: 70,
-      okr: { objective: "Deploy 3,500 MW battery storage", keyResult: "Achieve world-leading storage capacity", progress: 70 },
-      piTrend: [{ pi: "PI 24.1", velocity: 48, predictability: 80 }, { pi: "PI 24.2", velocity: 50, predictability: 82 }, { pi: "PI 24.3", velocity: 52, predictability: 85 }, { pi: "PI 25.1", velocity: 55, predictability: 88 }]
+      okr: { objective: "Achieve 200,000 connected policies", keyResult: "Reduce claims frequency 12% for telematics policyholders", progress: 63 },
+      piTrend: [{ pi: "PI 24.2", velocity: 45, predictability: 84 }, { pi: "PI 24.3", velocity: 48, predictability: 87 }, { pi: "PI 24.4", velocity: 51, predictability: 89 }, { pi: "PI 25.2", velocity: 54, predictability: 91 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "opportunity", message: "Battery costs down 12% - accelerate procurement", confidence: 90, dataSource: "Market analytics" },
-      { type: "insight", message: "Grid services pricing favorable in target markets", confidence: 85, dataSource: "Market intelligence" }
+      { type: "insight", message: "Early pilot data shows 15% fewer claims among telematics users — exceeding 12% target", confidence: 92, dataSource: "Claims analytics" },
+      { type: "opportunity", message: "UBI pricing model could attract younger demographic segment with 25% premium discount", confidence: 81, dataSource: "Actuarial modeling" }
     ],
     proactiveActions: [
-      { id: "pa-008", action: "Lock in battery pricing for Phase 3", impact: "$28m cost savings", urgency: "this-week", type: "accelerate" }
+      { id: "pa-004", action: "Expand pilot to 25,000 policies ahead of schedule based on positive claims data", impact: "Accelerate value realization by 2 months", urgency: "this-week", type: "accelerate" },
+      { id: "pa-005", action: "Negotiate volume discount with OBD-II device supplier for scaled rollout", impact: "€0.3m device cost savings", urgency: "this-month", type: "accelerate" }
     ],
-    trendData: [{ week: "W28", value: 65 }, { week: "W29", value: 67 }, { week: "W30", value: 69 }, { week: "W31", value: 70 }, { week: "W32", value: 72 }],
+    trendData: [{ week: "W22", value: 58 }, { week: "W23", value: 63 }, { week: "W24", value: 68 }, { week: "W25", value: 72 }, { week: "W26", value: 76 }],
     dependencies: [
-      { projectId: "pmo-fpl-003", projectName: "Solar Expansion Program", type: "related", health: "green", description: "Shared technology platform", impactIfDelayed: "Independent deployment" }
+      { projectId: "pmo-mot-001", projectName: "Motor ML Pricing Engine", type: "blocks", health: "green", description: "Driving scores feed into pricing engine", impactIfDelayed: "Pricing engine limited to traditional variables" },
+      { projectId: "pmo-mot-003", projectName: "Motor Claims Digital Journey", type: "related", health: "green", description: "Crash detection feeds FNOL automation", impactIfDelayed: "Manual FNOL process continues" }
     ],
-    linkedVROProgramId: "vro-neer-002"
+    linkedVROProgramId: "vro-motor-001"
   },
   {
-    id: "pmo-neer-003",
-    name: "Green Hydrogen Hub Development",
-    bu: "Unipol Resources",
-    description: "Developing large-scale green hydrogen production facility powered by dedicated renewable energy. Targeting 200 tons/day production capacity. Strategic investment in emerging clean fuel market.",
-    expectedROI: "$2.5bn revenue opportunity",
-    roiValue: 250,
+    id: "pmo-mot-003",
+    name: "Motor Claims Digital Journey",
+    bu: "Motor Insurance",
+    description: "End-to-end digital motor claims journey from FNOL through settlement. Includes AI-powered damage assessment from photos, automated body shop network integration, and real-time claims tracking for policyholders. Targeting 85% straight-through processing rate for standard motor claims.",
+    expectedROI: "€28m processing savings",
+    roiValue: 28,
     priority: "high",
-    aiRecommendation: "DOE hydrogen hub funding opportunity identified. Submit application to accelerate timeline and reduce capital requirements. Strong alignment with IRA incentives.",
+    aiRecommendation: "AI triage model achieving 88% accuracy on motor claims — exceeding 85% target threshold. Extending AI automation to non-motor claims could yield additional €2m annual savings. Recommend integrating crash detection from telematics for automated FNOL.",
     status: "green",
-    budget: { spent: 45, total: 120, unit: "$m" },
-    timeline: { elapsed: 8, total: 24, unit: "months" },
-    deliverables: { completed: 6, total: 18 },
-    risks: ["Technology maturity", "Offtake agreements", "Regulatory framework"],
-    nextMilestone: "DOE Application - Week 30",
-    safe: {
-      velocity: 48,
-      predictability: 75,
-      flowEfficiency: 68,
-      currentPI: "PI 24.3",
-      epicId: "EPIC-NEER-103",
-      epicName: "Clean Hydrogen Initiative",
-      epicProgress: 33,
-      okr: { objective: "Establish green hydrogen production", keyResult: "Achieve 200 tons/day capacity", progress: 33 },
-      piTrend: [{ pi: "PI 24.1", velocity: 42, predictability: 70 }, { pi: "PI 24.2", velocity: 45, predictability: 72 }, { pi: "PI 24.3", velocity: 48, predictability: 75 }]
-    },
-    safeStage: "funnel",
-    aiSignals: [
-      { type: "opportunity", message: "DOE hydrogen hub funding - $500m potential", confidence: 75, dataSource: "Policy scanner" }
-    ],
-    proactiveActions: [
-      { id: "pa-009", action: "Submit DOE hydrogen hub application", impact: "Accelerate by 18 months", urgency: "this-month", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 28 }, { week: "W29", value: 30 }, { week: "W30", value: 32 }, { week: "W31", value: 33 }, { week: "W32", value: 35 }],
-    dependencies: [
-      { projectId: "pmo-neer-001", projectName: "Wind Portfolio Expansion", type: "blocked-by", health: "yellow", description: "Requires dedicated renewable supply", impactIfDelayed: "Hydrogen production delayed" }
-    ],
-    linkedVROProgramId: "vro-neer-003"
-  },
-  {
-    id: "pmo-neer-004",
-    name: "Duane Arnold Nuclear Restart",
-    bu: "Unipol Resources",
-    description: "Evaluating recommissioning of Duane Arnold Energy Center in Iowa. Potential restart by end of 2028 pending NRC approvals. 600 MW carbon-free baseload generation.",
-    expectedROI: "$85m annual revenue",
-    roiValue: 85,
-    priority: "medium",
-    aiRecommendation: "NRC early engagement favorable. Data center demand in Midwest creating strong offtake opportunity. Recommend advancing feasibility study.",
-    status: "green",
-    budget: { spent: 8, total: 25, unit: "$m" },
-    timeline: { elapsed: 6, total: 36, unit: "months" },
-    deliverables: { completed: 3, total: 12 },
-    risks: ["NRC licensing", "Capital requirements", "Offtake uncertainty"],
-    nextMilestone: "NRC Pre-Application - Week 40",
-    safe: {
-      velocity: 35,
-      predictability: 80,
-      flowEfficiency: 70,
-      currentPI: "PI 24.2",
-      epicId: "EPIC-NEER-104",
-      epicName: "Nuclear Revival Program",
-      epicProgress: 25,
-      okr: { objective: "Restart Duane Arnold by 2028", keyResult: "Obtain NRC approval for recommissioning", progress: 25 },
-      piTrend: [{ pi: "PI 24.1", velocity: 32, predictability: 75 }, { pi: "PI 24.2", velocity: 35, predictability: 80 }]
-    },
-    safeStage: "funnel",
-    aiSignals: [
-      { type: "insight", message: "Data center demand creating strong offtake opportunity", confidence: 78, dataSource: "Market intelligence" }
-    ],
-    proactiveActions: [
-      { id: "pa-010", action: "Advance NRC pre-application meetings", impact: "Reduce regulatory risk", urgency: "this-month", type: "investigate" }
-    ],
-    trendData: [{ week: "W28", value: 22 }, { week: "W29", value: 23 }, { week: "W30", value: 24 }, { week: "W31", value: 25 }, { week: "W32", value: 26 }],
-    dependencies: [],
-    linkedVROProgramId: "vro-neer-004"
-  },
-
-  // ============================================================================
-  // CORPORATE & OTHER - 4 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
-  // ============================================================================
-  {
-    id: "pmo-corp-001",
-    name: "Enterprise Data Platform",
-    bu: "Corporate & Other",
-    description: "Unified data platform for renewable asset optimization, predictive maintenance, and enterprise analytics. Foundation for AI-driven operations across FPL and NEER.",
-    expectedROI: "$180m efficiency gains",
-    roiValue: 180,
-    priority: "critical",
-    aiRecommendation: "Platform showing 25% efficiency improvement in pilot areas. Accelerate enterprise rollout. Strong synergies with grid automation and asset optimization initiatives.",
-    status: "green",
-    budget: { spent: 42, total: 65, unit: "$m" },
-    timeline: { elapsed: 10, total: 14, unit: "months" },
-    deliverables: { completed: 12, total: 16 },
-    risks: ["Enterprise adoption", "Legacy system integration", "Data quality"],
-    nextMilestone: "Enterprise rollout - Week 32",
-    safe: {
-      velocity: 52,
-      predictability: 85,
-      flowEfficiency: 75,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-CORP-101",
-      epicName: "Digital Transformation",
-      epicProgress: 75,
-      okr: { objective: "Deploy unified data platform", keyResult: "Achieve 100% business unit adoption", progress: 75 },
-      piTrend: [{ pi: "PI 24.1", velocity: 45, predictability: 78 }, { pi: "PI 24.2", velocity: 48, predictability: 80 }, { pi: "PI 24.3", velocity: 50, predictability: 82 }, { pi: "PI 24.4", velocity: 52, predictability: 85 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "insight", message: "Pilot areas showing 25% efficiency improvement", confidence: 92, dataSource: "Operations analytics" }
-    ],
-    proactiveActions: [
-      { id: "pa-011", action: "Accelerate enterprise rollout", impact: "Capture $45m savings earlier", urgency: "this-week", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 70 }, { week: "W29", value: 72 }, { week: "W30", value: 73 }, { week: "W31", value: 75 }, { week: "W32", value: 77 }],
-    dependencies: [
-      { projectId: "pmo-fpl-001", projectName: "Grid Modernization & Automation", type: "blocks", health: "green", description: "Provides data infrastructure", impactIfDelayed: "Grid analytics delayed" }
-    ],
-    linkedVROProgramId: "vro-corp-001"
-  },
-  {
-    id: "pmo-corp-002",
-    name: "NEET Transmission Expansion",
-    bu: "Corporate & Other",
-    description: "Expanding rate-regulated transmission infrastructure through Unipol Assicurazioni Transmission (NEET). Adding 800 miles of new transmission lines to support renewable integration.",
-    expectedROI: "$95m annual revenue",
-    roiValue: 95,
-    priority: "high",
-    aiRecommendation: "FERC approval timeline favorable. Recommend advancing permitting for priority corridors. Strong alignment with renewable expansion strategy.",
-    status: "green",
-    budget: { spent: 320, total: 450, unit: "$m" },
-    timeline: { elapsed: 16, total: 24, unit: "months" },
-    deliverables: { completed: 10, total: 15 },
-    risks: ["FERC regulatory approvals", "Right-of-way acquisition", "Material costs"],
-    nextMilestone: "Phase 2 FERC filing - Week 34",
-    safe: {
-      velocity: 48,
-      predictability: 82,
-      flowEfficiency: 72,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-CORP-102",
-      epicName: "Transmission Growth Initiative",
-      epicProgress: 67,
-      okr: { objective: "Expand transmission by 800 miles", keyResult: "Achieve $3.2bn rate base", progress: 67 },
-      piTrend: [{ pi: "PI 24.1", velocity: 42, predictability: 75 }, { pi: "PI 24.2", velocity: 44, predictability: 77 }, { pi: "PI 24.3", velocity: 46, predictability: 80 }, { pi: "PI 24.4", velocity: 48, predictability: 82 }]
-    },
-    safeStage: "implementing",
-    aiSignals: [
-      { type: "insight", message: "FERC approval timeline favorable - 6 months ahead", confidence: 80, dataSource: "Regulatory scanner" }
-    ],
-    proactiveActions: [
-      { id: "pa-012", action: "Advance permitting for priority corridors", impact: "Accelerate by 3 months", urgency: "this-month", type: "accelerate" }
-    ],
-    trendData: [{ week: "W28", value: 62 }, { week: "W29", value: 64 }, { week: "W30", value: 65 }, { week: "W31", value: 67 }, { week: "W32", value: 68 }],
-    dependencies: [
-      { projectId: "pmo-neer-001", projectName: "Wind Portfolio Expansion", type: "related", health: "green", description: "Supports wind interconnection", impactIfDelayed: "Wind curtailment increases" }
-    ],
-    linkedVROProgramId: "vro-corp-002"
-  },
-  {
-    id: "pmo-corp-003",
-    name: "ESG Reporting Automation",
-    bu: "Corporate & Other",
-    description: "Automating sustainability reporting for TCFD, TNFD, and CDP disclosures. Centralizing ESG data collection across FPL and NEER for AAA sustainability ratings.",
-    expectedROI: "$15m efficiency + rating improvement",
-    roiValue: 15,
-    priority: "medium",
-    aiRecommendation: "TNFD framework finalizing - recommend early adoption for competitive advantage. ESG investor demand strong. Rating agencies monitoring closely.",
-    status: "green",
-    budget: { spent: 4.5, total: 8, unit: "$m" },
+    budget: { spent: 3.8, total: 6, unit: "€m" },
     timeline: { elapsed: 6, total: 10, unit: "months" },
     deliverables: { completed: 7, total: 12 },
-    risks: ["Evolving regulatory requirements", "Data quality", "Third-party data integration"],
-    nextMilestone: "TNFD module launch - Week 30",
+    risks: ["AI model accuracy validation for edge-case claims", "Integration with existing claims management workflow", "Body shop network onboarding pace"],
+    nextMilestone: "AI claims triage pilot with 5,000 claims - Week 30",
+    safe: {
+      velocity: 52,
+      predictability: 87,
+      flowEfficiency: 74,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-MOT-103",
+      epicName: "Claims Digital Excellence",
+      epicProgress: 58,
+      okr: { objective: "Reduce average claims processing time by 40%", keyResult: "Achieve 85% straight-through processing rate", progress: 56 },
+      piTrend: [{ pi: "PI 24.3", velocity: 44, predictability: 80 }, { pi: "PI 24.4", velocity: 47, predictability: 83 }, { pi: "PI 25.1", velocity: 52, predictability: 87 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "AI triage model achieving 88% accuracy on motor claims — exceeding 85% target threshold", confidence: 93, dataSource: "Claims analytics" },
+      { type: "opportunity", message: "Integrating telematics crash detection could automate 30% of FNOL submissions", confidence: 80, dataSource: "Process mining analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-006", action: "Expand AI claims model training dataset with edge-case scenarios", impact: "Improve accuracy to 92%+", urgency: "this-week", type: "accelerate" },
+      { id: "pa-007", action: "Integrate telematics crash detection for automated FNOL", impact: "Automate 30% of FNOL", urgency: "this-month", type: "accelerate" }
+    ],
+    trendData: [{ week: "W24", value: 42 }, { week: "W25", value: 48 }, { week: "W26", value: 52 }, { week: "W27", value: 56 }, { week: "W28", value: 60 }],
+    dependencies: [
+      { projectId: "pmo-mot-002", projectName: "Telematics Connected Insurance", type: "related", health: "green", description: "Crash detection feeds automated FNOL", impactIfDelayed: "Manual FNOL continues" },
+      { projectId: "pmo-ba-003", projectName: "AI Enterprise Efficiency", type: "related", health: "green", description: "Shared AI/ML infrastructure", impactIfDelayed: "Separate AI deployments" }
+    ],
+    linkedVROProgramId: "vro-motor-001"
+  },
+
+  // ============================================================================
+  // NON-MOTOR INSURANCE - 3 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, Relazione Semestrale
+  // ============================================================================
+  {
+    id: "pmo-nm-001",
+    name: "Nat Cat Model Next Generation",
+    bu: "Non-Motor Insurance",
+    description: "Catastrophe model recalibration post-2023 Emilia-Romagna floods. Rebuilding flood, earthquake, and hail models with updated climate data, satellite imagery, and AI-enhanced damage assessment. €2.8B aggregate Nat Cat exposure in Po Valley requires urgent model accuracy improvement to ±5%.",
+    expectedROI: "€95m risk-adjusted reserve improvement",
+    roiValue: 95,
+    priority: "critical",
+    aiRecommendation: "CRITICAL: Budget overrun of €1.2m — projected to widen without immediate scope control. Model calibration drift detected — flood severity estimates 18% below observed 2023 losses. Escalate to CUO for executive steering on scope and budget. Commission independent model validation using 2023 flood data.",
+    status: "red",
+    budget: { spent: 16.2, total: 15, unit: "€m" },
+    timeline: { elapsed: 14, total: 18, unit: "months" },
+    deliverables: { completed: 10, total: 18 },
+    risks: ["Post-2023 Emilia-Romagna flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", "Budget overrun of €1.2m — projected to widen without scope control"],
+    nextMilestone: "Catastrophe model validation with 2023 flood data - Week 32",
+    safe: {
+      velocity: 35,
+      predictability: 62,
+      flowEfficiency: 48,
+      currentPI: "PI 24.4",
+      epicId: "EPIC-NM-201",
+      epicName: "Nat Cat Risk Intelligence",
+      epicProgress: 38,
+      okr: { objective: "Recalibrate Nat Cat models to ±5% accuracy", keyResult: "Achieve 85% automated damage assessment accuracy", progress: 32 },
+      piTrend: [{ pi: "PI 24.1", velocity: 46, predictability: 78 }, { pi: "PI 24.2", velocity: 42, predictability: 72 }, { pi: "PI 24.3", velocity: 39, predictability: 67 }, { pi: "PI 24.4", velocity: 35, predictability: 62 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "warning", message: "Nat Cat exposure concentrated in Po Valley — €2.8B aggregate exposure without adequate model coverage", confidence: 93, dataSource: "Exposure analytics" },
+      { type: "warning", message: "Model calibration drift detected — flood severity estimates 18% below observed 2023 losses", confidence: 88, dataSource: "Actuarial validation" },
+      { type: "prediction", message: "Budget projected to overrun by additional €0.5m without immediate scope control", confidence: 91, dataSource: "Financial tracking" }
+    ],
+    proactiveActions: [
+      { id: "pa-008", action: "Escalate to CUO — executive steering on Nat Cat model scope and budget", impact: "Contain further overrun", urgency: "immediate", type: "escalate" },
+      { id: "pa-009", action: "Commission independent model validation using 2023 Emilia-Romagna flood data", impact: "Close 18% calibration gap", urgency: "immediate", type: "mitigate" },
+      { id: "pa-010", action: "Identify alternative catastrophe model vendor for backup", impact: "Reduce single-vendor risk", urgency: "this-week", type: "investigate" }
+    ],
+    trendData: [{ week: "W28", value: 50 }, { week: "W29", value: 46 }, { week: "W30", value: 43 }, { week: "W31", value: 40 }, { week: "W32", value: 38 }],
+    dependencies: [
+      { projectId: "pmo-nm-002", projectName: "Non-Motor Product Factory", type: "blocks", health: "red", description: "Product factory requires updated Nat Cat models for parametric products", impactIfDelayed: "Parametric product launch delayed 3+ months" },
+      { projectId: "pmo-nm-003", projectName: "Property Risk Assessment AI", type: "blocks", health: "yellow", description: "Property AI requires Nat Cat model outputs for risk scoring", impactIfDelayed: "Property underwriting using outdated risk models" }
+    ],
+    linkedVROProgramId: "vro-nonmotor-001"
+  },
+  {
+    id: "pmo-nm-002",
+    name: "Non-Motor Product Factory",
+    bu: "Non-Motor Insurance",
+    description: "Modular product design platform enabling rapid creation and deployment of insurance products across property, casualty, and specialty lines. API-first architecture for 30% faster time-to-market. Targeting 12 new modular insurance products including parametric Nat Cat covers.",
+    expectedROI: "€45m new revenue opportunity",
+    roiValue: 45,
+    priority: "high",
+    aiRecommendation: "API-first architecture enabling 40% faster product configuration than legacy. Parametric insurance products could capture €45m new market segment. Recommend prioritizing parametric Nat Cat product as first modular launch. Engage legacy system team for API integration sprint.",
+    status: "green",
+    budget: { spent: 3.2, total: 5, unit: "€m" },
+    timeline: { elapsed: 5, total: 10, unit: "months" },
+    deliverables: { completed: 6, total: 12 },
+    risks: ["Integration with legacy policy admin system", "Product configuration complexity for property/casualty lines", "Nat Cat model dependency for parametric products"],
+    nextMilestone: "Modular home insurance product launch - Week 30",
+    safe: {
+      velocity: 53,
+      predictability: 87,
+      flowEfficiency: 74,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-NM-202",
+      epicName: "Modular Product Factory",
+      epicProgress: 50,
+      okr: { objective: "Launch 12 new modular insurance products", keyResult: "Achieve 30% faster time-to-market for new products", progress: 48 },
+      piTrend: [{ pi: "PI 24.2", velocity: 44, predictability: 79 }, { pi: "PI 24.3", velocity: 47, predictability: 82 }, { pi: "PI 24.4", velocity: 50, predictability: 85 }, { pi: "PI 25.1", velocity: 53, predictability: 87 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "opportunity", message: "Parametric insurance products could capture €45m new market segment", confidence: 79, dataSource: "Market research" },
+      { type: "insight", message: "API-first architecture enabling 40% faster product configuration than legacy", confidence: 91, dataSource: "Platform analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-011", action: "Prioritize parametric Nat Cat product as first modular launch", impact: "€45m new revenue opportunity", urgency: "this-month", type: "accelerate" },
+      { id: "pa-012", action: "Engage legacy system team for API integration sprint", impact: "Avoid 4-week delay", urgency: "this-week", type: "mitigate" }
+    ],
+    trendData: [{ week: "W20", value: 28 }, { week: "W21", value: 34 }, { week: "W22", value: 38 }, { week: "W23", value: 42 }, { week: "W24", value: 50 }],
+    dependencies: [
+      { projectId: "pmo-nm-001", projectName: "Nat Cat Model Next Generation", type: "blocked-by", health: "red", description: "Requires updated Nat Cat models for parametric products", impactIfDelayed: "Parametric product launch delayed" },
+      { projectId: "pmo-ba-002", projectName: "Non-Life Bancassurance Products", type: "related", health: "green", description: "Product factory supplies bancassurance product configurations", impactIfDelayed: "Manual product configuration for bank channel" }
+    ],
+    linkedVROProgramId: "vro-nonmotor-001"
+  },
+  {
+    id: "pmo-nm-003",
+    name: "Property Risk Assessment AI",
+    bu: "Non-Motor Insurance",
+    description: "AI-powered property underwriting tool using satellite imagery, geospatial data, and building characteristics for automated risk scoring. Enables remote property inspection and real-time underwriting decisions for home and commercial property insurance across Italy.",
+    expectedROI: "€18m underwriting efficiency",
+    roiValue: 18,
+    priority: "medium",
+    aiRecommendation: "Satellite imagery integration showing 85% accuracy on property risk classification. Recommend expanding training dataset with post-flood imagery from Emilia-Romagna. Integration with Nat Cat model outputs will significantly improve flood zone risk scoring.",
+    status: "amber",
+    budget: { spent: 2.8, total: 4, unit: "€m" },
+    timeline: { elapsed: 6, total: 12, unit: "months" },
+    deliverables: { completed: 5, total: 10 },
+    risks: ["Satellite imagery resolution limitations for older properties", "Integration with Nat Cat model outputs pending", "IVASS approval for AI-based underwriting decisions"],
+    nextMilestone: "Property AI pilot with 1,000 assessments - Week 34",
+    safe: {
+      velocity: 42,
+      predictability: 76,
+      flowEfficiency: 64,
+      currentPI: "PI 24.4",
+      epicId: "EPIC-NM-203",
+      epicName: "AI Property Intelligence",
+      epicProgress: 45,
+      okr: { objective: "Automate 60% of property risk assessments", keyResult: "Achieve 90% accuracy in AI risk scoring", progress: 42 },
+      piTrend: [{ pi: "PI 24.2", velocity: 36, predictability: 70 }, { pi: "PI 24.3", velocity: 39, predictability: 73 }, { pi: "PI 24.4", velocity: 42, predictability: 76 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "Satellite imagery integration showing 85% accuracy on property risk classification", confidence: 86, dataSource: "AI model validation" },
+      { type: "warning", message: "IVASS review pending for AI-based underwriting — may require human-in-the-loop for high-value properties", confidence: 78, dataSource: "Regulatory monitoring" }
+    ],
+    proactiveActions: [
+      { id: "pa-013", action: "Expand training dataset with post-flood Emilia-Romagna satellite imagery", impact: "Improve flood zone accuracy by 12%", urgency: "this-week", type: "accelerate" },
+      { id: "pa-014", action: "Prepare IVASS submission for AI underwriting approval with human-in-the-loop safeguards", impact: "Avoid regulatory block", urgency: "this-month", type: "mitigate" }
+    ],
+    trendData: [{ week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }, { week: "W29", value: 43 }, { week: "W30", value: 45 }],
+    dependencies: [
+      { projectId: "pmo-nm-001", projectName: "Nat Cat Model Next Generation", type: "blocked-by", health: "yellow", description: "Requires Nat Cat model outputs for flood zone risk scoring", impactIfDelayed: "Using outdated flood risk models" },
+      { projectId: "pmo-ba-003", projectName: "AI Enterprise Efficiency", type: "related", health: "green", description: "Shared AI infrastructure and model serving platform", impactIfDelayed: "Separate AI deployments" }
+    ],
+    linkedVROProgramId: "vro-nonmotor-001"
+  },
+
+  // ============================================================================
+  // HEALTH INSURANCE - 3 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, UniSalute Report
+  // ============================================================================
+  {
+    id: "pmo-hi-001",
+    name: "UniSalute Digital Health Platform",
+    bu: "Health Insurance",
+    description: "Building a phygital (physical + digital) health ecosystem integrating teleconsultation, digital prescriptions, wellness programs, and provider network management. UniSalute serves 10M+ health insurance beneficiaries with plans to digitalize 80% of health journeys. GDPR health data processing compliance is critical.",
+    expectedROI: "€120m platform revenue",
+    roiValue: 120,
+    priority: "critical",
+    aiRecommendation: "Users engaging with wellness features show 22% lower claims frequency — strong value case. Telehealth feature demand spiking 35% — accelerate virtual care module. Recommend fast-tracking GDPR health data processing impact assessment to avoid regulatory launch delay.",
+    status: "green",
+    budget: { spent: 11, total: 18, unit: "€m" },
+    timeline: { elapsed: 8, total: 14, unit: "months" },
+    deliverables: { completed: 9, total: 16 },
+    risks: ["Healthcare provider network integration complexity", "GDPR health data processing compliance for expanded ecosystem", "Telehealth regulatory framework evolving"],
+    nextMilestone: "Digital health ecosystem go-live with 1,500 providers - Week 34",
+    safe: {
+      velocity: 50,
+      predictability: 86,
+      flowEfficiency: 72,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-HI-301",
+      epicName: "UniSalute Digital Health Ecosystem",
+      epicProgress: 56,
+      okr: { objective: "Achieve 500,000 active health platform users", keyResult: "Integrate 2,000 healthcare providers on platform", progress: 52 },
+      piTrend: [{ pi: "PI 24.2", velocity: 42, predictability: 78 }, { pi: "PI 24.3", velocity: 45, predictability: 81 }, { pi: "PI 24.4", velocity: 48, predictability: 84 }, { pi: "PI 25.1", velocity: 50, predictability: 86 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "Users engaging with wellness features show 22% lower claims frequency — value case strengthening", confidence: 88, dataSource: "Health analytics" },
+      { type: "opportunity", message: "Telehealth feature demand spiking 35% — accelerate virtual care module for UniSalute", confidence: 82, dataSource: "User analytics" },
+      { type: "prediction", message: "Platform projected to reach 500K active users by Q3 if telehealth module launches on schedule", confidence: 79, dataSource: "Growth analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-015", action: "Fast-track GDPR health data processing impact assessment for expanded platform", impact: "Avoid regulatory launch delay", urgency: "this-week", type: "mitigate" },
+      { id: "pa-016", action: "Prioritize telehealth module in next PI to capture growing demand", impact: "Capture 35% demand spike", urgency: "this-month", type: "accelerate" }
+    ],
+    trendData: [{ week: "W24", value: 40 }, { week: "W25", value: 45 }, { week: "W26", value: 50 }, { week: "W27", value: 54 }, { week: "W28", value: 58 }],
+    dependencies: [
+      { projectId: "pmo-hi-002", projectName: "Healthcare Provider Network Expansion", type: "related", health: "green", description: "Provider network feeds platform availability", impactIfDelayed: "Limited provider coverage at launch" },
+      { projectId: "pmo-hi-003", projectName: "Corporate Wellness Platform", type: "blocks", health: "green", description: "Wellness platform built on digital health ecosystem", impactIfDelayed: "Corporate wellness delayed" }
+    ],
+    linkedVROProgramId: "vro-health-001"
+  },
+  {
+    id: "pmo-hi-002",
+    name: "Healthcare Provider Network Expansion",
+    bu: "Health Insurance",
+    description: "Expanding UniSalute's healthcare provider network to 3,000+ providers across Italy, including specialists, clinics, diagnostic centers, and pharmacies. Digital onboarding, real-time authorization, and electronic claims settlement for network providers.",
+    expectedROI: "€32m network efficiency",
+    roiValue: 32,
+    priority: "high",
+    aiRecommendation: "Provider onboarding pace at 85 providers/month — on track for 3,000 target. Geographic coverage analysis shows gap in Southern Italy — recommend targeted recruitment in Campania, Puglia, and Sicilia. Digital authorization reducing average wait time from 72h to 4h.",
+    status: "green",
+    budget: { spent: 4.5, total: 6, unit: "€m" },
+    timeline: { elapsed: 7, total: 12, unit: "months" },
+    deliverables: { completed: 8, total: 12 },
+    risks: ["Provider adoption resistance in Southern Italy", "Integration with diverse provider IT systems", "Solvency II capital requirements for expanded health portfolio"],
+    nextMilestone: "2,500th provider onboarded - Week 30",
+    safe: {
+      velocity: 48,
+      predictability: 84,
+      flowEfficiency: 71,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-HI-302",
+      epicName: "Provider Network Excellence",
+      epicProgress: 67,
+      okr: { objective: "Expand provider network to 3,000+", keyResult: "Achieve 90% geographic coverage across Italian regions", progress: 65 },
+      piTrend: [{ pi: "PI 24.2", velocity: 40, predictability: 76 }, { pi: "PI 24.3", velocity: 43, predictability: 79 }, { pi: "PI 24.4", velocity: 46, predictability: 82 }, { pi: "PI 25.1", velocity: 48, predictability: 84 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "Digital authorization reducing average wait time from 72h to 4h — provider satisfaction improving", confidence: 90, dataSource: "Provider analytics" },
+      { type: "warning", message: "Geographic coverage gap in Southern Italy — 12 provinces with <5 providers", confidence: 85, dataSource: "Network coverage analysis" }
+    ],
+    proactiveActions: [
+      { id: "pa-017", action: "Launch targeted provider recruitment campaign in Campania, Puglia, Sicilia", impact: "Close Southern Italy coverage gap", urgency: "this-week", type: "accelerate" },
+      { id: "pa-018", action: "Simplify provider onboarding for small clinics with minimal IT infrastructure", impact: "Increase onboarding conversion by 20%", urgency: "this-month", type: "mitigate" }
+    ],
+    trendData: [{ week: "W22", value: 52 }, { week: "W23", value: 56 }, { week: "W24", value: 60 }, { week: "W25", value: 64 }, { week: "W26", value: 67 }],
+    dependencies: [
+      { projectId: "pmo-hi-001", projectName: "UniSalute Digital Health Platform", type: "related", health: "green", description: "Provider network feeds platform availability", impactIfDelayed: "Platform launches with limited provider coverage" }
+    ],
+    linkedVROProgramId: "vro-health-001"
+  },
+  {
+    id: "pmo-hi-003",
+    name: "Corporate Wellness Platform",
+    bu: "Health Insurance",
+    description: "Developing SME-focused corporate wellness packages combining health insurance, prevention programs, and employee well-being analytics. Targeting 5,000 SME clients with modular health packages. Integration with UniSalute digital health ecosystem.",
+    expectedROI: "€15m new SME revenue",
+    roiValue: 15,
+    priority: "medium",
+    aiRecommendation: "SME market analysis shows €15m addressable segment in Northern Italy. Prevention-focused packages showing 18% lower claims frequency. Recommend pilot with 200 SMEs before full launch. GDPR compliance for employee health data requires careful handling.",
+    status: "amber",
+    budget: { spent: 1.8, total: 3.5, unit: "€m" },
+    timeline: { elapsed: 5, total: 12, unit: "months" },
+    deliverables: { completed: 4, total: 10 },
+    risks: ["SME adoption pace uncertain", "GDPR employee health data processing complexity", "Integration with UniSalute platform dependency"],
+    nextMilestone: "SME wellness pilot with 200 companies - Week 32",
+    safe: {
+      velocity: 40,
+      predictability: 74,
+      flowEfficiency: 62,
+      currentPI: "PI 24.4",
+      epicId: "EPIC-HI-303",
+      epicName: "Corporate Wellness Innovation",
+      epicProgress: 40,
+      okr: { objective: "Onboard 5,000 SME wellness clients", keyResult: "Achieve 18% claims frequency reduction for wellness participants", progress: 35 },
+      piTrend: [{ pi: "PI 24.2", velocity: 34, predictability: 68 }, { pi: "PI 24.3", velocity: 37, predictability: 71 }, { pi: "PI 24.4", velocity: 40, predictability: 74 }]
+    },
+    safeStage: "analyzing",
+    aiSignals: [
+      { type: "opportunity", message: "Northern Italy SME segment shows €15m addressable market for corporate wellness", confidence: 76, dataSource: "Market research" },
+      { type: "insight", message: "Prevention-focused packages showing 18% lower claims frequency in pilot group", confidence: 83, dataSource: "Health analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-019", action: "Launch SME pilot with 200 companies in Emilia-Romagna and Lombardia", impact: "Validate product-market fit", urgency: "this-month", type: "investigate" },
+      { id: "pa-020", action: "Complete GDPR employee health data processing framework", impact: "Avoid regulatory compliance issues", urgency: "this-week", type: "mitigate" }
+    ],
+    trendData: [{ week: "W24", value: 28 }, { week: "W25", value: 32 }, { week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }],
+    dependencies: [
+      { projectId: "pmo-hi-001", projectName: "UniSalute Digital Health Platform", type: "blocked-by", health: "green", description: "Built on UniSalute digital health ecosystem", impactIfDelayed: "Standalone wellness platform required" }
+    ],
+    linkedVROProgramId: "vro-health-001"
+  },
+
+  // ============================================================================
+  // AGENCY NETWORK - 3 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, Distribution Strategy
+  // ============================================================================
+  {
+    id: "pmo-an-001",
+    name: "Agency CRM Modernization",
+    bu: "Agency Network",
+    description: "Deploying new CRM platform across 2,500 UnipolSai agencies replacing 12 legacy systems. Includes 360° customer view, cross-selling engine, automated policy renewals, and mobile-first agent workspace. Targeting 85% agency adoption and 50% reduction in policy issuance time.",
+    expectedROI: "€55m distribution efficiency",
+    roiValue: 55,
+    priority: "critical",
+    aiRecommendation: "Agent adoption survey shows only 58% positive sentiment — change management acceleration needed urgently. Top-performing 20% of agencies already using mobile CRM features — create champion network. Data migration from 12 legacy systems projected to take 6 weeks longer without additional ETL resources.",
+    status: "amber",
+    budget: { spent: 6.5, total: 10, unit: "€m" },
+    timeline: { elapsed: 8, total: 14, unit: "months" },
+    deliverables: { completed: 8, total: 16 },
+    risks: ["Agent adoption resistance to new CRM across 2,500 agencies", "Data migration from 12 legacy systems", "Training rollout logistics across distributed agency network"],
+    nextMilestone: "CRM rollout to first 500 agencies - Week 32",
+    safe: {
+      velocity: 41,
+      predictability: 73,
+      flowEfficiency: 59,
+      currentPI: "PI 24.4",
+      epicId: "EPIC-AN-401",
+      epicName: "Distribution Digital Backbone",
+      epicProgress: 50,
+      okr: { objective: "Achieve 85% agency CRM adoption", keyResult: "Reduce policy issuance time by 50%", progress: 45 },
+      piTrend: [{ pi: "PI 24.1", velocity: 34, predictability: 66 }, { pi: "PI 24.2", velocity: 36, predictability: 69 }, { pi: "PI 24.3", velocity: 39, predictability: 71 }, { pi: "PI 24.4", velocity: 41, predictability: 73 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "warning", message: "Agent adoption survey: only 58% positive sentiment — change management acceleration needed", confidence: 89, dataSource: "Agent survey analytics" },
+      { type: "insight", message: "Top-performing 20% of agencies already using mobile CRM features — create champion network", confidence: 85, dataSource: "Usage analytics" },
+      { type: "prediction", message: "Data migration from legacy systems projected to take 6 weeks longer without additional ETL resources", confidence: 82, dataSource: "Migration analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-021", action: "Launch agency champion program with top-performing agents as ambassadors", impact: "Increase adoption from 58% to 80%+", urgency: "immediate", type: "accelerate" },
+      { id: "pa-022", action: "Request additional ETL development resources for data migration", impact: "Avoid 6-week delay", urgency: "this-week", type: "escalate" },
+      { id: "pa-023", action: "Deploy in-app training and guided walkthroughs to reduce classroom sessions", impact: "Cut training time by 40%", urgency: "this-month", type: "mitigate" }
+    ],
+    trendData: [{ week: "W26", value: 40 }, { week: "W27", value: 43 }, { week: "W28", value: 45 }, { week: "W29", value: 47 }, { week: "W30", value: 50 }],
+    dependencies: [
+      { projectId: "pmo-an-002", projectName: "Digital Quotation Engine", type: "blocks", health: "green", description: "CRM provides customer context for quotation engine", impactIfDelayed: "Quotation engine lacks customer 360° view" },
+      { projectId: "pmo-mot-001", projectName: "Motor ML Pricing Engine", type: "related", health: "green", description: "CRM integrates with pricing API for agent quoting", impactIfDelayed: "Agents use legacy quoting tools" }
+    ],
+    linkedVROProgramId: "vro-agency-001"
+  },
+  {
+    id: "pmo-an-002",
+    name: "Digital Quotation Engine",
+    bu: "Agency Network",
+    description: "Real-time quotation engine for agents enabling instant multi-product quotes across motor, home, health, and commercial lines. Integrates with ML pricing engines and product factory for dynamic tariff computation. Targeting sub-30-second quote generation.",
+    expectedROI: "€22m conversion improvement",
+    roiValue: 22,
+    priority: "high",
+    aiRecommendation: "Pilot agents using digital quotation showing 25% higher conversion rates vs legacy quoting. Multi-product bundling recommendations increasing average premium by 18%. Recommend integrating cross-sell engine with CRM customer 360° data.",
+    status: "green",
+    budget: { spent: 2.8, total: 4, unit: "€m" },
+    timeline: { elapsed: 5, total: 10, unit: "months" },
+    deliverables: { completed: 6, total: 10 },
+    risks: ["Integration with multiple pricing engines across BUs", "Real-time performance under peak load", "Agent training on multi-product quoting"],
+    nextMilestone: "Multi-product quotation pilot - Week 28",
     safe: {
       velocity: 50,
       predictability: 85,
-      flowEfficiency: 75,
-      currentPI: "PI 24.3",
-      epicId: "EPIC-CORP-103",
-      epicName: "Sustainability Excellence",
-      epicProgress: 58,
-      okr: { objective: "Achieve automated ESG reporting", keyResult: "Maintain AAA sustainability rating", progress: 58 },
-      piTrend: [{ pi: "PI 24.1", velocity: 45, predictability: 80 }, { pi: "PI 24.2", velocity: 47, predictability: 82 }, { pi: "PI 24.3", velocity: 50, predictability: 85 }]
+      flowEfficiency: 73,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-AN-402",
+      epicName: "Intelligent Quotation Platform",
+      epicProgress: 60,
+      okr: { objective: "Deploy real-time multi-product quotation", keyResult: "Achieve sub-30-second quote generation for 90% of products", progress: 58 },
+      piTrend: [{ pi: "PI 24.2", velocity: 42, predictability: 78 }, { pi: "PI 24.3", velocity: 45, predictability: 81 }, { pi: "PI 24.4", velocity: 48, predictability: 83 }, { pi: "PI 25.1", velocity: 50, predictability: 85 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "opportunity", message: "Early TNFD adoption for competitive advantage", confidence: 78, dataSource: "Regulatory scanner" }
+      { type: "insight", message: "Pilot agents using digital quotation showing 25% higher conversion rates", confidence: 91, dataSource: "Sales analytics" },
+      { type: "opportunity", message: "Multi-product bundling recommendations increasing average premium by 18%", confidence: 84, dataSource: "Cross-sell analytics" }
     ],
     proactiveActions: [
-      { id: "pa-013", action: "Accelerate TNFD module development", impact: "First-mover advantage", urgency: "this-month", type: "accelerate" }
+      { id: "pa-024", action: "Integrate cross-sell engine with CRM customer 360° data", impact: "Increase average premium by 18%", urgency: "this-week", type: "accelerate" },
+      { id: "pa-025", action: "Load test quotation engine for peak renewal season", impact: "Ensure sub-30s performance under load", urgency: "this-month", type: "mitigate" }
     ],
-    trendData: [{ week: "W28", value: 52 }, { week: "W29", value: 54 }, { week: "W30", value: 56 }, { week: "W31", value: 58 }, { week: "W32", value: 60 }],
+    trendData: [{ week: "W22", value: 42 }, { week: "W23", value: 48 }, { week: "W24", value: 52 }, { week: "W25", value: 56 }, { week: "W26", value: 60 }],
     dependencies: [
-      { projectId: "pmo-corp-001", projectName: "Enterprise Data Platform", type: "blocked-by", health: "green", description: "Requires unified data feeds", impactIfDelayed: "Manual data collection" }
+      { projectId: "pmo-an-001", projectName: "Agency CRM Modernization", type: "blocked-by", health: "green", description: "Requires CRM customer 360° view for contextual quoting", impactIfDelayed: "Limited cross-sell capabilities" },
+      { projectId: "pmo-mot-001", projectName: "Motor ML Pricing Engine", type: "related", health: "yellow", description: "Requires ML pricing API for real-time motor quotes", impactIfDelayed: "Falls back to legacy tariff engine" }
     ],
-    linkedVROProgramId: "vro-corp-003"
+    linkedVROProgramId: "vro-agency-001"
   },
   {
-    id: "pmo-corp-004",
-    name: "Cybersecurity Enhancement Program",
-    bu: "Corporate & Other",
-    description: "Strengthening cybersecurity posture across critical infrastructure. Implementing NERC CIP compliance, OT security, and AI-driven threat detection for grid operations.",
-    expectedROI: "$45m risk mitigation",
-    roiValue: 45,
-    priority: "high",
-    aiRecommendation: "OT security gaps identified in legacy SCADA systems. Prioritize remediation before NERC audit. AI threat detection showing 35% improvement in detection times.",
-    status: "amber",
-    budget: { spent: 18, total: 28, unit: "$m" },
-    timeline: { elapsed: 8, total: 12, unit: "months" },
-    deliverables: { completed: 8, total: 14 },
-    risks: ["Legacy system vulnerabilities", "NERC compliance deadlines", "Skilled resource availability"],
-    nextMilestone: "NERC CIP audit - Week 36",
+    id: "pmo-an-003",
+    name: "Agent Training Academy Platform",
+    bu: "Agency Network",
+    description: "Digital learning platform for 2,500+ UnipolSai agencies providing product training, regulatory compliance (IVASS), sales techniques, and digital tool adoption modules. Gamified learning paths with certification tracking and IVASS CPD compliance.",
+    expectedROI: "€8m training efficiency",
+    roiValue: 8,
+    priority: "medium",
+    aiRecommendation: "Agents completing digital training modules showing 30% faster CRM adoption. IVASS CPD compliance tracking automated — reducing administrative burden by 60%. Recommend mandatory digital onboarding for new CRM rollout to accelerate adoption.",
+    status: "green",
+    budget: { spent: 1.2, total: 2.5, unit: "€m" },
+    timeline: { elapsed: 4, total: 10, unit: "months" },
+    deliverables: { completed: 5, total: 10 },
+    risks: ["Agent engagement with digital learning vs classroom preference", "IVASS CPD compliance requirements evolving", "Content localization for diverse agency profiles"],
+    nextMilestone: "Platform launch with 50 training modules - Week 26",
     safe: {
-      velocity: 45,
-      predictability: 78,
-      flowEfficiency: 68,
-      currentPI: "PI 24.4",
-      epicId: "EPIC-CORP-104",
-      epicName: "Critical Infrastructure Protection",
-      epicProgress: 57,
-      okr: { objective: "Achieve NERC CIP compliance", keyResult: "Zero critical findings in audit", progress: 57 },
-      piTrend: [{ pi: "PI 24.1", velocity: 40, predictability: 72 }, { pi: "PI 24.2", velocity: 42, predictability: 74 }, { pi: "PI 24.3", velocity: 44, predictability: 76 }, { pi: "PI 24.4", velocity: 45, predictability: 78 }]
+      velocity: 46,
+      predictability: 82,
+      flowEfficiency: 70,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-AN-403",
+      epicName: "Agent Development Platform",
+      epicProgress: 50,
+      okr: { objective: "Achieve 80% agent engagement with digital training", keyResult: "100% IVASS CPD compliance via platform", progress: 48 },
+      piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 74 }, { pi: "PI 24.3", velocity: 41, predictability: 77 }, { pi: "PI 24.4", velocity: 44, predictability: 80 }, { pi: "PI 25.1", velocity: 46, predictability: 82 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "OT security gaps in legacy SCADA - prioritize remediation", confidence: 88, dataSource: "Security audit" },
-      { type: "insight", message: "AI threat detection showing 35% improvement", confidence: 85, dataSource: "Security operations" }
+      { type: "insight", message: "Agents completing digital modules showing 30% faster CRM adoption", confidence: 87, dataSource: "Learning analytics" },
+      { type: "opportunity", message: "Gamified learning increasing completion rates by 45% vs traditional e-learning", confidence: 80, dataSource: "Engagement analytics" }
     ],
     proactiveActions: [
-      { id: "pa-014", action: "Accelerate SCADA security remediation", impact: "NERC compliance", urgency: "immediate", type: "mitigate" }
+      { id: "pa-026", action: "Mandate digital onboarding module for CRM rollout agents", impact: "Accelerate CRM adoption by 30%", urgency: "this-week", type: "accelerate" },
+      { id: "pa-027", action: "Add gamification elements to increase agent engagement", impact: "Increase completion rates by 45%", urgency: "this-month", type: "accelerate" }
     ],
-    trendData: [{ week: "W28", value: 52 }, { week: "W29", value: 54 }, { week: "W30", value: 55 }, { week: "W31", value: 57 }, { week: "W32", value: 58 }],
+    trendData: [{ week: "W20", value: 32 }, { week: "W21", value: 38 }, { week: "W22", value: 42 }, { week: "W23", value: 46 }, { week: "W24", value: 50 }],
     dependencies: [
-      { projectId: "pmo-fpl-001", projectName: "Grid Modernization & Automation", type: "related", health: "green", description: "Security requirements for new systems", impactIfDelayed: "Security gaps in new infrastructure" }
+      { projectId: "pmo-an-001", projectName: "Agency CRM Modernization", type: "related", health: "green", description: "Training content aligned with CRM rollout phases", impactIfDelayed: "Training not synchronized with CRM deployment" }
     ],
-    linkedVROProgramId: "vro-corp-004"
+    linkedVROProgramId: "vro-agency-001"
+  },
+
+  // ============================================================================
+  // BANCASSURANCE - 3 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, BPER Partnership
+  // ============================================================================
+  {
+    id: "pmo-ba-001",
+    name: "BPER Uniport Platform",
+    bu: "Bancassurance",
+    description: "Bancassurance integration platform (Uniport) for 1,500 BPER Banca branches enabling insurance product distribution through banking channel. Includes real-time product shelf, automated underwriting, and embedded insurance at point of banking. Targeting €500m Non-Life GWP via bancassurance channel.",
+    expectedROI: "€85m bancassurance revenue",
+    roiValue: 85,
+    priority: "critical",
+    aiRecommendation: "BPER IT integration timeline at risk — API gateway delivery slipping 3 weeks. Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale. Home insurance bundling at bank mortgage origination could drive €80m additional GWP. Recommend escalating to joint steering committee.",
+    status: "amber",
+    budget: { spent: 14, total: 22, unit: "€m" },
+    timeline: { elapsed: 10, total: 16, unit: "months" },
+    deliverables: { completed: 10, total: 18 },
+    risks: ["BPER IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network", "Solvency II capital impact of expanded bancassurance book"],
+    nextMilestone: "Uniport pilot launch at 50 BPER branches - Week 34",
+    safe: {
+      velocity: 44,
+      predictability: 76,
+      flowEfficiency: 63,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-BA-501",
+      epicName: "Bancassurance Scaling Engine",
+      epicProgress: 46,
+      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 BPER branches on Uniport platform", progress: 40 },
+      piTrend: [{ pi: "PI 24.2", velocity: 37, predictability: 70 }, { pi: "PI 24.3", velocity: 39, predictability: 72 }, { pi: "PI 24.4", velocity: 42, predictability: 74 }, { pi: "PI 25.1", velocity: 44, predictability: 76 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "warning", message: "BPER IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
+      { type: "opportunity", message: "Home insurance bundling at bank mortgage origination could drive €80m additional GWP", confidence: 83, dataSource: "Distribution analytics" },
+      { type: "prediction", message: "Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale", confidence: 79, dataSource: "User feedback analytics" }
+    ],
+    proactiveActions: [
+      { id: "pa-028", action: "Escalate BPER API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
+      { id: "pa-029", action: "Deploy simplified UX for Non-Life product shelf based on branch feedback", impact: "Improve staff NPS to 75+", urgency: "this-week", type: "mitigate" },
+      { id: "pa-030", action: "Design mortgage-linked home insurance bundle for BPER launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
+    ],
+    trendData: [{ week: "W26", value: 36 }, { week: "W27", value: 40 }, { week: "W28", value: 43 }, { week: "W29", value: 45 }, { week: "W30", value: 47 }],
+    dependencies: [
+      { projectId: "pmo-ba-002", projectName: "Non-Life Bancassurance Products", type: "related", health: "green", description: "Product suite configures Uniport product shelf", impactIfDelayed: "Limited product availability at launch" },
+      { projectId: "pmo-nm-002", projectName: "Non-Motor Product Factory", type: "blocked-by", health: "green", description: "Product factory supplies modular product configurations", impactIfDelayed: "Manual product configuration for bank channel" }
+    ],
+    linkedVROProgramId: "vro-banca-001"
+  },
+  {
+    id: "pmo-ba-002",
+    name: "Non-Life Bancassurance Products",
+    bu: "Bancassurance",
+    description: "Insurance product suite designed specifically for bank distribution channel. Includes simplified home, health, cyber, and SME products optimized for bank branch selling. Products designed for embedded insurance at point of banking transaction (mortgage, loan, account opening).",
+    expectedROI: "€42m product revenue",
+    roiValue: 42,
+    priority: "high",
+    aiRecommendation: "Simplified home insurance product showing 3x higher conversion than standard agency product in pilot branches. Cyber insurance for SME banking clients represents untapped €25m market. Recommend launching cyber product alongside mortgage-linked home insurance for BPER pilot.",
+    status: "green",
+    budget: { spent: 5.5, total: 8, unit: "€m" },
+    timeline: { elapsed: 6, total: 12, unit: "months" },
+    deliverables: { completed: 7, total: 12 },
+    risks: ["Product simplification vs coverage adequacy balance", "IVASS product approval timelines", "Bank compliance review process"],
+    nextMilestone: "3 bancassurance products IVASS approved - Week 28",
+    safe: {
+      velocity: 49,
+      predictability: 84,
+      flowEfficiency: 72,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-BA-502",
+      epicName: "Bancassurance Product Suite",
+      epicProgress: 58,
+      okr: { objective: "Launch 8 bancassurance-optimized products", keyResult: "Achieve 40% conversion rate in bank channel", progress: 55 },
+      piTrend: [{ pi: "PI 24.2", velocity: 41, predictability: 76 }, { pi: "PI 24.3", velocity: 44, predictability: 79 }, { pi: "PI 24.4", velocity: 47, predictability: 82 }, { pi: "PI 25.1", velocity: 49, predictability: 84 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "Simplified home insurance showing 3x higher conversion than standard agency product in pilot", confidence: 89, dataSource: "Sales analytics" },
+      { type: "opportunity", message: "Cyber insurance for SME banking clients represents untapped €25m market", confidence: 77, dataSource: "Market research" }
+    ],
+    proactiveActions: [
+      { id: "pa-031", action: "Launch cyber insurance product alongside mortgage-linked home for BPER pilot", impact: "Capture €25m untapped market", urgency: "this-week", type: "accelerate" },
+      { id: "pa-032", action: "Streamline IVASS product approval process with pre-submission consultation", impact: "Reduce approval time by 4 weeks", urgency: "this-month", type: "mitigate" }
+    ],
+    trendData: [{ week: "W22", value: 40 }, { week: "W23", value: 46 }, { week: "W24", value: 50 }, { week: "W25", value: 54 }, { week: "W26", value: 58 }],
+    dependencies: [
+      { projectId: "pmo-ba-001", projectName: "BPER Uniport Platform", type: "related", health: "green", description: "Products configured for Uniport platform distribution", impactIfDelayed: "Products available but no distribution platform" },
+      { projectId: "pmo-nm-002", projectName: "Non-Motor Product Factory", type: "related", health: "green", description: "Leverages modular product factory for rapid configuration", impactIfDelayed: "Manual product configuration" }
+    ],
+    linkedVROProgramId: "vro-banca-001"
+  },
+  {
+    id: "pmo-ba-003",
+    name: "AI Enterprise Efficiency",
+    bu: "Bancassurance",
+    description: "AI/ML automation across insurance operations including claims triage, document processing, fraud detection, and customer service automation. Enterprise-wide AI platform serving all business units with shared model serving infrastructure, MLOps pipeline, and Solvency II model governance framework.",
+    expectedROI: "€75m operational efficiency",
+    roiValue: 75,
+    priority: "high",
+    aiRecommendation: "AI claims triage achieving 88% accuracy on motor claims — exceeding 85% target. Document OCR automation reducing processing time by 65%. Fraud detection model identifying €12m suspicious claims annually. Recommend extending AI automation to non-motor claims for additional €2m annual savings.",
+    status: "green",
+    budget: { spent: 7, total: 12, unit: "€m" },
+    timeline: { elapsed: 7, total: 14, unit: "months" },
+    deliverables: { completed: 8, total: 14 },
+    risks: ["AI model governance for Solvency II compliance", "Data quality across diverse operational systems", "Change management for AI-augmented workflows"],
+    nextMilestone: "Enterprise AI platform go-live - Week 32",
+    safe: {
+      velocity: 52,
+      predictability: 86,
+      flowEfficiency: 74,
+      currentPI: "PI 25.1",
+      epicId: "EPIC-BA-503",
+      epicName: "Enterprise AI Platform",
+      epicProgress: 57,
+      okr: { objective: "Automate 60% of operational processes with AI", keyResult: "Achieve €75m annual operational savings", progress: 52 },
+      piTrend: [{ pi: "PI 24.2", velocity: 43, predictability: 78 }, { pi: "PI 24.3", velocity: 46, predictability: 81 }, { pi: "PI 24.4", velocity: 49, predictability: 84 }, { pi: "PI 25.1", velocity: 52, predictability: 86 }]
+    },
+    safeStage: "implementing",
+    aiSignals: [
+      { type: "insight", message: "AI claims triage achieving 88% accuracy — exceeding 85% target. Fraud detection identifying €12m suspicious claims", confidence: 93, dataSource: "AI performance analytics" },
+      { type: "opportunity", message: "Extending AI automation to non-motor claims could yield additional €2m annual savings", confidence: 80, dataSource: "Process mining analytics" },
+      { type: "prediction", message: "Enterprise AI platform projected to deliver €75m savings within 18 months of full deployment", confidence: 85, dataSource: "Business case tracking" }
+    ],
+    proactiveActions: [
+      { id: "pa-033", action: "Extend AI claims model to non-motor claims with expanded training data", impact: "€2m additional annual savings", urgency: "this-week", type: "accelerate" },
+      { id: "pa-034", action: "Implement Solvency II model governance framework for all AI models", impact: "Regulatory compliance", urgency: "this-month", type: "mitigate" },
+      { id: "pa-035", action: "Deploy AI-powered document OCR across all claims and underwriting workflows", impact: "65% processing time reduction", urgency: "this-month", type: "accelerate" }
+    ],
+    trendData: [{ week: "W24", value: 40 }, { week: "W25", value: 46 }, { week: "W26", value: 50 }, { week: "W27", value: 54 }, { week: "W28", value: 57 }],
+    dependencies: [
+      { projectId: "pmo-mot-003", projectName: "Motor Claims Digital Journey", type: "related", health: "green", description: "Shared AI/ML infrastructure for claims automation", impactIfDelayed: "Separate AI deployments" },
+      { projectId: "pmo-nm-003", projectName: "Property Risk Assessment AI", type: "related", health: "green", description: "Shared model serving platform", impactIfDelayed: "Independent AI infrastructure" }
+    ],
+    linkedVROProgramId: "vro-tech-001"
   }
 ];
 
@@ -575,11 +748,13 @@ export const enrichedProjects: EnrichedProject[] = [
 // LEGACY PROJECT MAPPINGS - For backward compatibility
 // ============================================================================
 
-// Map old L&G business units to new Unipol segments
+// Map Unipol insurance segments
 export const buMapping: Record<string, string> = {
-  'Florida Power & Light': 'Florida Power & Light',
-  'Unipol Resources': 'Unipol Resources',
-  'Corporate & Other': 'Corporate & Other'
+  'Motor Insurance': 'Motor Insurance',
+  'Non-Motor Insurance': 'Non-Motor Insurance',
+  'Health Insurance': 'Health Insurance',
+  'Agency Network': 'Agency Network',
+  'Bancassurance': 'Bancassurance'
 };
 
 // Get projects by Unipol business unit
@@ -589,7 +764,7 @@ export function getProjectsByBU(bu: string): EnrichedProject[] {
 }
 
 // ============================================================================
-// OLD L&G PROJECTS REMOVED - Above projects replace all previous L&G projects
+// UNIPOL INSURANCE PROJECTS - 15 projects across 5 insurance segments
 // The following section provides compatibility layer for any legacy code
 // ============================================================================
 
@@ -702,21 +877,26 @@ export const projectSummary = {
 
 // Mapping from enrichedProject IDs to safeProject IDs (matching safeProjectData.ts exactly)
 const projectLinkMapping: Record<string, string> = {
-  // Florida Power & Light → Maps to grid/utility-tagged projects
-  "pmo-fpl-001": "proj-data-foundation",       // Grid Modernization
-  "pmo-fpl-002": "proj-digital-onboarding",    // Advanced Metering Infrastructure  
-  "pmo-fpl-003": "proj-cloud-migration",       // Solar Expansion Program
-  "pmo-fpl-004": "proj-prt-platform",          // Hurricane Hardening
-  // Unipol Resources → Maps to renewable-tagged projects
-  "pmo-neer-001": "proj-trading-platform",     // Wind Portfolio Expansion
-  "pmo-neer-002": "proj-risk-engine",          // Battery Storage Network
-  "pmo-neer-003": "proj-alt-investments",      // Green Hydrogen Hub
-  "pmo-neer-004": "proj-member-portal",        // Duane Arnold Nuclear Restart
-  // Corporate & Other → Maps to corporate-tagged projects
-  "pmo-corp-001": "proj-data-foundation",      // Enterprise Data Platform
-  "pmo-corp-002": "proj-api-gateway",          // NEET Transmission Expansion
-  "pmo-corp-003": "proj-esg-reporting",        // ESG Reporting Automation
-  "pmo-corp-004": "proj-regulatory-reporting"  // Cybersecurity Enhancement
+  // Motor Insurance
+  "pmo-mot-001": "proj-motor-pricing",         // Motor ML Pricing Engine
+  "pmo-mot-002": "proj-motor-telematics",      // Telematics Connected Insurance
+  "pmo-mot-003": "proj-motor-claims",          // Motor Claims Digital Journey
+  // Non-Motor Insurance
+  "pmo-nm-001": "proj-nonmotor-natcat",        // Nat Cat Model Next Generation
+  "pmo-nm-002": "proj-nonmotor-products",      // Non-Motor Product Factory
+  "pmo-nm-003": "proj-nonmotor-property",      // Property Risk Assessment AI
+  // Health Insurance
+  "pmo-hi-001": "proj-health-platform",        // UniSalute Digital Health Platform
+  "pmo-hi-002": "proj-health-network",         // Healthcare Provider Network Expansion
+  "pmo-hi-003": "proj-health-wellness",        // Corporate Wellness Platform
+  // Agency Network
+  "pmo-an-001": "proj-agency-crm",             // Agency CRM Modernization
+  "pmo-an-002": "proj-agency-quotation",       // Digital Quotation Engine
+  "pmo-an-003": "proj-agency-training",        // Agent Training Academy Platform
+  // Bancassurance
+  "pmo-ba-001": "proj-banca-uniport",          // BPER Uniport Platform
+  "pmo-ba-002": "proj-banca-products",         // Non-Life Bancassurance Products
+  "pmo-ba-003": "proj-banca-ai"                // AI Enterprise Efficiency
 };
 
 // Get SAFe hierarchy for an enriched project

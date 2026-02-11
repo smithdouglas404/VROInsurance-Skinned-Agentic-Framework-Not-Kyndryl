@@ -95,7 +95,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Interest rate exposure': {
         intervention: 'Evaluate interest rate hedging opportunities. Accelerate high-priority financings before further rate increases. Optimize capital structure.',
-        impact: 'Lock in favorable rates for $5B+ of planned issuances',
+        impact: 'Lock in favorable rates for €5B+ of planned issuances',
         confidence: 76,
         agentSource: 'FinOps Agent'
       },

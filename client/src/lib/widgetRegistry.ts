@@ -79,7 +79,7 @@ export const widgetDefinitions: WidgetDefinition[] = [
   {
     id: 'segment-cards',
     name: 'Segment Performance',
-    description: 'Reportable segments overview (FPL, NEER, Corporate)',
+    description: 'Reportable segments overview (Motor, Health, Property & Casualty)',
     defaultSize: 'full',
     allowedSizes: ['large', 'full'],
     category: 'segments',
@@ -236,7 +236,7 @@ export function getDefaultConfig(): DashboardConfig {
   };
 }
 
-const STORAGE_KEY = 'nextera-dashboard-config';
+const STORAGE_KEY = 'unipol-dashboard-config';
 
 export function loadDashboardConfig(): DashboardConfig {
   try {

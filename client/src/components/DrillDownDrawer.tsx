@@ -65,7 +65,7 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   if (entityName.includes('cost') || entityName.includes('variance') || entityName.includes('budget')) {
     return {
       aiInsight: "Budget overrun alert. FinOps agent detected 40.8% cost variance against 5% target threshold. Root cause analysis points to scope changes in Q3 and unplanned infrastructure costs. Recommend immediate cost control measures and scope freeze.",
-      summary: "Cost variance is over budget at 40.8%. FinOps agent flagged this as critical. VRO agent estimates $2.3M value at risk if not addressed. 4 projects are contributing to the overrun."
+      summary: "Cost variance is over budget at 40.8%. FinOps agent flagged this as critical. VRO agent estimates €2.3M value at risk if not addressed. 4 projects are contributing to the overrun."
     };
   }
   
@@ -85,14 +85,14 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   
   if (entityName.includes('roi') || entityName.includes('value')) {
     return {
-      aiInsight: "Value realization trending positive. VRO agent calculates portfolio ROI at 127%, exceeding 100% target. FinOps agent confirms cost savings of $4.2M realized YTD. Recommend accelerating high-performing initiatives.",
+      aiInsight: "Value realization trending positive. VRO agent calculates portfolio ROI at 127%, exceeding 100% target. FinOps agent confirms cost savings of €4.2M realized YTD. Recommend accelerating high-performing initiatives.",
       summary: "ROI performance is strong at 127%. VRO agent identified 3 initiatives exceeding expectations. FinOps validates financial impact. 8 projects driving positive returns."
     };
   }
   
   if (entityName.includes('risk') || entityName.includes('mitigation')) {
     return {
-      aiInsight: "Risk mitigation actions required. Governance agent identified 12 active risks, 3 rated as critical. VRO agent estimates $1.8M potential value impact. Recommend immediate risk review with stakeholders.",
+      aiInsight: "Risk mitigation actions required. Governance agent identified 12 active risks, 3 rated as critical. VRO agent estimates €1.8M potential value impact. Recommend immediate risk review with stakeholders.",
       summary: "Risk exposure is elevated with 3 critical items. Governance agent tracking mitigation progress at 67%. OCM agent flagged change resistance as emerging risk factor."
     };
   }
@@ -633,30 +633,30 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Last Updated': new Date().toLocaleTimeString()
       },
       projectBreakdown: [
-        { name: 'PRT Digital Intake', value: '+$8.2M', budget: '$12.4M' },
-        { name: 'Claims Automation', value: '+$5.7M', budget: '$7.2M' },
-        { name: 'Customer Portal', value: '+$4.1M', budget: '$6.8M' }
+        { name: 'Digital Claims Intake', value: '+€8.2M', budget: '€12.4M' },
+        { name: 'Claims Automation', value: '+€5.7M', budget: '€7.2M' },
+        { name: 'Customer Portal', value: '+€4.1M', budget: '€6.8M' }
       ],
-      insight: 'ROI is trending positive at 64% against an 85% target. VRO agent analysis shows 3 initiatives exceeding expectations, with Claims Automation delivering the highest marginal return. FinOps agent recommends reallocating $2.1M from underperforming initiatives to accelerate top performers.',
+      insight: 'ROI is trending positive at 64% against an 85% target. VRO agent analysis shows 3 initiatives exceeding expectations, with Claims Automation delivering the highest marginal return. FinOps agent recommends reallocating €2.1M from underperforming initiatives to accelerate top performers.',
       summary: 'Portfolio ROI performance is on track. The VRO agent identified strong value realization from digital transformation initiatives, while FinOps validates cost efficiency improvements across 8 projects.'
     },
     'net-present-value': {
       label: 'Net Present Value',
       category: 'VRO',
       metrics: {
-        'Current NPV': '$36.25M',
-        'Target (5-year)': '$50M',
+        'Current NPV': '€36.25M',
+        'Target (5-year)': '€50M',
         'Discount Rate': '8.5%',
         'Confidence Level': '73%',
-        'Variance': '+$36.25M',
+        'Variance': '+€36.25M',
         'Projection Period': '5 years'
       },
       projectBreakdown: [
-        { name: 'Longevity Model Upgrade', value: '+$12.4M', budget: '$8.2M' },
-        { name: 'Digital Workplace', value: '+$9.8M', budget: '$5.1M' },
-        { name: 'API Gateway', value: '+$7.2M', budget: '$3.9M' }
+        { name: 'Longevity Model Upgrade', value: '+€12.4M', budget: '€8.2M' },
+        { name: 'Digital Workplace', value: '+€9.8M', budget: '€5.1M' },
+        { name: 'API Gateway', value: '+€7.2M', budget: '€3.9M' }
       ],
-      insight: 'NPV projection shows strong positive trajectory at $36.25M. VRO agent forecasts reaching $50M target within 18 months if current velocity is maintained. Risk-adjusted scenarios show 85% probability of achieving target.',
+      insight: 'NPV projection shows strong positive trajectory at €36.25M. VRO agent forecasts reaching €50M target within 18 months if current velocity is maintained. Risk-adjusted scenarios show 85% probability of achieving target.',
       summary: 'Net Present Value analysis indicates healthy portfolio value creation. FinOps agent confirms discount rate assumptions are conservative, suggesting actual returns may exceed projections.'
     },
     'timeline-progress': {
@@ -683,22 +683,22 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       label: 'Budget Utilization',
       category: 'VRO',
       metrics: {
-        'Total Utilized': '$41.2M',
-        'Total Budget': '$43.8M',
+        'Total Utilized': '€41.2M',
+        'Total Budget': '€43.8M',
         'Utilization Rate': '94%',
-        'Baseline (2024)': '$0',
-        'Target (2026)': '$41.2M',
-        'Remaining': '$2.6M',
+        'Baseline (2024)': '€0',
+        'Target (2026)': '€41.2M',
+        'Remaining': '€2.6M',
         'Variance': '+6% efficiency gain'
       },
       projectBreakdown: [
-        { name: 'Claims', value: '$12.2M', budget: '$14.2M' },
-        { name: 'Digital', value: '$9.8M', budget: '$10.5M' },
-        { name: 'Infrastructure', value: '$8.4M', budget: '$8.9M' },
-        { name: 'Analytics', value: '$5.2M', budget: '$5.6M' },
-        { name: 'Other', value: '$5.6M', budget: '$4.6M' }
+        { name: 'Claims', value: '€12.2M', budget: '€14.2M' },
+        { name: 'Digital', value: '€9.8M', budget: '€10.5M' },
+        { name: 'Infrastructure', value: '€8.4M', budget: '€8.9M' },
+        { name: 'Analytics', value: '€5.2M', budget: '€5.6M' },
+        { name: 'Other', value: '€5.6M', budget: '€4.6M' }
       ],
-      insight: 'Budget utilization is healthy at 94% with $2.6M remaining. FinOps agent detected 6% efficiency gains through vendor consolidation. Recommend reallocating $1.2M surplus to high-priority initiatives in Q4.',
+      insight: 'Budget utilization is healthy at 94% with €2.6M remaining. FinOps agent detected 6% efficiency gains through vendor consolidation. Recommend reallocating €1.2M surplus to high-priority initiatives in Q4.',
       summary: 'Budget tracking shows strong fiscal discipline. FinOps agent confirms no overruns, with cost savings identified in infrastructure and licensing categories.'
     },
     'cycle-time': {
@@ -793,9 +793,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Last Updated': new Date().toLocaleTimeString()
       },
       projectBreakdown: [
-        { name: 'Claims Digital Transformation', value: '+$12.4M', budget: '$18.2M' },
-        { name: 'Customer Experience Platform', value: '+$8.7M', budget: '$12.1M' },
-        { name: 'Operational Excellence', value: '+$5.2M', budget: '$7.8M' }
+        { name: 'Claims Digital Transformation', value: '+€12.4M', budget: '€18.2M' },
+        { name: 'Customer Experience Platform', value: '+€8.7M', budget: '€12.1M' },
+        { name: 'Operational Excellence', value: '+€5.2M', budget: '€7.8M' }
       ],
       insight: 'Strategic ROI is near target at 84%. VRO agent analysis shows digital transformation initiatives are driving the majority of returns. FinOps recommends continued investment in Claims and CX portfolios.',
       summary: 'Portfolio ROI performance is strong. The VRO agent identified 12 initiatives exceeding expectations with Claims Automation delivering the highest marginal return.'
@@ -871,9 +871,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       },
       projectBreakdown: [
         { name: 'Enterprise Technology', value: '62 pts', budget: 'High' },
-        { name: 'FPL', value: '51 pts', budget: 'Medium' },
+        { name: 'Motor Insurance', value: '51 pts', budget: 'Medium' },
         { name: 'Corporate', value: '48 pts', budget: 'Medium' },
-        { name: 'NEER', value: '45 pts', budget: 'Medium' }
+        { name: 'Non-Motor Insurance', value: '45 pts', budget: 'Medium' }
       ],
       insight: 'Portfolio velocity at 53 points is near target. Group Technology leads with highest velocity. Planning agent recommends cross-team knowledge sharing to improve velocity across business units.',
       summary: 'Velocity trending positive with 26% improvement from baseline. Sprint commitment at 96% indicates healthy capacity planning.'
@@ -910,16 +910,16 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       projectBreakdown: [
         { name: 'Environmental Compliance Audit', value: 'High', budget: 'Due: 4 days' },
         { name: 'Q1 Rate Case Filing Review', value: 'Medium', budget: 'Due: 8 days' },
-        { name: 'NERC CIP Attestation', value: 'Medium', budget: 'Due: 12 days' },
+        { name: 'IVASS Attestation', value: 'Medium', budget: 'Due: 12 days' },
         { name: 'Board ESG Report Approval', value: 'Low', budget: 'Due: 20 days' }
       ],
       pendingAlerts: [
-        { id: 'pending-1', title: 'Environmental Compliance Audit', severity: 'critical', description: 'EPA submission deadline approaching', dueDate: '4 days', actionLabel: 'Start Audit', agent: 'Governance Agent' },
-        { id: 'pending-2', title: 'Q1 Rate Case Filing Review', severity: 'warning', description: 'Florida PSC rate case documentation', dueDate: '8 days', actionLabel: 'Begin Review', agent: 'Governance Agent' },
-        { id: 'pending-3', title: 'NERC CIP Attestation', severity: 'warning', description: 'Annual cybersecurity compliance attestation', dueDate: '12 days', actionLabel: 'Schedule', agent: 'TMO Agent' },
+        { id: 'pending-1', title: 'Environmental Compliance Audit', severity: 'critical', description: 'Regulatory submission deadline approaching', dueDate: '4 days', actionLabel: 'Start Audit', agent: 'Governance Agent' },
+        { id: 'pending-2', title: 'Q1 Regulatory Filing Review', severity: 'warning', description: 'IVASS regulatory filing documentation', dueDate: '8 days', actionLabel: 'Begin Review', agent: 'Governance Agent' },
+        { id: 'pending-3', title: 'IVASS Attestation', severity: 'warning', description: 'Annual cybersecurity compliance attestation', dueDate: '12 days', actionLabel: 'Schedule', agent: 'TMO Agent' },
         { id: 'pending-4', title: 'Board ESG Report Approval', severity: 'info', description: 'Q4 sustainability metrics for board', dueDate: '20 days', actionLabel: 'Prepare Report', agent: 'Integrated Management Agent' }
       ],
-      insight: 'Environmental Compliance Audit requires immediate attention - currently 1 day from due date. NERC CIP Attestation on track but needs scheduling.',
+      insight: 'Environmental Compliance Audit requires immediate attention - currently 1 day from due date. IVASS Attestation on track but needs scheduling.',
       summary: '4 governance actions pending. Governance Agent recommends prioritizing Environmental Compliance Audit to maintain SLA compliance.'
     },
     'governance-compliance': {
@@ -928,22 +928,22 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       metrics: {
         'Current Score': '93%',
         'Target': '95%',
-        'FERC Compliance': '98%',
-        'EPA Compliance': '91%',
-        'NERC CIP': '94%',
-        'State PSC': '89%'
+        'IVASS Compliance': '98%',
+        'Solvency II': '91%',
+        'IVASS Cybersecurity': '94%',
+        'ANIA Standards': '89%'
       },
       projectBreakdown: [
-        { name: 'FERC Regulatory Compliance', value: '98%', budget: 'Excellent' },
-        { name: 'NERC CIP Cybersecurity', value: '94%', budget: 'On Track' },
-        { name: 'EPA Environmental', value: '91%', budget: 'Needs Attention' },
-        { name: 'Florida PSC Rate Case', value: '89%', budget: 'Under Review' }
+        { name: 'IVASS Regulatory Compliance', value: '98%', budget: 'Excellent' },
+        { name: 'IVASS Cybersecurity', value: '94%', budget: 'On Track' },
+        { name: 'Solvency II Risk Reporting', value: '91%', budget: 'Needs Attention' },
+        { name: 'ANIA Standards Compliance', value: '89%', budget: 'Under Review' }
       ],
       pendingAlerts: [
-        { id: 'comp-1', title: 'EPA Environmental Gap', severity: 'warning', description: 'Emissions reporting 4% below target', dueDate: 'Ongoing', actionLabel: 'View Gap Analysis', agent: 'Governance Agent' },
-        { id: 'comp-2', title: 'Florida PSC Rate Case', severity: 'info', description: 'Rate case filing under regulatory review', dueDate: 'Q2 2026', actionLabel: 'Track Status', agent: 'Risk Agent' }
+        { id: 'comp-1', title: 'Solvency II Reporting Gap', severity: 'warning', description: 'Risk reporting 4% below target', dueDate: 'Ongoing', actionLabel: 'View Gap Analysis', agent: 'Governance Agent' },
+        { id: 'comp-2', title: 'ANIA Standards Review', severity: 'info', description: 'Standards filing under regulatory review', dueDate: 'Q2 2026', actionLabel: 'Track Status', agent: 'Risk Agent' }
       ],
-      insight: 'Overall compliance at 93% with FERC leading at 98%. EPA and Florida PSC areas need focus to reach 95% target.',
+      insight: 'Overall compliance at 93% with IVASS leading at 98%. Solvency II and ANIA areas need focus to reach 95% target.',
       summary: 'Strong regulatory compliance posture. Governance Agent monitoring 4 active regulatory areas with automated tracking.'
     },
     'governance-high-risks': {
@@ -957,19 +957,19 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'New This Week': '1'
       },
       projectBreakdown: [
-        { name: 'Hurricane Season Exposure', value: 'Critical', budget: '$1.2B potential impact' },
-        { name: 'Renewable Project Delays', value: 'Severe', budget: '3 projects affected' },
-        { name: 'NERC CIP Audit Finding', value: 'Severe', budget: 'Remediation in progress' },
-        { name: 'Supply Chain Constraints', value: 'Severe', budget: 'Solar panel delays' }
+        { name: 'Catastrophe Event Exposure', value: 'Critical', budget: '€1.2B potential impact' },
+        { name: 'Digital Transformation Delays', value: 'Severe', budget: '3 projects affected' },
+        { name: 'IVASS Audit Finding', value: 'Severe', budget: 'Remediation in progress' },
+        { name: 'Supply Chain Constraints', value: 'Severe', budget: 'Vendor delays' }
       ],
       pendingAlerts: [
-        { id: 'risk-1', title: 'Hurricane Season Exposure', severity: 'critical', description: 'Storm hardening 85% complete - accelerate remaining 15%', dueDate: 'June 1', actionLabel: 'View Mitigation Plan', agent: 'Risk Agent' },
-        { id: 'risk-2', title: 'Renewable Project Delays', severity: 'warning', description: '3 solar projects delayed due to permitting', dueDate: 'Ongoing', actionLabel: 'Review Timeline', agent: 'TMO Agent' },
-        { id: 'risk-3', title: 'NERC CIP Audit Finding', severity: 'warning', description: 'Substation access control remediation needed', dueDate: '30 days', actionLabel: 'Assign Resources', agent: 'Governance Agent' },
-        { id: 'risk-4', title: 'Supply Chain Constraints', severity: 'warning', description: 'Solar panel delivery delays from suppliers', dueDate: 'Q2 2026', actionLabel: 'Contact Vendors', agent: 'Planning Agent' }
+        { id: 'risk-1', title: 'Catastrophe Event Exposure', severity: 'critical', description: 'Risk mitigation 85% complete - accelerate remaining 15%', dueDate: 'June 1', actionLabel: 'View Mitigation Plan', agent: 'Risk Agent' },
+        { id: 'risk-2', title: 'Digital Transformation Delays', severity: 'warning', description: '3 projects delayed due to vendor issues', dueDate: 'Ongoing', actionLabel: 'Review Timeline', agent: 'TMO Agent' },
+        { id: 'risk-3', title: 'IVASS Audit Finding', severity: 'warning', description: 'Data access control remediation needed', dueDate: '30 days', actionLabel: 'Assign Resources', agent: 'Governance Agent' },
+        { id: 'risk-4', title: 'Supply Chain Constraints', severity: 'warning', description: 'Platform delivery delays from suppliers', dueDate: 'Q2 2026', actionLabel: 'Contact Vendors', agent: 'Planning Agent' }
       ],
-      insight: 'Hurricane Season Exposure is the highest risk with potential $1.2B impact. Storm hardening program 85% complete. 3 risks have active mitigation plans.',
-      summary: '4 high-severity risks actively monitored. Risk Agent recommends accelerating storm hardening completion before peak season.'
+      insight: 'Catastrophe Event Exposure is the highest risk with potential €1.2B impact. Risk mitigation program 85% complete. 3 risks have active mitigation plans.',
+      summary: '4 high-severity risks actively monitored. Risk Agent recommends accelerating risk mitigation completion before peak season.'
     },
     'governance-cro': {
       label: 'CRO Overview',
@@ -988,8 +988,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         { name: 'Climate & Environmental', value: '3 sub-risks', budget: 'High priority' }
       ],
       pendingAlerts: [
-        { id: 'cro-1', title: 'Executive Escalation: Grid Reliability', severity: 'critical', description: 'Requires CRO decision by end of week', dueDate: '3 days', actionLabel: 'Review & Decide', agent: 'Risk Agent' },
-        { id: 'cro-2', title: 'Executive Escalation: Vendor Contract', severity: 'warning', description: 'Solar panel supplier renegotiation pending', dueDate: '7 days', actionLabel: 'Schedule Meeting', agent: 'FinOps Agent' }
+        { id: 'cro-1', title: 'Executive Escalation: Claims Reliability', severity: 'critical', description: 'Requires CRO decision by end of week', dueDate: '3 days', actionLabel: 'Review & Decide', agent: 'Risk Agent' },
+        { id: 'cro-2', title: 'Executive Escalation: Vendor Contract', severity: 'warning', description: 'Platform vendor renegotiation pending', dueDate: '7 days', actionLabel: 'Schedule Meeting', agent: 'FinOps Agent' }
       ],
       insight: 'Rebecca Kujawa oversees 6 risk categories with 12 open items. 2 items escalated to executive committee this week.',
       summary: 'Enterprise risk governance under CRO oversight. Next quarterly risk review scheduled for Feb 2026.'
@@ -1022,41 +1022,41 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       category: 'VRO',
       metrics: {
         'Overall Progress': '67%',
-        'Value Delivered': '$42M',
+        'Value Delivered': '€42M',
         'Remaining Work': '33%',
         'Sprint Velocity': '48 pts/sprint',
         'Projected Completion': 'Q3 2026'
       },
       projectBreakdown: [
-        { name: 'FPL Projects', value: '72%', budget: 'Ahead' },
-        { name: 'NEER Projects', value: '65%', budget: 'On Track' },
+        { name: 'Motor Insurance Projects', value: '72%', budget: 'Ahead' },
+        { name: 'Non-Motor Insurance Projects', value: '65%', budget: 'On Track' },
         { name: 'Corporate Projects', value: '61%', budget: 'Slight Delay' }
       ],
       pendingAlerts: [
         { id: 'prog-1', title: 'Corporate Projects Delay', severity: 'warning', description: '3 projects showing 5% schedule variance', dueDate: 'Q2 review', actionLabel: 'Review Recovery Plan', agent: 'Planning Agent' }
       ],
-      insight: 'Portfolio progress at 67% with FPL leading. Corporate projects showing slight delay requiring attention.',
-      summary: 'Overall program on track for Q3 2026 completion. VRO Agent validates $42M value delivered.'
+      insight: 'Portfolio progress at 67% with Motor Insurance leading. Corporate projects showing slight delay requiring attention.',
+      summary: 'Overall program on track for Q3 2026 completion. VRO Agent validates €42M value delivered.'
     },
     'planning-budget': {
       label: 'Budget Status',
       category: 'VRO',
       metrics: {
-        'Total Budget': '$156M',
-        'YTD Spend': '$89.4M',
+        'Total Budget': '€156M',
+        'YTD Spend': '€89.4M',
         'Utilization': '57%',
-        'Forecast EOY': '$148M',
-        'Variance': '-$8M under budget'
+        'Forecast EOY': '€148M',
+        'Variance': '-€8M under budget'
       },
       projectBreakdown: [
-        { name: 'Technology Investments', value: '$52M', budget: '55% spent' },
-        { name: 'Grid Modernization', value: '$64M', budget: '62% spent' },
-        { name: 'Renewable Expansion', value: '$40M', budget: '48% spent' }
+        { name: 'Technology Investments', value: '€52M', budget: '55% spent' },
+        { name: 'Platform Modernization', value: '€64M', budget: '62% spent' },
+        { name: 'Digital Expansion', value: '€40M', budget: '48% spent' }
       ],
       pendingAlerts: [
-        { id: 'budget-1', title: 'Underspend: Renewable Expansion', severity: 'info', description: 'Permitting delays causing budget lag', dueDate: 'Q2 review', actionLabel: 'Reallocate Funds', agent: 'FinOps Agent' }
+        { id: 'budget-1', title: 'Underspend: Digital Expansion', severity: 'info', description: 'Vendor delays causing budget lag', dueDate: 'Q2 review', actionLabel: 'Reallocate Funds', agent: 'FinOps Agent' }
       ],
-      insight: 'Budget tracking $8M under plan. Renewable Expansion underspend due to permitting delays.',
+      insight: 'Budget tracking €8M under plan. Digital Expansion underspend due to vendor delays.',
       summary: 'Financial health strong with 57% utilization. FinOps Agent recommends reallocation review.'
     },
     'planning-deadlines': {
@@ -1094,7 +1094,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Resources Allocated': '142 FTEs'
       },
       projectBreakdown: [
-        { name: 'Grid Modernization', value: 'Green', budget: '12 projects' },
+        { name: 'Platform Modernization', value: 'Green', budget: '12 projects' },
         { name: 'Digital Transformation', value: 'Amber', budget: '4 projects' },
         { name: 'Regulatory Compliance', value: 'Green', budget: '2 projects' }
       ],
@@ -1109,105 +1109,105 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       label: 'Total Budget',
       category: 'VRO',
       metrics: {
-        'Total Budget': '$2.4B',
-        'Allocated': '$2.1B',
-        'Unallocated': '$300M',
-        'Contingency Reserve': '$180M',
+        'Total Budget': '€2.4B',
+        'Allocated': '€2.1B',
+        'Unallocated': '€300M',
+        'Contingency Reserve': '€180M',
         'Capital vs OpEx': '65% / 35%'
       },
       projectBreakdown: [
-        { name: 'FPL Operations', value: '$1.2B', budget: '50% of total' },
-        { name: 'NEER Investments', value: '$780M', budget: '33% of total' },
-        { name: 'Corporate & Other', value: '$420M', budget: '17% of total' }
+        { name: 'Motor Insurance Operations', value: '€1.2B', budget: '50% of total' },
+        { name: 'Non-Motor Insurance Investments', value: '€780M', budget: '33% of total' },
+        { name: 'Corporate & Other', value: '€420M', budget: '17% of total' }
       ],
       pendingAlerts: [
-        { id: 'fin-1', title: 'Budget Reallocation Request', severity: 'warning', description: 'NEER requesting $45M from contingency', dueDate: '10 days', actionLabel: 'Review Request', agent: 'FinOps Agent' },
+        { id: 'fin-1', title: 'Budget Reallocation Request', severity: 'warning', description: 'Non-Motor requesting €45M from contingency', dueDate: '10 days', actionLabel: 'Review Request', agent: 'FinOps Agent' },
         { id: 'fin-2', title: 'Quarterly Budget Review', severity: 'info', description: 'Q1 close-out variance analysis pending', dueDate: '5 days', actionLabel: 'Schedule Review', agent: 'FinOps Agent' }
       ],
-      insight: '$2.4B total portfolio budget with strong allocation discipline. Contingency reserves healthy at $180M.',
-      summary: 'Budget allocation on track. FinOps Agent monitoring reallocation request from NEER segment.'
+      insight: '€2.4B total portfolio budget with strong allocation discipline. Contingency reserves healthy at €180M.',
+      summary: 'Budget allocation on track. FinOps Agent monitoring reallocation request from Non-Motor Insurance segment.'
     },
     'finops-spend': {
       label: 'YTD Spend',
       category: 'VRO',
       metrics: {
-        'YTD Spend': '$892M',
+        'YTD Spend': '€892M',
         'Budget Utilization': '37%',
-        'Monthly Run Rate': '$148M',
-        'Projected EOY': '$2.2B',
-        'Variance': '-$200M under'
+        'Monthly Run Rate': '€148M',
+        'Projected EOY': '€2.2B',
+        'Variance': '-€200M under'
       },
       projectBreakdown: [
-        { name: 'Capital Projects', value: '$580M', budget: '65% of spend' },
-        { name: 'Operating Expenses', value: '$312M', budget: '35% of spend' }
+        { name: 'Capital Projects', value: '€580M', budget: '65% of spend' },
+        { name: 'Operating Expenses', value: '€312M', budget: '35% of spend' }
       ],
       pendingAlerts: [
-        { id: 'spend-1', title: 'Capital Spend Acceleration', severity: 'info', description: 'Grid modernization projects need Q2 spend ramp-up', dueDate: 'Q2 2026', actionLabel: 'Review Schedule', agent: 'FinOps Agent' }
+        { id: 'spend-1', title: 'Capital Spend Acceleration', severity: 'info', description: 'Platform modernization projects need Q2 spend ramp-up', dueDate: 'Q2 2026', actionLabel: 'Review Schedule', agent: 'FinOps Agent' }
       ],
-      insight: 'YTD spend at $892M with healthy utilization rate. Projected to finish $200M under budget.',
+      insight: 'YTD spend at €892M with healthy utilization rate. Projected to finish €200M under budget.',
       summary: 'Spending discipline strong across all segments. FinOps Agent tracking monthly run rates.'
     },
     'finops-forecast': {
       label: 'Forecast',
       category: 'VRO',
       metrics: {
-        'Current Forecast': '$2.2B',
-        'Original Budget': '$2.4B',
-        'Favorable Variance': '$200M',
+        'Current Forecast': '€2.2B',
+        'Original Budget': '€2.4B',
+        'Favorable Variance': '€200M',
         'Confidence Level': '87%',
-        'Risk Adjustment': '-$50M'
+        'Risk Adjustment': '-€50M'
       },
       projectBreakdown: [
-        { name: 'Committed Spend', value: '$1.8B', budget: '82% of forecast' },
-        { name: 'Planned Spend', value: '$320M', budget: '14% of forecast' },
-        { name: 'Contingency', value: '$80M', budget: '4% of forecast' }
+        { name: 'Committed Spend', value: '€1.8B', budget: '82% of forecast' },
+        { name: 'Planned Spend', value: '€320M', budget: '14% of forecast' },
+        { name: 'Contingency', value: '€80M', budget: '4% of forecast' }
       ],
       pendingAlerts: [
         { id: 'fore-1', title: 'Forecast Model Update', severity: 'info', description: 'Incorporate Q1 actuals into projection', dueDate: '3 days', actionLabel: 'Run Update', agent: 'FinOps Agent' }
       ],
-      insight: 'Forecast showing $200M favorable variance. High confidence at 87% based on committed spend.',
+      insight: 'Forecast showing €200M favorable variance. High confidence at 87% based on committed spend.',
       summary: 'Financial outlook positive. FinOps Agent recommends updating model with Q1 actuals.'
     },
     'finops-savings': {
       label: 'Savings Identified',
       category: 'VRO',
       metrics: {
-        'Total Savings': '$67M',
-        'Realized': '$42M',
-        'In Progress': '$18M',
-        'Identified': '$7M',
+        'Total Savings': '€67M',
+        'Realized': '€42M',
+        'In Progress': '€18M',
+        'Identified': '€7M',
         'ROI': '340%'
       },
       projectBreakdown: [
-        { name: 'Procurement Optimization', value: '$28M', budget: 'Realized' },
-        { name: 'Process Automation', value: '$22M', budget: 'In Progress' },
-        { name: 'Vendor Consolidation', value: '$17M', budget: 'Identified' }
+        { name: 'Procurement Optimization', value: '€28M', budget: 'Realized' },
+        { name: 'Process Automation', value: '€22M', budget: 'In Progress' },
+        { name: 'Vendor Consolidation', value: '€17M', budget: 'Identified' }
       ],
       pendingAlerts: [
         { id: 'save-1', title: 'Vendor Consolidation Opportunity', severity: 'info', description: '3 overlapping contracts identified', dueDate: '30 days', actionLabel: 'Review Contracts', agent: 'FinOps Agent' }
       ],
-      insight: '$67M in savings identified with 63% already realized. Vendor consolidation next opportunity.',
+      insight: '€67M in savings identified with 63% already realized. Vendor consolidation next opportunity.',
       summary: 'Strong savings performance with 340% ROI. FinOps Agent tracking pipeline of opportunities.'
     },
     'finops-profit': {
       label: 'Group Profit',
       category: 'VRO',
       metrics: {
-        'Total Profit': '$8.2B',
-        'FPL Contribution': '$4.8B',
-        'NEER Contribution': '$2.9B',
+        'Total Profit': '€8.2B',
+        'Motor Insurance': '€4.8B',
+        'Non-Motor Insurance': '€2.9B',
         'YoY Growth': '+12%',
         'Margin': '18.5%'
       },
       projectBreakdown: [
-        { name: 'FPL Regulated', value: '$4.8B', budget: '59% of profit' },
-        { name: 'NEER Clean Energy', value: '$2.9B', budget: '35% of profit' },
-        { name: 'Corporate & Other', value: '$500M', budget: '6% of profit' }
+        { name: 'Motor Insurance', value: '€4.8B', budget: '59% of profit' },
+        { name: 'Non-Motor Insurance', value: '€2.9B', budget: '35% of profit' },
+        { name: 'Corporate & Other', value: '€500M', budget: '6% of profit' }
       ],
       pendingAlerts: [
         { id: 'profit-1', title: 'Q1 Earnings Prep', severity: 'info', description: 'Board presentation materials due for review', dueDate: '12 days', actionLabel: 'Review Materials', agent: 'FinOps Agent' }
       ],
-      insight: '$8.2B group profit with strong 12% YoY growth. FPL regulated segment leading contribution.',
+      insight: '€8.2B group profit with strong 12% YoY growth. Motor Insurance segment leading contribution.',
       summary: 'Profitability on track. VRO Agent monitoring value creation across all segments.'
     },
     'ocm-readiness': {
@@ -1310,8 +1310,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Support Ratio': '1:85'
       },
       projectBreakdown: [
-        { name: 'FPL Operations', value: '9,200', budget: '56% of total' },
-        { name: 'NEER Staff', value: '4,100', budget: '25% of total' },
+        { name: 'Motor Insurance Operations', value: '9,200', budget: '56% of total' },
+        { name: 'Non-Motor Insurance Staff', value: '4,100', budget: '25% of total' },
         { name: 'Corporate', value: '3,200', budget: '19% of total' }
       ],
       pendingAlerts: [
@@ -1354,8 +1354,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'New This Month': '420'
       },
       projectBreakdown: [
-        { name: 'FPL Users', value: '8,100', budget: '57% of total' },
-        { name: 'NEER Users', value: '3,800', budget: '27% of total' },
+        { name: 'Motor Insurance Users', value: '8,100', budget: '57% of total' },
+        { name: 'Non-Motor Insurance Users', value: '3,800', budget: '27% of total' },
         { name: 'Corporate Users', value: '2,300', budget: '16% of total' }
       ],
       pendingAlerts: [
@@ -1371,40 +1371,40 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Complete': '8/12',
         'In Progress': '3',
         'At Risk': '1',
-        'Value Delivered': '$86M',
-        'Remaining Value': '$42M'
+        'Value Delivered': '€86M',
+        'Remaining Value': '€42M'
       },
       projectBreakdown: [
-        { name: 'Workflow Automation', value: 'Complete', budget: '$32M value' },
-        { name: 'Data Platform', value: 'Complete', budget: '$28M value' },
-        { name: 'Customer Portal', value: 'In Progress', budget: '$18M value' },
-        { name: 'Field Mobility', value: 'At Risk', budget: '$8M value' }
+        { name: 'Workflow Automation', value: 'Complete', budget: '€32M value' },
+        { name: 'Data Platform', value: 'Complete', budget: '€28M value' },
+        { name: 'Customer Portal', value: 'In Progress', budget: '€18M value' },
+        { name: 'Field Mobility', value: 'At Risk', budget: '€8M value' }
       ],
       pendingAlerts: [
         { id: 'init-1', title: 'Field Mobility at Risk', severity: 'critical', description: 'Device procurement delays impacting rollout', dueDate: '30 days', actionLabel: 'Expedite Procurement', agent: 'TMO Agent' }
       ],
-      insight: '8 of 12 initiatives complete delivering $86M in value. Field Mobility at risk.',
+      insight: '8 of 12 initiatives complete delivering €86M in value. Field Mobility at risk.',
       summary: '67% initiative completion rate. TMO Agent escalating Field Mobility procurement issue.'
     },
     'tmo-value': {
       label: 'Value Impact',
       category: 'VRO',
       metrics: {
-        'Total Value': '$128M',
-        'Realized': '$86M',
-        'Projected': '$42M',
-        'Cost Savings': '$62M',
-        'Revenue Impact': '$66M'
+        'Total Value': '€128M',
+        'Realized': '€86M',
+        'Projected': '€42M',
+        'Cost Savings': '€62M',
+        'Revenue Impact': '€66M'
       },
       projectBreakdown: [
-        { name: 'Operational Efficiency', value: '$48M', budget: 'Realized' },
-        { name: 'Customer Experience', value: '$38M', budget: 'Realized' },
-        { name: 'New Capabilities', value: '$42M', budget: 'Projected' }
+        { name: 'Operational Efficiency', value: '€48M', budget: 'Realized' },
+        { name: 'Customer Experience', value: '€38M', budget: 'Realized' },
+        { name: 'New Capabilities', value: '€42M', budget: 'Projected' }
       ],
       pendingAlerts: [
         { id: 'value-1', title: 'Projected Value Validation', severity: 'info', description: 'Q2 value realization tracking due', dueDate: '21 days', actionLabel: 'Schedule Review', agent: 'VRO Agent' }
       ],
-      insight: '$128M total value impact with 67% already realized. On track to exceed targets.',
+      insight: '€128M total value impact with 67% already realized. On track to exceed targets.',
       summary: 'Value realization exceeding expectations. VRO Agent validating projected value pipeline.'
     },
     'tmo-at-risk': {
@@ -1415,19 +1415,19 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         'Critical': '1',
         'High': '1',
         'Medium': '1',
-        'Value at Risk': '$12M'
+        'Value at Risk': '€12M'
       },
       projectBreakdown: [
-        { name: 'Field Mobility', value: 'Critical', budget: '$8M at risk' },
-        { name: 'Analytics Rollout', value: 'High', budget: '$3M at risk' },
-        { name: 'Training Platform', value: 'Medium', budget: '$1M at risk' }
+        { name: 'Field Mobility', value: 'Critical', budget: '€8M at risk' },
+        { name: 'Analytics Rollout', value: 'High', budget: '€3M at risk' },
+        { name: 'Training Platform', value: 'Medium', budget: '€1M at risk' }
       ],
       pendingAlerts: [
         { id: 'atrisk-1', title: 'Field Mobility Critical', severity: 'critical', description: 'Device shortage blocking Phase 2 rollout', dueDate: 'Immediate', actionLabel: 'Emergency Meeting', agent: 'TMO Agent' },
         { id: 'atrisk-2', title: 'Analytics Rollout Delayed', severity: 'warning', description: 'Data quality issues in 2 regions', dueDate: '14 days', actionLabel: 'Assign Data Team', agent: 'TMO Agent' },
         { id: 'atrisk-3', title: 'Training Platform Upgrade', severity: 'info', description: 'Vendor timeline slipped by 2 weeks', dueDate: '30 days', actionLabel: 'Negotiate Timeline', agent: 'Planning Agent' }
       ],
-      insight: '3 items at risk with $12M value exposure. Field Mobility is most critical.',
+      insight: '3 items at risk with €12M value exposure. Field Mobility is most critical.',
       summary: 'Risk exposure manageable. TMO Agent coordinating recovery actions across all at-risk items.'
     }
   };

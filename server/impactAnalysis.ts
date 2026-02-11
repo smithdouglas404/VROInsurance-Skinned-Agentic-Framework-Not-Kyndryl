@@ -146,11 +146,11 @@ export async function analyzeImpact(request: ImpactAnalysisRequest): Promise<Imp
   // Estimate cost impact based on entity type
   let directCostImpact = 0;
   if (request.entityType === 'epic') {
-    directCostImpact = delayDays * 15000; // ~$15K/day for epic-level work
+    directCostImpact = delayDays * 15000; // ~€15K/day for epic-level work
   } else if (request.entityType === 'feature') {
-    directCostImpact = delayDays * 5000; // ~$5K/day for feature-level work
+    directCostImpact = delayDays * 5000; // ~€5K/day for feature-level work
   } else if (request.entityType === 'project') {
-    directCostImpact = delayDays * 25000; // ~$25K/day for project-level work
+    directCostImpact = delayDays * 25000; // ~€25K/day for project-level work
   }
   
   // Estimate cascade impacts

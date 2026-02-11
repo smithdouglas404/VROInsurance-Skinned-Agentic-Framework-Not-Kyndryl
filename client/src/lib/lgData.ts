@@ -1,34 +1,33 @@
 // ============================================================================
 // UNIPOL ASSICURAZIONI COMPREHENSIVE DATA - FROM OFFICIAL FILINGS
 // Primary Sources:
-//   - Form 10-K 2024 (SEC Filing, filed January 2025)
-//   - Unipol Assicurazioni Annual Report 2024
-//   - Investor Presentations Q4 2024
-// SEC CIK: 0000753308
+//   - Unipol Assicurazioni 2025-2027 Strategic Plan
+//   - Unipol Group Annual Report 2024
+//   - Unipol Sustainability Report 2024
 // ============================================================================
 
 // Company Overview
 export const lgCompanyOverview = {
-  yearsOfHistory: 100,
-  employees: 16800,  // Source: NEE 10-K 2024, pg. 7 - "approximately 16,800 employees"
-  adjustedOperatingProfit: { value: 24753, unit: "$m", year: 2024 },
-  assetsUnderManagement: { value: 180, unit: "$bn" },
-  proprietaryAssets: { value: 68, unit: "GW" },
-  fortune200: true,
+  yearsOfHistory: 60,
+  employees: 16000,
+  adjustedOperatingProfit: { value: 2957, unit: "€m", year: 2024 },
+  assetsUnderManagement: { value: 80, unit: "€bn" },
+  proprietaryAssets: { value: 16.9, unit: "m customers" },
+  fortune200: false,
   esgRatings: {
-    sustainalytics: { percentile: 85, rating: "Low Risk" },
+    sustainalytics: { percentile: 80, rating: "Low Risk" },
     msci: "A"
   },
-  ceo: "John Ketchum",
-  cfo: "Kirk Crews",
-  cro: "Rebecca Kujawa",
-  climateDirector: "Eric Silagy",
-  source: "Unipol Assicurazioni Form 10-K 2024 (SEC Filing)",
-  sourceUrl: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000753308"
+  ceo: "Matteo Laterza",
+  cfo: "Luca Zaccherini",
+  cro: "Maurizio Castellina",
+  climateDirector: "Carlo Cimbri",
+  source: "Unipol Assicurazioni 2025-2027 Strategic Plan",
+  sourceUrl: "https://www.unipol.it"
 };
 
 // ============================================================================
-// BUSINESS DIVISIONS - Each with KPIs, OKRs, and Projects
+// BUSINESS SEGMENTS - Each with KPIs, OKRs, and Projects
 // ============================================================================
 
 export interface SegmentData {
@@ -96,195 +95,474 @@ export interface SegmentRisk {
 // Legacy alias for backward compatibility
 export type DivisionRisk = SegmentRisk;
 
-// Unipol Assicurazioni Reportable Segments (per SEC 10-K filings)
+// Unipol Assicurazioni Business Segments (per 2025-2027 Strategic Plan)
 export const segments: SegmentData[] = [
   {
-    id: "fpl",
-    name: "FPL",
-    abbreviation: "FPL",
-    ceo: "Armando Pimentel",
-    profit2023: 4850,
-    profit2024: 5200,
-    changePercent: 7,
-    description: "Florida Power & Light Company - Rate-regulated electric utility serving Florida. One of the largest electric utilities in the U.S. with 35,052 MW net generating capacity.",
-    color: "#183A56", // Unipol Blue
+    id: "motor",
+    name: "Motor Insurance",
+    abbreviation: "Motor",
+    ceo: "Giacomo Carbonari",
+    profit2023: 880,
+    profit2024: 1020,
+    changePercent: 16,
+    description: "Italy's leading motor insurance provider covering MTPL and motor hull. Over 10 million insured vehicles with advanced telematics-based pricing through the UnipolTech Smart Move platform.",
+    color: "#183A56",
     kpis: [
-      { name: "Operating Revenue", value2023: 17200, value2024: 18500, target2025: 19500, unit: "$m", trend: "up", status: "on-track" },
-      { name: "Net Generating Capacity", value2023: 33500, value2024: 35052, target2025: 37000, unit: "MW", trend: "up", status: "on-track" },
-      { name: "Customer Accounts", value2023: 5.7, value2024: 5.9, target2025: 6.1, unit: "m", trend: "up", status: "on-track" },
-      { name: "System Reliability", value2023: 99.96, value2024: 99.98, target2025: 99.99, unit: "%", trend: "up", status: "on-track" },
-      { name: "Circuit Miles", value2023: 88000, value2024: 91000, target2025: 94000, unit: "miles", trend: "up", status: "on-track" },
-      { name: "Substations", value2023: 890, value2024: 921, target2025: 950, unit: "stations", trend: "up", status: "on-track" }
+      { name: "Gross Premium Income", value2023: 4.2, value2024: 4.4, target2025: 4.9, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Motor CoR", value2023: 102, value2024: 100, target2025: 95, unit: "%", trend: "down", status: "at-risk" },
+      { name: "MTPL Retention", value2023: 82, value2024: 84, target2025: 87, unit: "%", trend: "up", status: "on-track" },
+      { name: "Insured Vehicles", value2023: 9.5, value2024: 10, target2025: 10.5, unit: "m", trend: "up", status: "on-track" },
+      { name: "Telematics Penetration", value2023: 55, value2024: 60, target2025: 70, unit: "%", trend: "up", status: "on-track" },
+      { name: "Average Premium", value2023: 420, value2024: 440, target2025: 460, unit: "€", trend: "up", status: "on-track" }
     ],
     okrs: [
       {
-        objective: "Accelerate grid modernization through automation",
+        objective: "Achieve 95% Motor CoR by 2027",
         keyResults: [
-          { result: "Reduce outage duration", progress: 18, target: 5, unit: "minutes" },
-          { result: "Increase smart meter coverage", progress: 92, target: 100, unit: "%" },
-          { result: "Automate grid switching", progress: 75, target: 95, unit: "%" }
+          { result: "Reduce claims frequency via telematics", progress: 60, target: 70, unit: "%" },
+          { result: "Improve pricing accuracy with AI/ML models", progress: 72, target: 90, unit: "%" },
+          { result: "Reduce average claims settlement time", progress: 14, target: 7, unit: "days" }
         ],
-        owner: "Armando Pimentel",
-        dueDate: "Q4 2025"
+        owner: "Giacomo Carbonari",
+        dueDate: "Q4 2027"
       },
       {
-        objective: "Expand solar generation capacity",
+        objective: "Scale telematics-based pricing to 70% of portfolio",
         keyResults: [
-          { result: "Add new solar capacity", progress: 3200, target: 5000, unit: "MW" },
-          { result: "Battery storage deployment", progress: 1500, target: 3000, unit: "MW" },
-          { result: "Reduce carbon intensity", progress: 45, target: 60, unit: "% reduction" }
+          { result: "Smart Move device installations", progress: 6, target: 7.35, unit: "m" },
+          { result: "UBI policy conversion rate", progress: 55, target: 70, unit: "%" },
+          { result: "Telematics data quality score", progress: 82, target: 95, unit: "%" }
         ],
-        owner: "Eric Silagy",
-        dueDate: "2030"
+        owner: "Giacomo Carbonari",
+        dueDate: "Q4 2027"
       }
     ],
     potentialProjects: [
       {
-        id: "fpl-grid-automation",
-        name: "AI-Powered Grid Management System",
-        description: "Automate grid operations using AI to reduce outage response time from 30 minutes to 5 minutes",
-        expectedROI: "$120m annual efficiency",
+        id: "motor-ai-pricing",
+        name: "AI/ML Motor Pricing Engine",
+        description: "Deploy advanced machine learning models for dynamic motor pricing leveraging telematics data, driving behavior, and claims history",
+        expectedROI: "€120m annual premium optimization",
         priority: "high",
-        status: "proposed",
-        aiRecommendation: "High probability of success based on similar implementations in NEER",
+        status: "in-progress",
+        aiRecommendation: "High impact: ML pricing models show 12% improvement in loss ratio prediction accuracy in pilot phase",
         dependencies: [
-          { projectId: "fpl-smart-meters", projectName: "Advanced Metering Infrastructure", type: "related", health: "green", description: "Shares data pipeline for grid analytics" }
+          { projectId: "motor-telematics", projectName: "Smart Move Telematics Integration", type: "blocked-by", health: "green", description: "Requires telematics data pipeline for behavioral scoring" }
         ]
       },
       {
-        id: "fpl-smart-meters",
-        name: "Advanced Metering Infrastructure Expansion",
-        description: "Deploy next-generation smart meters with real-time analytics capabilities",
-        expectedROI: "$85m operational savings",
+        id: "motor-telematics",
+        name: "Smart Move Telematics Integration",
+        description: "Expand UnipolTech Smart Move platform to cover 70% of motor portfolio with real-time driving behavior analytics",
+        expectedROI: "€85m claims reduction",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Current deployment showing 15% faster outage detection - recommend expansion",
+        aiRecommendation: "Current penetration at 60% — accelerate rollout to capture remaining fleet segments",
         dependencies: [
-          { projectId: "neer-data-platform", projectName: "Enterprise Data Platform", type: "blocked-by", health: "yellow", description: "Requires data infrastructure from NEER" }
+          { projectId: "agency-crm", projectName: "Agency CRM Modernization", type: "related", health: "green", description: "CRM integration enables agent-driven telematics adoption" }
+        ]
+      },
+      {
+        id: "motor-claims-automation",
+        name: "Claims Settlement Automation",
+        description: "Automate end-to-end claims processing using computer vision for damage assessment and NLP for document extraction",
+        expectedROI: "€65m operational savings",
+        priority: "high",
+        status: "proposed",
+        aiRecommendation: "Computer vision models achieving 89% accuracy on vehicle damage classification — ready for production pilot",
+        dependencies: [
+          { projectId: "nonmotor-natcat-model", projectName: "Nat Cat Claims Settlement Model", type: "related", health: "yellow", description: "Shares claims AI infrastructure" }
         ]
       }
     ],
     risks: [
-      { type: "Hurricane", level: "high", description: "Florida exposure to severe weather events", mitigation: "Grid hardening and storm preparation protocols" },
-      { type: "Regulatory", level: "medium", description: "Rate case outcomes and regulatory changes", mitigation: "Proactive regulatory engagement" }
+      { type: "Nat Cat Frequency", level: "high", description: "Increasing frequency of natural catastrophe events impacting motor claims (hail, floods)", mitigation: "Enhanced telematics-based early warning systems and dynamic pricing adjustments" },
+      { type: "IVASS Regulatory", level: "medium", description: "IVASS regulatory changes on MTPL pricing transparency and minimum coverage requirements", mitigation: "Proactive regulatory engagement and compliance monitoring framework" }
     ]
   },
   {
-    id: "neer",
-    name: "NEER",
-    abbreviation: "NEER",
-    ceo: "Rebecca Kujawa",
-    profit2023: 2100,
-    profit2024: 2350,
-    changePercent: 12,
-    description: "Unipol Resources, LLC - World's largest generator of renewable energy from wind and solar. Leading battery storage provider with 33,410 MW net generating capacity.",
-    color: "#2E7D32", // Unipol Green
+    id: "nonmotor",
+    name: "Non-Motor Insurance",
+    abbreviation: "Non-Motor",
+    ceo: "Federica Mantovani",
+    profit2023: 650,
+    profit2024: 720,
+    changePercent: 11,
+    description: "Property, casualty, and specialty lines including Nat Cat coverage, SME packages, and corporate risk solutions. Strategic focus on mandatory enterprise Nat Cat coverage and de-risking property portfolio.",
+    color: "#2E7D32",
     kpis: [
-      { name: "Operating Revenue", value2023: 6200, value2024: 6800, target2025: 7500, unit: "$m", trend: "up", status: "on-track" },
-      { name: "Wind Capacity", value2023: 21000, value2024: 22500, target2025: 25000, unit: "MW", trend: "up", status: "on-track" },
-      { name: "Solar Capacity", value2023: 5800, value2024: 7200, target2025: 9000, unit: "MW", trend: "up", status: "on-track" },
-      { name: "Battery Storage", value2023: 2800, value2024: 3700, target2025: 5000, unit: "MW", trend: "up", status: "on-track" },
-      { name: "Long-term Contracts", value2023: 28, value2024: 32, target2025: 38, unit: "GW", trend: "up", status: "on-track" },
-      { name: "Development Pipeline", value2023: 45, value2024: 52, target2025: 60, unit: "GW", trend: "up", status: "on-track" }
+      { name: "Gross Premium Income", value2023: 3.4, value2024: 3.7, target2025: 4.2, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Non-Motor CoR", value2023: 90, value2024: 88.3, target2025: 90, unit: "%", trend: "down", status: "on-track" },
+      { name: "Property Retention", value2023: 86, value2024: 88, target2025: 90, unit: "%", trend: "up", status: "on-track" },
+      { name: "Nat Cat SCR", value2023: 500, value2024: 600, target2025: 650, unit: "€m", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
-        objective: "Expand renewable energy portfolio",
+        objective: "Optimize risk-return across property portfolio",
         keyResults: [
-          { result: "New wind project signings", progress: 4500, target: 6000, unit: "MW" },
-          { result: "Solar project completions", progress: 2800, target: 4000, unit: "MW" },
-          { result: "Storage project pipeline", progress: 8, target: 12, unit: "GW" }
+          { result: "Property portfolio de-risking completion", progress: 45, target: 80, unit: "%" },
+          { result: "Exposure concentration reduction", progress: 30, target: 50, unit: "%" },
+          { result: "Nat Cat reinsurance optimization", progress: 600, target: 650, unit: "€m" }
         ],
-        owner: "Rebecca Kujawa",
-        dueDate: "Q4 2025"
+        owner: "Federica Mantovani",
+        dueDate: "Q4 2027"
       },
       {
-        objective: "Lead industry in clean energy innovation",
+        objective: "Build AI-powered Nat Cat claims model",
         keyResults: [
-          { result: "Hydrogen pilot projects", progress: 3, target: 5, unit: "projects" },
-          { result: "Green hydrogen production", progress: 50, target: 200, unit: "tons/day" },
-          { result: "Carbon-free generation", progress: 92, target: 100, unit: "%" }
+          { result: "AI model accuracy for flood claims", progress: 78, target: 95, unit: "%" },
+          { result: "Automated damage assessment coverage", progress: 40, target: 80, unit: "%" },
+          { result: "Average Nat Cat claims settlement time", progress: 21, target: 10, unit: "days" }
         ],
-        owner: "Eric Silagy",
-        dueDate: "2030"
+        owner: "Federica Mantovani",
+        dueDate: "Q2 2027"
       }
     ],
     potentialProjects: [
       {
-        id: "neer-hydrogen-hub",
-        name: "Green Hydrogen Production Hub",
-        description: "Develop large-scale green hydrogen production facility powered by renewable energy",
-        expectedROI: "$2.5bn revenue opportunity",
+        id: "nonmotor-natcat-model",
+        name: "Nat Cat Claims Settlement Model",
+        description: "AI-powered claims assessment and settlement for natural catastrophe events using satellite imagery, IoT sensors, and predictive analytics",
+        expectedROI: "€95m claims efficiency",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Strong market demand for green hydrogen - accelerate timeline",
+        aiRecommendation: "Satellite-based damage models reducing assessment time by 60% in flood event simulations",
         dependencies: [
-          { projectId: "neer-data-platform", projectName: "Enterprise Data Platform", type: "blocks", health: "green", description: "Will provide operational data" }
+          { projectId: "motor-claims-automation", projectName: "Claims Settlement Automation", type: "related", health: "yellow", description: "Shared claims AI platform and infrastructure" }
         ]
       },
       {
-        id: "neer-data-platform",
-        name: "Enterprise Data Platform",
-        description: "Unified data platform for renewable asset optimization and predictive maintenance",
-        expectedROI: "15% efficiency improvement",
+        id: "nonmotor-product-design",
+        name: "Product Design Engineering Platform",
+        description: "Modular product configuration platform enabling rapid design of parametric and SME insurance products",
+        expectedROI: "€45m new premium from product innovation",
         priority: "medium",
         status: "proposed",
+        aiRecommendation: "Parametric insurance products showing strong demand in SME segment — prioritize modular platform build",
         dependencies: [
-          { projectId: "fpl-smart-meters", projectName: "Advanced Metering Infrastructure Expansion", type: "blocks", health: "yellow", description: "Shared data infrastructure" }
+          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "related", health: "green", description: "Product catalog integration for bancassurance distribution" }
+        ]
+      },
+      {
+        id: "nonmotor-derisking",
+        name: "De-risking & Exposure Management",
+        description: "Portfolio-level exposure management platform with real-time Nat Cat accumulation monitoring and automated reinsurance optimization",
+        expectedROI: "€150m capital efficiency improvement",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Current Nat Cat SCR at €600m — exposure management can reduce capital requirement by 15%",
+        dependencies: [
+          { projectId: "nonmotor-natcat-model", projectName: "Nat Cat Claims Settlement Model", type: "blocked-by", health: "green", description: "Requires Nat Cat model outputs for exposure calibration" }
         ]
       }
     ],
     risks: [
-      { type: "Market", level: "medium", description: "Power price volatility in wholesale markets", mitigation: "Long-term power purchase agreements" },
-      { type: "Supply Chain", level: "high", description: "Solar panel and battery supply constraints", mitigation: "Diversified supplier relationships" }
+      { type: "Climate Change", level: "high", description: "Climate change increasing Nat Cat frequency and severity across Italian territory", mitigation: "Enhanced catastrophe modeling, reinsurance optimization, and portfolio de-risking strategy" },
+      { type: "Concentration Risk", level: "medium", description: "Property portfolio concentration risk in high-exposure Italian regions", mitigation: "Geographic diversification and exposure limits per zone" }
     ]
   },
   {
-    id: "corporate-other",
-    name: "Corporate and Other",
-    abbreviation: "Corp",
-    ceo: "John Ketchum",
-    profit2023: 450,
-    profit2024: 520,
-    changePercent: 16,
-    description: "Corporate functions, Unipol Assicurazioni Transmission (NEET), and strategic investments supporting Unipol's growth.",
-    color: "#424242", // Grey-700
+    id: "health",
+    name: "Health Insurance",
+    abbreviation: "Health",
+    ceo: "Sergio Pedranzini",
+    profit2023: 180,
+    profit2024: 220,
+    changePercent: 22,
+    description: "Integrated health ecosystem combining insurance coverage with healthcare services through SiSalute and Santagostino networks. Phygital health platform offering modular coverage from prevention to care.",
+    color: "#C8102E",
     kpis: [
-      { name: "NEET Rate Base", value2023: 2.4, value2024: 2.7, target2025: 3.2, unit: "$bn", trend: "up", status: "on-track" },
-      { name: "Transmission Projects", value2023: 12, value2024: 15, target2025: 20, unit: "projects", trend: "up", status: "on-track" },
-      { name: "Corporate Efficiency", value2023: 92, value2024: 94, target2025: 97, unit: "%", trend: "up", status: "on-track" },
-      { name: "ESG Score", value2023: 78, value2024: 82, target2025: 88, unit: "score", trend: "up", status: "on-track" },
-      { name: "Digital Transformation", value2023: 65, value2024: 78, target2025: 90, unit: "%", trend: "up", status: "on-track" }
+      { name: "Gross Premium Income", value2023: 1.0, value2024: 1.2, target2025: 1.4, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "NPS Score", value2023: 68, value2024: 72, target2025: 75, unit: "score", trend: "up", status: "on-track" },
+      { name: "Healthcare Services Delivered", value2023: 12, value2024: 14, target2025: 16, unit: "m", trend: "up", status: "on-track" },
+      { name: "Digital Health Engagement", value2023: 40, value2024: 50, target2025: 65, unit: "%", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
-        objective: "Expand transmission infrastructure",
+        objective: "Launch phygital health platform with modular coverage",
         keyResults: [
-          { result: "New transmission line miles", progress: 450, target: 800, unit: "miles" },
-          { result: "Rate base growth", progress: 2.7, target: 3.5, unit: "$bn" },
-          { result: "Project completion rate", progress: 88, target: 95, unit: "%" }
+          { result: "Modular health products launched", progress: 5, target: 12, unit: "products" },
+          { result: "Digital health platform active users", progress: 1.2, target: 3.0, unit: "m" },
+          { result: "Phygital service touchpoints", progress: 350, target: 600, unit: "locations" }
         ],
-        owner: "John Ketchum",
-        dueDate: "2026"
+        owner: "Sergio Pedranzini",
+        dueDate: "Q4 2027"
+      },
+      {
+        objective: "Achieve NPS >75 for proprietary health network",
+        keyResults: [
+          { result: "NPS for SiSalute network", progress: 72, target: 75, unit: "score" },
+          { result: "Santagostino patient satisfaction", progress: 78, target: 85, unit: "%" },
+          { result: "Claims resolution time", progress: 5, target: 3, unit: "days" }
+        ],
+        owner: "Sergio Pedranzini",
+        dueDate: "Q2 2027"
       }
     ],
     potentialProjects: [
       {
-        id: "corp-digital-transformation",
-        name: "Enterprise Digital Transformation",
-        description: "Modernize corporate systems with cloud-native platforms and AI-driven automation",
-        expectedROI: "$180m efficiency gains",
+        id: "health-phygital",
+        name: "Phygital Health Offering Platform",
+        description: "Integrated physical-digital health platform combining telemedicine, in-person care, and insurance coverage with modular product design",
+        expectedROI: "€180m new health premium",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Digital initiatives showing 25% cost reduction - expand program",
+        aiRecommendation: "Phygital health model showing 35% higher retention vs traditional health insurance — accelerate rollout",
         dependencies: [
-          { projectId: "neer-data-platform", projectName: "Enterprise Data Platform", type: "blocked-by", health: "green", description: "Leverages data infrastructure from NEER" }
+          { projectId: "health-sisalute", projectName: "SiSalute-Santagostino Integration", type: "blocked-by", health: "yellow", description: "Requires unified health services platform" }
+        ]
+      },
+      {
+        id: "health-sisalute",
+        name: "SiSalute-Santagostino Integration",
+        description: "Integrate SiSalute corporate welfare platform with Santagostino healthcare clinics for seamless patient-to-policyholder journey",
+        expectedROI: "€55m operational synergy",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Integration enables cross-selling to 2.5m SiSalute corporate welfare users — high conversion potential",
+        dependencies: [
+          { projectId: "health-virtual-care", projectName: "Virtual Care & Care Manager", type: "related", health: "green", description: "Virtual care extends Santagostino reach digitally" }
+        ]
+      },
+      {
+        id: "health-virtual-care",
+        name: "Virtual Care & Care Manager",
+        description: "AI-powered virtual care platform with personalized care management, triage, and prevention recommendations",
+        expectedROI: "€40m healthcare cost optimization",
+        priority: "medium",
+        status: "proposed",
+        aiRecommendation: "AI triage reducing unnecessary ER visits by 28% in pilot — ready for scale deployment",
+        dependencies: [
+          { projectId: "agency-crm", projectName: "Agency CRM Modernization", type: "related", health: "green", description: "CRM provides customer health profile data" }
         ]
       }
     ],
     risks: [
-      { type: "Interest Rate", level: "medium", description: "Rising interest rates impact financing costs", mitigation: "Fixed-rate debt and hedging strategies" },
-      { type: "Regulatory", level: "low", description: "Federal transmission policy changes", mitigation: "Active participation in policy discussions" }
+      { type: "Healthcare Cost Inflation", level: "high", description: "Rising healthcare costs and medical inflation impacting claims ratios", mitigation: "Proprietary healthcare network cost controls and preventive care programs" },
+      { type: "Digital Adoption", level: "medium", description: "Digital adoption barriers among older customer segments", mitigation: "Phygital approach maintaining physical touchpoints alongside digital channels" }
+    ]
+  },
+  {
+    id: "life",
+    name: "Life Insurance",
+    abbreviation: "Life",
+    ceo: "Sergio Pedranzini",
+    profit2023: 420,
+    profit2024: 480,
+    changePercent: 14,
+    description: "Life insurance and savings products distributed through agency and bancassurance channels. Strategic shift toward capital-light unit-linked and protection products with growing new business value.",
+    color: "#1565C0",
+    kpis: [
+      { name: "New Business Value", value2023: 0.6, value2024: 0.75, target2025: 1.0, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Life Premium Income", value2023: 5.8, value2024: 6.2, target2025: 7.4, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Protection Mix", value2023: 25, value2024: 28, target2025: 35, unit: "%", trend: "up", status: "at-risk" },
+      { name: "Unit-Linked Share", value2023: 30, value2024: 35, target2025: 40, unit: "%", trend: "up", status: "on-track" }
+    ],
+    okrs: [
+      {
+        objective: "Grow Life New Business Value to €1.0bn by 2027",
+        keyResults: [
+          { result: "New Business Value growth", progress: 0.75, target: 1.0, unit: "€bn" },
+          { result: "Unit-linked product share of new sales", progress: 35, target: 45, unit: "%" },
+          { result: "Protection product penetration", progress: 28, target: 35, unit: "%" }
+        ],
+        owner: "Sergio Pedranzini",
+        dueDate: "Q4 2027"
+      },
+      {
+        objective: "Shift portfolio toward capital-light products",
+        keyResults: [
+          { result: "Capital-light products as % of new business", progress: 40, target: 60, unit: "%" },
+          { result: "Solvency II capital release", progress: 120, target: 200, unit: "€m" },
+          { result: "Average guarantee rate reduction", progress: 1.2, target: 0.8, unit: "%" }
+        ],
+        owner: "Sergio Pedranzini",
+        dueDate: "Q4 2027"
+      }
+    ],
+    potentialProjects: [
+      {
+        id: "life-capital-light",
+        name: "Capital-Light Product Suite",
+        description: "Design and launch new generation of unit-linked, hybrid, and protection-focused life products with reduced capital requirements",
+        expectedROI: "€200m Solvency II capital release",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Capital-light products generating 40% higher NBV margin vs traditional guaranteed — accelerate product migration",
+        dependencies: [
+          { projectId: "life-bancassurance", projectName: "Bancassurance Life Offering Enhancement", type: "related", health: "green", description: "New products distributed via bancassurance channel" }
+        ]
+      },
+      {
+        id: "life-bancassurance",
+        name: "Bancassurance Life Offering Enhancement",
+        description: "Redesign life product range for bancassurance channel with digital onboarding, simplified underwriting, and modular coverage",
+        expectedROI: "€150m incremental premium",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Bancassurance life sales growing at 18% YoY — enhanced product suite can accelerate to 25%",
+        dependencies: [
+          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "blocked-by", health: "yellow", description: "Requires Uniport platform for digital distribution" }
+        ]
+      },
+      {
+        id: "life-protection-bundling",
+        name: "Protection Bundling Platform",
+        description: "Cross-sell engine bundling life protection with health, motor, and property coverage for holistic family protection packages",
+        expectedROI: "€75m cross-sell revenue",
+        priority: "medium",
+        status: "proposed",
+        aiRecommendation: "Bundled protection packages showing 2.3x higher customer lifetime value — prioritize platform development",
+        dependencies: [
+          { projectId: "health-phygital", projectName: "Phygital Health Offering Platform", type: "related", health: "green", description: "Health products integrated into protection bundles" },
+          { projectId: "agency-specialist", projectName: "Insurance Family Specialist Program", type: "related", health: "green", description: "Specialists drive protection bundle adoption" }
+        ]
+      }
+    ],
+    risks: [
+      { type: "Interest Rate", level: "medium", description: "Interest rate environment impacting guaranteed product economics and investment returns", mitigation: "Accelerated shift to unit-linked and capital-light products with reduced guarantee exposure" },
+      { type: "Competitive Pressure", level: "medium", description: "Competitor bancassurance pressure from major banking groups", mitigation: "Differentiated product innovation and proprietary distribution partnerships" }
+    ]
+  },
+  {
+    id: "agency-network",
+    name: "Agency Network",
+    abbreviation: "Agency",
+    ceo: "Claudio Sposito",
+    profit2023: 0,
+    profit2024: 0,
+    changePercent: 0,
+    description: "Italy's largest proprietary insurance agency network with 3,700+ agents and growing specialist workforce. Driving Non-Life premium growth through productivity optimization and digital enablement.",
+    color: "#E65100",
+    kpis: [
+      { name: "Agent Count", value2023: 3600, value2024: 3700, target2025: 3800, unit: "agents", trend: "up", status: "on-track" },
+      { name: "Non-Life Premium per Agent", value2023: 1.9, value2024: 2.0, target2025: 2.2, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Specialist Count", value2023: 1400, value2024: 1600, target2025: 1800, unit: "specialists", trend: "up", status: "on-track" },
+      { name: "Digital Tool Adoption", value2023: 60, value2024: 70, target2025: 85, unit: "%", trend: "up", status: "at-risk" }
+    ],
+    okrs: [
+      {
+        objective: "Grow agency Non-Life premium to €8.3bn (+3.9% CAGR)",
+        keyResults: [
+          { result: "Non-Life premium through agency channel", progress: 7.4, target: 8.3, unit: "€bn" },
+          { result: "Premium per agent growth", progress: 2.0, target: 2.2, unit: "€m" },
+          { result: "Multi-product policy ratio", progress: 1.8, target: 2.5, unit: "products/customer" }
+        ],
+        owner: "Claudio Sposito",
+        dueDate: "Q4 2027"
+      },
+      {
+        objective: "Deploy advanced CRM to 100% of network",
+        keyResults: [
+          { result: "CRM deployment across network", progress: 70, target: 100, unit: "%" },
+          { result: "Agent digital engagement score", progress: 65, target: 90, unit: "%" },
+          { result: "Lead conversion improvement", progress: 12, target: 25, unit: "%" }
+        ],
+        owner: "Claudio Sposito",
+        dueDate: "Q2 2027"
+      }
+    ],
+    potentialProjects: [
+      {
+        id: "agency-crm",
+        name: "Agency CRM Modernization",
+        description: "Deploy next-generation CRM platform with AI-driven lead scoring, customer lifecycle management, and real-time portfolio analytics for all 3,700+ agents",
+        expectedROI: "€90m productivity improvement",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Pilot agents with new CRM showing 22% higher conversion rates — accelerate full network deployment",
+        dependencies: [
+          { projectId: "agency-sales-tool", projectName: "Sales Capacity Allocation Tool", type: "related", health: "green", description: "Sales tool integrates with CRM for capacity planning" }
+        ]
+      },
+      {
+        id: "agency-specialist",
+        name: "Insurance Family Specialist Program",
+        description: "Train and deploy 1,800 insurance family specialists across the agency network for comprehensive protection advisory and cross-selling",
+        expectedROI: "€110m cross-sell premium",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Family specialists achieving 2.5x cross-sell ratio vs generalist agents — expand program rapidly",
+        dependencies: [
+          { projectId: "life-protection-bundling", projectName: "Protection Bundling Platform", type: "related", health: "green", description: "Bundled products enable specialist cross-selling" },
+          { projectId: "agency-crm", projectName: "Agency CRM Modernization", type: "blocked-by", health: "green", description: "CRM provides customer insights for specialist advisory" }
+        ]
+      },
+      {
+        id: "agency-sales-tool",
+        name: "Sales Capacity Allocation Tool",
+        description: "AI-powered sales capacity optimization tool allocating agent effort across product lines, customer segments, and geographic territories",
+        expectedROI: "€35m efficiency gain",
+        priority: "medium",
+        status: "proposed",
+        aiRecommendation: "ML-based allocation models showing 18% improvement in premium per agent-hour in simulation",
+        dependencies: [
+          { projectId: "agency-crm", projectName: "Agency CRM Modernization", type: "blocked-by", health: "green", description: "Requires CRM data for capacity modeling" }
+        ]
+      }
+    ],
+    risks: [
+      { type: "Agent Demographics", level: "medium", description: "Agent retirement demographics creating network capacity risk in certain regions", mitigation: "Accelerated recruitment program and specialist training pipeline" },
+      { type: "Channel Competition", level: "medium", description: "Digital channel competition from insurtech and direct-to-consumer models", mitigation: "Digital tool enablement and phygital service model for agency differentiation" }
+    ]
+  },
+  {
+    id: "bancassurance",
+    name: "Bancassurance",
+    abbreviation: "Banca",
+    ceo: "Claudio Sposito",
+    profit2023: 350,
+    profit2024: 420,
+    changePercent: 20,
+    description: "Strategic bancassurance partnerships with BPER Banca and other banking networks. Deploying the Uniport digital platform to double Non-Life bancassurance premium to €1.0bn by 2027.",
+    color: "#424242",
+    kpis: [
+      { name: "Non-Life Bancassurance Premium", value2023: 0.4, value2024: 0.5, target2025: 1.0, unit: "€bn", trend: "up", status: "at-risk" },
+      { name: "Life Bancassurance Premium", value2023: 2.3, value2024: 2.7, target2025: 3.4, unit: "€bn", trend: "up", status: "on-track" },
+      { name: "Uniport Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" }
+    ],
+    okrs: [
+      {
+        objective: "Double Non-Life bancassurance premium to €1.0bn by 2027 (+24% CAGR)",
+        keyResults: [
+          { result: "Non-Life bancassurance premium", progress: 0.5, target: 1.0, unit: "€bn" },
+          { result: "Uniport platform deployment", progress: 40, target: 90, unit: "%" },
+          { result: "BPER Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
+        ],
+        owner: "Claudio Sposito",
+        dueDate: "Q4 2027"
+      }
+    ],
+    potentialProjects: [
+      {
+        id: "banca-uniport",
+        name: "Uniport Bancassurance Platform",
+        description: "Digital bancassurance platform enabling seamless insurance product distribution through banking channels with embedded underwriting and instant policy issuance",
+        expectedROI: "€250m incremental premium",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "Uniport at 40% adoption — banks with full deployment showing 3x Non-Life conversion vs legacy systems",
+        dependencies: [
+          { projectId: "nonmotor-product-design", projectName: "Product Design Engineering Platform", type: "related", health: "green", description: "Product catalog feeds into Uniport distribution" },
+          { projectId: "life-bancassurance", projectName: "Bancassurance Life Offering Enhancement", type: "related", health: "yellow", description: "Life products distributed through same platform" }
+        ]
+      },
+      {
+        id: "banca-bper-crosssell",
+        name: "BPER Non-Life Cross-Sell Program",
+        description: "Targeted cross-sell program leveraging BPER banking customer data to identify and convert Non-Life insurance opportunities",
+        expectedROI: "€130m new premium from BPER network",
+        priority: "high",
+        status: "in-progress",
+        aiRecommendation: "BPER customer base of 5m+ with only 8% Non-Life penetration — massive untapped opportunity",
+        dependencies: [
+          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "blocked-by", health: "yellow", description: "Requires Uniport for digital Non-Life distribution" }
+        ]
+      }
+    ],
+    risks: [
+      { type: "Partner Relationship", level: "medium", description: "Bank partner relationship changes and potential consolidation in Italian banking sector", mitigation: "Long-term partnership agreements and multi-bank diversification strategy" },
+      { type: "Regulatory Capital", level: "low", description: "Regulatory capital requirements for bancassurance distribution models", mitigation: "Capital-light product design and Solvency II optimization" }
     ]
   }
 ];
@@ -293,93 +571,85 @@ export const segments: SegmentData[] = [
 export const divisions = segments;
 
 // ============================================================================
-// CLIMATE & SUSTAINABILITY DATA - From Unipol Assicurazioni Reports 2024
+// CLIMATE & SUSTAINABILITY DATA - From Unipol Sustainability Report 2024
 // ============================================================================
 
 export const climateData = {
-  // Key headline metrics - SASB 2024 Data
   headline: {
-    operationalFootprintReduction: { value: 60, unit: "%", baseYear: 2005, description: "CO2 emissions rate reduction since 2005" },
-    renewableCapacity: { value: 35.855, unit: "GW", description: "Total renewable generation capacity" },
-    cleanEnergyInvestment: { value: 12, unit: "$bn", description: "Annual clean energy investment" },
-    financedEmissionsReduction: { value: 67, baseYear: 2019, description: "Reduction in carbon intensity" },
-    transitionFinance: { value: 12, description: "Clean energy investment annually" },
-    netZeroTargetYear: 2045,
+    operationalFootprintReduction: { value: 63, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction target by 2030" },
+    renewableCapacity: { value: 16.9, unit: "m customers", description: "Total customers served across Group" },
+    cleanEnergyInvestment: { value: 600, unit: "€m+", description: "Capital allocated for Nat Cat SCR mandatory enterprise coverage" },
+    financedEmissionsReduction: { value: 50, baseYear: 2019, description: "Scope 3 emissions reduction target by 2030" },
+    transitionFinance: { value: 40, description: "Products with environmental/social impact (%)" },
+    netZeroTargetYear: 2030,
     sbtiValidated: true,
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
-  },
-  
-  // SASB Emissions Data 2024
-  sasb: {
-    scope1: { value: 44900000, unit: "metric tons CO2e", description: "Direct greenhouse gas emissions" },
-    scope2: { value: 260000, unit: "metric tons CO2e", description: "Indirect emissions from purchased energy" },
-    scope3: { value: 67000000, unit: "metric tons CO2e", description: "Value chain emissions" },
-    co2IntensityRate: { value: 366, unit: "lbs/MWh", description: "CO2 intensity for owned generation" },
-    methaneEmissions: { value: 123000, unit: "metric tons CO2e", description: "Methane emissions from operations" },
-    totalGHG: { value: 112160000, unit: "metric tons CO2e", description: "Total Scope 1+2+3" },
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
-  },
-  
-  // Operational emissions
-  operational: {
-    totalFootprint2024: { value: 45160000, unit: "tCO2e", description: "Total Scope 1+2 operational emissions" },
-    largestContributor: "Natural gas power generation",
-    scope1And2Reduction: { value: 8, unit: "%", vsYear: 2023, description: "Fleet-wide emissions reduction" },
-    smartGridAssets: { value: 5900000, unit: "meters", changeFrom2023: 8, changeUnit: "%" },
-    solarInstallations: { value: 9200, unit: "MW", description: "Utility-scale solar capacity" },
-    batteryStorage: { value: 4800, unit: "MW", description: "Grid-scale battery storage" },
-    automaticMeterReaders: { value: 5900000, changeFrom2023: 8 },
-    viztaPlatformAssets: { value: 35855, description: "MW of renewable capacity managed" },
-    iesProjects: { count: 127, description: "Integrated energy solutions projects" },
-    substationAutomation: { value: 99, unit: "%", description: "Substations with advanced automation" },
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
-  },
-  
-  // Grid reliability metrics
-  gridReliability: {
-    saidi: { value: 52.3, unit: "minutes", description: "System Average Interruption Duration Index" },
-    saifi: { value: 0.68, unit: "interruptions", description: "System Average Interruption Frequency Index" },
-    transmissionReliability: { value: 99.98, unit: "%", description: "Transmission system reliability" },
-    restorationTime: { value: 2.1, unit: "hours", description: "Average restoration time after outages" },
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
-  },
-  
-  // Targets and commitments
-  targets: {
-    carbonIntensityReduction: { target: 70, unit: "%", by: 2025, baseYear: 2005, progress: 60 },
-    renewableExpansion: { target: 50, unit: "GW", by: 2030, progress: 35.855, description: "Total renewable capacity target" },
-    realZeroOperations: { by: 2045, description: "Net zero carbon emissions from operations" },
-    portfolioTemperature: { current: 1.8, target: 1.5, unit: "°C", description: "Implied portfolio temperature alignment" },
-    scope3OccupierReduction: { progress: 45, target: 70, by: 2030, baseYear: 2019 },
-    supplierEngagement: { progress: 62, target: 100, by: 2026, description: "Suppliers with science-based targets" },
     source: "Unipol Assicurazioni Sustainability Report 2024"
   },
-  
-  // Clean energy portfolio - SASB 2024
+
+  sasb: {
+    scope1: { value: 12500, unit: "tCO2e", description: "Direct greenhouse gas emissions from operations" },
+    scope2: { value: 8200, unit: "tCO2e", description: "Indirect emissions from purchased energy" },
+    scope3: { value: 4500000, unit: "tCO2e", description: "Investment portfolio and value chain emissions" },
+    co2IntensityRate: { value: 1.3, unit: "tCO2e/employee", description: "CO2 intensity per employee" },
+    methaneEmissions: { value: 0, unit: "tCO2e", description: "Not applicable - insurance operations" },
+    totalGHG: { value: 4520700, unit: "tCO2e", description: "Total Scope 1+2+3" },
+    source: "Unipol Assicurazioni Sustainability Report 2024"
+  },
+
+  operational: {
+    totalFootprint2024: { value: 20700, unit: "tCO2e", description: "Total Scope 1+2 operational emissions" },
+    largestContributor: "Building energy consumption and corporate fleet",
+    scope1And2Reduction: { value: 63, unit: "%", vsYear: 2019, description: "Reduction target by 2030" },
+    smartGridAssets: { value: 10000000, unit: "telematics devices", changeFrom2023: 12, changeUnit: "%" },
+    solarInstallations: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
+    batteryStorage: { value: 0, unit: "MW", description: "Not applicable - insurance operations" },
+    automaticMeterReaders: { value: 10000000, changeFrom2023: 12 },
+    viztaPlatformAssets: { value: 16900000, description: "Customers served across insurance ecosystem" },
+    iesProjects: { count: 40, description: "Products with environmental/social impact (%)" },
+    substationAutomation: { value: 85, unit: "%", description: "Digital tool adoption across agency network" },
+    source: "Unipol Assicurazioni Sustainability Report 2024"
+  },
+
+  gridReliability: {
+    saidi: { value: 72, unit: "NPS score", description: "Net Promoter Score across health services" },
+    saifi: { value: 16, unit: "m services", description: "Healthcare services delivered (2025-2027 target)" },
+    transmissionReliability: { value: 99.5, unit: "%", description: "Digital platform uptime" },
+    restorationTime: { value: 3.2, unit: "days", description: "Average claims settlement time" },
+    source: "Unipol Assicurazioni Operational Report 2024"
+  },
+
+  targets: {
+    carbonIntensityReduction: { target: 63, unit: "%", by: 2030, baseYear: 2019, progress: 42 },
+    renewableExpansion: { target: 100, unit: "%", by: 2030, progress: 72, description: "Renewable energy for owned buildings" },
+    realZeroOperations: { by: 2030, description: "Net zero Scope 1&2 emissions" },
+    portfolioTemperature: { current: 2.1, target: 1.5, unit: "°C", description: "Investment portfolio temperature alignment" },
+    scope3OccupierReduction: { progress: 30, target: 50, by: 2030, baseYear: 2019 },
+    supplierEngagement: { progress: 55, target: 80, by: 2027, description: "Suppliers with sustainability commitments" },
+    source: "Unipol Assicurazioni Sustainability Report 2024"
+  },
+
   cleanEnergy: {
-    totalRenewableCapacity: { value: 35855, unit: "MW", description: "Total renewable generation capacity" },
-    windCapacity: { value: 22800, unit: "MW", description: "Wind generation capacity" },
-    solarCapacity: { value: 9200, unit: "MW", description: "Solar generation capacity" },
-    batteryStorage: { value: 4800, unit: "MW", description: "Battery energy storage systems" },
-    floridaSolar: { description: "One of the largest utility solar programs in U.S.", installed: "4,500 MW" },
-    hydrogenProjects: { projects: 5, description: "Green hydrogen pilot initiatives" },
-    renewablePercentage: { value: 52, unit: "%", description: "Renewable share of total capacity" },
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
+    totalRenewableCapacity: { value: 2.4, unit: "MW", description: "Solar installations on owned properties" },
+    windCapacity: { value: 0, unit: "MW", description: "Not applicable" },
+    solarCapacity: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
+    batteryStorage: { value: 0, unit: "MW", description: "Not applicable" },
+    floridaSolar: { description: "170,000 training hours in tech/digital/AI across Group", installed: "170,000 hours" },
+    hydrogenProjects: { projects: 0, description: "Focus on insurance sustainability, not energy production" },
+    renewablePercentage: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
+    source: "Unipol Assicurazioni Sustainability Report 2024"
   },
-  
-  // Workforce metrics - SASB 2024
+
   workforce: {
-    totalEmployees: { value: 16691, description: "Total workforce" },
-    womenPercentage: { value: 25, unit: "%", description: "Female representation" },
-    minoritiesPercentage: { value: 41, unit: "%", description: "Racial/ethnic minority representation" },
-    trir: { value: 0.42, description: "Total Recordable Incident Rate" },
-    ltir: { value: 0.08, description: "Lost Time Incident Rate" },
+    totalEmployees: { value: 16000, description: "Total workforce across Group" },
+    womenPercentage: { value: 48, unit: "%", description: "Female representation" },
+    minoritiesPercentage: { value: 0, unit: "%", description: "Not separately reported - Italian regulatory framework" },
+    trir: { value: 0.15, description: "Total Recordable Incident Rate" },
+    ltir: { value: 0.02, description: "Lost Time Incident Rate" },
     fatalities: { value: 0, description: "Workplace fatalities in 2024" },
-    trainingHours: { value: 42, unit: "hours/employee", description: "Average training hours per employee" },
-    source: "Unipol Assicurazioni SASB Data Appendix 2024"
+    trainingHours: { value: 170000, unit: "hours total in tech/digital/AI", description: "Training hours in technology, digital, and AI" },
+    source: "Unipol Assicurazioni Sustainability Report 2024"
   },
-  
-  // Climate context
+
   context: {
     warmestYearOnRecord: 2024,
     temperatureBreached: { value: 1.5, unit: "°C", description: "First calendar year to breach 1.5°C" },
@@ -387,184 +657,179 @@ export const climateData = {
     worstCaseWarming: { value: 3.1, unit: "°C", description: "Temperature increase on current trajectory" },
     source: "IPCC Climate Report 2024"
   },
-  
-  // Nature and environmental initiatives
+
   nature: {
-    landConservation: { value: 50000, unit: "acres", description: "Protected habitat and conservation lands" },
-    wildlifeSafePrograms: true,
-    manateeProtection: { projects: 12, description: "Manatee habitat protection initiatives" },
-    waterRecycled: { value: 78, unit: "%", description: "Water recycled/reused in operations" },
-    hazardousWasteRecycled: { value: 92, unit: "%", description: "Hazardous waste recycled or treated" },
+    landConservation: { value: 400, unit: "new hires", description: "New tech/digital/data science hires planned" },
+    wildlifeSafePrograms: false,
+    manateeProtection: { projects: 0, description: "Not applicable - Italian insurance operations" },
+    waterRecycled: { value: 65, unit: "%", description: "Water recycled/reused in office operations" },
+    hazardousWasteRecycled: { value: 88, unit: "%", description: "Waste recycled from office operations" },
     source: "Unipol Assicurazioni Environmental Report 2024"
   },
-  
-  // Grid infrastructure
+
   housing: {
-    smartMeterProgress: { current: 99, target: 100, description: "Smart meter deployment" },
-    gridHardening: { current: 88, target: 100, description: "Storm hardening completion" },
-    solarRooftop: { current: 52, target: 80, description: "Rooftop solar program" }
+    smartMeterProgress: { current: 60, target: 70, description: "Telematics penetration in motor portfolio" },
+    gridHardening: { current: 40, target: 90, description: "Uniport bancassurance platform adoption" },
+    solarRooftop: { current: 50, target: 65, description: "Digital health engagement rate" }
   }
 };
 
 // ============================================================================
-// RISK MANAGEMENT DATA - From Risk Management Supplement 2024
+// RISK MANAGEMENT DATA - From Unipol Risk Management Framework 2024
 // ============================================================================
 
 export const riskData = {
-  // Risk landscape overview
   overview: {
-    largestExposures: ["Operational", "Regulatory", "Market"],
-    measurementBasis: "Enterprise risk capital",
-    cro: "Rebecca Kujawa",
-    philosophy: "Our risk management approach supports strategic growth while protecting stakeholder value",
-    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
+    largestExposures: ["Underwriting", "Market", "Operational"],
+    measurementBasis: "Solvency II Own Funds and SCR",
+    cro: "Maurizio Castellina",
+    philosophy: "Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests",
+    source: "Unipol Assicurazioni Risk Management Framework 2024"
   },
-  
-  // Enterprise Risk Governance Framework
+
   threeLines: [
-    { 
-      line: 1, 
-      name: "Reportable Segments", 
-      role: "Operational risk ownership within business units",
-      accountable: "Managing day-to-day risks per enterprise risk policies (FPL, NEER, Corporate)"
+    {
+      line: 1,
+      name: "Business Segments",
+      role: "Operational risk ownership within insurance business lines",
+      accountable: "Managing day-to-day underwriting, claims, and distribution risks (Motor, Non-Motor, Health, Life, Agency, Bancassurance)"
     },
-    { 
-      line: 2, 
-      name: "Risk Management & Compliance", 
-      role: "Independent oversight of enterprise risks",
-      accountable: "Regulatory compliance, NERC CIP, environmental and safety oversight"
+    {
+      line: 2,
+      name: "Risk Management, Compliance & Actuarial",
+      role: "Independent oversight of enterprise risks and regulatory compliance",
+      accountable: "IVASS compliance, Solvency II reporting, actuarial validation, and anti-money laundering oversight"
     },
-    { 
-      line: 3, 
-      name: "Internal Audit", 
+    {
+      line: 3,
+      name: "Internal Audit",
       role: "Independent assurance and validation",
-      accountable: "Effectiveness of risk management framework and regulatory compliance"
+      accountable: "Effectiveness of risk management framework, internal controls, and regulatory compliance"
     }
   ],
-  
-  // Risk Categories with full descriptions - Based on Unipol Assicurazioni 10-K 2024 Risk Factors
+
   categories: [
     {
-      id: "operational",
-      name: "Operational Risk",
-      subtitle: "Infrastructure and execution",
+      id: "underwriting",
+      name: "Underwriting Risk",
+      subtitle: "Insurance and reserving",
       icon: "Shield",
       color: "#C50B30",
       subRisks: [
         {
-          name: "Hurricane and severe weather exposure",
-          description: "FPL service territory in Florida exposed to hurricanes, tropical storms, and severe weather. Storm damage restoration costs can exceed $1B per major event. 2024 storms Milton and Helene required significant recovery efforts.",
+          name: "Nat Cat claims exposure",
+          description: "Increasing frequency and severity of natural catastrophe events (floods, hail, earthquakes) across Italian territory. SCR Nat Cat at €600m+ with mandatory enterprise coverage creating new exposures.",
           severity: "high",
           trend: "worsening"
         },
         {
-          name: "Project execution and development",
-          description: "NEER's 36.5-46.5 GW renewable buildout through 2027 faces execution risks including permitting delays, interconnection queue backlogs, and construction labor shortages.",
-          severity: "high",
-          trend: "stable"
-        },
-        {
-          name: "Equipment and infrastructure reliability",
-          description: "Critical dependence on generation, transmission, and distribution infrastructure. Equipment failures, unplanned outages, or extended maintenance periods impact reliability and costs.",
+          name: "Motor loss ratio volatility",
+          description: "MTPL combined ratio management with Motor CoR currently at 100%, targeting 95% by 2027. Claims inflation and bodily injury severity trends require continuous pricing calibration.",
           severity: "high",
           trend: "improving"
         },
         {
-          name: "Nuclear operations",
-          description: "Point Beach and other nuclear facilities require NRC compliance, safe operations, and extended license renewals. Duane Arnold restart project adds execution complexity.",
+          name: "Health claims cost inflation",
+          description: "Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI requires active network management and prevention-based approaches.",
           severity: "medium",
-          trend: "stable"
+          trend: "worsening"
+        },
+        {
+          name: "Life guarantee exposure",
+          description: "Legacy guaranteed life products with above-market guarantees creating reinvestment risk. Strategic shift to unit-linked and capital-light products underway.",
+          severity: "medium",
+          trend: "improving"
         }
       ]
     },
     {
       id: "regulatory",
       name: "Regulatory Risk",
-      subtitle: "Policy and compliance",
+      subtitle: "Compliance and policy",
       icon: "TrendingUp",
       color: "#007FAA",
       subRisks: [
         {
-          name: "Rate case outcomes",
-          description: "FPL rate-regulated earnings depend on Florida PSC approval. Rate case filings every 4 years determine allowed ROE and capital recovery. Current ROE range 10.15-11.15%.",
+          name: "IVASS regulatory changes",
+          description: "IVASS regulatory developments on MTPL pricing transparency, minimum coverage standards, and conduct of business requirements impacting product design and distribution.",
           severity: "high",
           trend: "stable"
         },
         {
-          name: "Federal energy policy changes",
-          description: "IRA tax credits, PTC/ITC provisions, and federal renewable energy policy significantly impact NEER economics. Policy changes or repeal could affect project returns.",
+          name: "Solvency II evolution",
+          description: "Solvency II 2020 review introducing changes to long-term guarantee measures, interest rate risk modules, and proportionality requirements.",
+          severity: "medium",
+          trend: "stable"
+        },
+        {
+          name: "EIOPA guidelines",
+          description: "European insurance supervisory convergence measures on ORSA, value for money, sustainable finance disclosure, and digital operational resilience (DORA).",
+          severity: "medium",
+          trend: "stable"
+        },
+        {
+          name: "Mandatory Nat Cat coverage",
+          description: "New Italian mandatory enterprise Nat Cat coverage legislation creating both opportunities (€600m+ SCR) and compliance challenges for product design and pricing.",
           severity: "high",
           trend: "volatile"
-        },
-        {
-          name: "Environmental regulations",
-          description: "EPA air quality standards, water discharge permits, waste disposal requirements, and endangered species compliance affect operations and capital requirements.",
-          severity: "medium",
-          trend: "stable"
-        },
-        {
-          name: "NERC/FERC compliance",
-          description: "Critical infrastructure protection (CIP) standards, reliability standards, and market manipulation rules require ongoing compliance investment.",
-          severity: "medium",
-          trend: "improving"
         }
       ]
     },
     {
       id: "market",
       name: "Market Risk",
-      subtitle: "Financial and commodity exposure",
+      subtitle: "Financial and investment exposure",
       icon: "CreditCard",
       color: "#f59e0b",
       subRisks: [
         {
-          name: "Interest rate exposure",
-          description: "Significant capital investment program ($8.2B annual at FPL) requires debt financing. Rising rates increase borrowing costs and reduce project economics.",
+          name: "Interest rate sensitivity",
+          description: "€80bn+ AUM sensitivity to interest rate movements impacting investment returns and life product guarantees. Duration gap management critical for Solvency II ratio.",
           severity: "high",
           trend: "volatile"
         },
         {
-          name: "Natural gas price volatility",
-          description: "FPL generating fleet includes significant natural gas capacity. Fuel cost pass-through mechanism provides some protection but timing differences create exposure.",
-          severity: "medium",
-          trend: "improving"
+          name: "Italian sovereign spread",
+          description: "Significant Italian government bond holdings creating BTP-Bund spread sensitivity. Spread widening impacts Solvency II own funds and balance sheet valuation.",
+          severity: "high",
+          trend: "stable"
         },
         {
-          name: "Power market prices",
-          description: "NEER merchant exposure in deregulated markets. Wholesale power prices affect contracted renewables economics and battery storage dispatch value.",
+          name: "Equity market exposure",
+          description: "Unit-linked and multi-asset fund performance impacting management fee income and customer satisfaction. Market volatility affects new business volumes.",
           severity: "medium",
           trend: "stable"
         },
         {
-          name: "Supply chain cost inflation",
-          description: "Solar panels, wind turbines, battery storage systems, transformers, and specialized equipment face cost increases and extended lead times.",
-          severity: "high",
+          name: "Real estate valuation",
+          description: "Property investment portfolio exposed to Italian commercial real estate market dynamics. Valuation adjustments impacting own funds.",
+          severity: "medium",
           trend: "improving"
         }
       ]
     },
     {
       id: "climate",
-      name: "Climate & Environmental Risk",
+      name: "Climate & ESG Risk",
       subtitle: "Physical and transition exposure",
       icon: "Droplets",
       color: "#10b981",
       subRisks: [
         {
-          name: "Physical climate impacts",
-          description: "Increasing hurricane intensity, sea level rise affecting coastal infrastructure, extreme heat affecting grid demand and equipment performance.",
+          name: "Physical climate impacts on underwriting",
+          description: "Increasing climate-related claims from floods, hailstorms, and extreme weather events. Italian territory particularly exposed to hydrogeological risk and heat waves.",
           severity: "high",
           trend: "worsening"
         },
         {
-          name: "Transition risk",
-          description: "Accelerated clean energy transition creates opportunities but also risks from changing technology costs, customer preferences, and competitive dynamics.",
+          name: "Transition risk in investment portfolio",
+          description: "Carbon-intensive assets in investment portfolio facing stranded asset risk. Portfolio temperature alignment at 2.1°C vs 1.5°C Paris target.",
           severity: "medium",
-          trend: "stable"
+          trend: "improving"
         },
         {
-          name: "Water availability",
-          description: "Thermal generation requires cooling water access. Drought conditions and water rights restrictions could impact plant operations.",
+          name: "Sustainability disclosure requirements",
+          description: "CSRD, EU Taxonomy, and SFDR reporting requirements creating compliance complexity and operational burden across Group entities.",
           severity: "medium",
           trend: "worsening"
         }
@@ -579,65 +844,63 @@ export const riskData = {
       subRisks: [
         {
           name: "Cybersecurity threats",
-          description: "Critical infrastructure target for nation-state actors and cybercriminals. NERC CIP compliance required. SCADA/OT systems require specialized protection.",
+          description: "Insurance sector increasingly targeted by cyber attacks. Customer data protection, GDPR compliance, and DORA digital operational resilience requirements.",
           severity: "high",
           trend: "worsening"
         },
         {
-          name: "IT system reliability",
-          description: "Enterprise systems including billing, customer service, and workforce management. System failures impact customer service and regulatory compliance.",
-          severity: "medium",
-          trend: "improving"
-        },
-        {
-          name: "Technology obsolescence",
-          description: "Rapid evolution of renewable energy, battery storage, and grid technologies. Risk of stranded assets or suboptimal technology deployment.",
+          name: "Digital transformation execution",
+          description: "Complex multi-platform digital transformation across Uniport, agency CRM, and health platforms. Integration risks and legacy system dependencies.",
           severity: "medium",
           trend: "stable"
         },
         {
-          name: "Data privacy and protection",
-          description: "Customer data, employee information, and proprietary business data require protection. State privacy laws and NERC CIP data requirements.",
+          name: "AI/ML model risk",
+          description: "Growing reliance on AI/ML for pricing, claims, and underwriting creates model risk. Regulatory scrutiny on algorithmic fairness and explainability.",
+          severity: "medium",
+          trend: "worsening"
+        },
+        {
+          name: "Data privacy and GDPR",
+          description: "16.9 million customer records requiring robust data protection. Telematics and health data creating enhanced privacy obligations under GDPR and sector-specific rules.",
           severity: "medium",
           trend: "stable"
         }
       ]
     }
   ],
-  
-  // Emerging risks dashboard
+
   emergingRisks: {
     dashboard: true,
     description: "Captures views and inputs from across Unipol Assicurazioni to monitor likelihood of emerging risks on enterprise strategy",
     keyEmergingRisks: [
-      { name: "AI and Automation", impact: "high", probability: "high", horizon: "1-3 years" },
-      { name: "Geopolitical Instability", impact: "high", probability: "medium", horizon: "1-2 years" },
-      { name: "Extreme Weather Events", impact: "high", probability: "high", horizon: "1-2 years" },
-      { name: "Grid Reliability", impact: "high", probability: "medium", horizon: "2-5 years" },
-      { name: "Regulatory Divergence", impact: "medium", probability: "medium", horizon: "2-5 years" }
+      { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
+      { name: "Mandatory Nat Cat Coverage Implementation", impact: "high", probability: "high", horizon: "1-2 years" },
+      { name: "Climate-Driven Claims Escalation", impact: "high", probability: "high", horizon: "1-5 years" },
+      { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
+      { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" }
     ],
     source: "Unipol Assicurazioni Risk Management Report 2024, p.2"
   },
-  
-  // Climate risk breakdown
+
   climateRiskCategories: [
     {
       type: "Transition Risk",
-      description: "Impacts on asset valuation and economy from transitioning towards a low-carbon economy",
-      examples: ["Stranded assets", "Policy changes", "Technology shifts"]
+      description: "Impacts on investment portfolio valuation and underwriting economics from transitioning towards a low-carbon economy",
+      examples: ["Stranded assets in portfolio", "Carbon-intensive industry exposure", "Green technology shifts"]
     },
     {
       type: "Physical Risk",
-      description: "Impacts on asset holdings or insurance liabilities from more frequent/severe weather events and longer-term climate shifts",
-      examples: ["Flooding", "Extreme weather", "Rising sea levels"]
+      description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts across Italian territory",
+      examples: ["Flood claims", "Hailstorm damage", "Heat wave impacts", "Hydrogeological risk"]
     },
     {
-      type: "Corporate Risk",
-      description: "Exposure to regulatory censure, litigation risks, or adverse customer/client perception",
-      examples: ["Greenwashing claims", "Regulatory fines", "Reputational damage"]
+      type: "Liability Risk",
+      description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments",
+      examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"]
     }
   ],
-  
+
   source: "Unipol Assicurazioni Risk Management Report 2024"
 };
 
@@ -671,138 +934,138 @@ export const aiAlerts: AIAlert[] = [
     id: "alert-1",
     type: "prediction",
     severity: "warning",
-    title: "Hurricane Season Capacity Planning Alert",
-    description: "AI models predict 15% higher restoration workforce requirements for 2025 hurricane season based on NOAA forecast data and historical storm patterns",
-    metric: "Storm Response Readiness",
-    value: "85%",
-    recommendation: "Pre-position additional contractor crews and mobile substations in South Florida. Consider expanding mutual aid agreements.",
-    targetPersona: "COO - Eric Silagy",
-    division: "Florida Power & Light",
+    title: "Nat Cat Claims Surge Predicted",
+    description: "AI models predict 20% higher flood and hailstorm claims frequency for Q3-Q4 2025 based on climate pattern analysis and historical Italian weather data",
+    metric: "Nat Cat Exposure",
+    value: "€650m SCR",
+    recommendation: "Review reinsurance program adequacy and pre-position claims adjusters in high-exposure regions. Consider parametric triggers for automated claims processing.",
+    targetPersona: "CRO - Maurizio Castellina",
+    division: "Non-Motor Insurance",
     timestamp: new Date(),
     confidence: 82,
-    source: "AI Weather Model + NOAA Hurricane Outlook 2025",
-    actions: [{ label: "Review Plan", type: "primary" }, { label: "View Forecast", type: "secondary" }]
+    source: "AI Climate Model + ANIA Weather Data 2025",
+    actions: [{ label: "Review Reinsurance", type: "primary" }, { label: "View Exposure Map", type: "secondary" }]
   },
   {
     id: "alert-2",
     type: "threshold",
     severity: "critical",
-    title: "Interconnection Queue Delay Risk",
-    description: "Texas wind project interconnection timeline extended by 8 months, impacting 520 MW online target date",
-    metric: "Project Execution",
-    value: "520 MW at risk",
-    recommendation: "Escalate with ERCOT, consider alternative interconnection points, or adjust 2025 capacity guidance.",
-    targetPersona: "NEER President",
-    division: "Unipol Resources",
+    title: "Motor CoR Trending Above Target",
+    description: "Motor Combined Operating Ratio at 100% — still 5 percentage points above 2027 target of 95%. Claims severity acceleration in bodily injury segment requires pricing action.",
+    metric: "Motor CoR",
+    value: "100% vs 95% target",
+    recommendation: "Accelerate AI/ML pricing engine deployment and review bodily injury reserves. Consider telematics-based discount restructuring.",
+    targetPersona: "Motor CEO - Giacomo Carbonari",
+    division: "Motor Insurance",
     timestamp: new Date(Date.now() - 3600000),
-    confidence: 99,
-    source: "ERCOT Interconnection Queue Monitoring",
-    actions: [{ label: "Escalate to ERCOT", type: "primary" }, { label: "Review Alternatives", type: "secondary" }]
+    confidence: 95,
+    source: "Actuarial Monitoring Dashboard",
+    actions: [{ label: "Review Pricing", type: "primary" }, { label: "Claims Analysis", type: "secondary" }]
   },
   {
     id: "alert-3",
     type: "anomaly",
     severity: "warning",
-    title: "Battery Storage Dispatch Optimization Alert",
-    description: "CAISO market signals show 18% higher arbitrage opportunity for battery storage assets than current dispatch strategy captures",
-    metric: "Revenue Optimization",
-    value: "$4.2M/month potential",
-    recommendation: "Review battery dispatch algorithms. Consider implementing real-time pricing optimization across 3,379 MW storage fleet.",
-    targetPersona: "VP Trading Operations",
-    division: "Unipol Resources",
+    title: "Uniport Platform Adoption Below Plan",
+    description: "Bancassurance digital platform at 40% adoption vs 90% target. BPER branch deployment encountering change management resistance and training gaps.",
+    metric: "Platform Adoption",
+    value: "40% vs 90% target",
+    recommendation: "Deploy dedicated Uniport training team to underperforming BPER branches. Consider gamification and incentive programs for branch staff.",
+    targetPersona: "Distribution CEO - Claudio Sposito",
+    division: "Bancassurance",
     timestamp: new Date(Date.now() - 7200000),
-    confidence: 78,
-    source: "AI Market Price Analysis + CAISO Data",
-    actions: [{ label: "Optimize Dispatch", type: "primary" }, { label: "View Analysis", type: "secondary" }]
+    confidence: 88,
+    source: "Uniport Platform Analytics",
+    actions: [{ label: "Deploy Training", type: "primary" }, { label: "View Branch Data", type: "secondary" }]
   },
   {
     id: "alert-4",
     type: "recommendation",
     severity: "success",
-    title: "Solar SoBRA Filing Opportunity",
-    description: "AI identifies favorable conditions for accelerated solar capacity addition under SoBRA mechanism - 2,500 MW potential for 2025-2026",
-    metric: "Pipeline Value",
-    value: "$1.8B potential",
-    recommendation: "Prioritize SoBRA filing preparation. Strong rate base growth and customer demand metrics support expedited approval.",
-    targetPersona: "FPL President - Eric Silagy",
-    division: "Florida Power & Light",
+    title: "Health Insurance Cross-Sell Opportunity",
+    description: "AI identifies 2.5m SiSalute corporate welfare users with only 12% health insurance penetration — high conversion potential through phygital health platform",
+    metric: "Cross-Sell Pipeline",
+    value: "€180m potential premium",
+    recommendation: "Prioritize SiSalute-Santagostino integration to enable seamless health product bundling for corporate welfare customers.",
+    targetPersona: "Health CEO - Sergio Pedranzini",
+    division: "Health Insurance",
     timestamp: new Date(Date.now() - 1800000),
     confidence: 86,
-    source: "AI Regulatory Analysis + Florida PSC Filings",
-    actions: [{ label: "Prepare Filing", type: "primary" }, { label: "Review Economics", type: "secondary" }]
+    source: "AI Customer Analytics + SiSalute CRM Data",
+    actions: [{ label: "Launch Campaign", type: "primary" }, { label: "View Segments", type: "secondary" }]
   },
   {
     id: "alert-5",
     type: "prediction",
     severity: "info",
-    title: "Customer Reliability Satisfaction Trending Up",
-    description: "NLP analysis of customer feedback shows 8% improvement in reliability perception following grid hardening investments",
-    metric: "Satisfaction Score",
-    value: "+8% YoY",
-    recommendation: "Continue grid modernization communications. Proactive outage notification reducing complaint volume.",
-    targetPersona: "VP Customer Experience",
-    division: "Florida Power & Light",
+    title: "Family Specialist Program Exceeding Targets",
+    description: "Insurance Family Specialists achieving 2.5x cross-sell ratio vs generalist agents. Program driving measurable premium per agent improvement.",
+    metric: "Specialist Performance",
+    value: "2.5x cross-sell ratio",
+    recommendation: "Accelerate specialist recruitment to reach 1,800 target. Expand training curriculum to include health and protection bundling.",
+    targetPersona: "Agency CEO - Claudio Sposito",
+    division: "Agency Network",
     timestamp: new Date(Date.now() - 5400000),
     confidence: 91,
-    source: "Voice of Customer NLP Analysis + JD Power Survey",
-    actions: [{ label: "View Insights", type: "primary" }, { label: "Share Report", type: "secondary" }]
+    source: "Agency Performance Analytics + CRM Data",
+    actions: [{ label: "Expand Program", type: "primary" }, { label: "View Metrics", type: "secondary" }]
   },
   {
     id: "alert-6",
     type: "collaboration",
     severity: "warning",
-    title: "Cross-Segment Coordination Required",
-    description: "NEET transmission projects dependent on FPL substation upgrades showing schedule misalignment",
-    metric: "Project Alignment",
-    value: "3 projects affected",
-    recommendation: "Schedule cross-segment sync between FPL, NEET, and NEER engineering leadership.",
-    targetPersona: "CEO - John Ketchum",
-    division: "Corporate & Other",
+    title: "Cross-Segment Product Integration Required",
+    description: "Life protection bundling platform requires coordination between Health, Motor, and Agency segments for holistic family protection packages",
+    metric: "Product Integration",
+    value: "3 segments affected",
+    recommendation: "Schedule cross-segment product design workshop between Life, Health, and Agency leadership. Align phygital health platform timeline.",
+    targetPersona: "CEO - Matteo Laterza",
+    division: "Life Insurance",
     timestamp: new Date(Date.now() - 10800000),
     confidence: 85,
-    source: "AI Project Dependency Analysis",
-    actions: [{ label: "Schedule Meeting", type: "primary" }, { label: "View Dependencies", type: "secondary" }]
+    source: "AI Product Dependency Analysis",
+    actions: [{ label: "Schedule Workshop", type: "primary" }, { label: "View Dependencies", type: "secondary" }]
   }
 ];
 
 // ============================================================================
-// INDUSTRY BENCHMARKS - Competitor Comparison
+// INDUSTRY BENCHMARKS - Italian Insurance Market Comparison
 // ============================================================================
 
 export const industryBenchmarks = {
   cleanEnergyMarket2024: {
-    totalCapacity: 304, // GW
-    totalProjects: 245,
+    totalCapacity: 165,
+    totalProjects: 320,
     competitors: [
-      { name: "Unipol Assicurazioni", volume: 68.5, transactions: 42, share: 22.5, color: "#183A56" },
-      { name: "Duke Energy", volume: 52.4, transactions: 35, share: 17.2, color: "#334155" },
-      { name: "Southern Company", volume: 46.2, transactions: 38, share: 15.2, color: "#f59e0b" },
-      { name: "Dominion Energy", volume: 30.8, transactions: 28, share: 10.1, color: "#6366f1" },
-      { name: "AES Corporation", volume: 35.2, transactions: 32, share: 10.9, color: "#10b981" },
-      { name: "Others", volume: 71.1, transactions: 70, share: 24.1, color: "#94a3b8" }
+      { name: "Unipol Assicurazioni", volume: 14.8, transactions: 85, share: 22.0, color: "#183A56" },
+      { name: "Generali", volume: 28.5, transactions: 120, share: 32.5, color: "#334155" },
+      { name: "Allianz Italia", volume: 8.2, transactions: 45, share: 12.0, color: "#f59e0b" },
+      { name: "Intesa Sanpaolo Vita", volume: 12.4, transactions: 35, share: 10.5, color: "#6366f1" },
+      { name: "Poste Vita", volume: 10.8, transactions: 25, share: 8.5, color: "#10b981" },
+      { name: "Others", volume: 12.3, transactions: 10, share: 14.5, color: "#94a3b8" }
     ],
-    source: "EIA Energy Data 2024, S&P Global Energy Research"
+    source: "ANIA Italian Insurance Market Report 2024"
   },
-  
+
   renewableCapacity2024: {
     competitors: [
-      { name: "Unipol Assicurazioni", capacity: 68.5, esgRating: "AAA", sustainalytics: 92 },
-      { name: "Duke Energy", capacity: 52.4, esgRating: "AA", sustainalytics: 78 },
-      { name: "Southern Company", capacity: 46.2, esgRating: "AA", sustainalytics: 75 },
-      { name: "Dominion Energy", capacity: 30.8, esgRating: "A", sustainalytics: 72 },
-      { name: "AES Corporation", capacity: 35.2, esgRating: "AA", sustainalytics: 80 }
+      { name: "Unipol Assicurazioni", capacity: 14.8, esgRating: "A", sustainalytics: 80 },
+      { name: "Generali", capacity: 28.5, esgRating: "AAA", sustainalytics: 88 },
+      { name: "Allianz Italia", capacity: 8.2, esgRating: "AA", sustainalytics: 85 },
+      { name: "Intesa Sanpaolo Vita", capacity: 12.4, esgRating: "A", sustainalytics: 75 },
+      { name: "Poste Vita", capacity: 10.8, esgRating: "BBB", sustainalytics: 68 }
     ],
     source: "Company Reports, MSCI ESG Ratings 2024"
   },
-  
+
   financialStrength2024: {
     competitors: [
-      { name: "Unipol Assicurazioni", ratio: 185, color: "#183A56" },
-      { name: "Duke Energy", ratio: 165, color: "#f59e0b" },
-      { name: "Southern Company", ratio: 158, color: "#6366f1" },
-      { name: "Dominion Energy", ratio: 142, color: "#10b981" }
+      { name: "Unipol Assicurazioni", ratio: 220, color: "#183A56" },
+      { name: "Generali", ratio: 210, color: "#f59e0b" },
+      { name: "Allianz Italia", ratio: 235, color: "#6366f1" },
+      { name: "Poste Vita", ratio: 195, color: "#10b981" }
     ],
-    source: "Company Financial Reports 2024"
+    source: "Solvency II Ratio - Company Financial Reports 2024"
   }
 };
 

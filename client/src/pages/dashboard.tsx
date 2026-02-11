@@ -27,7 +27,7 @@ import { AgentCommandCenter } from "@/components/AgentCommandCenter";
 import { AgentSidebar } from "@/components/AgentSidebar";
 import { CrossAgentCollaboration } from "@/components/CrossAgentCollaboration";
 import { Scenario, scenarios, lgAnnualReportData } from "@/lib/scenarios";
-import { useDivisions } from "@/hooks/useNexteraData";
+import { useDivisions } from "@/hooks/useUnipolData";
 import { useVroMetrics } from "@/hooks/useVroMetrics";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney } from "@/lib/formatters";
@@ -227,15 +227,15 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
     { 
       id: "net-present-value",
       label: "Net Present Value", 
-      value: "$36.25",
+      value: "€36.25",
       unit: "M",
-      baseline: "$0",
-      target: "$50M",
+      baseline: "€0",
+      target: "€50M",
       icon: Activity, 
       color: "text-[#183A56]",
       source: "5-year projection",
       progress: 73,
-      delta: "+$60K"
+      delta: "+€60K"
     },
     { 
       id: "timeline-progress",
@@ -255,13 +255,13 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       label: "Budget Utilization", 
       value: "94",
       unit: "%",
-      baseline: "$0",
-      target: "$41.2M",
+      baseline: "€0",
+      target: "€41.2M",
       icon: Target, 
       color: "text-[#FFD700]",
       source: "FinOps Tracking",
       progress: 94,
-      delta: "$41.2M spent, +6% over"
+      delta: "€41.2M spent, +6% over"
     },
   ];
 
@@ -527,7 +527,7 @@ function DashboardContent() {
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
                   <div className="text-xs text-muted-foreground space-y-1">
-                    <p>† Revenue target ($28bn): Unipol Assicurazioni Annual Report 2024</p>
+                    <p>† Revenue target (€28bn): Unipol Assicurazioni Annual Report 2024</p>
                     <p>† Clean Energy Capacity (75GW): Unipol Assicurazioni Annual Report 2024</p>
                     <p>† Cost efficiency target: Unipol Assicurazioni Annual Report 2024</p>
                     <p>† Operational risk: Unipol Assicurazioni Annual Report 2024, Risk Factors</p>

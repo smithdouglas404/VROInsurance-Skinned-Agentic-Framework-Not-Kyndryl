@@ -12,14 +12,14 @@ const AGENTS = [
 ];
 
 const PROJECTS = [
-  'FPL Grid Modernization & Automation',
-  'FPL Advanced Metering Infrastructure 2.0', 
-  'FPL SolarTogether Phase III',
-  'FPL Storm Protection Plan',
-  'NEER Wind Portfolio Expansion',
-  'NEER Battery Energy Storage Systems',
+  'Motor Insurance Claims Platform Modernization',
+  'Non-Motor Insurance Digital Underwriting',
+  'Health Insurance Portal Transformation',
+  'Agency Network Management System',
+  'Bancassurance Integration Platform',
+  'UnipolSai Telematics & IoT Platform',
   'Unipol Cybersecurity Enhancement',
-  'Google Data Center Partnership',
+  'Customer 360 Data Platform',
 ];
 
 const WORKFLOW_TEMPLATES = {

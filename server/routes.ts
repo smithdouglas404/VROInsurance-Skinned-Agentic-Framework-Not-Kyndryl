@@ -53,29 +53,32 @@ const parsePolicyRequestSchema = z.object({
 });
 
 // Legacy slug mapping for backward compatibility (maps old URLs to current database IDs)
-// Supports both short IDs (fpl, neer) and long IDs (florida-power-light, unipol-resources)
+// Supports both short IDs (motor-insurance, non-motor-insurance) and legacy IDs (fpl, neer)
 const legacyDivisionSlugs: Record<string, string[]> = {
-  // Short ID aliases
-  'fpl': ['fpl', 'florida-power-light'],
-  'neer': ['neer', 'unipol-resources'],
-  'corporate-other': ['corporate-other'],
-  // Long ID aliases
-  'florida-power-light': ['fpl', 'florida-power-light'],
-  'unipol-resources': ['neer', 'unipol-resources'],
-  'corporate-and-other': ['corporate-other'],
+  // Primary Unipol division IDs
+  'motor-insurance': ['motor-insurance', 'fpl'],
+  'non-motor-insurance': ['non-motor-insurance', 'neer'],
+  'bancassurance': ['bancassurance', 'corporate-other'],
+  // Legacy energy utility aliases (backward compatibility)
+  'fpl': ['motor-insurance', 'fpl'],
+  'neer': ['non-motor-insurance', 'neer'],
+  'corporate-other': ['bancassurance', 'corporate-other'],
+  'florida-power-light': ['motor-insurance', 'fpl'],
+  'unipol-resources': ['non-motor-insurance', 'neer'],
+  'corporate-and-other': ['bancassurance', 'corporate-other'],
   // Legacy L&G aliases
-  'lgim': ['neer', 'unipol-resources'],
-  'lgc': ['corporate-other'],
-  'lgri': ['fpl', 'florida-power-light'],
-  'lgr': ['fpl', 'florida-power-light'],
-  'lgf': ['corporate-other'],
-  'lgi': ['corporate-other'],
-  'asset-management': ['neer', 'unipol-resources'],
-  'institutional-retirement': ['fpl', 'florida-power-light'],
-  'retail': ['fpl', 'florida-power-light'],
-  'capital': ['corporate-other'],
-  'insurance': ['corporate-other'],
-  'fintech': ['corporate-other'],
+  'lgim': ['non-motor-insurance', 'neer'],
+  'lgc': ['bancassurance', 'corporate-other'],
+  'lgri': ['motor-insurance', 'fpl'],
+  'lgr': ['motor-insurance', 'fpl'],
+  'lgf': ['bancassurance', 'corporate-other'],
+  'lgi': ['bancassurance', 'corporate-other'],
+  'asset-management': ['non-motor-insurance', 'neer'],
+  'institutional-retirement': ['motor-insurance', 'fpl'],
+  'retail': ['motor-insurance', 'fpl'],
+  'capital': ['bancassurance', 'corporate-other'],
+  'insurance': ['bancassurance', 'corporate-other'],
+  'fintech': ['bancassurance', 'corporate-other'],
 };
 
 // Try each possible ID until one works (handles both dev and prod database IDs)
@@ -642,7 +645,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/templates/:name", async (req, res) => {
     try {
-      // Support both "FPL-Grid-Modernization.json" and "FPL-Grid-Modernization"
+      // Support both "Motor-Claims-Platform.json" and "Motor-Claims-Platform" (and legacy FPL- prefixes)
       const slug = req.params.name.replace('.json', '');
       const template = await storage.getProjectTemplateBySlug(slug);
       
@@ -711,7 +714,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         epicProgress: projectData.safe?.epicProgress?.toString(),
         budgetSpent: projectData.budget?.spent?.toString(),
         budgetTotal: projectData.budget?.total?.toString(),
-        budgetUnit: projectData.budget?.unit || '$m'
+        budgetUnit: projectData.budget?.unit || '€m'
       });
 
       // Store features, stories, tasks
@@ -1271,21 +1274,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           projectId: 'proj-climate-analytics',
           projectName: 'Climate Transition Analytics',
           confidence: '0.92',
-          suggestedAction: 'Reallocate $450K from contingency reserve and accelerate Phase 2 deliverables to recover timeline.',
-          impact: 'Without intervention, project NPV decreases by $2.1M and TCFD compliance deadline at risk.',
+          suggestedAction: 'Reallocate €450K from contingency reserve and accelerate Phase 2 deliverables to recover timeline.',
+          impact: 'Without intervention, project NPV decreases by €2.1M and TCFD compliance deadline at risk.',
           status: 'pending',
           agentSource: 'FinOps Agent'
         },
         {
           type: 'timeline',
           severity: 'high',
-          title: 'Bulk Annuity Pricing Engine Milestone Slip',
-          description: 'Critical path analysis indicates 3-week delay risk for PRA regulatory submission milestone.',
+          title: 'Motor Pricing Engine Milestone Slip',
+          description: 'Critical path analysis indicates 3-week delay risk for IVASS regulatory submission milestone.',
           projectId: 'proj-pricing-engine',
-          projectName: 'Bulk Annuity Pricing Engine',
+          projectName: 'Motor Pricing Engine',
           confidence: '0.87',
           suggestedAction: 'Deploy additional actuarial resources and implement parallel testing tracks.',
-          impact: 'Delay may result in $1.8M penalty and reputational risk with regulator.',
+          impact: 'Delay may result in €1.8M penalty and reputational risk with regulator.',
           status: 'pending',
           agentSource: 'TMO Agent'
         },
@@ -1298,7 +1301,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           projectName: 'Enterprise Data Platform',
           confidence: '0.94',
           suggestedAction: 'Escalate to Architecture Board and implement temporary data bridge solution.',
-          impact: '$3.2M in blocked project value across portfolio.',
+          impact: '€3.2M in blocked project value across portfolio.',
           status: 'pending',
           agentSource: 'Integrated Management Agent'
         },
@@ -1358,7 +1361,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           discussionId: discussion.id,
           agentId: 'finops',
           agentName: 'FinOps Agent',
-          content: 'Yes, creating critical intervention now. Recommending the $450K contingency reallocation pathway.',
+          content: 'Yes, creating critical intervention now. Recommending the €450K contingency reallocation pathway.',
           messageType: 'action'
         }
       ];
@@ -1403,7 +1406,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       res.json({ 
         success: true, 
-        message: 'Division data reset complete. Divisions reseeded with correct IDs (fpl, neer, corporate-other).',
+        message: 'Division data reset complete. Divisions reseeded with correct IDs (motor-insurance, non-motor-insurance, bancassurance).',
       });
     } catch (error: any) {
       console.error("Division reset error:", error);
@@ -1450,7 +1453,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             epicProgress: projectData.safe?.epicProgress?.toString(),
             budgetSpent: projectData.budget?.spent?.toString(),
             budgetTotal: projectData.budget?.total?.toString(),
-            budgetUnit: projectData.budget?.unit || '$m'
+            budgetUnit: projectData.budget?.unit || '€m'
           });
           
           // Create features/stories/tasks if present
@@ -1568,7 +1571,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               epicProgress: (projectData.epicProgress || projectData.safe?.epicProgress)?.toString(),
               budgetSpent: (projectData.budgetSpent || projectData.budget?.spent)?.toString(),
               budgetTotal: (projectData.budgetTotal || projectData.budget?.total)?.toString(),
-              budgetUnit: projectData.budgetUnit || projectData.budget?.unit || '$m'
+              budgetUnit: projectData.budgetUnit || projectData.budget?.unit || '€m'
             });
             
             if (featuresData.length) {
@@ -1772,7 +1775,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const demoAlerts = [
         {
           title: 'Budget Threshold Exceeded',
-          message: 'FPL Grid Modernization has exceeded 90% of allocated budget with only 65% completion. Immediate review required.',
+          message: 'Motor Insurance Claims Platform has exceeded 90% of allocated budget with only 65% completion. Immediate review required.',
           severity: 'critical',
           category: 'budget',
           status: 'active',
@@ -1783,7 +1786,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Sync Conflict Detected',
-          message: 'Azure DevOps sync detected 3 conflicting field updates in NEER Solar stories. Manual resolution required.',
+          message: 'Azure DevOps sync detected 3 conflicting field updates in Non-Motor Insurance stories. Manual resolution required.',
           severity: 'high',
           category: 'sync',
           status: 'active',
@@ -1793,7 +1796,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Schedule Variance Warning',
-          message: 'FPL Storm Hardening SPI dropped to 0.82, below 0.85 threshold. 3-week delay projected without intervention.',
+          message: 'Motor Insurance Claims Hardening SPI dropped to 0.82, below 0.85 threshold. 3-week delay projected without intervention.',
           severity: 'high',
           category: 'schedule',
           status: 'acknowledged',
@@ -1815,7 +1818,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Quality Gate Failed',
-          message: 'Unipol Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for NERC CIP).',
+          message: 'Unipol Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for IVASS/Solvency II).',
           severity: 'medium',
           category: 'quality',
           status: 'active',
@@ -1846,7 +1849,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Risk Score Increased',
-          message: 'NEER Wind Portfolio risk score increased from 3.2 to 5.8 due to Vestas turbine delivery delays.',
+          message: 'Non-Motor Insurance Portfolio risk score increased from 3.2 to 5.8 due to reinsurance treaty delays.',
           severity: 'high',
           category: 'risk',
           status: 'active',
@@ -1857,7 +1860,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Resource Overallocation',
-          message: 'Senior Grid Engineer allocated at 145% across FPL Grid Modernization, Storm Hardening, and AMI projects. Rebalancing recommended.',
+          message: 'Senior Insurance Architect allocated at 145% across Motor Insurance Claims Platform, Claims Hardening, and Digital Portal projects. Rebalancing recommended.',
           severity: 'medium',
           category: 'resource',
           status: 'active',
@@ -2677,13 +2680,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Portfolio - Unipol Assicurazioni Enterprise Portfolio (create first for FK linkage)
       const portfolio = await storage.createPortfolio({
         name: 'Unipol Assicurazioni Enterprise Portfolio',
-        description: 'Enterprise transformation portfolio managing all strategic initiatives across FPL, NEER, and Corporate',
+        description: 'Enterprise transformation portfolio managing all strategic initiatives across Motor Insurance, Non-Motor Insurance, and Bancassurance',
         vision: 'To be the world leader in clean energy, delivering affordable, reliable, and sustainable power to our customers while maximizing shareholder value',
         strategicThemes: JSON.stringify(themeIds),
         owner: 'John Ketchum - Chairman & CEO',
         status: 'active',
         budgetAllocation: '8500',
-        budgetUnit: '$M',
+        budgetUnit: '€M',
         fiscalYear: '2025'
       });
 
@@ -2701,7 +2704,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       // Value Streams
       const valueStreamsData = [
-        { portfolioId: portfolio.id, name: 'FPL Customer Operations', description: 'End-to-end customer service delivery from metering to billing and support', type: 'operational', owner: 'Eric Silagy', status: 'active', leadTime: '2.5', throughput: '125' },
+        { portfolioId: portfolio.id, name: 'Motor Insurance Customer Operations', description: 'End-to-end policyholder service delivery from underwriting to claims and support', type: 'operational', owner: 'Eric Silagy', status: 'active', leadTime: '2.5', throughput: '125' },
         { portfolioId: portfolio.id, name: 'Clean Energy Development', description: 'Solar, wind, and battery storage project development pipeline', type: 'development', owner: 'Rebecca Kujawa', status: 'active', leadTime: '365', throughput: '45' },
         { portfolioId: portfolio.id, name: 'Grid Infrastructure', description: 'Transmission and distribution network modernization and maintenance', type: 'operational', owner: 'Mark Hickson', status: 'active', leadTime: '30', throughput: '85' },
         { portfolioId: portfolio.id, name: 'Digital & Technology', description: 'Enterprise technology platforms, data analytics, and digital customer experience', type: 'development', owner: 'Charles Farrar', status: 'active', leadTime: '14', throughput: '210' }
@@ -2757,7 +2760,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const epicsData = [
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[0].id, name: 'Mobile App 3.0 Platform', description: 'Complete redesign of customer mobile application with enhanced self-service', type: 'business', status: 'implementing', owner: 'Maria Santos', hypothesis: 'Redesigning mobile app will increase digital adoption by 25% and reduce call center volume', expectedOutcome: 'Increase digital transactions to 75% of all customer interactions', estimatedCost: '4500000', estimatedBenefit: '12000000', wsjfScore: '28' },
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[1].id, name: 'Solar Project Automation', description: 'Automate solar project development lifecycle from site selection to commissioning', type: 'business', status: 'implementing', owner: 'James Wilson', hypothesis: 'Automating project development will reduce time-to-COD by 20%', expectedOutcome: 'Reduce average project timeline from 18 to 14 months', estimatedCost: '8000000', estimatedBenefit: '25000000', wsjfScore: '32' },
-        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Advanced Distribution Management', description: 'Deploy ADMS across FPL service territory for enhanced grid reliability', type: 'enabler', status: 'implementing', owner: 'Lisa Anderson', hypothesis: 'ADMS will reduce outage duration by 30% through automated fault detection', expectedOutcome: 'Achieve industry-leading SAIDI and SAIFI metrics', estimatedCost: '15000000', estimatedBenefit: '35000000', wsjfScore: '35' },
+        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Advanced Distribution Management', description: 'Deploy ADMS across Motor Insurance service territory for enhanced claims reliability', type: 'enabler', status: 'implementing', owner: 'Lisa Anderson', hypothesis: 'ADMS will reduce outage duration by 30% through automated fault detection', expectedOutcome: 'Achieve industry-leading SAIDI and SAIFI metrics', estimatedCost: '15000000', estimatedBenefit: '35000000', wsjfScore: '35' },
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[3].id, name: 'Enterprise Data Lake', description: 'Build unified data platform for analytics and AI/ML initiatives', type: 'enabler', status: 'implementing', owner: 'Robert Chen', hypothesis: 'Unified data platform will enable advanced analytics and reduce data reconciliation by 80%', expectedOutcome: 'Single source of truth for all enterprise data', estimatedCost: '12000000', estimatedBenefit: '28000000', wsjfScore: '30' }
       ];
 
@@ -4094,7 +4097,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           totalSpent,
           budgetUtilization: Math.round(budgetUtilization),
           totalRoiValue,
-          budgetUnit: projects[0]?.budgetUnit || '$m',
+          budgetUnit: projects[0]?.budgetUnit || '€m',
         },
         performance: {
           avgPredictability: Math.round(avgPredictability),

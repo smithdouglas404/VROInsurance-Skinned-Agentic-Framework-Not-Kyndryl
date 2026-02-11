@@ -43,13 +43,13 @@ const CORE_KPIS: KPI[] = [
     baseline: 18200,
     target: 21000,
     current: 19850,
-    unit: '$m',
+    unit: '€m',
     trend: 'up',
     status: 'on-track',
     attribution: [
-      { initiative: 'FPL Solar Expansion', contribution: 35, confidence: 92 },
-      { initiative: 'NEER Wind Repowering', contribution: 42, confidence: 88 },
-      { initiative: 'Grid Modernization', contribution: 23, confidence: 78 }
+      { initiative: 'Motor Insurance Digital Transformation', contribution: 35, confidence: 92 },
+      { initiative: 'Non-Motor Claims Automation', contribution: 42, confidence: 88 },
+      { initiative: 'Platform Modernization', contribution: 23, confidence: 78 }
     ]
   },
   {
@@ -94,9 +94,9 @@ const CORE_KPIS: KPI[] = [
     trend: 'up',
     status: 'on-track',
     attribution: [
-      { initiative: 'NEER Wind Repowering', contribution: 45, confidence: 92 },
-      { initiative: 'FPL Solar Expansion', contribution: 40, confidence: 88 },
-      { initiative: 'Battery Storage Deployment', contribution: 15, confidence: 75 }
+      { initiative: 'Non-Motor Claims Automation', contribution: 45, confidence: 92 },
+      { initiative: 'Motor Insurance Digital Transformation', contribution: 40, confidence: 88 },
+      { initiative: 'Telematics Platform Deployment', contribution: 15, confidence: 75 }
     ]
   },
   {
@@ -110,9 +110,9 @@ const CORE_KPIS: KPI[] = [
     trend: 'up',
     status: 'on-track',
     attribution: [
-      { initiative: 'Coal Plant Retirement', contribution: 50, confidence: 95 },
-      { initiative: 'NEER Wind Repowering', contribution: 30, confidence: 88 },
-      { initiative: 'FPL Solar Expansion', contribution: 20, confidence: 82 }
+      { initiative: 'Legacy System Retirement', contribution: 50, confidence: 95 },
+      { initiative: 'Non-Motor Claims Automation', contribution: 30, confidence: 88 },
+      { initiative: 'Motor Insurance Digital Transformation', contribution: 20, confidence: 82 }
     ]
   },
   {
@@ -135,31 +135,31 @@ const CORE_KPIS: KPI[] = [
 
 const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
   {
-    initiative: 'FPL Solar Expansion',
+    initiative: 'Motor Insurance Digital Transformation',
     kpiImpact: [
-      { kpi: 'Revenue Growth', contribution: '+$580M', confidence: 92 },
-      { kpi: 'Renewable Capacity', contribution: '+1,200 MW', confidence: 95 },
-      { kpi: 'Carbon Reduction', contribution: '+8%', confidence: 88 }
+      { kpi: 'Revenue Growth', contribution: '+€580M', confidence: 92 },
+      { kpi: 'Policy Portfolio Growth', contribution: '+1,200 policies', confidence: 95 },
+      { kpi: 'Claims Processing Efficiency', contribution: '+8%', confidence: 88 }
     ],
-    totalValue: '$1.2B',
+    totalValue: '€1.2B',
     evidenceStrength: 'strong'
   },
   {
-    initiative: 'NEER Wind Repowering',
+    initiative: 'Non-Motor Claims Automation',
     kpiImpact: [
-      { kpi: 'Revenue Growth', contribution: '+$690M', confidence: 88 },
-      { kpi: 'Renewable Capacity', contribution: '+2,100 MW', confidence: 92 }
+      { kpi: 'Revenue Growth', contribution: '+€690M', confidence: 88 },
+      { kpi: 'Policy Portfolio Growth', contribution: '+2,100 policies', confidence: 92 }
     ],
-    totalValue: '$1.8B',
+    totalValue: '€1.8B',
     evidenceStrength: 'strong'
   },
   {
-    initiative: 'Grid Modernization',
+    initiative: 'Platform Modernization',
     kpiImpact: [
       { kpi: 'Customer Reliability Index', contribution: '+4.2%', confidence: 90 },
-      { kpi: 'Outage Response Time', contribution: '-35 min', confidence: 85 }
+      { kpi: 'Claims Response Time', contribution: '-35 min', confidence: 85 }
     ],
-    totalValue: '$450M',
+    totalValue: '€450M',
     evidenceStrength: 'moderate'
   }
 ];
@@ -167,8 +167,8 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
 const AI_SUGGESTED_KPIS = [
   { name: 'Battery Storage Capacity', rationale: 'Critical metric for grid reliability and renewable integration', confidence: 94 },
   { name: 'Customer Self-Service Rate', rationale: 'Leading indicator for digital transformation success', confidence: 82 },
-  { name: 'Grid Resilience Score', rationale: 'Measures storm hardening effectiveness for Florida operations', confidence: 88 },
-  { name: 'Clean Energy Generation %', rationale: 'Aligns with Unipol Real Zero carbon goals and ESG commitments', confidence: 96 }
+  { name: 'Claims Settlement Ratio', rationale: 'Measures claims processing effectiveness for Italian operations', confidence: 88 },
+  { name: 'Combined Ratio %', rationale: 'Aligns with Unipol profitability goals and Solvency II commitments', confidence: 96 }
 ];
 
 export function KPIAttributionPanel() {
@@ -215,10 +215,10 @@ export function KPIAttributionPanel() {
   };
 
   const formatValueWithUnit = (value: number, unit: string): string => {
-    if (unit === '$m' || unit === '$M') {
-      return `$${value}M`;
-    } else if (unit.startsWith('$')) {
-      return `$${value}${unit.slice(1).toUpperCase()}`;
+    if (unit === '€m' || unit === '€M') {
+      return `€${value}M`;
+    } else if (unit.startsWith('€')) {
+      return `€${value}${unit.slice(1).toUpperCase()}`;
     }
     return `${value}${unit}`;
   };

@@ -56,7 +56,7 @@ const STAGE_GUIDANCE: Record<SAFePortfolioStage, {
     aiRecommendations: [
       'This aligns strongly with Unipol\'s Clean Energy Transition strategy',
       'Similar scope projects averaged 8-month delivery',
-      '2 potential synergies identified with NEER initiatives'
+      '2 potential synergies identified with Non-Motor Insurance initiatives'
     ],
     templates: ['Strategic Alignment Scorecard', 'Dependency Matrix', 'Go/No-Go Checklist']
   },

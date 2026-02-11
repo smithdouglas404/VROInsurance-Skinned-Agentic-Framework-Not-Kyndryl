@@ -111,7 +111,7 @@ UNIPOL ASSICURAZIONI ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 Data Source: PostgreSQL Database (Real-time)
 
 PORTFOLIO FINANCIALS:
-- Total Portfolio Budget: $${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
+- Total Portfolio Budget: €${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
 - Active Projects: ${projects.length}
 
 STRATEGIC THEMES (${strategicThemes.length}):
@@ -122,7 +122,7 @@ ${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | 
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
-${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: $${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status}`).join('\n')}
+${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: €${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status}`).join('\n')}
 
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
@@ -130,7 +130,7 @@ ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${
 BUSINESS SEGMENTS (SEC Reportable):
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
-  const formatted = profit >= 1000 ? `$${(profit/1000).toFixed(1)}B` : `$${profit}M`;
+  const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;
   return `  • ${d.name}: ${formatted} profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
 }).join('\n')}
 
@@ -154,16 +154,19 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
   const context = await buildExecutiveContext();
   
   const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Assicurazioni.
-Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with two main segments:
-- FPL (Florida Power & Light): Regulated electric utility serving 12+ million Floridians
-- NEER (Unipol Resources): Clean energy development - solar, wind, battery storage
+Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with key business segments:
+- Motor Insurance (UnipolSai Motor Division): Italy's leading motor insurance provider with 10M+ policies
+- Non-Motor Insurance (UnipolSai Non-Motor Division): Property, liability, and specialty insurance lines
+- Health Insurance: Growing health and welfare insurance segment
+- Agency Network: Extensive distribution network across Italy
+- Bancassurance: Insurance distribution through banking partnerships
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
-2. QUANTIFIED - Include specific numbers, percentages, and financial impacts
+2. QUANTIFIED - Include specific numbers, percentages, and financial impacts in EUR
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes, not operational details
-5. ENERGY-INDUSTRY FOCUSED - Use utility/energy terminology (grid reliability, renewable capacity, regulatory compliance, storm hardening, customer operations)
+5. INSURANCE-INDUSTRY FOCUSED - Use insurance terminology (combined ratio, claims processing, underwriting, loss ratio, solvency, IVASS compliance, customer retention)
 
 Respond in valid JSON format only. Do not include any text outside the JSON object.`;
 
@@ -179,7 +182,7 @@ Generate a JSON response with this exact structure:
   "keyRisks": [
     {
       "title": "Risk title",
-      "impact": "Quantified impact (e.g., '$2.5M potential value leakage')",
+      "impact": "Quantified impact (e.g., '€2.5M potential value leakage')",
       "mitigation": "Recommended mitigation action",
       "severity": "high" | "medium" | "low",
       "linkedEntity": "Related project or epic name"
@@ -188,7 +191,7 @@ Generate a JSON response with this exact structure:
   "opportunities": [
     {
       "title": "Opportunity title",
-      "potentialValue": "Quantified value (e.g., '$4M acceleration opportunity')",
+      "potentialValue": "Quantified value (e.g., '€4M acceleration opportunity')",
       "action": "Specific action to capture value",
       "linkedEntity": "Related project or epic name"
     }
@@ -211,7 +214,7 @@ Generate a JSON response with this exact structure:
 }
 
 Provide exactly 3 key risks, 2-3 opportunities, 3 recommendations, and 4 KPI highlights.
-Focus on energy industry issues: grid reliability, renewable development, storm resilience, regulatory compliance, customer satisfaction.`;
+Focus on insurance industry issues: combined ratio optimization, claims processing efficiency, underwriting profitability, IVASS/Solvency II compliance, customer retention, digital transformation.`;
 
   try {
     const response = await anthropic.messages.create({
@@ -250,71 +253,71 @@ Focus on energy industry issues: grid reliability, renewable development, storm 
     console.error('Failed to generate executive insights:', error);
     
     return {
-      headline: "Unipol portfolio on track with grid modernization and renewable expansion initiatives",
+      headline: "Unipol portfolio progressing with claims platform modernization and digital underwriting transformation",
       portfolioHealth: 'amber',
-      healthSummary: "The enterprise transformation portfolio is progressing with FPL storm hardening and NEER solar expansion as priority initiatives. Some areas require executive attention to maintain momentum ahead of hurricane season.",
+      healthSummary: "The enterprise transformation portfolio is progressing with Motor Insurance claims modernization and Non-Motor digital underwriting as priority initiatives. Some areas require executive attention to maintain momentum ahead of IVASS regulatory deadlines.",
       keyRisks: [
         {
-          title: "Storm Hardening Timeline Risk",
-          impact: "$45M potential storm damage exposure if not complete before hurricane season",
-          mitigation: "Accelerate underground conversion in critical feeder corridors",
+          title: "Claims Platform Migration Risk",
+          impact: "€45M potential operational disruption if migration timeline slips",
+          mitigation: "Accelerate parallel testing and phased rollout across regional offices",
           severity: "high",
-          linkedEntity: "FPL Storm Hardening Program"
+          linkedEntity: "Motor Insurance Claims Platform"
         },
         {
-          title: "Solar Interconnection Queue Delays",
-          impact: "2.1GW capacity at risk of missing 2025 COD targets",
-          mitigation: "Engage FERC and regional grid operators on expedited review process",
+          title: "Digital Underwriting Integration Delays",
+          impact: "€21M in premium processing at risk of missing Q4 targets",
+          mitigation: "Engage IVASS on expedited approval for new digital product filings",
           severity: "high",
-          linkedEntity: "NEER Solar Capacity Expansion"
+          linkedEntity: "Non-Motor Insurance Digital Underwriting"
         },
         {
-          title: "Smart Meter Integration Dependencies",
-          impact: "$12M potential rework if billing system integration delayed",
-          mitigation: "Establish dedicated integration team with Billing platform owners",
+          title: "Agency Network Portal Dependencies",
+          impact: "€12M potential rework if agency portal integration delayed",
+          mitigation: "Establish dedicated integration team with Agency Network platform owners",
           severity: "medium",
-          linkedEntity: "Customer Digital Experience Platform"
+          linkedEntity: "Agency Network Management System"
         }
       ],
       opportunities: [
         {
-          title: "Accelerate Battery Storage Development",
-          potentialValue: "$85M in IRA tax credits available for 2025 projects",
-          action: "Fast-track 500MW Florida storage project approvals",
-          linkedEntity: "Clean Energy Development"
+          title: "Accelerate Telematics-Based Pricing",
+          potentialValue: "€85M in improved loss ratio through usage-based insurance",
+          action: "Fast-track telematics data integration for motor pricing models",
+          linkedEntity: "UnipolSai Telematics & IoT Platform"
         },
         {
-          title: "Customer Self-Service Cost Reduction",
-          potentialValue: "$18M annual call center savings with 75% digital adoption",
-          action: "Approve expanded mobile app marketing campaign",
-          linkedEntity: "Customer Digital Experience Platform"
+          title: "Digital Self-Service Cost Reduction",
+          potentialValue: "€18M annual operational savings with 75% digital claims adoption",
+          action: "Approve expanded digital claims marketing campaign",
+          linkedEntity: "Customer 360 Data Platform"
         }
       ],
       recommendations: [
         {
-          action: "Conduct pre-hurricane readiness review with Grid Operations",
-          rationale: "Storm season begins June 1 - 85% hardening completion may leave gaps",
+          action: "Conduct pre-IVASS audit readiness review with Compliance",
+          rationale: "Solvency II reporting deadline approaching - 85% automation completion may leave gaps",
           priority: "urgent",
-          actionRef: "REVIEW_PROJECT:storm-hardening"
+          actionRef: "REVIEW_PROJECT:solvency-compliance"
         },
         {
-          action: "Escalate interconnection delays to regulatory affairs",
-          rationale: "Queue position risk affecting $680M in project capital",
+          action: "Escalate underwriting platform delays to IT steering committee",
+          rationale: "Integration delays affecting €680M in new premium pipeline",
           priority: "high",
-          actionRef: "REVIEW_RISK:interconnection-delay"
+          actionRef: "REVIEW_RISK:underwriting-delay"
         },
         {
-          action: "Approve Q2 customer experience enhancement budget",
-          rationale: "J.D. Power ranking opportunity with 62% current digital adoption",
+          action: "Approve Q2 agency network digital enhancement budget",
+          rationale: "Agent satisfaction opportunity with 62% current digital tool adoption",
           priority: "high",
-          actionRef: "OPEN_PROJECT:customer-digital"
+          actionRef: "OPEN_PROJECT:agency-digital"
         }
       ],
       kpiHighlights: [
-        { name: "Grid Reliability (SAIDI)", status: "on-track", delta: "-11% vs prior year" },
-        { name: "Renewable Capacity Added", status: "at-risk", delta: "73% of annual target" },
-        { name: "Customer Satisfaction", status: "on-track", delta: "#2 J.D. Power ranking" },
-        { name: "Storm Hardening Progress", status: "at-risk", delta: "85% complete, 15% at risk" }
+        { name: "Combined Ratio", status: "on-track", delta: "-1.2pp vs prior year" },
+        { name: "Claims Processing Time", status: "at-risk", delta: "73% of SLA target met" },
+        { name: "Customer Retention Rate", status: "on-track", delta: "94.2% retention achieved" },
+        { name: "Digital Channel Adoption", status: "at-risk", delta: "68% adoption, 80% target" }
       ],
       generatedAt: new Date().toISOString()
     };

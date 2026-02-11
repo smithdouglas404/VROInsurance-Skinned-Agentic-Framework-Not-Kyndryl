@@ -333,29 +333,29 @@ export function triggerDemoScenario(scenarioId: string): void {
 }
 
 async function triggerBudgetBreachScenario(): Promise<void> {
-  executeAction('finops', 'investigate', 'project', 'nee-fpl-001', 'FPL Grid Modernization',
+  executeAction('finops', 'investigate', 'project', 'nee-fpl-001', 'Agency CRM Modernization',
     'Budget variance detected: 23% over allocated spend. Analyzing cost drivers.', 92);
-  notifyAction('finops', 'investigate', 'FPL Grid Modernization');
+  notifyAction('finops', 'investigate', 'Agency CRM Modernization');
   
   // Persist intervention to database
   await createAgentIntervention(
     'finops',
     'budget',
     'high',
-    'FPL Grid Modernization Budget Overrun',
+    'Agency CRM Modernization Budget Overrun',
     'Budget variance detected: 23% over allocated spend due to unexpected SCADA integration costs.',
     'nee-fpl-001',
-    'FPL Grid Modernization',
-    'Conduct scope review and reallocate $2M from contingency reserve.',
-    'Without intervention, project NPV decreases by $8M.',
+    'Agency CRM Modernization',
+    'Conduct scope review and reallocate €2M from contingency reserve.',
+    'Without intervention, project NPV decreases by €8M.',
     92
   );
   
   // Start agent discussion
   const discussionResult = await startAgentDiscussion(
-    'FPL Grid Modernization Budget Breach Analysis',
+    'Agency CRM Modernization Budget Breach Analysis',
     'nee-fpl-001',
-    'FPL Grid Modernization',
+    'Agency CRM Modernization',
     'high',
     'finops',
     'Budget variance detected: 23% over allocated spend. SCADA integration costs exceeded estimates. Recommend immediate scope review.'
@@ -363,22 +363,22 @@ async function triggerBudgetBreachScenario(): Promise<void> {
   
   setTimeout(() => {
     sendAgentMessage('finops', ['integrated-management', 'governance'], 'alert',
-      'Budget Breach: FPL Grid Modernization',
+      'Budget Breach: Agency CRM Modernization',
       'Project is 23% over budget due to unexpected SCADA costs. Recommend scope review.',
       'high', 'nee-fpl-001');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'governance', 
-        'Acknowledged. This exceeds our 15% variance threshold. Will need Board notification per NERC compliance.', 
+        'Acknowledged. This exceeds our 15% variance threshold. Will need Board notification per regulatory compliance.', 
         'agreement');
     }
   }, 1500);
   
   setTimeout(() => {
-    executeAction('integrated-management', 'escalate', 'project', 'nee-fpl-001', 'FPL Grid Modernization',
+    executeAction('integrated-management', 'escalate', 'project', 'nee-fpl-001', 'Agency CRM Modernization',
       'Escalating to steering committee. Budget breach exceeds tolerance threshold.', 88,
       'finops');
-    notifyAction('integrated-management', 'escalate', 'FPL Grid Modernization');
+    notifyAction('integrated-management', 'escalate', 'Agency CRM Modernization');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'integrated-management', 
@@ -388,58 +388,58 @@ async function triggerBudgetBreachScenario(): Promise<void> {
   }, 3000);
   
   setTimeout(() => {
-    executeAction('governance', 'investigate', 'project', 'nee-fpl-001', 'FPL Grid Modernization',
+    executeAction('governance', 'investigate', 'project', 'nee-fpl-001', 'Agency CRM Modernization',
       'Initiating governance review. Checking approval chain and variance authorization.', 85,
       'integrated-management');
-    notifyAction('governance', 'investigate', 'FPL Grid Modernization');
+    notifyAction('governance', 'investigate', 'Agency CRM Modernization');
   }, 4500);
 }
 
 async function triggerCriticalProjectScenario(): Promise<void> {
-  executeAction('integrated-management', 'update-status', 'project', 'nee-fpl-004', 'FPL Storm Hardening',
+  executeAction('integrated-management', 'update-status', 'project', 'nee-fpl-004', 'Claims Processing Acceleration',
     'Status changed to CRITICAL. Three consecutive milestones missed.', 95);
-  notifyAction('integrated-management', 'update-status', 'FPL Storm Hardening');
+  notifyAction('integrated-management', 'update-status', 'Claims Processing Acceleration');
   
   // Persist critical intervention
   await createAgentIntervention(
     'integrated-management',
     'timeline',
     'critical',
-    'FPL Storm Hardening Critical Status',
-    'Project has entered critical status. Three consecutive milestones missed before hurricane season. Immediate intervention required.',
+    'Claims Processing Acceleration Critical Status',
+    'Project has entered critical status. Three consecutive milestones missed before regulatory deadline. Immediate intervention required.',
     'nee-fpl-004',
-    'FPL Storm Hardening',
-    'Deploy recovery task force and add weekend construction crews. Schedule emergency steering committee review.',
-    'Hurricane season deadline at risk if not addressed within 2 weeks.',
+    'Claims Processing Acceleration',
+    'Deploy recovery task force and add additional sprint capacity. Schedule emergency steering committee review.',
+    'Regulatory deadline at risk if not addressed within 2 weeks.',
     95
   );
   
   setTimeout(() => {
     sendAgentMessage('integrated-management', ['integrated-management', 'governance', 'tmo'], 'alert',
-      'Critical Project Alert: FPL Storm Hardening',
-      'Project has entered critical status. Immediate intervention required before hurricane season.',
+      'Critical Project Alert: Claims Processing Acceleration',
+      'Project has entered critical status. Immediate intervention required before regulatory deadline.',
       'critical', 'nee-fpl-004');
   }, 1000);
   
   setTimeout(() => {
-    executeAction('integrated-management', 'investigate', 'project', 'nee-fpl-004', 'FPL Storm Hardening',
-      'Assessing impact. Hurricane season deadline at risk.', 90,
+    executeAction('integrated-management', 'investigate', 'project', 'nee-fpl-004', 'Claims Processing Acceleration',
+      'Assessing impact. Regulatory deadline at risk.', 90,
       'integrated-management');
-    notifyAction('integrated-management', 'investigate', 'FPL Storm Hardening');
+    notifyAction('integrated-management', 'investigate', 'Claims Processing Acceleration');
   }, 2500);
   
   setTimeout(() => {
-    executeAction('tmo', 'create-task', 'project', 'nee-fpl-004', 'FPL Storm Hardening',
-      'Creating recovery task force. Adding weekend construction crews.', 87,
+    executeAction('tmo', 'create-task', 'project', 'nee-fpl-004', 'Claims Processing Acceleration',
+      'Creating recovery task force. Adding additional sprint capacity.', 87,
       'integrated-management');
-    notifyAction('tmo', 'create-task', 'FPL Storm Hardening');
+    notifyAction('tmo', 'create-task', 'Claims Processing Acceleration');
   }, 4000);
   
   setTimeout(() => {
-    executeAction('governance', 'notify', 'project', 'nee-fpl-004', 'FPL Storm Hardening',
+    executeAction('governance', 'notify', 'project', 'nee-fpl-004', 'Claims Processing Acceleration',
       'Executive stakeholders notified. Scheduling emergency review for tomorrow.', 82,
       'integrated-management');
-    notifyAction('governance', 'notify', 'FPL Storm Hardening');
+    notifyAction('governance', 'notify', 'Claims Processing Acceleration');
   }, 5500);
 }
 
@@ -454,11 +454,11 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     'quality',
     'high',
     'Q4 Value Realization Gap Detected',
-    'Value realization trending 18% below forecast. Three key projects underperforming with combined impact of $42M value gap.',
+    'Value realization trending 18% below forecast. Three key projects underperforming with combined impact of €42M value gap.',
     'portfolio-q4',
     'Q4 Portfolio Performance',
     'Reallocate budget from lower-priority initiatives and accelerate high-value projects.',
-    'Without intervention, Q4 value realization target will be missed by $42M.',
+    'Without intervention, Q4 value realization target will be missed by €42M.',
     88
   );
   
@@ -469,31 +469,31 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     'Q4 Portfolio Performance',
     'high',
     'integrated-management',
-    'Value realization trending 18% below forecast. Three key projects underperforming: NEER Wind Portfolio (-12%), FPL Grid Modernization (-8%), Google Data Center (-6%). Combined impact: $42M value gap.'
+    'Value realization trending 18% below forecast. Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), UniSalute Health Platform (-6%). Combined impact: €42M value gap.'
   );
   
   setTimeout(() => {
     sendAgentMessage('integrated-management', ['integrated-management', 'finops'], 'insight',
       'Value Realization Gap Analysis',
-      'Three key projects underperforming: NEER Wind Portfolio (-12%), FPL Grid Modernization (-8%), Google Data Center (-6%). Combined impact: $42M value gap.',
+      'Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), UniSalute Health Platform (-6%). Combined impact: €42M value gap.',
       'high');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'finops', 
-        'Analyzing budget reallocation options. We have $12M in uncommitted contingency that could be redirected.', 
+        'Analyzing budget reallocation options. We have €12M in uncommitted contingency that could be redirected.', 
         'analysis');
     }
   }, 1500);
   
   setTimeout(() => {
-    executeAction('integrated-management', 'investigate', 'project', 'nee-neer-001', 'NEER Wind Portfolio',
-      'Investigating delivery blockers. Vestas turbine delivery delays identified as primary factor.', 85,
+    executeAction('integrated-management', 'investigate', 'project', 'nee-neer-001', 'Motor ML Pricing Engine',
+      'Investigating delivery blockers. Data pipeline integration delays identified as primary factor.', 85,
       'integrated-management');
-    notifyAction('integrated-management', 'investigate', 'NEER Wind Portfolio');
+    notifyAction('integrated-management', 'investigate', 'Motor ML Pricing Engine');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'tmo', 
-        'Supply chain constraints confirmed. NEER Wind team needs alternative turbine vendor evaluation.', 
+        'Data pipeline constraints confirmed. Motor ML team needs alternative integration approach evaluation.', 
         'analysis');
     }
   }, 3000);
@@ -506,16 +506,16 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'finops', 
-        'Recommending immediate reallocation of $8M to accelerate NEER Wind Portfolio. ROI analysis supports this investment.', 
+        'Recommending immediate reallocation of €8M to accelerate Motor ML Pricing Engine. ROI analysis supports this investment.', 
         'recommendation');
     }
   }, 4500);
   
   setTimeout(() => {
-    executeAction('integrated-management', 'accelerate', 'project', 'nee-neer-001', 'NEER Wind Portfolio',
+    executeAction('integrated-management', 'accelerate', 'project', 'nee-neer-001', 'Motor ML Pricing Engine',
       'Recommending fast-track approval for additional resources. ROI analysis supports investment.', 90,
       'finops');
-    notifyAction('integrated-management', 'accelerate', 'NEER Wind Portfolio');
+    notifyAction('integrated-management', 'accelerate', 'Motor ML Pricing Engine');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'integrated-management', 

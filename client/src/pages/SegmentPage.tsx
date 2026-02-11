@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { aiAlerts, industryBenchmarks } from "@/lib/lgData";
-import { useFullDivision } from "@/hooks/useNexteraData";
+import { useFullDivision } from "@/hooks/useUnipolData";
 import { formatMoney, formatValueWithUnit } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
@@ -23,17 +23,17 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   const numValue = typeof value === 'string' ? parseFloat(value) : (value ?? 0);
   const unitStr = unit || '';
   
-  // Handle currency values in millions ($m)
-  if (unitStr === '$m' || unitStr === '$M') {
+  // Handle currency values in millions (€m)
+  if (unitStr === '€m' || unitStr === '€M' || unitStr === '$m' || unitStr === '$M') {
     if (numValue >= 1000) {
-      return `$${(numValue / 1000).toFixed(1)}B`;
+      return `€${(numValue / 1000).toFixed(1)}B`;
     }
-    return `$${numValue}M`;
+    return `€${numValue}M`;
   }
   
-  // Handle currency values in billions ($bn or $B)
-  if (unitStr === '$bn' || unitStr === '$B' || unitStr === '$b') {
-    return `$${numValue}B`;
+  // Handle currency values in billions (€bn or €B)
+  if (unitStr === '€bn' || unitStr === '€B' || unitStr === '€b' || unitStr === '$bn' || unitStr === '$B' || unitStr === '$b') {
+    return `€${numValue}B`;
   }
   
   // Handle percentages
@@ -53,37 +53,37 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   return `${numValue}${unitStr}`;
 }
 
-// Legacy slug mapping for backward compatibility (maps old L&G IDs to new Unipol segment IDs)
+// Slug mapping for Unipol segment IDs (with backward compatibility)
 const legacySlugs: Record<string, string> = {
-  'lgim': 'neer',
-  'lgc': 'corporate-other',
-  'lgri': 'fpl',
-  'lgr': 'fpl',
-  'lgf': 'corporate-other',
-  'lgi': 'corporate-other',
-  'asset-management': 'neer',
-  'institutional-retirement': 'fpl',
-  'retail': 'fpl',
-  'capital': 'corporate-other',
-  'insurance': 'corporate-other',
-  'fintech': 'corporate-other',
-  'florida-power-light': 'fpl',
-  'nextera-energy-resources': 'neer'
+  'motor': 'motor',
+  'motor-insurance': 'motor',
+  'non-motor': 'non-motor',
+  'non-motor-insurance': 'non-motor',
+  'health': 'health',
+  'health-insurance': 'health',
+  'agency': 'agency',
+  'agency-network': 'agency',
+  'bancassurance': 'bancassurance',
+  'bper-bancassurance': 'bancassurance'
 };
 
-// Segment name mapping for filtering enriched projects (Unipol SEC segment names)
+// Segment name mapping for filtering enriched projects (Unipol segment names)
 const segmentNameMapping: Record<string, string[]> = {
-  'fpl': ['FPL', 'Florida Power & Light'],
-  'neer': ['NEER', 'Unipol Resources'],
-  'corporate-other': ['Corporate and Other', 'Corporate & Other'],
-  'default': ['FPL', 'NEER', 'Corporate and Other']
+  'motor': ['Motor Insurance', 'UnipolSai Motor'],
+  'non-motor': ['Non-Motor Insurance', 'UnipolSai Non-Motor'],
+  'health': ['Health Insurance', 'UniSalute Health'],
+  'agency': ['Agency Network', 'Agency'],
+  'bancassurance': ['Bancassurance', 'BPER Bancassurance'],
+  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Agency Network', 'Bancassurance']
 };
 
 // Segment ID to Portfolio ID mapping for VRO/PMO metrics
 const segmentToPortfolioMapping: Record<string, string> = {
-  'fpl': 'portfolio-ir',
-  'neer': 'portfolio-am',
-  'corporate-other': 'portfolio-ci',
+  'motor': 'portfolio-motor',
+  'non-motor': 'portfolio-nonmotor',
+  'health': 'portfolio-health',
+  'agency': 'portfolio-agency',
+  'bancassurance': 'portfolio-banca',
 };
 
 // Helper to parse keyResults JSON string

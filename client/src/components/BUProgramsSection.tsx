@@ -35,9 +35,11 @@ interface BUProgramsSectionProps {
 }
 
 const BU_COLORS: Record<string, string> = {
-  "Florida Power & Light": "#005EB8",
-  "Unipol Resources": "#00843D",
-  "Corporate & Other": "#424242"
+  "Motor Insurance": "#005EB8",
+  "Non-Motor Insurance": "#00843D",
+  "Health Insurance": "#0077B6",
+  "Agency Network": "#6B21A8",
+  "Bancassurance": "#424242"
 };
 
 const signalIcons: Record<AISignal["type"], React.ReactNode> = {
@@ -573,9 +575,11 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
   const healthColor = portfolio.healthScore >= 80 ? "#00843D" : portfolio.healthScore >= 60 ? "#f59e0b" : "#D50032";
   
   const BU_COLORS: Record<string, string> = {
-    "Florida Power & Light": "#005EB8",
-    "Unipol Resources": "#00843D",
-    "Corporate & Other": "#424242"
+    "Motor Insurance": "#005EB8",
+    "Non-Motor Insurance": "#00843D",
+    "Health Insurance": "#0077B6",
+    "Agency Network": "#6B21A8",
+    "Bancassurance": "#424242"
   };
 
   return (

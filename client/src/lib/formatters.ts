@@ -1,18 +1,18 @@
 /**
- * Format a value in millions to proper USD notation with B/M/K suffixes
- * @param valueInMillions - The value in millions (e.g., 185910 = $185.9B)
+ * Format a value in millions to proper EUR notation with B/M/K suffixes
+ * @param valueInMillions - The value in millions (e.g., 185910 = €185.9B)
  */
 export function formatMoney(valueInMillions: number): string {
   if (valueInMillions >= 1000) {
-    return `$${(valueInMillions / 1000).toFixed(1)}B`;
+    return `€${(valueInMillions / 1000).toFixed(1)}B`;
   }
   if (valueInMillions >= 1) {
-    return `$${valueInMillions.toFixed(1)}M`;
+    return `€${valueInMillions.toFixed(1)}M`;
   }
   if (valueInMillions >= 0.001) {
-    return `$${(valueInMillions * 1000).toFixed(0)}K`;
+    return `€${(valueInMillions * 1000).toFixed(0)}K`;
   }
-  return `$${valueInMillions.toFixed(2)}M`;
+  return `€${valueInMillions.toFixed(2)}M`;
 }
 
 /**
@@ -21,18 +21,18 @@ export function formatMoney(valueInMillions: number): string {
  */
 export function formatValueInMillions(valueInMillions: number): string {
   if (valueInMillions >= 1000) {
-    return `$${(valueInMillions / 1000).toFixed(1)}B`;
+    return `€${(valueInMillions / 1000).toFixed(1)}B`;
   }
   if (valueInMillions >= 100) {
-    return `$${valueInMillions.toFixed(0)}M`;
+    return `€${valueInMillions.toFixed(0)}M`;
   }
   if (valueInMillions >= 1) {
-    return `$${valueInMillions.toFixed(1)}M`;
+    return `€${valueInMillions.toFixed(1)}M`;
   }
   if (valueInMillions >= 0.001) {
-    return `$${(valueInMillions * 1000).toFixed(0)}K`;
+    return `€${(valueInMillions * 1000).toFixed(0)}K`;
   }
-  return `$${valueInMillions.toFixed(2)}M`;
+  return `€${valueInMillions.toFixed(2)}M`;
 }
 
 /**
@@ -61,7 +61,7 @@ export function formatPercent(value: number, decimals: number = 1): string {
 /**
  * Format raw currency value with locale formatting
  */
-export function formatCurrency(value: number, currency: string = '$'): string {
+export function formatCurrency(value: number, currency: string = '€'): string {
   return `${currency}${value.toLocaleString()}`;
 }
 
@@ -78,25 +78,22 @@ export function formatDisplayValue(value: number, isInMillions: boolean = true):
 
 /**
  * Format a value with its unit, ensuring proper placement of currency symbols
- * Handles units like "$m", "$M", "$bn", "%", "days", "MW", etc.
+ * Handles units like "€m", "€M", "€bn", "%", "days", "MW", etc.
  * @param value - The numeric value
- * @param unit - The unit string (e.g., "$m", "%", "days")
+ * @param unit - The unit string (e.g., "€m", "%", "days")
  */
 export function formatValueWithUnit(value: number, unit: string): string {
-  // Handle currency units - put $ before the number
-  if (unit === '$m' || unit === '$M') {
-    return `$${value}M`;
+  if (unit === '€m' || unit === '€M' || unit === '$m' || unit === '$M') {
+    return `€${value}M`;
   }
-  if (unit === '$bn' || unit === '$B' || unit === '$b') {
-    return `$${value}B`;
+  if (unit === '€bn' || unit === '€B' || unit === '€b' || unit === '$bn' || unit === '$B' || unit === '$b') {
+    return `€${value}B`;
   }
-  if (unit === '$k' || unit === '$K') {
-    return `$${value}K`;
+  if (unit === '€k' || unit === '€K' || unit === '$k' || unit === '$K') {
+    return `€${value}K`;
   }
-  if (unit.startsWith('$')) {
-    // Generic currency - put $ first, unit suffix after
-    return `$${value}${unit.slice(1).toUpperCase()}`;
+  if (unit.startsWith('€') || unit.startsWith('$')) {
+    return `€${value}${unit.slice(1).toUpperCase()}`;
   }
-  // For all other units, put value first then unit
   return `${value}${unit}`;
 }

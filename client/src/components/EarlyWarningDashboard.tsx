@@ -48,7 +48,7 @@ interface SentimentData {
 
 const KANBAN_METRICS: KanbanMetrics[] = [
   { team: 'Digital Claims', wip: 12, wipLimit: 15, throughput: 24, avgCycleTime: 4.2, blockedItems: 2, trend: 'up' },
-  { team: 'Pensions Platform', wip: 18, wipLimit: 16, throughput: 18, avgCycleTime: 6.8, blockedItems: 4, trend: 'down' },
+  { team: 'Policy Platform', wip: 18, wipLimit: 16, throughput: 18, avgCycleTime: 6.8, blockedItems: 4, trend: 'down' },
   { team: 'Customer Portal', wip: 8, wipLimit: 12, throughput: 32, avgCycleTime: 2.1, blockedItems: 0, trend: 'up' },
   { team: 'Data Analytics', wip: 14, wipLimit: 14, throughput: 15, avgCycleTime: 5.5, blockedItems: 1, trend: 'stable' },
   { team: 'Mobile App', wip: 6, wipLimit: 10, throughput: 28, avgCycleTime: 3.2, blockedItems: 1, trend: 'up' }
@@ -63,7 +63,7 @@ const DEPLOYMENT_STATUS: DeploymentStatus[] = [
 
 const HUDDLE_INSIGHTS: HuddleInsight[] = [
   { team: 'Digital Claims', date: 'Today 09:15', sentiment: 'positive', keyTopics: ['Sprint progress', 'API integration complete'], blockers: 0, actionItems: 3 },
-  { team: 'Pensions Platform', date: 'Today 09:30', sentiment: 'negative', keyTopics: ['Resource constraints', 'Vendor delays'], blockers: 3, actionItems: 5 },
+  { team: 'Policy Platform', date: 'Today 09:30', sentiment: 'negative', keyTopics: ['Resource constraints', 'Vendor delays'], blockers: 3, actionItems: 5 },
   { team: 'Customer Portal', date: 'Today 10:00', sentiment: 'positive', keyTopics: ['Release ready', 'Performance improvements'], blockers: 0, actionItems: 2 },
   { team: 'Data Analytics', date: 'Yesterday 09:15', sentiment: 'neutral', keyTopics: ['Data migration', 'Testing in progress'], blockers: 1, actionItems: 4 }
 ];

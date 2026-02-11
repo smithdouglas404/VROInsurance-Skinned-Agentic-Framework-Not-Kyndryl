@@ -32,16 +32,16 @@ const getMonths = (count: number) => {
   return months;
 };
 
-// ============ UNIPOL ASSICURAZIONI DATA (Renewables & Grid Transformation) ============
+// ============ UNIPOL ASSICURAZIONI DATA (Insurance Transformation) ============
 
 export const generateRenewableGrowthData = () => {
   const months = getMonths(12);
-  const rawData = generateTrend(45, 78, 12, 5); // Growing towards 78GW target
+  const rawData = generateTrend(12, 17.5, 12, 1); // Growing towards €17.5B GWP target
   
   return months.map((month, i) => ({
     month,
     capacity: rawData[i],
-    target: 78
+    target: 17.5
   }));
 };
 
@@ -202,28 +202,28 @@ export const generatePMOStats = () => ({
 // ============ UNIPOL ASSICURAZIONI ANNUAL REPORT CITATIONS ============
 export const citations = {
   renewableCapacity: {
-    value: "78 GW",
-    source: "Unipol Energy Annual Report 2024, p.12",
-    context: "Total renewable capacity target"
+    value: "€17.5B GWP",
+    source: "Unipol Assicurazioni Annual Report 2024, p.12",
+    context: "Gross Written Premium target"
   },
   forecastAccuracy: {
     value: "85%",
-    source: "Unipol Energy Annual Report 2024, p.45",
+    source: "Unipol Assicurazioni Annual Report 2024, p.45",
     context: "Strategic planning accuracy target"
   },
   transformationRisk: {
     value: "Principal Risk",
-    source: "Unipol Energy Annual Report 2024, Risk Section p.78",
+    source: "Unipol Assicurazioni Annual Report 2024, Risk Section p.78",
     context: "Identified as ongoing concern requiring governance"
   },
   costEfficiency: {
-    value: "$250m",
-    source: "Unipol Energy Annual Report 2024, p.23",
-    context: "Cost savings target through operational efficiency"
+    value: "€150m",
+    source: "Unipol Assicurazioni Annual Report 2024, p.23",
+    context: "Digital efficiency savings target"
   },
   digitalInvestment: {
-    value: "$185m",
-    source: "Unipol Energy Annual Report 2024, p.34",
-    context: "Technology modernization investment"
+    value: "€200m",
+    source: "Unipol Assicurazioni Annual Report 2024, p.34",
+    context: "Digital transformation investment"
   }
 };

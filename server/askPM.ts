@@ -28,7 +28,7 @@ Value Streams (${valueStreams.length}):
 ${valueStreams.map(vs => `  - ${vs.name}: Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'}`).join('\n')}
 
 Portfolio Epics (${epics.length}):
-${epics.map(e => `  - ${e.name}: $${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status || 'active'}`).join('\n')}
+${epics.map(e => `  - ${e.name}: €${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status || 'active'}`).join('\n')}
 `;
 
   const artSummary = `
@@ -41,7 +41,7 @@ ${arts.map(art => `  - ${art.name}: ${art.teamCount || 0} teams | Velocity: ${ar
 BUSINESS SEGMENTS (SEC Reportable):
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
-  const formatted = profit >= 1000 ? `$${(profit/1000).toFixed(1)}B` : `$${profit}M`;
+  const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;
   return `  - ${d.name}: ${formatted} profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
 }).join('\n')}
 `;
@@ -64,13 +64,13 @@ async function buildProjectContext(): Promise<string> {
 PROJECT: ${p.name} (ID: ${p.id})
 - Division: ${p.divisionId || 'N/A'}
 - Status: ${(p.status || 'unknown').toUpperCase()} | Priority: ${p.priority || 'medium'} | Stage: ${p.safeStage || 'funnel'}
-- Budget: $${parseFloat(p.budgetTotal || '0').toFixed(1)}${p.budgetUnit || 'M'} | Spent: $${parseFloat(p.budgetSpent || '0').toFixed(1)}${p.budgetUnit || 'M'}
+- Budget: €${parseFloat(p.budgetTotal || '0').toFixed(1)}${p.budgetUnit || 'M'} | Spent: €${parseFloat(p.budgetSpent || '0').toFixed(1)}${p.budgetUnit || 'M'}
 `).join('\n');
 
   return `
 PORTFOLIO SUMMARY (${projects.length} Projects):
-- Total Budget: $${(totalBudget / 1000000).toFixed(1)}M
-- Total Spent: $${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
+- Total Budget: €${(totalBudget / 1000000).toFixed(1)}M
+- Total Spent: €${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
 - Status: ${greenCount} Green, ${amberCount} Amber, ${redCount} Red
 - At-Risk Projects: ${atRiskProjects.length}
 
@@ -117,16 +117,18 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
   const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at Unipol Assicurazioni. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 
 Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with segments:
-- FPL (Florida Power & Light): Regulated electric utility serving 12+ million Floridians
-- NEER (Unipol Resources): Clean energy development - solar, wind, battery storage
-- Corporate & Other: Shared services and corporate functions
+- Motor Insurance (UnipolSai Motor Division): Italy's leading motor insurance provider with 10M+ policies
+- Non-Motor Insurance (UnipolSai Non-Motor Division): Property, liability, and specialty insurance lines
+- Health Insurance: Growing health and welfare insurance segment
+- Agency Network: Extensive distribution network across Italy
+- Bancassurance: Insurance distribution through banking partnerships
 
 Your role is to:
 1. Answer questions about projects, dependencies, status, and financials
 2. Provide insights on portfolio health and risks
 3. Identify cross-project dependencies and their impacts
 4. Recommend actions based on project data
-5. Focus on energy industry issues: grid reliability, renewable development, storm resilience, regulatory compliance
+5. Focus on insurance industry issues: combined ratio, claims processing, underwriting profitability, IVASS/Solvency II compliance, customer retention
 
 When answering:
 - Be concise but thorough
