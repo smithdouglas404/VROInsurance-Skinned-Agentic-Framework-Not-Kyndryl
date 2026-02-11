@@ -1581,49 +1581,104 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       console.log('[Seed] Existing projects deleted.');
       
-      // Seed projects from templates
+      // Map business unit / division names to canonical division IDs
+      const buToDivisionId: Record<string, string> = {
+        'Motor Insurance': 'motor',
+        'Non-Motor Insurance': 'non-motor',
+        'Non-Life Insurance': 'non-motor',
+        'Health Insurance': 'health',
+        'Health & Welfare': 'health',
+        'Life Insurance': 'life',
+        'Agency Network': 'agency',
+        'Distribution': 'agency',
+        'Bancassurance': 'bancassurance',
+        'Corporate & Holding': 'corporate',
+        'Corporate': 'corporate',
+        'Technology & Digital': 'tech',
+        'Group IT': 'tech',
+        'Climate Change': 'climate',
+      };
+      const divisionNameToId: Record<string, string> = {
+        'Actuarial & Pricing': 'motor',
+        'Claims Operations': 'motor',
+        'Connected Insurance': 'motor',
+        'Nat Cat & Specialty': 'non-motor',
+        'UniSalute': 'health',
+        'Product Development': 'life',
+        'Agency Network': 'agency',
+        'Agency Excellence': 'agency',
+        'BPER Partnership': 'bancassurance',
+        'Data & Analytics': 'tech',
+        'Information Security': 'tech',
+        'Sustainability Office': 'corporate',
+      };
+      
+      // Seed projects from templates OR safeProjectData fallback
       let projectsCreated = 0;
       const templates = await storage.getProjectTemplates();
       console.log(`[Seed] Found ${templates.length} templates to seed.`);
       
+      // Build project data list from templates or fallback to safeProjectData
+      let projectDataList: any[] = [];
       if (templates.length > 0) {
-        
         for (const template of templates) {
           try {
             const rawData = JSON.parse(template.templateData);
-            // Handle both { project: {...}, features: [...] } and flat { name: ..., features: [...] } structures
-            const projectData = rawData.project || rawData;
-            const featuresData = rawData.features || projectData.features || [];
-            const resourcesData = rawData.resources || projectData.resources || [];
-            const dependenciesData = rawData.dependencies || projectData.dependencies || [];
-            const milestonesData = rawData.milestones || projectData.milestones || [];
-            const risksData = rawData.risks || projectData.risks || [];
+            const pd = rawData.project || rawData;
+            projectDataList.push(pd);
+          } catch (err) {
+            console.error(`[Seed] Failed to parse template ${template.slug}:`, err);
+          }
+        }
+      }
+      
+      // Fallback: import safeProjectData if no templates
+      if (projectDataList.length === 0) {
+        try {
+          const { safeProjects } = await import("../client/src/lib/safeProjectData");
+          projectDataList = safeProjects;
+          console.log(`[Seed] Using safeProjectData fallback: ${projectDataList.length} projects`);
+        } catch (err) {
+          console.error('[Seed] Failed to import safeProjectData:', err);
+        }
+      }
+      
+      for (const projectData of projectDataList) {
+        try {
+            const featuresData = projectData.features || [];
+            const resourcesData = projectData.resources || [];
+            const dependenciesData = projectData.dependencies || [];
+            const milestonesData = projectData.milestones || [];
+            const risksData = projectData.risks || [];
+            
+            // Resolve divisionId: check direct field, then map division name, then map bu name
+            const resolvedDivisionId = buToDivisionId[projectData.divisionId] || divisionNameToId[projectData.division] || buToDivisionId[projectData.bu] || projectData.divisionId || null;
             
             const project = await storage.createProject({
               name: projectData.name,
               description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
               businessUnitId: projectData.businessUnitId || projectData.bu,
-              divisionId: projectData.divisionId || projectData.division,
+              divisionId: resolvedDivisionId,
               status: projectData.status || 'planning',
               startDate: projectData.startDate ? new Date(projectData.startDate) : (projectData.timeline?.startDate ? new Date(projectData.timeline.startDate) : null),
-              endDate: projectData.endDate ? new Date(projectData.endDate) : (projectData.timeline?.endDate ? new Date(projectData.timeline.endDate) : null),
+              endDate: projectData.endDate ? new Date(projectData.endDate) : (projectData.targetEndDate ? new Date(projectData.targetEndDate) : null),
               priority: projectData.priority,
               expectedRoi: projectData.expectedRoi || projectData.expectedROI,
               roiValue: projectData.roiValue?.toString(),
               artName: projectData.artName,
               portfolioTheme: projectData.portfolioTheme,
               safeStage: projectData.safeStage || 'funnel',
-              currentPi: projectData.currentPi || projectData.safe?.currentPI,
-              totalPis: (projectData.totalPis || projectData.safe?.totalPIs)?.toString(),
-              velocity: (projectData.velocity || projectData.safe?.velocity)?.toString(),
-              predictability: (projectData.predictability || projectData.safe?.predictability)?.toString(),
-              flowEfficiency: (projectData.flowEfficiency || projectData.safe?.flowEfficiency)?.toString(),
-              epicId: projectData.epicId || projectData.safe?.epicId,
-              epicName: projectData.epicName || projectData.safe?.epicName,
-              epicProgress: (projectData.epicProgress || projectData.safe?.epicProgress)?.toString(),
-              budgetSpent: (projectData.budgetSpent || projectData.budget?.spent)?.toString(),
-              budgetTotal: (projectData.budgetTotal || projectData.budget?.total)?.toString(),
-              budgetUnit: projectData.budgetUnit || projectData.budget?.unit || '€m'
+              currentPi: projectData.currentPi || projectData.currentPI,
+              totalPis: (projectData.totalPis || projectData.totalPIs)?.toString(),
+              velocity: projectData.velocity?.toString(),
+              predictability: projectData.predictability?.toString(),
+              flowEfficiency: projectData.flowEfficiency?.toString(),
+              epicId: projectData.epicId,
+              epicName: projectData.epicName,
+              epicProgress: projectData.epicProgress?.toString(),
+              budgetSpent: (projectData.budgetSpent || projectData.financials?.spent)?.toString(),
+              budgetTotal: (projectData.budgetTotal || projectData.financials?.budget)?.toString(),
+              budgetUnit: projectData.budgetUnit || projectData.financials?.unit || '€m'
             });
             
             if (featuresData.length) {
@@ -1731,10 +1786,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             
             projectsCreated++;
             console.log(`[Seed] Created project ${projectsCreated}: ${projectData.name}`);
-          } catch (err) {
-            console.error(`[Seed] Failed to seed project from template ${template.slug}:`, err);
+          } catch (err: any) {
+            console.error(`[Seed] Failed to seed project ${projectData.name}:`, err?.message || err);
           }
-        }
       }
       
       // Then seed interventions
