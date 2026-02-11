@@ -47,11 +47,11 @@ import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleComm
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 
-// NextEra Design System Colors (Enterprise Transformation Team 2026)
+// Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
-  blue: colors.brand.blue,      // #0072CE - Primary actions, links, navigation
-  teal: colors.brand.teal,      // #00A651 - Positive trends, success states
-  red: colors.brand.red,        // #D50032 - Alerts, errors, negative trends
+  blue: colors.brand.blue,      // #183A56 - Primary actions, links, navigation
+  teal: colors.brand.teal,      // #2E7D32 - Positive trends, success states
+  red: colors.brand.red,        // #C8102E - Alerts, errors, negative trends
   yellow: colors.brand.yellow,  // #FFD700 - Subtle highlights
   grey500: colors.neutral.grey500, // #757575 - Secondary text
   grey700: colors.neutral.grey700, // #424242 - Icons
@@ -69,7 +69,7 @@ function VROMetricsSummaryLive() {
     <div className="mt-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-[#0072CE]" />
+          <TrendingUp className="h-4 w-4 text-[#183A56]" />
           <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
           {state.isLive && (
             <motion.div
@@ -133,7 +133,7 @@ function VROMetricsSummary() {
     return (
       <div className="mt-4">
         <div className="flex items-center gap-2 mb-3">
-          <TrendingUp className="h-4 w-4 text-[#0072CE]" />
+          <TrendingUp className="h-4 w-4 text-[#183A56]" />
           <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -150,7 +150,7 @@ function VROMetricsSummary() {
   return (
     <div className="mt-4">
       <div className="flex items-center gap-2 mb-3">
-        <TrendingUp className="h-4 w-4 text-[#0072CE]" />
+        <TrendingUp className="h-4 w-4 text-[#183A56]" />
         <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -162,11 +162,11 @@ function VROMetricsSummary() {
           >
             <span className="text-xs font-medium text-gray-500 mb-1">{kpi.label}</span>
             <div className="flex items-baseline gap-1">
-              <span className={cn("text-2xl font-bold", kpi.color || "text-[#0072CE]")}>{kpi.value}</span>
+              <span className={cn("text-2xl font-bold", kpi.color || "text-[#183A56]")}>{kpi.value}</span>
               <span className="text-sm text-gray-500">{kpi.unit}</span>
             </div>
             <div className="mt-2 pt-2 border-t border-blue-200">
-              <p className="text-[10px] font-semibold text-[#0072CE]">{kpi.source}</p>
+              <p className="text-[10px] font-semibold text-[#183A56]">{kpi.source}</p>
             </div>
           </div>
         ))}
@@ -183,7 +183,7 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
       onClick={onToggle}
       className={cn(
         "gap-2 transition-all",
-        isLive ? "border-[#00A651] text-[#00A651] bg-[#00A651]/10" : "border-gray-300"
+        isLive ? "border-[#2E7D32] text-[#2E7D32] bg-[#2E7D32]/10" : "border-gray-300"
       )}
       data-testid="button-live-toggle"
     >
@@ -231,7 +231,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "$0",
       target: "$50M",
       icon: Activity, 
-      color: "text-[#0072CE]",
+      color: "text-[#183A56]",
       source: "5-year projection",
       progress: 73,
       delta: "+$60K"
@@ -244,7 +244,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "Phase 1",
       target: "Phase 4",
       icon: Clock, 
-      color: "text-[#00A651]",
+      color: "text-[#2E7D32]",
       source: "Value Stream Mapping",
       progress: 69,
       delta: "Phase 2 of 4, -6%"
@@ -274,7 +274,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "35 days",
       target: "10 days",
       icon: Clock, 
-      color: "text-[#0072CE]",
+      color: "text-[#183A56]",
       source: "PMO Flow Metrics",
       progress: 64,
       delta: "+8 days vs target"
@@ -300,7 +300,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "8 items/week",
       target: "25 items/week",
       icon: TrendingUp, 
-      color: "text-[#00A651]",
+      color: "text-[#2E7D32]",
       source: "Sprint Analytics",
       progress: 44,
       delta: "+3 vs last week"
@@ -313,7 +313,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "12 items",
       target: "8 items",
       icon: Target, 
-      color: "text-[#0072CE]",
+      color: "text-[#183A56]",
       source: "Kanban Board",
       progress: 75,
       delta: "3 slots available"
@@ -354,15 +354,15 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
             <div className="w-full mt-3">
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-muted-foreground">2024: {stat.baseline}</span>
-                <span className="font-medium text-[#00A651]">2026: {stat.target}</span>
+                <span className="font-medium text-[#2E7D32]">2026: {stat.target}</span>
               </div>
               <Progress value={stat.progress} className="h-2" />
-              <div className="text-xs text-right mt-1 font-medium" style={{ color: mode === "VRO" ? "#00A651" : "#757575" }}>
+              <div className="text-xs text-right mt-1 font-medium" style={{ color: mode === "VRO" ? "#2E7D32" : "#757575" }}>
                 {stat.progress}% to target
               </div>
             </div>
             <div className="mt-3 pt-2 border-t border-gray-100">
-              <p className="text-[11px] font-semibold text-[#0072CE]">{stat.source}</p>
+              <p className="text-[11px] font-semibold text-[#183A56]">{stat.source}</p>
             </div>
           </motion.div>
         );
@@ -371,14 +371,17 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
   );
 }
 
-import nexteraLogo from "@assets/nextera_logo.png";
 
 function NavBar() {
   return (
     <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-8">
         <Link href="/">
-          <img src={nexteraLogo} alt="NextEra Energy" className="h-10 cursor-pointer" data-testid="link-home" />
+          <div className="flex items-center gap-2 cursor-pointer" data-testid="link-home">
+            <span className="text-2xl font-bold text-[#C8102E]">U</span>
+            <span className="text-2xl font-bold text-[#183A56]">nipol</span>
+            <span className="text-xs font-medium text-[#183A56]/60 tracking-wider uppercase">Assicurazioni</span>
+          </div>
         </Link>
       </div>
       <div className="flex items-center gap-2">
@@ -527,11 +530,11 @@ function DashboardContent() {
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
                   <div className="text-xs text-muted-foreground space-y-1">
-                    <p>† Revenue target ($28bn): NextEra Energy Annual Report 2024</p>
-                    <p>† Clean Energy Capacity (75GW): NextEra Energy 10-K 2024</p>
-                    <p>† Cost efficiency target: NextEra Energy Annual Report 2024</p>
-                    <p>† Operational risk: NextEra Energy Annual Report 2024, Risk Factors</p>
-                    <p>† Capital investment: NextEra Energy Annual Report 2024</p>
+                    <p>† Revenue target ($28bn): Unipol Assicurazioni Annual Report 2024</p>
+                    <p>† Clean Energy Capacity (75GW): Unipol Assicurazioni Annual Report 2024</p>
+                    <p>† Cost efficiency target: Unipol Assicurazioni Annual Report 2024</p>
+                    <p>† Operational risk: Unipol Assicurazioni Annual Report 2024, Risk Factors</p>
+                    <p>† Capital investment: Unipol Assicurazioni Annual Report 2024</p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -672,7 +675,7 @@ function DashboardContent() {
       <footer className="mt-12 py-6 border-t border-border bg-white px-8">
         <div className="container mx-auto">
           <div className="flex justify-between items-center text-sm text-muted-foreground">
-            <p>© 2026 NextEra Energy. Internal Use Only.</p>
+            <p>© 2026 Unipol Assicurazioni S.p.A. Internal Use Only.</p>
             <div className="flex gap-4">
               <a href="#" className="hover:text-primary">Privacy Policy</a>
             </div>

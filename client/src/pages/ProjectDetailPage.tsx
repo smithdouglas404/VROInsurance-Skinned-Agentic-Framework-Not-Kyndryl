@@ -333,7 +333,7 @@ export default function ProjectDetailPage() {
               onClick={() => {
                 const segmentMap: Record<string, string> = {
                   'Florida Power & Light': 'fpl',
-                  'NextEra Energy Resources': 'neer',
+                  'Unipol Resources': 'neer',
                   'Corporate & Other': 'corporate-other'
                 };
                 const segmentId = segmentMap[project.bu] || 'fpl';

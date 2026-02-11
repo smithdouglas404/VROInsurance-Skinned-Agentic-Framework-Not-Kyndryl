@@ -101,7 +101,7 @@ export interface SAFeProject {
   id: string;
   name: string;
   description: string;
-  bu: 'Florida Power & Light' | 'NextEra Energy Resources' | 'Corporate & Other';
+  bu: 'Florida Power & Light' | 'Unipol Resources' | 'Corporate & Other';
   portfolioTheme: string;
   artName: string; // Agile Release Train name
   
@@ -501,7 +501,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-trading-platform',
     name: 'Next-Gen Trading Platform',
     description: 'Unified multi-asset trading platform supporting equities, fixed income, and derivatives with real-time risk analytics.',
-    bu: 'NextEra Energy Resources',
+    bu: 'Unipol Resources',
     portfolioTheme: 'Digital Transformation',
     artName: 'Trading Technology ART',
     safeStage: 'implementing',
@@ -624,7 +624,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-client-reporting',
     name: 'Institutional Client Reporting Platform',
     description: 'Automated client reporting with customizable templates, performance attribution, and ESG metrics.',
-    bu: 'NextEra Energy Resources',
+    bu: 'Unipol Resources',
     portfolioTheme: 'Customer Experience',
     artName: 'Client Solutions ART',
     safeStage: 'implementing',
@@ -705,7 +705,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-risk-engine',
     name: 'Real-Time Risk Analytics Engine',
     description: 'Unified risk calculation engine providing VaR, stress testing, and limit monitoring across all asset classes.',
-    bu: 'NextEra Energy Resources',
+    bu: 'Unipol Resources',
     portfolioTheme: 'Risk Management',
     artName: 'Risk Technology ART',
     safeStage: 'implementing',

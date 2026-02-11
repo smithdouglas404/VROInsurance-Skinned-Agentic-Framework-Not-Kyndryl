@@ -226,7 +226,7 @@ export interface IStorage {
     epics: Epic[];
   } | undefined>;
   
-  // Division Methods (NextEra Business Segments)
+  // Division Methods (Unipol Business Segments)
   getDivisions(): Promise<Division[]>;
   getDivision(id: string): Promise<Division | undefined>;
   createDivision(division: InsertDivision): Promise<Division>;
@@ -244,7 +244,7 @@ export interface IStorage {
   } | undefined>;
   seedDivisions(): Promise<void>;
   
-  // Company Overview Methods (NextEra Corporate Info)
+  // Company Overview Methods (Unipol Corporate Info)
   getCompanyOverview(): Promise<CompanyOverview | undefined>;
   createCompanyOverview(overview: InsertCompanyOverview): Promise<CompanyOverview>;
   
@@ -525,9 +525,9 @@ export class DatabaseStorage implements IStorage {
     if (existingBUs.length > 0) return;
 
     await db.insert(businessUnits).values([
-      { id: 'bu-renewables', name: 'NextEra Energy Resources', description: 'Clean energy generation and battery storage', department: 'Renewables Division', owner: 'Rebecca Kujawa' },
+      { id: 'bu-renewables', name: 'Unipol Resources', description: 'Clean energy generation and battery storage', department: 'Renewables Division', owner: 'Rebecca Kujawa' },
       { id: 'bu-fpl', name: 'Florida Power & Light', description: 'Electric utility serving Florida customers', department: 'Utility Division', owner: 'Armando Pimentel' },
-      { id: 'bu-transmission', name: 'NextEra Energy Transmission', description: 'Grid modernization and transmission assets', department: 'Infrastructure Division', owner: 'John Ketchum' },
+      { id: 'bu-transmission', name: 'Unipol Transmission', description: 'Grid modernization and transmission assets', department: 'Infrastructure Division', owner: 'John Ketchum' },
     ]);
 
     await db.insert(projects).values([
@@ -547,11 +547,11 @@ export class DatabaseStorage implements IStorage {
     if (existingMetrics.length > 0) return;
     
     const portfolioMetrics = [
-      { projectId: 'portfolio-nextera', projectName: 'NextEra Portfolio', metricKey: 'renewable_gw', metricName: 'Renewable Capacity (GW)', currentValue: '45.2', threshold: '40.0', criticalThreshold: '35.0', direction: 'higher_is_better', agentOwner: 'planning' },
-      { projectId: 'portfolio-nextera', projectName: 'NextEra Portfolio', metricKey: 'grid_uptime', metricName: 'Grid Reliability Index', currentValue: '99.98', threshold: '99.95', criticalThreshold: '99.90', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'portfolio-nextera', projectName: 'NextEra Portfolio', metricKey: 'decarbonization', metricName: 'Carbon Intensity Reduction', currentValue: '12.5', threshold: '10.0', criticalThreshold: '5.0', direction: 'higher_is_better', agentOwner: 'okr' },
-      { projectId: 'portfolio-nextera', projectName: 'NextEra Portfolio', metricKey: 'change_adoption', metricName: 'Change Adoption Rate', currentValue: '0.78', threshold: '0.75', criticalThreshold: '0.60', direction: 'higher_is_better', agentOwner: 'ocm' },
-      { projectId: 'portfolio-nextera', projectName: 'NextEra Portfolio', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.08', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'renewable_gw', metricName: 'Renewable Capacity (GW)', currentValue: '45.2', threshold: '40.0', criticalThreshold: '35.0', direction: 'higher_is_better', agentOwner: 'planning' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'grid_uptime', metricName: 'Grid Reliability Index', currentValue: '99.98', threshold: '99.95', criticalThreshold: '99.90', direction: 'higher_is_better', agentOwner: 'finops' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'decarbonization', metricName: 'Carbon Intensity Reduction', currentValue: '12.5', threshold: '10.0', criticalThreshold: '5.0', direction: 'higher_is_better', agentOwner: 'okr' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'change_adoption', metricName: 'Change Adoption Rate', currentValue: '0.78', threshold: '0.75', criticalThreshold: '0.60', direction: 'higher_is_better', agentOwner: 'ocm' },
+      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.08', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
       { projectId: 'proj-solar-expansion', projectName: 'Solar Array Expansion Phase 4', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.94', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
       { projectId: 'proj-solar-expansion', projectName: 'Solar Array Expansion Phase 4', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.88', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
       { projectId: 'proj-smart-grid', projectName: 'Smart Grid Modernization', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.91', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
@@ -831,7 +831,7 @@ export class DatabaseStorage implements IStorage {
       },
       {
         id: "neer",
-        name: "NextEra Energy Resources",
+        name: "Unipol Resources",
         ceo: "Rebecca Kujawa",
         profit2023: 2100,
         profit2024: 2350,
@@ -846,7 +846,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 450,
         profit2024: 480,
         changePercent: 7,
-        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting NextEra Energy operations.",
+        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting Unipol Assicurazioni operations.",
         color: "#8B5CF6"
       }
     ];
@@ -978,7 +978,7 @@ export class DatabaseStorage implements IStorage {
         title: '[AUTONOMOUS] Quality Gate Failure - NERC CIP',
         description: 'Integrated Management Agent detected cybersecurity test coverage dropped to 62%, below NERC CIP 80% threshold.',
         projectId: 'nee-corp-002',
-        projectName: 'NextEra Cybersecurity Enhancement Program',
+        projectName: 'Unipol Cybersecurity Enhancement Program',
         confidence: '0.91',
         suggestedAction: 'Pause feature development and allocate sprint capacity to security test coverage for NERC audit.',
         impact: 'Risk of NERC CIP audit findings increased by 40%.',
@@ -1009,7 +1009,7 @@ export class DatabaseStorage implements IStorage {
         title: '[Agent Self Approved] Cloud Infrastructure Optimization',
         description: 'FinOps Agent autonomously renegotiated AWS reserved instances for grid analytics, saving $120K/quarter.',
         projectId: 'nee-corp-001',
-        projectName: 'NextEra Enterprise Data Platform',
+        projectName: 'Unipol Enterprise Data Platform',
         confidence: '0.96',
         suggestedAction: 'Applied 3-year reserved instance commitment for SCADA data processing workloads.',
         impact: 'Annual savings of $480K with no service impact.',
@@ -1366,7 +1366,7 @@ export class DatabaseStorage implements IStorage {
         status: 'completed',
         targetType: 'portfolio',
         targetId: 'portfolio-nee-001',
-        targetName: 'NextEra Energy Enterprise Transformation',
+        targetName: 'Unipol Assicurazioni Enterprise Transformation',
         description: 'Escalate contractor augmentation request to Portfolio Steering Committee',
         reasoning: 'Emergency resource need with clear ROI justification',
         delegatedBy: 'FinOps Agent'
@@ -1897,7 +1897,7 @@ export class DatabaseStorage implements IStorage {
       },
       {
         id: "neer",
-        name: "NextEra Energy Resources",
+        name: "Unipol Resources",
         ceo: "Rebecca Kujawa",
         profit2023: 2100,
         profit2024: 2350,
@@ -1912,7 +1912,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 450,
         profit2024: 480,
         changePercent: 7,
-        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting NextEra Energy operations.",
+        description: "Corporate functions including finance, legal, IT, human resources, and other shared services supporting Unipol Assicurazioni operations.",
         color: "#8B5CF6"
       }
     ];
@@ -2073,7 +2073,7 @@ export class DatabaseStorage implements IStorage {
 
     // Seed company overview
     await db.insert(companyOverview).values({
-      companyName: "NextEra Energy",
+      companyName: "Unipol Assicurazioni",
       yearsOfHistory: 100,
       employees: 16800,
       adjustedOperatingProfitValue: 24753,
@@ -2088,7 +2088,7 @@ export class DatabaseStorage implements IStorage {
       cfo: "Kirk Crews",
       cro: "Rebecca Kujawa",
       climateDirector: "Eric Silagy",
-      source: "NextEra Energy Annual Report 2024",
+      source: "Unipol Assicurazioni Annual Report 2024",
       sustainalyticsPercentile: 85,
       sustainalyticsRating: "Low Risk",
       msciRating: "A"

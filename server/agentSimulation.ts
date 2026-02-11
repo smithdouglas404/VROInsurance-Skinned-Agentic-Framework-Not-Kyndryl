@@ -18,7 +18,7 @@ const PROJECTS = [
   'FPL Storm Protection Plan',
   'NEER Wind Portfolio Expansion',
   'NEER Battery Energy Storage Systems',
-  'NextEra Cybersecurity Enhancement',
+  'Unipol Cybersecurity Enhancement',
   'Google Data Center Partnership',
 ];
 

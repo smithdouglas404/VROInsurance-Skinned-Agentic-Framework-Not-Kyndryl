@@ -54,7 +54,7 @@ const STAGE_GUIDANCE: Record<SAFePortfolioStage, {
       'Prepare for deeper analysis or rejection'
     ],
     aiRecommendations: [
-      'This aligns strongly with NextEra\'s Clean Energy Transition strategy',
+      'This aligns strongly with Unipol\'s Clean Energy Transition strategy',
       'Similar scope projects averaged 8-month delivery',
       '2 potential synergies identified with NEER initiatives'
     ],

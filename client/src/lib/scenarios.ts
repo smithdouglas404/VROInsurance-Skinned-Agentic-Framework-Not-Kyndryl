@@ -1,14 +1,14 @@
-// NextEra Energy Annual Report Data - Multi-Year with 2023 Actuals
+// Unipol Assicurazioni Annual Report Data - Multi-Year with 2023 Actuals
 // All figures reflect US clean energy operations
-// Sources: NextEra Energy Annual Reports 2023 & 2024, EIA Energy Data
+// Sources: Unipol Assicurazioni Annual Reports 2023 & 2024, EIA Energy Data
 export const lgAnnualReportData = {
   prtVolume: { 
-    actual2023: 65.2,   // NextEra total capacity 2023 (GW)
+    actual2023: 65.2,   // Unipol total capacity 2023 (GW)
     baseline2024: 68.5, // Total capacity 2024
     actual2025: 72.0, 
     target2026: 78.0, 
     unit: "GW", 
-    source: "NextEra Energy Annual Report 2024, p.12" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.12" 
   },
   forecastAccuracy: { 
     actual2023: 62,
@@ -16,7 +16,7 @@ export const lgAnnualReportData = {
     actual2025: 78, 
     target2026: 85, 
     unit: "%", 
-    source: "NextEra Energy Annual Report 2024, p.45" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.45" 
   },
   costSavings: { 
     actual2023: 0,
@@ -24,7 +24,7 @@ export const lgAnnualReportData = {
     actual2025: 145, 
     target2026: 250, 
     unit: "$m", 
-    source: "NextEra Energy Annual Report 2024, p.23" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.23" 
   },
   cycleTime: { 
     actual2023: 42,
@@ -32,14 +32,14 @@ export const lgAnnualReportData = {
     actual2025: 26, 
     target2026: 5, 
     unit: "days", 
-    source: "NextEra Transformation Program Metrics Q4 2025" 
+    source: "Unipol Transformation Program Metrics Q4 2025" 
   },
   governanceRisk: { 
     actual2023: "High",
     baseline2024: "High", 
     actual2025: "Medium", 
     target2026: "Low", 
-    source: "NextEra Energy Annual Report 2024, p.78" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.78" 
   },
   digitalInvestment: { 
     actual2023: 85,
@@ -47,7 +47,7 @@ export const lgAnnualReportData = {
     actual2025: 145, 
     target2026: 185, 
     unit: "$m", 
-    source: "NextEra Energy Annual Report 2024, p.34" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.34" 
   },
   benefitsRealization: { 
     actual2023: 38,
@@ -55,7 +55,7 @@ export const lgAnnualReportData = {
     actual2025: 65, 
     target2026: 85, 
     unit: "%", 
-    source: "NextEra Energy Annual Report 2024, p.52" 
+    source: "Unipol Assicurazioni Annual Report 2024, p.52" 
   },
   overheadReduction: { 
     actual2023: 145,
@@ -66,12 +66,12 @@ export const lgAnnualReportData = {
     source: "VRO Strategy Document" 
   },
   operatingProfit: {
-    actual2023: 7800,  // NextEra Operating Revenue ~$7.8B
+    actual2023: 7800,  // Unipol Operating Revenue ~$7.8B
     baseline2024: 8350, // Up 7% from 2023
     actual2025: 8920,
     target2026: 9500,
     unit: "$m",
-    source: "NextEra 2024 Full Year Results"
+    source: "Unipol 2024 Full Year Results"
   }
 };
 
@@ -88,7 +88,7 @@ export interface IndustryCompetitor {
 
 export const industryBenchmarks: IndustryCompetitor[] = [
   {
-    name: "NextEra Energy",
+    name: "Unipol Assicurazioni",
     prtVolume2024: 68.5,
     transactions2024: 42,
     marketShare: 22.5,
@@ -150,8 +150,8 @@ export const ukPrtMarketData = {
   source: "EIA Energy Data 2024, S&P Global"
 };
 
-// Year-over-year NextEra performance data for charts
-// Sources: EIA Energy Data 2024, NextEra 2024 Full Year Results
+// Year-over-year Unipol performance data for charts
+// Sources: EIA Energy Data 2024, Unipol 2024 Full Year Results
 export const lgYearOverYearData = [
   { year: "2023", prtVolume: 65.2, operatingProfit: 7800, transactions: 38, marketShare: 21.5 },
   { year: "2024", prtVolume: 68.5, operatingProfit: 8350, transactions: 42, marketShare: 22.5 },
@@ -160,12 +160,12 @@ export const lgYearOverYearData = [
 ];
 
 // ============================================================================
-// NEXTERA ENERGY BUSINESS PERFORMANCE DATA - Annual Report 2024
-// Source: NextEra Energy Full Year Results 2024, published February 2025
+// UNIPOL ASSICURAZIONI BUSINESS PERFORMANCE DATA - Annual Report 2024
+// Source: Unipol Assicurazioni Full Year Results 2024, published February 2025
 // ============================================================================
 
 // Segment Operating Revenue ($m)
-// Source: NextEra Energy Full Year Results 2024
+// Source: Unipol Assicurazioni Full Year Results 2024
 export interface DivisionalProfit {
   division: string;
   profit2023: number;
@@ -175,8 +175,8 @@ export interface DivisionalProfit {
 }
 
 export const divisionalProfitData: DivisionalProfit[] = [
-  { division: "Florida Power & Light", profit2023: 4250, profit2024: 4580, change: 8, color: "#0072CE" },
-  { division: "NextEra Energy Resources", profit2023: 3150, profit2024: 3420, change: 9, color: "#00A651" },
+  { division: "Florida Power & Light", profit2023: 4250, profit2024: 4580, change: 8, color: "#183A56" },
+  { division: "Unipol Resources", profit2023: 3150, profit2024: 3420, change: 9, color: "#2E7D32" },
   { division: "Corporate & Other", profit2023: 400, profit2024: 350, change: -12, color: "#94a3b8" }
 ];
 
@@ -188,7 +188,7 @@ export const groupFinancials = {
   solvencyIICoverage: { value2024: 185, unit: "%" },
   netSurplusGeneration: { value2023: 4500, value2024: 4850, unit: "$m" },
   operationalSurplusGeneration: { value2023: 5200, value2024: 5650, unit: "$m" },
-  source: "NextEra Energy Full Year Results 2024"
+  source: "Unipol Assicurazioni Full Year Results 2024"
 };
 
 // Generation Capacity breakdown
@@ -202,8 +202,8 @@ export interface AUMSegment {
 
 // Note: Total capacity increased from 65.2GW to 68.5GW
 export const aumBreakdown: AUMSegment[] = [
-  { segment: "Total Generation Capacity", aum2023: 65.2, aum2024: 68.5, change: 5, color: "#0072CE" },
-  { segment: "Wind Power", aum2023: 24.5, aum2024: 27.2, change: 11, color: "#00A651" },
+  { segment: "Total Generation Capacity", aum2023: 65.2, aum2024: 68.5, change: 5, color: "#183A56" },
+  { segment: "Wind Power", aum2023: 24.5, aum2024: 27.2, change: 11, color: "#2E7D32" },
   { segment: "Solar Power", aum2023: 8.8, aum2024: 11.5, change: 31, color: "#f59e0b" },
   { segment: "Natural Gas", aum2023: 25.4, aum2024: 23.8, change: -6, color: "#6366f1" },
   { segment: "Nuclear", aum2023: 3.5, aum2024: 3.5, change: 0, color: "#10b981" }
@@ -217,7 +217,7 @@ export const globalPRTData = {
   transmission2024: 2500,  // miles (NEET)
   cleanEnergyPercent2024: 48.7,  // %
   carbonReduction2024: 65,  // % since 2005
-  source: "NextEra Energy Annual Report 2024"
+  source: "Unipol Assicurazioni Annual Report 2024"
 };
 
 // 2028 Strategic Targets
@@ -249,7 +249,7 @@ export const climateMetrics = {
   renewableElectricity: { target2025: 100, unit: "%" },
   coalPhaseOut: { target: 2025 },
   netZeroTarget: { target: 2045 },
-  source: "NextEra Energy Sustainability Report 2024"
+  source: "Unipol Assicurazioni Sustainability Report 2024"
 };
 
 // Risk Governance Framework (from Risk Management Supplement 2024)
@@ -262,7 +262,7 @@ export const riskGovernance = {
   keyRiskExposures: ["Operational", "Regulatory"],
   riskAppetiteDashboard: true,
   emergingRisksDashboard: true,
-  source: "NextEra Energy Risk Management Report 2024"
+  source: "Unipol Assicurazioni Risk Management Report 2024"
 };
 
 // Shareholder Returns & Capital Allocation
@@ -272,7 +272,7 @@ export const shareholderReturns = {
   capitalInvestment: 12000,  // $m annual clean energy investment
   totalReturnTarget2024_27: 6250,  // $m
   dividendGrowth2025Plus: 10,  // % per annum
-  source: "NextEra Energy Full Year Results 2024"
+  source: "Unipol Assicurazioni Full Year Results 2024"
 };
 
 // ============================================================================
@@ -388,7 +388,7 @@ export const aiMonitoringValue = {
     { stat: "50-70%", description: "faster project processing with automation", source: "McKinsey 2024" },
     { stat: "30%", description: "reduction in operational costs", source: "PwC Energy Trends" },
     { stat: "23 days", description: "faster issue resolution (Duke Energy case study)", source: "Duke Energy AI Report" },
-    { stat: "$75m+", description: "saved annually through proactive monitoring", source: "NextEra Energy 2024" }
+    { stat: "$75m+", description: "saved annually through proactive monitoring", source: "Unipol Assicurazioni 2024" }
   ],
   capabilities: [
     { name: "Anomaly Detection", description: "ML identifies deviations from normal patterns", icon: "alert-triangle" },
@@ -401,13 +401,13 @@ export const aiMonitoringValue = {
 
 // Legacy accessors for backward compatibility
 export const lgAnnualReportDataLegacy = {
-  prtVolume: { baseline: 65.2, target: 78, unit: "GW", source: "NextEra Energy Annual Report 2024, p.12" },
-  forecastAccuracy: { baseline: 68, target: 85, unit: "%", source: "NextEra Energy Annual Report 2024, p.45" },
-  costSavings: { baseline: 0, target: 250, unit: "$m", source: "NextEra Energy Annual Report 2024, p.23" },
+  prtVolume: { baseline: 65.2, target: 78, unit: "GW", source: "Unipol Assicurazioni Annual Report 2024, p.12" },
+  forecastAccuracy: { baseline: 68, target: 85, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.45" },
+  costSavings: { baseline: 0, target: 250, unit: "$m", source: "Unipol Assicurazioni Annual Report 2024, p.23" },
   cycleTime: { baseline: 35, target: 5, unit: "days", source: "VRO Strategy Document" },
-  governanceRisk: { baseline: "High", target: "Low", source: "NextEra Energy Annual Report 2024, p.78" },
-  digitalInvestment: { baseline: 105, target: 185, unit: "$m", source: "NextEra Energy Annual Report 2024, p.34" },
-  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "NextEra Energy Annual Report 2024, p.52" },
+  governanceRisk: { baseline: "High", target: "Low", source: "Unipol Assicurazioni Annual Report 2024, p.78" },
+  digitalInvestment: { baseline: 105, target: 185, unit: "$m", source: "Unipol Assicurazioni Annual Report 2024, p.34" },
+  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.52" },
   overheadReduction: { baseline: 120, target: 30, unit: "hrs/mo", source: "VRO Strategy Document" }
 };
 
@@ -450,7 +450,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 12, 
         measureTarget: 5, 
         unit: "days",
-        source: "NextEra Energy Annual Report 2024, Strategic Objectives"
+        source: "Unipol Assicurazioni Annual Report 2024, Strategic Objectives"
       },
       { 
         name: "Renewable Capacity", 
@@ -459,7 +459,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 74.0, 
         measureTarget: 78.0, 
         unit: "GW",
-        source: "NextEra Energy Annual Report 2024, p.12"
+        source: "Unipol Assicurazioni Annual Report 2024, p.12"
       },
       { 
         name: "Forecast Accuracy", 
@@ -468,7 +468,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 82, 
         measureTarget: 85, 
         unit: "%",
-        source: "NextEra Energy Annual Report 2024, p.45"
+        source: "Unipol Assicurazioni Annual Report 2024, p.45"
       },
       { 
         name: "Benefits Realized", 
@@ -477,7 +477,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 72, 
         measureTarget: 85, 
         unit: "%",
-        source: "NextEra Energy Annual Report 2024, p.52"
+        source: "Unipol Assicurazioni Annual Report 2024, p.52"
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
@@ -507,7 +507,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 70, 
         measureTarget: 85, 
         unit: "%",
-        source: "NextEra Digital Transformation Roadmap"
+        source: "Unipol Digital Transformation Roadmap"
       },
       { 
         name: "Cost Savings", 
@@ -516,7 +516,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 175, 
         measureTarget: 250, 
         unit: "$m",
-        source: "NextEra Energy Annual Report 2024, p.23"
+        source: "Unipol Assicurazioni Annual Report 2024, p.23"
       },
       { 
         name: "Decision Cycle", 
@@ -546,7 +546,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 88, 
         measureTarget: 95, 
         unit: "%",
-        source: "NextEra Energy Annual Report 2024, Risk Section p.78"
+        source: "Unipol Assicurazioni Annual Report 2024, Risk Section p.78"
       },
       { 
         name: "Audit Trail Coverage", 
@@ -555,7 +555,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 90, 
         measureTarget: 98, 
         unit: "%",
-        source: "NextEra Governance Framework"
+        source: "Unipol Governance Framework"
       },
       { 
         name: "Risk Incidents", 
@@ -564,7 +564,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 8, 
         measureTarget: 3, 
         unit: "/quarter",
-        source: "NextEra Risk Register"
+        source: "Unipol Risk Register"
       },
       { 
         name: "Compliance Overhead", 
@@ -588,13 +588,13 @@ export const stages: { id: StageId; name: string; description: string; color: st
     id: "design", 
     name: "Design", 
     description: "Define the strategic levers, success metrics, and implementation roadmap",
-    color: "hsl(207, 100%, 40%)" // NextEra Blue
+    color: "hsl(207, 100%, 40%)" // Unipol Blue
   },
   { 
     id: "activate", 
     name: "Activate", 
     description: "Deploy automation, configure workflows, and enable real-time monitoring",
-    color: "hsl(152, 100%, 32%)" // NextEra Green
+    color: "hsl(152, 100%, 32%)" // Unipol Green
   },
   { 
     id: "measure", 

@@ -106,7 +106,7 @@ async function buildExecutiveContext(): Promise<string> {
   const totalBudget = epics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
 
   return `
-NEXTERA ENERGY ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
+UNIPOL ASSICURAZIONI ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 ====================================================================
 Data Source: PostgreSQL Database (Real-time)
 
@@ -127,7 +127,7 @@ ${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: $${((Number(e.estimatedC
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
 
-BUSINESS SEGMENTS (SEC Reportable - from NEE 10-K):
+BUSINESS SEGMENTS (SEC Reportable):
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
   const formatted = profit >= 1000 ? `$${(profit/1000).toFixed(1)}B` : `$${profit}M`;
@@ -153,10 +153,10 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
 
   const context = await buildExecutiveContext();
   
-  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for NextEra Energy.
-NextEra Energy is America's largest utility company with two main segments:
+  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Assicurazioni.
+Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with two main segments:
 - FPL (Florida Power & Light): Regulated electric utility serving 12+ million Floridians
-- NEER (NextEra Energy Resources): Clean energy development - solar, wind, battery storage
+- NEER (Unipol Resources): Clean energy development - solar, wind, battery storage
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
@@ -167,7 +167,7 @@ Your role is to provide executive-level insights that are:
 
 Respond in valid JSON format only. Do not include any text outside the JSON object.`;
 
-  const userPrompt = `Based on this portfolio data from the NextEra Energy database, generate an executive insight report:
+  const userPrompt = `Based on this portfolio data from the Unipol Assicurazioni database, generate an executive insight report:
 
 ${context}
 
@@ -250,7 +250,7 @@ Focus on energy industry issues: grid reliability, renewable development, storm 
     console.error('Failed to generate executive insights:', error);
     
     return {
-      headline: "NextEra portfolio on track with grid modernization and renewable expansion initiatives",
+      headline: "Unipol portfolio on track with grid modernization and renewable expansion initiatives",
       portfolioHealth: 'amber',
       healthSummary: "The enterprise transformation portfolio is progressing with FPL storm hardening and NEER solar expansion as priority initiatives. Some areas require executive attention to maintain momentum ahead of hurricane season.",
       keyRisks: [

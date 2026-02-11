@@ -67,7 +67,7 @@ export const strategicThemes: StrategicTheme[] = [
 ];
 
 // ===================== VALUE STREAMS =====================
-// NextEra Energy Value Streams aligned to SEC Reportable Segments
+// Unipol Assicurazioni Value Streams aligned to SEC Reportable Segments
 
 export const valueStreams: ValueStream[] = [
   {
@@ -113,7 +113,7 @@ export const valueStreams: ValueStream[] = [
 ];
 
 // ===================== PORTFOLIO OKRs =====================
-// NextEra Energy Strategic OKRs - Source: Investor Presentations 2024
+// Unipol Assicurazioni Strategic OKRs - Source: Investor Presentations 2024
 
 export const portfolioOKRs: PortfolioOKR[] = [
   {
@@ -149,7 +149,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
 ];
 
 // ===================== PORTFOLIO KPIs =====================
-// NextEra Energy Key Performance Indicators - Source: 10-K 2024, Investor Presentations
+// Unipol Assicurazioni Key Performance Indicators - Source: 10-K 2024, Investor Presentations
 
 export const portfolioKPIs: PortfolioKPI[] = [
   {
@@ -201,7 +201,7 @@ export const portfolioKPIs: PortfolioKPI[] = [
 ];
 
 // ===================== PORTFOLIO EPICS =====================
-// NextEra Energy Strategic Initiatives - Source: Investor Presentations 2024
+// Unipol Assicurazioni Strategic Initiatives - Source: Investor Presentations 2024
 
 export const portfolioEpics: PortfolioEpic[] = [
   {
@@ -273,7 +273,7 @@ export const portfolioEpics: PortfolioEpic[] = [
 ];
 
 // ===================== AGILE RELEASE TRAINS =====================
-// NextEra Energy Agile Release Trains - aligned to Value Streams
+// Unipol Assicurazioni Agile Release Trains - aligned to Value Streams
 
 export const arts: AgileReleaseTrain[] = [
   {
@@ -963,7 +963,7 @@ export const financialSnapshots: FinancialSnapshot[] = [
     id: 'fin-portfolio-jan',
     entityType: 'portfolio',
     entityId: 'portfolio-lg',
-    entityName: 'NextEra Energy Enterprise Portfolio',
+    entityName: 'Unipol Assicurazioni Enterprise Portfolio',
     snapshotDate: '2025-01-31',
     period: 'monthly',
     totalBudget: 95000000,

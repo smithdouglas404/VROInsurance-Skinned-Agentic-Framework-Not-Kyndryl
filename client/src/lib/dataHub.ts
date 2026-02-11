@@ -110,7 +110,7 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
     // PMO ↔ VRO: Project-Value Integration
     { fromAgent: 'integrated-management', toAgent: 'integrated-management', messageType: 'alert_forward', entity: 'FPL Advanced Metering Infrastructure', message: 'Milestone delay impacts Strategic ROI - meter deployment KPI down 8%', priority: 'critical' },
     { fromAgent: 'integrated-management', toAgent: 'integrated-management', messageType: 'data_sync', entity: 'FPL Grid Modernization', message: 'Project on track - KPI "Substations Upgraded" at 52%, contributing to OKR progress', priority: 'medium' },
-    { fromAgent: 'integrated-management', toAgent: 'integrated-management', messageType: 'recommendation', entity: 'NextEra Cybersecurity Enhancement', message: 'OKR "NERC CIP Compliance" at 63% - accelerate project to boost KR completion', priority: 'high' },
+    { fromAgent: 'integrated-management', toAgent: 'integrated-management', messageType: 'recommendation', entity: 'Unipol Cybersecurity Enhancement', message: 'OKR "NERC CIP Compliance" at 63% - accelerate project to boost KR completion', priority: 'high' },
     { fromAgent: 'integrated-management', toAgent: 'integrated-management', messageType: 'action_request', entity: 'NEER Wind Portfolio', message: 'Strategic priority shift - reallocate resources to high-ROI initiatives', priority: 'high' },
     
     // TMO ↔ OCM: Transformation-Change Integration
@@ -148,7 +148,7 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
     // OCM ↔ Multiple Agents: Change Readiness
     { fromAgent: 'ocm', toAgent: 'integrated-management', messageType: 'status_update', entity: 'FPL Advanced Metering Infrastructure', message: 'Readiness score updated to 78% - training completion on track', priority: 'medium' },
     { fromAgent: 'ocm', toAgent: 'governance', messageType: 'alert_forward', entity: 'Change Impact', message: 'High-impact change requires stakeholder sign-off - 500+ field technicians affected', priority: 'high' },
-    { fromAgent: 'integrated-management', toAgent: 'ocm', messageType: 'status_update', entity: 'NextEra Cybersecurity Enhancement', message: 'UAT phase starting - change communication required', priority: 'medium' },
+    { fromAgent: 'integrated-management', toAgent: 'ocm', messageType: 'status_update', entity: 'Unipol Cybersecurity Enhancement', message: 'UAT phase starting - change communication required', priority: 'medium' },
     { fromAgent: 'governance', toAgent: 'ocm', messageType: 'action_request', entity: 'NERC CIP Policy Update', message: 'New compliance policy requires organization-wide communication plan', priority: 'high' },
     
     // TMO ↔ FinOps/Governance: Benefits & Compliance
@@ -1084,9 +1084,9 @@ function getGuidanceDrilldown(guidanceId: string, events: SimulationEvent[]): En
       title: 'Early Stakeholder Alignment',
       type: 'best-practice',
       aiInsight: 'AI Analysis: Projects with Sprint 0 alignment sessions show 40% faster value delivery. Based on current portfolio, 3 projects would benefit from implementing this pattern immediately.',
-      relatedProjects: ['FPL Grid Modernization', 'NextEra Cybersecurity Enhancement', 'NEER Wind Portfolio'],
+      relatedProjects: ['FPL Grid Modernization', 'Unipol Cybersecurity Enhancement', 'NEER Wind Portfolio'],
       nextSteps: [
-        'Schedule alignment workshop for NextEra Cybersecurity Enhancement (recommended: next week)',
+        'Schedule alignment workshop for Unipol Cybersecurity Enhancement (recommended: next week)',
         'Create stakeholder mapping template from Grid Modernization success',
         'Notify OCM Agent to prepare change readiness assessment'
       ],
@@ -1119,10 +1119,10 @@ function getGuidanceDrilldown(guidanceId: string, events: SimulationEvent[]): En
     'gd-004': {
       title: 'NERC CIP Compliance Pattern',
       type: 'insight',
-      aiInsight: 'AI Analysis: NERC CIP gaps detected in 6 active projects. Early specialist engagement prevents 2-3 week delays. Governance Agent recommends immediate compliance audit for NextEra Cybersecurity Enhancement.',
-      relatedProjects: ['NextEra Cybersecurity Enhancement', 'FPL SCADA Security', 'NEER Control Center Upgrade'],
+      aiInsight: 'AI Analysis: NERC CIP gaps detected in 6 active projects. Early specialist engagement prevents 2-3 week delays. Governance Agent recommends immediate compliance audit for Unipol Cybersecurity Enhancement.',
+      relatedProjects: ['Unipol Cybersecurity Enhancement', 'FPL SCADA Security', 'NEER Control Center Upgrade'],
       nextSteps: [
-        'Engage NERC CIP specialist for NextEra Cybersecurity Enhancement',
+        'Engage NERC CIP specialist for Unipol Cybersecurity Enhancement',
         'Run automated compliance audit on FPL SCADA Security',
         'Add NERC CIP checkpoint to project templates'
       ],
@@ -1245,7 +1245,7 @@ function getCollaboratorDrilldown(collaboratorId: string, events: SimulationEven
       role: 'NERC CIP Compliance Lead',
       contributions: ['NERC CIP checklist', 'Cybersecurity compliance guide', 'Vulnerability testing protocol'],
       sharedInsights: ['Early compliance review saves 2-3 weeks', 'Automated testing catches 70% of issues'],
-      projects: ['NextEra Cybersecurity Enhancement', 'FPL SCADA Security', 'NEER Control Center']
+      projects: ['Unipol Cybersecurity Enhancement', 'FPL SCADA Security', 'NEER Control Center']
     }
   };
   
@@ -1283,7 +1283,7 @@ function getBlockerDrilldown(blockerId: string, events: SimulationEvent[]): Enti
       title: 'Resource Constraints in Q3',
       description: 'Key technical resources overallocated across multiple high-priority initiatives, causing bottlenecks in delivery.',
       impact: '6 projects at risk, velocity reduced 30%',
-      affectedProjects: ['FPL Grid Modernization', 'NEER Wind Portfolio', 'NextEra Cybersecurity Enhancement', 'Google Data Center Partnership'],
+      affectedProjects: ['FPL Grid Modernization', 'NEER Wind Portfolio', 'Unipol Cybersecurity Enhancement', 'Google Data Center Partnership'],
       mitigations: ['Cross-train adjacent team members', 'Prioritize and defer lower-value work', 'Contract specialist support']
     },
     'blocker-data': {

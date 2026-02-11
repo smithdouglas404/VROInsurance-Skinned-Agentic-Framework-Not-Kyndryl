@@ -223,7 +223,7 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "nee-corp-001",
-    name: "NextEra NERC CIP Compliance",
+    name: "Unipol NERC CIP Compliance",
     bu: "Corporate & Other",
     status: "amber" as const,
     budget: { spent: 60, total: 90, unit: "$M" },
@@ -253,7 +253,7 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "nee-corp-002",
-    name: "NextEra Enterprise Finance Platform",
+    name: "Unipol Enterprise Finance Platform",
     bu: "Corporate & Other",
     status: "green" as const,
     budget: { spent: 22, total: 30, unit: "$M" },
@@ -404,7 +404,7 @@ export const EXPANDED_PMO_PROJECTS = [
   {
     id: "pmo-am-funnel-001",
     name: "Alternative Assets Expansion",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     status: "amber" as const,
     budget: { spent: 0.2, total: 1.2, unit: "$m" },
     timeline: { elapsed: 2, total: 14, unit: "months" },
@@ -493,7 +493,7 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "nee-corp-003",
-    name: "NextEra Operational Resilience Framework",
+    name: "Unipol Operational Resilience Framework",
     bu: "Corporate & Other",
     status: "green" as const,
     budget: { spent: 50, total: 180, unit: "$M" },
@@ -575,7 +575,7 @@ export const OKRS: OKR[] = [
     overallProgress: 67,
     strategicPriority: "high",
     owner: "Eric Adler",
-    buAlignment: ["NextEra Energy Resources"]
+    buAlignment: ["Unipol Resources"]
   },
   {
     id: "okr-003",
@@ -600,7 +600,7 @@ export const OKRS: OKR[] = [
     ],
     overallProgress: 65,
     strategicPriority: "critical",
-    owner: "NextEra CTO",
+    owner: "Unipol CTO",
     buAlignment: ["FPL"]
   }
 ];

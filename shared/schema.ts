@@ -42,7 +42,7 @@ export type InsertBusinessUnit = z.infer<typeof insertBusinessUnitSchema>;
 export type BusinessUnit = typeof businessUnits.$inferSelect;
 
 // ============================================================================
-// DIVISIONS - NextEra Energy Business Segments (from official filings)
+// DIVISIONS - Unipol Assicurazioni Business Segments (from official filings)
 // ============================================================================
 
 export const divisions = pgTable("divisions", {
@@ -128,12 +128,12 @@ export type InsertDivisionRisk = z.infer<typeof insertDivisionRiskSchema>;
 export type DivisionRisk = typeof divisionRisks.$inferSelect;
 
 // ============================================================================
-// COMPANY OVERVIEW - NextEra Energy Corporate Info (from official filings)
+// COMPANY OVERVIEW - Unipol Assicurazioni Corporate Info (from official filings)
 // ============================================================================
 
 export const companyOverview = pgTable("company_overview", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  companyName: text("company_name").notNull().default("NextEra Energy"),
+  companyName: text("company_name").notNull().default("Unipol Assicurazioni"),
   yearsOfHistory: integer("years_of_history"),
   employees: integer("employees"),
   adjustedOperatingProfitValue: real("adjusted_operating_profit_value"), // in millions
@@ -734,7 +734,7 @@ export const okrs = pgTable("okrs", {
   owner: text("owner"),
   overallProgress: text("overall_progress").default("0"),
   status: text("status").default("active"), // active, completed, at-risk
-  dataSource: text("data_source"), // e.g., "NextEra 2025 Investor Presentation"
+  dataSource: text("data_source"), // e.g., "Unipol 2025 Investor Presentation"
   dataSourceUrl: text("data_source_url"), // URL to source document
   dataSourceDate: text("data_source_date"), // Date of source data
   fiscalYear: text("fiscal_year"),

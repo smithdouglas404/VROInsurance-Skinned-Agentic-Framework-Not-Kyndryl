@@ -82,7 +82,7 @@ export interface EnrichedProject {
 export const enrichedProjects: EnrichedProject[] = [
   // ============================================================================
   // FLORIDA POWER & LIGHT (FPL) - 4 Projects
-  // Source: NextEra Energy Annual Report 2024, 10-K Filing
+  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
   // ============================================================================
   {
     id: "pmo-fpl-001",
@@ -246,13 +246,13 @@ export const enrichedProjects: EnrichedProject[] = [
   },
 
   // ============================================================================
-  // NEXTERA ENERGY RESOURCES (NEER) - 4 Projects
-  // Source: NextEra Energy Annual Report 2024, 10-K Filing
+  // UNIPOL RESOURCES (NEER) - 4 Projects
+  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
   // ============================================================================
   {
     id: "pmo-neer-001",
     name: "Wind Portfolio Expansion - Texas",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     description: "Developing 2,500 MW of new wind capacity across 5 Texas sites. Part of NEER's record 12+ GW origination year. Long-term PPAs secured with Fortune 500 customers including Microsoft and Amazon.",
     expectedROI: "$180m annual revenue",
     roiValue: 180,
@@ -294,7 +294,7 @@ export const enrichedProjects: EnrichedProject[] = [
   {
     id: "pmo-neer-002",
     name: "Battery Storage Network",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     description: "Deploying 3,500 MW of grid-scale battery storage across NEER portfolio. World-leading battery storage capacity supporting renewable intermittency management and grid services revenue.",
     expectedROI: "$145m annual grid services revenue",
     roiValue: 145,
@@ -334,7 +334,7 @@ export const enrichedProjects: EnrichedProject[] = [
   {
     id: "pmo-neer-003",
     name: "Green Hydrogen Hub Development",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     description: "Developing large-scale green hydrogen production facility powered by dedicated renewable energy. Targeting 200 tons/day production capacity. Strategic investment in emerging clean fuel market.",
     expectedROI: "$2.5bn revenue opportunity",
     roiValue: 250,
@@ -373,7 +373,7 @@ export const enrichedProjects: EnrichedProject[] = [
   {
     id: "pmo-neer-004",
     name: "Duane Arnold Nuclear Restart",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     description: "Evaluating recommissioning of Duane Arnold Energy Center in Iowa. Potential restart by end of 2028 pending NRC approvals. 600 MW carbon-free baseload generation.",
     expectedROI: "$85m annual revenue",
     roiValue: 85,
@@ -410,7 +410,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // CORPORATE & OTHER - 4 Projects
-  // Source: NextEra Energy Annual Report 2024, 10-K Filing
+  // Source: Unipol Assicurazioni Annual Report 2024, 10-K Filing
   // ============================================================================
   {
     id: "pmo-corp-001",
@@ -455,7 +455,7 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-corp-002",
     name: "NEET Transmission Expansion",
     bu: "Corporate & Other",
-    description: "Expanding rate-regulated transmission infrastructure through NextEra Energy Transmission (NEET). Adding 800 miles of new transmission lines to support renewable integration.",
+    description: "Expanding rate-regulated transmission infrastructure through Unipol Assicurazioni Transmission (NEET). Adding 800 miles of new transmission lines to support renewable integration.",
     expectedROI: "$95m annual revenue",
     roiValue: 95,
     priority: "high",
@@ -575,14 +575,14 @@ export const enrichedProjects: EnrichedProject[] = [
 // LEGACY PROJECT MAPPINGS - For backward compatibility
 // ============================================================================
 
-// Map old L&G business units to new NextEra segments
+// Map old L&G business units to new Unipol segments
 export const buMapping: Record<string, string> = {
   'Florida Power & Light': 'Florida Power & Light',
-  'NextEra Energy Resources': 'NextEra Energy Resources',
+  'Unipol Resources': 'Unipol Resources',
   'Corporate & Other': 'Corporate & Other'
 };
 
-// Get projects by NextEra business unit
+// Get projects by Unipol business unit
 export function getProjectsByBU(bu: string): EnrichedProject[] {
   const mappedBU = buMapping[bu] || bu;
   return enrichedProjects.filter(p => p.bu === mappedBU);
@@ -707,7 +707,7 @@ const projectLinkMapping: Record<string, string> = {
   "pmo-fpl-002": "proj-digital-onboarding",    // Advanced Metering Infrastructure  
   "pmo-fpl-003": "proj-cloud-migration",       // Solar Expansion Program
   "pmo-fpl-004": "proj-prt-platform",          // Hurricane Hardening
-  // NextEra Energy Resources → Maps to renewable-tagged projects
+  // Unipol Resources → Maps to renewable-tagged projects
   "pmo-neer-001": "proj-trading-platform",     // Wind Portfolio Expansion
   "pmo-neer-002": "proj-risk-engine",          // Battery Storage Network
   "pmo-neer-003": "proj-alt-investments",      // Green Hydrogen Hub

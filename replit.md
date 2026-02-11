@@ -1,8 +1,8 @@
-# NextEra Energy Enterprise Transformation Dashboard
+# Unipol Assicurazioni Enterprise Transformation Dashboard
 
 ## Overview
 
-This is a **NextEra Energy Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology. It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All data is stored in PostgreSQL with no static content.
+This is a **Unipol Assicurazioni Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology. It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All data is stored in PostgreSQL with no static content.
 
 ## User Preferences
 

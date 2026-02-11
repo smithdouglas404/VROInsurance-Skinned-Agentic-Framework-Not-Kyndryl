@@ -32,7 +32,7 @@ const getMonths = (count: number) => {
   return months;
 };
 
-// ============ NEXTERA ENERGY DATA (Renewables & Grid Transformation) ============
+// ============ UNIPOL ASSICURAZIONI DATA (Renewables & Grid Transformation) ============
 
 export const generateRenewableGrowthData = () => {
   const months = getMonths(12);
@@ -199,31 +199,31 @@ export const generatePMOStats = () => ({
   overheadReduction: { value: randomInt(12, 18), unit: "%", change: randomInt(8, 15) }
 });
 
-// ============ NEXTERA ENERGY ANNUAL REPORT CITATIONS ============
+// ============ UNIPOL ASSICURAZIONI ANNUAL REPORT CITATIONS ============
 export const citations = {
   renewableCapacity: {
     value: "78 GW",
-    source: "NextEra Energy Annual Report 2024, p.12",
+    source: "Unipol Energy Annual Report 2024, p.12",
     context: "Total renewable capacity target"
   },
   forecastAccuracy: {
     value: "85%",
-    source: "NextEra Energy Annual Report 2024, p.45",
+    source: "Unipol Energy Annual Report 2024, p.45",
     context: "Strategic planning accuracy target"
   },
   transformationRisk: {
     value: "Principal Risk",
-    source: "NextEra Energy Annual Report 2024, Risk Section p.78",
+    source: "Unipol Energy Annual Report 2024, Risk Section p.78",
     context: "Identified as ongoing concern requiring governance"
   },
   costEfficiency: {
     value: "$250m",
-    source: "NextEra Energy Annual Report 2024, p.23",
+    source: "Unipol Energy Annual Report 2024, p.23",
     context: "Cost savings target through operational efficiency"
   },
   digitalInvestment: {
     value: "$185m",
-    source: "NextEra Energy Annual Report 2024, p.34",
+    source: "Unipol Energy Annual Report 2024, p.34",
     context: "Technology modernization investment"
   }
 };

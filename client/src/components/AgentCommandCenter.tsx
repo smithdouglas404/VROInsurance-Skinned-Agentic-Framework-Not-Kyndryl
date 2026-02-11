@@ -103,7 +103,7 @@ const initialInterventions: RiskIntervention[] = [
     title: 'Regulatory Deadline Risk',
     description: 'NERC CIP compliance may miss Q1 2025 deadline based on current velocity.',
     projectId: 'nee-corp-001',
-    projectName: 'NextEra Cybersecurity Enhancement',
+    projectName: 'Unipol Cybersecurity Enhancement',
     confidence: 82,
     suggestedAction: 'Add 2 contractors for TCFD feature, parallel track with Net-Zero Tracker',
     impact: 'Regulatory compliance maintained',
@@ -160,7 +160,7 @@ const projects = [
   { id: 'nee-fpl-004', name: 'FPL Storm Protection Plan', status: 'amber' },
   { id: 'nee-neer-001', name: 'NEER Wind Portfolio Expansion', status: 'green' },
   { id: 'nee-neer-002', name: 'NEER Battery Energy Storage Systems', status: 'green' },
-  { id: 'nee-corp-001', name: 'NextEra Cybersecurity Enhancement', status: 'green' },
+  { id: 'nee-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
   { id: 'nee-corp-002', name: 'Google Data Center Partnership', status: 'green' }
 ];
 

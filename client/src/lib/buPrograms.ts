@@ -1,6 +1,6 @@
 // ============================================================================
-// NEXTERA ENERGY BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
-// Source: NextEra Energy Annual Report 2024, Risk Management Supplement, Climate Report
+// UNIPOL ASSICURAZIONI BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
+// Source: Unipol Assicurazioni Annual Report 2024, Risk Management Supplement, Climate Report
 // ============================================================================
 
 // PMO = Traditional Project Management: timelines, budgets, deliverables
@@ -207,7 +207,7 @@ export const pmoProjects: PMOProject[] = [
   {
     id: "pmo-am-001",
     name: "Private Markets Platform Build",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     status: "red",
     budget: { spent: 4.2, total: 4.0, unit: "$m" },
     timeline: { elapsed: 14, total: 18, unit: "months" },
@@ -241,7 +241,7 @@ export const pmoProjects: PMOProject[] = [
   {
     id: "pmo-am-002",
     name: "ESG Analytics Dashboard",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     status: "green",
     budget: { spent: 0.6, total: 0.9, unit: "$m" },
     timeline: { elapsed: 4, total: 8, unit: "months" },
@@ -522,7 +522,7 @@ export const vroPrograms: VROProgram[] = [
   {
     id: "vro-am-001",
     name: "NEER Wind Repowering Initiative",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     valueStatus: "accelerating",
     expectedROI: "$450M annual revenue increase",
     roiValue: 450,
@@ -561,7 +561,7 @@ export const vroPrograms: VROProgram[] = [
   {
     id: "vro-am-002",
     name: "Stewardship Leadership",
-    bu: "NextEra Energy Resources",
+    bu: "Unipol Resources",
     valueStatus: "on-track",
     expectedROI: "Industry-leading ESG positioning",
     roiValue: 0,
@@ -833,7 +833,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Armando Pimentel",
     aiAlert: "2024 storm season: Milton and Helene required $1.2B restoration - within reserves",
     lastReview: "2024-12-15",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Project Execution Risk
   {
@@ -848,7 +848,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Rebecca Kujawa",
     aiAlert: "3 projects experiencing interconnection delays - replanning in progress",
     lastReview: "2024-12-10",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Cyber Risk - Critical Infrastructure
   {
@@ -863,7 +863,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Kirk Crews",
     aiAlert: "42% increase in energy-sector attacks detected - enhanced monitoring activated",
     lastReview: "2024-12-18",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Environmental & Climate Risk
   {
@@ -878,7 +878,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Eric Silagy",
     aiAlert: "2024 warmest year on record - storm frequency models updated",
     lastReview: "2024-12-12",
-    source: "NextEra Energy Sustainability Report 2024"
+    source: "Unipol Assicurazioni Sustainability Report 2024"
   },
   // Market Risk - Commodity Prices
   {
@@ -892,7 +892,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "Hedging programs, PPA diversification, fuel cost recovery clauses",
     owner: "Kirk Crews (CFO)",
     lastReview: "2024-12-08",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Technology Risk - Grid Systems
   {
@@ -906,7 +906,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "System redundancy, grid modernization, AMI deployment, DR/BCP testing",
     owner: "CIO",
     lastReview: "2024-12-05",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Supply Chain Risk
   {
@@ -921,7 +921,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Procurement",
     aiAlert: "2 solar panel suppliers showing delivery delays - contingency sourcing activated",
     lastReview: "2024-12-14",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   },
   // Regulatory Risk
   {
@@ -935,7 +935,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "Regulatory engagement, rate case preparation, prudent capital deployment",
     owner: "Regulatory Affairs",
     lastReview: "2024-12-11",
-    source: "NextEra Energy 10-K 2024, Risk Factors"
+    source: "Unipol Assicurazioni 10-K 2024, Risk Factors"
   }
 ];
 
@@ -1006,14 +1006,14 @@ export const buPortfolios: BUPortfolio[] = [
   },
   {
     id: "portfolio-am",
-    name: "NextEra Energy Resources",
+    name: "Unipol Resources",
     description: "Clean energy generation, renewable power solutions, and grid modernization - $68B in assets",
-    projectCount: getBUProjects("NextEra Energy Resources").length,
-    programCount: getBUPrograms("NextEra Energy Resources").length,
-    totalBudget: getBUProjects("NextEra Energy Resources").reduce((s, p) => s + p.budget.total, 0),
-    budgetSpent: getBUProjects("NextEra Energy Resources").reduce((s, p) => s + p.budget.spent, 0),
-    valueRealized: getBUPrograms("NextEra Energy Resources").reduce((s, p) => s + p.valueRealized, 0),
-    expectedValue: getBUPrograms("NextEra Energy Resources").reduce((s, p) => s + p.roiValue, 0),
+    projectCount: getBUProjects("Unipol Resources").length,
+    programCount: getBUPrograms("Unipol Resources").length,
+    totalBudget: getBUProjects("Unipol Resources").reduce((s, p) => s + p.budget.total, 0),
+    budgetSpent: getBUProjects("Unipol Resources").reduce((s, p) => s + p.budget.spent, 0),
+    valueRealized: getBUPrograms("Unipol Resources").reduce((s, p) => s + p.valueRealized, 0),
+    expectedValue: getBUPrograms("Unipol Resources").reduce((s, p) => s + p.roiValue, 0),
     healthScore: 65,
     strategicAlignment: 88,
     activeEpics: 12,

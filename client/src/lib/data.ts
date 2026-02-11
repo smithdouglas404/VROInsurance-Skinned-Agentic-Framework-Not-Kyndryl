@@ -89,7 +89,7 @@ export const challenges: Challenge[] = [
     icon: Target,
     themes: ["Value", "Data & Insights"],
     relatedIds: ["certainty", "prioritization"],
-    strategicAlignment: ["Simplification", "NextEra Energy Resources"]
+    strategicAlignment: ["Simplification", "Unipol Resources"]
   },
   {
     id: "agility",
@@ -140,7 +140,7 @@ export const challenges: Challenge[] = [
     icon: ShieldCheck,
     themes: ["Value", "Data & Insights"],
     relatedIds: ["planning", "visibility"],
-    strategicAlignment: ["PRT Pipeline", "NextEra Energy Resources"]
+    strategicAlignment: ["PRT Pipeline", "Unipol Resources"]
   },
   {
     id: "visibility",

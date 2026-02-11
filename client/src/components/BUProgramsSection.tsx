@@ -36,7 +36,7 @@ interface BUProgramsSectionProps {
 
 const BU_COLORS: Record<string, string> = {
   "Florida Power & Light": "#005EB8",
-  "NextEra Energy Resources": "#00843D",
+  "Unipol Resources": "#00843D",
   "Corporate & Other": "#424242"
 };
 
@@ -199,7 +199,7 @@ function ProjectDetailModal({
                 <h2 className="text-xl font-bold">{item.name}</h2>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <FileText size={12} />
-                  Source: NextEra Energy Annual Report 2024, Climate & Nature Report 2024
+                  Source: Unipol Energy Annual Report 2024, Climate & Nature Report 2024
                 </p>
               </div>
               <ViewFullDetailsButton projectId={item.id} onClose={onClose} />
@@ -574,10 +574,8 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
   
   const BU_COLORS: Record<string, string> = {
     "Florida Power & Light": "#005EB8",
-    "NextEra Energy Resources": "#00843D",
-    "Florida Power & Light": "#005EB8",
-    "Corporate & Other": "#424242",
-    "Corporate & Other": "#D50032"
+    "Unipol Resources": "#00843D",
+    "Corporate & Other": "#424242"
   };
 
   return (

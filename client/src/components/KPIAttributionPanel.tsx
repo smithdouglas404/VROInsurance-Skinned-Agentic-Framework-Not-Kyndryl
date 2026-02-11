@@ -168,7 +168,7 @@ const AI_SUGGESTED_KPIS = [
   { name: 'Battery Storage Capacity', rationale: 'Critical metric for grid reliability and renewable integration', confidence: 94 },
   { name: 'Customer Self-Service Rate', rationale: 'Leading indicator for digital transformation success', confidence: 82 },
   { name: 'Grid Resilience Score', rationale: 'Measures storm hardening effectiveness for Florida operations', confidence: 88 },
-  { name: 'Clean Energy Generation %', rationale: 'Aligns with NextEra Real Zero carbon goals and ESG commitments', confidence: 96 }
+  { name: 'Clean Energy Generation %', rationale: 'Aligns with Unipol Real Zero carbon goals and ESG commitments', confidence: 96 }
 ];
 
 export function KPIAttributionPanel() {
@@ -397,7 +397,7 @@ export function KPIAttributionPanel() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Based on NextEra's strategic objectives and industry benchmarks, consider adding these KPIs:
+                Based on Unipol's strategic objectives and industry benchmarks, consider adding these KPIs:
               </p>
               <div className="space-y-3">
                 {AI_SUGGESTED_KPIS.map((suggestion, idx) => {

@@ -39,8 +39,8 @@ import {
 } from "lucide-react";
 
 const NEE = {
-  blue: "#0072CE",
-  teal: "#00A651",
+  blue: "#183A56",
+  teal: "#2E7D32",
   red: "#D50032",
   yellow: "#FFD700",
   grey: "#757575",

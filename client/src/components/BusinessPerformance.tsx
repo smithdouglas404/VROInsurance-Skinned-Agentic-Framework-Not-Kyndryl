@@ -43,8 +43,8 @@ import {
 } from "lucide-react";
 import { formatValueInMillions } from "@/lib/formatters";
 
-const NEE_BLUE = "#0072CE";
-const NEE_GREEN = "#00A651";
+const NEE_BLUE = "#183A56";
+const NEE_GREEN = "#2E7D32";
 
 function CorporateKPIs() {
   const kpis = [
@@ -55,7 +55,7 @@ function CorporateKPIs() {
       baseline: `2024: ${lgAnnualReportData.prtVolume.baseline2024}GW`,
       target: `Target: ${lgAnnualReportData.prtVolume.target2026}GW`,
       progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2026) * 100),
-      color: "text-[#0072CE]",
+      color: "text-[#183A56]",
       source: lgAnnualReportData.prtVolume.source
     },
     { 
@@ -65,7 +65,7 @@ function CorporateKPIs() {
       baseline: `2024: ${lgAnnualReportData.forecastAccuracy.baseline2024}%`,
       target: `Target: ${lgAnnualReportData.forecastAccuracy.target2026}%`,
       progress: Math.round((lgAnnualReportData.forecastAccuracy.actual2025 / lgAnnualReportData.forecastAccuracy.target2026) * 100),
-      color: "text-[#00A651]",
+      color: "text-[#2E7D32]",
       source: lgAnnualReportData.forecastAccuracy.source
     },
     { 
@@ -75,7 +75,7 @@ function CorporateKPIs() {
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.costSavings.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2026)}`,
       progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2026) * 100),
-      color: "text-[#00A651]",
+      color: "text-[#2E7D32]",
       source: lgAnnualReportData.costSavings.source
     },
     { 
@@ -85,7 +85,7 @@ function CorporateKPIs() {
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2026)}`,
       progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2026) * 100),
-      color: "text-[#0072CE]",
+      color: "text-[#183A56]",
       source: lgAnnualReportData.digitalInvestment.source
     }
   ];
@@ -94,7 +94,7 @@ function CorporateKPIs() {
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
         <Building2 className="h-4 w-4 text-gray-500" />
-        <span className="text-sm font-medium text-gray-600">Corporate KPIs (NextEra Energy Annual Report)</span>
+        <span className="text-sm font-medium text-gray-600">Corporate KPIs (Unipol Energy Annual Report)</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {kpis.map((kpi, i) => (
@@ -116,7 +116,7 @@ function CorporateKPIs() {
               </div>
             </div>
             <div className="mt-2 pt-2 border-t border-gray-200">
-              <p className="text-[10px] font-semibold text-[#0072CE]">{kpi.source}</p>
+              <p className="text-[10px] font-semibold text-[#183A56]">{kpi.source}</p>
             </div>
           </div>
         ))}
@@ -157,8 +157,8 @@ function MetricCard({
               </div>
             )}
           </div>
-          <div className="p-2 bg-[#0072CE]/10 rounded-lg">
-            <Icon size={20} className="text-[#0072CE]" />
+          <div className="p-2 bg-[#183A56]/10 rounded-lg">
+            <Icon size={20} className="text-[#183A56]" />
           </div>
         </div>
         {source && (
@@ -183,7 +183,7 @@ function DivisionalProfitChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 size={18} className="text-[#0072CE]" />
+              <BarChart3 size={18} className="text-[#183A56]" />
               Operating Profit by Division
             </CardTitle>
             <CardDescription>2023 vs 2024 comparison ($m)</CardDescription>
@@ -236,7 +236,7 @@ function AUMBreakdownChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <PieChartIcon size={18} className="text-[#00A651]" />
+              <PieChartIcon size={18} className="text-[#2E7D32]" />
               Assets Under Management
             </CardTitle>
             <CardDescription>Key AUM segments ($bn)</CardDescription>
@@ -294,7 +294,7 @@ function GlobalPRTChart() {
     <Card className="bg-card" data-testid="card-global-prt">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Globe size={18} className="text-[#0072CE]" />
+          <Globe size={18} className="text-[#183A56]" />
           Global PRT Written 2024
         </CardTitle>
         <CardDescription>${globalPRTData.totalGlobal2024}bn total across regions</CardDescription>
@@ -321,11 +321,11 @@ function GlobalPRTChart() {
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t">
           <div className="text-center">
-            <span className="text-lg font-bold text-[#0072CE]">{globalPRTData.ukSolvencyMargin2024}%</span>
+            <span className="text-lg font-bold text-[#183A56]">{globalPRTData.ukSolvencyMargin2024}%</span>
             <p className="text-xs text-muted-foreground">UK Solvency II Margin</p>
           </div>
           <div className="text-center">
-            <span className="text-lg font-bold text-[#00A651]">{globalPRTData.ifrsNewBusinessMargin2024}%</span>
+            <span className="text-lg font-bold text-[#2E7D32]">{globalPRTData.ifrsNewBusinessMargin2024}%</span>
             <p className="text-xs text-muted-foreground">IFRS New Business Margin</p>
           </div>
         </div>
@@ -425,14 +425,14 @@ function ShareholderReturnsCard() {
     <Card className="bg-card" data-testid="card-shareholder-returns">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <PoundSterling size={18} className="text-[#0072CE]" />
+          <PoundSterling size={18} className="text-[#183A56]" />
           Shareholder Returns
         </CardTitle>
         <CardDescription>Capital allocation 2024-2027</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[#0072CE]">${(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[#183A56]">${(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">
@@ -442,11 +442,11 @@ function ShareholderReturnsCard() {
           </div>
           <div className="flex justify-between items-center p-2 bg-blue-50 rounded">
             <span className="text-sm">New Buyback (Announced)</span>
-            <Badge className="bg-[#0072CE]">{formatValueInMillions(shareholderReturns.buybackAnnounced)}</Badge>
+            <Badge className="bg-[#183A56]">{formatValueInMillions(shareholderReturns.buybackAnnounced)}</Badge>
           </div>
           <div className="flex justify-between items-center p-2 bg-green-50 rounded">
             <span className="text-sm">Post-US Sale Buyback</span>
-            <Badge className="bg-[#00A651]">{formatValueInMillions(shareholderReturns.additionalBuybackPostUSSale)}</Badge>
+            <Badge className="bg-[#2E7D32]">{formatValueInMillions(shareholderReturns.additionalBuybackPostUSSale)}</Badge>
           </div>
         </div>
         <div className="mt-3 text-center text-xs text-muted-foreground">
@@ -475,7 +475,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">
-            {mode === "VRO" ? "NextEra Energy Business Performance (VRO)" : "NextEra Energy Business Performance (PMO)"}
+            {mode === "VRO" ? "Unipol Energy Business Performance (VRO)" : "Unipol Energy Business Performance (PMO)"}
           </h2>
           <p className="text-muted-foreground">
             {mode === "VRO" 

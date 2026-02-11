@@ -23,8 +23,8 @@ import {
 import { motion } from "framer-motion";
 import { TrendingUp, Building2, Trophy, Target, Info } from "lucide-react";
 
-const NEE_BLUE = "#0072CE";
-const NEE_GREEN = "#00A651";
+const NEE_BLUE = "#183A56";
+const NEE_GREEN = "#2E7D32";
 const COMPETITOR_GRAY = "#94a3b8";
 
 function getBarColor(name: string): string {
@@ -45,10 +45,10 @@ export function MarketShareChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Building2 size={18} className="text-[#0072CE]" />
+              <Building2 size={18} className="text-[#183A56]" />
               US Clean Energy Market Share 2024
             </CardTitle>
-            <CardDescription>NextEra vs competitors by generation capacity (GW)</CardDescription>
+            <CardDescription>Unipol vs competitors by generation capacity (GW)</CardDescription>
           </div>
           <Badge variant="outline" className="text-xs">
             Total: {ukPrtMarketData.totalVolume2024}GW
@@ -77,7 +77,7 @@ export function MarketShareChart() {
         <div className="mt-4 flex items-center justify-center gap-6 text-sm">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: NEE_BLUE }} />
-            <span>NextEra Energy</span>
+            <span>Unipol Energy</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: COMPETITOR_GRAY }} />
@@ -96,8 +96,8 @@ export function YearOverYearChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp size={18} className="text-[#00A651]" />
-              NextEra Year-over-Year Performance
+              <TrendingUp size={18} className="text-[#2E7D32]" />
+              Unipol Year-over-Year Performance
             </CardTitle>
             <CardDescription>Clean energy capacity and operating revenue trajectory</CardDescription>
           </div>
@@ -107,7 +107,7 @@ export function YearOverYearChart() {
                 <Info size={16} className="text-muted-foreground" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                <p>2023 & 2024 are actuals from NextEra Annual Reports. 2025 projections and 2026 targets are VRO strategy goals.</p>
+                <p>2023 & 2024 are actuals from Unipol Annual Reports. 2025 projections and 2026 targets are VRO strategy goals.</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -180,16 +180,16 @@ export function CompetitorCards() {
               <Trophy size={18} className="text-amber-500" />
               Competitive Positioning
             </CardTitle>
-            <CardDescription>NextEra market leadership vs key competitors</CardDescription>
+            <CardDescription>Unipol market leadership vs key competitors</CardDescription>
           </div>
-          <Badge className="bg-[#0072CE]">#1 Clean Energy Leader</Badge>
+          <Badge className="bg-[#183A56]">#1 Clean Energy Leader</Badge>
         </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
-            <span className="font-semibold text-[#0072CE]">NextEra Energy</span>
-            <span className="text-2xl font-bold text-[#0072CE]">{nee.prtVolume2024}GW</span>
+            <span className="font-semibold text-[#183A56]">Unipol Energy</span>
+            <span className="text-2xl font-bold text-[#183A56]">{nee.prtVolume2024}GW</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
             <span>{nee.transactions2024} projects</span>
@@ -241,7 +241,7 @@ export function MarketOverview() {
     <Card className="bg-card" data-testid="card-market-overview">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Target size={18} className="text-[#0072CE]" />
+          <Target size={18} className="text-[#183A56]" />
           US Clean Energy Market Overview
         </CardTitle>
         <CardDescription>Source: EIA Energy Data 2024, S&P Global Energy Research</CardDescription>
@@ -249,11 +249,11 @@ export function MarketOverview() {
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[#0072CE]">{ukPrtMarketData.totalVolume2024}GW</div>
+            <div className="text-2xl font-bold text-[#183A56]">{ukPrtMarketData.totalVolume2024}GW</div>
             <div className="text-xs text-muted-foreground">2024 Total Capacity</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[#00A651]">{ukPrtMarketData.totalTransactions2024}</div>
+            <div className="text-2xl font-bold text-[#2E7D32]">{ukPrtMarketData.totalTransactions2024}</div>
             <div className="text-xs text-muted-foreground">Projects (Record)</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
@@ -284,7 +284,7 @@ export function IndustryBenchmarksSection() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Industry Benchmarks & Comparison</h2>
-          <p className="text-muted-foreground">NextEra performance vs US clean energy market competitors (2023-2026)</p>
+          <p className="text-muted-foreground">Unipol performance vs US clean energy market competitors (2023-2026)</p>
         </div>
       </div>
 

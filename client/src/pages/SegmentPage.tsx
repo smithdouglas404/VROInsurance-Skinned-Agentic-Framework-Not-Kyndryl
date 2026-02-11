@@ -53,7 +53,7 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   return `${numValue}${unitStr}`;
 }
 
-// Legacy slug mapping for backward compatibility (maps old L&G IDs to new NextEra segment IDs)
+// Legacy slug mapping for backward compatibility (maps old L&G IDs to new Unipol segment IDs)
 const legacySlugs: Record<string, string> = {
   'lgim': 'neer',
   'lgc': 'corporate-other',
@@ -71,10 +71,10 @@ const legacySlugs: Record<string, string> = {
   'nextera-energy-resources': 'neer'
 };
 
-// Segment name mapping for filtering enriched projects (NextEra SEC segment names)
+// Segment name mapping for filtering enriched projects (Unipol SEC segment names)
 const segmentNameMapping: Record<string, string[]> = {
   'fpl': ['FPL', 'Florida Power & Light'],
-  'neer': ['NEER', 'NextEra Energy Resources'],
+  'neer': ['NEER', 'Unipol Resources'],
   'corporate-other': ['Corporate and Other', 'Corporate & Other'],
   'default': ['FPL', 'NEER', 'Corporate and Other']
 };

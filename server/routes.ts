@@ -53,24 +53,24 @@ const parsePolicyRequestSchema = z.object({
 });
 
 // Legacy slug mapping for backward compatibility (maps old URLs to current database IDs)
-// Supports both short IDs (fpl, neer) and long IDs (florida-power-light, nextera-energy-resources)
+// Supports both short IDs (fpl, neer) and long IDs (florida-power-light, unipol-resources)
 const legacyDivisionSlugs: Record<string, string[]> = {
   // Short ID aliases
   'fpl': ['fpl', 'florida-power-light'],
-  'neer': ['neer', 'nextera-energy-resources'],
+  'neer': ['neer', 'unipol-resources'],
   'corporate-other': ['corporate-other'],
   // Long ID aliases
   'florida-power-light': ['fpl', 'florida-power-light'],
-  'nextera-energy-resources': ['neer', 'nextera-energy-resources'],
+  'unipol-resources': ['neer', 'unipol-resources'],
   'corporate-and-other': ['corporate-other'],
   // Legacy L&G aliases
-  'lgim': ['neer', 'nextera-energy-resources'],
+  'lgim': ['neer', 'unipol-resources'],
   'lgc': ['corporate-other'],
   'lgri': ['fpl', 'florida-power-light'],
   'lgr': ['fpl', 'florida-power-light'],
   'lgf': ['corporate-other'],
   'lgi': ['corporate-other'],
-  'asset-management': ['neer', 'nextera-energy-resources'],
+  'asset-management': ['neer', 'unipol-resources'],
   'institutional-retirement': ['fpl', 'florida-power-light'],
   'retail': ['fpl', 'florida-power-light'],
   'capital': ['corporate-other'],
@@ -1815,7 +1815,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Quality Gate Failed',
-          message: 'NextEra Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for NERC CIP).',
+          message: 'Unipol Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for NERC CIP).',
           severity: 'medium',
           category: 'quality',
           status: 'active',
@@ -2662,7 +2662,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  // Seed SAFe Hierarchy Data - NextEra Energy specific
+  // Seed SAFe Hierarchy Data - Unipol Assicurazioni specific
   app.post("/api/safe/seed", async (_req, res) => {
     try {
       // Check if already seeded
@@ -2674,9 +2674,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Define theme IDs for portfolio reference
       const themeIds = ['theme-clean-energy', 'theme-grid-modernization', 'theme-customer-innovation', 'theme-operational-excellence'];
 
-      // Portfolio - NextEra Energy Enterprise Portfolio (create first for FK linkage)
+      // Portfolio - Unipol Assicurazioni Enterprise Portfolio (create first for FK linkage)
       const portfolio = await storage.createPortfolio({
-        name: 'NextEra Energy Enterprise Portfolio',
+        name: 'Unipol Assicurazioni Enterprise Portfolio',
         description: 'Enterprise transformation portfolio managing all strategic initiatives across FPL, NEER, and Corporate',
         vision: 'To be the world leader in clean energy, delivering affordable, reliable, and sustainable power to our customers while maximizing shareholder value',
         strategicThemes: JSON.stringify(themeIds),
@@ -2785,7 +2785,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================================
-  // DIVISIONS API - NextEra Business Segments (DB-backed)
+  // DIVISIONS API - Unipol Business Segments (DB-backed)
   // ============================================================================
   
   app.get("/api/divisions", async (_req, res) => {
@@ -2860,7 +2860,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================================
-  // COMPANY OVERVIEW API - NextEra Corporate Info (DB-backed)
+  // COMPANY OVERVIEW API - Unipol Corporate Info (DB-backed)
   // ============================================================================
   
   app.get("/api/company/overview", async (_req, res) => {
