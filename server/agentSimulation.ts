@@ -1,5 +1,8 @@
 import { storage } from "./storage";
 import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
+import { db } from "./db";
+import { vroMetrics } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 const AGENTS = [
   { id: 'finops', name: 'FinOps Agent', focus: 'budget, cost, CPI, spending, financial', autonomy: 'full' },
@@ -182,6 +185,74 @@ const PENDING_ALERTS = [
   { title: 'Nat Cat Exposure Concentration', description: 'Po Valley flood exposure exceeding aggregate limit by 8%. Geographic rebalancing needed.', severity: 'high', type: 'risk' },
 ];
 
+const DASHBOARD_METRICS = {
+  vro: [
+    { metricKey: 'dash-strategic-roi', label: 'Strategic ROI', value: '66', unit: '%', target: '85', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 10, minVal: 55, maxVal: 88, bias: 0.6 },
+    { metricKey: 'dash-delivery-predictability', label: 'Delivery Predictability', value: '79', unit: '%', target: '90', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 11, minVal: 65, maxVal: 95, bias: 0.65 },
+    { metricKey: 'dash-okr-achievement', label: 'OKR Achievement', value: '70', unit: '%', target: '80', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 12, minVal: 55, maxVal: 85, bias: 0.6 },
+    { metricKey: 'dash-delivery-success', label: 'Delivery Success Rate', value: '48', unit: '%', target: '85', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 13, minVal: 35, maxVal: 70, bias: 0.55 },
+    { metricKey: 'dash-portfolio-velocity', label: 'Portfolio Velocity', value: '49', unit: 'pts', target: '55', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 14, minVal: 38, maxVal: 60, bias: 0.6 },
+  ],
+  pmo: [
+    { metricKey: 'dash-cycle-time', label: 'Cycle Time', value: '19', unit: 'days', target: '10', source: 'PMO Flow Metrics', category: 'dashboard-pmo', sortOrder: 20, minVal: 10, maxVal: 30, bias: 0.4 },
+    { metricKey: 'dash-flow-efficiency', label: 'Flow Efficiency', value: '69', unit: '%', target: '50', source: 'Lean/Agile Metrics', category: 'dashboard-pmo', sortOrder: 21, minVal: 45, maxVal: 85, bias: 0.6 },
+    { metricKey: 'dash-throughput', label: 'Throughput', value: '11', unit: 'items/week', target: '25', source: 'Sprint Analytics', category: 'dashboard-pmo', sortOrder: 22, minVal: 6, maxVal: 20, bias: 0.6 },
+    { metricKey: 'dash-wip-items', label: 'WIP Items', value: '9', unit: '/12', target: '8', source: 'Kanban Board', category: 'dashboard-pmo', sortOrder: 23, minVal: 5, maxVal: 14, bias: 0.4 },
+  ]
+};
+
+async function seedDashboardMetrics(): Promise<void> {
+  const allMetrics = [...DASHBOARD_METRICS.vro, ...DASHBOARD_METRICS.pmo];
+  for (const m of allMetrics) {
+    const existing = await db.select().from(vroMetrics).where(eq(vroMetrics.metricKey, m.metricKey)).limit(1);
+    if (existing.length === 0) {
+      await db.insert(vroMetrics).values({
+        metricKey: m.metricKey,
+        label: m.label,
+        value: m.value,
+        unit: m.unit,
+        color: m.target,
+        source: m.source,
+        category: m.category,
+        sortOrder: m.sortOrder,
+        isActive: true,
+      });
+    }
+  }
+}
+
+let metricsUpdateCounter = 0;
+
+async function updateDashboardMetrics(): Promise<void> {
+  metricsUpdateCounter++;
+  if (metricsUpdateCounter % 3 !== 0) return;
+
+  const allDefs = [...DASHBOARD_METRICS.vro, ...DASHBOARD_METRICS.pmo];
+  const dbMetrics = await db.select().from(vroMetrics)
+    .where(eq(vroMetrics.isActive, true));
+
+  const dashMetrics = dbMetrics.filter(m => m.category === 'dashboard-vro' || m.category === 'dashboard-pmo');
+
+  for (const metric of dashMetrics) {
+    const def = allDefs.find(d => d.metricKey === metric.metricKey);
+    if (!def) continue;
+
+    if (Math.random() > 0.4) {
+      const currentVal = parseFloat(metric.value) || 0;
+      const direction = Math.random() < def.bias ? 1 : -1;
+      const delta = (Math.random() * 2 + 0.5) * direction;
+      let newVal = Math.round(currentVal + delta);
+      newVal = Math.max(def.minVal, Math.min(def.maxVal, newVal));
+
+      if (newVal !== currentVal) {
+        await db.update(vroMetrics)
+          .set({ value: String(newVal), updatedAt: new Date() })
+          .where(eq(vroMetrics.id, metric.id));
+      }
+    }
+  }
+}
+
 let simulationInterval: NodeJS.Timeout | null = null;
 let isRunning = false;
 let selfApprovedCounter = 0;
@@ -265,17 +336,22 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
   isRunning = true;
   console.log(`[AgentSimulation] Starting continuous simulation (interval: ${intervalMs}ms)`);
 
+  try {
+    await seedDashboardMetrics();
+    console.log('[AgentSimulation] Dashboard metrics seeded/verified in DB');
+  } catch (error) {
+    console.error('[AgentSimulation] Error seeding dashboard metrics:', error);
+  }
+
   const generateActivity = async () => {
     try {
       const activity = generateWorkflowActivity();
       await storage.createAgentActivityLog(activity);
       console.log(`[AgentSimulation] Generated: ${activity.summary}`);
       
-      // Occasionally create a self-approved intervention
       await maybeCreateSelfApprovedIntervention();
-      
-      // Occasionally create a pending alert (triggers floating banner)
       await maybeCreatePendingAlert();
+      await updateDashboardMetrics();
     } catch (error) {
       console.error('[AgentSimulation] Error generating activity:', error);
     }

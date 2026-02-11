@@ -4350,6 +4350,42 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================================
+  // DASHBOARD METRICS API - Live VRO+PMO metrics from PostgreSQL (simulation-driven)
+  // ============================================================================
+
+  app.get("/api/dashboard-metrics", async (_req, res) => {
+    try {
+      const allMetrics = await storage.getVroMetrics();
+      const dashVro = allMetrics.filter(m => m.category === 'dashboard-vro');
+      const dashPmo = allMetrics.filter(m => m.category === 'dashboard-pmo');
+      res.json({
+        vro: dashVro.map(m => ({
+          id: m.metricKey,
+          name: m.label,
+          currentValue: parseFloat(m.value) || 0,
+          targetValue: parseFloat(m.color || '0') || 0,
+          unit: m.unit || '',
+          source: m.source || '',
+          lastUpdated: m.updatedAt,
+        })),
+        pmo: dashPmo.map(m => ({
+          id: m.metricKey,
+          name: m.label,
+          currentValue: parseFloat(m.value) || 0,
+          targetValue: parseFloat(m.color || '0') || 0,
+          unit: m.unit || '',
+          source: m.source || '',
+          lastUpdated: m.updatedAt,
+        })),
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error("Get dashboard metrics error:", error);
+      res.status(500).json({ error: "Failed to get dashboard metrics" });
+    }
+  });
+
+  // ============================================================================
   // VRO METRICS API - Database-driven VRO performance metrics
   // ============================================================================
 
