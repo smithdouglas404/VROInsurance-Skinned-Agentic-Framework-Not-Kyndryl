@@ -11,6 +11,12 @@ interface AICoPilotProps {
   drilldown: EntityDrilldown;
   agentId?: AgentType;
   dataMode?: 'VRO' | 'PMO';
+  insightContext?: {
+    title: string;
+    description: string;
+    subtitle?: string;
+    aiInsight?: string;
+  };
 }
 
 interface CoPilotInsights {
