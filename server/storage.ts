@@ -138,6 +138,7 @@ export interface IStorage {
   
   getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]>;
   createKpi(kpi: InsertKpi): Promise<Kpi>;
+  updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null>;
   
   getAgentActivityLog(limit?: number): Promise<AgentActivityLog[]>;
   createAgentActivityLog(activity: InsertAgentActivityLog): Promise<AgentActivityLog>;
@@ -1585,6 +1586,11 @@ export class DatabaseStorage implements IStorage {
   async createKpi(kpi: InsertKpi): Promise<Kpi> {
     const result = await db.insert(kpis).values(kpi).returning();
     return result[0];
+  }
+
+  async updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null> {
+    const result = await db.update(kpis).set({ ...updates, updatedAt: new Date() }).where(eq(kpis.id, id)).returning();
+    return result[0] || null;
   }
 
   // SAFe Ontology Methods

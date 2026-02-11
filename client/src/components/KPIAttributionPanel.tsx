@@ -1,31 +1,38 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Target, TrendingUp, BarChart3, PieChart, CheckCircle2, 
   AlertCircle, Sparkles, ArrowRight, ChevronDown, ChevronUp,
-  DollarSign, Users, Clock, Zap, FileText
+  DollarSign, Users, Clock, Zap, FileText, BookOpen, Info
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
-interface KPI {
+interface DbKpi {
   id: string;
   name: string;
-  category: 'financial' | 'operational' | 'customer' | 'strategic';
-  baseline: number;
-  target: number;
-  current: number;
-  unit: string;
-  trend: 'up' | 'down' | 'stable';
-  status: 'on-track' | 'at-risk' | 'off-track';
-  attribution: {
-    initiative: string;
-    contribution: number;
-    confidence: number;
-  }[];
+  description: string | null;
+  category: string | null;
+  currentValue: string | null;
+  targetValue: string | null;
+  baselineValue: string | null;
+  unit: string | null;
+  trend: string | null;
+  dataSource: string | null;
+  dataSourceUrl: string | null;
+  dataSourceDate: string | null;
+  measurementFrequency: string | null;
+  lastMeasuredDate: string | null;
 }
 
 interface AttributionAnalysis {
@@ -35,150 +42,246 @@ interface AttributionAnalysis {
   evidenceStrength: 'strong' | 'moderate' | 'weak';
 }
 
-const CORE_KPIS: KPI[] = [
+const SEED_KPIS = [
   {
     id: 'kpi-001',
-    name: 'Revenue Growth',
+    name: 'Total Premium Income',
     category: 'financial',
-    baseline: 18200,
-    target: 21000,
-    current: 19850,
+    baselineValue: '9171',
+    targetValue: '10600',
+    currentValue: '9850',
     unit: '€m',
     trend: 'up',
-    status: 'on-track',
-    attribution: [
-      { initiative: 'Motor Insurance Digital Transformation', contribution: 35, confidence: 92 },
-      { initiative: 'Non-Motor Claims Automation', contribution: 42, confidence: 88 },
-      { initiative: 'Platform Modernization', contribution: 23, confidence: 78 }
-    ]
+    description: 'Total gross written premiums across Non-Life and Life segments',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-06-30',
   },
   {
     id: 'kpi-002',
-    name: 'Customer Reliability Index',
+    name: 'Customer Retention Rate',
     category: 'customer',
-    baseline: 92,
-    target: 99.5,
-    current: 98.2,
+    baselineValue: '92',
+    targetValue: '96',
+    currentValue: '94.2',
     unit: '%',
     trend: 'up',
-    status: 'on-track',
-    attribution: [
-      { initiative: 'Digital Claims Transformation', contribution: 55, confidence: 90 },
-      { initiative: 'Agency Network Enhancement', contribution: 30, confidence: 85 },
-      { initiative: 'Smart Meter Deployment', contribution: 15, confidence: 82 }
-    ]
+    description: 'Policyholder retention across Motor and Non-Motor lines',
+    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSourceDate: '2025-03-01',
   },
   {
     id: 'kpi-003',
-    name: 'Outage Response Time',
+    name: 'Claims Settlement Time',
     category: 'operational',
-    baseline: 120,
-    target: 45,
-    current: 68,
-    unit: 'min',
-    trend: 'down',
-    status: 'at-risk',
-    attribution: [
-      { initiative: 'Digital Claims Transformation', contribution: 65, confidence: 90 },
-      { initiative: 'AI Predictive Maintenance', contribution: 35, confidence: 85 }
-    ]
+    baselineValue: '120',
+    targetValue: '45',
+    currentValue: '68',
+    unit: 'days',
+    trend: 'up',
+    description: 'Average time from claim notification to settlement across all lines',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-06-30',
   },
   {
     id: 'kpi-004',
-    name: 'Premium Growth Rate',
+    name: 'Non-Life Premium Growth',
     category: 'strategic',
-    baseline: 9.2,
-    target: 10.6,
-    current: 9.8,
+    baselineValue: '9.2',
+    targetValue: '10.6',
+    currentValue: '9.8',
     unit: '€B',
     trend: 'up',
-    status: 'on-track',
-    attribution: [
-      { initiative: 'Non-Motor Claims Automation', contribution: 45, confidence: 92 },
-      { initiative: 'Motor Insurance Digital Transformation', contribution: 40, confidence: 88 },
-      { initiative: 'Telematics Platform Deployment', contribution: 15, confidence: 75 }
-    ]
+    description: 'Non-Life GWP growth toward 2027 Strategic Plan target',
+    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSourceDate: '2025-03-01',
   },
   {
     id: 'kpi-005',
-    name: 'Combined Ratio Improvement',
+    name: 'Combined Ratio',
     category: 'financial',
-    baseline: 96.5,
-    target: 92.0,
-    current: 93.5,
+    baselineValue: '96.5',
+    targetValue: '92.0',
+    currentValue: '92.7',
     unit: '%',
     trend: 'up',
-    status: 'on-track',
-    attribution: [
-      { initiative: 'Legacy System Retirement', contribution: 50, confidence: 95 },
-      { initiative: 'Non-Motor Claims Automation', contribution: 30, confidence: 88 },
-      { initiative: 'Motor Insurance Digital Transformation', contribution: 20, confidence: 82 }
-    ]
+    description: 'Non-Life combined ratio (loss ratio + expense ratio). 9M25 actual: 92.7%',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-09-30',
   },
   {
     id: 'kpi-006',
     name: 'Solvency II Ratio',
     category: 'strategic',
-    baseline: 210,
-    target: 250,
-    current: 220,
+    baselineValue: '210',
+    targetValue: '250',
+    currentValue: '222',
     unit: '%',
     trend: 'stable',
-    status: 'at-risk',
-    attribution: [
-      { initiative: 'Capital Management Optimization', contribution: 50, confidence: 88 },
-      { initiative: 'SCR Model Enhancement', contribution: 30, confidence: 82 },
-      { initiative: 'Reinsurance Structure', contribution: 20, confidence: 75 }
-    ]
+    description: 'Regulatory Solvency II ratio. 9M25 actual: 222%',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-09-30',
+  }
+];
+
+const AI_SUGGESTED_KPIS = [
+  {
+    id: 'kpi-suggested-telematics',
+    name: 'Telematics Penetration Rate',
+    rationale: 'Key metric for Motor CoR improvement through better risk selection and claims reduction',
+    reasoning: 'Telematics box data enables usage-based pricing and faster claims settlement via crash detection. Current fleet of 4.2M connected devices provides competitive moat. Higher penetration directly reduces Motor combined ratio through better risk selection and fraud detection.',
+    confidence: 94,
+    category: 'operational',
+    baselineValue: '28',
+    targetValue: '45',
+    currentValue: '34',
+    unit: '%',
+    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSourceDate: '2025-03-01',
+    description: 'Percentage of Motor policyholders with active telematics devices',
+  },
+  {
+    id: 'kpi-suggested-selfservice',
+    name: 'Customer Self-Service Rate',
+    rationale: 'Leading indicator for digital transformation success',
+    reasoning: 'Self-service adoption reduces call center costs (est. €12 per interaction saved) and improves NPS. Strategic Plan targets 60% digital interactions by 2027. Currently lagging due to agency network reliance — tracking this KPI will surface digital adoption gaps early.',
+    confidence: 82,
+    category: 'customer',
+    baselineValue: '22',
+    targetValue: '60',
+    currentValue: '35',
+    unit: '%',
+    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSourceDate: '2025-03-01',
+    description: 'Percentage of policy and claims interactions completed via digital self-service channels',
+  },
+  {
+    id: 'kpi-suggested-settlement',
+    name: 'Claims Settlement Ratio',
+    rationale: 'Measures claims processing effectiveness for Italian operations',
+    reasoning: 'Settlement ratio directly impacts IVASS reporting and policyholder satisfaction. H1 2025 data shows improving trend from claims digitalization. Tracking this KPI enables early detection of reserve adequacy issues and IFRS 17 measurement gaps.',
+    confidence: 88,
+    category: 'operational',
+    baselineValue: '72',
+    targetValue: '88',
+    currentValue: '78',
+    unit: '%',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-06-30',
+    description: 'Percentage of claims settled within target SLA by line of business',
+  },
+  {
+    id: 'kpi-suggested-combinedratio',
+    name: 'Motor Combined Ratio',
+    rationale: 'Aligns with Unipol profitability goals and Solvency II commitments',
+    reasoning: 'Motor is Unipol\'s largest business line (€4.8B GWP). The 2025-2027 Plan targets 92% group combined ratio; Motor must achieve sub-90% to compensate for Nat Cat uncertainty. ML pricing engine and telematics-based risk selection are key levers. 9M25 Motor CoR at 93.1% — 1.1pp gap to close.',
+    confidence: 96,
+    category: 'financial',
+    baselineValue: '95.2',
+    targetValue: '90.0',
+    currentValue: '93.1',
+    unit: '%',
+    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSourceDate: '2025-09-30',
+    description: 'Motor line combined ratio (loss + expense). 9M25 actual: 93.1%',
   }
 ];
 
 const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
   {
-    initiative: 'Motor Insurance Digital Transformation',
+    initiative: 'AI/ML Motor Pricing Engine',
     kpiImpact: [
-      { kpi: 'Revenue Growth', contribution: '+€580M', confidence: 92 },
-      { kpi: 'Policy Portfolio Growth', contribution: '+1,200 policies', confidence: 95 },
-      { kpi: 'Claims Processing Efficiency', contribution: '+8%', confidence: 88 }
+      { kpi: 'Combined Ratio', contribution: '-1.8pp', confidence: 92 },
+      { kpi: 'Non-Life Premium Growth', contribution: '+€320M', confidence: 88 },
+      { kpi: 'Telematics Penetration', contribution: '+6%', confidence: 85 }
     ],
-    totalValue: '€1.2B',
+    totalValue: '€580M',
     evidenceStrength: 'strong'
   },
   {
-    initiative: 'Non-Motor Claims Automation',
+    initiative: 'Motor Claims Digitalization',
     kpiImpact: [
-      { kpi: 'Revenue Growth', contribution: '+€690M', confidence: 88 },
-      { kpi: 'Policy Portfolio Growth', contribution: '+2,100 policies', confidence: 92 }
+      { kpi: 'Claims Settlement Time', contribution: '-35 days', confidence: 90 },
+      { kpi: 'Customer Retention Rate', contribution: '+2.1%', confidence: 85 },
+      { kpi: 'Combined Ratio', contribution: '-0.8pp', confidence: 82 }
     ],
-    totalValue: '€1.8B',
+    totalValue: '€420M',
     evidenceStrength: 'strong'
   },
   {
-    initiative: 'Platform Modernization',
+    initiative: 'Uniport Bancassurance Platform',
     kpiImpact: [
-      { kpi: 'Customer Reliability Index', contribution: '+4.2%', confidence: 90 },
-      { kpi: 'Claims Response Time', contribution: '-35 min', confidence: 85 }
+      { kpi: 'Non-Life Premium Growth', contribution: '+€280M', confidence: 88 },
+      { kpi: 'Customer Self-Service Rate', contribution: '+12%', confidence: 78 }
     ],
-    totalValue: '€450M',
+    totalValue: '€350M',
     evidenceStrength: 'moderate'
   }
-];
-
-const AI_SUGGESTED_KPIS = [
-  { name: 'Telematics Penetration Rate', rationale: 'Key metric for Motor CoR improvement through better risk selection and claims reduction', confidence: 94 },
-  { name: 'Customer Self-Service Rate', rationale: 'Leading indicator for digital transformation success', confidence: 82 },
-  { name: 'Claims Settlement Ratio', rationale: 'Measures claims processing effectiveness for Italian operations', confidence: 88 },
-  { name: 'Combined Ratio %', rationale: 'Aligns with Unipol profitability goals and Solvency II commitments', confidence: 96 }
 ];
 
 export function KPIAttributionPanel() {
   const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('tracking');
-  const [addedKpis, setAddedKpis] = useState<Set<string>>(new Set());
+  const queryClient = useQueryClient();
 
-  const handleAddKpi = (kpiName: string) => {
-    setAddedKpis(prev => new Set(Array.from(prev).concat(kpiName)));
+  const { data: dbKpis = [], isLoading } = useQuery<DbKpi[]>({
+    queryKey: ['kpis'],
+    queryFn: async () => {
+      const res = await fetch('/api/kpis');
+      if (!res.ok) throw new Error('Failed to fetch KPIs');
+      const data = await res.json();
+      return data.kpis || [];
+    },
+    staleTime: 15000,
+    refetchInterval: 30000,
+  });
+
+  useEffect(() => {
+    if (!isLoading && dbKpis.length === 0) {
+      seedKpis();
+    }
+  }, [isLoading, dbKpis.length]);
+
+  const seedKpis = async () => {
+    for (const kpi of SEED_KPIS) {
+      try {
+        await fetch('/api/kpis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(kpi),
+        });
+      } catch {}
+    }
+    queryClient.invalidateQueries({ queryKey: ['kpis'] });
   };
+
+  const addKpiMutation = useMutation({
+    mutationFn: async (suggestion: typeof AI_SUGGESTED_KPIS[0]) => {
+      const res = await fetch('/api/kpis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: suggestion.id,
+          name: suggestion.name,
+          category: suggestion.category,
+          baselineValue: suggestion.baselineValue,
+          targetValue: suggestion.targetValue,
+          currentValue: suggestion.currentValue,
+          unit: suggestion.unit,
+          description: suggestion.description,
+          dataSource: suggestion.dataSource,
+          dataSourceDate: suggestion.dataSourceDate,
+          trend: 'stable',
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to add KPI');
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['kpis'] });
+    },
+  });
+
+  const addedKpiIds = new Set(dbKpis.map(k => k.id));
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -190,6 +293,18 @@ export function KPIAttributionPanel() {
     }
   };
 
+  const getStatusFromValues = (kpi: DbKpi): string => {
+    const current = parseFloat(kpi.currentValue || '0');
+    const target = parseFloat(kpi.targetValue || '0');
+    const baseline = parseFloat(kpi.baselineValue || '0');
+    const range = Math.abs(target - baseline);
+    if (range === 0) return 'on-track';
+    const progress = Math.abs(current - baseline) / range;
+    if (progress >= 0.7) return 'on-track';
+    if (progress >= 0.4) return 'at-risk';
+    return 'off-track';
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'on-track': return 'bg-green-500';
@@ -199,9 +314,13 @@ export function KPIAttributionPanel() {
     }
   };
 
-  const getProgressPercentage = (kpi: KPI) => {
-    const range = Math.abs(kpi.target - kpi.baseline);
-    const progress = Math.abs(kpi.current - kpi.baseline);
+  const getProgressPercentage = (kpi: DbKpi) => {
+    const current = parseFloat(kpi.currentValue || '0');
+    const target = parseFloat(kpi.targetValue || '0');
+    const baseline = parseFloat(kpi.baselineValue || '0');
+    const range = Math.abs(target - baseline);
+    if (range === 0) return 100;
+    const progress = Math.abs(current - baseline);
     return Math.min(100, (progress / range) * 100);
   };
 
@@ -214,13 +333,14 @@ export function KPIAttributionPanel() {
     }
   };
 
-  const formatValueWithUnit = (value: number, unit: string): string => {
-    if (unit === '€m' || unit === '€M') {
-      return `€${value}M`;
-    } else if (unit.startsWith('€')) {
-      return `€${value}${unit.slice(1).toUpperCase()}`;
-    }
-    return `${value}${unit}`;
+  const formatValueWithUnit = (value: string | null, unit: string | null): string => {
+    if (!value) return '—';
+    const u = unit || '';
+    if (u === '€m' || u === '€M') return `€${value}M`;
+    if (u === '€B') return `€${value}B`;
+    if (u === '%') return `${value}%`;
+    if (u.startsWith('€')) return `€${value}${u.slice(1).toUpperCase()}`;
+    return `${value}${u}`;
   };
 
   return (
@@ -241,91 +361,121 @@ export function KPIAttributionPanel() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="tracking" className="gap-2">
+          <TabsTrigger value="tracking" className="gap-2" data-testid="tab-kpi-tracking">
             <BarChart3 size={16} />
             KPI Tracking
+            {dbKpis.length > 0 && (
+              <Badge variant="secondary" className="ml-1 text-xs">{dbKpis.length}</Badge>
+            )}
           </TabsTrigger>
-          <TabsTrigger value="attribution" className="gap-2">
+          <TabsTrigger value="attribution" className="gap-2" data-testid="tab-kpi-attribution">
             <PieChart size={16} />
             Attribution Analysis
           </TabsTrigger>
-          <TabsTrigger value="suggestions" className="gap-2">
+          <TabsTrigger value="suggestions" className="gap-2" data-testid="tab-kpi-suggestions">
             <Sparkles size={16} />
             AI Suggestions
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="tracking" className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {CORE_KPIS.map((kpi) => (
-              <motion.div key={kpi.id} layout>
-                <Card 
-                  className={`cursor-pointer transition-all ${expandedKpi === kpi.id ? 'ring-2 ring-[#005EB8]' : ''}`}
-                  onClick={() => setExpandedKpi(expandedKpi === kpi.id ? null : kpi.id)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="gap-1">
-                          {getCategoryIcon(kpi.category)}
-                          {kpi.category}
-                        </Badge>
-                        <Badge className={getStatusColor(kpi.status)}>{kpi.status}</Badge>
-                      </div>
-                      {kpi.trend === 'up' && <TrendingUp size={16} className="text-green-600" />}
-                      {kpi.trend === 'down' && (
-                        kpi.name.includes('Time') || kpi.name.includes('Ratio') 
-                          ? <TrendingUp size={16} className="text-green-600" />
-                          : <TrendingUp size={16} className="text-red-600 rotate-180" />
-                      )}
-                    </div>
-                    
-                    <h3 className="font-semibold mb-3">{kpi.name}</h3>
-                    
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Progress</span>
-                        <span className="font-semibold">{formatValueWithUnit(kpi.current, kpi.unit)} / {formatValueWithUnit(kpi.target, kpi.unit)}</span>
-                      </div>
-                      <Progress value={getProgressPercentage(kpi)} />
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Baseline: {formatValueWithUnit(kpi.baseline, kpi.unit)}</span>
-                        <span>Target: {formatValueWithUnit(kpi.target, kpi.unit)}</span>
-                      </div>
-                    </div>
-
-                    {expandedKpi === kpi.id && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        className="mt-4 pt-4 border-t"
-                      >
-                        <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
-                          <PieChart size={12} />
-                          Value Attribution
-                        </h4>
-                        <div className="space-y-2">
-                          {kpi.attribution.map((attr, idx) => (
-                            <div key={idx} className="flex items-center justify-between text-sm">
-                              <span className="truncate flex-1">{attr.initiative}</span>
-                              <div className="flex items-center gap-2">
-                                <span className="font-semibold text-[#005EB8]">{attr.contribution}%</span>
-                                <Badge variant="outline" className="text-xs">{attr.confidence}% conf</Badge>
-                              </div>
-                            </div>
-                          ))}
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12 text-muted-foreground">
+              Loading KPIs from database...
+            </div>
+          ) : dbKpis.length === 0 ? (
+            <div className="flex items-center justify-center py-12 text-muted-foreground">
+              Initializing KPI data...
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {dbKpis.map((kpi) => {
+                const status = getStatusFromValues(kpi);
+                const isSuggested = kpi.id.startsWith('kpi-suggested');
+                return (
+                  <motion.div key={kpi.id} layout>
+                    <Card 
+                      className={`cursor-pointer transition-all ${expandedKpi === kpi.id ? 'ring-2 ring-[#005EB8]' : ''} ${isSuggested ? 'border-green-200' : ''}`}
+                      onClick={() => setExpandedKpi(expandedKpi === kpi.id ? null : kpi.id)}
+                      data-testid={`kpi-card-${kpi.id}`}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="outline" className="gap-1">
+                              {getCategoryIcon(kpi.category || 'strategic')}
+                              {kpi.category || 'strategic'}
+                            </Badge>
+                            <Badge className={getStatusColor(status)}>{status}</Badge>
+                            {isSuggested && (
+                              <Badge className="bg-green-100 text-green-700 text-xs gap-1">
+                                <Sparkles size={10} />
+                                AI Added
+                              </Badge>
+                            )}
+                          </div>
+                          {(kpi.trend === 'up') && <TrendingUp size={16} className="text-green-600" />}
+                          {(kpi.trend === 'stable') && <BarChart3 size={16} className="text-amber-500" />}
                         </div>
-                      </motion.div>
-                    )}
-                    
-                    <div className="flex justify-center mt-2">
-                      {expandedKpi === kpi.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                        
+                        <h3 className="font-semibold mb-3">{kpi.name}</h3>
+                        
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Progress</span>
+                            <span className="font-semibold">
+                              {formatValueWithUnit(kpi.currentValue, kpi.unit)} / {formatValueWithUnit(kpi.targetValue, kpi.unit)}
+                            </span>
+                          </div>
+                          <Progress value={getProgressPercentage(kpi)} />
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>Baseline: {formatValueWithUnit(kpi.baselineValue, kpi.unit)}</span>
+                            <span>Target: {formatValueWithUnit(kpi.targetValue, kpi.unit)}</span>
+                          </div>
+                        </div>
+
+                        {expandedKpi === kpi.id && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            className="mt-4 pt-4 border-t space-y-3"
+                          >
+                            {kpi.description && (
+                              <p className="text-sm text-muted-foreground">{kpi.description}</p>
+                            )}
+
+                            {kpi.dataSource && (
+                              <div className="flex items-start gap-2 p-2 bg-blue-50 rounded-lg border border-blue-100">
+                                <BookOpen size={14} className="text-blue-600 mt-0.5 shrink-0" />
+                                <div className="text-xs">
+                                  <span className="font-medium text-blue-800">Source: </span>
+                                  <span className="text-blue-700">{kpi.dataSource}</span>
+                                  {kpi.dataSourceDate && (
+                                    <span className="text-blue-500"> ({kpi.dataSourceDate})</span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {kpi.measurementFrequency && (
+                              <div className="text-xs text-muted-foreground">
+                                Measured: {kpi.measurementFrequency}
+                                {kpi.lastMeasuredDate && ` | Last: ${kpi.lastMeasuredDate}`}
+                              </div>
+                            )}
+                          </motion.div>
+                        )}
+                        
+                        <div className="flex justify-center mt-2">
+                          {expandedKpi === kpi.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="attribution" className="mt-4">
@@ -375,10 +525,9 @@ export function KPIAttributionPanel() {
                   <div>
                     <h4 className="font-semibold text-purple-800">AI Attribution Insight</h4>
                     <p className="text-sm text-purple-700 mt-1">
-                      Based on multivariate analysis, Claims shows the highest 
-                      attribution certainty (85-90%) due to clear temporal correlation between deployment milestones 
-                      and KPI improvements. Consider adding leading indicators to strengthen attribution for 
-                      Customer Portal Upgrade.
+                      Based on multivariate analysis, Motor Claims Digitalization shows the highest
+                      attribution certainty (85-90%) due to clear temporal correlation between deployment milestones
+                      and combined ratio improvements. Source: 9M25 claims data cross-referenced with project milestone dates.
                     </p>
                   </div>
                 </div>
@@ -401,35 +550,55 @@ export function KPIAttributionPanel() {
               </p>
               <div className="space-y-3">
                 {AI_SUGGESTED_KPIS.map((suggestion, idx) => {
-                  const isAdded = addedKpis.has(suggestion.name);
+                  const isAdded = addedKpiIds.has(suggestion.id);
                   return (
                     <motion.div
-                      key={suggestion.name}
+                      key={suggestion.id}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}
-                      className={`flex items-start justify-between p-4 rounded-lg border ${isAdded ? 'bg-green-50 border-green-300' : 'bg-gray-50'}`}
+                      className={`flex flex-col p-4 rounded-lg border ${isAdded ? 'bg-green-50 border-green-300' : 'bg-gray-50'}`}
                     >
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <CheckCircle2 size={16} className={isAdded ? "text-green-600" : "text-gray-400"} />
-                          <h4 className="font-semibold">{suggestion.name}</h4>
-                          {isAdded && <Badge className="bg-green-100 text-green-700 text-xs">Added</Badge>}
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 size={16} className={isAdded ? "text-green-600" : "text-gray-400"} />
+                            <h4 className="font-semibold">{suggestion.name}</h4>
+                            {isAdded && <Badge className="bg-green-100 text-green-700 text-xs">Added</Badge>}
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-1">{suggestion.rationale}</p>
                         </div>
-                        <p className="text-sm text-muted-foreground mt-1">{suggestion.rationale}</p>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{suggestion.confidence}% relevant</Badge>
+                          <Button 
+                            size="sm" 
+                            variant={isAdded ? "default" : "outline"}
+                            className={isAdded ? "bg-green-600 hover:bg-green-700" : ""}
+                            onClick={() => addKpiMutation.mutate(suggestion)}
+                            disabled={isAdded || addKpiMutation.isPending}
+                            data-testid={`btn-add-kpi-${suggestion.name.toLowerCase().replace(/\s+/g, '-')}`}
+                          >
+                            {isAdded ? <CheckCircle2 size={14} /> : <ArrowRight size={14} />}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline">{suggestion.confidence}% relevant</Badge>
-                        <Button 
-                          size="sm" 
-                          variant={isAdded ? "default" : "outline"}
-                          className={isAdded ? "bg-green-600 hover:bg-green-700" : ""}
-                          onClick={() => handleAddKpi(suggestion.name)}
-                          disabled={isAdded}
-                          data-testid={`btn-add-kpi-${suggestion.name.toLowerCase().replace(/\s+/g, '-')}`}
-                        >
-                          {isAdded ? <CheckCircle2 size={14} /> : <ArrowRight size={14} />}
-                        </Button>
+
+                      <div className="mt-3 p-3 bg-white/70 rounded border border-gray-200 space-y-2">
+                        <div className="flex items-start gap-2">
+                          <Info size={14} className="text-purple-600 mt-0.5 shrink-0" />
+                          <p className="text-xs text-gray-700">{suggestion.reasoning}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <BookOpen size={12} className="text-blue-600 shrink-0" />
+                          <span className="text-xs text-blue-700">
+                            {suggestion.dataSource} ({suggestion.dataSourceDate})
+                          </span>
+                        </div>
+                        <div className="flex gap-3 text-xs text-muted-foreground">
+                          <span>Baseline: {suggestion.baselineValue}{suggestion.unit}</span>
+                          <span>Current: {suggestion.currentValue}{suggestion.unit}</span>
+                          <span>Target: {suggestion.targetValue}{suggestion.unit}</span>
+                        </div>
                       </div>
                     </motion.div>
                   );

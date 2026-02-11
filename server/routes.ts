@@ -2064,6 +2064,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.patch("/api/kpis/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const updated = await storage.updateKpi(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "KPI not found" });
+      }
+      res.json({ success: true, kpi: updated });
+    } catch (error: any) {
+      console.error("Update KPI error:", error);
+      res.status(500).json({ error: "Failed to update KPI" });
+    }
+  });
+
   // Seed OKRs and KPIs endpoint
   app.post("/api/okrs-kpis/seed", async (req, res) => {
     try {
