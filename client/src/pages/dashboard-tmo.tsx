@@ -14,7 +14,7 @@ import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
-import { divisions } from '@/lib/lgData';
+import { useSegments } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
@@ -293,6 +293,7 @@ export default function TMODashboard() {
   const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('tmo');
+  const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
 

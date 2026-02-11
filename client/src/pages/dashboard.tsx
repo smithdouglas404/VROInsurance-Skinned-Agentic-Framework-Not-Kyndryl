@@ -47,7 +47,7 @@ import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleComm
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
-import { aiAlerts } from "@/lib/lgData";
+import { useAIAlerts } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { MCPConnectionStatus } from "@/components/MCPConnectionStatus";
 
@@ -415,6 +415,7 @@ function DashboardContent() {
   
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
+  const { data: aiAlerts = [] } = useAIAlerts();
 
   // Update page context for Ask PM
   useEffect(() => {

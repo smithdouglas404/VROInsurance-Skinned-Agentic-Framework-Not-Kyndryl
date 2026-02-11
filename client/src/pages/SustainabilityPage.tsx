@@ -8,12 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { climateData, lgCompanyOverview } from "@/lib/lgData";
+import { useCompanyOverview, useClimateData } from "@/hooks/useUnipolData";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 
 export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
+  const { data: _companyOverview } = useCompanyOverview();
+  const defaultClimate = {
+    headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2030 },
+    targets: { portfolioTemperature: { current: 0, target: 1.5 }, scope3OccupierReduction: { progress: 0, target: 50, by: 2030, baseYear: 2019 }, supplierEngagement: { progress: 0, target: 80, by: 2027 } },
+    operational: { totalFootprint2024: { value: 0 }, largestContributor: '', scope1And2Reduction: { value: 0, vsYear: 2019 }, automaticMeterReaders: { value: 0, changeFrom2023: 0 }, viztaPlatformAssets: { value: 0 }, iesProjects: { count: 0 } },
+    context: { warmestYearOnRecord: 2024, temperatureBreached: { value: 0 }, probabilityOf1_5Breach: { timeframe: '', likelihood: '' }, worstCaseWarming: { value: 0 } },
+    nature: { landConservation: { value: 0, unit: '', description: '' } },
+    housing: { smartMeterProgress: { current: 0, target: 0, description: '' }, gridHardening: { current: 0, target: 0, description: '' }, solarRooftop: { current: 0, target: 0, description: '' } }
+  };
+  const { data: climateData = defaultClimate } = useClimateData();
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
 

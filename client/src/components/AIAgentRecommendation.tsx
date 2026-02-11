@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, ChevronDown, ChevronUp, CheckCircle2, Zap } from "lucide-react";
-import type { AIAlert } from "@/lib/lgData";
+import type { AIAlert } from "@/hooks/useUnipolData";
 
 const severityConfig = {
   critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },

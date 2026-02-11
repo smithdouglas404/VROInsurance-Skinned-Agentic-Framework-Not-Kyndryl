@@ -204,3 +204,126 @@ export function useEnterpriseRiskProfile() {
     }
   });
 }
+
+export interface SegmentData {
+  id: string;
+  name: string;
+  abbreviation: string;
+  ceo: string;
+  profit2023: number;
+  profit2024: number;
+  changePercent: number;
+  description: string;
+  color: string;
+  kpis: {
+    name: string;
+    value2023: number | string;
+    value2024: number | string;
+    target2025: number | string;
+    unit: string;
+    trend: "up" | "down" | "stable";
+    status: "on-track" | "at-risk" | "off-track";
+  }[];
+  okrs: {
+    objective: string;
+    keyResults: { result: string; progress: number; target: number; unit: string }[];
+    owner: string;
+    dueDate: string;
+  }[];
+  potentialProjects: any[];
+  risks: {
+    type: string;
+    level: "low" | "medium" | "high";
+    description: string;
+    mitigation: string;
+  }[];
+}
+
+export type DivisionData = SegmentData;
+
+export interface AIAlert {
+  id: string;
+  type: "prediction" | "anomaly" | "threshold" | "recommendation" | "collaboration";
+  severity: "critical" | "warning" | "info" | "success";
+  title: string;
+  description: string;
+  metric: string;
+  value: string;
+  prediction: string;
+  recommendation: string;
+  targetPersona: string;
+  division: string;
+  timestamp: string;
+  confidence: number;
+  source: string;
+  actions: { label: string; type: "primary" | "secondary" }[];
+  notifications: { label: string; recipient: string; channel: "email" | "teams" | "sms" }[];
+}
+
+export function useSegments() {
+  return useQuery<SegmentData[]>({
+    queryKey: ["/api/segments"],
+    queryFn: async () => {
+      const response = await fetch("/api/segments");
+      if (!response.ok) throw new Error("Failed to fetch segments");
+      return response.json();
+    }
+  });
+}
+
+export function useSegment(id: string) {
+  return useQuery<SegmentData>({
+    queryKey: ["/api/segments", id],
+    queryFn: async () => {
+      const response = await fetch(`/api/segments/${id}`);
+      if (!response.ok) throw new Error("Failed to fetch segment");
+      return response.json();
+    },
+    enabled: !!id
+  });
+}
+
+export function useAIAlerts() {
+  return useQuery<AIAlert[]>({
+    queryKey: ["/api/ai-alerts"],
+    queryFn: async () => {
+      const response = await fetch("/api/ai-alerts");
+      if (!response.ok) throw new Error("Failed to fetch AI alerts");
+      return response.json();
+    }
+  });
+}
+
+export function useBenchmarks(category?: string) {
+  return useQuery<any>({
+    queryKey: ["/api/benchmarks", category],
+    queryFn: async () => {
+      const url = category ? `/api/benchmarks?category=${category}` : "/api/benchmarks";
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Failed to fetch benchmarks");
+      return response.json();
+    }
+  });
+}
+
+export function useRiskData() {
+  return useQuery<any>({
+    queryKey: ["/api/risk-data"],
+    queryFn: async () => {
+      const response = await fetch("/api/risk-data");
+      if (!response.ok) throw new Error("Failed to fetch risk data");
+      return response.json();
+    }
+  });
+}
+
+export function useClimateData() {
+  return useQuery<any>({
+    queryKey: ["/api/climate-data"],
+    queryFn: async () => {
+      const response = await fetch("/api/climate-data");
+      if (!response.ok) throw new Error("Failed to fetch climate data");
+      return response.json();
+    }
+  });
+}

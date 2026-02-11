@@ -2861,6 +2861,362 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================================
+  // SEGMENTS API - Full business segment data with KPIs, OKRs, risks (DB-backed)
+  // ============================================================================
+
+  app.get("/api/segments", async (_req, res) => {
+    try {
+      const allDivisions = await storage.getDivisions();
+      const segments = await Promise.all(
+        allDivisions.map(async (div) => {
+          const [kpis, okrs, risks] = await Promise.all([
+            storage.getDivisionKpis(div.id),
+            storage.getDivisionOkrs(div.id),
+            storage.getDivisionRisks(div.id),
+          ]);
+          return {
+            id: div.id,
+            name: div.name,
+            abbreviation: div.name.split(' ')[0],
+            ceo: div.ceo,
+            profit2023: div.profit2023,
+            profit2024: div.profit2024,
+            changePercent: div.changePercent,
+            description: div.description,
+            color: div.color,
+            kpis: kpis.map(k => ({
+              name: k.name,
+              value2023: k.value2023,
+              value2024: k.value2024,
+              target2025: k.target2025,
+              unit: k.unit,
+              trend: k.trend,
+              status: k.status,
+            })),
+            okrs: okrs.map(o => ({
+              objective: o.objective,
+              keyResults: typeof o.keyResults === 'string' ? JSON.parse(o.keyResults) : o.keyResults,
+              owner: o.owner,
+              dueDate: o.dueDate,
+            })),
+            potentialProjects: [],
+            risks: risks.map(r => ({
+              type: r.type,
+              level: r.level,
+              description: r.description,
+              mitigation: r.mitigation,
+            })),
+          };
+        })
+      );
+      res.json(segments);
+    } catch (error: any) {
+      console.error("Get segments error:", error);
+      res.status(500).json({ error: "Failed to get segments" });
+    }
+  });
+
+  app.get("/api/segments/:id", async (req, res) => {
+    try {
+      const resolvedId = await resolveDivisionIdAsync(req.params.id);
+      const fullDiv = await storage.getFullDivision(resolvedId);
+      if (!fullDiv) {
+        return res.status(404).json({ error: "Segment not found" });
+      }
+      const { division: div, kpis, okrs, risks } = fullDiv;
+      res.json({
+        id: div.id,
+        name: div.name,
+        abbreviation: div.name.split(' ')[0],
+        ceo: div.ceo,
+        profit2023: div.profit2023,
+        profit2024: div.profit2024,
+        changePercent: div.changePercent,
+        description: div.description,
+        color: div.color,
+        kpis: kpis.map(k => ({
+          name: k.name,
+          value2023: k.value2023,
+          value2024: k.value2024,
+          target2025: k.target2025,
+          unit: k.unit,
+          trend: k.trend,
+          status: k.status,
+        })),
+        okrs: okrs.map(o => ({
+          objective: o.objective,
+          keyResults: typeof o.keyResults === 'string' ? JSON.parse(o.keyResults) : o.keyResults,
+          owner: o.owner,
+          dueDate: o.dueDate,
+        })),
+        potentialProjects: [],
+        risks: risks.map(r => ({
+          type: r.type,
+          level: r.level,
+          description: r.description,
+          mitigation: r.mitigation,
+        })),
+      });
+    } catch (error: any) {
+      console.error("Get segment error:", error);
+      res.status(500).json({ error: "Failed to get segment" });
+    }
+  });
+
+  // ============================================================================
+  // AI ALERTS API - Full AI alerts with predictions and recommendations (DB-backed)
+  // ============================================================================
+
+  app.get("/api/ai-alerts", async (_req, res) => {
+    try {
+      const allAlerts = await storage.getAlerts();
+      const aiAlerts = allAlerts
+        .filter(a => {
+          if (!a.metadata) return false;
+          try {
+            const meta = JSON.parse(a.metadata);
+            return meta.prediction && meta.recommendation;
+          } catch { return false; }
+        })
+        .map(a => {
+          const meta = a.metadata ? JSON.parse(a.metadata) : {};
+          return {
+            id: a.id,
+            type: meta.type || 'recommendation',
+            severity: a.severity === 'high' ? 'critical' : a.severity === 'medium' ? 'warning' : a.severity === 'info' ? 'info' : a.severity || 'info',
+            title: a.title,
+            description: a.message,
+            metric: meta.metric || '',
+            value: meta.value || '',
+            prediction: meta.prediction || '',
+            recommendation: meta.recommendation || '',
+            targetPersona: meta.targetPersona || '',
+            division: meta.division || '',
+            timestamp: a.createdAt || new Date(),
+            confidence: meta.confidence || 80,
+            source: a.source || '',
+            actions: meta.actions || [],
+            notifications: meta.notifications || [],
+          };
+        });
+      res.json(aiAlerts);
+    } catch (error: any) {
+      console.error("Get AI alerts error:", error);
+      res.status(500).json({ error: "Failed to get AI alerts" });
+    }
+  });
+
+  // ============================================================================
+  // COMPANY OVERVIEW API - Unipol Corporate Info (DB-backed)
+  // ============================================================================
+
+  app.get("/api/company-overview", async (_req, res) => {
+    try {
+      const overview = await storage.getCompanyOverview();
+      if (!overview) {
+        return res.status(404).json({ error: "Company overview not found" });
+      }
+      res.json(overview);
+    } catch (error: any) {
+      console.error("Get company overview error:", error);
+      res.status(500).json({ error: "Failed to get company overview" });
+    }
+  });
+
+  // ============================================================================
+  // RISK DATA API - Full enterprise risk profile matching lgData.riskData shape (DB-backed)
+  // ============================================================================
+
+  app.get("/api/risk-data", async (_req, res) => {
+    try {
+      const profile = await storage.getFullEnterpriseRiskProfile();
+      const categories = profile.categories.map(cat => ({
+        id: cat.id,
+        name: cat.name,
+        subtitle: cat.subtitle,
+        icon: cat.icon,
+        color: cat.color,
+        subRisks: cat.risks.map(r => ({
+          name: r.name,
+          description: r.description,
+          severity: r.severity,
+          trend: r.trend,
+        })),
+      }));
+      res.json({
+        overview: {
+          largestExposures: categories.slice(0, 3).map(c => c.name),
+          measurementBasis: "Solvency II Own Funds and SCR",
+          cro: "Maurizio Castellina",
+          philosophy: "Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests",
+          source: "Unipol Assicurazioni Risk Management Framework 2024",
+        },
+        threeLines: [
+          { line: 1, name: "Business Segments", role: "Operational risk ownership within insurance business lines", accountable: "Managing day-to-day underwriting, claims, and distribution risks (Motor, Non-Motor, Health, Life, Agency, Bancassurance)" },
+          { line: 2, name: "Risk Management, Compliance & Actuarial", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "IVASS compliance, Solvency II reporting, actuarial validation, and anti-money laundering oversight" },
+          { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and regulatory compliance" },
+        ],
+        categories,
+        emergingRisks: {
+          dashboard: true,
+          description: "Captures views and inputs from across Unipol Assicurazioni to monitor likelihood of emerging risks on enterprise strategy",
+          keyEmergingRisks: [
+            { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
+            { name: "Mandatory Nat Cat Coverage Implementation", impact: "high", probability: "high", horizon: "1-2 years" },
+            { name: "Climate-Driven Claims Escalation", impact: "high", probability: "high", horizon: "1-5 years" },
+            { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
+            { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" },
+          ],
+          source: "Unipol Assicurazioni Risk Management Report 2024, p.2",
+        },
+        climateRiskCategories: [
+          { type: "Transition Risk", description: "Impacts on investment portfolio valuation and underwriting economics from transitioning towards a low-carbon economy", examples: ["Stranded assets in portfolio", "Carbon-intensive industry exposure", "Green technology shifts"] },
+          { type: "Physical Risk", description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts across Italian territory", examples: ["Flood claims", "Hailstorm damage", "Heat wave impacts", "Hydrogeological risk"] },
+          { type: "Liability Risk", description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments", examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"] },
+        ],
+        source: "Unipol Assicurazioni Risk Management Report 2024",
+      });
+    } catch (error: any) {
+      console.error("Get risk data error:", error);
+      res.status(500).json({ error: "Failed to get risk data" });
+    }
+  });
+
+  // ============================================================================
+  // CLIMATE DATA API - Full climate/sustainability data matching lgData.climateData shape (DB-backed)
+  // ============================================================================
+
+  app.get("/api/climate-data", async (_req, res) => {
+    try {
+      const metrics = await storage.getClimateMetrics();
+      const lookup: Record<string, any> = {};
+      for (const m of metrics) {
+        const key = `${m.category}:${m.name}`;
+        const entry: any = { value: m.value, unit: m.unit, description: m.description };
+        if (m.metadata) {
+          try { Object.assign(entry, JSON.parse(m.metadata)); } catch {}
+        }
+        lookup[key] = entry;
+      }
+      const g = (cat: string, name: string, fallback: any = {}) => lookup[`${cat}:${name}`] || fallback;
+
+      res.json({
+        headline: {
+          operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 63, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction target by 2030" }),
+          customersServed: g("headline", "customersServed", { value: 16.9, unit: "m customers" }),
+          cleanEnergyInvestment: g("headline", "cleanEnergyInvestment", { value: 600, unit: "€m+" }),
+          financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2019 }),
+          transitionFinance: g("headline", "transitionFinance", { value: 40 }),
+          netZeroTargetYear: g("headline", "netZeroTargetYear", { value: 2030 }).value || 2030,
+          sbtiValidated: true,
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        sasb: {
+          scope1: g("sasb", "scope1", { value: 12500, unit: "tCO2e" }),
+          scope2: g("sasb", "scope2", { value: 8200, unit: "tCO2e" }),
+          scope3: g("sasb", "scope3", { value: 4500000, unit: "tCO2e" }),
+          co2IntensityRate: g("sasb", "co2IntensityRate", { value: 1.3, unit: "tCO2e/employee" }),
+          methaneEmissions: g("sasb", "methaneEmissions", { value: 0, unit: "tCO2e" }),
+          totalGHG: g("sasb", "totalGHG", { value: 4520700, unit: "tCO2e" }),
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        operational: {
+          totalFootprint2024: g("operational", "totalFootprint2024", { value: 20700, unit: "tCO2e" }),
+          largestContributor: "Building energy consumption and corporate fleet",
+          scope1And2Reduction: g("operational", "scope1And2Reduction", { value: 63, unit: "%", vsYear: 2019 }),
+          smartGridAssets: g("operational", "smartGridAssets", { value: 10000000, unit: "telematics devices" }),
+          automaticMeterReaders: g("operational", "automaticMeterReaders", { value: 10000000, changeFrom2023: 12 }),
+          viztaPlatformAssets: g("operational", "viztaPlatformAssets", { value: 16900000 }),
+          iesProjects: g("operational", "iesProjects", { count: 40 }),
+          substationAutomation: g("operational", "substationAutomation", { value: 85, unit: "%" }),
+          digitalInfrastructure: g("operational", "digitalInfrastructure", { value: 2.4, unit: "MW" }),
+          batteryStorage: g("operational", "batteryStorage", { value: 0, unit: "MW" }),
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        gridReliability: {
+          saidi: g("gridReliability", "saidi", { value: 72, unit: "NPS score" }),
+          saifi: g("gridReliability", "saifi", { value: 16, unit: "m services" }),
+          transmissionReliability: g("gridReliability", "transmissionReliability", { value: 99.5, unit: "%" }),
+          restorationTime: g("gridReliability", "restorationTime", { value: 3.2, unit: "days" }),
+          source: "Unipol Assicurazioni Operational Report 2024"
+        },
+        targets: {
+          carbonIntensityReduction: g("targets", "carbonIntensityReduction", { target: 63, unit: "%", by: 2030, baseYear: 2019, progress: 42 }),
+          sustainableOperations: g("targets", "sustainableOperations", { target: 100, unit: "%", by: 2030, progress: 72 }),
+          realZeroOperations: g("targets", "realZeroOperations", { by: 2030, description: "Net zero Scope 1&2 emissions" }),
+          portfolioTemperature: g("targets", "portfolioTemperature", { current: 2.1, target: 1.5, unit: "°C" }),
+          scope3OccupierReduction: g("targets", "scope3OccupierReduction", { progress: 30, target: 50, by: 2030, baseYear: 2019 }),
+          supplierEngagement: g("targets", "supplierEngagement", { progress: 55, target: 80, by: 2027 }),
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        cleanEnergy: {
+          ownedPropertyEnergy: g("cleanEnergy", "ownedPropertyEnergy", { value: 2.4, unit: "MW" }),
+          solarOnBuildings: g("cleanEnergy", "solarOnBuildings", { value: 2.4, unit: "MW" }),
+          trainingHours: g("cleanEnergy", "trainingHours", { description: "170,000 training hours", installed: "170,000 hours" }),
+          renewableEnergySourced: g("cleanEnergy", "renewableEnergySourced", { value: 72, unit: "%" }),
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        workforce: {
+          totalEmployees: g("workforce", "totalEmployees", { value: 16000 }),
+          womenPercentage: g("workforce", "womenPercentage", { value: 48, unit: "%" }),
+          trir: g("workforce", "trir", { value: 0.15 }),
+          ltir: g("workforce", "ltir", { value: 0.02 }),
+          fatalities: g("workforce", "fatalities", { value: 0 }),
+          trainingHours: g("workforce", "trainingHours", { value: 170000, unit: "hours total in tech/digital/AI" }),
+          source: "Unipol Assicurazioni Sustainability Report 2024"
+        },
+        context: {
+          warmestYearOnRecord: g("context", "warmestYearOnRecord", { value: 2024 }).value || 2024,
+          temperatureBreached: g("context", "temperatureBreached", { value: 1.5, unit: "°C" }),
+          probabilityOf1_5Breach: g("context", "probabilityOf1_5Breach", { timeframe: "2030s", likelihood: "highly likely" }),
+          worstCaseWarming: g("context", "worstCaseWarming", { value: 3.1, unit: "°C" }),
+          source: "IPCC Climate Report 2024"
+        },
+        nature: {
+          landConservation: g("nature", "landConservation", { value: 400, unit: "new hires" }),
+          waterRecycled: g("nature", "waterRecycled", { value: 65, unit: "%" }),
+          hazardousWasteRecycled: g("nature", "hazardousWasteRecycled", { value: 88, unit: "%" }),
+          source: "Unipol Assicurazioni Environmental Report 2024"
+        },
+        housing: {
+          smartMeterProgress: g("housing", "smartMeterProgress", { current: 60, target: 70, description: "Telematics penetration in motor portfolio" }),
+          gridHardening: g("housing", "gridHardening", { current: 40, target: 90, description: "Uniport bancassurance platform adoption" }),
+          solarRooftop: g("housing", "solarRooftop", { current: 50, target: 65, description: "Digital health engagement rate" })
+        }
+      });
+    } catch (error: any) {
+      console.error("Get climate data error:", error);
+      res.status(500).json({ error: "Failed to get climate data" });
+    }
+  });
+
+  // ============================================================================
+  // INDUSTRY BENCHMARKS API - Full benchmark data with competitor details (DB-backed)
+  // ============================================================================
+
+  app.get("/api/industry-benchmarks", async (_req, res) => {
+    try {
+      const allBenchmarks = await storage.getBenchmarks();
+      const grouped: Record<string, any> = {};
+      for (const b of allBenchmarks) {
+        const cat = b.category || 'general';
+        if (!grouped[cat]) grouped[cat] = {};
+        grouped[cat][b.benchmarkKey] = {
+          name: b.name,
+          value: b.value,
+          unit: b.unit,
+          source: b.source,
+          year: b.year,
+        };
+      }
+      res.json(grouped);
+    } catch (error: any) {
+      console.error("Get industry benchmarks error:", error);
+      res.status(500).json({ error: "Failed to get industry benchmarks" });
+    }
+  });
+
+  // ============================================================================
   // DIVISIONS API - Unipol Business Segments (DB-backed)
   // ============================================================================
   

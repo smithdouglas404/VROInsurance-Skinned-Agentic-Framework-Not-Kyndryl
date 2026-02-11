@@ -14,7 +14,7 @@ import { AgentSidebar } from '@/components/AgentSidebar';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
-import { riskData } from '@/lib/lgData';
+import { useRiskData } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
@@ -128,7 +128,7 @@ function GovernanceItemCard({ item, mode }: { item: TransformedGovernanceItem, m
   );
 }
 
-function RiskCategoryCard({ category }: { category: typeof riskData.categories[0] }) {
+function RiskCategoryCard({ category }: { category: any }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -196,6 +196,7 @@ export default function GovernanceDashboard() {
   const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('governance');
+  const { data: riskData = { categories: [], threeLines: [], overview: {}, emergingRisks: { keyEmergingRisks: [] }, climateRiskCategories: [] } } = useRiskData();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
 

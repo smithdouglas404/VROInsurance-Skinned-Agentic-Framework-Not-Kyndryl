@@ -8,6 +8,7 @@ import { startSyncScheduler } from "./syncScheduler";
 import { storage } from "./storage";
 import { setupWebSocket } from "./websocket";
 import { log } from "./log";
+import { seedAllData } from "./seedData";
 
 const app = express();
 const httpServer = createServer(app);
@@ -61,6 +62,13 @@ app.use((req, res, next) => {
 (async () => {
   registerMCPServer(app);
   await registerRoutes(httpServer, app);
+
+  // Seed all data from lgData.ts into PostgreSQL
+  try {
+    await seedAllData();
+  } catch (e: any) {
+    log(`Data seeding skipped: ${e.message}`);
+  }
 
   // Backfill orphan strategic themes with portfolio linkage
   try {

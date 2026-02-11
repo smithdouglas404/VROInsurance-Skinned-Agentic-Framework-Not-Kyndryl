@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { aiAlerts, industryBenchmarks } from "@/lib/lgData";
+import { useAIAlerts, useBenchmarks, useFullDivision } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
-import { useFullDivision } from "@/hooks/useUnipolData";
 import { formatMoney, formatValueWithUnit } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
@@ -119,6 +118,8 @@ export default function SegmentPage() {
   const [, setLocation] = useLocation();
   const { setPageContext } = usePageContext();
   const [stageFilter, setStageFilter] = useState<string>("all");
+  const { data: aiAlerts = [] } = useAIAlerts();
+  const { data: industryBenchmarks } = useBenchmarks();
   
   // Fetch projects from database API
   const { data: enrichedProjects = [], isLoading: isLoadingProjects } = useEnrichedProjects();

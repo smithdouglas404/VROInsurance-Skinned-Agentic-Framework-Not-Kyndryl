@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { riskData, aiAlerts } from "@/lib/lgData";
+import { useAIAlerts, useRiskData } from "@/hooks/useUnipolData";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ScatterChart, Scatter, ZAxis, Cell } from "recharts";
 
 export default function RiskCenter() {
@@ -15,6 +15,8 @@ export default function RiskCenter() {
   const { setPageContext } = usePageContext();
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
+  const { data: aiAlerts = [] } = useAIAlerts();
+  const { data: riskData = { categories: [], threeLines: [], overview: { largestExposures: [], cro: '' }, emergingRisks: { keyEmergingRisks: [], description: '' }, climateRiskCategories: [] } } = useRiskData();
 
   // Update page context for Ask PM
   useEffect(() => {
