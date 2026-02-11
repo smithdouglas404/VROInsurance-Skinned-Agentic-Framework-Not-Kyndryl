@@ -574,7 +574,7 @@ function DashboardContent() {
                     <p>† Scope 1 & 2 emissions: -63% by 2030, Net Zero by 2050 | Scope 3: -50% by 2030</p>
                     <p>† 40% of premiums from products with environmental and social value</p>
                     <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
-                    <p>† NPS improvement for proprietary network services (target >75)</p>
+                    <p>† NPS improvement for proprietary network services (target: 75+)</p>
                     <p className="font-medium text-gray-600 mt-2 mb-1">Actuals — Progress Tracking</p>
                     <p>† H1 2025: Total premiums €9.2bn, Combined ratio 92.7%, Solvency II 222%, Consolidated profit €622m — Unipol Group Consolidated Interim Financial Report H1 2025</p>
                     <p>† 9M25: Segment results, Motor CoR 94.2%, Non-Motor CoR 90.1%, Life GWP €5,862m, Health & Bancassurance volumes — Unipol Group 9-Month 2025 Financial Results, December 2025</p>
