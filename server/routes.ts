@@ -52,33 +52,29 @@ const parsePolicyRequestSchema = z.object({
   documentId: z.string().optional().nullable(),
 });
 
-// Legacy slug mapping for backward compatibility (maps old URLs to current database IDs)
-// Supports both short IDs (motor-insurance, non-motor-insurance) and legacy IDs (fpl, neer)
 const legacyDivisionSlugs: Record<string, string[]> = {
-  // Primary Unipol division IDs
-  'motor-insurance': ['motor-insurance', 'fpl'],
-  'non-motor-insurance': ['non-motor-insurance', 'neer'],
-  'bancassurance': ['bancassurance', 'corporate-other'],
-  // Legacy energy utility aliases (backward compatibility)
-  'fpl': ['motor-insurance', 'fpl'],
-  'neer': ['non-motor-insurance', 'neer'],
-  'corporate-other': ['bancassurance', 'corporate-other'],
-  'florida-power-light': ['motor-insurance', 'fpl'],
-  'unipol-resources': ['non-motor-insurance', 'neer'],
-  'corporate-and-other': ['bancassurance', 'corporate-other'],
-  // Legacy L&G aliases
-  'lgim': ['non-motor-insurance', 'neer'],
-  'lgc': ['bancassurance', 'corporate-other'],
-  'lgri': ['motor-insurance', 'fpl'],
-  'lgr': ['motor-insurance', 'fpl'],
-  'lgf': ['bancassurance', 'corporate-other'],
-  'lgi': ['bancassurance', 'corporate-other'],
-  'asset-management': ['non-motor-insurance', 'neer'],
-  'institutional-retirement': ['motor-insurance', 'fpl'],
-  'retail': ['motor-insurance', 'fpl'],
-  'capital': ['bancassurance', 'corporate-other'],
-  'insurance': ['bancassurance', 'corporate-other'],
-  'fintech': ['bancassurance', 'corporate-other'],
+  'motor': ['div-motor'],
+  'motor-insurance': ['div-motor'],
+  'non-motor': ['div-nonmotor'],
+  'non-motor-insurance': ['div-nonmotor'],
+  'health': ['div-health'],
+  'health-insurance': ['div-health'],
+  'life': ['div-life'],
+  'life-insurance': ['div-life'],
+  'agency': ['div-agency'],
+  'agency-network': ['div-agency'],
+  'bancassurance': ['div-bancassurance'],
+  'bper-bancassurance': ['div-bancassurance'],
+  'corporate': ['div-corporate'],
+  'corporate-other': ['div-corporate'],
+  'corporate-and-other': ['div-corporate'],
+  'div-motor': ['div-motor'],
+  'div-nonmotor': ['div-nonmotor'],
+  'div-health': ['div-health'],
+  'div-life': ['div-life'],
+  'div-agency': ['div-agency'],
+  'div-bancassurance': ['div-bancassurance'],
+  'div-corporate': ['div-corporate'],
 };
 
 // Try each possible ID until one works (handles both dev and prod database IDs)

@@ -53,7 +53,6 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   return `${numValue}${unitStr}`;
 }
 
-// Slug mapping for Unipol segment IDs (with backward compatibility)
 const legacySlugs: Record<string, string> = {
   'motor': 'motor',
   'motor-insurance': 'motor',
@@ -61,29 +60,36 @@ const legacySlugs: Record<string, string> = {
   'non-motor-insurance': 'non-motor',
   'health': 'health',
   'health-insurance': 'health',
+  'life': 'life',
+  'life-insurance': 'life',
   'agency': 'agency',
   'agency-network': 'agency',
   'bancassurance': 'bancassurance',
-  'bper-bancassurance': 'bancassurance'
+  'bper-bancassurance': 'bancassurance',
+  'corporate': 'corporate',
+  'corporate-other': 'corporate',
+  'corporate-and-other': 'corporate',
 };
 
-// Segment name mapping for filtering enriched projects (Unipol segment names)
 const segmentNameMapping: Record<string, string[]> = {
-  'motor': ['Motor Insurance', 'UnipolSai Motor'],
-  'non-motor': ['Non-Motor Insurance', 'UnipolSai Non-Motor'],
-  'health': ['Health Insurance', 'UniSalute Health'],
-  'agency': ['Agency Network', 'Agency'],
-  'bancassurance': ['Bancassurance', 'BPER Bancassurance'],
-  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Agency Network', 'Bancassurance']
+  'motor': ['Motor Insurance'],
+  'non-motor': ['Non-Motor Insurance'],
+  'health': ['Health Insurance'],
+  'life': ['Life Insurance'],
+  'agency': ['Agency Network'],
+  'bancassurance': ['Bancassurance'],
+  'corporate': ['Corporate & Holding'],
+  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding']
 };
 
-// Segment ID to Portfolio ID mapping for VRO/PMO metrics
 const segmentToPortfolioMapping: Record<string, string> = {
   'motor': 'portfolio-motor',
   'non-motor': 'portfolio-nonmotor',
   'health': 'portfolio-health',
+  'life': 'portfolio-life',
   'agency': 'portfolio-agency',
   'bancassurance': 'portfolio-banca',
+  'corporate': 'portfolio-corporate',
 };
 
 // Helper to parse keyResults JSON string
