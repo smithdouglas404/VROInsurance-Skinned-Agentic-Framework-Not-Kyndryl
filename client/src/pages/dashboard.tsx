@@ -529,7 +529,7 @@ function DashboardContent() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Brain className="h-5 w-5 text-purple-600" />
-                  <h2 className="text-lg font-bold text-gray-900">AI Agent Alerts — 9M25 Actuals</h2>
+                  <h2 className="text-lg font-bold text-gray-900">AI Agent Alerts — 9M25 Actuals cross-referenced with the Strategic Plan targets</h2>
                   <Badge variant="outline" className="text-xs">{aiAlerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length} Active</Badge>
                 </div>
               </div>
