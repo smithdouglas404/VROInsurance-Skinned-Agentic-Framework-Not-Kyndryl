@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, ChevronDown, ChevronUp, CheckCircle2, Zap } from "lucide-react";
 import type { AIAlert } from "@/hooks/useUnipolData";
 
-const severityConfig = {
+const severityConfig: Record<string, { bg: string; border: string; iconBg: string; iconColor: string; badge: string }> = {
   critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },
+  high: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },
   warning: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700" },
+  medium: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700" },
+  low: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700" },
   info: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700" },
   success: { bg: "bg-green-50", border: "border-l-green-500", iconBg: "bg-green-100", iconColor: "text-green-600", badge: "bg-green-100 text-green-700" },
 };
@@ -28,7 +31,7 @@ interface AIAgentRecommendationProps {
 export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", onAction, onNotify }: AIAgentRecommendationProps) {
   const [expanded, setExpanded] = useState(false);
   const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
-  const config = severityConfig[alert.severity];
+  const config = severityConfig[alert.severity] || severityConfig.info;
 
   const handleNotify = (label: string, recipient: string, channel: string) => {
     const key = `${alert.id}-${recipient}-${channel}`;
