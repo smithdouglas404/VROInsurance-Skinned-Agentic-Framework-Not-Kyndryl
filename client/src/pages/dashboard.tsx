@@ -559,21 +559,27 @@ function DashboardContent() {
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
                   <div className="text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium text-gray-600 mb-1">Interim & Annual Reports</p>
-                    <p>† Total premiums (€9.2bn H1 2025): Unipol Group Consolidated Interim Financial Report H1 2025, p.12</p>
-                    <p>† Combined ratio (92.7%): Unipol Group Consolidated Interim Financial Report H1 2025, p.20</p>
-                    <p>† Solvency II ratio (222%): Unipol Group Consolidated Interim Financial Report H1 2025, p.19</p>
-                    <p>† Consolidated profit (€622m): Unipol Group Consolidated Interim Financial Report H1 2025, p.18</p>
-                    <p>† 9M25 segment results & operational KPIs: Unipol Group 9-Month 2025 Financial Results, December 2025</p>
-                    <p>† Motor CoR (94.2%), Non-Motor CoR (90.1%): Unipol Group 9M25 Results, Segment Reporting</p>
-                    <p>† Life GWP (€5,862m), Health premiums, Bancassurance volumes: Unipol Group 9M25 Results</p>
-                    <p className="font-medium text-gray-600 mt-2 mb-1">Strategic Plan & Governance</p>
-                    <p>† Strategic Plan targets (€3.8bn cumulative profit, 92% CoR, €10.6bn Non-Life premiums): Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", March 2025</p>
-                    <p>† 4 strategic pillars & transformation roadmap: Unipol 2025-2027 Strategic Plan, pp.15-42</p>
-                    <p>† Capital allocation & dividend policy (€2.2bn cumulative): Unipol 2025-2027 Strategic Plan, p.48</p>
-                    <p>† DDL 1182 Nat Cat mandatory insurance: Italian Parliament, Legislative Decree 1182/2024</p>
-                    <p>† DORA ICT compliance requirements: EU Regulation 2022/2554 (DORA), effective January 2025</p>
-                    <p>† IVASS regulatory filings & ML pricing compliance: IVASS Regulation 40/2018</p>
+                    <p className="font-medium text-gray-600 mb-1">2025-2027 Strategic Plan "Stronger|Faster|Better" (March 2025) — Primary Tracking Framework</p>
+                    <p>† Insurance KPI targets: Non-Life Premiums €10.6bn, Motor €4.9bn, Non-Motor €4.2bn, Health €1.4bn, Non-Life CoR 92.0%, Life Premiums €7.4bn (pp.38-39)</p>
+                    <p>† Financial KPI targets: €3.8bn cumulative consolidated net profit, €3.4bn Insurance Group net profit (~+13% EPS CAGR), €2.2bn cumulative dividends (~+10% DPS CAGR) (pp.39-40)</p>
+                    <p>† 4 Strategic Pillars: Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution Network, Better Tech & People Skills (pp.12-35)</p>
+                    <p>† Motor value drivers: ~95% CoR target, 6bn telematics journeys, 130+ pricing variables, Smart Move device rollout (p.18)</p>
+                    <p>† Non-Motor value drivers: ~90% CoR target, Nat Cat claims model, product design engineering, de-risking & exposures management (pp.19-23)</p>
+                    <p>† Life & Health: €1.0bn New Business Value, phygital health offering, 16m health services, bancassurance Life €3.4bn (pp.24-28, 32)</p>
+                    <p>† Distribution: Agency Network €8.3bn Non-Life (+3.9% CAGR), Bancassurance €1.0bn Non-Life (+24.0% CAGR), new CRM system (pp.31-32)</p>
+                    <p>† Tech & People: €500m tech investments, 400 new tech/data hires, AI along entire value chain, GenAI scale-up (pp.34-35)</p>
+                    <p>† Capital generation: €3.6bn organic capital generation, €1.0bn organic excess post-dividends (p.41)</p>
+                    <p className="font-medium text-gray-600 mt-2 mb-1">2025-2027 Sustainability Plan — ESG Targets</p>
+                    <p>† €600m+ SCR Nat Cat capital allocated for mandatory business coverage</p>
+                    <p>† Scope 1 & 2 emissions: -63% by 2030, Net Zero by 2050 | Scope 3: -50% by 2030</p>
+                    <p>† 40% of premiums from products with environmental and social value</p>
+                    <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
+                    <p>† NPS improvement for proprietary network services (target >75)</p>
+                    <p className="font-medium text-gray-600 mt-2 mb-1">Actuals — Progress Tracking</p>
+                    <p>† H1 2025: Total premiums €9.2bn, Combined ratio 92.7%, Solvency II 222%, Consolidated profit €622m — Unipol Group Consolidated Interim Financial Report H1 2025</p>
+                    <p>† 9M25: Segment results, Motor CoR 94.2%, Non-Motor CoR 90.1%, Life GWP €5,862m, Health & Bancassurance volumes — Unipol Group 9-Month 2025 Financial Results, December 2025</p>
+                    <p className="font-medium text-gray-600 mt-2 mb-1">Regulatory Framework</p>
+                    <p>† DDL 1182 Nat Cat mandatory insurance (Legislative Decree 1182/2024) | DORA ICT compliance (EU Reg. 2022/2554, Jan 2025) | IVASS Reg. 40/2018 ML pricing</p>
                   </div>
                 </div>
                 <div className="text-right">
