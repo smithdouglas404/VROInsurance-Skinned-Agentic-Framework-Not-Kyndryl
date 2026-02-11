@@ -268,14 +268,25 @@ export default function SegmentPage() {
   
   // Filter to this segment's division
   const segmentNames = segmentNameMapping[segmentKey] || segmentNameMapping['default'] || [];
-  const segmentProjects = useMemo(() => {
+  const allDivisionIdVariants = useMemo(() => {
+    const variants = new Set<string>();
     if (divisionId) {
-      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionId);
+      variants.add(divisionId);
+      variants.add(`div-${divisionId}`);
+      if (divisionId === 'non-motor') variants.add('div-nonmotor');
+      if (divisionId === 'bancassurance') variants.add('div-bancassurance');
+      if (divisionId.startsWith('div-')) variants.add(divisionId.replace('div-', ''));
+    }
+    return variants;
+  }, [divisionId]);
+  const segmentProjects = useMemo(() => {
+    if (allDivisionIdVariants.size > 0) {
+      const byDivision = enrichedProjects.filter(p => allDivisionIdVariants.has(p.divisionId || ''));
       if (byDivision.length > 0) return byDivision;
     }
     if (segmentNames.length === 0) return enrichedProjects;
     return enrichedProjects.filter(p => segmentNames.includes(p.bu));
-  }, [divisionId, segmentNames, enrichedProjects]);
+  }, [allDivisionIdVariants, segmentNames, enrichedProjects]);
   
   const [selectedEntity, setSelectedEntity] = useState<{ type: string; id: string } | null>(null);
   
