@@ -122,18 +122,18 @@ async function seed() {
 
   // ============ MAP BU NAMES TO DIVISION IDs ============
   const buToDivision: Record<string, string> = {
-    'Motor Insurance': 'motor',
-    'Non-Motor Insurance': 'non-motor',
-    'Health Insurance': 'health',
-    'Life Insurance': 'life',
-    'Agency Network': 'agency',
-    'Bancassurance': 'bancassurance',
-    'Climate Change': 'corporate',
+    'Motor Insurance': 'div-motor',
+    'Non-Motor Insurance': 'div-nonmotor',
+    'Health Insurance': 'div-health',
+    'Life Insurance': 'div-life',
+    'Agency Network': 'div-agency',
+    'Bancassurance': 'div-bancassurance',
+    'Climate Change': 'div-climate',
   };
 
   // ============ 18 PROJECTS ============
   for (const proj of safeProjects) {
-    const divId = buToDivision[proj.bu] || 'corporate';
+    const divId = buToDivision[proj.bu] || 'div-corporate';
     
     await db.insert(projects).values({
       id: proj.id,

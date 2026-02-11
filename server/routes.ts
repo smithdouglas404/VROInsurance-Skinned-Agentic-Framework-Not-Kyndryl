@@ -1581,18 +1581,6 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       console.log('[Seed] Existing projects deleted.');
       
-      const divNameToId: Record<string, string> = {
-        'Motor Insurance': 'motor', 'Non-Motor Insurance': 'non-motor', 'Non-Life Insurance': 'non-motor',
-        'Health Insurance': 'health', 'Health & Welfare': 'health', 'Life Insurance': 'life',
-        'Agency Network': 'agency', 'Distribution': 'agency', 'Bancassurance': 'bancassurance',
-        'Corporate & Holding': 'corporate', 'Corporate': 'corporate',
-        'Technology & Digital': 'tech', 'Group IT': 'tech',
-        'Actuarial & Pricing': 'motor', 'Claims Operations': 'motor', 'Connected Insurance': 'motor',
-        'Nat Cat & Specialty': 'non-motor', 'UniSalute': 'health', 'Product Development': 'life',
-        'Agency Excellence': 'agency', 'BPER Partnership': 'bancassurance',
-        'Data & Analytics': 'tech', 'Information Security': 'tech', 'Sustainability Office': 'corporate',
-      };
-      
       // Seed projects from templates
       let projectsCreated = 0;
       const templates = await storage.getProjectTemplates();
@@ -1603,6 +1591,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         for (const template of templates) {
           try {
             const rawData = JSON.parse(template.templateData);
+            // Handle both { project: {...}, features: [...] } and flat { name: ..., features: [...] } structures
             const projectData = rawData.project || rawData;
             const featuresData = rawData.features || projectData.features || [];
             const resourcesData = rawData.resources || projectData.resources || [];
@@ -1610,14 +1599,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             const milestonesData = rawData.milestones || projectData.milestones || [];
             const risksData = rawData.risks || projectData.risks || [];
             
-            const rawDiv = projectData.divisionId || projectData.division || '';
-            const resolvedDivisionId = divNameToId[rawDiv] || rawDiv;
-            
             const project = await storage.createProject({
               name: projectData.name,
               description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
               businessUnitId: projectData.businessUnitId || projectData.bu,
-              divisionId: resolvedDivisionId,
+              divisionId: projectData.divisionId || projectData.division,
               status: projectData.status || 'planning',
               startDate: projectData.startDate ? new Date(projectData.startDate) : (projectData.timeline?.startDate ? new Date(projectData.timeline.startDate) : null),
               endDate: projectData.endDate ? new Date(projectData.endDate) : (projectData.timeline?.endDate ? new Date(projectData.timeline.endDate) : null),
