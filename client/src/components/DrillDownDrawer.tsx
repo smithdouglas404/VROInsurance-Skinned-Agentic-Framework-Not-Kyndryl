@@ -1443,7 +1443,48 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
   };
 
   const metricConfig = entityType === 'metric' ? metricConfigs[entityId] : null;
-  
+
+  const actionNarratives: Record<string, string> = {
+    'current-roi': 'Accelerate Claims Automation and Customer Portal rollouts — these two initiatives account for 77% of portfolio returns. Redirect €2.1M from underperforming Digital Workplace workstreams into Claims Digitalization, where every €1 invested is returning €1.64.',
+    'net-present-value': 'Lock in the Longevity Model Upgrade gains by completing UAT this quarter — it alone contributes €12.4M of the €36.25M NPV. Delay risks a 15% NPV erosion due to discount rate sensitivity. Bring the API Gateway integration forward to capture an additional €3M in projected savings.',
+    'timeline-progress': 'Resolve the 3 integration blockers holding up Phase 2 completion: data migration validation, vendor API access, and environment provisioning. Run parallel workstreams for integration testing to recover the 6% schedule variance before Phase 3 kickoff.',
+    'budget-utilization': 'Reallocate €1.2M surplus from Infrastructure (running 5.6% under budget) into the Analytics and Digital portfolios, which have the highest marginal ROI. Close out 2 completed vendor contracts to release committed but unspent funds.',
+    'cycle-time': 'Reduce the Testing & QA bottleneck (4.8 days of the 19-day cycle) by implementing automated regression suites and parallel test execution. Target: bring total cycle time from 19 to 14 days by end of Q2, with Code Review streamlined through async review tooling.',
+    'flow-efficiency': 'Maintain the 69% flow efficiency — already 19 points above target. Focus optimization on the Testing phase (62% efficiency) by reducing handoff wait times between Development and QA. Deploy automated deployment pipelines to keep Deployment at its current 82% efficiency.',
+    'throughput': 'Close the 14-item gap to target by scaling the team with 2 additional feature squads and investing in CI/CD automation. Shift 30% of bug-fix capacity to proactive tech-debt reduction, which has shown a 1.4x multiplier effect on feature throughput in prior sprints.',
+    'wip-items': 'Hold WIP at 9 items — within the 12-item limit and approaching the 8-item target. Use the 3 available slots strategically for high-priority PI objectives only. Avoid starting new low-priority items until at least 2 current items move to deployment.',
+    'vro-metric-001': 'Push Strategic ROI from 84% to the 85% target by accelerating the Customer Experience Platform (currently +€8.7M vs €12.1M budget). The remaining 1% gap can be closed by completing 2 delayed CX features that together unlock €1.8M in projected value.',
+    'vro-metric-002': 'Improve delivery predictability from 80% to 90% by reducing scope volatility in the 6 amber-status projects. Implement stricter PI commitment protocols — the 3 red projects (58% predictability) need dedicated Scrum Masters and weekly executive check-ins.',
+    'vro-metric-003': 'Focus on Objective 4 (78%) which is pulling down the 88% overall OKR achievement. Assign a dedicated cross-functional team to the 3 lagging Key Results. The other 3 objectives are exceeding targets and can be maintained with current resource levels.',
+    'vro-metric-004': 'Intervene immediately on the 3 red-status projects (13% of portfolio) dragging success rate to 61%. Assign TMO recovery leads, reset milestones, and escalate vendor-related blockers. Converting just 2 amber projects to green would lift the rate to 70%.',
+    'vro-metric-005': 'Close the 2-point velocity gap by sharing best practices from Enterprise Technology (62 pts) with Motor Insurance (51 pts) and Corporate (48 pts). Sprint commitment at 96% shows capacity planning is solid — the gap is in execution speed, not planning.',
+    'governance-decisions': 'Complete the Environmental Compliance Audit review within 4 days to maintain the 87% on-time governance rate. Queue the next cycle decisions early to avoid end-of-quarter bottlenecks.',
+    'governance-pending': 'Prioritize the Environmental Compliance Audit (due in 4 days) — regulatory submission deadline is non-negotiable. Begin IVASS Attestation scheduling now to avoid last-minute resource conflicts.',
+    'governance-compliance': 'Close the Solvency II reporting gap (91% vs 95% target) by completing the risk data integration project. ANIA Standards (89%) need a dedicated compliance workstream in Q2 to reach target.',
+    'governance-high-risks': 'Accelerate the remaining 15% of the Catastrophe Event Exposure mitigation plan — this is the €1.2B exposure item. Assign dedicated resources to the IVASS Audit Finding remediation (data access controls) before the 30-day regulatory deadline.',
+    'governance-cro': 'Resolve the 2 executive escalations this week: Claims Reliability decision (3-day deadline) and Vendor Contract renegotiation (7-day deadline). Schedule the CRO quarterly risk review for February to maintain governance cadence.',
+    'planning-phase': 'Secure 3 senior developers for Phase 4 (Testing) preparation — resource request due in 14 days. Follow up on the external API access dependency with the vendor to unblock integration work in the current Development phase.',
+    'planning-progress': 'Address the 5% schedule variance in Corporate Projects (61% complete vs 72% for Motor). Conduct a recovery planning session with the 3 delayed project leads. Motor Insurance is ahead and can serve as a template for process improvements.',
+    'planning-budget': 'Reallocate a portion of the €8M underspend from Digital Expansion (48% spent) to Technology Investments (55% spent) where ROI is proven. Resolve vendor delays causing the Digital Expansion budget lag.',
+    'planning-deadlines': 'Escalate the System Cutover (due in 35 days, at risk due to integration testing delays) to the TMO for recovery planning. Close the Vendor Contract negotiation (14 days) to unblock downstream work. Document lessons from the Q1 missed milestone.',
+    'planning-projects': 'Focus recovery efforts on the 2 red-status projects: Legacy Migration (data validation blocker) and Customer Portal (vendor resource gap). The 4 amber projects need weekly status reviews to prevent further deterioration.',
+    'finops-budget': 'Review the €300M unallocated budget against the pipeline of approved but unfunded initiatives. Prioritize allocation to initiatives with the highest strategic alignment scores from the VRO.',
+    'finops-spend': 'Ramp up Digital Expansion spend in Q2 — currently at 48% utilization versus the 65% plan. The €200M projected underspend signals vendor delivery delays that need executive escalation to avoid carrying unspent capital into Q4.',
+    'finops-forecast': 'Update the forecast model with Q1 actuals within 3 days to maintain 87% confidence level. The €200M favorable variance is mostly from timing — committed spend at €1.8B will accelerate in H2, so the true savings are closer to €80M.',
+    'finops-savings': 'Execute the 3 overlapping vendor contracts consolidation (€17M identified savings) within 30 days. Procurement Optimization (€28M realized) proves the playbook works — apply the same approach to Process Automation to convert the €18M in-progress savings to realized.',
+    'finops-profit': 'Prepare Q1 earnings board materials (due in 12 days) highlighting the 12% YoY growth and Motor Insurance contribution at 59% of total profit. Flag the Corporate segment (6% of profit) as an area for strategic review to improve margin contribution.',
+    'ocm-readiness': 'Address the Cultural Adoption gap (62%) through targeted field interventions — this is the weakest dimension dragging overall readiness to 72%. Schedule town halls in the 3 lowest-scoring regions and deploy change champions from the Leadership group (89% aligned) to mentor field teams.',
+    'ocm-training': 'Send completion reminders to the 298 employees who haven\'t started mandatory Process Change Training. Prioritize the 890 in-progress enrollees to finish within 21 days. Compliance Training (98%) shows the model works when deadlines are enforced.',
+    'ocm-sentiment': 'Schedule immediate town halls in the 3 field operations territories showing negative NPS (-8). Activate change champions in Middle Management (NPS +12) to bridge the gap — Corporate Staff (+48) and Executive Sponsors (+65) can provide testimonials and visible support.',
+    'ocm-satisfaction': 'Refresh the Compliance Training curriculum (3.8/5 rating) based on participant feedback requesting updated content. The Leadership Programs (4.6/5) and Technical Training (4.3/5) formats can serve as templates for the refresh.',
+    'ocm-staff': 'Increase change support capacity for the 3,200 high-impact employees — the current 1:85 support ratio is stretched thin for this group. Motor Insurance Operations (9,200 impacted staff, 56% of total) needs dedicated OCM resources during the peak transition period.',
+    'tmo-adoption': 'Launch a targeted mobile app adoption campaign for field crews — at 65%, it\'s the lowest adoption category and 20 points below target. Digital Workflows (82%) show strong adoption when training is role-specific, so replicate that approach for mobile.',
+    'tmo-users': 'Identify 150 additional power user candidates from the 8,900 daily active users to grow the power user base from 1,850 to 2,000. Focus on Motor Insurance users (8,100 total) where daily engagement is highest and power user conversion potential is strongest.',
+    'tmo-initiatives': 'Expedite device procurement for the Field Mobility initiative (Critical, €8M at risk) — this is the only at-risk item blocking the initiative portfolio. The 8 completed initiatives (€86M delivered) demonstrate strong execution capability when supply chain is secure.',
+    'tmo-value': 'Validate the €42M projected value pipeline in the Q2 review (due in 21 days). The €86M already realized (67% of total) provides a strong foundation. Focus validation on New Capabilities (€42M projected) which has the highest uncertainty.',
+    'tmo-at-risk': 'Convene an emergency meeting on the Field Mobility device shortage (Critical, €8M at risk) — this is the highest-value risk item. Assign a dedicated data quality team to the Analytics Rollout issues in 2 regions (€3M at risk). Negotiate the Training Platform vendor timeline slip (€1M at risk).',
+  };
+
   const metricDrilldown = metricConfig ? {
     entityType: 'metric' as const,
     entityId,
@@ -1456,10 +1497,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     metrics: metricConfig.metrics,
     projectBreakdown: metricConfig.projectBreakdown,
     actions: (metricConfig as any).pendingAlerts?.length > 0 ? [] : [
-      { id: 'analyze', label: 'Deep Dive Analysis', type: 'investigate' },
-      { id: 'forecast', label: 'Run Forecast Scenario', type: 'accelerate' },
-      { id: 'alert', label: 'Set Alert Threshold', type: 'mitigate' },
-      { id: 'report', label: 'Generate Report', type: 'escalate' }
+      { id: 'narrative', label: (actionNarratives as Record<string, string>)[entityId] || metricConfig.insight, type: 'investigate' },
     ],
     pendingAlerts: (metricConfig as any).pendingAlerts || [],
     history: [
@@ -2030,28 +2068,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
-                          <div className="space-y-2">
-                            {displayData.actions.map((action) => (
-                              <div
-                                key={action.id}
-                                className="flex items-start gap-2 py-2 px-3 rounded-md bg-gray-50 border border-gray-100"
-                                data-testid={`action-${action.id}`}
-                              >
-                                <Badge 
-                                  variant="outline" 
-                                  className={
-                                    action.type === 'mitigate' ? 'bg-red-50 text-red-700 mt-0.5' :
-                                    action.type === 'accelerate' ? 'bg-green-50 text-green-700 mt-0.5' :
-                                    action.type === 'escalate' ? 'bg-amber-50 text-amber-700 mt-0.5' :
-                                    'bg-blue-50 text-blue-700 mt-0.5'
-                                  }
-                                >
-                                  {action.type}
-                                </Badge>
-                                <span className="text-sm text-gray-700">{action.label}</span>
-                              </div>
-                            ))}
-                          </div>
+                          <p className="text-sm text-gray-700 leading-relaxed" data-testid="actions-narrative">
+                            {displayData.actions.map(a => a.label).join('. ')}.
+                          </p>
                         </CardContent>
                       </Card>
                     )}
