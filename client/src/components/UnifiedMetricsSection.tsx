@@ -22,16 +22,6 @@ interface DashboardMetricsResponse {
   timestamp: string;
 }
 
-interface ChangeNotification {
-  id: string;
-  name: string;
-  oldValue: number;
-  newValue: number;
-  unit: string;
-  domain: 'VRO' | 'PMO';
-  timestamp: number;
-}
-
 function MetricCard({ 
   metric, 
   prevValue,
@@ -46,6 +36,7 @@ function MetricCard({
   const progress = metric.targetValue > 0 ? Math.min(100, (metric.currentValue / metric.targetValue) * 100) : 0;
   const isOnTrack = progress >= 90;
   const hasChanged = prevValue !== undefined && prevValue !== metric.currentValue;
+  const delta = prevValue !== undefined ? metric.currentValue - prevValue : 0;
   const trend = prevValue !== undefined 
     ? (metric.currentValue > prevValue ? 'up' : metric.currentValue < prevValue ? 'down' : 'stable')
     : 'stable';
@@ -55,22 +46,46 @@ function MetricCard({
     ? { bg: 'bg-blue-50', border: 'border-blue-200', accent: 'text-blue-600', ring: 'ring-blue-400' }
     : { bg: 'bg-purple-50', border: 'border-purple-200', accent: 'text-purple-600', ring: 'ring-purple-400' };
   
+  const [showChange, setShowChange] = useState(false);
+
+  useEffect(() => {
+    if (hasChanged) {
+      setShowChange(true);
+      const timer = setTimeout(() => setShowChange(false), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [hasChanged, metric.currentValue]);
+
   return (
     <motion.div
       animate={hasChanged ? { 
         scale: [1, 1.02, 1], 
-        backgroundColor: domain === 'VRO' 
-          ? ['rgba(59, 130, 246, 0)', 'rgba(59, 130, 246, 0.1)', 'rgba(59, 130, 246, 0)']
-          : ['rgba(147, 51, 234, 0)', 'rgba(147, 51, 234, 0.1)', 'rgba(147, 51, 234, 0)']
       } : {}}
       transition={{ duration: 0.5 }}
       className={cn(
-        `${domainColors.bg} ${domainColors.border} border rounded-lg p-4 transition-all hover:shadow-md cursor-pointer`,
+        `${domainColors.bg} ${domainColors.border} border rounded-lg p-4 transition-all hover:shadow-md cursor-pointer relative overflow-hidden`,
         hasChanged && `ring-2 ${domainColors.ring} ring-opacity-50`
       )}
       data-testid={`metric-card-${metric.id}`}
       onClick={onClick}
     >
+      <AnimatePresence>
+        {showChange && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.3 }}
+            className={cn(
+              "absolute top-1 right-1 px-2 py-0.5 rounded-md text-[10px] font-bold z-10 shadow-sm",
+              delta > 0 ? "bg-green-100 text-green-700 border border-green-300" : "bg-orange-100 text-orange-700 border border-orange-300"
+            )}
+          >
+            {prevValue} → {metric.currentValue} ({delta > 0 ? '+' : ''}{delta})
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-gray-700 truncate pr-2">{metric.name}</span>
         <TrendIcon className={cn(
@@ -112,51 +127,6 @@ function MetricCard({
   );
 }
 
-function ChangeNotificationBox({ notification, onDismiss }: { notification: ChangeNotification; onDismiss: () => void }) {
-  const delta = notification.newValue - notification.oldValue;
-  const isPositive = delta > 0;
-  const domainColor = notification.domain === 'VRO' ? 'blue' : 'purple';
-
-  useEffect(() => {
-    const timer = setTimeout(onDismiss, 4000);
-    return () => clearTimeout(timer);
-  }, [onDismiss]);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -10, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -10, scale: 0.95 }}
-      transition={{ duration: 0.3 }}
-      className={cn(
-        "px-3 py-2 rounded-lg shadow-lg border text-xs flex items-center gap-2",
-        domainColor === 'blue'
-          ? "bg-blue-50 border-blue-300 text-blue-800"
-          : "bg-purple-50 border-purple-300 text-purple-800"
-      )}
-      data-testid={`change-notification-${notification.id}`}
-    >
-      {isPositive ? (
-        <TrendingUp className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
-      ) : (
-        <TrendingDown className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
-      )}
-      <span className="font-medium">{notification.name}</span>
-      <span className="text-gray-500">{notification.oldValue}</span>
-      <span className="text-gray-400">→</span>
-      <span className={cn("font-bold", isPositive ? "text-green-600" : "text-orange-600")}>
-        {notification.newValue}{notification.unit}
-      </span>
-      <span className={cn(
-        "ml-1 font-semibold",
-        isPositive ? "text-green-600" : "text-orange-600"
-      )}>
-        ({isPositive ? '+' : ''}{delta})
-      </span>
-    </motion.div>
-  );
-}
-
 interface UnifiedMetricsSectionProps {
   onDrillDown?: (type: string, id: string) => void;
 }
@@ -164,7 +134,6 @@ interface UnifiedMetricsSectionProps {
 export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProps) {
   const prevMetricsRef = useRef<Record<string, number>>({});
   const [prevValues, setPrevValues] = useState<Record<string, number>>({});
-  const [changeNotifications, setChangeNotifications] = useState<ChangeNotification[]>([]);
 
   const { data, isLoading, isError, error } = useQuery<DashboardMetricsResponse>({
     queryKey: ['dashboard-metrics'],
@@ -182,26 +151,17 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
     const allMetrics = [...data.vro, ...data.pmo];
     const currentMap = prevMetricsRef.current;
-    const newNotifications: ChangeNotification[] = [];
+    let anyChanged = false;
 
     for (const m of allMetrics) {
       if (currentMap[m.id] !== undefined && currentMap[m.id] !== m.currentValue) {
-        const domain: 'VRO' | 'PMO' = data.vro.some(v => v.id === m.id) ? 'VRO' : 'PMO';
-        newNotifications.push({
-          id: m.id,
-          name: m.name,
-          oldValue: currentMap[m.id],
-          newValue: m.currentValue,
-          unit: m.unit,
-          domain,
-          timestamp: Date.now(),
-        });
+        anyChanged = true;
+        break;
       }
     }
 
-    if (newNotifications.length > 0) {
+    if (anyChanged) {
       setPrevValues({ ...currentMap });
-      setChangeNotifications(prev => [...newNotifications, ...prev].slice(0, 5));
     }
 
     const newMap: Record<string, number> = {};
@@ -211,18 +171,10 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     prevMetricsRef.current = newMap;
   }, [data]);
 
-  const dismissNotification = (id: string, timestamp: number) => {
-    setChangeNotifications(prev => prev.filter(n => !(n.id === id && n.timestamp === timestamp)));
-  };
-
   const vroMetrics = data?.vro || [];
   const pmoMetrics = data?.pmo || [];
   const lastUpdate = data?.timestamp ? new Date(data.timestamp) : new Date();
   const isLive = !!data;
-
-  const getPrevValue = (id: string): number | undefined => {
-    return prevValues[id];
-  };
 
   if (isLoading) {
     return (
@@ -252,26 +204,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
   }
 
   return (
-    <div className="space-y-6 relative">
-      <AnimatePresence>
-        {changeNotifications.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1"
-          >
-            {changeNotifications.map((n) => (
-              <ChangeNotificationBox 
-                key={`${n.id}-${n.timestamp}`}
-                notification={n}
-                onDismiss={() => dismissNotification(n.id, n.timestamp)}
-              />
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
@@ -313,7 +246,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
               <MetricCard 
                 key={metric.id}
                 metric={metric}
-                prevValue={getPrevValue(metric.id)}
+                prevValue={prevValues[metric.id]}
                 domain="VRO"
                 onClick={() => onDrillDown?.('metric', metric.id)}
               />
@@ -334,7 +267,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
               <MetricCard 
                 key={metric.id}
                 metric={metric}
-                prevValue={getPrevValue(metric.id)}
+                prevValue={prevValues[metric.id]}
                 domain="PMO"
                 onClick={() => onDrillDown?.('metric', metric.id)}
               />
