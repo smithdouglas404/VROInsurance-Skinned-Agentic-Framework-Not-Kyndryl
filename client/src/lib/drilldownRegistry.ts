@@ -151,11 +151,11 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
       { id: 'mit-4', label: 'Accept & Monitor', type: 'mitigate', description: 'Accept with enhanced monitoring' }
     ],
     relatedItems: [
-      { id: 'risk-1', name: 'Budget Overrun Risk', type: 'Risk', entityType: 'risk', entityId: 'budget-overrun', status: 'high' },
-      { id: 'risk-2', name: 'Schedule Slip Risk', type: 'Risk', entityType: 'risk', entityId: 'schedule-slip', status: 'medium' },
-      { id: 'risk-3', name: 'Resource Gap Risk', type: 'Risk', entityType: 'risk', entityId: 'resource-gap', status: 'low' }
+      { id: 'risk-1', name: 'Loss Ratio Drift Risk', type: 'Risk', entityType: 'risk', entityId: 'loss-ratio-drift', status: 'high' },
+      { id: 'risk-2', name: 'Reserve Adequacy Risk', type: 'Risk', entityType: 'risk', entityId: 'reserve-adequacy', status: 'medium' },
+      { id: 'risk-3', name: 'Nat Cat Exposure Risk', type: 'Risk', entityType: 'risk', entityId: 'nat-cat-exposure', status: 'high' }
     ],
-    aiInsight: 'Governance Agent recommends the contingency approach based on 78% success rate in similar situations.',
+    aiInsight: 'Governance Agent recommends reserve strengthening and reinsurance placement based on 9M25 claims development patterns.',
     agentSource: 'governance'
   },
   'analyze': {
@@ -176,11 +176,11 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
       { id: 'ana-3', label: 'Anomaly Detection', type: 'investigate', targetEntityType: 'alert', targetEntityId: 'anomalies', description: 'Detect outliers and anomalies' }
     ],
     relatedItems: [
-      { id: 'ds-1', name: 'Jira Data Feed', type: 'Data Source', entityType: 'data-source', entityId: 'jira', status: 'connected' },
-      { id: 'ds-2', name: 'ServiceNow Feed', type: 'Data Source', entityType: 'data-source', entityId: 'servicenow', status: 'connected' },
-      { id: 'ds-3', name: 'Financial Systems', type: 'Data Source', entityType: 'data-source', entityId: 'finance', status: 'connected' }
+      { id: 'ds-1', name: 'Claims Management System', type: 'Data Source', entityType: 'data-source', entityId: 'claims-mgmt', status: 'connected' },
+      { id: 'ds-2', name: 'Underwriting Platform', type: 'Data Source', entityType: 'data-source', entityId: 'underwriting', status: 'connected' },
+      { id: 'ds-3', name: 'Actuarial & Reserving Systems', type: 'Data Source', entityType: 'data-source', entityId: 'actuarial', status: 'connected' }
     ],
-    aiInsight: 'Integrated Management Agent detected 3 significant correlations between sprint velocity and stakeholder engagement metrics.',
+    aiInsight: 'Integrated Management Agent detected strong correlation between telematics adoption and Motor loss ratio improvement — each 5pp penetration gain reduces CoR by ~0.3pp.',
     agentSource: 'integrated-management'
   },
   'forecast': {
@@ -205,7 +205,7 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
       { id: 'scn-2', name: 'Optimistic Scenario', type: 'Scenario', entityType: 'scenario', entityId: 'optimistic', status: 'modeled' },
       { id: 'scn-3', name: 'Conservative Scenario', type: 'Scenario', entityType: 'scenario', entityId: 'conservative', status: 'modeled' }
     ],
-    aiInsight: 'FinOps Agent: Monte Carlo simulation suggests 78% probability of meeting Q4 targets under current resource allocation.',
+    aiInsight: 'FinOps Agent: Monte Carlo simulation suggests 82% probability of achieving 92% Combined Ratio target under current underwriting discipline and claims management trajectory.',
     agentSource: 'finops'
   },
   'alert': {
@@ -226,11 +226,11 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
       { id: 'alt-3', label: 'View Alert History', type: 'navigate', targetEntityType: 'alert', targetEntityId: 'history', description: 'Review past alerts' }
     ],
     relatedItems: [
-      { id: 'alt-budget', name: 'Budget Variance Alert', type: 'Alert', entityType: 'alert', entityId: 'budget-variance', status: 'active' },
-      { id: 'alt-schedule', name: 'Schedule Slip Alert', type: 'Alert', entityType: 'alert', entityId: 'schedule-slip', status: 'active' },
-      { id: 'alt-risk', name: 'Risk Escalation Alert', type: 'Alert', entityType: 'alert', entityId: 'risk-escalation', status: 'active' }
+      { id: 'alt-cor', name: 'Combined Ratio Drift Alert', type: 'Alert', entityType: 'alert', entityId: 'cor-drift', status: 'active' },
+      { id: 'alt-solvency', name: 'Solvency II Buffer Alert', type: 'Alert', entityType: 'alert', entityId: 'solvency-buffer', status: 'active' },
+      { id: 'alt-ivass', name: 'IVASS Compliance Deadline Alert', type: 'Alert', entityType: 'alert', entityId: 'ivass-deadline', status: 'active' }
     ],
-    aiInsight: 'Governance Agent recommends lowering the budget variance threshold from 10% to 7% based on recent volatility patterns.',
+    aiInsight: 'Governance Agent recommends lowering the loss ratio variance threshold from 2pp to 1.5pp based on recent Motor claims volatility patterns.',
     agentSource: 'governance'
   },
   'report': {
@@ -368,51 +368,51 @@ export const riskDossiers: Record<string, DrilldownContent> = {
     agentSource: 'governance'
   },
   'critical-budget-overrun': {
-    title: 'Critical Budget Overrun',
-    subtitle: 'Financial Risk - Enterprise Portfolio',
-    description: '€6.5M budget variance (18% over planned spend) detected across the enterprise portfolio requiring immediate financial controls.',
+    title: 'Motor Combined Ratio Deterioration',
+    subtitle: 'Underwriting Risk — Motor Insurance Portfolio',
+    description: 'Motor CoR trending to 94.5% vs 92% target. Claims frequency increasing in Northern Italy regions, driven by urban congestion and adverse weather events. Pricing adequacy review required.',
     level: 2,
     entityType: 'risk',
     entityId: 'critical-budget-overrun',
     isFullDossier: true,
     metrics: [
-      { label: 'Variance', value: '€6.5M', trend: 'up', color: 'red' },
-      { label: 'Overspend %', value: '18%', trend: 'up', color: 'red' },
-      { label: 'Projects Affected', value: '8', trend: 'stable' },
-      { label: 'Mitigation Progress', value: '25%', trend: 'up' }
+      { label: 'Motor CoR', value: '94.2%', trend: 'up', color: 'red' },
+      { label: 'Target CoR', value: '92.0%', trend: 'stable', color: 'red' },
+      { label: 'Claims Frequency', value: '+3.8%', trend: 'up', color: 'red' },
+      { label: 'Telematics Impact', value: '-0.8pp', trend: 'up' }
     ],
     actions: [
-      { id: 'budget-1', label: 'Implement Spend Controls', type: 'mitigate', description: 'Activate financial controls' },
-      { id: 'budget-2', label: 'Portfolio Prioritization', type: 'escalate', targetEntityType: 'action', targetEntityId: 'prioritize', description: 'Review and re-prioritize portfolio' },
-      { id: 'budget-3', label: 'Stakeholder Briefing', type: 'escalate', targetEntityType: 'team', targetEntityId: 'sponsors', description: 'Brief executive sponsors' }
+      { id: 'cor-1', label: 'Review Technical Pricing', type: 'mitigate', description: 'Actuarial pricing adequacy assessment' },
+      { id: 'cor-2', label: 'Accelerate Telematics Rollout', type: 'accelerate', targetEntityType: 'action', targetEntityId: 'telematics', description: 'Increase Unibox adoption to reduce loss ratio' },
+      { id: 'cor-3', label: 'Notify CUO', type: 'escalate', targetEntityType: 'team', targetEntityId: 'cuo', description: 'Brief Chief Underwriting Officer on CoR trajectory' }
     ],
     relatedItems: [
-      { id: 'fin-1', name: 'FinOps Dashboard', type: 'Report', entityType: 'report', entityId: 'finops', status: 'live' },
-      { id: 'fin-2', name: 'Budget Forecast', type: 'Metric', entityType: 'metric', entityId: 'budget-forecast', status: 'updated' }
+      { id: 'fin-1', name: 'Motor Loss Ratio Analysis', type: 'Report', entityType: 'report', entityId: 'motor-loss-ratio', status: 'live' },
+      { id: 'fin-2', name: 'Claims Frequency Dashboard', type: 'Metric', entityType: 'metric', entityId: 'claims-frequency', status: 'updated' }
     ],
-    aiInsight: 'FinOps Agent: Primary drivers are 3 over-scope projects. Recommend scope freeze on non-critical features.',
+    aiInsight: 'FinOps Agent: Motor CoR gap of 2.2pp driven primarily by bodily injury claims (+5.1%) and increased repair costs. Telematics-equipped vehicles showing 15% lower claim frequency — accelerating adoption is fastest path to target.',
     agentSource: 'finops'
   },
   'enterprise-transformation-portfolio': {
-    title: 'Enterprise Transformation Risk',
-    subtitle: 'Portfolio-Level Risk Assessment',
-    description: 'Comprehensive risk analysis for the Enterprise Transformation Portfolio covering budget, timeline, and resource risks.',
+    title: 'Insurance Portfolio Risk Assessment',
+    subtitle: 'Enterprise Underwriting & Solvency Risk',
+    description: 'Comprehensive risk analysis covering underwriting performance, Solvency II capital adequacy, regulatory compliance, and Nat Cat exposure across the Unipol Group portfolio.',
     level: 2,
     entityType: 'risk',
     entityId: 'enterprise-transformation-portfolio',
     isFullDossier: true,
     metrics: [
-      { label: 'Overall Risk Score', value: 'AMBER', trend: 'stable', color: 'amber' },
-      { label: 'Budget Risk', value: 'HIGH', trend: 'up', color: 'red' },
-      { label: 'Timeline Risk', value: 'MEDIUM', trend: 'stable', color: 'amber' },
-      { label: 'Resource Risk', value: 'LOW', trend: 'down', color: 'green' }
+      { label: 'Solvency II Ratio', value: '220%', trend: 'stable', color: 'amber' },
+      { label: 'Group CoR', value: '93.5%', trend: 'up', color: 'amber' },
+      { label: 'DORA Compliance', value: '62%', trend: 'up', color: 'red' },
+      { label: 'Nat Cat Exposure', value: '€2.8B', trend: 'up', color: 'red' }
     ],
     actions: [
-      { id: 'port-1', label: 'View Risk Register', type: 'navigate', targetEntityType: 'report', targetEntityId: 'risk-register', description: 'Full portfolio risk register' },
-      { id: 'port-2', label: 'Mitigation Dashboard', type: 'navigate', targetEntityType: 'metric', targetEntityId: 'mitigation-status', description: 'Track mitigation progress' }
+      { id: 'port-1', label: 'View ORSA Report', type: 'navigate', targetEntityType: 'report', targetEntityId: 'orsa', description: 'Own Risk and Solvency Assessment' },
+      { id: 'port-2', label: 'Solvency II Dashboard', type: 'navigate', targetEntityType: 'metric', targetEntityId: 'solvency-dashboard', description: 'Capital adequacy and SCR monitoring' }
     ],
     relatedItems: [],
-    aiInsight: 'Governance Agent: 3 critical risks require immediate attention. Budget overrun and dependency blockage are top priorities.',
+    aiInsight: 'Governance Agent: 3 critical risks — DORA compliance at 62% (January deadline), Nat Cat concentration in Po Valley, and Motor CoR 2.2pp above target. IVASS supervisory review scheduled Q1 2026.',
     agentSource: 'governance'
   }
 };
@@ -449,29 +449,29 @@ export const opportunityDossiers: Record<string, DrilldownContent> = {
     agentSource: 'integrated-management'
   },
   'digital-adoption-momentum-acceleration': {
-    title: 'Digital Adoption Acceleration',
-    subtitle: 'Efficiency Opportunity',
-    description: '€2.5M additional efficiency gains available from closing 18% digital adoption gap across the organization.',
+    title: 'Telematics & IoT Penetration Acceleration',
+    subtitle: 'Motor Insurance Value Opportunity',
+    description: 'Unibox telematics adoption at 40% (target 90%). Each 5pp increase reduces Motor loss ratio by ~0.3pp. Full deployment could save €85m annually on claims costs.',
     level: 2,
     entityType: 'opportunity',
     entityId: 'digital-adoption-momentum-acceleration',
     isFullDossier: true,
     metrics: [
-      { label: 'Potential Gain', value: '€2.5M', trend: 'up', color: 'teal' },
-      { label: 'Current Adoption', value: '62%', trend: 'up', color: 'teal' },
-      { label: 'Target Adoption', value: '80%', trend: 'stable', color: 'teal' },
-      { label: 'Gap', value: '18%', trend: 'down', color: 'teal' }
+      { label: 'Potential Savings', value: '€85M/yr', trend: 'up', color: 'teal' },
+      { label: 'Current Penetration', value: '40%', trend: 'up', color: 'teal' },
+      { label: 'Target Penetration', value: '90%', trend: 'stable', color: 'teal' },
+      { label: 'CoR Impact', value: '-1.5pp', trend: 'up', color: 'teal' }
     ],
     actions: [
-      { id: 'dig-1', label: 'Deploy Task Force', type: 'accelerate', description: 'Launch dedicated adoption team' },
-      { id: 'dig-2', label: 'Training Program', type: 'navigate', targetEntityType: 'action', targetEntityId: 'training', description: 'Accelerate user training' },
-      { id: 'dig-3', label: 'Champions Network', type: 'escalate', targetEntityType: 'team', targetEntityId: 'digital-champions', description: 'Activate change champions' }
+      { id: 'tel-1', label: 'Mandate Unibox on Renewals', type: 'accelerate', description: 'Require telematics device on all Motor renewals' },
+      { id: 'tel-2', label: 'Agent Incentive Program', type: 'navigate', targetEntityType: 'action', targetEntityId: 'agent-incentives', description: 'Reward agents for telematics adoption' },
+      { id: 'tel-3', label: 'Notify CUO on Pricing Impact', type: 'escalate', targetEntityType: 'team', targetEntityId: 'cuo', description: 'Brief CUO on telematics-driven pricing advantage' }
     ],
     relatedItems: [
-      { id: 'dig-theme', name: 'Digital Transformation Theme', type: 'Theme', entityType: 'theme', entityId: 'digital-transformation', status: 'active' },
-      { id: 'dig-metric', name: 'Adoption Dashboard', type: 'Metric', entityType: 'metric', entityId: 'digital-adoption', status: 'live' }
+      { id: 'tel-theme', name: 'Motor Profitability Improvement', type: 'Theme', entityType: 'theme', entityId: 'motor-profitability', status: 'active' },
+      { id: 'tel-metric', name: 'Telematics Penetration Dashboard', type: 'Metric', entityType: 'metric', entityId: 'telematics-penetration', status: 'live' }
     ],
-    aiInsight: 'VRO Agent: Quick wins available in 3 departments with lowest adoption. Targeted intervention could close 10% gap in 4 weeks.',
+    aiInsight: 'VRO Agent: Telematics-equipped vehicles show 15% lower claim frequency. Accelerating adoption from 40% to 60% in 6 months could improve Motor CoR by 0.6pp — worth €25m annually.',
     agentSource: 'integrated-management'
   },
   'digital-transformation-theme': {
@@ -724,38 +724,38 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   },
   'tmo': {
     title: 'TMO Agent',
-    subtitle: 'Transformation Management Office',
-    description: 'Monitors delivery performance, cycle times, and transformation progress.',
+    subtitle: 'Insurance Transformation Management',
+    description: 'Monitors claims platform modernization, underwriting system migration, telematics rollout, and IVASS regulatory compliance deadlines across all business segments.',
     level: 2,
     entityType: 'agent',
     entityId: 'tmo',
     metrics: [
-      { label: 'Projects Monitored', value: '12', trend: 'stable' },
-      { label: 'Alerts Active', value: '4', trend: 'down' },
+      { label: 'Programs Monitored', value: '12', trend: 'stable' },
+      { label: 'IVASS Deadlines Active', value: '4', trend: 'down' },
       { label: 'Avg Response', value: '2.3 hrs', trend: 'up' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'Notify', type: 'Capability', entityType: 'capability', entityId: 'notify' },
-      { id: 'cap-2', name: 'Investigate', type: 'Capability', entityType: 'capability', entityId: 'investigate' },
-      { id: 'cap-3', name: 'Create Task', type: 'Capability', entityType: 'capability', entityId: 'create-task' }
+      { id: 'cap-1', name: 'IVASS Filing Tracker', type: 'Capability', entityType: 'capability', entityId: 'ivass-tracker' },
+      { id: 'cap-2', name: 'Claims Pipeline Monitor', type: 'Capability', entityType: 'capability', entityId: 'claims-pipeline' },
+      { id: 'cap-3', name: 'Regulatory Deadline Alerts', type: 'Capability', entityType: 'capability', entityId: 'reg-deadlines' }
     ]
   },
   'finops': {
     title: 'FinOps Agent',
-    subtitle: 'Financial Operations Intelligence',
-    description: 'Tracks budget utilization, cost variances, and financial health across portfolios.',
+    subtitle: 'Insurance Financial Intelligence',
+    description: 'Tracks Combined Ratio trends, Solvency II capital adequacy, premium growth vs plan, claims cost drivers, and IFRS 17 financial impacts across the Unipol Group.',
     level: 2,
     entityType: 'agent',
     entityId: 'finops',
     metrics: [
-      { label: 'Budget Monitored', value: '€42M', trend: 'stable' },
-      { label: 'Cost Alerts', value: '2', trend: 'down' },
-      { label: 'Forecast Accuracy', value: '94%', trend: 'up' }
+      { label: 'Premiums Monitored', value: '€12.6B', trend: 'stable' },
+      { label: 'CoR Alerts', value: '2', trend: 'down' },
+      { label: 'Solvency II', value: '220%', trend: 'stable' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'Escalate', type: 'Capability', entityType: 'capability', entityId: 'escalate' },
-      { id: 'cap-2', name: 'Investigate', type: 'Capability', entityType: 'capability', entityId: 'investigate' },
-      { id: 'cap-3', name: 'Approve/Reject', type: 'Capability', entityType: 'capability', entityId: 'approve' }
+      { id: 'cap-1', name: 'CoR Trend Analysis', type: 'Capability', entityType: 'capability', entityId: 'cor-analysis' },
+      { id: 'cap-2', name: 'Solvency Capital Monitor', type: 'Capability', entityType: 'capability', entityId: 'solvency-monitor' },
+      { id: 'cap-3', name: 'Reserve Adequacy Review', type: 'Capability', entityType: 'capability', entityId: 'reserve-review' }
     ]
   },
   'okr': {
@@ -777,26 +777,26 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   },
   'governance': {
     title: 'Governance Agent',
-    subtitle: 'Risk & Compliance Oversight',
-    description: 'Monitors governance compliance, risk thresholds, and approval workflows.',
+    subtitle: 'IVASS, DORA & Solvency II Compliance',
+    description: 'Monitors IVASS regulatory compliance, DORA ICT resilience requirements, Solvency II capital thresholds, IFRS 17 reporting, and reinsurance treaty governance across all Unipol Group entities.',
     level: 2,
     entityType: 'agent',
     entityId: 'governance',
     metrics: [
-      { label: 'Risks Monitored', value: '18', trend: 'stable' },
-      { label: 'Pending Approvals', value: '5', trend: 'down' },
-      { label: 'Compliance Score', value: '96%', trend: 'up' }
+      { label: 'Regulatory Risks', value: '18', trend: 'stable' },
+      { label: 'DORA Compliance', value: '62%', trend: 'up' },
+      { label: 'IVASS Score', value: '94%', trend: 'up' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'Escalate', type: 'Capability', entityType: 'capability', entityId: 'escalate' },
-      { id: 'cap-2', name: 'Approve/Reject', type: 'Capability', entityType: 'capability', entityId: 'approve' },
-      { id: 'cap-3', name: 'Close', type: 'Capability', entityType: 'capability', entityId: 'close' }
+      { id: 'cap-1', name: 'IVASS Compliance Monitor', type: 'Capability', entityType: 'capability', entityId: 'ivass-compliance' },
+      { id: 'cap-2', name: 'DORA Remediation Tracker', type: 'Capability', entityType: 'capability', entityId: 'dora-tracker' },
+      { id: 'cap-3', name: 'Reinsurance Treaty Governance', type: 'Capability', entityType: 'capability', entityId: 'reinsurance-governance' }
     ]
   },
   'planning': {
     title: 'Planning Agent',
-    subtitle: 'Capacity & Resource Planning',
-    description: 'Manages resource allocation, capacity planning, and schedule optimization.',
+    subtitle: 'Actuarial & Capacity Planning',
+    description: 'Manages claims handler capacity, actuarial resource allocation, underwriting team planning, and cross-BU coordination for insurance transformation programs.',
     level: 2,
     entityType: 'agent',
     entityId: 'planning',
@@ -813,20 +813,20 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   },
   'ocm': {
     title: 'OCM Agent',
-    subtitle: 'Organizational Change Management',
-    description: 'Monitors change adoption, stakeholder engagement, and training completion.',
+    subtitle: 'Insurance Change & Adoption Management',
+    description: 'Monitors Uniport agency platform adoption (40% → 90% target), DORA training completion across 4,800 employees, telematics onboarding for 2,200 agents, and bancassurance integration adoption at BPER branches.',
     level: 2,
     entityType: 'agent',
     entityId: 'ocm',
     metrics: [
-      { label: 'Change Programs', value: '6', trend: 'stable' },
-      { label: 'Adoption Rate', value: '74%', trend: 'up' },
-      { label: 'Training Complete', value: '68%', trend: 'up' }
+      { label: 'Uniport Adoption', value: '40%', trend: 'up' },
+      { label: 'DORA Training', value: '68%', trend: 'up' },
+      { label: 'Agent Onboarding', value: '74%', trend: 'up' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'Notify', type: 'Capability', entityType: 'capability', entityId: 'notify' },
-      { id: 'cap-2', name: 'Investigate', type: 'Capability', entityType: 'capability', entityId: 'investigate' },
-      { id: 'cap-3', name: 'Accelerate', type: 'Capability', entityType: 'capability', entityId: 'accelerate' }
+      { id: 'cap-1', name: 'Agency Adoption Tracker', type: 'Capability', entityType: 'capability', entityId: 'agency-adoption' },
+      { id: 'cap-2', name: 'DORA Training Monitor', type: 'Capability', entityType: 'capability', entityId: 'dora-training' },
+      { id: 'cap-3', name: 'Bancassurance Rollout', type: 'Capability', entityType: 'capability', entityId: 'banca-rollout' }
     ]
   }
 };

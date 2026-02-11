@@ -85,15 +85,15 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   
   if (entityName.includes('roi') || entityName.includes('value')) {
     return {
-      aiInsight: "Value realization trending positive. VRO agent calculates portfolio ROI at 127%, exceeding 100% target. FinOps agent confirms cost savings of €4.2M realized YTD. Recommend accelerating high-performing initiatives.",
-      summary: "ROI performance is strong at 127%. VRO agent identified 3 initiatives exceeding expectations. FinOps validates financial impact. 8 projects driving positive returns."
+      aiInsight: "Portfolio value realization on track. FinOps agent calculates 9M25 Group Net Profit at €1,086m (+10.6% YoY). Non-Motor CoR at 92.9% beating 93% target. Capital-light Life mix at 38% trending toward 45% target. Recommend accelerating telematics rollout and bancassurance expansion.",
+      summary: "Group profitability strong at €1,086m 9M25. FinOps validates premium growth of +6.3% YoY. 8 business segments contributing to €3.8bn cumulative profit target."
     };
   }
   
   if (entityName.includes('risk') || entityName.includes('mitigation')) {
     return {
-      aiInsight: "Risk mitigation actions required. Governance agent identified 12 active risks, 3 rated as critical. VRO agent estimates €1.8M potential value impact. Recommend immediate risk review with stakeholders.",
-      summary: "Risk exposure is elevated with 3 critical items. Governance agent tracking mitigation progress at 67%. OCM agent flagged change resistance as emerging risk factor."
+      aiInsight: "Insurance risk mitigation actions required. Governance agent identified critical items: DORA compliance at 62% (January deadline), Motor CoR 2.2pp above target, Nat Cat exposure concentration in Po Valley. Solvency II ratio at 220% provides buffer but requires monitoring.",
+      summary: "Regulatory risk elevated with DORA and IVASS deadlines approaching. Governance agent tracking remediation at 62%. Reinsurance XoL renewal due in 60 days — market hardening may impact terms."
     };
   }
   
