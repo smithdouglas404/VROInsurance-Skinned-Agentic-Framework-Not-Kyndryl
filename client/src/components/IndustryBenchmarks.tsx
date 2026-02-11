@@ -23,12 +23,12 @@ import {
 import { motion } from "framer-motion";
 import { TrendingUp, Building2, Trophy, Target, Info } from "lucide-react";
 
-const NEE_BLUE = "#183A56";
-const NEE_GREEN = "#2E7D32";
+const UNI_BLUE = "#183A56";
+const UNI_GREEN = "#2E7D32";
 const COMPETITOR_GRAY = "#94a3b8";
 
 function getBarColor(name: string): string {
-  return name === "Unipol Assicurazioni" ? NEE_BLUE : COMPETITOR_GRAY;
+  return name === "Unipol Assicurazioni" ? UNI_BLUE : COMPETITOR_GRAY;
 }
 
 export function MarketShareChart() {
@@ -36,7 +36,7 @@ export function MarketShareChart() {
     name: c.name.replace("Unipol Assicurazioni", "Unipol").replace("Duke Energy", "Duke").replace("Southern Company", "Southern"),
     volume: c.prtVolume2024,
     share: c.marketShare,
-    isNEE: c.name === "Unipol Assicurazioni"
+    isUnipol: c.name === "Unipol Assicurazioni"
   })).sort((a, b) => b.volume - a.volume);
 
   return (
@@ -68,7 +68,7 @@ export function MarketShareChart() {
               />
               <Bar dataKey="volume" radius={[0, 4, 4, 0]}>
                 {data.map((entry, index) => (
-                  <Cell key={index} fill={entry.isNEE ? NEE_BLUE : COMPETITOR_GRAY} />
+                  <Cell key={index} fill={entry.isUnipol ? UNI_BLUE : COMPETITOR_GRAY} />
                 ))}
               </Bar>
             </BarChart>
@@ -76,7 +76,7 @@ export function MarketShareChart() {
         </div>
         <div className="mt-4 flex items-center justify-center gap-6 text-sm">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded" style={{ backgroundColor: NEE_BLUE }} />
+            <div className="w-3 h-3 rounded" style={{ backgroundColor: UNI_BLUE }} />
             <span>Unipol Group</span>
           </div>
           <div className="flex items-center gap-2">
@@ -145,18 +145,18 @@ export function YearOverYearChart() {
                 yAxisId="left" 
                 type="monotone" 
                 dataKey="prtVolume" 
-                stroke={NEE_BLUE} 
+                stroke={UNI_BLUE} 
                 strokeWidth={3}
-                dot={{ fill: NEE_BLUE, strokeWidth: 2 }}
+                dot={{ fill: UNI_BLUE, strokeWidth: 2 }}
                 name="Premiums"
               />
               <Line 
                 yAxisId="right" 
                 type="monotone" 
                 dataKey="operatingProfit" 
-                stroke={NEE_GREEN} 
+                stroke={UNI_GREEN} 
                 strokeWidth={3}
-                dot={{ fill: NEE_GREEN, strokeWidth: 2 }}
+                dot={{ fill: UNI_GREEN, strokeWidth: 2 }}
                 name="Net Profit"
               />
             </LineChart>
@@ -169,7 +169,7 @@ export function YearOverYearChart() {
 
 export function CompetitorCards() {
   const topCompetitors = industryBenchmarks.filter(c => c.name !== "Unipol Assicurazioni").slice(0, 4);
-  const nee = industryBenchmarks.find(c => c.name === "Unipol Assicurazioni")!;
+  const unipol = industryBenchmarks.find(c => c.name === "Unipol Assicurazioni")!;
 
   return (
     <Card className="bg-card" data-testid="card-competitor-comparison">
@@ -189,15 +189,15 @@ export function CompetitorCards() {
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold text-[#183A56]">Unipol Group</span>
-            <span className="text-2xl font-bold text-[#183A56]">€{nee.prtVolume2024}bn</span>
+            <span className="text-2xl font-bold text-[#183A56]">€{unipol.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
-            <span>{nee.transactions2024} projects</span>
+            <span>{unipol.transactions2024} projects</span>
             <span>•</span>
-            <span>{nee.marketShare}% market share</span>
+            <span>{unipol.marketShare}% market share</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
-            {nee.notableDeals.map((deal, i) => (
+            {unipol.notableDeals.map((deal, i) => (
               <Badge key={i} variant="secondary" className="text-xs">{deal}</Badge>
             ))}
           </div>
@@ -225,7 +225,7 @@ export function CompetitorCards() {
               <div className="mt-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
                 <div 
                   className="h-1.5 rounded-full bg-gray-400"
-                  style={{ width: `${(competitor.prtVolume2024 / lg.prtVolume2024) * 100}%` }}
+                  style={{ width: `${(competitor.prtVolume2024 / unipol.prtVolume2024) * 100}%` }}
                 />
               </div>
             </motion.div>

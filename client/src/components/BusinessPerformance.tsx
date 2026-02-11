@@ -43,8 +43,8 @@ import {
 } from "lucide-react";
 import { formatValueInMillions } from "@/lib/formatters";
 
-const NEE_BLUE = "#183A56";
-const NEE_GREEN = "#2E7D32";
+const UNI_BLUE = "#183A56";
+const UNI_GREEN = "#2E7D32";
 
 function CorporateKPIs() {
   const kpis = [
@@ -204,7 +204,7 @@ function DivisionalProfitChart() {
               />
               <Legend />
               <Bar dataKey="2023" fill="#94a3b8" name="2023" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="2024" fill={NEE_BLUE} name="2024" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="2024" fill={UNI_BLUE} name="2024" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -285,8 +285,8 @@ function AUMBreakdownChart() {
 
 function GlobalPRTChart() {
   const data = [
-    { region: "Motor", value: globalPRTData.motorGWP2024, color: NEE_BLUE },
-    { region: "Non-Motor", value: globalPRTData.nonMotorGWP2024, color: NEE_GREEN },
+    { region: "Motor", value: globalPRTData.motorGWP2024, color: UNI_BLUE },
+    { region: "Non-Motor", value: globalPRTData.nonMotorGWP2024, color: UNI_GREEN },
     { region: "Health", value: globalPRTData.healthGWP2024, color: "#6366f1" }
   ];
 
