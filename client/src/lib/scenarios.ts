@@ -245,20 +245,19 @@ export const strategicTargets2027: StrategicTarget[] = [
   { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 88 }
 ];
 
-// Sustainability & ESG Metrics (from Sustainability Report 2024)
+// Sustainability & ESG Metrics (from Unipol Climate Change Strategy Feb 2025)
 export const climateMetrics = {
-  ghgIntensityReduction: { current: 42, target2030: 65, unit: "%" },
-  temperatureAlignment: { current: 2.0, target: 1.5, unit: "°C" },
-  cleanEnergyInvestment: { current: 3.2, unit: "€bn" },
-  climateImpactPledgeCoverage: { current: 88, target: 100, unit: "%" },
-  environmentEngagements: { current: 3800, unit: "count" },
-  scope1Emissions: { current: 18500, unit: "tCO2e" },
-  scope2Emissions: { current: 12400, unit: "tCO2e" },
+  ghgIntensityReduction: { current: 42, target2030: 46.2, unit: "%" },
+  temperatureAlignment: { current: 2.1, target: 1.5, unit: "°C" },
+  sdgInvestments: { current: 1.5, unit: "€bn" },
+  esgPremiumsCoverage: { current: 28, target: 40, unit: "%" },
+  nzaoaEngagements: { current: 20, unit: "companies" },
+  scope1Emissions: { current: 12500, unit: "tCO2e" },
+  scope2Emissions: { current: 8200, unit: "tCO2e" },
   portfolioCarbonIntensity: { current: 52, unit: "tCO2e/€m" },
-  digitalAdoption: { target2025: 85, unit: "%" },
-  coalPhaseOut: { target: 2030 },
+  coalExclusion: { target: 2025 },
   netZeroTarget: { target: 2050 },
-  source: "Unipol Assicurazioni Sustainability Report 2024"
+  source: "Unipol Climate Change Strategy Feb 2025"
 };
 
 // Risk Governance Framework (from Risk Management Supplement 2024)

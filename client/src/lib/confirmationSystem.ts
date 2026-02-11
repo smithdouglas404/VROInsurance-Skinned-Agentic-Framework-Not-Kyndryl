@@ -18,7 +18,7 @@ export interface AuditTrailEntry {
 
 export function generateConfirmationCode(): string {
   const chars = '0123456789ABCDEF';
-  let code = 'NEE-';
+  let code = 'UNI-';
   for (let i = 0; i < 6; i++) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }

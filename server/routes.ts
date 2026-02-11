@@ -2041,7 +2041,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       
       const portfolios = await storage.getPortfolios();
-      const primaryPortfolio = portfolios.find(p => p.id === 'portfolio-nee-001') || portfolios[0];
+      const primaryPortfolio = portfolios[0];
       
       if (!primaryPortfolio) {
         return res.status(400).json({ error: "No portfolios found. Seed portfolios first." });
@@ -3000,86 +3000,48 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       res.json({
         headline: {
-          operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 63, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction target by 2030" }),
+          operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 42, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction progress" }),
+          scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
           customersServed: g("headline", "customersServed", { value: 16.9, unit: "m customers" }),
-          cleanEnergyInvestment: g("headline", "cleanEnergyInvestment", { value: 600, unit: "€m+" }),
-          financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2019 }),
-          transitionFinance: g("headline", "transitionFinance", { value: 40 }),
-          netZeroTargetYear: g("headline", "netZeroTargetYear", { value: 2030 }).value || 2030,
+          esgPremiumsTarget: { value: 40, unit: "%", current: 28 },
+          sdgInvestments: { value: 1800, unit: "€m", current: 1500 },
+          financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2022 }),
+          transitionFinance: g("headline", "transitionFinance", { value: 1.5 }),
+          netZeroTargetYear: 2050,
           sbtiValidated: true,
-          source: "Unipol Assicurazioni Sustainability Report 2024"
-        },
-        sasb: {
-          scope1: g("sasb", "scope1", { value: 12500, unit: "tCO2e" }),
-          scope2: g("sasb", "scope2", { value: 8200, unit: "tCO2e" }),
-          scope3: g("sasb", "scope3", { value: 4500000, unit: "tCO2e" }),
-          co2IntensityRate: g("sasb", "co2IntensityRate", { value: 1.3, unit: "tCO2e/employee" }),
-          methaneEmissions: g("sasb", "methaneEmissions", { value: 0, unit: "tCO2e" }),
-          totalGHG: g("sasb", "totalGHG", { value: 4520700, unit: "tCO2e" }),
-          source: "Unipol Assicurazioni Sustainability Report 2024"
+          source: "Unipol Climate Change Strategy Feb 2025"
         },
         operational: {
           totalFootprint2024: g("operational", "totalFootprint2024", { value: 20700, unit: "tCO2e" }),
           largestContributor: "Building energy consumption and corporate fleet",
-          scope1And2Reduction: g("operational", "scope1And2Reduction", { value: 63, unit: "%", vsYear: 2019 }),
-          smartGridAssets: g("operational", "smartGridAssets", { value: 10000000, unit: "telematics devices" }),
-          automaticMeterReaders: g("operational", "automaticMeterReaders", { value: 10000000, changeFrom2023: 12 }),
-          viztaPlatformAssets: g("operational", "viztaPlatformAssets", { value: 16900000 }),
-          iesProjects: g("operational", "iesProjects", { count: 40 }),
-          agencyDigitalAdoption: g("operational", "agencyDigitalAdoption", { value: 85, unit: "%" }),
-          digitalInfrastructure: g("operational", "digitalInfrastructure", { value: 2.4, unit: "MW" }),
-          batteryStorage: g("operational", "batteryStorage", { value: 0, unit: "MW" }),
-          source: "Unipol Assicurazioni Sustainability Report 2024"
-        },
-        gridReliability: {
-          saidi: g("gridReliability", "saidi", { value: 72, unit: "NPS score" }),
-          saifi: g("gridReliability", "saifi", { value: 16, unit: "m services" }),
-          transmissionReliability: g("gridReliability", "transmissionReliability", { value: 99.5, unit: "%" }),
-          restorationTime: g("gridReliability", "restorationTime", { value: 3.2, unit: "days" }),
-          source: "Unipol Assicurazioni Operational Report 2024"
+          scope1And2Reduction: g("operational", "scope1And2Reduction", { value: 42, unit: "%", vsYear: 2019 }),
+          renewableEnergy: { value: 72, unit: "%" },
+          fleetElectrification: { value: 35, unit: "%" },
+          buildingEfficiency: { value: 55, unit: "%" },
+          source: "Unipol Climate Change Strategy Feb 2025"
         },
         targets: {
-          carbonIntensityReduction: g("targets", "carbonIntensityReduction", { target: 63, unit: "%", by: 2030, baseYear: 2019, progress: 42 }),
-          sustainableOperations: g("targets", "sustainableOperations", { target: 100, unit: "%", by: 2030, progress: 72 }),
-          realZeroOperations: g("targets", "realZeroOperations", { by: 2030, description: "Net zero Scope 1&2 emissions" }),
+          carbonIntensityReduction: g("targets", "carbonIntensityReduction", { target: 46.2, unit: "%", by: 2030, baseYear: 2019, progress: 42 }),
+          netZeroOperations: { by: 2050, description: "Net zero Scope 1&2 emissions by 2050" },
           portfolioTemperature: g("targets", "portfolioTemperature", { current: 2.1, target: 1.5, unit: "°C" }),
-          scope3OccupierReduction: g("targets", "scope3OccupierReduction", { progress: 30, target: 50, by: 2030, baseYear: 2019 }),
-          supplierEngagement: g("targets", "supplierEngagement", { progress: 55, target: 80, by: 2027 }),
-          source: "Unipol Assicurazioni Sustainability Report 2024"
-        },
-        cleanEnergy: {
-          ownedPropertyEnergy: g("cleanEnergy", "ownedPropertyEnergy", { value: 2.4, unit: "MW" }),
-          solarOnBuildings: g("cleanEnergy", "solarOnBuildings", { value: 2.4, unit: "MW" }),
-          trainingHours: g("cleanEnergy", "trainingHours", { description: "170,000 training hours", installed: "170,000 hours" }),
-          renewableEnergySourced: g("cleanEnergy", "renewableEnergySourced", { value: 72, unit: "%" }),
-          source: "Unipol Assicurazioni Sustainability Report 2024"
+          nzaoaCarbonIntensity: { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36 },
+          esgPremiums: { target: 40, unit: "%", current: 28, by: 2027 },
+          sdgInvestments: { target: 1800, unit: "€m", current: 1500, by: 2027 },
+          coalExclusion: { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" },
+          source: "Unipol Climate Change Strategy Feb 2025"
         },
         workforce: {
           totalEmployees: g("workforce", "totalEmployees", { value: 16000 }),
           womenPercentage: g("workforce", "womenPercentage", { value: 48, unit: "%" }),
-          trir: g("workforce", "trir", { value: 0.15 }),
-          ltir: g("workforce", "ltir", { value: 0.02 }),
-          fatalities: g("workforce", "fatalities", { value: 0 }),
           trainingHours: g("workforce", "trainingHours", { value: 170000, unit: "hours total in tech/digital/AI" }),
-          source: "Unipol Assicurazioni Sustainability Report 2024"
+          source: "Unipol Climate Change Strategy Feb 2025"
         },
         context: {
-          warmestYearOnRecord: g("context", "warmestYearOnRecord", { value: 2024 }).value || 2024,
+          warmestYearOnRecord: 2024,
           temperatureBreached: g("context", "temperatureBreached", { value: 1.5, unit: "°C" }),
           probabilityOf1_5Breach: g("context", "probabilityOf1_5Breach", { timeframe: "2030s", likelihood: "highly likely" }),
           worstCaseWarming: g("context", "worstCaseWarming", { value: 3.1, unit: "°C" }),
-          source: "IPCC Climate Report 2024"
-        },
-        nature: {
-          landConservation: g("nature", "landConservation", { value: 400, unit: "new hires" }),
-          waterRecycled: g("nature", "waterRecycled", { value: 65, unit: "%" }),
-          hazardousWasteRecycled: g("nature", "hazardousWasteRecycled", { value: 88, unit: "%" }),
-          source: "Unipol Assicurazioni Environmental Report 2024"
-        },
-        housing: {
-          smartMeterProgress: g("housing", "smartMeterProgress", { current: 60, target: 70, description: "Telematics penetration in motor portfolio" }),
-          gridHardening: g("housing", "gridHardening", { current: 40, target: 90, description: "Uniport bancassurance platform adoption" }),
-          solarRooftop: g("housing", "solarRooftop", { current: 50, target: 65, description: "Digital health engagement rate" })
+          source: "IPCC AR6 Climate Report"
         }
       });
     } catch (error: any) {

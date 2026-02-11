@@ -400,18 +400,18 @@ function ClimateMetricsCard() {
             <p className="text-[10px] text-muted-foreground">Target: 1.5°C Paris</p>
           </div>
           <div className="p-3 bg-purple-50 rounded-lg text-center">
-            <span className="text-xl font-bold text-purple-700">€{climateMetrics.cleanEnergyInvestment.current}bn</span>
-            <p className="text-xs text-purple-600">Digital Transformation Investment</p>
+            <span className="text-xl font-bold text-purple-700">€{climateMetrics.sdgInvestments.current}bn</span>
+            <p className="text-xs text-purple-600">SDG Thematic Investments</p>
           </div>
           <div className="p-3 bg-amber-50 rounded-lg text-center">
-            <span className="text-xl font-bold text-amber-700">{climateMetrics.climateImpactPledgeCoverage.current}%</span>
-            <p className="text-xs text-amber-600">CIP Coverage</p>
+            <span className="text-xl font-bold text-amber-700">{climateMetrics.esgPremiumsCoverage.current}%</span>
+            <p className="text-xs text-amber-600">ESG Premiums Share</p>
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground border-t pt-3">
-          <span>Coal Phase-out: 2030</span>
+          <span>Coal Exclusion: Active</span>
           <span>Net Zero: 2050</span>
-          <span>{climateMetrics.environmentEngagements.current.toLocaleString()} Engagements</span>
+          <span>Top {climateMetrics.nzaoaEngagements.current} Companies Engaged</span>
         </div>
       </CardContent>
     </Card>

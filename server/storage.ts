@@ -1264,7 +1264,7 @@ export class DatabaseStorage implements IStorage {
       {
         id: 'disc-003',
         topic: 'Claims Season Preparedness - Resource Allocation',
-        projectId: 'nee-storm-001',
+        projectId: 'uni-claims-001',
         projectName: 'Motor Insurance Claims Hardening Phase III',
         priority: 'high',
         status: 'resolved',
@@ -1283,7 +1283,7 @@ export class DatabaseStorage implements IStorage {
       {
         id: 'disc-005',
         topic: 'Sprint Velocity Decline - Change Fatigue Assessment',
-        projectId: 'nee-digital-001',
+        projectId: 'uni-digital-001',
         projectName: 'Digital Transformation Program',
         priority: 'medium',
         status: 'resolved',
@@ -1386,7 +1386,7 @@ export class DatabaseStorage implements IStorage {
         priority: 'high',
         status: 'completed',
         targetType: 'portfolio',
-        targetId: 'portfolio-nee-001',
+        targetId: 'portfolio-motor',
         targetName: 'Unipol Assicurazioni Enterprise Transformation',
         description: 'Escalate contractor augmentation request to Portfolio Steering Committee',
         reasoning: 'Emergency resource need with clear ROI justification',
@@ -1612,7 +1612,7 @@ export class DatabaseStorage implements IStorage {
     if (orphanThemes.length === 0) return 0;
     
     const allPortfolios = await this.getPortfolios();
-    const primaryPortfolio = allPortfolios.find(p => p.id === 'portfolio-nee-001') || allPortfolios[0];
+    const primaryPortfolio = allPortfolios[0];
     if (!primaryPortfolio) return 0;
     
     for (const theme of orphanThemes) {

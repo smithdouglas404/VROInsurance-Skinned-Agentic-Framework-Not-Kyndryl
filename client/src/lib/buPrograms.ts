@@ -1054,7 +1054,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ESG data platform, CSRD readiness program, third-party ESG data providers",
     owner: "Sostenibilità",
     lastReview: "2025-12-05",
-    source: "Unipol Assicurazioni Sustainability Report 2024"
+    source: "Unipol Climate Change Strategy Feb 2025"
   }
 ];
 

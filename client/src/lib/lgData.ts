@@ -5,7 +5,7 @@
 //   - Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better"
 //   - Unipol Consolidated Interim Financial Report H1 2025
 //   - Unipol Corporate Presentation 2025
-//   - Unipol Sustainability Report 2024
+//   - Unipol Climate Change Strategy Feb 2025
 // All figures in Euros (€). Period: 9 months ended 30 September 2025 (9M25)
 // ============================================================================
 
@@ -678,83 +678,48 @@ export const segments: SegmentData[] = [
 export const divisions = segments;
 
 // ============================================================================
-// CLIMATE & SUSTAINABILITY DATA - From Unipol Sustainability Report 2024
+// CLIMATE & SUSTAINABILITY DATA - From Unipol Climate Change Strategy Feb 2025
 // ============================================================================
 
 export const climateData = {
   headline: {
-    operationalFootprintReduction: { value: 63, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction target by 2030" },
+    operationalFootprintReduction: { value: 42, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction progress" },
+    scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
     customersServed: { value: 16.9, unit: "m customers", description: "Total customers served across Group" },
-    cleanEnergyInvestment: { value: 600, unit: "€m+", description: "Capital allocated for Nat Cat SCR mandatory enterprise coverage" },
-    financedEmissionsReduction: { value: 50, baseYear: 2019, description: "Scope 3 emissions reduction target by 2030" },
-    transitionFinance: { value: 40, description: "Products with environmental/social impact (%)" },
-    netZeroTargetYear: 2030,
+    esgPremiumsTarget: { value: 40, unit: "%", current: 28, description: "Direct premiums from ESG products target" },
+    sdgInvestments: { value: 1800, unit: "€m", current: 1500, description: "SDG thematic investment target" },
+    financedEmissionsReduction: { value: 50, baseYear: 2022, description: "NZAOA carbon intensity reduction by 2030" },
+    netZeroTargetYear: 2050,
     sbtiValidated: true,
-    source: "Unipol Assicurazioni Sustainability Report 2024"
-  },
-
-  sasb: {
-    scope1: { value: 12500, unit: "tCO2e", description: "Direct greenhouse gas emissions from operations" },
-    scope2: { value: 8200, unit: "tCO2e", description: "Indirect emissions from purchased energy" },
-    scope3: { value: 4500000, unit: "tCO2e", description: "Investment portfolio and value chain emissions" },
-    co2IntensityRate: { value: 1.3, unit: "tCO2e/employee", description: "CO2 intensity per employee" },
-    methaneEmissions: { value: 0, unit: "tCO2e", description: "Not applicable - insurance operations" },
-    totalGHG: { value: 4520700, unit: "tCO2e", description: "Total Scope 1+2+3" },
-    source: "Unipol Assicurazioni Sustainability Report 2024"
+    source: "Unipol Climate Change Strategy Feb 2025"
   },
 
   operational: {
     totalFootprint2024: { value: 20700, unit: "tCO2e", description: "Total Scope 1+2 operational emissions" },
     largestContributor: "Building energy consumption and corporate fleet",
-    scope1And2Reduction: { value: 63, unit: "%", vsYear: 2019, description: "Reduction target by 2030" },
-    smartGridAssets: { value: 10000000, unit: "telematics devices", changeFrom2023: 12, changeUnit: "%" },
-    digitalInfrastructure: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
-    batteryStorage: { value: 0, unit: "MW", description: "Not applicable - insurance operations" },
-    automaticMeterReaders: { value: 10000000, changeFrom2023: 12 },
-    viztaPlatformAssets: { value: 16900000, description: "Customers served across insurance ecosystem" },
-    iesProjects: { count: 40, description: "Products with environmental/social impact (%)" },
-    agencyDigitalAdoption: { value: 85, unit: "%", description: "Digital tool adoption across agency network" },
-    source: "Unipol Assicurazioni Sustainability Report 2024"
-  },
-
-  gridReliability: {
-    saidi: { value: 72, unit: "NPS score", description: "Net Promoter Score across health services" },
-    saifi: { value: 16, unit: "m services", description: "Healthcare services delivered (2025-2027 target)" },
-    transmissionReliability: { value: 99.5, unit: "%", description: "Digital platform uptime" },
-    restorationTime: { value: 3.2, unit: "days", description: "Average claims settlement time" },
-    source: "Unipol Assicurazioni Operational Report 2024"
+    scope1And2Reduction: { value: 42, unit: "%", vsYear: 2019, description: "Current reduction progress" },
+    renewableEnergy: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
+    fleetElectrification: { value: 35, unit: "%", description: "Corporate fleet electrification progress" },
+    buildingEfficiency: { value: 55, unit: "%", description: "Building energy efficiency improvement" },
+    source: "Unipol Climate Change Strategy Feb 2025"
   },
 
   targets: {
-    carbonIntensityReduction: { target: 63, unit: "%", by: 2030, baseYear: 2019, progress: 42 },
-    sustainableOperations: { target: 100, unit: "%", by: 2030, progress: 72, description: "Renewable energy for owned buildings" },
-    realZeroOperations: { by: 2030, description: "Net zero Scope 1&2 emissions" },
+    carbonIntensityReduction: { target: 46.2, unit: "%", by: 2030, baseYear: 2019, progress: 42 },
+    netZeroOperations: { by: 2050, description: "Net zero Scope 1&2 emissions by 2050" },
     portfolioTemperature: { current: 2.1, target: 1.5, unit: "°C", description: "Investment portfolio temperature alignment" },
-    scope3OccupierReduction: { progress: 30, target: 50, by: 2030, baseYear: 2019 },
-    supplierEngagement: { progress: 55, target: 80, by: 2027, description: "Suppliers with sustainability commitments" },
-    source: "Unipol Assicurazioni Sustainability Report 2024"
-  },
-
-  cleanEnergy: {
-    ownedPropertyEnergy: { value: 2.4, unit: "MW", description: "Solar installations on owned properties" },
-    windCapacity: { value: 0, unit: "MW", description: "Not applicable" },
-    solarOnBuildings: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
-    batteryStorage: { value: 0, unit: "MW", description: "Not applicable" },
-    trainingHours: { description: "170,000 training hours in tech/digital/AI across Group", installed: "170,000 hours" },
-    hydrogenProjects: { projects: 0, description: "Focus on insurance sustainability, not energy production" },
-    renewableEnergySourced: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
-    source: "Unipol Assicurazioni Sustainability Report 2024"
+    nzaoaCarbonIntensity: { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36, description: "NZAOA listed equities/bonds carbon intensity reduction" },
+    esgPremiums: { target: 40, unit: "%", current: 28, by: 2027, description: "Direct premiums from ESG products" },
+    sdgInvestments: { target: 1800, unit: "€m", current: 1500, by: 2027, description: "SDG thematic investments increase" },
+    coalExclusion: { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" },
+    source: "Unipol Climate Change Strategy Feb 2025"
   },
 
   workforce: {
     totalEmployees: { value: 16000, description: "Total workforce across Group" },
     womenPercentage: { value: 48, unit: "%", description: "Female representation" },
-    minoritiesPercentage: { value: 0, unit: "%", description: "Not separately reported - Italian regulatory framework" },
-    trir: { value: 0.15, description: "Total Recordable Incident Rate" },
-    ltir: { value: 0.02, description: "Lost Time Incident Rate" },
-    fatalities: { value: 0, description: "Workplace fatalities in 2024" },
     trainingHours: { value: 170000, unit: "hours total in tech/digital/AI", description: "Training hours in technology, digital, and AI" },
-    source: "Unipol Assicurazioni Sustainability Report 2024"
+    source: "Unipol Climate Change Strategy Feb 2025"
   },
 
   context: {
@@ -762,22 +727,7 @@ export const climateData = {
     temperatureBreached: { value: 1.5, unit: "°C", description: "First calendar year to breach 1.5°C" },
     probabilityOf1_5Breach: { timeframe: "2030s", likelihood: "highly likely" },
     worstCaseWarming: { value: 3.1, unit: "°C", description: "Temperature increase on current trajectory" },
-    source: "IPCC Climate Report 2024"
-  },
-
-  nature: {
-    landConservation: { value: 400, unit: "new hires", description: "New tech/digital/data science hires planned" },
-    wildlifeSafePrograms: false,
-    manateeProtection: { projects: 0, description: "Not applicable - Italian insurance operations" },
-    waterRecycled: { value: 65, unit: "%", description: "Water recycled/reused in office operations" },
-    hazardousWasteRecycled: { value: 88, unit: "%", description: "Waste recycled from office operations" },
-    source: "Unipol Assicurazioni Environmental Report 2024"
-  },
-
-  housing: {
-    smartMeterProgress: { current: 60, target: 70, description: "Telematics penetration in motor portfolio" },
-    gridHardening: { current: 40, target: 90, description: "Uniport bancassurance platform adoption" },
-    solarRooftop: { current: 50, target: 65, description: "Digital health engagement rate" }
+    source: "IPCC AR6 Climate Report"
   }
 };
 

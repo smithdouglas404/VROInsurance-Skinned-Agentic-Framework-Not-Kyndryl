@@ -182,7 +182,7 @@ const segmentDataSources: Record<string, { source: string; reference: string; no
   ],
   'climate': [
     { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 4: Better Tech & People — ESG underwriting, Scope 1&2 emissions, Net Zero investment' },
-    { source: 'Unipol Sustainability Report 2024', reference: 'Decarbonization targets, green product portfolio, ESG integration metrics' },
+    { source: 'Unipol Climate Change Strategy Feb 2025', reference: 'Decarbonization targets, green product portfolio, ESG integration metrics' },
   ],
 };
 
