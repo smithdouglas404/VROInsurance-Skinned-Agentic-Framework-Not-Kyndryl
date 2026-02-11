@@ -28,19 +28,14 @@ import {
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions } from "@/lib/formatters";
+import { UnipolLogo } from "@/components/UnipolLogo";
 
 function NavBar() {
   return (
     <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-8">
         <Link href="/">
-          <div className="flex items-center gap-1 cursor-pointer whitespace-nowrap">
-            <div className="flex items-center">
-              <span className="text-2xl font-bold text-[#C8102E]">U</span>
-              <span className="text-2xl font-bold text-[#183A56]">nipol</span>
-            </div>
-            <span className="text-xs font-medium text-[#183A56]/60 tracking-wider uppercase ml-1">Assicurazioni</span>
-          </div>
+          <UnipolLogo size="md" className="cursor-pointer whitespace-nowrap" />
         </Link>
         <nav className="hidden md:flex gap-6">
           <Link href="/dashboard" className="text-sm font-medium text-[#005EB8]">Dashboard</Link>

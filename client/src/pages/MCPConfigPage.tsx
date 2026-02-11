@@ -20,6 +20,7 @@ import {
   History, AlertCircle, Wrench
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { UnipolLogo } from "@/components/UnipolLogo";
 
 interface SourceSystem {
   id: string;
@@ -551,13 +552,7 @@ export default function MCPConfigPage() {
       <header className="fixed top-0 left-0 right-0 h-16 border-b border-gray-200 bg-white flex items-center px-8 justify-between z-50">
         <div className="flex items-center gap-4">
           <Link href="/">
-            <div className="flex items-center gap-2 cursor-pointer" data-testid="link-home">
-              <div className="flex items-center">
-                <span className="text-2xl font-bold text-[#C8102E]">U</span>
-                <span className="text-2xl font-bold text-[#183A56]">nipol</span>
-              </div>
-              <span className="text-xs font-medium text-[#183A56]/60 tracking-wider uppercase">Assicurazioni</span>
-            </div>
+            <UnipolLogo size="md" className="cursor-pointer" />
           </Link>
           <div className="h-8 w-px bg-gray-200" />
           <div className="flex items-center gap-2">

@@ -46,6 +46,7 @@ import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
 import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleCommandCenter";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
+import { UnipolLogo } from "@/components/UnipolLogo";
 
 // Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -377,13 +378,7 @@ function NavBar() {
     <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-8">
         <Link href="/">
-          <div className="flex items-center gap-2 cursor-pointer" data-testid="link-home">
-            <div className="flex items-center">
-              <span className="text-2xl font-bold text-[#C8102E]">U</span>
-              <span className="text-2xl font-bold text-[#183A56]">nipol</span>
-            </div>
-            <span className="text-xs font-medium text-[#183A56]/60 tracking-wider uppercase">Assicurazioni</span>
-          </div>
+          <UnipolLogo size="md" className="cursor-pointer" data-testid="link-home" />
         </Link>
       </div>
       <div className="flex items-center gap-2">
