@@ -566,7 +566,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'all' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setStatusFilter('all')}
+                    onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); }}
                     className={statusFilter === 'all' ? 'bg-purple-600 hover:bg-purple-700' : ''}
                   >
                     All Actions ({interventions.length})
@@ -574,7 +574,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'pending' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setStatusFilter('pending')}
+                    onClick={() => { setStatusFilter('pending'); setSeverityFilter('all'); }}
                     className={statusFilter === 'pending' ? 'bg-red-600 hover:bg-red-700' : 'border-red-300 text-red-700 hover:bg-red-50'}
                   >
                     <AlertTriangle className="h-4 w-4 mr-1" />
@@ -583,7 +583,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'approved' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setStatusFilter('approved')}
+                    onClick={() => { setStatusFilter('approved'); setSeverityFilter('all'); }}
                     className={statusFilter === 'approved' ? 'bg-green-600 hover:bg-green-700' : 'border-green-300 text-green-700 hover:bg-green-50'}
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1" />
@@ -592,7 +592,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'dismissed' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setStatusFilter('dismissed')}
+                    onClick={() => { setStatusFilter('dismissed'); setSeverityFilter('all'); }}
                     className={statusFilter === 'dismissed' ? 'bg-gray-600 hover:bg-gray-700' : ''}
                   >
                     Dismissed ({interventions.filter(i => i.status === 'dismissed').length})

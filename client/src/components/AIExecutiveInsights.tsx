@@ -246,6 +246,7 @@ export function AIExecutiveInsights() {
               <div>
                 <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                   AI Executive Intelligence
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
                   <Badge variant="outline" className={`text-xs ${health.light} ${health.text} border-0`}>
                     <span className={`w-2 h-2 rounded-full ${health.bg} mr-1`} />
                     {insights.portfolioHealth.toUpperCase()}

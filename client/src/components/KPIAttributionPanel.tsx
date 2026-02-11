@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Target, TrendingUp, BarChart3, PieChart, CheckCircle2, 
   AlertCircle, Sparkles, ArrowRight, ChevronDown, ChevronUp,
-  DollarSign, Users, Clock, Zap, FileText, BookOpen, Info
+  DollarSign, Users, Clock, Zap, FileText, BookOpen, Info,
+  AlertOctagon
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -480,6 +481,13 @@ export function KPIAttributionPanel() {
 
         <TabsContent value="attribution" className="mt-4">
           <div className="space-y-4">
+            <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-300 rounded-lg" data-testid="simulated-data-banner">
+              <AlertOctagon size={18} className="text-red-600 shrink-0" />
+              <p className="text-sm text-red-800">
+                <span className="font-bold">All values below are simulated</span> — not sourced from official Unipol documents. Attribution amounts, percentages, and confidence scores are illustrative projections only.
+              </p>
+            </div>
+
             {ATTRIBUTION_ANALYSIS.map((analysis, idx) => (
               <motion.div
                 key={analysis.initiative}
@@ -487,7 +495,7 @@ export function KPIAttributionPanel() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.1 }}
               >
-                <Card>
+                <Card className="border-red-200">
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between mb-4">
                       <div>
@@ -496,20 +504,27 @@ export function KPIAttributionPanel() {
                       </div>
                       <div className="text-right">
                         <div className="text-2xl font-bold text-[#00843D]">{analysis.totalValue}</div>
-                        <Badge className={`${getEvidenceColor(analysis.evidenceStrength)} border`}>
-                          {analysis.evidenceStrength} evidence
-                        </Badge>
+                        <div className="flex flex-col items-end gap-1">
+                          <Badge className="bg-red-600 text-white text-[10px] gap-1">
+                            <AlertOctagon size={10} />
+                            SIMULATED
+                          </Badge>
+                          <Badge className={`${getEvidenceColor(analysis.evidenceStrength)} border`}>
+                            {analysis.evidenceStrength} evidence
+                          </Badge>
+                        </div>
                       </div>
                     </div>
                     
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {analysis.kpiImpact.map((impact, i) => (
-                        <div key={i} className="p-3 bg-gray-50 rounded-lg">
+                        <div key={i} className="p-3 bg-red-50/50 rounded-lg border border-red-100">
                           <div className="text-sm text-muted-foreground">{impact.kpi}</div>
                           <div className="flex items-center justify-between mt-1">
                             <span className="font-semibold text-[#005EB8]">{impact.contribution}</span>
-                            <Badge variant="outline" className="text-xs">{impact.confidence}%</Badge>
+                            <Badge variant="outline" className="text-xs border-red-200 text-red-600">{impact.confidence}%</Badge>
                           </div>
+                          <div className="text-[10px] text-red-500 mt-1">simulated value</div>
                         </div>
                       ))}
                     </div>
@@ -518,13 +533,19 @@ export function KPIAttributionPanel() {
               </motion.div>
             ))}
 
-            <Card className="bg-purple-50 border-purple-200">
+            <Card className="bg-red-50 border-red-200">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
-                  <Sparkles className="text-purple-600 mt-1" />
+                  <Sparkles className="text-red-500 mt-1" />
                   <div>
-                    <h4 className="font-semibold text-purple-800">AI Attribution Insight</h4>
-                    <p className="text-sm text-purple-700 mt-1">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-semibold text-red-800">AI Attribution Insight</h4>
+                      <Badge className="bg-red-600 text-white text-[10px] gap-1">
+                        <AlertOctagon size={10} />
+                        SIMULATED
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-red-700 mt-1">
                       Based on multivariate analysis, Motor Claims Digitalization shows the highest
                       attribution certainty (85-90%) due to clear temporal correlation between deployment milestones
                       and combined ratio improvements. Source: 9M25 claims data cross-referenced with project milestone dates.

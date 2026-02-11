@@ -74,6 +74,7 @@ function VROMetricsSummaryLive() {
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-[#183A56]" />
           <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
           {state.isLive && (
             <motion.div
               animate={{ scale: [1, 1.2, 1] }}
@@ -155,6 +156,7 @@ function VROMetricsSummary() {
       <div className="flex items-center gap-2 mb-3">
         <TrendingUp className="h-4 w-4 text-[#183A56]" />
         <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {metricsToDisplay.map((kpi) => (
@@ -340,7 +342,10 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
             onClick={() => onDrillDown?.("metric", stat.id)}
           >
             <div className="flex items-center justify-between w-full mb-2">
-              <span className="text-sm font-medium text-muted-foreground">{stat.label}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-medium text-muted-foreground">{stat.label}</span>
+                <span className="inline-flex items-center px-1 py-0 rounded bg-red-100 border border-red-300 text-[8px] font-bold text-red-700 leading-tight">SIM</span>
+              </div>
               <Icon className={stat.color} size={20} strokeWidth={1.5} />
             </div>
             <div className="flex items-baseline gap-1 w-full">
