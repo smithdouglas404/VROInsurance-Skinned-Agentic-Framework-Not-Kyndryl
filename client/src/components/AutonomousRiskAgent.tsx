@@ -75,55 +75,199 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         confidence: 92,
         agentSource: 'Catastrophe Risk Agent'
       },
-      'Motor underwriting risk': {
-        intervention: 'Motor CoR at 94.2% (loss 71.0%, expense 23.2%) — 0.8pp below 95% target. Accelerate Smart Move telematics rollout to remaining 2.1m unequipped vehicles. Review MTPL pricing in regions where retention is below 82%. Monitor atmospheric events exposure in Northern Italy flood zones.',
-        impact: 'Lock in €42m underwriting profit outperformance vs plan. Protect 3.4m telematics-driven frequency gains',
-        confidence: 88,
-        agentSource: 'Underwriting Agent'
+      'AI/ML model risk': {
+        intervention: 'Growing reliance on AI/ML for pricing, claims, and underwriting creates model risk. IVASS and EIOPA scrutiny on algorithmic fairness and explainability increasing. Establish model validation framework with independent review. Document all ML pricing models for regulatory inspection readiness.',
+        impact: 'Protect pricing model integrity. Avoid regulatory challenge to ML-based MTPL pricing engine',
+        confidence: 82,
+        agentSource: 'Model Risk Agent'
       },
-      'Life guarantee and lapse risk': {
-        intervention: 'CSM at €2,619m with 60% of €40.1bn Life reserves at 0% guaranteed rate — lapse risk is elevated in rising rate environment. NB CSM at €173m vs release of €211m creates net consumption. Increase Unit-Linked mix (currently 11.4% of premiums, +48.1% growth) to improve CSM generation. Review Arca Vita bancassurance product mix through BPER.',
-        impact: 'Protect €2,619m CSM. Accelerate toward €1.0bn cumulative NBV target (currently €231m annualized)',
+      'Long-tail liability reserving': {
+        intervention: 'Legacy long-tail liability reserves requiring periodic adequacy reviews. Run-off portfolio management for discontinued product lines. Commission independent actuarial reserve study. Stress-test under adverse development scenarios.',
+        impact: 'Protect Group profitability and Solvency II ratio from adverse reserve development',
+        confidence: 76,
+        agentSource: 'Actuarial Reserving Agent'
+      },
+      'Counterparty credit risk': {
+        intervention: 'Reinsurance counterparty credit exposure requiring ongoing monitoring. Review reinsurer credit ratings and collateral adequacy. Diversify reinsurance panel to reduce single-name concentration.',
+        impact: 'Protect reinsurance recoverables. Maintain reinsurance programme credit quality',
+        confidence: 77,
+        agentSource: 'Credit Risk Agent'
+      },
+      'Sustainability disclosure requirements': {
+        intervention: 'CSRD, EU Taxonomy, and SFDR reporting requirements creating compliance complexity across Group entities. Scope 3 measurement extension needed. Third-party assurance requirements for FY25 annual report.',
+        impact: 'Ensure CSRD compliance. Avoid regulatory sanctions and reputational risk from disclosure gaps',
+        confidence: 80,
+        agentSource: 'ESG Compliance Agent'
+      },
+      'Transition risk in investment portfolio': {
+        intervention: 'Carbon-intensive assets in €74.7bn investment portfolio facing stranded asset risk. Portfolio temperature alignment at 2.1°C vs 1.5°C Paris target. NZAOA commitment requires progressive decarbonization. Screen portfolio for high-carbon exposures and develop transition pathway.',
+        impact: 'Align investment portfolio with Paris Agreement. Reduce stranded asset exposure by €500m',
+        confidence: 78,
+        agentSource: 'Sustainable Investment Agent'
+      },
+      'Digital transformation execution': {
+        intervention: 'Complex multi-platform digital transformation across Uniport, agency CRM, and health platforms. Integration risks and legacy system dependencies. Establish integration testing cadence and dependency mapping across workstreams.',
+        impact: 'Protect transformation ROI. Prevent cascade delays across 4 strategic pillars',
         confidence: 84,
-        agentSource: 'Life Actuarial Agent'
+        agentSource: 'Transformation Agent'
       },
-      'Regulatory and compliance risk': {
-        intervention: 'DORA compliance at 78% — IVASS post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment. IFRS 17 CSM disclosure requirements increasing for FY25 annual report. CSRD first full reporting year 2025 — double materiality assessment required. Engage Big4 for DORA gap assessment.',
-        impact: 'Avoid potential IVASS supervisory measures. Estimated remediation cost if deadline missed: €15-25m',
-        confidence: 94,
+      'Project execution and development': {
+        intervention: 'Multi-year digital transformation running concurrently across 4 pillars — Uniport bancassurance platform, Agency CRM (2,400 agencies), SiSalute health integration, Smart Move telematics (10M devices). Prioritize critical-path dependencies between Uniport API layer and agency CRM data model. Establish cross-pillar integration testing cadence.',
+        impact: 'Protect €180m combined transformation budget. Prevent 3-6 month delays that would push benefits realization beyond 2027 plan horizon',
+        confidence: 86,
+        agentSource: 'Delivery Assurance Agent'
+      },
+      'Equipment and infrastructure reliability': {
+        intervention: 'Core PASS insurance platform and claims management systems serve 16.9M customers. Legacy dependencies across UnipolSai, Arca, Linear entities create single points of failure. Accelerate data centre disaster recovery certification for DORA compliance. Implement active-active failover for claims processing pipeline.',
+        impact: 'Ensure 99.95% platform availability. Avoid €2-5m/day revenue impact from major outage',
+        confidence: 88,
+        agentSource: 'Infrastructure Resilience Agent'
+      },
+      'IVASS conduct of business risk': {
+        intervention: 'IVASS supervisory focus intensifying on product governance and value-for-money. POG requirements across all product lines. IDD compliance audit across 2,400 agencies and BPER bancassurance channel. Pre-emptive compliance gap assessment before next IVASS inspection cycle.',
+        impact: 'Avoid potential supervisory measures and reputational damage. Protect distribution licence integrity',
+        confidence: 91,
         agentSource: 'Regulatory Compliance Agent'
       },
-      'Investment and market risk': {
-        intervention: 'Investment portfolio at €60.1bn with bonds at 79.5% (IT Govies 29.4%, Corporate 30.9%). Duration mismatch +0.3y (assets 5.2y vs liabilities 5.8y). Total yield 5.5% (coupons 4.3% + gains 1.3%). Evaluate reallocation of €400m from low-yield government bonds to infrastructure debt. Review alternative investments allocation (5.6%) for uplift to 7.2%.',
-        impact: 'Incremental yield: +12bps = €72m/year. Optimize €6,502m excess capital over SCR',
+      'Reinsurance programme adequacy': {
+        intervention: 'Reinsurance market hardening — cession costs up 8-12% at Jan 2025 renewal. Excess-of-loss attachment points may need recalibration given Nat Cat frequency trends. Review retrocession capacity for Italian catastrophe risks. Model alternative risk transfer (cat bonds) for peak exposures.',
+        impact: 'Protect €703m Non-Life pre-tax result. Optimize reinsurance spend vs retained risk appetite',
+        confidence: 84,
+        agentSource: 'Reinsurance Strategy Agent'
+      },
+      'BPER bancassurance integration risk': {
+        intervention: 'BPER system integration complexity exceeding initial estimates. Bancassurance at 44% of Life but only 5% of Non-Life distribution. API-first integration approach needed for product cross-sell. Add dedicated integration testing sprints and BPER-side UAT coordination.',
+        impact: 'Achieve €1.0bn NL bancassurance target. Prevent integration delays from impacting 2026 product launches',
+        confidence: 82,
+        agentSource: 'Partnership Integration Agent'
+      },
+      'Claims inflation and reserving risk': {
+        intervention: 'Bodily injury severity rising with medical cost inflation and judicial trends. Motor frequency recovering post-COVID. Health claims cost exceeding CPI. Review IBNR adequacy and case reserve development factors. Stress-test reserves under +2pp loss ratio scenario.',
+        impact: 'Protect reserve adequacy for €2.2bn cumulative dividend target. Avoid adverse reserve development charge',
+        confidence: 87,
+        agentSource: 'Actuarial Reserving Agent'
+      },
+      'Cybersecurity threats': {
+        intervention: 'Insurance sector cyber attacks increasing 34% YoY. 16.9M customer records and telematics data requiring GDPR and DORA protection. SOC operations monitoring 24/7 but DORA ICT concentration risk assessment pending for 3 critical vendors. Conduct red team exercise on claims portal.',
+        impact: 'Prevent potential €50-100m breach impact. Maintain DORA compliance ahead of IVASS audit',
+        confidence: 90,
+        agentSource: 'Cyber Security Agent'
+      },
+      'Motor loss ratio volatility': {
+        intervention: 'Motor CoR currently at 100% vs 95% target by 2027. MTPL pricing calibration needed in high-frequency regions. Accelerate Smart Move telematics data integration into pricing models. Review bodily injury case reserves for inflation adequacy.',
+        impact: 'Close 5pp CoR gap = ~€210m underwriting profit improvement. Protect path to 92% Group combined ratio',
+        confidence: 85,
+        agentSource: 'Motor Underwriting Agent'
+      },
+      'Nat Cat claims exposure': {
+        intervention: 'Italian mandatory enterprise Nat Cat coverage (DDL 1182) creating both opportunity and exposure. SCR Nat Cat at €600m+. Accelerate parametric flood product development. Enhance catastrophe modelling for hydrogeological risk in Northern Italy.',
+        impact: 'Capture mandatory Nat Cat market opportunity while managing peak exposure. Protect €703m Non-Life result',
+        confidence: 83,
+        agentSource: 'Catastrophe Risk Agent'
+      },
+      'Interest rate sensitivity': {
+        intervention: '€80bn+ AUM with duration mismatch +0.3y (assets 5.2y vs liabilities 5.8y). ECB rate path uncertain. Review ALM strategy and consider duration extension via infrastructure debt. Stress-test Solvency II ratio under -50bps and +100bps scenarios.',
+        impact: 'Protect 222% Solvency II ratio. Optimize €6,502m excess capital allocation',
+        confidence: 80,
+        agentSource: 'ALM Risk Agent'
+      },
+      'Italian sovereign spread': {
+        intervention: 'Significant BTP holdings creating spread sensitivity. BTP-Bund spread widening impacts own funds and Solvency II ratio. Review government bond allocation (29.4% of portfolio). Consider gradual diversification toward European corporate credit.',
+        impact: 'Each +50bps spread = ~€800m Solvency II impact. Protect 222% ratio buffer',
+        confidence: 78,
+        agentSource: 'Market Risk Agent'
+      },
+      'Mandatory Nat Cat coverage': {
+        intervention: 'DDL 1182 mandatory enterprise Nat Cat insurance creates €600m+ market opportunity. Product design, pricing, and distribution readiness required ahead of enforcement. Coordinate with reinsurers on capacity. Build parametric product options for SME segment.',
+        impact: 'First-mover advantage in mandatory Nat Cat market. Target €200m+ GWP from new mandatory line',
         confidence: 81,
+        agentSource: 'Product Development Agent'
+      },
+      'IVASS regulatory changes': {
+        intervention: 'IVASS regulatory developments on MTPL pricing transparency and minimum coverage standards. Conduct of business requirements impacting product design and distribution. Pre-emptive regulatory engagement strategy.',
+        impact: 'Maintain regulatory goodstanding. Avoid supervisory measures that could restrict pricing flexibility',
+        confidence: 89,
+        agentSource: 'Regulatory Affairs Agent'
+      },
+      'Interest rate exposure': {
+        intervention: '€80bn+ AUM sensitivity to rate movements. Duration mismatch management through ALM optimization. ECB rate path creates reinvestment risk for €60.1bn investment portfolio. Consider liability-driven investment overlay.',
+        impact: 'Protect investment income contribution to €3.8bn cumulative profit target',
+        confidence: 79,
         agentSource: 'Investment Risk Agent'
       },
-      'Health segment capacity risk': {
-        intervention: 'Health premiums at €923m (+12.7%) exceeding 7.7% CAGR plan. UniSalute with 51 medical centres at 78% utilization — approaching capacity constraints in key regions. Evaluate 3 new centres in Puglia, Sardegna, Calabria. Expand SiSalute digital health platform to absorb 15% of routine consultations and reduce physical centre pressure.',
-        impact: 'Enable Health premium growth to €1.4-1.6bn by 2027. Protect 87.7% CoR advantage',
+      'Physical climate impacts on underwriting': {
+        intervention: 'Climate-related claims from floods, hailstorms, and extreme weather increasing across Italian territory. Hydrogeological risk and heat waves creating new loss patterns. Enhance climate risk modelling with scenario analysis. Review pricing adequacy for exposed regions.',
+        impact: 'Protect underwriting profitability against climate-driven loss trend. Maintain 92% combined ratio target',
+        confidence: 85,
+        agentSource: 'Climate Risk Agent'
+      },
+      'Health claims cost inflation': {
+        intervention: 'Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI. UniSalute proprietary network provides cost control advantage. Expand preventive care programmes to reduce claims frequency.',
+        impact: 'Protect Health segment 87.7% CoR. Enable premium growth to €1.4-1.6bn by 2027',
+        confidence: 83,
+        agentSource: 'Health Underwriting Agent'
+      },
+      'Life guarantee exposure': {
+        intervention: 'Legacy guaranteed life products with above-market guarantees creating reinvestment risk. CSM at €2,619m. Accelerate shift to unit-linked and capital-light products. Unit-Linked mix currently at 11.4% of premiums with +48.1% growth.',
+        impact: 'Protect CSM and accelerate toward €1.0bn cumulative NBV target',
         confidence: 82,
-        agentSource: 'Health Operations Agent'
+        agentSource: 'Life Actuarial Agent'
       },
-      'Cyber underwriting risk': {
-        intervention: 'Italian SME cyber insurance market growing 28% YoY. Unipol cyber product (EPIC-NM-204) in portfolio-backlog stage. Claims frequency data scarcity creates pricing uncertainty. Partner with cyber security firms for integrated risk assessment. Build actuarial pricing model using EU ENISA threat landscape data.',
-        impact: 'Capture 5% Italian SME cyber market within 18 months. Target €30m GWP from new cyber line',
+      'Solvency II evolution': {
+        intervention: 'Solvency II 2020 review introducing changes to long-term guarantee measures and interest rate risk modules. Proportionality framework may benefit smaller Group entities. Prepare impact assessment for revised SCR calculations.',
+        impact: 'Maintain 222% Solvency II ratio under revised framework. Optimize capital allocation',
+        confidence: 77,
+        agentSource: 'Capital Management Agent'
+      },
+      'CSRD and ESG reporting compliance': {
+        intervention: 'CSRD first full reporting year 2025. Double materiality assessment required across environmental, social, governance dimensions. ESRS disclosure standards demanding. Engage external assurance provider and extend Scope 3 measurement with primary data collection.',
+        impact: 'Ensure regulatory compliance. Avoid sanctions and reputational risk from incomplete ESG disclosure',
+        confidence: 80,
+        agentSource: 'ESG Compliance Agent'
+      },
+      'Data privacy and GDPR': {
+        intervention: '16.9M customer records requiring robust data protection. Telematics and health data creating enhanced privacy obligations under GDPR and sector-specific rules. Review data processing agreements and conduct DPIA for new AI-driven pricing models.',
+        impact: 'Protect against potential GDPR penalties (up to 4% of turnover). Maintain customer trust',
+        confidence: 85,
+        agentSource: 'Data Protection Agent'
+      },
+      'EIOPA guidelines': {
+        intervention: 'European insurance supervisory convergence measures on ORSA, value for money, sustainable finance disclosure, and DORA digital operational resilience. Monitor EIOPA consultation papers and prepare Group response.',
+        impact: 'Ensure proactive compliance with evolving European regulatory landscape',
+        confidence: 78,
+        agentSource: 'Regulatory Affairs Agent'
+      },
+      'Equity market exposure': {
+        intervention: 'Unit-linked and multi-asset fund performance impacting management fee income. Market volatility affects new business volumes. Review hedging strategy for equity-linked guarantee products.',
+        impact: 'Protect fee income stream. Stabilize Unit-Linked new business momentum (+48.1% growth)',
         confidence: 76,
-        agentSource: 'Specialty Lines Agent'
+        agentSource: 'Investment Risk Agent'
       },
-      'Distribution concentration risk': {
-        intervention: 'Agent channel at 88% of distribution — concentration risk if agent demographics shift. Average agent age 52, 15% expected retirement within 5 years. Bancassurance (BPER) at only 5% of NL distribution vs 44% of Life. Accelerate BPER NL product penetration. Launch digital direct channel (Linear at €207m) for younger demographics.',
-        impact: 'Reduce agent dependency from 88% to 75% by 2027. Achieve €1.0bn NL bancassurance target',
-        confidence: 79,
-        agentSource: 'Distribution Strategy Agent'
+      'InsurTech disruption': {
+        intervention: 'Digital-native insurers and embedded insurance models threatening traditional distribution. Generali and Allianz deploying similar ML pricing engines. Accelerate Linear digital channel and API-based embedded insurance partnerships.',
+        impact: 'Protect market share in younger demographics. Increase digital channel from €207m Linear base',
+        confidence: 74,
+        agentSource: 'Innovation Agent'
+      },
+      'Real estate valuation': {
+        intervention: 'Property investment portfolio exposed to Italian commercial real estate dynamics. Valuation adjustments impacting own funds. Review portfolio composition and consider selective disposals of underperforming assets.',
+        impact: 'Protect own funds from adverse valuation movements. Optimize real estate allocation within €60.1bn portfolio',
+        confidence: 73,
+        agentSource: 'Real Estate Agent'
+      },
+      'Talent acquisition and retention': {
+        intervention: 'Competition for data science, AI, and actuarial talent in Italian market. Agent demographics risk (avg age 52, 15% retirement within 5 years). Expand university partnerships and internal digital skills academy. Launch remote work policies for tech roles.',
+        impact: 'Secure critical talent pipeline. Prevent knowledge loss from agent retirement wave',
+        confidence: 75,
+        agentSource: 'HR Strategy Agent'
       }
     };
     
     return interventions[er.name] || {
-      intervention: `Initiate risk mitigation protocol for ${er.name}. Engage cross-functional team for assessment and action planning.`,
-      impact: 'Reduce risk exposure and protect operational continuity',
+      intervention: `Initiate risk mitigation protocol for ${er.name}. Review exposure against Unipol 2025-2027 Strategic Plan targets and engage cross-functional team for assessment.`,
+      impact: 'Reduce risk exposure and protect operational continuity against plan targets',
       confidence: 75,
-      agentSource: 'Risk Agent'
+      agentSource: 'Enterprise Risk Agent'
     };
   } else {
     const pr = risk as ProjectRisk;
