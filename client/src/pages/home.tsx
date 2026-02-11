@@ -55,16 +55,14 @@ export default function Home() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
-              <Link href="/dashboard">
-                <Button 
-                  size="lg" 
-                  className="h-14 px-8 text-lg bg-white text-[#183A56] hover:bg-blue-50 border-0"
-                  onClick={() => navigate('/dashboard')}
-                  data-testid="button-explore-dashboard"
-                >
-                  Come Explore <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
+              <Button 
+                size="lg" 
+                className="h-14 px-8 text-lg bg-white text-[#183A56] hover:bg-blue-50 border-0"
+                onClick={() => navigate('/dashboard')}
+                data-testid="button-explore-dashboard"
+              >
+                Come Explore <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
             </div>
           </motion.div>
 

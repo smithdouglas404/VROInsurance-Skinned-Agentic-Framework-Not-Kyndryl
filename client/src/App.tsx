@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, Component, type ErrorInfo, type ReactNode } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -194,6 +194,36 @@ function GlobalAIOverlay() {
   );
 }
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('[ErrorBoundary] React render crash:', error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+          <h1 style={{ color: '#C8102E' }}>Something went wrong</h1>
+          <p style={{ color: '#666', marginTop: 8 }}>{this.state.error?.message}</p>
+          <button
+            onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = '/'; }}
+            style={{ marginTop: 16, padding: '8px 16px', background: '#183A56', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+          >
+            Go Home
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function ConditionalAskPMChat() {
   const [location] = useLocation();
   if (location === '/' || location === '/home') {
@@ -204,26 +234,24 @@ function ConditionalAskPMChat() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <WebSocketProvider>
-        <SimulationProvider>
-          <EventSimulationProvider>
-            <PageContextProvider>
-              <TooltipProvider>
-                {/* Toaster and RealTimeNotifications disabled to reduce pop-ups */}
-                {/* <Toaster /> */}
-                {/* <RealTimeNotifications /> */}
-                {/* <FloatingAlertBanner /> */}
-                <SideNotificationPanel />
-                <LiveEventDrawer />
-                                <ConditionalAskPMChat />
-                <Router />
-              </TooltipProvider>
-            </PageContextProvider>
-          </EventSimulationProvider>
-        </SimulationProvider>
-      </WebSocketProvider>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <WebSocketProvider>
+          <SimulationProvider>
+            <EventSimulationProvider>
+              <PageContextProvider>
+                <TooltipProvider>
+                  <SideNotificationPanel />
+                  <LiveEventDrawer />
+                  <ConditionalAskPMChat />
+                  <Router />
+                </TooltipProvider>
+              </PageContextProvider>
+            </EventSimulationProvider>
+          </SimulationProvider>
+        </WebSocketProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 
