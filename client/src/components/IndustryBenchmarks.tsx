@@ -46,12 +46,12 @@ export function MarketShareChart() {
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <Building2 size={18} className="text-[#183A56]" />
-              US Clean Energy Market Share 2024
+              Italian Insurance Market Share H1 2025
             </CardTitle>
-            <CardDescription>Unipol vs competitors by generation capacity (GW)</CardDescription>
+            <CardDescription>Unipol vs competitors by gross written premiums (€bn)</CardDescription>
           </div>
           <Badge variant="outline" className="text-xs">
-            Total: {ukPrtMarketData.totalVolume2024}GW
+            Total: €{ukPrtMarketData.totalVolume2024}bn
           </Badge>
         </div>
       </CardHeader>
@@ -60,10 +60,10 @@ export function MarketShareChart() {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
-              <XAxis type="number" domain={[0, 10]} tickFormatter={(v) => `${v}GW`} />
+              <XAxis type="number" domain={[0, 18]} tickFormatter={(v) => `€${v}bn`} />
               <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12 }} />
               <RechartsTooltip 
-                formatter={(value: number, name: string) => [`${value}GW`, 'Capacity']}
+                formatter={(value: number, name: string) => [`€${value}bn`, 'GWP']}
                 contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb' }}
               />
               <Bar dataKey="volume" radius={[0, 4, 4, 0]}>
@@ -77,7 +77,7 @@ export function MarketShareChart() {
         <div className="mt-4 flex items-center justify-center gap-6 text-sm">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: NEE_BLUE }} />
-            <span>Unipol Energy</span>
+            <span>Unipol Group</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: COMPETITOR_GRAY }} />
@@ -99,7 +99,7 @@ export function YearOverYearChart() {
               <TrendingUp size={18} className="text-[#2E7D32]" />
               Unipol Year-over-Year Performance
             </CardTitle>
-            <CardDescription>Clean energy capacity and operating revenue trajectory</CardDescription>
+            <CardDescription>Premium volume and consolidated profit trajectory</CardDescription>
           </div>
           <TooltipProvider>
             <Tooltip>
@@ -107,7 +107,7 @@ export function YearOverYearChart() {
                 <Info size={16} className="text-muted-foreground" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                <p>2023 & 2024 are actuals from Unipol Annual Reports. 2025 projections and 2026 targets are VRO strategy goals.</p>
+                <p>2023 & 2024 are actuals from Unipol financial reports. H1 2025 annualized and 2027 targets from Stronger|Faster|Better plan.</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -121,22 +121,22 @@ export function YearOverYearChart() {
               <XAxis dataKey="year" />
               <YAxis 
                 yAxisId="left" 
-                domain={[0, 15]} 
-                tickFormatter={(v) => `${v}GW`}
-                label={{ value: 'Capacity', angle: -90, position: 'insideLeft', offset: -5 }}
+                domain={[0, 20]} 
+                tickFormatter={(v) => `€${v}bn`}
+                label={{ value: 'Premiums', angle: -90, position: 'insideLeft', offset: -5 }}
               />
               <YAxis 
                 yAxisId="right" 
                 orientation="right" 
                 domain={[900, 1400]} 
-                tickFormatter={(v) => `$${v}m`}
-                label={{ value: 'Operating Revenue', angle: 90, position: 'insideRight', offset: -5 }}
+                tickFormatter={(v) => `€${v}m`}
+                label={{ value: 'Net Profit', angle: 90, position: 'insideRight', offset: -5 }}
               />
               <RechartsTooltip 
                 contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb' }}
                 formatter={(value: number, name: string) => {
-                  if (name === 'prtVolume') return [`${value}GW`, 'Capacity'];
-                  if (name === 'operatingProfit') return [`$${value}m`, 'Operating Revenue'];
+                  if (name === 'prtVolume') return [`€${value}bn`, 'Premiums'];
+                  if (name === 'operatingProfit') return [`€${value}m`, 'Net Profit'];
                   return [value, name];
                 }}
               />
@@ -148,7 +148,7 @@ export function YearOverYearChart() {
                 stroke={NEE_BLUE} 
                 strokeWidth={3}
                 dot={{ fill: NEE_BLUE, strokeWidth: 2 }}
-                name="Capacity"
+                name="Premiums"
               />
               <Line 
                 yAxisId="right" 
@@ -157,7 +157,7 @@ export function YearOverYearChart() {
                 stroke={NEE_GREEN} 
                 strokeWidth={3}
                 dot={{ fill: NEE_GREEN, strokeWidth: 2 }}
-                name="Operating Revenue"
+                name="Net Profit"
               />
             </LineChart>
           </ResponsiveContainer>
@@ -182,14 +182,14 @@ export function CompetitorCards() {
             </CardTitle>
             <CardDescription>Unipol market leadership vs key competitors</CardDescription>
           </div>
-          <Badge className="bg-[#183A56]">#1 Clean Energy Leader</Badge>
+          <Badge className="bg-[#183A56]">#1 Italian Insurance Group</Badge>
         </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
-            <span className="font-semibold text-[#183A56]">Unipol Energy</span>
-            <span className="text-2xl font-bold text-[#183A56]">{nee.prtVolume2024}GW</span>
+            <span className="font-semibold text-[#183A56]">Unipol Group</span>
+            <span className="text-2xl font-bold text-[#183A56]">€{nee.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
             <span>{nee.transactions2024} projects</span>
@@ -249,8 +249,8 @@ export function MarketOverview() {
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[#183A56]">{ukPrtMarketData.totalVolume2024}GW</div>
-            <div className="text-xs text-muted-foreground">2024 Total Capacity</div>
+            <div className="text-2xl font-bold text-[#183A56]">€{ukPrtMarketData.totalVolume2024}bn</div>
+            <div className="text-xs text-muted-foreground">2024 Total Premiums</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="text-2xl font-bold text-[#2E7D32]">{ukPrtMarketData.totalTransactions2024}</div>
@@ -266,7 +266,7 @@ export function MarketOverview() {
           </div>
         </div>
         <div className="mt-4 text-center text-sm text-muted-foreground">
-          2023: {ukPrtMarketData.totalVolume2023}GW (record year) → 2024: {ukPrtMarketData.totalVolume2024}GW → 2025 Est: {ukPrtMarketData.projectedVolume2025}GW
+          2023: €{ukPrtMarketData.totalVolume2023}bn → 2024: €{ukPrtMarketData.totalVolume2024}bn (+{ukPrtMarketData.marketGrowthRate}%) → 2025 Est: €{ukPrtMarketData.projectedVolume2025}bn
         </div>
       </CardContent>
     </Card>

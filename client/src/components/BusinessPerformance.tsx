@@ -49,11 +49,11 @@ const NEE_GREEN = "#2E7D32";
 function CorporateKPIs() {
   const kpis = [
     { 
-      label: "Generation Capacity", 
+      label: "Total Premiums", 
       value: lgAnnualReportData.prtVolume.actual2025,
       unit: lgAnnualReportData.prtVolume.unit,
-      baseline: `2024: ${lgAnnualReportData.prtVolume.baseline2024}GW`,
-      target: `Target: ${lgAnnualReportData.prtVolume.target2026}GW`,
+      baseline: `2024: €${lgAnnualReportData.prtVolume.baseline2024}bn`,
+      target: `Target: €${lgAnnualReportData.prtVolume.target2026}bn`,
       progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2026) * 100),
       color: "text-[#183A56]",
       source: lgAnnualReportData.prtVolume.source
@@ -71,7 +71,7 @@ function CorporateKPIs() {
     { 
       label: "Cost Savings", 
       value: lgAnnualReportData.costSavings.actual2025,
-      unit: "$m",
+      unit: "€m",
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.costSavings.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2026)}`,
       progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2026) * 100),
@@ -81,7 +81,7 @@ function CorporateKPIs() {
     { 
       label: "Digital Investment", 
       value: lgAnnualReportData.digitalInvestment.actual2025,
-      unit: "$m",
+      unit: "€m",
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2026)}`,
       progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2026) * 100),
@@ -94,7 +94,7 @@ function CorporateKPIs() {
     <div className="mb-6">
       <div className="flex items-center gap-2 mb-3">
         <Building2 className="h-4 w-4 text-gray-500" />
-        <span className="text-sm font-medium text-gray-600">Corporate KPIs (Unipol Energy Annual Report)</span>
+        <span className="text-sm font-medium text-gray-600">Corporate KPIs (Unipol Interim Financial Report H1 2025)</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {kpis.map((kpi, i) => (
@@ -401,7 +401,7 @@ function ClimateMetricsCard() {
           </div>
           <div className="p-3 bg-purple-50 rounded-lg text-center">
             <span className="text-xl font-bold text-purple-700">€{climateMetrics.cleanEnergyInvestment.current}bn</span>
-            <p className="text-xs text-purple-600">Clean Energy Investment</p>
+            <p className="text-xs text-purple-600">Digital Transformation Investment</p>
           </div>
           <div className="p-3 bg-amber-50 rounded-lg text-center">
             <span className="text-xl font-bold text-amber-700">{climateMetrics.climateImpactPledgeCoverage.current}%</span>

@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, ChevronRight, BarChart3, ShieldCheck, Zap, Brain } from "lucide-react";
+import { ArrowRight, ChevronRight, BarChart3, ShieldCheck, Zap, Brain, Target, Network, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnipolLogo } from "@/components/UnipolLogo";
 import heroImage from "@assets/generated_images/unipol_hero_background.png";
@@ -124,36 +124,49 @@ export default function Home() {
       <section className="py-24 bg-background">
         <div className="container mx-auto px-6">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl font-bold text-[#183A56] mb-4">Strategic Pillars</h2>
+            <h2 className="text-3xl font-bold text-[#183A56] mb-4">2025-2027 Strategic Plan</h2>
+            <p className="text-2xl font-semibold text-[#C8102E] mb-2">Stronger | Faster | Better</p>
             <p className="text-muted-foreground text-lg">
-              Our approach balances speed with control, leveraging automation to drive certainty across the portfolio.
+              Four pillars driving €3.8bn cumulative net profit, 10.6bn Non-Life premiums, and 10% dividend CAGR through 2027.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
-                title: "Speed & Agility",
-                desc: "Reducing cycle times from 30 days to 5 days through automated intake and smart classification.",
-                icon: Zap
+                title: "Stronger Industrial Profitability",
+                desc: "Risk-based portfolio optimization, product engineering excellence, and de-risking to achieve 92% Non-Life combined ratio by 2027.",
+                icon: Target,
+                tag: "STRONGER"
               },
               {
-                title: "Certainty & Value",
-                desc: "Moving from optimistic estimates to benchmark-driven realism with continuous drift detection.",
-                icon: ShieldCheck
+                title: "Faster Integrated Offering",
+                desc: "Data-driven retail platform, phygital health ecosystem via SiSalute and Santagostino, and beyond-insurance services.",
+                icon: Zap,
+                tag: "FASTER"
               },
               {
-                title: "Efficiency at Scale",
-                desc: "Standardizing 12 ways of working into 1 unified model, reducing overhead by 75%.",
-                icon: BarChart3
+                title: "Stronger Distribution Network",
+                desc: "Omnichannel model across 3,700 agents, bancassurance productivity boosting, and digital-physical integration.",
+                icon: Network,
+                tag: "STRONGER"
+              },
+              {
+                title: "Better Tech & People Skills",
+                desc: "Tech platform evolution, AI/GenAI at scale, 400 new tech hires, and €500m technology investment over the plan.",
+                icon: Brain,
+                tag: "BETTER"
               }
             ].map((pillar, i) => (
-              <div key={i} className="bg-white p-8 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300">
-                <div className="w-12 h-12 rounded-lg bg-[#183A56]/10 text-[#183A56] flex items-center justify-center mb-6">
-                  <pillar.icon size={24} />
+              <div key={i} className="bg-white p-6 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-lg bg-[#183A56]/10 text-[#183A56] flex items-center justify-center">
+                    <pillar.icon size={20} />
+                  </div>
+                  <span className="text-xs font-bold tracking-widest text-[#C8102E] uppercase">{pillar.tag}</span>
                 </div>
-                <h3 className="text-xl font-bold mb-3">{pillar.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">
+                <h3 className="text-lg font-bold mb-2">{pillar.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   {pillar.desc}
                 </p>
               </div>

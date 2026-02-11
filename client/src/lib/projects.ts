@@ -82,7 +82,7 @@ export interface EnrichedProject {
 export const enrichedProjects: EnrichedProject[] = [
   // ============================================================================
   // MOTOR INSURANCE - 3 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, Relazione Semestrale
+  // Source: Unipol Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-mot-001",
@@ -215,7 +215,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // NON-MOTOR INSURANCE - 3 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, Relazione Semestrale
+  // Source: Unipol Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-nm-001",
@@ -348,7 +348,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // HEALTH INSURANCE - 3 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, UniSalute Report
+  // Source: Unipol Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-hi-001",
@@ -478,7 +478,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // AGENCY NETWORK - 3 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, Distribution Strategy
+  // Source: Unipol Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-an-001",
@@ -610,7 +610,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // BANCASSURANCE - 3 Projects
-  // Source: Unipol Assicurazioni Annual Report 2024, BPER Partnership
+  // Source: Unipol Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-ba-001",

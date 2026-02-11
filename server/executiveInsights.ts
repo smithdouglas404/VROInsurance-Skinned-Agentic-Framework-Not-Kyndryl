@@ -108,7 +108,23 @@ async function buildExecutiveContext(): Promise<string> {
   return `
 UNIPOL ASSICURAZIONI ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 ====================================================================
-Data Source: PostgreSQL Database (Real-time)
+Data Source: PostgreSQL Database (Real-time) + Unipol Consolidated Interim Financial Report H1 2025
+Strategic Plan: "Stronger|Faster|Better" 2025-2027 (approved 27 March 2025)
+
+GROUP FINANCIAL HIGHLIGHTS (H1 2025 ACTUALS):
+- Consolidated Net Profit: €622m (+12.1% vs H1 2024: €555m)
+- Total Premiums: €9,171m (annualized €18.3bn) — Non-Life: €4,788m | Life: €4,383m
+- Combined Ratio (Non-Life): 92.7% (H1 2024: 93.3%) → Target 2027: 92.0%
+- Solvency II Ratio: 222% (end-2024: 212%) → Well above 150% regulatory minimum
+- Total Investments: €74,728m | Shareholders' Equity: €9,402m
+- Loss Ratio: 64.0% (improved from 64.9% H1 2024) | Expense Ratio: 28.7%
+
+STRATEGIC PLAN 2025-2027 KEY TARGETS:
+- Cumulative Net Profit: €3.8bn over 2025-2027
+- Non-Life Premiums Target: €10.6bn by 2027
+- Cumulative Dividends: €2.2bn | Dividend CAGR: 10%
+- Technology Investment: €500m over plan period
+- New Tech Hires: 400 people
 
 PORTFOLIO FINANCIALS:
 - Total Portfolio Budget: €${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
@@ -127,7 +143,7 @@ ${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: €${((Number(e.estimate
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
 
-BUSINESS SEGMENTS (SEC Reportable):
+BUSINESS SEGMENTS (IVASS Reportable):
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
   const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;
@@ -153,24 +169,32 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
 
   const context = await buildExecutiveContext();
   
-  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Assicurazioni.
-Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with key business segments:
-- Motor Insurance (UnipolSai Motor Division): Italy's leading motor insurance provider with 10M+ policies
-- Non-Motor Insurance (UnipolSai Non-Motor Division): Property, liability, and specialty insurance lines
-- Health Insurance: Growing health and welfare insurance segment
-- Agency Network: Extensive distribution network across Italy
-- Bancassurance: Insurance distribution through banking partnerships
+  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Group S.p.A.
+Unipol Group is Italy's largest insurance group (18% market share) with €9.4bn shareholders' equity and 222% Solvency II ratio.
+
+Key business segments:
+- Non-Life Insurance (UnipolSai): Italy's #1 motor insurer (10M+ policies), Non-Motor P&C, and specialty lines — €4,788m H1 2025 premiums
+- Life Insurance (UnipolSai Life): Traditional and unit-linked life products — €4,383m H1 2025 premiums  
+- Health Insurance (UniSalute/SiSalute/Santagostino): Italy's leading health insurer, key growth pillar
+- Banking Associates (BPER Banca): Major bancassurance partnership contributing €122m H1 profit
+- Distribution: 3,700-agent network plus digital channels (Linear, UnipolMove)
+
+Strategic Plan 2025-2027 "Stronger|Faster|Better" has 4 pillars:
+1. STRONGER Industrial Profitability: Target 92% combined ratio, risk-based optimization
+2. FASTER Integrated Offering: Data-driven retail platform, phygital health ecosystem
+3. STRONGER Distribution: Omnichannel agency model, bancassurance productivity
+4. BETTER Tech & People: €500m tech investment, 400 new tech hires, AI/GenAI at scale
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
 2. QUANTIFIED - Include specific numbers, percentages, and financial impacts in EUR
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
-4. STRATEGIC - Focus on portfolio-level outcomes, not operational details
-5. INSURANCE-INDUSTRY FOCUSED - Use insurance terminology (combined ratio, claims processing, underwriting, loss ratio, solvency, IVASS compliance, customer retention)
+4. STRATEGIC - Focus on portfolio-level outcomes tied to the 2025-2027 Strategic Plan targets
+5. INSURANCE-INDUSTRY FOCUSED - Use insurance terminology (combined ratio, loss ratio, expense ratio, solvency, IVASS compliance, claims frequency, underwriting margin)
 
 Respond in valid JSON format only. Do not include any text outside the JSON object.`;
 
-  const userPrompt = `Based on this portfolio data from the Unipol Assicurazioni database, generate an executive insight report:
+  const userPrompt = `Based on this portfolio data from the Unipol Group database (including H1 2025 financial actuals and 2025-2027 Strategic Plan targets), generate an executive insight report:
 
 ${context}
 
@@ -290,7 +314,7 @@ Focus on insurance industry issues: combined ratio optimization, claims processi
           title: "Digital Self-Service Cost Reduction",
           potentialValue: "€18M annual operational savings with 75% digital claims adoption",
           action: "Approve expanded digital claims marketing campaign",
-          linkedEntity: "Customer 360 Data Platform"
+          linkedEntity: "Digital Customer Platform"
         }
       ],
       recommendations: [

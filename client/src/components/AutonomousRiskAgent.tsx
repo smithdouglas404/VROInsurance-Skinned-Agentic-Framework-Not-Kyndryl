@@ -69,9 +69,9 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
   if (isEnterprise) {
     const er = risk as EnterpriseRisk;
     const interventions: Record<string, { intervention: string; impact: string; confidence: number; agentSource: string }> = {
-      'Hurricane and severe weather exposure': {
-        intervention: 'Activate storm hardening acceleration program. Pre-position restoration crews and materials. Review mutual aid agreements with neighboring utilities.',
-        impact: 'Reduce restoration time by 40%, minimize customer outage hours',
+      'Natural catastrophe and severe weather exposure': {
+        intervention: 'Activate catastrophe reserve acceleration program. Pre-position claims adjusters and engage reinsurance capacity. Review retrocession agreements with partner reinsurers.',
+        impact: 'Reduce claims settlement time by 40%, minimize policyholder impact',
         confidence: 92,
         agentSource: 'Resilience Agent'
       },
@@ -83,7 +83,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Equipment and infrastructure reliability': {
         intervention: 'Accelerate predictive maintenance analytics deployment. Increase spare parts inventory for critical transformers. Expedite substation automation upgrades.',
-        impact: 'Reduce unplanned outages by 25%, improve SAIDI metrics',
+        impact: 'Reduce claims processing delays by 25%, improve settlement time metrics',
         confidence: 88,
         agentSource: 'Operations Agent'
       },

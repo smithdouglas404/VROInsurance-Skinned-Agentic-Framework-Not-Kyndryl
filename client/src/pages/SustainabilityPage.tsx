@@ -54,7 +54,7 @@ export default function SustainabilityPage() {
   const gridInfrastructureProgress = [
     { category: "Smart Meter Deployment", current: 99, target: 100 },
     { category: "Substation Automation", current: 99, target: 100 },
-    { category: "Storm Hardening", current: 88, target: 100 },
+    { category: "Claims Resilience", current: 88, target: 100 },
     { category: "Renewable Integration", current: 52, target: 80 }
   ];
 
@@ -372,7 +372,7 @@ export default function SustainabilityPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Home className="h-5 w-5 text-green-600" />
-                  Grid Infrastructure & Clean Energy Progress
+                  Insurance Infrastructure & Digital Transformation Progress
                 </CardTitle>
                 <CardDescription>Commitment: Net zero carbon operations by 2045</CardDescription>
               </CardHeader>

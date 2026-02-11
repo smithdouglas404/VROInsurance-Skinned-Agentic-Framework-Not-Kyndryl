@@ -38,7 +38,7 @@ ${arts.map(art => `  - ${art.name}: ${art.teamCount || 0} teams | Velocity: ${ar
 `;
 
   const divisionSummary = `
-BUSINESS SEGMENTS (SEC Reportable):
+BUSINESS SEGMENTS (IVASS Reportable):
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
   const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;

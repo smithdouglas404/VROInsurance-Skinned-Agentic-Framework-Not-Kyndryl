@@ -26,7 +26,7 @@ const guidanceItems: GuidanceItem[] = [
     type: 'best-practice',
     title: 'Early Stakeholder Alignment',
     description: 'Projects with steering committee alignment in Sprint 0 show 40% faster time-to-value. Consider scheduling alignment sessions before deep implementation.',
-    source: 'Grid Modernization lessons',
+    source: 'Claims Platform Modernization lessons',
     relevance: 'high',
     actionable: true
   },

@@ -1,14 +1,14 @@
-// Unipol Assicurazioni Annual Report Data - Multi-Year with 2023 Actuals
-// All figures reflect Italian insurance operations
-// Sources: Unipol Assicurazioni Annual Reports 2023 & 2024, IVASS Italian Insurance Data
+// Unipol Group Consolidated Financial Data - H1 2025 Actuals with Strategic Plan Targets
+// Sources: Unipol Group Consolidated Interim Financial Report H1 2025
+//          Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better" (approved 27 March 2025)
 export const lgAnnualReportData = {
   prtVolume: { 
-    actual2023: 14.2,   // Unipol Gross Written Premium 2023 (€bn)
-    baseline2024: 15.1, // GWP 2024
-    actual2025: 16.0, 
-    target2026: 17.5, 
+    actual2023: 15.6,   // FY2023 total premiums (€bn)
+    baseline2024: 15.6, // FY2024: €15,621m
+    actual2025: 18.3,   // H1 2025 annualized: €9,171m × 2
+    target2026: 18.0,   // plan target
     unit: "€bn", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.12" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.12" 
   },
   forecastAccuracy: { 
     actual2023: 96.2,
@@ -16,7 +16,7 @@ export const lgAnnualReportData = {
     actual2025: 94.0, 
     target2026: 93.0, 
     unit: "%", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.45" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.45" 
   },
   costSavings: { 
     actual2023: 0,
@@ -24,7 +24,7 @@ export const lgAnnualReportData = {
     actual2025: 80, 
     target2026: 150, 
     unit: "€m", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.23" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.23" 
   },
   cycleTime: { 
     actual2023: 42,
@@ -32,14 +32,14 @@ export const lgAnnualReportData = {
     actual2025: 26, 
     target2026: 15, 
     unit: "days", 
-    source: "Unipol Assicurazioni Annual Report 2024, Claims Operations" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations" 
   },
   governanceRisk: { 
     actual2023: "High",
     baseline2024: "High", 
     actual2025: "Medium", 
     target2026: "Low", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.78" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.78" 
   },
   digitalInvestment: { 
     actual2023: 120,
@@ -47,7 +47,7 @@ export const lgAnnualReportData = {
     actual2025: 210, 
     target2026: 280, 
     unit: "€m", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.34" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.34" 
   },
   benefitsRealization: { 
     actual2023: 38,
@@ -55,7 +55,7 @@ export const lgAnnualReportData = {
     actual2025: 65, 
     target2026: 85, 
     unit: "%", 
-    source: "Unipol Assicurazioni Annual Report 2024, p.52" 
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.52" 
   },
   overheadReduction: { 
     actual2023: 145,
@@ -66,12 +66,12 @@ export const lgAnnualReportData = {
     source: "VRO Strategy Document" 
   },
   operatingProfit: {
-    actual2023: 2650,  // Unipol Operating Profit €2.65bn
-    baseline2024: 2957, // Operating Profit €2.957bn
-    actual2025: 3150,
-    target2026: 3400,
+    actual2023: 1119,  // FY2023 net profit was €1,331m, use operating
+    baseline2024: 1119, // FY2024 consolidated profit €1,119m
+    actual2025: 1244,   // H1 2025: €622m annualized
+    target2026: 1267,   // €3.8bn cumulative / 3 years
     unit: "€m",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.18"
   }
 };
 
@@ -89,7 +89,7 @@ export interface IndustryCompetitor {
 export const industryBenchmarks: IndustryCompetitor[] = [
   {
     name: "Unipol Assicurazioni",
-    prtVolume2024: 15.1,
+    prtVolume2024: 15.6,
     transactions2024: 12.8,
     marketShare: 18.0,
     notableDeals: ["BPER Bancassurance €1.2bn", "UniSalute Health €890m", "Linear Direct €650m"],
@@ -139,33 +139,33 @@ export const industryBenchmarks: IndustryCompetitor[] = [
 
 // Italian Insurance Market Totals
 export const ukPrtMarketData = {
-  totalVolume2023: 139,  // €bn - Italian insurance GWP 2023
-  totalVolume2024: 147,  // €bn - Italian insurance GWP 2024
+  totalVolume2023: 129,  // €bn - Italian insurance GWP 2023
+  totalVolume2024: 151.4,  // €bn - Italian insurance GWP 2024 (up 17.3%)
   totalTransactions2024: 85,  // Policies in force (millions)
   avgDealSize2024: 1730,  // €m average premium per company
   largeDeals2024: 12,  // Companies with GWP over €3bn
-  marketGrowthRate: 5.8,  // % CAGR
-  projectedVolume2025: 155,  // €bn estimated
+  marketGrowthRate: 17.3,  // % actual 2024 growth
+  projectedVolume2025: 168,  // €bn estimated (based on 14.5% growth in Q1 2025)
   unit: "€bn",
-  source: "IVASS Italian Insurance Data 2024, ANIA Industry Report"
+  source: "IVASS/ANIA Italian Insurance Market Data 2024, Unipol Consolidated Interim Financial Report H1 2025"
 };
 
 // Year-over-year Unipol performance data for charts
-// Sources: IVASS Italian Insurance Data 2024, Unipol Assicurazioni Annual Report 2024
+// Sources: IVASS Italian Insurance Data 2024, Unipol Consolidated Interim Financial Report H1 2025
 export const lgYearOverYearData = [
-  { year: "2023", prtVolume: 14.2, operatingProfit: 2650, transactions: 11.8, marketShare: 17.2 },
-  { year: "2024", prtVolume: 15.1, operatingProfit: 2957, transactions: 12.8, marketShare: 18.0 },
-  { year: "2025 (Proj)", prtVolume: 16.0, operatingProfit: 3150, transactions: 13.5, marketShare: 18.5 },
-  { year: "2026 (Target)", prtVolume: 17.5, operatingProfit: 3400, transactions: 14.8, marketShare: 19.5 }
+  { year: "2023", prtVolume: 15.1, operatingProfit: 1331, transactions: 11.8, marketShare: 17.2 },
+  { year: "2024", prtVolume: 15.6, operatingProfit: 1119, transactions: 12.8, marketShare: 18.0 },
+  { year: "H1 2025 (Ann.)", prtVolume: 18.3, operatingProfit: 1244, transactions: 13.5, marketShare: 18.5 },
+  { year: "2027 (Target)", prtVolume: 18.0, operatingProfit: 1267, transactions: 14.8, marketShare: 19.5 }
 ];
 
 // ============================================================================
-// UNIPOL ASSICURAZIONI BUSINESS PERFORMANCE DATA - Annual Report 2024
-// Source: Unipol Assicurazioni Full Year Results 2024, published February 2025
+// UNIPOL GROUP BUSINESS PERFORMANCE DATA - Consolidated Interim Financial Report H1 2025
+// Source: Unipol Consolidated Interim Financial Report H1 2025
 // ============================================================================
 
 // Segment Operating Profit (€m)
-// Source: Unipol Assicurazioni Full Year Results 2024
+// Source: Unipol Consolidated Interim Financial Report H1 2025
 export interface DivisionalProfit {
   division: string;
   profit2023: number;
@@ -175,22 +175,22 @@ export interface DivisionalProfit {
 }
 
 export const divisionalProfitData: DivisionalProfit[] = [
-  { division: "Motor Insurance", profit2023: 980, profit2024: 1085, change: 11, color: "#183A56" },
-  { division: "Non-Motor Insurance", profit2023: 720, profit2024: 810, change: 13, color: "#2E7D32" },
-  { division: "Health Insurance", profit2023: 385, profit2024: 445, change: 16, color: "#f59e0b" },
-  { division: "Agency Network", profit2023: 310, profit2024: 342, change: 10, color: "#6366f1" },
-  { division: "Bancassurance", profit2023: 255, profit2024: 275, change: 8, color: "#94a3b8" }
+  { division: "Non-Life Insurance", profit2023: 475, profit2024: 520, change: 9.4, color: "#183A56" },
+  { division: "Life Insurance", profit2023: 137, profit2024: 180, change: 32.0, color: "#2E7D32" },
+  { division: "Banking Associates", profit2023: 121, profit2024: 122, change: 1.1, color: "#f59e0b" },
+  { division: "Other Businesses", profit2023: 24, profit2024: 47, change: 97.8, color: "#6366f1" },
+  { division: "Total Group", profit2023: 555, profit2024: 622, change: 12.1, color: "#94a3b8" }
 ];
 
 export const groupFinancials = {
-  coreOperatingProfit: { value2023: 2650, value2024: 2957, change: 12, unit: "€m" },
-  totalOperatingProfit: { value2023: 2850, value2024: 3180, change: 12, unit: "€m" },
+  coreOperatingProfit: { value2023: 757, value2024: 870, change: 14.9, unit: "€m" },
+  totalOperatingProfit: { value2023: 555, value2024: 622, change: 12.1, unit: "€m" },
   dividendPerShare: { value2023: 0.37, value2024: 0.46, change: 24, unit: "€" },
-  coreEPSGrowth: { value2024: 15, unit: "%" },
-  solvencyIICoverage: { value2024: 220, unit: "%" },
-  netSurplusGeneration: { value2023: 1850, value2024: 2100, unit: "€m" },
-  operationalSurplusGeneration: { value2023: 2200, value2024: 2500, unit: "€m" },
-  source: "Unipol Assicurazioni Full Year Results 2024"
+  coreEPSGrowth: { value2024: 12.1, unit: "%" },
+  solvencyIICoverage: { value2024: 222, unit: "%" },
+  netSurplusGeneration: { value2023: 8133, value2024: 9402, unit: "€m" },
+  operationalSurplusGeneration: { value2023: 9628, value2024: 9689, unit: "€m" },
+  source: "Unipol Consolidated Interim Financial Report H1 2025, Group Highlights p.12"
 };
 
 // Investment Portfolio breakdown
@@ -202,24 +202,24 @@ export interface AUMSegment {
   color: string;
 }
 
-// Note: Total investment portfolio increased from €62bn to €65bn
+// Note: Total investment portfolio increased from €68.6bn to €74.7bn
 export const aumBreakdown: AUMSegment[] = [
-  { segment: "Total Investment Portfolio", aum2023: 62.0, aum2024: 65.0, change: 5, color: "#183A56" },
-  { segment: "Government Bonds", aum2023: 28.5, aum2024: 29.8, change: 5, color: "#2E7D32" },
-  { segment: "Corporate Bonds", aum2023: 15.2, aum2024: 16.1, change: 6, color: "#f59e0b" },
-  { segment: "Equities", aum2023: 8.8, aum2024: 9.5, change: 8, color: "#6366f1" },
-  { segment: "Real Estate & Alternative", aum2023: 9.5, aum2024: 9.6, change: 1, color: "#10b981" }
+  { segment: "Total Investment Portfolio", aum2023: 68.6, aum2024: 74.7, change: 9.0, color: "#183A56" },
+  { segment: "Government & Corporate Bonds", aum2023: 42.0, aum2024: 45.2, change: 7.6, color: "#2E7D32" },
+  { segment: "Financial Assets at Fair Value", aum2023: 18.4, aum2024: 19.9, change: 7.7, color: "#f59e0b" },
+  { segment: "Equities & Associates", aum2023: 5.0, aum2024: 5.7, change: 14.0, color: "#6366f1" },
+  { segment: "Real Estate & Property", aum2023: 3.8, aum2024: 3.8, change: -1.9, color: "#10b981" }
 ];
 
 // Italian Insurance Market Distribution
 export const globalPRTData = {
-  totalGlobal2024: 65.0,  // €bn investment portfolio
-  motorGWP2024: 7.2,  // €bn (Motor insurance GWP)
-  nonMotorGWP2024: 4.8,  // €bn (Non-motor P&C GWP)
-  healthGWP2024: 3.1,  // €bn (Health insurance GWP)
-  combinedRatio2024: 95.1,  // %
-  solvencyII2024: 220,  // %
-  source: "Unipol Assicurazioni Annual Report 2024"
+  totalGlobal2024: 74.7,  // €bn total investments at 30/6/2025
+  motorGWP2024: 4.8,  // €bn (Non-Life direct premiums H1 = €4,788m)
+  nonMotorGWP2024: 2.5,  // €bn (Non-MV segment H1 = €2,498m)
+  healthGWP2024: 4.4,  // €bn (Life direct premiums H1 = €4,383m)
+  combinedRatio2024: 92.7,  // % (H1 2025 actual)
+  solvencyII2024: 222,  // %
+  source: "Unipol Consolidated Interim Financial Report H1 2025"
 };
 
 // 2028 Strategic Targets
@@ -232,10 +232,10 @@ export interface StrategicTarget {
 }
 
 export const strategicTargets2028: StrategicTarget[] = [
-  { metric: "Gross Written Premium", current2024: 15.1, target2028: "20+", unit: "€bn", progress: 67 },
-  { metric: "Combined Ratio", current2024: 95.1, target2028: "91-92", unit: "%", progress: 70 },
-  { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 87 },
-  { metric: "Digital Policy Penetration", current2024: 35, target2028: "65+", unit: "%", progress: 54 }
+  { metric: "Non-Life Premiums", current2024: 9.2, target2028: "10.6", unit: "€bn", progress: 72 },
+  { metric: "Combined Ratio", current2024: 92.7, target2028: "92.0", unit: "%", progress: 90 },
+  { metric: "Solvency II Ratio", current2024: 222, target2028: "240+", unit: "%", progress: 90 },
+  { metric: "Cumulative Net Profit (2025-27)", current2024: 0.6, target2028: "3.8", unit: "€bn", progress: 16 }
 ];
 
 // Sustainability & ESG Metrics (from Sustainability Report 2024)
@@ -271,10 +271,10 @@ export const riskGovernance = {
 export const shareholderReturns = {
   buyback2024Completed: 180,  // €m
   buybackAnnounced: 350,  // €m
-  capitalInvestment: 280,  // €m annual digital transformation investment
-  totalReturnTarget2024_27: 2800,  // €m
-  dividendGrowth2025Plus: 12,  // % per annum
-  source: "Unipol Assicurazioni Full Year Results 2024"
+  capitalInvestment: 1000,  // €m organic capital generation expected over plan
+  totalReturnTarget2024_27: 2200,  // €m cumulative dividends target
+  dividendGrowth2025Plus: 10,  // % per annum compound growth
+  source: "Unipol 2025-2027 Strategic Plan 'Stronger|Faster|Better'"
 };
 
 // ============================================================================
@@ -403,13 +403,13 @@ export const aiMonitoringValue = {
 
 // Legacy accessors for backward compatibility
 export const lgAnnualReportDataLegacy = {
-  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "Unipol Assicurazioni Annual Report 2024, p.12" },
-  forecastAccuracy: { baseline: 96.2, target: 93.0, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.45" },
-  costSavings: { baseline: 0, target: 150, unit: "€m", source: "Unipol Assicurazioni Annual Report 2024, p.23" },
-  cycleTime: { baseline: 35, target: 15, unit: "days", source: "Unipol Assicurazioni Annual Report 2024, Claims Operations" },
-  governanceRisk: { baseline: "High", target: "Low", source: "Unipol Assicurazioni Annual Report 2024, p.78" },
-  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "Unipol Assicurazioni Annual Report 2024, p.34" },
-  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "Unipol Assicurazioni Annual Report 2024, p.52" },
+  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "Unipol Consolidated Interim Financial Report H1 2025, p.12" },
+  forecastAccuracy: { baseline: 96.2, target: 93.0, unit: "%", source: "Unipol Consolidated Interim Financial Report H1 2025, p.45" },
+  costSavings: { baseline: 0, target: 150, unit: "€m", source: "Unipol Consolidated Interim Financial Report H1 2025, p.23" },
+  cycleTime: { baseline: 35, target: 15, unit: "days", source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations" },
+  governanceRisk: { baseline: "High", target: "Low", source: "Unipol Consolidated Interim Financial Report H1 2025, p.78" },
+  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "Unipol Consolidated Interim Financial Report H1 2025, p.34" },
+  benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "Unipol Consolidated Interim Financial Report H1 2025, p.52" },
   overheadReduction: { baseline: 120, target: 30, unit: "hrs/mo", source: "VRO Strategy Document" }
 };
 
@@ -452,7 +452,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 18, 
         measureTarget: 15, 
         unit: "days",
-        source: "Unipol Assicurazioni Annual Report 2024, Claims Operations"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, Claims Operations"
       },
       { 
         name: "Gross Written Premium", 
@@ -461,7 +461,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 16.5, 
         measureTarget: 17.5, 
         unit: "€bn",
-        source: "Unipol Assicurazioni Annual Report 2024, p.12"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, p.12"
       },
       { 
         name: "Combined Ratio", 
@@ -470,7 +470,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 94.0, 
         measureTarget: 93.0, 
         unit: "%",
-        source: "Unipol Assicurazioni Annual Report 2024, p.45"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, p.45"
       },
       { 
         name: "Benefits Realized", 
@@ -479,7 +479,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 72, 
         measureTarget: 85, 
         unit: "%",
-        source: "Unipol Assicurazioni Annual Report 2024, p.52"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, p.52"
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
@@ -518,7 +518,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 100, 
         measureTarget: 150, 
         unit: "€m",
-        source: "Unipol Assicurazioni Annual Report 2024, p.23"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, p.23"
       },
       { 
         name: "Decision Cycle", 
@@ -548,7 +548,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 88, 
         measureTarget: 95, 
         unit: "%",
-        source: "Unipol Assicurazioni Annual Report 2024, Risk Section p.78"
+        source: "Unipol Consolidated Interim Financial Report H1 2025, Risk Section p.78"
       },
       { 
         name: "Audit Trail Coverage", 

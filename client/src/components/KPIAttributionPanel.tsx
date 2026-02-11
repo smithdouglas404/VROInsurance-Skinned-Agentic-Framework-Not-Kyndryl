@@ -63,8 +63,8 @@ const CORE_KPIS: KPI[] = [
     trend: 'up',
     status: 'on-track',
     attribution: [
-      { initiative: 'Grid Modernization', contribution: 55, confidence: 90 },
-      { initiative: 'Storm Hardening Program', contribution: 30, confidence: 85 },
+      { initiative: 'Digital Claims Transformation', contribution: 55, confidence: 90 },
+      { initiative: 'Agency Network Enhancement', contribution: 30, confidence: 85 },
       { initiative: 'Smart Meter Deployment', contribution: 15, confidence: 82 }
     ]
   },
@@ -79,7 +79,7 @@ const CORE_KPIS: KPI[] = [
     trend: 'down',
     status: 'at-risk',
     attribution: [
-      { initiative: 'Grid Modernization', contribution: 65, confidence: 90 },
+      { initiative: 'Digital Claims Transformation', contribution: 65, confidence: 90 },
       { initiative: 'AI Predictive Maintenance', contribution: 35, confidence: 85 }
     ]
   },

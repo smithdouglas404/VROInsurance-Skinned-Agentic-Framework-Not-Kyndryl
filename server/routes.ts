@@ -1808,7 +1808,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Dependency Risk Escalation',
-          message: 'SCADA integration blocking 5 downstream features across Grid Resilience and Renewable Generation ARTs.',
+          message: 'Claims platform integration blocking 5 downstream features across Claims & Operations and Insurance Products ARTs.',
           severity: 'high',
           category: 'risk',
           status: 'active',
@@ -1839,7 +1839,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Agent Collaboration Completed',
-          message: 'Planning Agent and FinOps Agent completed joint analysis of Google Data Center resource allocation. Report available.',
+          message: 'Planning Agent and FinOps Agent completed joint analysis of Motor Insurance Claims Platform resource allocation. Report available.',
           severity: 'info',
           category: 'agent',
           status: 'resolved',
@@ -2151,10 +2151,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       
       const themesToSeed = [
-        { id: 'theme-clean-energy', portfolioId: primaryPortfolio.id, name: 'Clean Energy Transition', description: 'Accelerate transition to zero-carbon energy generation and storage across all business units', timeHorizon: '10-year', budgetAllocation: '45', status: 'active' },
-        { id: 'theme-grid-modernization', portfolioId: primaryPortfolio.id, name: 'Grid Modernization', description: 'Deploy smart grid infrastructure and advanced distribution management for reliability and resilience', timeHorizon: '5-year', budgetAllocation: '25', status: 'active' },
-        { id: 'theme-customer-innovation', portfolioId: primaryPortfolio.id, name: 'Customer Innovation', description: 'Deliver innovative products and digital experiences that exceed customer expectations', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' },
-        { id: 'theme-operational-excellence', portfolioId: primaryPortfolio.id, name: 'Operational Excellence', description: 'Drive efficiency, safety, and cost optimization across all operations', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' }
+        { id: 'theme-profitability', portfolioId: primaryPortfolio.id, name: 'Stronger Industrial Profitability', description: 'Strengthen core insurance profitability through AI-driven pricing, disciplined underwriting, and de-risking across MV and Non-MV segments', timeHorizon: '5-year', budgetAllocation: '35', status: 'active' },
+        { id: 'theme-integrated-offer', portfolioId: primaryPortfolio.id, name: 'Faster Integrated Offer Model', description: 'Evolve integrated omnichannel insurance offering through Unica Unipol platform with digital-first, data-driven customer experience', timeHorizon: '5-year', budgetAllocation: '25', status: 'active' },
+        { id: 'theme-distribution', portfolioId: primaryPortfolio.id, name: 'Stronger Distribution Network', description: 'Enhance value-driven omnichannel distribution model through advanced CRM, commercial targeting, and bancassurance platform evolution', timeHorizon: '3-year', budgetAllocation: '25', status: 'active' },
+        { id: 'theme-tech-people', portfolioId: primaryPortfolio.id, name: 'Better Tech & People Skills', description: 'Invest in AI, coding automation, platform evolution, and talent development to accelerate business strategy and increase productivity', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' }
       ];
       
       const created = [];
@@ -2590,6 +2590,80 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  // ============================================================================
+  // OPENPROJECT INTEGRATION ENDPOINTS
+  // ============================================================================
+
+  app.post("/api/integrations/openproject/test", async (req, res) => {
+    try {
+      const { baseUrl, apiKey } = req.body;
+      if (!baseUrl || !apiKey) {
+        return res.status(400).json({ error: "baseUrl and apiKey are required" });
+      }
+      const { OpenProjectClient } = await import("./openProjectClient");
+      const client = new OpenProjectClient({ baseUrl, apiKey });
+      const result = await client.testConnection();
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message || "Connection test failed" });
+    }
+  });
+
+  app.post("/api/integrations/openproject/projects", async (req, res) => {
+    try {
+      const { baseUrl, apiKey } = req.body;
+      if (!baseUrl || !apiKey) {
+        return res.status(400).json({ error: "baseUrl and apiKey are required" });
+      }
+      const { OpenProjectClient } = await import("./openProjectClient");
+      const client = new OpenProjectClient({ baseUrl, apiKey });
+      const projects = await client.getProjects();
+      res.json({ success: true, projects });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/integrations/openproject/sync", async (req, res) => {
+    try {
+      const { baseUrl, apiKey, projectId } = req.body;
+      if (!baseUrl || !apiKey || !projectId) {
+        return res.status(400).json({ error: "baseUrl, apiKey, and projectId are required" });
+      }
+      const { OpenProjectClient } = await import("./openProjectClient");
+      const client = new OpenProjectClient({ baseUrl, apiKey });
+      const result = await client.syncFromOpenProject(projectId);
+
+      await storage.createAgentActivityLog({
+        eventType: 'sync_completed',
+        primaryAgentId: 'openproject-sync',
+        primaryAgentName: 'OpenProject Sync Agent',
+        summary: `Synced ${result.counts.epics} epics, ${result.counts.features} features, ${result.counts.stories} stories, ${result.counts.tasks} tasks from OpenProject`,
+        details: JSON.stringify(result),
+      });
+
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/integrations/openproject/work-packages", async (req, res) => {
+    try {
+      const { baseUrl, apiKey, projectId } = req.body;
+      if (!baseUrl || !apiKey || !projectId) {
+        return res.status(400).json({ error: "baseUrl, apiKey, and projectId are required" });
+      }
+      const { OpenProjectClient } = await import("./openProjectClient");
+      const client = new OpenProjectClient({ baseUrl, apiKey });
+      const workPackages = await client.getWorkPackages(projectId);
+      const mapped = client.mapToSAFeEntities(workPackages);
+      res.json({ success: true, workPackages, safeMapped: mapped });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // SAFe Ontology Summary - Full hierarchy for dashboard
   app.get("/api/safe/summary", async (_req, res) => {
     try {
@@ -2675,13 +2749,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
 
       // Define theme IDs for portfolio reference
-      const themeIds = ['theme-clean-energy', 'theme-grid-modernization', 'theme-customer-innovation', 'theme-operational-excellence'];
+      const themeIds = ['theme-profitability', 'theme-integrated-offer', 'theme-distribution', 'theme-tech-people'];
 
       // Portfolio - Unipol Assicurazioni Enterprise Portfolio (create first for FK linkage)
       const portfolio = await storage.createPortfolio({
         name: 'Unipol Assicurazioni Enterprise Portfolio',
         description: 'Enterprise transformation portfolio managing all strategic initiatives across Motor Insurance, Non-Motor Insurance, and Bancassurance',
-        vision: 'To be the world leader in clean energy, delivering affordable, reliable, and sustainable power to our customers while maximizing shareholder value',
+        vision: 'To be a leading integrated insurance and financial services group, delivering innovative, customer-centric solutions while maximizing shareholder value',
         strategicThemes: JSON.stringify(themeIds),
         owner: 'John Ketchum - Chairman & CEO',
         status: 'active',
@@ -2692,10 +2766,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       // Strategic Themes - now linked to portfolio
       const themesData = [
-        { id: 'theme-clean-energy', portfolioId: portfolio.id, name: 'Clean Energy Transition', description: 'Accelerate transition to zero-carbon energy generation and storage across all business units', timeHorizon: '10-year', budgetAllocation: '45', status: 'active' },
-        { id: 'theme-grid-modernization', portfolioId: portfolio.id, name: 'Grid Modernization', description: 'Deploy smart grid infrastructure and advanced distribution management for reliability and resilience', timeHorizon: '5-year', budgetAllocation: '25', status: 'active' },
-        { id: 'theme-customer-innovation', portfolioId: portfolio.id, name: 'Customer Innovation', description: 'Deliver innovative products and digital experiences that exceed customer expectations', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' },
-        { id: 'theme-operational-excellence', portfolioId: portfolio.id, name: 'Operational Excellence', description: 'Drive efficiency, safety, and cost optimization across all operations', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' }
+        { id: 'theme-profitability', portfolioId: portfolio.id, name: 'Stronger Industrial Profitability', description: 'Strengthen core insurance profitability through AI-driven pricing, disciplined underwriting, and de-risking across MV and Non-MV segments', timeHorizon: '5-year', budgetAllocation: '35', status: 'active' },
+        { id: 'theme-integrated-offer', portfolioId: portfolio.id, name: 'Faster Integrated Offer Model', description: 'Evolve integrated omnichannel insurance offering through Unica Unipol platform with digital-first, data-driven customer experience', timeHorizon: '5-year', budgetAllocation: '25', status: 'active' },
+        { id: 'theme-distribution', portfolioId: portfolio.id, name: 'Stronger Distribution Network', description: 'Enhance value-driven omnichannel distribution model through advanced CRM, commercial targeting, and bancassurance platform evolution', timeHorizon: '3-year', budgetAllocation: '25', status: 'active' },
+        { id: 'theme-tech-people', portfolioId: portfolio.id, name: 'Better Tech & People Skills', description: 'Invest in AI, coding automation, platform evolution, and talent development to accelerate business strategy and increase productivity', timeHorizon: '3-year', budgetAllocation: '15', status: 'active' }
       ];
 
       for (const theme of themesData) {
@@ -2704,10 +2778,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       // Value Streams
       const valueStreamsData = [
-        { portfolioId: portfolio.id, name: 'Motor Insurance Customer Operations', description: 'End-to-end policyholder service delivery from underwriting to claims and support', type: 'operational', owner: 'Eric Silagy', status: 'active', leadTime: '2.5', throughput: '125' },
-        { portfolioId: portfolio.id, name: 'Clean Energy Development', description: 'Solar, wind, and battery storage project development pipeline', type: 'development', owner: 'Rebecca Kujawa', status: 'active', leadTime: '365', throughput: '45' },
-        { portfolioId: portfolio.id, name: 'Grid Infrastructure', description: 'Transmission and distribution network modernization and maintenance', type: 'operational', owner: 'Mark Hickson', status: 'active', leadTime: '30', throughput: '85' },
-        { portfolioId: portfolio.id, name: 'Digital & Technology', description: 'Enterprise technology platforms, data analytics, and digital customer experience', type: 'development', owner: 'Charles Farrar', status: 'active', leadTime: '14', throughput: '210' }
+        { portfolioId: portfolio.id, name: 'Motor Insurance Customer Operations', description: 'End-to-end policyholder service delivery from underwriting to claims and support', type: 'operational', owner: 'Marco Rossi', status: 'active', leadTime: '2.5', throughput: '125' },
+        { portfolioId: portfolio.id, name: 'Non-Motor & Health Insurance Operations', description: 'Property, liability, health and specialty insurance product development and claims management', type: 'development', owner: 'Giulia Bianchi', status: 'active', leadTime: '180', throughput: '85' },
+        { portfolioId: portfolio.id, name: 'Bancassurance & Distribution', description: 'Insurance distribution through BPER banking network and agency channel optimization', type: 'operational', owner: 'Alessandro Conti', status: 'active', leadTime: '14', throughput: '150' },
+        { portfolioId: portfolio.id, name: 'Digital & Technology', description: 'Enterprise technology platforms, data analytics, and digital customer experience', type: 'development', owner: 'Luca Moretti', status: 'active', leadTime: '14', throughput: '210' }
       ];
 
       const createdValueStreams: any[] = [];
@@ -2719,8 +2793,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // ARTs (Agile Release Trains)
       const artsData = [
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[0].id, name: 'Customer Experience ART', description: 'Delivering exceptional customer digital experiences and self-service capabilities', releaseTrainEngineer: 'Maria Santos', productManager: 'David Chen', systemArchitect: 'Alex Rivera', status: 'active', piCadence: '10 weeks', teamCount: '6', velocity: '450', predictability: '82' },
-        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[1].id, name: 'Renewable Development ART', description: 'Enabling rapid clean energy project origination and execution', releaseTrainEngineer: 'James Wilson', productManager: 'Sarah Kim', systemArchitect: 'Michael Brown', status: 'active', piCadence: '12 weeks', teamCount: '5', velocity: '380', predictability: '78' },
-        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Smart Grid ART', description: 'Modernizing grid infrastructure with advanced monitoring and automation', releaseTrainEngineer: 'Lisa Anderson', productManager: 'Tom Harris', systemArchitect: 'Jennifer Lee', status: 'active', piCadence: '10 weeks', teamCount: '7', velocity: '520', predictability: '85' },
+        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[1].id, name: 'Insurance Products ART', description: 'Enabling rapid insurance product innovation and digital underwriting', releaseTrainEngineer: 'James Wilson', productManager: 'Sarah Kim', systemArchitect: 'Michael Brown', status: 'active', piCadence: '12 weeks', teamCount: '5', velocity: '380', predictability: '78' },
+        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Claims & Operations ART', description: 'Modernizing claims processing and operational infrastructure', releaseTrainEngineer: 'Lisa Anderson', productManager: 'Tom Harris', systemArchitect: 'Jennifer Lee', status: 'active', piCadence: '10 weeks', teamCount: '7', velocity: '520', predictability: '85' },
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[3].id, name: 'Enterprise Platforms ART', description: 'Building shared technology platforms and data capabilities', releaseTrainEngineer: 'Robert Chen', productManager: 'Amanda Foster', systemArchitect: 'David Wilson', status: 'active', piCadence: '10 weeks', teamCount: '8', velocity: '580', predictability: '80' }
       ];
 
@@ -2735,7 +2809,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         { artId: createdArts[0].id, name: 'Mobile App Team', description: 'Customer mobile application development', type: 'feature', scrumMaster: 'Emily Davis', productOwner: 'Mark Thompson', techLead: 'Chris Johnson', memberCount: '8', capacity: '64', velocity: '58', status: 'active' },
         { artId: createdArts[0].id, name: 'Billing Integration Team', description: 'Billing system modernization and integration', type: 'feature', scrumMaster: 'Rachel Green', productOwner: 'Steve Martinez', techLead: 'Karen White', memberCount: '7', capacity: '56', velocity: '52', status: 'active' },
         { artId: createdArts[1].id, name: 'Project Analytics Team', description: 'Development project performance analytics', type: 'feature', scrumMaster: 'Paul Adams', productOwner: 'Nicole Brown', techLead: 'Kevin Lee', memberCount: '6', capacity: '48', velocity: '44', status: 'active' },
-        { artId: createdArts[2].id, name: 'SCADA Modernization Team', description: 'Grid control systems modernization', type: 'platform', scrumMaster: 'Diana Ross', productOwner: 'Frank Miller', techLead: 'George Chen', memberCount: '9', capacity: '72', velocity: '68', status: 'active' },
+        { artId: createdArts[2].id, name: 'Claims Processing Team', description: 'Claims processing systems modernization', type: 'platform', scrumMaster: 'Diana Ross', productOwner: 'Frank Miller', techLead: 'George Chen', memberCount: '9', capacity: '72', velocity: '68', status: 'active' },
         { artId: createdArts[3].id, name: 'Data Platform Team', description: 'Enterprise data lake and analytics platform', type: 'platform', scrumMaster: 'Michelle Thompson', productOwner: 'Jason Park', techLead: 'Andrea Lopez', memberCount: '8', capacity: '64', velocity: '60', status: 'active' },
         { artId: createdArts[3].id, name: 'API Gateway Team', description: 'Enterprise API management and integration', type: 'platform', scrumMaster: 'Brian Evans', productOwner: 'Sophia Martin', techLead: 'Tyler Green', memberCount: '6', capacity: '48', velocity: '45', status: 'active' }
       ];
@@ -2747,8 +2821,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Program Increments
       const pisData = [
         { artId: createdArts[0].id, name: 'PI 2025.1 - Customer Experience', description: 'Focus on mobile app modernization and self-service expansion', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-14'), status: 'executing', objectives: JSON.stringify(['Launch mobile app 3.0', 'Reduce call center volume 15%']), committedPoints: '450', deliveredPoints: '385', predictability: '85' },
-        { artId: createdArts[1].id, name: 'PI 2025.1 - Renewable Development', description: 'Streamline project origination pipeline', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-21'), status: 'executing', objectives: JSON.stringify(['Deploy project analytics dashboard', 'Integrate permitting workflow']), committedPoints: '380', deliveredPoints: '312', predictability: '82' },
-        { artId: createdArts[2].id, name: 'PI 2025.1 - Smart Grid', description: 'Advanced distribution management rollout', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-14'), status: 'executing', objectives: JSON.stringify(['Complete ADMS Phase 2', 'Deploy 500K smart meters']), committedPoints: '520', deliveredPoints: '468', predictability: '90' },
+        { artId: createdArts[1].id, name: 'PI 2025.1 - Insurance Products', description: 'Streamline product origination pipeline', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-21'), status: 'executing', objectives: JSON.stringify(['Deploy project analytics dashboard', 'Integrate permitting workflow']), committedPoints: '380', deliveredPoints: '312', predictability: '82' },
+        { artId: createdArts[2].id, name: 'PI 2025.1 - Claims & Operations', description: 'Advanced claims management rollout', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-14'), status: 'executing', objectives: JSON.stringify(['Complete Digital Claims Phase 2', 'Deploy UnipolSai Telematics integration']), committedPoints: '520', deliveredPoints: '468', predictability: '90' },
         { artId: createdArts[3].id, name: 'PI 2025.1 - Enterprise Platforms', description: 'Data platform foundation and API modernization', piNumber: '2025.1', startDate: new Date('2025-01-06'), endDate: new Date('2025-03-14'), status: 'executing', objectives: JSON.stringify(['Launch enterprise data catalog', 'API gateway v2 release']), committedPoints: '580', deliveredPoints: '493', predictability: '85' }
       ];
 
@@ -2759,8 +2833,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Epics
       const epicsData = [
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[0].id, name: 'Mobile App 3.0 Platform', description: 'Complete redesign of customer mobile application with enhanced self-service', type: 'business', status: 'implementing', owner: 'Maria Santos', hypothesis: 'Redesigning mobile app will increase digital adoption by 25% and reduce call center volume', expectedOutcome: 'Increase digital transactions to 75% of all customer interactions', estimatedCost: '4500000', estimatedBenefit: '12000000', wsjfScore: '28' },
-        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[1].id, name: 'Solar Project Automation', description: 'Automate solar project development lifecycle from site selection to commissioning', type: 'business', status: 'implementing', owner: 'James Wilson', hypothesis: 'Automating project development will reduce time-to-COD by 20%', expectedOutcome: 'Reduce average project timeline from 18 to 14 months', estimatedCost: '8000000', estimatedBenefit: '25000000', wsjfScore: '32' },
-        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Advanced Distribution Management', description: 'Deploy ADMS across Motor Insurance service territory for enhanced claims reliability', type: 'enabler', status: 'implementing', owner: 'Lisa Anderson', hypothesis: 'ADMS will reduce outage duration by 30% through automated fault detection', expectedOutcome: 'Achieve industry-leading SAIDI and SAIFI metrics', estimatedCost: '15000000', estimatedBenefit: '35000000', wsjfScore: '35' },
+        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[1].id, name: 'Insurance Product Automation', description: 'Automate insurance product development lifecycle from design to distribution', type: 'business', status: 'implementing', owner: 'James Wilson', hypothesis: 'Automating product development will reduce time-to-market by 20%', expectedOutcome: 'Reduce average product launch timeline from 18 to 14 months', estimatedCost: '8000000', estimatedBenefit: '25000000', wsjfScore: '32' },
+        { portfolioId: portfolio.id, valueStreamId: createdValueStreams[2].id, name: 'Advanced Claims Management', description: 'Deploy ACMS across Unipol service network for enhanced claims processing', type: 'enabler', status: 'implementing', owner: 'Lisa Anderson', hypothesis: 'ACMS will reduce claims settlement time by 30% through automated triage', expectedOutcome: 'Achieve industry-leading claims settlement metrics', estimatedCost: '15000000', estimatedBenefit: '35000000', wsjfScore: '35' },
         { portfolioId: portfolio.id, valueStreamId: createdValueStreams[3].id, name: 'Enterprise Data Lake', description: 'Build unified data platform for analytics and AI/ML initiatives', type: 'enabler', status: 'implementing', owner: 'Robert Chen', hypothesis: 'Unified data platform will enable advanced analytics and reduce data reconciliation by 80%', expectedOutcome: 'Single source of truth for all enterprise data', estimatedCost: '12000000', estimatedBenefit: '28000000', wsjfScore: '30' }
       ];
 

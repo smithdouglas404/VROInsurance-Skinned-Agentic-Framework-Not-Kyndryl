@@ -527,11 +527,11 @@ function DashboardContent() {
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
                   <div className="text-xs text-muted-foreground space-y-1">
-                    <p>† Revenue target (€28bn): Unipol Assicurazioni Annual Report 2024</p>
-                    <p>† Clean Energy Capacity (75GW): Unipol Assicurazioni Annual Report 2024</p>
-                    <p>† Cost efficiency target: Unipol Assicurazioni Annual Report 2024</p>
-                    <p>† Operational risk: Unipol Assicurazioni Annual Report 2024, Risk Factors</p>
-                    <p>† Capital investment: Unipol Assicurazioni Annual Report 2024</p>
+                    <p>† Total premiums (€9.2bn H1 2025): Unipol Group Consolidated Interim Financial Report H1 2025, p.12</p>
+                    <p>† Combined ratio (92.7%): Unipol Group Consolidated Interim Financial Report H1 2025, p.20</p>
+                    <p>† Solvency II ratio (222%): Unipol Group Consolidated Interim Financial Report H1 2025, p.19</p>
+                    <p>† Strategic Plan targets: Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", March 2025</p>
+                    <p>† Consolidated profit (€622m): Unipol Group Consolidated Interim Financial Report H1 2025, p.18</p>
                   </div>
                 </div>
                 <div className="text-right">

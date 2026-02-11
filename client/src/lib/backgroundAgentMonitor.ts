@@ -343,7 +343,7 @@ async function triggerBudgetBreachScenario(): Promise<void> {
     'budget',
     'high',
     'Agency CRM Modernization Budget Overrun',
-    'Budget variance detected: 23% over allocated spend due to unexpected SCADA integration costs.',
+    'Budget variance detected: 23% over allocated spend due to unexpected claims platform integration costs.',
     'nee-fpl-001',
     'Agency CRM Modernization',
     'Conduct scope review and reallocate €2M from contingency reserve.',
@@ -358,13 +358,13 @@ async function triggerBudgetBreachScenario(): Promise<void> {
     'Agency CRM Modernization',
     'high',
     'finops',
-    'Budget variance detected: 23% over allocated spend. SCADA integration costs exceeded estimates. Recommend immediate scope review.'
+    'Budget variance detected: 23% over allocated spend. Claims platform integration costs exceeded estimates. Recommend immediate scope review.'
   );
   
   setTimeout(() => {
     sendAgentMessage('finops', ['integrated-management', 'governance'], 'alert',
       'Budget Breach: Agency CRM Modernization',
-      'Project is 23% over budget due to unexpected SCADA costs. Recommend scope review.',
+      'Project is 23% over budget due to unexpected claims platform costs. Recommend scope review.',
       'high', 'nee-fpl-001');
     
     if (discussionResult) {

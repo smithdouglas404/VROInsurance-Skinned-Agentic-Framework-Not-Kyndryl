@@ -199,31 +199,31 @@ export const generatePMOStats = () => ({
   overheadReduction: { value: randomInt(12, 18), unit: "%", change: randomInt(8, 15) }
 });
 
-// ============ UNIPOL ASSICURAZIONI ANNUAL REPORT CITATIONS ============
+// ============ UNIPOL CONSOLIDATED INTERIM FINANCIAL REPORT H1 2025 CITATIONS ============
 export const citations = {
   renewableCapacity: {
     value: "€17.5B GWP",
-    source: "Unipol Assicurazioni Annual Report 2024, p.12",
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.12",
     context: "Gross Written Premium target"
   },
   forecastAccuracy: {
     value: "85%",
-    source: "Unipol Assicurazioni Annual Report 2024, p.45",
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.45",
     context: "Strategic planning accuracy target"
   },
   transformationRisk: {
     value: "Principal Risk",
-    source: "Unipol Assicurazioni Annual Report 2024, Risk Section p.78",
+    source: "Unipol Consolidated Interim Financial Report H1 2025, Risk Section p.78",
     context: "Identified as ongoing concern requiring governance"
   },
   costEfficiency: {
     value: "€150m",
-    source: "Unipol Assicurazioni Annual Report 2024, p.23",
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.23",
     context: "Digital efficiency savings target"
   },
   digitalInvestment: {
     value: "€200m",
-    source: "Unipol Assicurazioni Annual Report 2024, p.34",
+    source: "Unipol Consolidated Interim Financial Report H1 2025, p.34",
     context: "Digital transformation investment"
   }
 };

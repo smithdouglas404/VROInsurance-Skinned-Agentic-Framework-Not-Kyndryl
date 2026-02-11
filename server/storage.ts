@@ -1244,9 +1244,9 @@ export class DatabaseStorage implements IStorage {
     const demoDiscussions = [
       {
         id: 'disc-001',
-        topic: 'Q1 Budget Reallocation for Data Center Initiative',
-        projectId: 'nee-google-001',
-        projectName: 'Google Cloud Data Center Partnership',
+        topic: 'Q1 Budget Reallocation for Digital Claims Platform',
+        projectId: 'uni-claims-001',
+        projectName: 'Motor Insurance Claims Platform Modernization',
         priority: 'critical',
         status: 'active',
         consensusReached: 'false'
@@ -1254,8 +1254,8 @@ export class DatabaseStorage implements IStorage {
       {
         id: 'disc-002',
         topic: 'Cross-ART Dependency Resolution - API Platform Blocking Teams',
-        projectId: 'nee-grid-mod',
-        projectName: 'Grid Modernization Program',
+        projectId: 'uni-banca-001',
+        projectName: 'Bancassurance Integration Platform',
         priority: 'high',
         status: 'active',
         consensusReached: 'false'
@@ -1272,9 +1272,9 @@ export class DatabaseStorage implements IStorage {
       },
       {
         id: 'disc-004',
-        topic: 'AI/ML Model Governance for Grid Analytics',
-        projectId: 'nee-ai-grid',
-        projectName: 'AI-Powered Grid Analytics',
+        topic: 'AI/ML Model Governance for Pricing Analytics',
+        projectId: 'uni-ai-pricing',
+        projectName: 'AI-Powered Insurance Pricing Platform',
         priority: 'medium',
         status: 'active',
         consensusReached: 'false'
@@ -1297,27 +1297,27 @@ export class DatabaseStorage implements IStorage {
 
     const demoMessages = [
       // Discussion 1: Budget reallocation
-      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Current spend rate on Google Data Center Partnership is 18% above forecast. Q1 burn rate at €127M vs €107M planned. Recommend immediate cost review.' },
-      { discussionId: 'disc-001', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Accelerated timeline is driving the overspend. We pulled forward 3 workstreams to meet Google milestone dates. This was approved in December steering committee.' },
+      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Current spend rate on Motor Insurance Claims Platform Modernization is 18% above forecast. Q1 burn rate at €127M vs €107M planned. Recommend immediate cost review.' },
+      { discussionId: 'disc-001', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Accelerated timeline is driving the overspend. We pulled forward 3 workstreams to meet claims platform milestone dates. This was approved in December steering committee.' },
       { discussionId: 'disc-001', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'recommendation', content: 'Based on velocity data, we can absorb 60% of the overspend through efficiency gains in PI-4. Remaining 40% needs budget reallocation from contingency.' },
       { discussionId: 'disc-001', agentId: 'governance', agentName: 'Governance Agent', messageType: 'question', content: 'What is the risk to other portfolio projects if we reallocate contingency? Need approval threshold analysis.' },
       { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Reallocation from contingency would reduce portfolio buffer from 15% to 11%. Still within policy guidelines but at lower comfort level.' },
       
       // Discussion 2: Cross-ART dependency
-      { discussionId: 'disc-002', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'API Platform team blocking 3 downstream teams: Solar Analytics, Battery Management, and Customer Portal. Total of 34 story points blocked.' },
+      { discussionId: 'disc-002', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'API Platform team blocking 3 downstream teams: Claims Analytics, Underwriting Platform, and Customer Portal. Total of 34 story points blocked.' },
       { discussionId: 'disc-002', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'analysis', content: 'API team is at 110% capacity utilization. Cannot absorb additional work without impacting their own commitments.' },
       { discussionId: 'disc-002', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Recommend temporary resource augmentation. Have identified 2 contractors with relevant API experience available within 2 weeks.' },
       { discussionId: 'disc-002', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Contractor augmentation would cost €85K for 8-week engagement. Cost of delay to downstream teams is estimated at €240K in opportunity cost.' },
       { discussionId: 'disc-002', agentId: 'governance', agentName: 'Governance Agent', messageType: 'action', content: 'Escalating to Portfolio Steering Committee for emergency resource approval. ROI clearly supports intervention.' },
       
-      // Discussion 3: Hurricane preparedness (resolved)
+      // Discussion 3: Claims season preparedness (resolved)
       { discussionId: 'disc-003', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Claims surge season starts June 1. Current claims hardening progress at 67%. Need to accelerate critical path activities.' },
       { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Acceleration requires €12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.' },
       { discussionId: 'disc-003', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Phased resource deployment recommended: Critical circuits first (May), secondary circuits (July), tertiary (September).' },
       { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with IVASS regulatory requirements for claims resilience.' },
       
       // Discussion 4: AI/ML Governance
-      { discussionId: 'disc-004', agentId: 'governance', agentName: 'Governance Agent', messageType: 'analysis', content: 'AI models for grid load prediction need governance framework. Current models operating without formal model risk management.' },
+      { discussionId: 'disc-004', agentId: 'governance', agentName: 'Governance Agent', messageType: 'analysis', content: 'AI models for insurance pricing prediction need governance framework. Current models operating without formal model risk management.' },
       { discussionId: 'disc-004', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'question', content: 'What validation requirements are needed before production deployment? IVASS/Solvency II compliance implications?' },
       { discussionId: 'disc-004', agentId: 'planning', agentName: 'Planning Agent', messageType: 'recommendation', content: 'Propose adding Model Validation Sprint before each major release. 2-week cycle with defined acceptance criteria.' },
       
@@ -1345,8 +1345,8 @@ export class DatabaseStorage implements IStorage {
         priority: 'high',
         status: 'in_progress',
         targetType: 'project',
-        targetId: 'nee-google-001',
-        targetName: 'Google Cloud Data Center Partnership',
+        targetId: 'uni-claims-001',
+        targetName: 'Motor Insurance Claims Platform Modernization',
         description: 'Investigate Q1 budget variance and provide cost optimization recommendations',
         reasoning: 'CPI dropped below 0.90 threshold, triggering automatic investigation',
         delegatedBy: 'VRO Orchestrator'
@@ -1358,8 +1358,8 @@ export class DatabaseStorage implements IStorage {
         priority: 'critical',
         status: 'pending',
         targetType: 'project',
-        targetId: 'nee-grid-mod',
-        targetName: 'Grid Modernization Program',
+        targetId: 'uni-banca-001',
+        targetName: 'Bancassurance Integration Platform',
         description: 'Develop schedule recovery plan for API platform delay impact',
         reasoning: 'SPI at 0.78, critical dependencies at risk',
         delegatedBy: 'Planning Agent',
@@ -1398,8 +1398,8 @@ export class DatabaseStorage implements IStorage {
         priority: 'medium',
         status: 'in_progress',
         targetType: 'epic',
-        targetId: 'epic-nee-001',
-        targetName: 'Data Center Infrastructure Development',
+        targetId: 'epic-uni-001',
+        targetName: 'Digital Insurance Infrastructure Development',
         description: 'Analyze feature completion trends and update PI forecast',
         reasoning: 'Quarterly planning cycle requires updated projections',
         delegatedBy: 'VRO Orchestrator'
@@ -2128,7 +2128,7 @@ export class DatabaseStorage implements IStorage {
       cfo: "Matteo Laterza",
       cro: "Enrico Zoboli",
       climateDirector: "Marisa Parmigiani",
-      source: "Unipol Assicurazioni Annual Report 2024",
+      source: "Unipol Consolidated Interim Financial Report H1 2025",
       sustainalyticsPercentile: 85,
       sustainalyticsRating: "Low Risk",
       msciRating: "A"

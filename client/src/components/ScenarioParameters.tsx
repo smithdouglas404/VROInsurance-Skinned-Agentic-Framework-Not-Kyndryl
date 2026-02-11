@@ -39,7 +39,7 @@ export function ScenarioParameters() {
       value: 125,
       min: 50,
       max: 200,
-      unit: '$M',
+      unit: '€M',
       description: 'Budget changes require Governance approval',
       affectsAgents: ['VRO', 'Governance', 'FinOps']
     },

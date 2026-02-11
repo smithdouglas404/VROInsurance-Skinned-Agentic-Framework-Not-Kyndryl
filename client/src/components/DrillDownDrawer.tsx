@@ -975,7 +975,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       label: 'CRO Overview',
       category: 'VRO',
       metrics: {
-        'CRO': 'Rebecca Kujawa',
+        'CRO': 'Giovanni Ferrara',
         'Risk Categories': '6',
         'Open Issues': '12',
         'Escalations': '2',
@@ -991,7 +991,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         { id: 'cro-1', title: 'Executive Escalation: Claims Reliability', severity: 'critical', description: 'Requires CRO decision by end of week', dueDate: '3 days', actionLabel: 'Review & Decide', agent: 'Risk Agent' },
         { id: 'cro-2', title: 'Executive Escalation: Vendor Contract', severity: 'warning', description: 'Platform vendor renegotiation pending', dueDate: '7 days', actionLabel: 'Schedule Meeting', agent: 'FinOps Agent' }
       ],
-      insight: 'Rebecca Kujawa oversees 6 risk categories with 12 open items. 2 items escalated to executive committee this week.',
+      insight: 'Giovanni Ferrara oversees 6 risk categories with 12 open items. 2 items escalated to executive committee this week.',
       summary: 'Enterprise risk governance under CRO oversight. Next quarterly risk review scheduled for Feb 2026.'
     },
     'planning-phase': {

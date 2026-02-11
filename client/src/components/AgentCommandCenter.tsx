@@ -161,7 +161,7 @@ const projects = [
   { id: 'nee-neer-001', name: 'Non-Motor Portfolio Expansion', status: 'green' },
   { id: 'nee-neer-002', name: 'Non-Motor Digital Claims Systems', status: 'green' },
   { id: 'nee-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
-  { id: 'nee-corp-002', name: 'Google Data Center Partnership', status: 'green' }
+  { id: 'nee-corp-002', name: 'Bancassurance Integration Platform', status: 'green' }
 ];
 
 interface AgentCommandCenterProps {

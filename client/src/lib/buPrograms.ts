@@ -1,6 +1,6 @@
 // ============================================================================
 // UNIPOL ASSICURAZIONI BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
-// Source: Unipol Assicurazioni Annual Report 2024, Risk Management Supplement, Climate Report
+// Source: Unipol Consolidated Interim Financial Report H1 2025, Risk Management Supplement, Climate Report
 // ============================================================================
 
 // PMO = Traditional Project Management: timelines, budgets, deliverables
@@ -770,7 +770,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Direzione Compliance",
     aiAlert: "IVASS consultation on ML-based pricing models expected Q2 2026 — preparation recommended",
     lastReview: "2025-12-10",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-003",
@@ -797,7 +797,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ML pricing engine, telematics-based pricing, claims cost management, portfolio segmentation",
     owner: "Marco Bianchi",
     lastReview: "2025-12-12",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-005",
@@ -811,7 +811,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Roberto Conti",
     aiAlert: "Agent CRM adoption at 58% — below 75% target for this phase",
     lastReview: "2025-12-08",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-006",
@@ -824,7 +824,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ALM framework, hedging programs, credit risk monitoring, real estate diversification",
     owner: "Direzione Investimenti",
     lastReview: "2025-12-14",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-007",
@@ -838,7 +838,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Direzione Sinistri",
     aiAlert: "Motor repair costs +8% YoY — above 5% budget assumption",
     lastReview: "2025-12-11",
-    source: "Unipol Assicurazioni Annual Report 2024"
+    source: "Unipol Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-008",

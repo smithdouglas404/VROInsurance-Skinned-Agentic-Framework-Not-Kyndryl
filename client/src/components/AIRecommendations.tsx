@@ -41,12 +41,12 @@ const vroRecommendations: Recommendation[] = [
   },
   {
     id: '2',
-    title: 'Renewable Project Acceleration',
+    title: 'Health Segment Expansion',
     confidence: 94,
-    description: 'VRO market sensing detects favorable ITC/PTC conditions. Automated workflow can accelerate project approvals by 40%, targeting 8 GW additions.',
+    description: 'VRO market sensing detects growing demand for health insurance. Automated underwriting workflow can accelerate policy issuance by 40%, targeting €500m premium growth.',
     actionLabel: 'Activate Automation',
     type: 'opportunity',
-    impact: '+€2.8bn potential',
+    impact: '+€500m premium growth',
     actionType: 'accelerate'
   },
   {
@@ -84,12 +84,12 @@ const pmoRecommendations: Recommendation[] = [
   },
   {
     id: '2',
-    title: 'Renewable Capacity Tracking',
+    title: 'Premium Volume Tracking',
     confidence: 72,
-    description: 'Current project pipeline at 32 GW, below 46.5 GW target. Traditional forecasting shows gap widening without intervention.',
+    description: 'Current Non-Life premium run rate at €9.2bn, below €10.6bn 2027 target. Traditional forecasting shows gap widening without intervention.',
     actionLabel: 'View Forecast',
     type: 'risk',
-    impact: '14.5 GW gap',
+    impact: '€1.4bn gap to target',
     actionType: 'investigate'
   },
   {

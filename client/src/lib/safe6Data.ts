@@ -1002,7 +1002,7 @@ export const tasks: Task[] = [
     estimatedHours: 40,
     actualHours: 22,
     remainingHours: 18,
-    priority: 'critical',
+    priority: 'high',
     plannedStart: '2025-02-03',
     plannedEnd: '2025-02-12',
     actualStart: '2025-02-04',

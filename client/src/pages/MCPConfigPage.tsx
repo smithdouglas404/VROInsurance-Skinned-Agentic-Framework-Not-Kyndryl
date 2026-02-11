@@ -398,6 +398,14 @@ export default function MCPConfigPage() {
   const [connectingSystem, setConnectingSystem] = useState<SourceSystem | null>(null);
   const [connectionCredentials, setConnectionCredentials] = useState({ apiKey: '', username: '', password: '' });
   const [isConnecting, setIsConnecting] = useState(false);
+  const [opBaseUrl, setOpBaseUrl] = useState('');
+  const [opApiKey, setOpApiKey] = useState('');
+  const [opStatus, setOpStatus] = useState<'idle' | 'testing' | 'connected' | 'error'>('idle');
+  const [opConnectionInfo, setOpConnectionInfo] = useState<{user?: string, version?: string, error?: string} | null>(null);
+  const [opProjects, setOpProjects] = useState<any[]>([]);
+  const [opSelectedProject, setOpSelectedProject] = useState('');
+  const [opSyncing, setOpSyncing] = useState(false);
+  const [opSyncResult, setOpSyncResult] = useState<any>(null);
   const queryClient = useQueryClient();
 
   const { data: sourceSystems } = useQuery<{ sourceSystems: SourceSystem[] }>({
@@ -464,6 +472,73 @@ export default function MCPConfigPage() {
       toast.error('Failed to connect to system');
     } finally {
       setIsConnecting(false);
+    }
+  };
+
+  const handleOpenProjectTest = async () => {
+    if (!opBaseUrl || !opApiKey) {
+      toast.error('Please enter both the URL and API key');
+      return;
+    }
+    setOpStatus('testing');
+    setOpConnectionInfo(null);
+    try {
+      const res = await fetch('/api/integrations/openproject/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey }),
+      });
+      const result = await res.json();
+      if (result.success) {
+        setOpStatus('connected');
+        setOpConnectionInfo(result);
+        toast.success(`Connected to OpenProject as ${result.user}`);
+        const projRes = await fetch('/api/integrations/openproject/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey }),
+        });
+        const projResult = await projRes.json();
+        if (projResult.success) {
+          setOpProjects(projResult.projects || []);
+        }
+      } else {
+        setOpStatus('error');
+        setOpConnectionInfo({ error: result.error });
+        toast.error(result.error || 'Connection failed');
+      }
+    } catch {
+      setOpStatus('error');
+      setOpConnectionInfo({ error: 'Network error - could not reach server' });
+      toast.error('Failed to test connection');
+    }
+  };
+
+  const handleOpenProjectSync = async () => {
+    if (!opSelectedProject) {
+      toast.error('Please select a project to sync');
+      return;
+    }
+    setOpSyncing(true);
+    setOpSyncResult(null);
+    try {
+      const res = await fetch('/api/integrations/openproject/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey, projectId: opSelectedProject }),
+      });
+      const result = await res.json();
+      setOpSyncResult(result);
+      if (result.success) {
+        toast.success(`Synced ${result.counts.epics + result.counts.features + result.counts.stories + result.counts.tasks} items from OpenProject`);
+        queryClient.invalidateQueries({ queryKey: ['ingestion-jobs'] });
+      } else {
+        toast.error(result.error || 'Sync failed');
+      }
+    } catch {
+      toast.error('Failed to sync from OpenProject');
+    } finally {
+      setOpSyncing(false);
     }
   };
 
@@ -1063,15 +1138,155 @@ export default function MCPConfigPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
+                  className="space-y-6"
                 >
+                  <Card className="border-2 border-blue-200 bg-blue-50/30">
+                    <CardHeader>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">OP</div>
+                        <div>
+                          <CardTitle className="flex items-center gap-2">
+                            OpenProject Integration
+                            <Badge className="bg-green-100 text-green-800 text-xs">Featured</Badge>
+                          </CardTitle>
+                          <CardDescription>
+                            Connect to OpenProject.org for real-time bidirectional project & work-package sync with SAFe mapping
+                          </CardDescription>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="op-url">OpenProject Instance URL</Label>
+                          <Input
+                            id="op-url"
+                            placeholder="https://openproject.example.com"
+                            value={opBaseUrl}
+                            onChange={(e) => setOpBaseUrl(e.target.value)}
+                            data-testid="input-openproject-url"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="op-key">API Key</Label>
+                          <Input
+                            id="op-key"
+                            type="password"
+                            placeholder="Enter your OpenProject API key"
+                            value={opApiKey}
+                            onChange={(e) => setOpApiKey(e.target.value)}
+                            data-testid="input-openproject-apikey"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <Button
+                          onClick={handleOpenProjectTest}
+                          disabled={opStatus === 'testing' || !opBaseUrl || !opApiKey}
+                          data-testid="button-test-openproject"
+                        >
+                          {opStatus === 'testing' ? (
+                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Testing...</>
+                          ) : (
+                            <><Activity className="h-4 w-4 mr-2" />Test Connection</>
+                          )}
+                        </Button>
+                        {opStatus === 'connected' && (
+                          <Badge className="bg-green-100 text-green-800">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Connected as {opConnectionInfo?.user} (v{opConnectionInfo?.version})
+                          </Badge>
+                        )}
+                        {opStatus === 'error' && (
+                          <Badge className="bg-red-100 text-red-800">
+                            <XCircle className="h-3 w-3 mr-1" />
+                            {opConnectionInfo?.error || 'Connection failed'}
+                          </Badge>
+                        )}
+                      </div>
+
+                      {opProjects.length > 0 && (
+                        <div className="border-t pt-4 space-y-3">
+                          <Label>Select Project to Sync</Label>
+                          <div className="grid gap-2 max-h-48 overflow-y-auto">
+                            {opProjects.map((proj: any) => (
+                              <div
+                                key={proj.id}
+                                className={`flex items-center justify-between p-3 border rounded-lg cursor-pointer transition-colors ${
+                                  opSelectedProject === proj.identifier
+                                    ? 'border-blue-500 bg-blue-50'
+                                    : 'hover:bg-gray-50'
+                                }`}
+                                onClick={() => setOpSelectedProject(proj.identifier)}
+                                data-testid={`project-${proj.identifier}`}
+                              >
+                                <div>
+                                  <div className="font-medium text-sm">{proj.name}</div>
+                                  <div className="text-xs text-gray-500">{proj.identifier}</div>
+                                </div>
+                                {opSelectedProject === proj.identifier && (
+                                  <CheckCircle2 className="h-4 w-4 text-blue-500" />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          <Button
+                            onClick={handleOpenProjectSync}
+                            disabled={opSyncing || !opSelectedProject}
+                            className="w-full"
+                            data-testid="button-sync-openproject"
+                          >
+                            {opSyncing ? (
+                              <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Syncing Work Packages...</>
+                            ) : (
+                              <><Download className="h-4 w-4 mr-2" />Sync from OpenProject</>
+                            )}
+                          </Button>
+
+                          {opSyncResult && opSyncResult.success && (
+                            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                              <div className="flex items-center gap-2 mb-2">
+                                <CheckCircle2 className="h-5 w-5 text-green-600" />
+                                <span className="font-medium text-green-800">Sync Complete</span>
+                              </div>
+                              <div className="grid grid-cols-4 gap-3 text-center">
+                                <div>
+                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.epics}</div>
+                                  <div className="text-xs text-gray-500">Epics</div>
+                                </div>
+                                <div>
+                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.features}</div>
+                                  <div className="text-xs text-gray-500">Features</div>
+                                </div>
+                                <div>
+                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.stories}</div>
+                                  <div className="text-xs text-gray-500">Stories</div>
+                                </div>
+                                <div>
+                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.tasks}</div>
+                                  <div className="text-xs text-gray-500">Tasks</div>
+                                </div>
+                              </div>
+                              <div className="text-xs text-gray-500 mt-2">
+                                Synced at {new Date(opSyncResult.syncedAt).toLocaleString()}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Link2 className="h-5 w-5 text-blue-500" />
-                        Connect & Analyze External Systems
+                        Other PPM Connectors
                       </CardTitle>
                       <CardDescription>
-                        Connect to PPM tools like Jira, Azure DevOps, ServiceNow and analyze their data structure
+                        Connect to Jira, Azure DevOps, ServiceNow and other PPM tools
                       </CardDescription>
                     </CardHeader>
                     <CardContent>

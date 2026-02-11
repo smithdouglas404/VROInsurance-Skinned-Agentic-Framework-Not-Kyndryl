@@ -2,7 +2,7 @@
 // UNIPOL ASSICURAZIONI COMPREHENSIVE DATA - FROM OFFICIAL FILINGS
 // Primary Sources:
 //   - Unipol Assicurazioni 2025-2027 Strategic Plan
-//   - Unipol Group Annual Report 2024
+//   - Unipol Consolidated Interim Financial Report H1 2025
 //   - Unipol Sustainability Report 2024
 // ============================================================================
 
