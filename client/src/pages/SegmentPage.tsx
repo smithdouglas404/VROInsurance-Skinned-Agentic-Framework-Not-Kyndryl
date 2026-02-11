@@ -168,9 +168,6 @@ export default function SegmentPage() {
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: industryBenchmarks } = useBenchmarks();
   
-  // Fetch projects from database API
-  const { data: enrichedProjects = [], isLoading: isLoadingProjects } = useEnrichedProjects();
-  
   // Get the fromTab query parameter to know where to navigate back
   const searchParams = new URLSearchParams(window.location.search);
   const fromTab = searchParams.get('fromTab') || 'portfolios';
@@ -185,6 +182,26 @@ export default function SegmentPage() {
   const divisionOkrs = fullDivisionData?.okrs || [];
   const divisionRisks = fullDivisionData?.risks || [];
   
+  // Fetch all enriched projects (properly mapped with safe/deliverables/etc)
+  const { data: enrichedProjects = [], isLoading: isLoadingProjects, error: projectsError } = useEnrichedProjects();
+  
+  // Filter to this segment's division
+  const divisionIdForSegment = segmentToDivisionId[resolvedId || ''] || '';
+  const segmentNames = segmentNameMapping[resolvedId || ''] || segmentNameMapping['default'] || [];
+  const segmentProjects = useMemo(() => {
+    console.log('[SegmentPage] resolvedId:', resolvedId, 'divisionIdForSegment:', divisionIdForSegment, 'enrichedProjects count:', enrichedProjects.length, 'error:', projectsError?.message);
+    if (enrichedProjects.length > 0) {
+      console.log('[SegmentPage] Sample divisionIds:', enrichedProjects.slice(0, 3).map(p => ({ id: p.id, divisionId: p.divisionId })));
+    }
+    if (divisionIdForSegment) {
+      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionIdForSegment);
+      console.log('[SegmentPage] Filtered by divisionId:', byDivision.length);
+      if (byDivision.length > 0) return byDivision;
+    }
+    if (segmentNames.length === 0) return enrichedProjects;
+    return enrichedProjects.filter(p => segmentNames.includes(p.bu));
+  }, [divisionIdForSegment, segmentNames, enrichedProjects, projectsError]);
+  
   const [selectedEntity, setSelectedEntity] = useState<{ type: string; id: string } | null>(null);
   
   // Update page context for Ask PM
@@ -198,18 +215,6 @@ export default function SegmentPage() {
       });
     }
   }, [division, setPageContext]);
-  
-  // Get enriched projects for this segment - match by divisionId first, fallback to bu name
-  const segmentNames = segmentNameMapping[resolvedId || ''] || segmentNameMapping['default'] || [];
-  const divisionIdForSegment = segmentToDivisionId[resolvedId || ''] || '';
-  const segmentProjects = useMemo(() => {
-    if (divisionIdForSegment) {
-      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionIdForSegment);
-      if (byDivision.length > 0) return byDivision;
-    }
-    if (segmentNames.length === 0) return enrichedProjects;
-    return enrichedProjects.filter(p => segmentNames.includes(p.bu));
-  }, [divisionIdForSegment, segmentNames, enrichedProjects]);
   
   // Apply stage filter
   const filteredProjects = useMemo(() => {

@@ -1092,6 +1092,52 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get("/api/projects/by-division/:divisionId", async (req, res) => {
+    try {
+      const { divisionId } = req.params;
+      const allProjects = await storage.getProjects();
+      const filtered = allProjects.filter(p => p.divisionId === divisionId);
+      const allAlerts = await storage.getAlerts();
+      const allInterventions = await storage.getInterventions();
+      
+      const enrichedList = await Promise.all(filtered.map(async (p) => {
+        const [feats, strs, tsks, ress, deps, mils, risks] = await Promise.all([
+          storage.getFeatures(p.id),
+          storage.getStoriesByProject(p.id),
+          storage.getTasksByProject(p.id),
+          storage.getResources(p.id),
+          storage.getDependencies(p.id),
+          storage.getMilestones(p.id),
+          storage.getRisks(p.id)
+        ]);
+        const projectAlerts = allAlerts.filter(a => a.sourceEntityId === p.id);
+        const projectInterventions = allInterventions.filter(i => i.projectId === p.id);
+        const upcomingMilestones = mils
+          .filter(m => m.status !== 'completed')
+          .sort((a, b) => new Date(a.targetDate || 0).getTime() - new Date(b.targetDate || 0).getTime());
+        return {
+          ...p,
+          featureCount: feats.length,
+          storyCount: strs.length,
+          taskCount: tsks.length,
+          resourceCount: ress.length,
+          dependencyCount: deps.length,
+          riskCount: risks.length,
+          alerts: projectAlerts,
+          interventions: projectInterventions,
+          dependencies: deps,
+          risks,
+          milestones: mils,
+          nextMilestone: upcomingMilestones[0]?.name || '',
+          safeContext: { portfolio: null, valueStream: null, art: null, team: null, programIncrement: null }
+        };
+      }));
+      res.json(enrichedList);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch projects by division" });
+    }
+  });
+
   // Intervention management endpoints with database persistence
   app.get("/api/interventions", async (req, res) => {
     try {
