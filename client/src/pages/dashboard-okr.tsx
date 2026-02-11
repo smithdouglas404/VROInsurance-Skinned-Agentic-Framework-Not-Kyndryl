@@ -33,8 +33,10 @@ function NavBar() {
       <div className="flex items-center gap-8">
         <Link href="/">
           <div className="flex items-center gap-1 cursor-pointer whitespace-nowrap">
-            <span className="text-2xl font-bold text-[#C8102E]">U</span>
-            <span className="text-2xl font-bold text-[#183A56]">nipol</span>
+            <div className="flex items-center">
+              <span className="text-2xl font-bold text-[#C8102E]">U</span>
+              <span className="text-2xl font-bold text-[#183A56]">nipol</span>
+            </div>
             <span className="text-xs font-medium text-[#183A56]/60 tracking-wider uppercase ml-1">Assicurazioni</span>
           </div>
         </Link>
