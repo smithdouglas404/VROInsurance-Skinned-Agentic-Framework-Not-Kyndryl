@@ -1566,7 +1566,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Seed demo data with autonomy labels AND projects from templates
   app.post("/api/demo/seed", async (_req, res) => {
     try {
-      console.log('[Seed] Starting full project reseed...');
+      console.log('[Seed] Starting full demo seed (divisions + projects)...');
+      
+      // Seed all base data: divisions, KPIs, OKRs, risks, company overview, SAFe hierarchy
+      const { seedAllData } = await import("./seedData");
+      await seedAllData();
+      console.log('[Seed] All base data seeded (divisions, KPIs, company, SAFe, etc.).');
       
       // Clear existing projects first to allow full reseed with all details
       const existingProjects = await storage.getProjects();
