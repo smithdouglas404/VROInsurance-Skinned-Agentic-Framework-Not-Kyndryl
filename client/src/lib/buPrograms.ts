@@ -100,6 +100,8 @@ export interface PMOProject {
   budget: { spent: number; total: number; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
+  scope?: { delivered: number; total: number; unit: string };
+  milestones?: { name: string; date: string; status: string }[];
   risks: string[];
   nextMilestone: string;
   // SAFe 6.0 Metrics
@@ -410,6 +412,9 @@ export const pmoProjects: PMOProject[] = [
     status: "amber",
     budget: { spent: 4.2, total: 9.0, unit: "€m" },
     timeline: { elapsed: 10, total: 18, unit: "months" },
+    deliverables: { completed: 62, total: 100 },
+    nextMilestone: "Protection bundling engine - Q4 2025",
+    safeStage: "implementing" as const,
     scope: { delivered: 62, total: 100, unit: "%" },
     milestones: [
       { name: "Unit-linked platform redesign", date: "2025-06-30", status: "done" },
@@ -418,8 +423,8 @@ export const pmoProjects: PMOProject[] = [
       { name: "Full capital-light shelf launch", date: "2026-06-30", status: "planned" }
     ],
     risks: [
-      { risk: "PRIIP KID regulatory updates may require product redesign", severity: "medium", mitigation: "Automated KID generation with rapid update capability" },
-      { risk: "Interest rate uncertainty affecting guaranteed product demand", severity: "high", mitigation: "Accelerate shift to unit-linked and protection products" }
+      "PRIIP KID regulatory updates may require product redesign — automated KID generation with rapid update capability",
+      "Interest rate uncertainty affecting guaranteed product demand — accelerate shift to unit-linked and protection products"
     ],
     safe: {
       velocity: 52,
@@ -448,6 +453,9 @@ export const pmoProjects: PMOProject[] = [
     status: "red",
     budget: { spent: 6.8, total: 12.0, unit: "€m" },
     timeline: { elapsed: 14, total: 18, unit: "months" },
+    deliverables: { completed: 62, total: 100 },
+    nextMilestone: "Full DORA compliance - Q4 2025",
+    safeStage: "implementing" as const,
     scope: { delivered: 62, total: 100, unit: "%" },
     milestones: [
       { name: "ICT risk management framework", date: "2025-03-31", status: "done" },
@@ -456,8 +464,8 @@ export const pmoProjects: PMOProject[] = [
       { name: "Full DORA compliance", date: "2025-12-31", status: "at-risk" }
     ],
     risks: [
-      { risk: "DORA compliance at 62% with January deadline — critical path items in ICT third-party oversight", severity: "critical", mitigation: "External consultants engaged for critical gap remediation" },
-      { risk: "Multiple Group entities require parallel remediation", severity: "high", mitigation: "Centralized program management with entity-specific workstreams" }
+      "DORA compliance at 62% with January deadline — critical path items in ICT third-party oversight. External consultants engaged for critical gap remediation",
+      "Multiple Group entities require parallel remediation — centralized program management with entity-specific workstreams"
     ],
     safe: {
       velocity: 48,
@@ -486,6 +494,9 @@ export const pmoProjects: PMOProject[] = [
     status: "amber",
     budget: { spent: 8.5, total: 18.0, unit: "€m" },
     timeline: { elapsed: 12, total: 24, unit: "months" },
+    deliverables: { completed: 55, total: 100 },
+    nextMilestone: "Health & Life data integration - Q4 2025",
+    safeStage: "implementing" as const,
     scope: { delivered: 55, total: 100, unit: "%" },
     milestones: [
       { name: "Data lake infrastructure", date: "2025-03-31", status: "done" },
@@ -494,8 +505,8 @@ export const pmoProjects: PMOProject[] = [
       { name: "Full enterprise analytics platform", date: "2026-06-30", status: "planned" }
     ],
     risks: [
-      { risk: "Data quality issues in legacy systems slowing migration", severity: "medium", mitigation: "Data cleansing pipeline with automated quality scores" },
-      { risk: "Cross-entity data governance alignment required", severity: "medium", mitigation: "Enterprise data governance council established" }
+      "Data quality issues in legacy systems slowing migration — data cleansing pipeline with automated quality scores",
+      "Cross-entity data governance alignment required — enterprise data governance council established"
     ],
     safe: {
       velocity: 55,
