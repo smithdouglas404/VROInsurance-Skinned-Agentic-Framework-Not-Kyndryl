@@ -1850,15 +1850,18 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
               </div>
             </div>
 
-            <div className="p-4">
-              <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="w-full mb-4">
-                  <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
-                  <TabsTrigger value="ai-analysis" className="flex-1">AI Analysis</TabsTrigger>
-                  <TabsTrigger value="traceability" className="flex-1">Traceability</TabsTrigger>
-                  <TabsTrigger value="agents" className="flex-1">Agents</TabsTrigger>
-                  <TabsTrigger value="history" className="flex-1">History</TabsTrigger>
-                </TabsList>
+            <div className="flex flex-col flex-1">
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1">
+                <div className="sticky top-[72px] bg-white z-[9] px-4 pt-2 pb-2 border-b">
+                  <TabsList className="w-full">
+                    <TabsTrigger value="overview" className="flex-1">Overview</TabsTrigger>
+                    <TabsTrigger value="ai-analysis" className="flex-1">AI Analysis</TabsTrigger>
+                    <TabsTrigger value="traceability" className="flex-1">Traceability</TabsTrigger>
+                    <TabsTrigger value="agents" className="flex-1">Agents</TabsTrigger>
+                    <TabsTrigger value="history" className="flex-1">History</TabsTrigger>
+                  </TabsList>
+                </div>
+                <div className="p-4">
 
                 <TabsContent value="overview">
                   {/* Use registry-based rendering for action/metric/team/dependency entities */}
@@ -2737,6 +2740,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                     </Card>
                   </div>
                 </TabsContent>
+                </div>
               </Tabs>
             </div>
           </motion.div>
