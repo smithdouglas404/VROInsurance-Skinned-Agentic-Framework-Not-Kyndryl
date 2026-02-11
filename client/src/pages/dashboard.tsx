@@ -49,7 +49,6 @@ import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
 import { useAIAlerts } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
-import { MCPConnectionStatus } from "@/components/MCPConnectionStatus";
 
 // Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -553,9 +552,6 @@ function DashboardContent() {
             
             {/* Unified Metrics Section - VRO and PMO side by side */}
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
-            
-            {/* MCP Server — OpenProject Integration */}
-            <MCPConnectionStatus />
 
             {/* Data Sources & Citations */}
             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">

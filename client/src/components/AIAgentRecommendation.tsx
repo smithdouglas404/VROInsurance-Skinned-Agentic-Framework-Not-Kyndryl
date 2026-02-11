@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, ChevronDown, ChevronUp, CheckCircle2, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import type { AIAlert } from "@/hooks/useUnipolData";
 
 const severityConfig: Record<string, { bg: string; border: string; iconBg: string; iconColor: string; badge: string }> = {
@@ -24,12 +25,14 @@ const channelIcons = {
 interface AIAgentRecommendationProps {
   alert: AIAlert;
   accentColor?: string;
+  defaultOpen?: boolean;
   onAction?: (alertId: string, actionLabel: string) => void;
   onNotify?: (alertId: string, recipient: string, channel: string) => void;
 }
 
-export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", onAction, onNotify }: AIAgentRecommendationProps) {
-  const [expanded, setExpanded] = useState(false);
+export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultOpen = false, onAction, onNotify }: AIAgentRecommendationProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [routingOpen, setRoutingOpen] = useState(false);
   const [sentNotifications, setSentNotifications] = useState<Set<string>>(new Set());
   const config = severityConfig[alert.severity] || severityConfig.info;
 
@@ -41,122 +44,152 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", onAction
 
   const isSent = (recipient: string, channel: string) => sentNotifications.has(`${alert.id}-${recipient}-${channel}`);
 
+  const sev = alert.severity as string;
+  const SeverityIcon = sev === "success" ? TrendingUp : sev === "info" || sev === "low" ? Brain : AlertTriangle;
+
   return (
-    <Card className={`border-l-4 ${config.border} overflow-hidden`} data-testid={`agent-rec-${alert.id}`}>
+    <Card className={`border-l-4 ${config.border} overflow-hidden transition-shadow ${open ? 'shadow-md' : 'shadow-sm hover:shadow-md'}`} data-testid={`agent-rec-${alert.id}`}>
       <CardContent className="p-0">
-        <div className={`px-5 py-4 ${config.bg}`}>
-          <div className="flex items-start gap-3">
-            <div className={`p-2 rounded-full ${config.iconBg} mt-0.5`}>
-              {alert.severity === "success" ? (
-                <TrendingUp className={`h-5 w-5 ${config.iconColor}`} />
-              ) : alert.severity === "info" ? (
-                <Brain className={`h-5 w-5 ${config.iconColor}`} />
-              ) : (
-                <AlertTriangle className={`h-5 w-5 ${config.iconColor}`} />
-              )}
+        <button
+          type="button"
+          className={`w-full text-left px-5 py-3.5 ${config.bg} cursor-pointer transition-colors`}
+          onClick={() => setOpen(!open)}
+          data-testid={`agent-rec-toggle-${alert.id}`}
+        >
+          <div className="flex items-center gap-3">
+            <div className={`p-1.5 rounded-full ${config.iconBg} shrink-0`}>
+              <SeverityIcon className={`h-4 w-4 ${config.iconColor}`} />
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h3 className="font-semibold text-gray-900" data-testid={`agent-rec-title-${alert.id}`}>{alert.title}</h3>
-                <Badge className={`text-[10px] px-1.5 py-0 ${config.badge} border-0`}>{alert.type}</Badge>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0">{alert.confidence}%</Badge>
-              </div>
-              <p className="text-sm text-gray-700 leading-relaxed">{alert.description}</p>
-
-              <div className="mt-3 p-3 bg-white/80 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-1.5 mb-1.5">
-                  <TrendingUp className="h-3.5 w-3.5 text-purple-600" />
-                  <span className="text-xs font-semibold text-purple-700 uppercase tracking-wide">Prediction</span>
-                </div>
-                <p className="text-sm text-gray-800 leading-relaxed" data-testid={`agent-rec-prediction-${alert.id}`}>{alert.prediction}</p>
-              </div>
-
-              <div className="mt-2 p-3 bg-white/80 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-1.5 mb-1.5">
-                  <Zap className="h-3.5 w-3.5 text-blue-600" />
-                  <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Recommendation</span>
-                </div>
-                <p className="text-sm text-gray-800 leading-relaxed">{alert.recommendation}</p>
-              </div>
-
-              <div className="flex items-center gap-3 mt-3 text-xs text-gray-500">
-                <span>{alert.targetPersona}</span>
-                <span className="text-gray-300">|</span>
-                <span>{alert.source}</span>
-                <span className="text-gray-300">|</span>
-                <span>{alert.metric}: {alert.value}</span>
-              </div>
-
-              <div className="flex items-center gap-2 mt-3 flex-wrap">
-                {alert.actions.map((action, i) => (
-                  <Button
-                    key={i}
-                    size="sm"
-                    variant={action.type === "primary" ? "default" : "outline"}
-                    style={action.type === "primary" ? { backgroundColor: accentColor } : {}}
-                    onClick={() => onAction?.(alert.id, action.label)}
-                    data-testid={`agent-action-${alert.id}-${i}`}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-
-                <div className="ml-auto">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-xs text-gray-500 gap-1"
-                    onClick={() => setExpanded(!expanded)}
-                    data-testid={`agent-notify-toggle-${alert.id}`}
-                  >
-                    <Bell className="h-3.5 w-3.5" />
-                    Route to ({alert.notifications.length})
-                    {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                  </Button>
-                </div>
-              </div>
-
-              {expanded && (
-                <div className="mt-3 p-3 bg-white rounded-lg border border-gray-100 space-y-2">
-                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Route to Executive</p>
-                  {alert.notifications.map((notif, i) => {
-                    const ChannelIcon = channelIcons[notif.channel];
-                    const sent = isSent(notif.recipient, notif.channel);
-                    return (
-                      <div key={i} className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm text-gray-700">
-                          <ChannelIcon className="h-3.5 w-3.5 text-gray-400" />
-                          <span>{notif.recipient}</span>
-                          <Badge variant="outline" className="text-[10px] px-1 py-0">{notif.channel}</Badge>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant={sent ? "ghost" : "outline"}
-                          className={`text-xs h-7 ${sent ? "text-green-600" : ""}`}
-                          disabled={sent}
-                          onClick={() => handleNotify(notif.label, notif.recipient, notif.channel)}
-                          data-testid={`agent-notify-${alert.id}-${i}`}
-                        >
-                          {sent ? (
-                            <>
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              Sent
-                            </>
-                          ) : (
-                            <>
-                              <Send className="h-3 w-3 mr-1" />
-                              {notif.label}
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+            <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+              <h3 className="font-semibold text-gray-900 text-sm" data-testid={`agent-rec-title-${alert.id}`}>{alert.title}</h3>
+              <Badge className={`text-[10px] px-1.5 py-0 ${config.badge} border-0`}>{alert.type}</Badge>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{alert.confidence}%</Badge>
+            </div>
+            <div className="shrink-0 text-gray-400">
+              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </div>
           </div>
-        </div>
+        </button>
+
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeInOut" }}
+              className="overflow-hidden"
+            >
+              <div className="px-5 py-4 space-y-3 bg-white">
+                <p className="text-sm text-gray-700 leading-relaxed">{alert.description}</p>
+
+                <div className="p-3 bg-purple-50/60 rounded-lg border border-purple-100">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <TrendingUp className="h-3.5 w-3.5 text-purple-600" />
+                    <span className="text-xs font-semibold text-purple-700 uppercase tracking-wide">Prediction</span>
+                  </div>
+                  <p className="text-sm text-gray-800 leading-relaxed" data-testid={`agent-rec-prediction-${alert.id}`}>{alert.prediction}</p>
+                </div>
+
+                <div className="p-3 bg-blue-50/60 rounded-lg border border-blue-100">
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Zap className="h-3.5 w-3.5 text-blue-600" />
+                    <span className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Recommendation</span>
+                  </div>
+                  <p className="text-sm text-gray-800 leading-relaxed">{alert.recommendation}</p>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs text-gray-500">
+                  <span>{alert.targetPersona}</span>
+                  <span className="text-gray-300">|</span>
+                  <span>{alert.source}</span>
+                  <span className="text-gray-300">|</span>
+                  <span>{alert.metric}: {alert.value}</span>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  {alert.actions.map((action, i) => (
+                    <Button
+                      key={i}
+                      size="sm"
+                      variant={action.type === "primary" ? "default" : "outline"}
+                      style={action.type === "primary" ? { backgroundColor: accentColor } : {}}
+                      onClick={(e) => { e.stopPropagation(); onAction?.(alert.id, action.label); }}
+                      data-testid={`agent-action-${alert.id}-${i}`}
+                    >
+                      {action.label}
+                    </Button>
+                  ))}
+
+                  {alert.notifications.length > 0 && (
+                    <div className="ml-auto">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs text-gray-500 gap-1"
+                        onClick={(e) => { e.stopPropagation(); setRoutingOpen(!routingOpen); }}
+                        data-testid={`agent-notify-toggle-${alert.id}`}
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                        Route to ({alert.notifications.length})
+                        {routingOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                <AnimatePresence>
+                  {routingOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.15 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="p-3 bg-gray-50 rounded-lg border border-gray-100 space-y-2">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Route to Executive</p>
+                        {alert.notifications.map((notif, i) => {
+                          const ChannelIcon = channelIcons[notif.channel];
+                          const sent = isSent(notif.recipient, notif.channel);
+                          return (
+                            <div key={i} className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-sm text-gray-700">
+                                <ChannelIcon className="h-3.5 w-3.5 text-gray-400" />
+                                <span>{notif.recipient}</span>
+                                <Badge variant="outline" className="text-[10px] px-1 py-0">{notif.channel}</Badge>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant={sent ? "ghost" : "outline"}
+                                className={`text-xs h-7 ${sent ? "text-green-600" : ""}`}
+                                disabled={sent}
+                                onClick={(e) => { e.stopPropagation(); handleNotify(notif.label, notif.recipient, notif.channel); }}
+                                data-testid={`agent-notify-${alert.id}-${i}`}
+                              >
+                                {sent ? (
+                                  <>
+                                    <CheckCircle2 className="h-3 w-3 mr-1" />
+                                    Sent
+                                  </>
+                                ) : (
+                                  <>
+                                    <Send className="h-3 w-3 mr-1" />
+                                    {notif.label}
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );

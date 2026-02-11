@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { MCPConnectionStatus } from "@/components/MCPConnectionStatus";
 
 interface SourceSystem {
   id: string;
@@ -644,7 +645,8 @@ export default function MCPConfigPage() {
       </header>
 
       <div className="pt-20 px-8 pb-8">
-        <div className="flex gap-6">
+        <MCPConnectionStatus />
+        <div className="flex gap-6 mt-6">
           <div className="w-64 flex-shrink-0">
             <Card>
               <CardHeader className="pb-2">
