@@ -138,10 +138,19 @@ export function FloatingAlertBanner() {
     }
   };
 
-  const handleDismiss = (e: React.MouseEvent) => {
+  const handleDismiss = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (currentIntervention) {
       seenIdsRef.current.add(currentIntervention.id);
+      try {
+        await fetch('/api/interventions/dismiss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ interventionId: currentIntervention.id, userId: 'current-user' })
+        });
+      } catch (err) {
+        console.error('Failed to persist dismiss:', err);
+      }
     }
     if (hideTimeoutRef.current) {
       clearTimeout(hideTimeoutRef.current);

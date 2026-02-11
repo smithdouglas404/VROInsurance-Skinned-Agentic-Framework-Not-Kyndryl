@@ -50,9 +50,18 @@ export function SideNotificationPanel() {
     return () => clearInterval(interval);
   }, [dismissedIds]);
 
-  const handleDismiss = (id: string) => {
-    setDismissedIds(prev => new Set([...prev, id]));
+  const handleDismiss = async (id: string) => {
+    setDismissedIds(prev => { const next = new Set(Array.from(prev)); next.add(id); return next; });
     setNotifications(prev => prev.filter(n => n.id !== id));
+    try {
+      await fetch('/api/interventions/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionId: id, userId: 'current-user' })
+      });
+    } catch (err) {
+      console.error('Failed to persist dismiss:', err);
+    }
   };
 
   const handleView = (notification: Notification) => {

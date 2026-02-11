@@ -21,8 +21,9 @@ export async function seedAllData() {
 }
 
 async function seedDivisions() {
-  const existing = await db.select().from(divisions).where(eq(divisions.id, "motor")).limit(1);
-  if (existing.length > 0) {
+  const existing = await db.select().from(divisions).where(eq(divisions.id, "div-motor")).limit(1);
+  const existingShort = await db.select().from(divisions).where(eq(divisions.id, "motor")).limit(1);
+  if (existing.length > 0 || existingShort.length > 0) {
     console.log("[seedDivisions] Divisions already seeded, skipping.");
     return;
   }
