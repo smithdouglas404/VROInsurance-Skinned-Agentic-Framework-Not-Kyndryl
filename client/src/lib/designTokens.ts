@@ -1,42 +1,34 @@
-// NextEra Energy Design System - Enterprise Transformation Team 2026 Edition
-// All designs MUST use these tokens - no deviations without approval
-
 export const colors = {
-  // Brand Colors - Primary Palette
   brand: {
-    blue: "#0072CE",      // Primary actions, links, focus states, navigation accents
-    teal: "#00A651",      // Positive trends, success states (NextEra Green)
-    red: "#D50032",       // Alerts, errors, negative trends
-    yellow: "#FFD700",    // Subtle highlights, secondary CTAs (use sparingly)
+    blue: "#183A56",
+    teal: "#2E7D32",
+    red: "#C8102E",
+    yellow: "#F5A623",
   },
   
-  // Neutral Colors
   neutral: {
-    white: "#FFFFFF",     // Backgrounds
-    black: "#000000",     // Primary text
-    grey100: "#F5F5F5",   // Light backgrounds
-    grey300: "#E0E0E0",   // Borders, dividers
-    grey500: "#757575",   // Secondary text, placeholders
-    grey700: "#424242",   // Icons, subtle elements
+    white: "#FFFFFF",
+    black: "#000000",
+    grey100: "#F5F5F5",
+    grey300: "#E0E0E0",
+    grey500: "#757575",
+    grey700: "#424242",
   },
   
-  // Semantic Colors (mapped from brand)
   semantic: {
-    success: "#00A651",   // NextEra Green
-    warning: "#FFC107",   // Amber
-    error: "#D50032",     // Brand Red
-    info: "#0072CE",      // NextEra Blue
+    success: "#2E7D32",
+    warning: "#FFC107",
+    error: "#C8102E",
+    info: "#183A56",
   },
   
-  // Mobile Prototype ONLY (Art of the Possible section)
   mobile: {
-    primary: "#C50B30",   // Red for mobile CTAs
-    secondary: "#007FAA", // Blue for mobile secondary
-    background: "#F6F6F6", // Grey for mobile backgrounds
+    primary: "#C8102E",
+    secondary: "#183A56",
+    background: "#F6F6F6",
   }
 };
 
-// Typography
 export const typography = {
   fontFamily: "Helvetica Neue, Arial, system-ui, sans-serif",
   h1: { size: "48px", weight: "700", lineHeight: "1.2" },
@@ -46,7 +38,6 @@ export const typography = {
   caption: { size: "12px", weight: "400", lineHeight: "1.4" },
 };
 
-// Spacing Tokens
 export const spacing = {
   xs: "4px",
   s: "8px",
@@ -57,14 +48,12 @@ export const spacing = {
   xxxl: "64px",
 };
 
-// Motion Tokens
 export const motion = {
   fast: { duration: "150ms", easing: "ease-in-out" },
   medium: { duration: "300ms", easing: "ease-in-out" },
   slow: { duration: "500ms", easing: "ease-in-out" },
 };
 
-// Component Styles
 export const components = {
   button: {
     borderRadius: "4px",
@@ -79,7 +68,6 @@ export const components = {
   },
 };
 
-// Division Colors - Using Brand Palette
 export const divisionColors = {
   institutionalRetirement: colors.brand.blue,
   assetManagement: colors.brand.teal,
