@@ -102,7 +102,7 @@ const initialInterventions: RiskIntervention[] = [
     severity: 'high',
     title: 'Regulatory Deadline Risk',
     description: 'IVASS compliance may miss Q1 2025 deadline based on current velocity.',
-    projectId: 'nee-corp-001',
+    projectId: 'uni-corp-001',
     projectName: 'Unipol Cybersecurity Enhancement',
     confidence: 82,
     suggestedAction: 'Add 2 contractors for TCFD feature, parallel track with Net-Zero Tracker',
@@ -117,7 +117,7 @@ const initialInterventions: RiskIntervention[] = [
     severity: 'medium',
     title: 'Key Resource Allocation Conflict',
     description: 'Lead platform engineer assigned to 3 overlapping projects with 150% allocation.',
-    projectId: 'nee-fpl-001',
+    projectId: 'uni-motor-001',
     projectName: 'Motor Insurance Platform Modernization',
     confidence: 78,
     suggestedAction: 'Reassign secondary architect from Client Portal; defer non-critical design reviews',
@@ -132,7 +132,7 @@ const initialInterventions: RiskIntervention[] = [
     severity: 'high',
     title: 'Technical Debt Threshold Exceeded',
     description: 'Motor Insurance Claims Analytics has 23 critical code quality issues blocking deployment.',
-    projectId: 'nee-fpl-002',
+    projectId: 'uni-motor-002',
     projectName: 'Motor Insurance Digital Infrastructure',
     confidence: 91,
     suggestedAction: 'Allocate 1 sprint for tech debt remediation before next feature release',
@@ -154,14 +154,14 @@ const agentDiscussion: AgentMessage[] = [
 ];
 
 const projects = [
-  { id: 'nee-fpl-001', name: 'Motor Insurance Platform Modernization', status: 'amber' },
-  { id: 'nee-fpl-002', name: 'Motor Insurance Digital Infrastructure', status: 'green' },
-  { id: 'nee-fpl-003', name: 'Motor Insurance Telematics Phase III', status: 'green' },
-  { id: 'nee-fpl-004', name: 'Motor Insurance Claims Protection Plan', status: 'amber' },
-  { id: 'nee-neer-001', name: 'Non-Motor Portfolio Expansion', status: 'green' },
-  { id: 'nee-neer-002', name: 'Non-Motor Digital Claims Systems', status: 'green' },
-  { id: 'nee-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
-  { id: 'nee-corp-002', name: 'Bancassurance Integration Platform', status: 'green' }
+  { id: 'uni-motor-001', name: 'Motor Insurance Platform Modernization', status: 'amber' },
+  { id: 'uni-motor-002', name: 'Motor Insurance Digital Infrastructure', status: 'green' },
+  { id: 'uni-motor-003', name: 'Motor Insurance Telematics Phase III', status: 'green' },
+  { id: 'uni-motor-004', name: 'Motor Insurance Claims Protection Plan', status: 'amber' },
+  { id: 'uni-nonmotor-001', name: 'Non-Motor Portfolio Expansion', status: 'green' },
+  { id: 'uni-nonmotor-002', name: 'Non-Motor Digital Claims Systems', status: 'green' },
+  { id: 'uni-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
+  { id: 'uni-corp-002', name: 'Bancassurance Integration Platform', status: 'green' }
 ];
 
 interface AgentCommandCenterProps {

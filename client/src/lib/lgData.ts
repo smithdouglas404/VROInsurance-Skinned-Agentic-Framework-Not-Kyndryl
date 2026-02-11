@@ -684,7 +684,7 @@ export const divisions = segments;
 export const climateData = {
   headline: {
     operationalFootprintReduction: { value: 63, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction target by 2030" },
-    renewableCapacity: { value: 16.9, unit: "m customers", description: "Total customers served across Group" },
+    customersServed: { value: 16.9, unit: "m customers", description: "Total customers served across Group" },
     cleanEnergyInvestment: { value: 600, unit: "€m+", description: "Capital allocated for Nat Cat SCR mandatory enterprise coverage" },
     financedEmissionsReduction: { value: 50, baseYear: 2019, description: "Scope 3 emissions reduction target by 2030" },
     transitionFinance: { value: 40, description: "Products with environmental/social impact (%)" },
@@ -708,7 +708,7 @@ export const climateData = {
     largestContributor: "Building energy consumption and corporate fleet",
     scope1And2Reduction: { value: 63, unit: "%", vsYear: 2019, description: "Reduction target by 2030" },
     smartGridAssets: { value: 10000000, unit: "telematics devices", changeFrom2023: 12, changeUnit: "%" },
-    solarInstallations: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
+    digitalInfrastructure: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
     batteryStorage: { value: 0, unit: "MW", description: "Not applicable - insurance operations" },
     automaticMeterReaders: { value: 10000000, changeFrom2023: 12 },
     viztaPlatformAssets: { value: 16900000, description: "Customers served across insurance ecosystem" },
@@ -727,7 +727,7 @@ export const climateData = {
 
   targets: {
     carbonIntensityReduction: { target: 63, unit: "%", by: 2030, baseYear: 2019, progress: 42 },
-    renewableExpansion: { target: 100, unit: "%", by: 2030, progress: 72, description: "Renewable energy for owned buildings" },
+    sustainableOperations: { target: 100, unit: "%", by: 2030, progress: 72, description: "Renewable energy for owned buildings" },
     realZeroOperations: { by: 2030, description: "Net zero Scope 1&2 emissions" },
     portfolioTemperature: { current: 2.1, target: 1.5, unit: "°C", description: "Investment portfolio temperature alignment" },
     scope3OccupierReduction: { progress: 30, target: 50, by: 2030, baseYear: 2019 },
@@ -736,13 +736,13 @@ export const climateData = {
   },
 
   cleanEnergy: {
-    totalRenewableCapacity: { value: 2.4, unit: "MW", description: "Solar installations on owned properties" },
+    ownedPropertyEnergy: { value: 2.4, unit: "MW", description: "Solar installations on owned properties" },
     windCapacity: { value: 0, unit: "MW", description: "Not applicable" },
-    solarCapacity: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
+    solarOnBuildings: { value: 2.4, unit: "MW", description: "Solar panels on owned buildings" },
     batteryStorage: { value: 0, unit: "MW", description: "Not applicable" },
-    floridaSolar: { description: "170,000 training hours in tech/digital/AI across Group", installed: "170,000 hours" },
+    trainingHours: { description: "170,000 training hours in tech/digital/AI across Group", installed: "170,000 hours" },
     hydrogenProjects: { projects: 0, description: "Focus on insurance sustainability, not energy production" },
-    renewablePercentage: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
+    renewableEnergySourced: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
     source: "Unipol Assicurazioni Sustainability Report 2024"
   },
 
@@ -1222,7 +1222,7 @@ export const aiAlerts: AIAlert[] = [
 // ============================================================================
 
 export const industryBenchmarks = {
-  cleanEnergyMarket2024: {
+  italianInsuranceMarket2024: {
     totalCapacity: 165,
     totalProjects: 320,
     competitors: [
@@ -1236,7 +1236,7 @@ export const industryBenchmarks = {
     source: "ANIA Italian Insurance Market Report 2024"
   },
 
-  renewableCapacity2024: {
+  esgRatings2024: {
     competitors: [
       { name: "Unipol Assicurazioni", capacity: 14.8, esgRating: "A", sustainalytics: 80 },
       { name: "Generali", capacity: 28.5, esgRating: "AAA", sustainalytics: 88 },

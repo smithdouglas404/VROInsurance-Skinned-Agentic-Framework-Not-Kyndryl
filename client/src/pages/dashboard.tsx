@@ -47,6 +47,9 @@ import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleComm
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { aiAlerts } from "@/lib/lgData";
+import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
+import { MCPConnectionStatus } from "@/components/MCPConnectionStatus";
 
 // Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -517,10 +520,42 @@ function DashboardContent() {
           <TabsContent value="overview" className="space-y-8">
             {/* AI Executive Intelligence - Portfolio-level insights and recommendations */}
             <AIExecutiveInsights />
+
+            {/* Critical AI Agent Alerts - Insurance-specific predictions and recommendations */}
+            <div className="space-y-3" data-testid="critical-alerts-section">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Brain className="h-5 w-5 text-purple-600" />
+                  <h2 className="text-lg font-bold text-gray-900">AI Agent Alerts — 9M25 Actuals</h2>
+                  <Badge variant="outline" className="text-xs">{aiAlerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length} Active</Badge>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground -mt-1">
+                AI agents continuously analyze 9M25 financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
+              </p>
+              <div className="space-y-3">
+                {aiAlerts.slice(0, 5).map(alert => (
+                  <AIAgentRecommendation
+                    key={alert.id}
+                    alert={alert}
+                    accentColor="#183A56"
+                    onAction={(alertId, action) => {
+                      toast.success(`Action "${action}" triggered for alert ${alertId}`);
+                    }}
+                    onNotify={(alertId, recipient, channel) => {
+                      toast.success(`Notification sent to ${recipient} via ${channel}`);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
             
             {/* Unified Metrics Section - VRO and PMO side by side */}
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
             
+            {/* MCP Server — OpenProject Integration */}
+            <MCPConnectionStatus />
+
             {/* Data Sources & Citations */}
             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
               <div className="flex justify-between items-start">

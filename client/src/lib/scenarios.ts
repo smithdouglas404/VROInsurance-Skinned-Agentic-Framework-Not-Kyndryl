@@ -255,7 +255,7 @@ export const climateMetrics = {
   scope1Emissions: { current: 18500, unit: "tCO2e" },
   scope2Emissions: { current: 12400, unit: "tCO2e" },
   portfolioCarbonIntensity: { current: 52, unit: "tCO2e/€m" },
-  renewableElectricity: { target2025: 85, unit: "%" },
+  digitalAdoption: { target2025: 85, unit: "%" },
   coalPhaseOut: { target: 2030 },
   netZeroTarget: { target: 2050 },
   source: "Unipol Assicurazioni Sustainability Report 2024"

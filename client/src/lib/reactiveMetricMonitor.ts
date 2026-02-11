@@ -177,7 +177,7 @@ export function initializeDefaultThresholds(): void {
     {
       metricId: 'schedule-performance',
       metricName: 'Schedule Performance Index (SPI)',
-      projectId: 'nee-fpl-004',
+      projectId: 'uni-motor-004',
       projectName: 'Claims Processing Acceleration',
       warningThreshold: 0.95,
       criticalThreshold: 0.85,
@@ -194,7 +194,7 @@ export function initializeDefaultThresholds(): void {
     {
       metricId: 'cost-performance',
       metricName: 'Cost Performance Index (CPI)',
-      projectId: 'nee-fpl-001',
+      projectId: 'uni-motor-001',
       projectName: 'Agency CRM Modernization',
       warningThreshold: 0.92,
       criticalThreshold: 0.80,

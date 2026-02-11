@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
+import { registerMCPServer } from "./mcpServer";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startAgentSimulation } from "./agentSimulation";
@@ -58,6 +59,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  registerMCPServer(app);
   await registerRoutes(httpServer, app);
 
   // Backfill orphan strategic themes with portfolio linkage

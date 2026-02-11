@@ -34,9 +34,9 @@ const getMonths = (count: number) => {
 
 // ============ UNIPOL ASSICURAZIONI DATA (Insurance Transformation) ============
 
-export const generateRenewableGrowthData = () => {
+export const generatePremiumGrowthData = () => {
   const months = getMonths(12);
-  const rawData = generateTrend(12, 17.5, 12, 1); // Growing towards €17.5B GWP target
+  const rawData = generateTrend(12, 17.5, 12, 1); // Growing towards €10.6B Non-Life premium target
   
   return months.map((month, i) => ({
     month,
@@ -201,10 +201,10 @@ export const generatePMOStats = () => ({
 
 // ============ UNIPOL CONSOLIDATED INTERIM FINANCIAL REPORT H1 2025 CITATIONS ============
 export const citations = {
-  renewableCapacity: {
-    value: "€17.5B GWP",
+  premiumGrowth: {
+    value: "€10.6B premiums",
     source: "Unipol Consolidated Interim Financial Report H1 2025, p.12",
-    context: "Gross Written Premium target"
+    context: "Non-Life premium target 2027"
   },
   combinedRatio: {
     value: "93.5%",

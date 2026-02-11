@@ -1780,7 +1780,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           status: 'active',
           source: 'FinOps Agent',
           sourceEntityType: 'project',
-          sourceEntityId: 'nee-fpl-001',
+          sourceEntityId: 'uni-motor-001',
           metadata: JSON.stringify({ budgetSpent: 112.5, budgetTotal: 125, completion: 65 })
         },
         {
@@ -1801,7 +1801,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           status: 'acknowledged',
           source: 'TMO Agent',
           sourceEntityType: 'project',
-          sourceEntityId: 'nee-fpl-004',
+          sourceEntityId: 'uni-motor-004',
           acknowledgedBy: 'system',
           metadata: JSON.stringify({ spi: 0.82, projectedDelay: 21 })
         },
@@ -1854,7 +1854,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           status: 'active',
           source: 'Risk Agent',
           sourceEntityType: 'project',
-          sourceEntityId: 'nee-neer-001',
+          sourceEntityId: 'uni-nonmotor-001',
           metadata: JSON.stringify({ previousScore: 3.2, newScore: 5.8, trigger: 'vendor_delay' })
         },
         {

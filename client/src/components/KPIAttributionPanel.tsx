@@ -85,12 +85,12 @@ const CORE_KPIS: KPI[] = [
   },
   {
     id: 'kpi-004',
-    name: 'Renewable Capacity',
+    name: 'Premium Growth Rate',
     category: 'strategic',
-    baseline: 28500,
-    target: 35000,
-    current: 32400,
-    unit: 'MW',
+    baseline: 9.2,
+    target: 10.6,
+    current: 9.8,
+    unit: '€B',
     trend: 'up',
     status: 'on-track',
     attribution: [
@@ -101,11 +101,11 @@ const CORE_KPIS: KPI[] = [
   },
   {
     id: 'kpi-005',
-    name: 'Carbon Reduction',
+    name: 'Combined Ratio Improvement',
     category: 'financial',
-    baseline: 42,
-    target: 70,
-    current: 58,
+    baseline: 96.5,
+    target: 92.0,
+    current: 93.5,
     unit: '%',
     trend: 'up',
     status: 'on-track',
@@ -117,18 +117,18 @@ const CORE_KPIS: KPI[] = [
   },
   {
     id: 'kpi-006',
-    name: 'Safety Performance (TRIR)',
+    name: 'Solvency II Ratio',
     category: 'strategic',
-    baseline: 0.85,
-    target: 0.50,
-    current: 0.62,
-    unit: '',
+    baseline: 210,
+    target: 250,
+    current: 220,
+    unit: '%',
     trend: 'stable',
     status: 'at-risk',
     attribution: [
-      { initiative: 'Safety Excellence Program', contribution: 50, confidence: 88 },
-      { initiative: 'Field Operations Training', contribution: 30, confidence: 82 },
-      { initiative: 'Contractor Management', contribution: 20, confidence: 75 }
+      { initiative: 'Capital Management Optimization', contribution: 50, confidence: 88 },
+      { initiative: 'SCR Model Enhancement', contribution: 30, confidence: 82 },
+      { initiative: 'Reinsurance Structure', contribution: 20, confidence: 75 }
     ]
   }
 ];
@@ -165,7 +165,7 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
 ];
 
 const AI_SUGGESTED_KPIS = [
-  { name: 'Battery Storage Capacity', rationale: 'Critical metric for grid reliability and renewable integration', confidence: 94 },
+  { name: 'Telematics Penetration Rate', rationale: 'Key metric for Motor CoR improvement through better risk selection and claims reduction', confidence: 94 },
   { name: 'Customer Self-Service Rate', rationale: 'Leading indicator for digital transformation success', confidence: 82 },
   { name: 'Claims Settlement Ratio', rationale: 'Measures claims processing effectiveness for Italian operations', confidence: 88 },
   { name: 'Combined Ratio %', rationale: 'Aligns with Unipol profitability goals and Solvency II commitments', confidence: 96 }
