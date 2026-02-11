@@ -1563,188 +1563,23 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  // Seed demo data with autonomy labels AND projects from templates
+  // Seed demo data - uses seedUnipol.ts for 21 projects with full SAFe hierarchy
   app.post("/api/demo/seed", async (_req, res) => {
     try {
-      console.log('[Seed] Starting full demo seed (divisions + projects)...');
+      console.log('[Seed] Starting full demo seed...');
       
-      // Seed all base data: divisions, KPIs, OKRs, risks, company overview, SAFe hierarchy
       const { seedAllData } = await import("./seedData");
       await seedAllData();
-      console.log('[Seed] All base data seeded (divisions, KPIs, company, SAFe, etc.).');
+      console.log('[Seed] Base data seeded (company overview, SAFe hierarchy, alerts, etc.).');
+
+      const { seed } = await import("./seedUnipol");
+      await seed();
+      console.log('[Seed] Unipol data seeded (21 projects, divisions, interventions).');
       
-      // Clear existing projects first to allow full reseed with all details
-      const existingProjects = await storage.getProjects();
-      console.log(`[Seed] Deleting ${existingProjects.length} existing projects...`);
-      for (const proj of existingProjects) {
-        await storage.deleteProject(proj.id);
-      }
-      console.log('[Seed] Existing projects deleted.');
-      
-      // Seed projects from templates
-      let projectsCreated = 0;
-      const templates = await storage.getProjectTemplates();
-      console.log(`[Seed] Found ${templates.length} templates to seed.`);
-      
-      if (templates.length > 0) {
-        
-        for (const template of templates) {
-          try {
-            const rawData = JSON.parse(template.templateData);
-            // Handle both { project: {...}, features: [...] } and flat { name: ..., features: [...] } structures
-            const projectData = rawData.project || rawData;
-            const featuresData = rawData.features || projectData.features || [];
-            const resourcesData = rawData.resources || projectData.resources || [];
-            const dependenciesData = rawData.dependencies || projectData.dependencies || [];
-            const milestonesData = rawData.milestones || projectData.milestones || [];
-            const risksData = rawData.risks || projectData.risks || [];
-            
-            const project = await storage.createProject({
-              name: projectData.name,
-              description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
-              businessUnitId: projectData.businessUnitId || projectData.bu,
-              divisionId: projectData.divisionId || projectData.division,
-              status: projectData.status || 'planning',
-              startDate: projectData.startDate ? new Date(projectData.startDate) : (projectData.timeline?.startDate ? new Date(projectData.timeline.startDate) : null),
-              endDate: projectData.endDate ? new Date(projectData.endDate) : (projectData.timeline?.endDate ? new Date(projectData.timeline.endDate) : null),
-              priority: projectData.priority,
-              expectedRoi: projectData.expectedRoi || projectData.expectedROI,
-              roiValue: projectData.roiValue?.toString(),
-              artName: projectData.artName,
-              portfolioTheme: projectData.portfolioTheme,
-              safeStage: projectData.safeStage || 'funnel',
-              currentPi: projectData.currentPi || projectData.safe?.currentPI,
-              totalPis: (projectData.totalPis || projectData.safe?.totalPIs)?.toString(),
-              velocity: (projectData.velocity || projectData.safe?.velocity)?.toString(),
-              predictability: (projectData.predictability || projectData.safe?.predictability)?.toString(),
-              flowEfficiency: (projectData.flowEfficiency || projectData.safe?.flowEfficiency)?.toString(),
-              epicId: projectData.epicId || projectData.safe?.epicId,
-              epicName: projectData.epicName || projectData.safe?.epicName,
-              epicProgress: (projectData.epicProgress || projectData.safe?.epicProgress)?.toString(),
-              budgetSpent: (projectData.budgetSpent || projectData.budget?.spent)?.toString(),
-              budgetTotal: (projectData.budgetTotal || projectData.budget?.total)?.toString(),
-              budgetUnit: projectData.budgetUnit || projectData.budget?.unit || '€m'
-            });
-            
-            if (featuresData.length) {
-              for (const feat of featuresData) {
-                const feature = await storage.createFeature({
-                  projectId: project.id,
-                  name: feat.name,
-                  description: feat.description,
-                  status: feat.status,
-                  storyPoints: feat.storyPoints?.toString(),
-                  completedPoints: feat.completedPoints?.toString(),
-                  priority: feat.priority,
-                  targetPi: feat.targetPi?.toString(),
-                  acceptanceCriteria: JSON.stringify(feat.acceptanceCriteria || []),
-                  wsjfScore: feat.wsjf?.score?.toString()
-                });
-                
-                if (feat.stories?.length) {
-                  for (const st of feat.stories) {
-                    const story = await storage.createStory({
-                      featureId: feature.id,
-                      projectId: project.id,
-                      name: st.name,
-                      description: st.description,
-                      status: st.status,
-                      storyPoints: st.storyPoints?.toString(),
-                      acceptanceCriteria: JSON.stringify(st.acceptanceCriteria || [])
-                    });
-                    
-                    if (st.tasks?.length) {
-                      for (const task of st.tasks) {
-                        await storage.createTask({
-                          storyId: story.id,
-                          featureId: feature.id,
-                          projectId: project.id,
-                          name: task.name,
-                          status: task.status,
-                          effortHours: task.effortHours?.toString(),
-                          assignee: task.assignee,
-                          skills: JSON.stringify(task.skills || [])
-                        });
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            
-            // Create resources
-            if (resourcesData.length) {
-              for (const res of resourcesData) {
-                await storage.createResource({
-                  projectId: project.id,
-                  name: res.name,
-                  role: res.role,
-                  allocation: res.allocation?.toString(),
-                  skills: JSON.stringify(res.skills || [])
-                });
-              }
-            }
-            
-            // Create dependencies
-            if (dependenciesData.length) {
-              for (const dep of dependenciesData) {
-                await storage.createDependency({
-                  projectId: project.id,
-                  name: dep.name,
-                  dependencyType: dep.type || dep.dependencyType,
-                  status: dep.status,
-                  description: dep.description,
-                  targetProjectId: dep.targetProjectId,
-                  impactIfDelayed: dep.impactIfDelayed
-                });
-              }
-            }
-            
-            // Create milestones
-            if (milestonesData.length) {
-              for (const ms of milestonesData) {
-                await storage.createMilestone({
-                  projectId: project.id,
-                  name: ms.name,
-                  targetDate: ms.targetDate ? new Date(ms.targetDate) : null,
-                  status: ms.status,
-                  deliverables: JSON.stringify(ms.deliverables || []),
-                  piNumber: ms.piNumber
-                });
-              }
-            }
-            
-            // Create risks
-            if (risksData.length) {
-              for (const risk of risksData) {
-                await storage.createRisk({
-                  projectId: project.id,
-                  name: risk.name,
-                  probability: risk.probability,
-                  impact: risk.impact,
-                  status: risk.status,
-                  mitigation: risk.mitigation,
-                  owner: risk.owner
-                });
-              }
-            }
-            
-            projectsCreated++;
-            console.log(`[Seed] Created project ${projectsCreated}: ${projectData.name}`);
-          } catch (err) {
-            console.error(`[Seed] Failed to seed project from template ${template.slug}:`, err);
-          }
-        }
-      }
-      
-      // Then seed interventions
-      console.log('[Seed] Seeding interventions...');
-      await storage.seedDemoInterventions();
-      
-      console.log(`[Seed] Complete! ${projectsCreated} projects seeded.`);
+      const projectCount = (await storage.getProjects()).length;
       res.json({ 
         success: true, 
-        message: `Demo seeded: ${projectsCreated} projects from templates, plus intervention examples.`,
+        message: `Demo seeded: ${projectCount} projects with full SAFe hierarchy across 7 divisions.`,
       });
     } catch (error: any) {
       console.error("[Seed] Demo seed error:", error);

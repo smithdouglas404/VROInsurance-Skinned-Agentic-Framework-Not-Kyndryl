@@ -2,7 +2,7 @@ import { db } from "./db";
 import { divisions, divisionKpis, divisionOkrs, divisionRisks, projects, features, stories, tasks, resources, milestones, dependencies, interventions, portfolios } from "@shared/schema";
 import { safeProjects } from "../client/src/lib/safeProjectData";
 
-async function seed() {
+export async function seed() {
   console.log("🏛️ Seeding Unipol Assicurazioni data...");
 
   // ============ 8 DIVISIONS (9M25 Actuals from Unipol 9M25 Consolidated Results) ============
@@ -319,10 +319,11 @@ async function seed() {
   console.log("  - 18 projects with full SAFe hierarchy");
   console.log("  - 42 interventions across 7 agents");
   
-  process.exit(0);
 }
 
-seed().catch((err) => {
-  console.error("Seed error:", err);
-  process.exit(1);
-});
+if (require.main === module || process.argv[1]?.includes('seedUnipol')) {
+  seed().then(() => process.exit(0)).catch((err) => {
+    console.error("Seed error:", err);
+    process.exit(1);
+  });
+}
