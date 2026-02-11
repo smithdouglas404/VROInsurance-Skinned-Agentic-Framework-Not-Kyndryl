@@ -24,6 +24,7 @@ export interface EnrichedProject {
   id: string;
   name: string;
   bu: string; // Business Unit / Group Function Portfolio
+  divisionId?: string; // Division ID from database (e.g., div-motor)
   
   // Rich descriptive fields
   description: string;

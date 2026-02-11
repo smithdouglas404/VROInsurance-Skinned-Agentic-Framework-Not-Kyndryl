@@ -100,8 +100,13 @@ async function seed() {
     { divisionId: "div-corporate", type: "Technology", level: "medium", description: "Legacy system modernization complexity across multiple entities", mitigation: "Incremental modernization with strangler fig pattern" },
   ];
 
-  await db.insert(divisionRisks).values(riskData).onConflictDoNothing();
-  console.log("✅ Division risks inserted");
+  const existingRisks = await db.select().from(divisionRisks).limit(1);
+  if (existingRisks.length === 0) {
+    await db.insert(divisionRisks).values(riskData);
+    console.log("✅ Division risks inserted");
+  } else {
+    console.log("⏭️ Division risks already exist, skipping");
+  }
 
   // ============ MAP BU NAMES TO DIVISION IDs ============
   const buToDivision: Record<string, string> = {

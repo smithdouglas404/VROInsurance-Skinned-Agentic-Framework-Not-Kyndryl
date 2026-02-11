@@ -12,6 +12,7 @@ export interface APIProject {
   priority: "critical" | "high" | "medium" | "low";
   expectedRoi: string;
   roiValue: string;
+  divisionId: string;
   artName: string;
   portfolioTheme: string;
   safeStage: string;
@@ -130,7 +131,8 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
   return {
     id: p.id,
     name: p.name,
-    bu: p.businessUnitId,
+    bu: p.businessUnitId || '',
+    divisionId: p.divisionId || '',
     description: p.description,
     expectedROI: p.expectedRoi,
     roiValue: parseInt(p.roiValue) || 0,

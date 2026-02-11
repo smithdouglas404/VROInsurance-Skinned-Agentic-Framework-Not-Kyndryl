@@ -96,6 +96,53 @@ const segmentToPortfolioMapping: Record<string, string> = {
   'climate': 'portfolio-climate',
 };
 
+const segmentToDivisionId: Record<string, string> = {
+  'motor': 'div-motor',
+  'non-motor': 'div-nonmotor',
+  'health': 'div-health',
+  'life': 'div-life',
+  'agency': 'div-agency',
+  'bancassurance': 'div-bancassurance',
+  'corporate': 'div-corporate',
+  'climate': 'div-climate',
+};
+
+const segmentDataSources: Record<string, { source: string; reference: string; note?: string }[]> = {
+  'motor': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 1: Stronger Industrial Profitability — Motor pricing, telematics, claims digitalization targets' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Motor segment premiums, combined ratio, claims frequency data' },
+    { source: 'IVASS Market Data 2024', reference: 'Italian motor insurance market benchmarks' },
+  ],
+  'non-motor': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 1: €10.6bn Non-Life premiums target by 2027, Nat Cat exposure management' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Non-Motor premiums growth, product mix, portfolio de-risking progress' },
+  ],
+  'health': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 2: Faster Integrated Offering — Health ecosystem, UniSalute/SiSalute integration' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Health segment GWP, claims ratio, phygital platform metrics' },
+  ],
+  'life': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Capital-light product shift: unit-linked & protection mix targets, 38% capital-light by 9M25' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Life GWP €5.7B, protection mix 28%, unit-linked share 35%' },
+  ],
+  'agency': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 3: Stronger Distribution — Agency CRM, Insurance Family Specialist, sales capacity' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 agency network productivity, multi-policy penetration rates' },
+  ],
+  'bancassurance': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 2: BPER bancassurance expansion, Uniport platform, Non-Life bancassurance growth' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 bancassurance channel premiums, BPER partnership KPIs' },
+  ],
+  'corporate': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Holding & corporate functions, €2.2bn cumulative dividends, Solvency II 222%' },
+    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 consolidated profit €622m, equity €9,402m, investments €74,728m' },
+  ],
+  'climate': [
+    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 4: Better Tech & People — ESG underwriting, Scope 1&2 emissions, Net Zero investment' },
+    { source: 'Unipol Sustainability Report 2024', reference: 'Decarbonization targets, green product portfolio, ESG integration metrics' },
+  ],
+};
+
 // Helper to parse keyResults JSON string
 interface ParsedKeyResult {
   result: string;
@@ -152,12 +199,17 @@ export default function SegmentPage() {
     }
   }, [division, setPageContext]);
   
-  // Get enriched projects for this segment (supports multiple name mappings for legacy data)
+  // Get enriched projects for this segment - match by divisionId first, fallback to bu name
   const segmentNames = segmentNameMapping[resolvedId || ''] || segmentNameMapping['default'] || [];
+  const divisionIdForSegment = segmentToDivisionId[resolvedId || ''] || '';
   const segmentProjects = useMemo(() => {
+    if (divisionIdForSegment) {
+      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionIdForSegment);
+      if (byDivision.length > 0) return byDivision;
+    }
     if (segmentNames.length === 0) return enrichedProjects;
     return enrichedProjects.filter(p => segmentNames.includes(p.bu));
-  }, [segmentNames, enrichedProjects]);
+  }, [divisionIdForSegment, segmentNames, enrichedProjects]);
   
   // Apply stage filter
   const filteredProjects = useMemo(() => {
@@ -467,6 +519,36 @@ export default function SegmentPage() {
                   </Card>
                 )}
               </div>
+            )}
+
+            {/* Data Sources Citation */}
+            {(segmentDataSources[resolvedId] || []).length > 0 && (
+              <Card className="bg-slate-50 border-slate-200">
+                <CardContent className="py-4">
+                  <div className="flex items-start gap-3">
+                    <div className="p-1.5 bg-slate-200 rounded-full mt-0.5">
+                      <ExternalLink className="h-3.5 w-3.5 text-slate-600" />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="text-sm font-semibold text-slate-700 mb-2">Data Sources for {division.name}</h4>
+                      <div className="space-y-1.5">
+                        {(segmentDataSources[resolvedId] || []).map((ds, idx) => (
+                          <div key={idx} className="flex items-start gap-2">
+                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 flex-shrink-0" />
+                            <div>
+                              <span className="text-xs font-medium text-slate-700">{ds.source}</span>
+                              <span className="text-xs text-slate-500"> — {ds.reference}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-2 italic">
+                        KPIs, OKRs, and financial figures sourced from official Unipol publications. Project progress metrics are VRO/PMO simulation data (flagged in red where applicable).
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             {divisionAlerts.length > 0 && (
