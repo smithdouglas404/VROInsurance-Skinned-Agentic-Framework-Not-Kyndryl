@@ -559,11 +559,21 @@ function DashboardContent() {
                 <div>
                   <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
                   <div className="text-xs text-muted-foreground space-y-1">
+                    <p className="font-medium text-gray-600 mb-1">Interim & Annual Reports</p>
                     <p>† Total premiums (€9.2bn H1 2025): Unipol Group Consolidated Interim Financial Report H1 2025, p.12</p>
                     <p>† Combined ratio (92.7%): Unipol Group Consolidated Interim Financial Report H1 2025, p.20</p>
                     <p>† Solvency II ratio (222%): Unipol Group Consolidated Interim Financial Report H1 2025, p.19</p>
-                    <p>† Strategic Plan targets: Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", March 2025</p>
                     <p>† Consolidated profit (€622m): Unipol Group Consolidated Interim Financial Report H1 2025, p.18</p>
+                    <p>† 9M25 segment results & operational KPIs: Unipol Group 9-Month 2025 Financial Results, December 2025</p>
+                    <p>† Motor CoR (94.2%), Non-Motor CoR (90.1%): Unipol Group 9M25 Results, Segment Reporting</p>
+                    <p>† Life GWP (€5,862m), Health premiums, Bancassurance volumes: Unipol Group 9M25 Results</p>
+                    <p className="font-medium text-gray-600 mt-2 mb-1">Strategic Plan & Governance</p>
+                    <p>† Strategic Plan targets (€3.8bn cumulative profit, 92% CoR, €10.6bn Non-Life premiums): Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", March 2025</p>
+                    <p>† 4 strategic pillars & transformation roadmap: Unipol 2025-2027 Strategic Plan, pp.15-42</p>
+                    <p>† Capital allocation & dividend policy (€2.2bn cumulative): Unipol 2025-2027 Strategic Plan, p.48</p>
+                    <p>† DDL 1182 Nat Cat mandatory insurance: Italian Parliament, Legislative Decree 1182/2024</p>
+                    <p>† DORA ICT compliance requirements: EU Regulation 2022/2554 (DORA), effective January 2025</p>
+                    <p>† IVASS regulatory filings & ML pricing compliance: IVASS Regulation 40/2018</p>
                   </div>
                 </div>
                 <div className="text-right">
