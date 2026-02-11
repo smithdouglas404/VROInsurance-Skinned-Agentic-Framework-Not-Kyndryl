@@ -1442,7 +1442,31 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     agent: string;
   };
 
-  const metricConfig = entityType === 'metric' ? metricConfigs[entityId] : null;
+  const metricLabelToKey: Record<string, string> = {};
+  for (const [key, cfg] of Object.entries(metricConfigs)) {
+    metricLabelToKey[cfg.label.toLowerCase()] = key;
+  }
+
+  const parsedMetricName = entityId.includes('::') ? entityId.split('::')[1] : null;
+  const parsedEntityId = entityId.includes('::') ? entityId.split('::')[0] : entityId;
+
+  const resolveMetricConfig = () => {
+    if (entityType !== 'metric') return null;
+    if (metricConfigs[parsedEntityId]) return metricConfigs[parsedEntityId];
+    if (parsedMetricName) {
+      const matchedKey = metricLabelToKey[parsedMetricName.toLowerCase()];
+      if (matchedKey) return metricConfigs[matchedKey];
+    }
+    const registryTitle = registryContent?.title;
+    if (registryTitle) {
+      const normalizedTitle = registryTitle.replace(/^Dash\s+/i, '').trim().toLowerCase();
+      const matchedKey = metricLabelToKey[normalizedTitle];
+      if (matchedKey) return metricConfigs[matchedKey];
+    }
+    return null;
+  };
+  const metricConfig = resolveMetricConfig();
+  const resolvedEntityId = parsedMetricName ? (metricLabelToKey[parsedMetricName.toLowerCase()] || parsedEntityId) : parsedEntityId;
 
   const actionNarratives: Record<string, string> = {
     'current-roi': 'Accelerate Claims Automation and Customer Portal rollouts — these two initiatives account for 77% of portfolio returns. Redirect €2.1M from underperforming Digital Workplace workstreams into Claims Digitalization, where every €1 invested is returning €1.64.',
@@ -1487,7 +1511,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
 
   const metricDrilldown = metricConfig ? {
     entityType: 'metric' as const,
-    entityId,
+    entityId: parsedEntityId,
     entityName: `${metricConfig.label} - Full Traceability`,
     bu: metricConfig.category === 'VRO' ? 'Value Realization Office' : 'Project Management Office',
     relatedAgents: metricConfig.category === 'VRO' 
@@ -1497,7 +1521,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     metrics: metricConfig.metrics,
     projectBreakdown: metricConfig.projectBreakdown,
     actions: (metricConfig as any).pendingAlerts?.length > 0 ? [] : [
-      { id: 'narrative', label: (actionNarratives as Record<string, string>)[entityId] || metricConfig.insight, type: 'investigate' },
+      { id: 'narrative', label: (actionNarratives as Record<string, string>)[resolvedEntityId] || metricConfig.insight, type: 'investigate' },
     ],
     pendingAlerts: (metricConfig as any).pendingAlerts || [],
     history: [
@@ -1515,7 +1539,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     ],
     traceability: {
       sourceSystem: metricConfig.category === 'VRO' ? 'VRO Analytics' : 'PMO Flow Metrics',
-      sourceId: `MET-${entityId.toUpperCase().slice(0, 8)}`,
+      sourceId: `MET-${parsedEntityId.toUpperCase().slice(0, 8)}`,
       triggeredBy: 'Dashboard Metric Card',
       dataInputs: [
         { source: metricConfig.category === 'VRO' ? 'Financial Systems' : 'Jira/Azure DevOps', freshness: '< 1 min' },

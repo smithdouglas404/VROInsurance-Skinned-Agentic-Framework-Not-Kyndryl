@@ -248,7 +248,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
                 metric={metric}
                 prevValue={prevValues[metric.id]}
                 domain="VRO"
-                onClick={() => onDrillDown?.('metric', metric.id)}
+                onClick={() => onDrillDown?.('metric', `${metric.id}::${metric.name}`)}
               />
             ))}
           </div>
@@ -269,7 +269,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
                 metric={metric}
                 prevValue={prevValues[metric.id]}
                 domain="PMO"
-                onClick={() => onDrillDown?.('metric', metric.id)}
+                onClick={() => onDrillDown?.('metric', `${metric.id}::${metric.name}`)}
               />
             ))}
           </div>
