@@ -69,6 +69,8 @@ const legacySlugs: Record<string, string> = {
   'corporate': 'corporate',
   'corporate-other': 'corporate',
   'corporate-and-other': 'corporate',
+  'climate': 'climate',
+  'climate-change': 'climate',
 };
 
 const segmentNameMapping: Record<string, string[]> = {
@@ -79,7 +81,8 @@ const segmentNameMapping: Record<string, string[]> = {
   'agency': ['Agency Network'],
   'bancassurance': ['Bancassurance'],
   'corporate': ['Corporate & Holding'],
-  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding']
+  'climate': ['Climate Change'],
+  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding', 'Climate Change']
 };
 
 const segmentToPortfolioMapping: Record<string, string> = {
@@ -90,6 +93,7 @@ const segmentToPortfolioMapping: Record<string, string> = {
   'agency': 'portfolio-agency',
   'bancassurance': 'portfolio-banca',
   'corporate': 'portfolio-corporate',
+  'climate': 'portfolio-climate',
 };
 
 // Helper to parse keyResults JSON string

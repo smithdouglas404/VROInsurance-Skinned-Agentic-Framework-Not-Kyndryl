@@ -101,7 +101,7 @@ export interface SAFeProject {
   id: string;
   name: string;
   description: string;
-  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance';
+  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance' | 'Climate Change';
   portfolioTheme: string;
   artName: string; // Agile Release Train name
   
@@ -2673,6 +2673,607 @@ export const safeProjects: SAFeProject[] = [
     riskFlags: [],
     velocity: 24,
     burndownHealth: 90,
+    qualityScore: 86
+  },
+
+  // ============ CLIMATE CHANGE (3 projects) ============
+  {
+    id: 'proj-climate-decarbonization',
+    name: 'Scope 1&2 Emissions Reduction Program',
+    description: 'Group-wide decarbonization of operations. 46.2% reduction target by 2030. Covers all buildings (Italy and abroad), employee car fleet. Science-based target aligned with 1.5°C scenario per IPCC AR6.',
+    bu: 'Climate Change',
+    portfolioTheme: 'ESG & Sustainability',
+    artName: 'Decarbonization ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'critical',
+    startDate: '2025-01-01',
+    targetEndDate: '2030-12-31',
+    currentPI: 3,
+    totalPIs: 20,
+    features: [
+      {
+        id: 'feat-cc-building-efficiency',
+        epicId: 'proj-climate-decarbonization',
+        title: 'Building Energy Efficiency',
+        description: 'Energy efficiency retrofit program for all Unipol Group buildings across Italy and abroad to reduce Scope 1&2 emissions from real estate operations',
+        benefitHypothesis: 'Reduce building energy consumption by 35% and eliminate 12,000 tCO2e annually from Group real estate portfolio',
+        acceptanceCriteria: ['Complete energy audits for all Group buildings', 'LED lighting retrofit across 100% of offices', 'HVAC system upgrades to A++ rated equipment', 'Smart building management system deployed'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-cc-001',
+            featureId: 'feat-cc-building-efficiency',
+            title: 'Energy audit and baseline measurement',
+            description: 'Complete ISO 50001 energy audits across all Group buildings to establish emissions baseline per GHG Protocol',
+            acceptanceCriteria: ['Audit 100% of owned buildings', 'Establish Scope 1&2 baseline per location', 'Identify top 20 highest-emission sites', 'Generate investment priority matrix'],
+            storyPoints: 13,
+            status: 'done',
+            sprint: 6,
+            assignedTeam: 'Sustainability Operations',
+            tasks: [
+              { id: 'task-cc-001', storyId: 'story-cc-001', title: 'ISO 50001 audit procurement', description: 'Engage certified energy auditors for Group-wide assessment', status: 'done', assignee: 'Elena Marchetti', estimatedHours: 24, actualHours: 20, priority: 'high' },
+              { id: 'task-cc-002', storyId: 'story-cc-001', title: 'GHG Protocol baseline calculation', description: 'Calculate Scope 1&2 emissions baseline using market-based methodology', status: 'done', assignee: 'Paolo Ferrero', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-cc-003', storyId: 'story-cc-001', title: 'Site prioritization scoring', description: 'Rank buildings by emission intensity and retrofit ROI potential', status: 'done', assignee: 'Elena Marchetti', estimatedHours: 12, actualHours: 10, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-cc-002',
+            featureId: 'feat-cc-building-efficiency',
+            title: 'Smart building management deployment',
+            description: 'Deploy IoT-based building management system for real-time energy monitoring and automated HVAC optimization',
+            acceptanceCriteria: ['IoT sensors in all major buildings', 'Real-time energy dashboard', 'Automated HVAC scheduling', '15% energy reduction from automation'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Sustainability Operations',
+            tasks: [
+              { id: 'task-cc-004', storyId: 'story-cc-002', title: 'IoT sensor network installation', description: 'Install energy monitoring sensors across top 20 buildings', status: 'in-progress', assignee: 'Davide Santoro', estimatedHours: 32, actualHours: 18, priority: 'high' },
+              { id: 'task-cc-005', storyId: 'story-cc-002', title: 'Energy dashboard development', description: 'Build real-time energy consumption and emissions dashboard', status: 'in-progress', assignee: 'Paolo Ferrero', estimatedHours: 20, actualHours: 12, priority: 'high' },
+              { id: 'task-cc-006', storyId: 'story-cc-002', title: 'HVAC automation rules engine', description: 'Configure automated HVAC scheduling based on occupancy and weather', status: 'todo', assignee: 'Davide Santoro', estimatedHours: 16, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-cc-fleet-electrification',
+        epicId: 'proj-climate-decarbonization',
+        title: 'Fleet Electrification',
+        description: 'Transition employee car fleet to electric vehicles and install charging infrastructure at Group locations',
+        benefitHypothesis: 'Eliminate 8,500 tCO2e annually from employee fleet and reduce fleet operating costs by 25%',
+        acceptanceCriteria: ['50% of fleet converted to EV by 2027', 'Charging stations at all major Group locations', 'Fleet carbon tracking integrated with ESG reporting', 'Employee EV adoption incentive program launched'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-cc-003',
+            featureId: 'feat-cc-fleet-electrification',
+            title: 'EV fleet procurement and rollout',
+            description: 'Procure electric vehicles for employee fleet replacement cycle aligned with lease expiration schedule',
+            acceptanceCriteria: ['EV procurement framework agreement signed', 'First 200 vehicles delivered', 'Employee training on EV operations', 'Fleet management system updated for EVs'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Fleet & Facilities',
+            tasks: [
+              { id: 'task-cc-007', storyId: 'story-cc-003', title: 'EV vendor selection and RFP', description: 'Evaluate and select EV suppliers for fleet replacement program', status: 'done', assignee: 'Lucia Morandi', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-008', storyId: 'story-cc-003', title: 'First batch EV delivery coordination', description: 'Coordinate delivery and registration of first 200 electric vehicles', status: 'in-progress', assignee: 'Lucia Morandi', estimatedHours: 20, actualHours: 12, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-004',
+            featureId: 'feat-cc-fleet-electrification',
+            title: 'Charging infrastructure deployment',
+            description: 'Install EV charging stations at all major Unipol Group office locations across Italy',
+            acceptanceCriteria: ['Charging stations at 30 locations', 'Smart charging with load balancing', 'Integration with building energy management', 'Employee booking system for charging slots'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'Fleet & Facilities',
+            tasks: [
+              { id: 'task-cc-009', storyId: 'story-cc-004', title: 'Charging station site assessment', description: 'Assess electrical capacity and installation requirements at Group locations', status: 'done', assignee: 'Davide Santoro', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-cc-010', storyId: 'story-cc-004', title: 'Charging infrastructure installation', description: 'Install and commission EV chargers at first 15 priority locations', status: 'todo', assignee: 'Davide Santoro', estimatedHours: 24, actualHours: 0, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: ['feat-cc-building-efficiency']
+      },
+      {
+        id: 'feat-cc-renewable-procurement',
+        epicId: 'proj-climate-decarbonization',
+        title: 'Renewable Energy Procurement',
+        description: 'Transition Group electricity supply to 100% certified renewable sources through PPAs and green energy certificates',
+        benefitHypothesis: 'Achieve 100% renewable electricity sourcing and reduce market-based Scope 2 emissions by 90%',
+        acceptanceCriteria: ['100% renewable electricity by 2027', 'Long-term PPA agreements signed', 'GO (Guarantee of Origin) certificates for all consumption', 'Residual emissions offset strategy defined'],
+        wsjfScore: 26,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-cc-005',
+            featureId: 'feat-cc-renewable-procurement',
+            title: 'PPA negotiation and execution',
+            description: 'Negotiate and execute Power Purchase Agreements with renewable energy providers for Group electricity needs',
+            acceptanceCriteria: ['PPA covering 80% of electricity demand', 'Fixed pricing for 10-year term', 'Italian solar/wind sources preferred', 'Additionality criteria met'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 7,
+            assignedTeam: 'Procurement & Sustainability',
+            tasks: [
+              { id: 'task-cc-011', storyId: 'story-cc-005', title: 'PPA market assessment', description: 'Evaluate renewable PPA market options and pricing in Italy', status: 'done', assignee: 'Elena Marchetti', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-012', storyId: 'story-cc-005', title: 'PPA contract negotiation', description: 'Negotiate terms with shortlisted renewable energy providers', status: 'in-progress', assignee: 'Elena Marchetti', estimatedHours: 24, actualHours: 16, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-006',
+            featureId: 'feat-cc-renewable-procurement',
+            title: 'Green certificate management system',
+            description: 'Implement tracking system for Guarantee of Origin certificates and renewable energy attribution',
+            acceptanceCriteria: ['Automated GO certificate tracking', 'Integration with ESG reporting platform', 'Audit trail for CSRD compliance', 'Monthly renewable energy reports'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 9,
+            assignedTeam: 'Procurement & Sustainability',
+            tasks: [
+              { id: 'task-cc-013', storyId: 'story-cc-006', title: 'GO certificate tracking platform', description: 'Deploy platform for managing Guarantee of Origin certificates', status: 'todo', assignee: 'Paolo Ferrero', estimatedHours: 16, actualHours: 0, priority: 'medium' },
+              { id: 'task-cc-014', storyId: 'story-cc-006', title: 'ESG reporting integration', description: 'Connect renewable energy data to Group ESG reporting workflow', status: 'todo', assignee: 'Paolo Ferrero', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      }
+    ],
+    resources: [
+      { id: 'res-cc-001', name: 'Elena Marchetti', role: 'RTE', allocation: 100, team: 'Decarbonization ART', costRate: 800 },
+      { id: 'res-cc-002', name: 'Paolo Ferrero', role: 'Architect', allocation: 80, team: 'Sustainability Operations', costRate: 750 },
+      { id: 'res-cc-003', name: 'Davide Santoro', role: 'Developer', allocation: 100, team: 'Fleet & Facilities', costRate: 650 },
+      { id: 'res-cc-004', name: 'Lucia Morandi', role: 'PO', allocation: 80, team: 'Procurement & Sustainability', costRate: 700 }
+    ],
+    totalFTE: 5.0,
+    milestones: [
+      { id: 'ms-cc-001', name: 'Emissions Baseline Complete', targetDate: '2025-06-30', status: 'completed', deliverables: ['GHG Protocol baseline report', 'Site prioritization matrix', 'Investment roadmap'], piNumber: 2 },
+      { id: 'ms-cc-002', name: 'Fleet Electrification Phase 1', targetDate: '2025-12-31', status: 'on-track', deliverables: ['200 EVs deployed', 'Charging at 15 locations', 'Fleet carbon tracking live'], piNumber: 4 },
+      { id: 'ms-cc-003', name: '100% Renewable Electricity', targetDate: '2027-06-30', status: 'on-track', deliverables: ['PPA agreements executed', 'GO certificates covering 100% consumption', 'Scope 2 market-based near-zero'], piNumber: 10 }
+    ],
+    dependencies: [
+      { id: 'dep-cc-001', sourceProjectId: 'proj-climate-decarbonization', targetProjectId: 'proj-climate-investment', type: 'related', health: 'green', description: 'Operational decarbonization targets feed into Group-wide NZAOA reporting and climate disclosure', impactIfDelayed: 'Inconsistent emissions data for investment portfolio carbon intensity calculations', financialImpact: 2000000 }
+    ],
+    financials: {
+      budget: 18000000,
+      spent: 5200000,
+      forecast: 17500000,
+      currency: '€',
+      laborCost: 4800000,
+      vendorCost: 6000000,
+      infrastructureCost: 5200000,
+      contingency: 1500000,
+      roi: { projected: 45000000, confidence: 78, paybackMonths: 36 }
+    },
+    aiRecommendations: [
+      'Fleet electrification ahead of schedule — consider accelerating Phase 2 procurement to 2026 Q1',
+      'Smart building automation showing 18% energy savings vs 15% target — expand to remaining sites',
+      'PPA pricing favorable in current market — recommend locking in 10-year terms before rate increases'
+    ],
+    vroInsights: [
+      'Science-based target: 46.2% Scope 1&2 reduction by 2030 on track with current trajectory',
+      'Market-based emissions declining faster than location-based due to renewable procurement strategy',
+      'Fleet electrification generating positive ROI through fuel cost savings within 24 months'
+    ],
+    pmoDataFeeds: [
+      'ESG Platform: 28% Scope 1&2 reduction achieved to date (target 46.2% by 2030)',
+      'Fleet Management: 142 EVs deployed, 58 pending delivery',
+      'Energy Management: 22 buildings with smart monitoring, 8 retrofit complete'
+    ],
+    riskFlags: [
+      'PPA contract negotiations extended due to Italian energy market volatility',
+      'EV charging infrastructure permitting delays at 3 heritage building locations'
+    ],
+    velocity: 38,
+    burndownHealth: 85,
+    qualityScore: 90
+  },
+
+  {
+    id: 'proj-climate-investment',
+    name: 'Net Zero Investment Portfolio Transition',
+    description: 'Transition investment portfolio to net-zero by 2050. NZAOA commitments: 50% reduction by 2030 in carbon intensity of listed equities and corporate bonds (baseline Sep 2022). Engagement with top 20 highest-emission companies. €1,800M increase in SDG thematic investments.',
+    bu: 'Climate Change',
+    portfolioTheme: 'ESG & Sustainability',
+    artName: 'Responsible Investment ART',
+    safeStage: 'implementing',
+    status: 'amber',
+    priority: 'critical',
+    startDate: '2025-01-01',
+    targetEndDate: '2030-12-31',
+    currentPI: 4,
+    totalPIs: 20,
+    features: [
+      {
+        id: 'feat-cc-portfolio-decarb',
+        epicId: 'proj-climate-investment',
+        title: 'Portfolio Decarbonization & Carbon Intensity Reduction',
+        description: 'Reduce carbon intensity of listed equities and corporate bonds portfolio by 50% by 2030 (baseline September 2022) per NZAOA commitment',
+        benefitHypothesis: 'Reduce portfolio transition risk exposure by €500M and achieve NZAOA intermediate target ahead of schedule',
+        acceptanceCriteria: ['Carbon intensity tracking for 100% of listed portfolio', 'Quarterly portfolio carbon footprint reporting', 'Sector-level decarbonization pathways defined', 'Integration with investment decision workflow'],
+        wsjfScore: 34,
+        status: 'implementing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-cc-007',
+            featureId: 'feat-cc-portfolio-decarb',
+            title: 'Portfolio carbon intensity measurement platform',
+            description: 'Build comprehensive carbon intensity measurement and tracking platform for listed equities and corporate bonds using PCAF methodology',
+            acceptanceCriteria: ['PCAF-aligned carbon accounting', 'Coverage of 100% listed portfolio', 'Baseline September 2022 validated', 'Quarterly automated reporting'],
+            storyPoints: 21,
+            status: 'done',
+            sprint: 6,
+            assignedTeam: 'ESG Investment Analytics',
+            tasks: [
+              { id: 'task-cc-015', storyId: 'story-cc-007', title: 'PCAF data model implementation', description: 'Implement Partnership for Carbon Accounting Financials data model for portfolio emissions', status: 'done', assignee: 'Federica Colombo', estimatedHours: 24, actualHours: 28, priority: 'high' },
+              { id: 'task-cc-016', storyId: 'story-cc-007', title: 'ESG data provider integration', description: 'Integrate MSCI and ISS ESG carbon data feeds for portfolio-level carbon intensity', status: 'done', assignee: 'Alberto Ricci', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-cc-017', storyId: 'story-cc-007', title: 'Baseline validation and reporting', description: 'Validate September 2022 carbon intensity baseline and build quarterly reporting pipeline', status: 'done', assignee: 'Federica Colombo', estimatedHours: 16, actualHours: 14, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-008',
+            featureId: 'feat-cc-portfolio-decarb',
+            title: 'Sector decarbonization pathway integration',
+            description: 'Integrate IEA Net Zero sector pathways into investment screening and portfolio construction process',
+            acceptanceCriteria: ['IEA sector pathways mapped to portfolio sectors', 'Traffic light system for sector alignment', 'Integration with portfolio management system', 'Quarterly alignment assessment'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 9,
+            assignedTeam: 'ESG Investment Analytics',
+            tasks: [
+              { id: 'task-cc-018', storyId: 'story-cc-008', title: 'IEA pathway data integration', description: 'Map IEA Net Zero 2050 sector pathways to GICS sector classifications', status: 'done', assignee: 'Alberto Ricci', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-019', storyId: 'story-cc-008', title: 'Portfolio alignment scoring engine', description: 'Build scoring engine to assess portfolio alignment with sector decarbonization pathways', status: 'in-progress', assignee: 'Federica Colombo', estimatedHours: 24, actualHours: 16, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-cc-sdg-investments',
+        epicId: 'proj-climate-investment',
+        title: 'SDG Thematic Investments Scaling',
+        description: 'Scale up SDG-aligned thematic investments by up to €1,800M across green bonds, renewable energy infrastructure, and social impact investments',
+        benefitHypothesis: 'Generate risk-adjusted returns of 4-6% while contributing €1,800M to UN Sustainable Development Goals',
+        acceptanceCriteria: ['SDG investment taxonomy framework deployed', 'Pipeline of €2B+ qualified opportunities', 'Quarterly impact reporting for SDG alignment', 'Integration with Group investment governance'],
+        wsjfScore: 30,
+        status: 'implementing',
+        targetPI: 5,
+        stories: [
+          {
+            id: 'story-cc-009',
+            featureId: 'feat-cc-sdg-investments',
+            title: 'SDG investment taxonomy and screening',
+            description: 'Develop internal SDG investment taxonomy aligned with EU Taxonomy Regulation and SFDR for screening investment opportunities',
+            acceptanceCriteria: ['EU Taxonomy-aligned classification system', 'Screening criteria for all 17 SDGs', 'Integration with deal pipeline workflow', 'SFDR Article 9 compliance'],
+            storyPoints: 13,
+            status: 'done',
+            sprint: 5,
+            assignedTeam: 'Responsible Investment',
+            tasks: [
+              { id: 'task-cc-020', storyId: 'story-cc-009', title: 'EU Taxonomy mapping framework', description: 'Map EU Taxonomy technical screening criteria to investment screening workflow', status: 'done', assignee: 'Gianluca Pagani', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-cc-021', storyId: 'story-cc-009', title: 'SDG impact assessment methodology', description: 'Define impact assessment methodology for SDG contribution measurement', status: 'done', assignee: 'Gianluca Pagani', estimatedHours: 16, actualHours: 18, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-010',
+            featureId: 'feat-cc-sdg-investments',
+            title: 'Green bond and impact investment pipeline',
+            description: 'Build and manage pipeline of green bond and impact investment opportunities to achieve €1,800M SDG investment target',
+            acceptanceCriteria: ['€500M+ pipeline identified in first year', 'Due diligence framework for green bonds', 'Impact reporting for allocated capital', 'Quarterly pipeline review process'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 8,
+            assignedTeam: 'Responsible Investment',
+            tasks: [
+              { id: 'task-cc-022', storyId: 'story-cc-010', title: 'Green bond market screening', description: 'Screen green bond market for opportunities meeting Unipol SDG criteria', status: 'in-progress', assignee: 'Gianluca Pagani', estimatedHours: 24, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-023', storyId: 'story-cc-010', title: 'Impact reporting framework', description: 'Build impact reporting framework for SDG-aligned investments', status: 'todo', assignee: 'Alberto Ricci', estimatedHours: 16, actualHours: 0, priority: 'medium' },
+              { id: 'task-cc-024', storyId: 'story-cc-010', title: 'Investment committee ESG integration', description: 'Embed SDG screening into standard investment committee approval workflow', status: 'todo', assignee: 'Federica Colombo', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: ['feat-cc-portfolio-decarb']
+      },
+      {
+        id: 'feat-cc-exclusion-engagement',
+        epicId: 'proj-climate-investment',
+        title: 'Sectoral Exclusion & Engagement Program',
+        description: 'Implement coal and unconventional mining exclusion policy (>30% revenue threshold) and structured engagement with top 20 highest-emission portfolio companies',
+        benefitHypothesis: 'Reduce portfolio exposure to stranded asset risk by €200M and drive real-economy emissions reductions through active engagement',
+        acceptanceCriteria: ['Exclusion policy applied to 100% of portfolio', 'Top 20 emitters engagement program active', 'Annual engagement progress report published', 'Escalation framework for non-responsive companies'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-cc-011',
+            featureId: 'feat-cc-exclusion-engagement',
+            title: 'Coal and unconventional mining exclusion implementation',
+            description: 'Implement automated screening and exclusion of companies deriving >30% revenue from coal and unconventional mining across all investment portfolios',
+            acceptanceCriteria: ['Automated revenue threshold screening', 'Exclusion applied to equities, bonds, and funds', 'Quarterly compliance monitoring', 'Exception governance process defined'],
+            storyPoints: 13,
+            status: 'done',
+            sprint: 4,
+            assignedTeam: 'Investment Compliance',
+            tasks: [
+              { id: 'task-cc-025', storyId: 'story-cc-011', title: 'Exclusion screening automation', description: 'Automate coal and mining revenue threshold screening using ESG data providers', status: 'done', assignee: 'Alberto Ricci', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-026', storyId: 'story-cc-011', title: 'Portfolio compliance sweep', description: 'Execute initial compliance sweep and divest non-compliant holdings', status: 'done', assignee: 'Federica Colombo', estimatedHours: 12, actualHours: 14, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-012',
+            featureId: 'feat-cc-exclusion-engagement',
+            title: 'Top 20 emitters engagement program',
+            description: 'Design and execute structured engagement program with top 20 highest-emission companies in investment portfolio',
+            acceptanceCriteria: ['Top 20 emitters identified and prioritized', 'Engagement letters sent with specific asks', 'Quarterly engagement tracking dashboard', 'Escalation to proxy voting if no progress'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 7,
+            assignedTeam: 'Responsible Investment',
+            tasks: [
+              { id: 'task-cc-027', storyId: 'story-cc-012', title: 'Engagement strategy and letter drafting', description: 'Draft engagement strategy and initial letters for top 20 emitters with specific transition asks', status: 'done', assignee: 'Gianluca Pagani', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-cc-028', storyId: 'story-cc-012', title: 'Engagement tracking and escalation', description: 'Build engagement tracking dashboard and define escalation framework', status: 'in-progress', assignee: 'Gianluca Pagani', estimatedHours: 12, actualHours: 8, priority: 'high' }
+            ]
+          }
+        ],
+        dependencies: ['feat-cc-portfolio-decarb']
+      }
+    ],
+    resources: [
+      { id: 'res-cc-005', name: 'Federica Colombo', role: 'RTE', allocation: 100, team: 'Responsible Investment ART', costRate: 850 },
+      { id: 'res-cc-006', name: 'Alberto Ricci', role: 'Architect', allocation: 80, team: 'ESG Investment Analytics', costRate: 800 },
+      { id: 'res-cc-007', name: 'Gianluca Pagani', role: 'PO', allocation: 100, team: 'Responsible Investment', costRate: 750 },
+      { id: 'res-cc-008', name: 'Silvia Trevisan', role: 'BA', allocation: 80, team: 'Investment Compliance', costRate: 700 }
+    ],
+    totalFTE: 5.5,
+    milestones: [
+      { id: 'ms-cc-004', name: 'Carbon Intensity Baseline Validated', targetDate: '2025-06-30', status: 'completed', deliverables: ['PCAF-aligned baseline report', 'September 2022 baseline validated', 'Quarterly reporting pipeline live'], piNumber: 2 },
+      { id: 'ms-cc-005', name: 'Exclusion Policy Fully Implemented', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Coal/mining exclusion automated', 'Portfolio compliance sweep complete', 'Governance framework approved'], piNumber: 3 },
+      { id: 'ms-cc-006', name: 'SDG Investment €500M Milestone', targetDate: '2026-06-30', status: 'at-risk', deliverables: ['€500M SDG investments deployed', 'Impact reporting published', 'Pipeline for next €500M identified'], piNumber: 6 }
+    ],
+    dependencies: [
+      { id: 'dep-cc-002', sourceProjectId: 'proj-climate-investment', targetProjectId: 'proj-climate-decarbonization', type: 'data-dependency', health: 'green', description: 'Operational emissions data required for integrated Group climate disclosure and NZAOA reporting', impactIfDelayed: 'Incomplete Group carbon footprint for NZAOA annual progress report', financialImpact: 1500000 }
+    ],
+    financials: {
+      budget: 8000000,
+      spent: 3500000,
+      forecast: 8200000,
+      currency: '€',
+      laborCost: 3200000,
+      vendorCost: 2500000,
+      infrastructureCost: 800000,
+      contingency: 700000,
+      roi: { projected: 120000000, confidence: 72, paybackMonths: 48 }
+    },
+    aiRecommendations: [
+      'SDG investment pipeline below target — recommend expanding green bond screening to include transition bonds',
+      'Top 20 engagement program showing mixed results — 8 companies responsive, 12 require escalation',
+      'Carbon intensity reduction on track at -18% vs baseline — current trajectory exceeds -50% by 2030 target'
+    ],
+    vroInsights: [
+      'NZAOA commitment: 50% carbon intensity reduction by 2030 achievable with current portfolio trajectory',
+      'SDG investment returns averaging 4.2% — within 4-6% target range and competitive with conventional portfolio',
+      'Exclusion policy eliminated €180M in stranded asset exposure — quantifiable transition risk reduction'
+    ],
+    pmoDataFeeds: [
+      'Bloomberg: Portfolio carbon intensity at 142 tCO2e/€M (baseline 173 tCO2e/€M Sep 2022)',
+      'ESG Platform: 14 of 20 engagement letters sent, 8 company responses received',
+      'Investment Pipeline: €320M SDG-aligned investments deployed YTD (target €500M by H1 2026)'
+    ],
+    riskFlags: [
+      'SDG investment deployment pace below target — pipeline quality constraints in Italian green bond market',
+      'Top 20 engagement response rate at 40% — escalation to proxy voting under consideration for non-responsive companies'
+    ],
+    velocity: 36,
+    burndownHealth: 74,
+    qualityScore: 82
+  },
+
+  {
+    id: 'proj-climate-underwriting',
+    name: 'ESG Underwriting & Green Products',
+    description: 'Achieve 40% of direct premiums from insurance products and services with environmental and social value. Green box telematics for sustainable driving. Virtual claims assessment. Exclusion of coal and unconventional mining from underwriting. UNEP FIT membership implementation.',
+    bu: 'Climate Change',
+    portfolioTheme: 'ESG & Sustainability',
+    artName: 'ESG Products ART',
+    safeStage: 'implementing',
+    status: 'green',
+    priority: 'high',
+    startDate: '2025-03-01',
+    targetEndDate: '2027-12-31',
+    currentPI: 2,
+    totalPIs: 10,
+    features: [
+      {
+        id: 'feat-cc-green-box',
+        epicId: 'proj-climate-underwriting',
+        title: 'Green Box Sustainable Driving Program',
+        description: 'Extend telematics green box program to incentivize and reward sustainable driving behaviors with premium discounts and ESG-linked benefits',
+        benefitHypothesis: 'Reduce policyholder fleet CO2 emissions by 15% and increase retention by 8% through sustainability-linked pricing',
+        acceptanceCriteria: ['Eco-driving score integrated into pricing', 'CO2 reduction tracking per policyholder', 'Sustainability rewards program launched', 'Green box data feeding ESG product classification'],
+        wsjfScore: 32,
+        status: 'implementing',
+        targetPI: 2,
+        stories: [
+          {
+            id: 'story-cc-013',
+            featureId: 'feat-cc-green-box',
+            title: 'Eco-driving scoring algorithm',
+            description: 'Develop eco-driving scoring algorithm using telematics data to measure and incentivize fuel-efficient driving behaviors',
+            acceptanceCriteria: ['Eco-score based on acceleration, braking, speed patterns', 'CO2 per-km estimation from driving data', 'Score correlation with fuel consumption validated', 'Integration with existing telematics platform'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Telematics Analytics',
+            tasks: [
+              { id: 'task-cc-029', storyId: 'story-cc-013', title: 'Eco-driving feature engineering', description: 'Extract eco-driving features from raw telematics accelerometer and GPS data', status: 'done', assignee: 'Marco Pellegrini', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-cc-030', storyId: 'story-cc-013', title: 'CO2 estimation model', description: 'Build ML model to estimate per-km CO2 emissions from driving behavior patterns', status: 'in-progress', assignee: 'Marco Pellegrini', estimatedHours: 16, actualHours: 10, priority: 'high' },
+              { id: 'task-cc-031', storyId: 'story-cc-013', title: 'Score validation with fuel data', description: 'Validate eco-driving score against actual fuel consumption data from fleet partners', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          },
+          {
+            id: 'story-cc-014',
+            featureId: 'feat-cc-green-box',
+            title: 'Sustainability rewards and premium discount program',
+            description: 'Design and launch premium discount and rewards program for policyholders demonstrating sustained eco-driving improvement',
+            acceptanceCriteria: ['Tiered discount structure for eco-driving scores', 'Integration with renewal pricing workflow', 'Customer communication and engagement plan', 'ROI tracking for sustainability discounts'],
+            storyPoints: 13,
+            status: 'ready',
+            sprint: 6,
+            assignedTeam: 'Product Development',
+            tasks: [
+              { id: 'task-cc-032', storyId: 'story-cc-014', title: 'Discount tier actuarial analysis', description: 'Actuarial analysis of eco-driving discount tiers and impact on loss ratio', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 0, priority: 'high' },
+              { id: 'task-cc-033', storyId: 'story-cc-014', title: 'Rewards program design', description: 'Design sustainability rewards catalog and customer engagement mechanics', status: 'todo', assignee: 'Serena Vitali', estimatedHours: 12, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-cc-virtual-claims',
+        epicId: 'proj-climate-underwriting',
+        title: 'Virtual Claims Environmental Assessment',
+        description: 'Implement virtual claims assessment using AI-powered photo and video analysis to reduce environmental impact of physical inspections',
+        benefitHypothesis: 'Reduce claims assessment carbon footprint by 60% and accelerate claims settlement time by 40%',
+        acceptanceCriteria: ['AI photo-based damage assessment for motor claims', 'Virtual property inspection capability', 'Carbon footprint tracking for claims process', 'Integration with existing claims workflow'],
+        wsjfScore: 28,
+        status: 'implementing',
+        targetPI: 3,
+        stories: [
+          {
+            id: 'story-cc-015',
+            featureId: 'feat-cc-virtual-claims',
+            title: 'AI-powered virtual damage assessment',
+            description: 'Deploy AI model for remote damage assessment using policyholder-submitted photos and video, eliminating need for physical inspector visits',
+            acceptanceCriteria: ['90% accuracy on motor damage assessment', 'Photo/video submission via mobile app', 'Integration with claims management system', 'Adjuster override capability for complex claims'],
+            storyPoints: 21,
+            status: 'in-progress',
+            sprint: 5,
+            assignedTeam: 'Claims Innovation',
+            tasks: [
+              { id: 'task-cc-034', storyId: 'story-cc-015', title: 'Damage assessment ML model training', description: 'Train computer vision model on historical claims photos for automated damage assessment', status: 'in-progress', assignee: 'Marco Pellegrini', estimatedHours: 32, actualHours: 20, priority: 'high' },
+              { id: 'task-cc-035', storyId: 'story-cc-015', title: 'Mobile claims photo submission flow', description: 'Build mobile app flow for policyholders to submit damage photos and videos', status: 'in-progress', assignee: 'Serena Vitali', estimatedHours: 20, actualHours: 12, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-016',
+            featureId: 'feat-cc-virtual-claims',
+            title: 'Claims process carbon footprint tracking',
+            description: 'Implement carbon footprint tracking for claims assessment process to measure environmental impact reduction from virtual inspections',
+            acceptanceCriteria: ['CO2 per-claim measurement methodology', 'Virtual vs physical inspection comparison', 'Monthly carbon savings dashboard', 'Integration with Group ESG reporting'],
+            storyPoints: 8,
+            status: 'ready',
+            sprint: 7,
+            assignedTeam: 'Claims Innovation',
+            tasks: [
+              { id: 'task-cc-036', storyId: 'story-cc-016', title: 'Claims carbon methodology design', description: 'Define carbon measurement methodology for claims assessment lifecycle', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 12, actualHours: 0, priority: 'medium' },
+              { id: 'task-cc-037', storyId: 'story-cc-016', title: 'Carbon savings dashboard', description: 'Build dashboard tracking environmental impact reduction from virtual claims', status: 'todo', assignee: 'Serena Vitali', estimatedHours: 16, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: []
+      },
+      {
+        id: 'feat-cc-esg-products',
+        epicId: 'proj-climate-underwriting',
+        title: 'ESG Product Range Expansion',
+        description: 'Expand insurance product range with environmental and social value to achieve 40% of direct premiums from ESG products by 2027, including UNEP FIT membership implementation',
+        benefitHypothesis: 'Capture €2B+ ESG premium opportunity and position Unipol as leading ESG insurer in Italian market',
+        acceptanceCriteria: ['ESG product classification taxonomy deployed', 'New green home and green business product lines launched', 'UNEP FIT principles integrated into underwriting guidelines', 'Quarterly ESG premium tracking and reporting'],
+        wsjfScore: 26,
+        status: 'analyzing',
+        targetPI: 4,
+        stories: [
+          {
+            id: 'story-cc-017',
+            featureId: 'feat-cc-esg-products',
+            title: 'ESG product taxonomy and classification',
+            description: 'Develop internal taxonomy for classifying insurance products by environmental and social value contribution aligned with UNEP FIT Principles for Sustainable Insurance',
+            acceptanceCriteria: ['Taxonomy covering all product lines', 'UNEP PSI alignment assessment', 'Existing portfolio classified', 'Gap analysis for new product opportunities'],
+            storyPoints: 13,
+            status: 'in-progress',
+            sprint: 6,
+            assignedTeam: 'Product Development',
+            tasks: [
+              { id: 'task-cc-038', storyId: 'story-cc-017', title: 'UNEP PSI framework mapping', description: 'Map UNEP Principles for Sustainable Insurance to Unipol product development process', status: 'done', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-039', storyId: 'story-cc-017', title: 'Product ESG classification engine', description: 'Build classification engine to tag existing and new products by ESG contribution', status: 'in-progress', assignee: 'Serena Vitali', estimatedHours: 20, actualHours: 12, priority: 'high' }
+            ]
+          },
+          {
+            id: 'story-cc-018',
+            featureId: 'feat-cc-esg-products',
+            title: 'Green insurance product line development',
+            description: 'Design and launch new green insurance products including green home, green business, and renewable energy installation coverage',
+            acceptanceCriteria: ['Green home insurance product approved', 'Green business coverage for sustainable enterprises', 'Renewable energy installation protection', 'Coal/unconventional mining exclusion in underwriting'],
+            storyPoints: 21,
+            status: 'backlog',
+            sprint: 8,
+            assignedTeam: 'Product Development',
+            tasks: [
+              { id: 'task-cc-040', storyId: 'story-cc-018', title: 'Green home product design', description: 'Design green home insurance product with energy efficiency incentives', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 24, actualHours: 0, priority: 'high' },
+              { id: 'task-cc-041', storyId: 'story-cc-018', title: 'Underwriting exclusion policy implementation', description: 'Implement coal and unconventional mining exclusion in underwriting guidelines', status: 'todo', assignee: 'Serena Vitali', estimatedHours: 12, actualHours: 0, priority: 'high' },
+              { id: 'task-cc-042', storyId: 'story-cc-018', title: 'IVASS product approval submission', description: 'Prepare and submit new green product filings to IVASS for regulatory approval', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 0, priority: 'medium' }
+            ]
+          }
+        ],
+        dependencies: ['feat-cc-green-box']
+      }
+    ],
+    resources: [
+      { id: 'res-cc-009', name: 'Marco Pellegrini', role: 'Architect', allocation: 100, team: 'Claims Innovation', costRate: 800 },
+      { id: 'res-cc-010', name: 'Claudia Bertini', role: 'PO', allocation: 100, team: 'Product Development', costRate: 750 },
+      { id: 'res-cc-011', name: 'Serena Vitali', role: 'Developer', allocation: 80, team: 'ESG Products ART', costRate: 650 },
+      { id: 'res-cc-012', name: 'Tommaso De Luca', role: 'RTE', allocation: 80, team: 'ESG Products ART', costRate: 800 }
+    ],
+    totalFTE: 5.0,
+    milestones: [
+      { id: 'ms-cc-007', name: 'Green Box Eco-Score Launch', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Eco-driving score in production', 'Sustainability rewards program live', 'First premium discounts applied'], piNumber: 3 },
+      { id: 'ms-cc-008', name: 'Virtual Claims Assessment Live', targetDate: '2026-03-31', status: 'on-track', deliverables: ['AI damage assessment for motor claims', 'Carbon footprint tracking live', '60% reduction in physical inspections'], piNumber: 5 },
+      { id: 'ms-cc-009', name: '40% ESG Premium Target', targetDate: '2027-12-31', status: 'on-track', deliverables: ['Full ESG product range launched', 'UNEP FIT principles embedded', '40% of premiums from ESG products'], piNumber: 10 }
+    ],
+    dependencies: [
+      { id: 'dep-cc-003', sourceProjectId: 'proj-climate-underwriting', targetProjectId: 'proj-motor-telematics', type: 'data-dependency', health: 'green', description: 'Green box eco-driving scores require telematics data from Smart Move platform', impactIfDelayed: 'Cannot launch eco-driving sustainability rewards without telematics scoring', financialImpact: 1800000 }
+    ],
+    financials: {
+      budget: 12000000,
+      spent: 3800000,
+      forecast: 11500000,
+      currency: '€',
+      laborCost: 3400000,
+      vendorCost: 3200000,
+      infrastructureCost: 2800000,
+      contingency: 1000000,
+      roi: { projected: 85000000, confidence: 76, paybackMonths: 24 }
+    },
+    aiRecommendations: [
+      'Eco-driving score showing strong correlation with fuel savings — recommend accelerating rewards program launch',
+      'Virtual claims AI model accuracy at 87% — needs 3% improvement to meet 90% target before production launch',
+      'ESG product classification reveals 28% of current portfolio already qualifies — gap to 40% target is achievable'
+    ],
+    vroInsights: [
+      'Strategic target: 40% of direct premiums from ESG products achievable with current product pipeline',
+      'Green box eco-driving data creating unique competitive advantage in sustainability-linked motor pricing',
+      'Virtual claims assessment reducing both costs and carbon — dual value proposition for customer and Group'
+    ],
+    pmoDataFeeds: [
+      'Telematics: Eco-driving score piloted with 50,000 policyholders, average score 72/100',
+      'Claims: Virtual assessment piloted on 2,400 motor claims, 87% accuracy achieved',
+      'Product: 28% of current premium base classified as ESG (target 40% by 2027)'
+    ],
+    riskFlags: [
+      'Virtual claims AI accuracy at 87% — below 90% production threshold, additional training data needed',
+      'IVASS regulatory timeline for new green product approvals uncertain'
+    ],
+    velocity: 40,
+    burndownHealth: 82,
     qualityScore: 86
   }
 ];

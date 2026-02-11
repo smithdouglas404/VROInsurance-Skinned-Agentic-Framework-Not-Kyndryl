@@ -5,7 +5,7 @@ import { safeProjects } from "../client/src/lib/safeProjectData";
 async function seed() {
   console.log("🏛️ Seeding Unipol Assicurazioni data...");
 
-  // ============ 7 DIVISIONS ============
+  // ============ 8 DIVISIONS ============
   const divisionData = [
     { id: "div-motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 380, profit2024: 410, changePercent: 7.9, description: "Italy's largest motor insurer with 10M+ policies. MTPL and comprehensive motor coverage including telematics-based UBI products.", color: "#1E40AF", portfolioId: "portfolio-motor" },
     { id: "div-nonmotor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 145, profit2024: 168, changePercent: 15.9, description: "Property, liability, agriculture, and specialty lines. Leading position in Nat Cat coverage with advanced risk mapping.", color: "#059669", portfolioId: "portfolio-nonmotor" },
@@ -14,6 +14,7 @@ async function seed() {
     { id: "div-agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 52, profit2024: 61, changePercent: 17.3, description: "2,400+ exclusive agencies and 1,800 Insurance Family Specialists. Italy's largest exclusive agency distribution network.", color: "#EA580C", portfolioId: "portfolio-agency" },
     { id: "div-bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 120, profit2024: 142, changePercent: 18.3, description: "Insurance distribution through BPER Banca and banking partners. Uniport platform enabling 10,000+ bank advisors to sell Unipol products.", color: "#0891B2", portfolioId: "portfolio-banca" },
     { id: "div-corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 78, profit2024: 85, changePercent: 9.0, description: "Group-level functions including IT transformation, IFRS17/Solvency II compliance, DORA implementation, and enterprise data platform.", color: "#6B7280", portfolioId: "portfolio-corporate" },
+    { id: "div-climate", name: "Climate Change", ceo: "Carlo Cimbri", profit2023: 0, profit2024: 0, changePercent: 0, description: "Group-wide climate strategy per Unipol Climate Change Strategy (Feb 2025). Triple role: risk carrier, risk manager, institutional investor. 46.2% Scope 1&2 reduction by 2030 (1.5°C science-based), Net Zero by 2050, 40% ESG premiums target, €1,800M SDG investments, NZAOA portfolio commitments, UNEP FIT membership.", color: "#16A34A", portfolioId: "portfolio-climate" },
   ];
 
   await db.insert(divisions).values(divisionData).onConflictDoNothing();
@@ -28,6 +29,7 @@ async function seed() {
     { id: "portfolio-agency", name: "Agency Network Portfolio", description: "CRM modernization, specialist program, and capacity planning" },
     { id: "portfolio-banca", name: "Bancassurance Portfolio", description: "Uniport platform, Non-Life expansion, and Life capital-light" },
     { id: "portfolio-corporate", name: "Corporate & Holding Portfolio", description: "Group technology and regulatory transformation" },
+    { id: "portfolio-climate", name: "Climate Change Portfolio", description: "Decarbonization, net-zero investment transition, ESG underwriting, and sustainability plan execution" },
   ];
 
   await db.insert(portfolios).values(portfolioData).onConflictDoNothing();
@@ -109,6 +111,7 @@ async function seed() {
     'Life Insurance': 'div-life',
     'Agency Network': 'div-agency',
     'Bancassurance': 'div-bancassurance',
+    'Climate Change': 'div-climate',
   };
 
   // ============ 18 PROJECTS ============

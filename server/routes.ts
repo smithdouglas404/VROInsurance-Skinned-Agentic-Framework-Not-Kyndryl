@@ -75,6 +75,9 @@ const legacyDivisionSlugs: Record<string, string[]> = {
   'div-agency': ['div-agency'],
   'div-bancassurance': ['div-bancassurance'],
   'div-corporate': ['div-corporate'],
+  'climate': ['div-climate'],
+  'climate-change': ['div-climate'],
+  'div-climate': ['div-climate'],
 };
 
 // Try each possible ID until one works (handles both dev and prod database IDs)
