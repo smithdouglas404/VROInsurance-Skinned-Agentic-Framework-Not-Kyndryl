@@ -75,36 +75,60 @@ const legacySlugs: Record<string, string> = {
 
 const segmentNameMapping: Record<string, string[]> = {
   'motor': ['Motor Insurance'],
+  'div-motor': ['Motor Insurance'],
   'non-motor': ['Non-Motor Insurance'],
+  'div-nonmotor': ['Non-Motor Insurance'],
   'health': ['Health Insurance'],
+  'div-health': ['Health Insurance'],
   'life': ['Life Insurance'],
+  'div-life': ['Life Insurance'],
   'agency': ['Agency Network'],
+  'div-agency': ['Agency Network'],
   'bancassurance': ['Bancassurance'],
+  'div-bancassurance': ['Bancassurance'],
   'corporate': ['Corporate & Holding'],
+  'div-corporate': ['Corporate & Holding'],
   'climate': ['Climate Change'],
+  'div-climate': ['Climate Change'],
   'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding', 'Climate Change']
 };
 
 const segmentToPortfolioMapping: Record<string, string> = {
   'motor': 'portfolio-motor',
+  'div-motor': 'portfolio-motor',
   'non-motor': 'portfolio-nonmotor',
+  'div-nonmotor': 'portfolio-nonmotor',
   'health': 'portfolio-health',
+  'div-health': 'portfolio-health',
   'life': 'portfolio-life',
+  'div-life': 'portfolio-life',
   'agency': 'portfolio-agency',
+  'div-agency': 'portfolio-agency',
   'bancassurance': 'portfolio-banca',
+  'div-bancassurance': 'portfolio-banca',
   'corporate': 'portfolio-corporate',
+  'div-corporate': 'portfolio-corporate',
   'climate': 'portfolio-climate',
+  'div-climate': 'portfolio-climate',
 };
 
 const segmentToDivisionId: Record<string, string> = {
   'motor': 'div-motor',
+  'div-motor': 'div-motor',
   'non-motor': 'div-nonmotor',
+  'div-nonmotor': 'div-nonmotor',
   'health': 'div-health',
+  'div-health': 'div-health',
   'life': 'div-life',
+  'div-life': 'div-life',
   'agency': 'div-agency',
+  'div-agency': 'div-agency',
   'bancassurance': 'div-bancassurance',
+  'div-bancassurance': 'div-bancassurance',
   'corporate': 'div-corporate',
+  'div-corporate': 'div-corporate',
   'climate': 'div-climate',
+  'div-climate': 'div-climate',
 };
 
 const segmentDataSources: Record<string, { source: string; reference: string; note?: string }[]> = {
@@ -143,6 +167,21 @@ const segmentDataSources: Record<string, { source: string; reference: string; no
   ],
 };
 
+const divIdToSlug: Record<string, string> = {
+  'div-motor': 'motor',
+  'div-nonmotor': 'non-motor',
+  'div-health': 'health',
+  'div-life': 'life',
+  'div-agency': 'agency',
+  'div-bancassurance': 'bancassurance',
+  'div-corporate': 'corporate',
+  'div-climate': 'climate',
+};
+
+function resolveSegmentKey(id: string): string {
+  return legacySlugs[id] || divIdToSlug[id] || id;
+}
+
 // Helper to parse keyResults JSON string
 interface ParsedKeyResult {
   result: string;
@@ -172,35 +211,30 @@ export default function SegmentPage() {
   const searchParams = new URLSearchParams(window.location.search);
   const fromTab = searchParams.get('fromTab') || 'portfolios';
   
-  // Resolve legacy slugs to new IDs
-  const resolvedId = legacySlugs[params.id || ''] || params.id || '';
+  const rawId = params.id || '';
+  const segmentKey = resolveSegmentKey(rawId);
+  const divisionId = segmentToDivisionId[segmentKey] || segmentToDivisionId[rawId] || rawId;
   
-  // Fetch division from database API
-  const { data: fullDivisionData, isLoading: isLoadingDivision } = useFullDivision(resolvedId);
+  // Fetch division from database API (needs div-* format)
+  const { data: fullDivisionData, isLoading: isLoadingDivision } = useFullDivision(divisionId);
   const division = fullDivisionData?.division;
   const divisionKpis = fullDivisionData?.kpis || [];
   const divisionOkrs = fullDivisionData?.okrs || [];
   const divisionRisks = fullDivisionData?.risks || [];
   
   // Fetch all enriched projects (properly mapped with safe/deliverables/etc)
-  const { data: enrichedProjects = [], isLoading: isLoadingProjects, error: projectsError } = useEnrichedProjects();
+  const { data: enrichedProjects = [], isLoading: isLoadingProjects } = useEnrichedProjects();
   
   // Filter to this segment's division
-  const divisionIdForSegment = segmentToDivisionId[resolvedId || ''] || '';
-  const segmentNames = segmentNameMapping[resolvedId || ''] || segmentNameMapping['default'] || [];
+  const segmentNames = segmentNameMapping[segmentKey] || segmentNameMapping['default'] || [];
   const segmentProjects = useMemo(() => {
-    console.log('[SegmentPage] resolvedId:', resolvedId, 'divisionIdForSegment:', divisionIdForSegment, 'enrichedProjects count:', enrichedProjects.length, 'error:', projectsError?.message);
-    if (enrichedProjects.length > 0) {
-      console.log('[SegmentPage] Sample divisionIds:', enrichedProjects.slice(0, 3).map(p => ({ id: p.id, divisionId: p.divisionId })));
-    }
-    if (divisionIdForSegment) {
-      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionIdForSegment);
-      console.log('[SegmentPage] Filtered by divisionId:', byDivision.length);
+    if (divisionId) {
+      const byDivision = enrichedProjects.filter(p => p.divisionId === divisionId);
       if (byDivision.length > 0) return byDivision;
     }
     if (segmentNames.length === 0) return enrichedProjects;
     return enrichedProjects.filter(p => segmentNames.includes(p.bu));
-  }, [divisionIdForSegment, segmentNames, enrichedProjects, projectsError]);
+  }, [divisionId, segmentNames, enrichedProjects]);
   
   const [selectedEntity, setSelectedEntity] = useState<{ type: string; id: string } | null>(null);
   
@@ -261,12 +295,12 @@ export default function SegmentPage() {
   const divisionAlerts = aiAlerts.filter(a => {
     if (a.division === division.name) return true;
     // Also check if alert division matches any of the segment name mappings
-    const mappedNames = segmentNameMapping[resolvedId || ''] || [];
+    const mappedNames = segmentNameMapping[segmentKey] || [];
     return mappedNames.includes(a.division);
   });
   
   // Get portfolio data for VRO/PMO metrics (static fallback)
-  const portfolioId = segmentToPortfolioMapping[resolvedId || ''];
+  const portfolioId = segmentToPortfolioMapping[segmentKey];
   const staticPortfolioData = portfolioId ? buPortfolios.find(p => p.id === portfolioId) : undefined;
   
   // Calculate real metrics from database projects
@@ -527,7 +561,7 @@ export default function SegmentPage() {
             )}
 
             {/* Data Sources Citation */}
-            {(segmentDataSources[resolvedId] || []).length > 0 && (
+            {(segmentDataSources[segmentKey] || []).length > 0 && (
               <Card className="bg-slate-50 border-slate-200">
                 <CardContent className="py-4">
                   <div className="flex items-start gap-3">
@@ -537,7 +571,7 @@ export default function SegmentPage() {
                     <div className="flex-1">
                       <h4 className="text-sm font-semibold text-slate-700 mb-2">Data Sources for {division.name}</h4>
                       <div className="space-y-1.5">
-                        {(segmentDataSources[resolvedId] || []).map((ds, idx) => (
+                        {(segmentDataSources[segmentKey] || []).map((ds, idx) => (
                           <div key={idx} className="flex items-start gap-2">
                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 flex-shrink-0" />
                             <div>
