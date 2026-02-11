@@ -2032,36 +2032,24 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                         <CardContent>
                           <div className="space-y-2">
                             {displayData.actions.map((action) => (
-                              <Button
+                              <div
                                 key={action.id}
-                                variant="outline"
-                                className="w-full justify-between text-left h-auto py-3"
+                                className="flex items-start gap-2 py-2 px-3 rounded-md bg-gray-50 border border-gray-100"
                                 data-testid={`action-${action.id}`}
-                                onClick={() => {
-                                  if (onNavigate) {
-                                    // Check if action.id is a known playbook key first (metric actions: analyze, forecast, etc.)
-                                    // Otherwise fall back to action.type (project proactive actions: mitigate, accelerate, etc.)
-                                    const knownPlaybookIds = ['analyze', 'forecast', 'alert', 'report', 'investigate', 'escalate', 'accelerate', 'mitigate'];
-                                    const actionKey = knownPlaybookIds.includes(action.id) ? action.id : action.type;
-                                    onNavigate('action', actionKey);
-                                  }
-                                }}
                               >
-                                <div className="flex items-center gap-2">
-                                  <Badge 
-                                    variant="outline" 
-                                    className={
-                                      action.type === 'mitigate' ? 'bg-red-50 text-red-700' :
-                                      action.type === 'accelerate' ? 'bg-green-50 text-green-700' :
-                                      action.type === 'escalate' ? 'bg-amber-50 text-amber-700' :
-                                      'bg-blue-50 text-blue-700'
-                                    }
-                                  >
-                                    {action.type}
-                                  </Badge>
-                                  <span className="text-sm">{action.label}</span>
-                                </div>
-                              </Button>
+                                <Badge 
+                                  variant="outline" 
+                                  className={
+                                    action.type === 'mitigate' ? 'bg-red-50 text-red-700 mt-0.5' :
+                                    action.type === 'accelerate' ? 'bg-green-50 text-green-700 mt-0.5' :
+                                    action.type === 'escalate' ? 'bg-amber-50 text-amber-700 mt-0.5' :
+                                    'bg-blue-50 text-blue-700 mt-0.5'
+                                  }
+                                >
+                                  {action.type}
+                                </Badge>
+                                <span className="text-sm text-gray-700">{action.label}</span>
+                              </div>
                             ))}
                           </div>
                         </CardContent>
