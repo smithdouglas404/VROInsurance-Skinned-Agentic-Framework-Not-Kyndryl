@@ -285,7 +285,7 @@ export default function PlanningDashboard() {
                   className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
                   data-testid="btn-snapshot"
                 >
-                  30-Day Snapshot
+                  Historical Trend
                 </button>
               </div>
             </div>

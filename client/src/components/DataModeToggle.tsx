@@ -51,7 +51,7 @@ export function DataModeToggle({ viewMode, onViewModeChange }: DataModeTogglePro
         data-testid="btn-snapshot-mode"
       >
         <Calendar size={14} />
-        <span className="text-xs font-medium">30-Day Snapshot</span>
+        <span className="text-xs font-medium">Historical Trend</span>
       </Button>
     </div>
   );

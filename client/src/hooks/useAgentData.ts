@@ -17,7 +17,7 @@ import {
 } from '@/lib/dataHub';
 
 // Hook to get live data for a specific agent
-// viewMode affects the data: 'realtime' shows live events, 'snapshot' shows 30-day aggregates
+// viewMode affects the data: 'realtime' shows live events, 'snapshot' shows historical trend aggregates
 export function useAgentData(agentId: AgentType): AgentDataSlice {
   const { events, viewMode } = useSimulation();
   

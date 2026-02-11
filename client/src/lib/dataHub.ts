@@ -235,7 +235,7 @@ function calculateAgentMetrics(projects: PMOProject[], programs: VROProgram[], r
   };
 }
 
-// Calculate 30-day snapshot metrics - aggregated historical values with different figures
+// Calculate historical trend metrics - aggregated historical values with different figures
 function calculateSnapshotMetrics(projects: PMOProject[], programs: VROProgram[], risks: RiskIssue[]): AgentMetrics {
   // Snapshot shows historical aggregates - slightly different from real-time
   const healthyProjects = Math.floor(projects.filter(p => p.status === 'green').length * 0.9);
