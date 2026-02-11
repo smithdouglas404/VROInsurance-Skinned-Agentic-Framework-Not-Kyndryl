@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Clock, AlertTriangle, CheckCircle2, TrendingUp, Users, Zap, Brain, ChevronRight, Sparkles, FileText, Link2, ExternalLink, History, Database, Activity, GitBranch, Bot, ArrowRight, MessageSquare } from 'lucide-react';
+import { X, Clock, AlertTriangle, CheckCircle2, TrendingUp, Users, Zap, Brain, ChevronRight, Sparkles, FileText, Link2, ExternalLink, History, Database, Activity, GitBranch, Bot, ArrowRight, ArrowLeft, MessageSquare } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -472,28 +472,67 @@ function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) 
   );
 }
 
-export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMode = 'VRO', onNavigate, insightData }: DrillDownDrawerProps) {
+export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, entityId: propEntityId, dataMode = 'VRO', onNavigate, insightData: propInsightData }: DrillDownDrawerProps) {
   const [, setLocation] = useLocation();
   const { data: enrichedProjects = [] } = useEnrichedProjects();
   const [activeTab, setActiveTab] = useState('overview');
   const [agentActivities, setAgentActivities] = useState<AgentAction[]>([]);
   const [relatedInterventionId, setRelatedInterventionId] = useState<string | null>(null);
+  const [navHistory, setNavHistory] = useState<Array<{ type: string; id: string; insightData?: InsightDrilldownData }>>([]);
+  const [internalEntityType, setInternalEntityType] = useState(propEntityType);
+  const [internalEntityId, setInternalEntityId] = useState(propEntityId);
+  const [internalInsightData, setInternalInsightData] = useState(propInsightData);
+
+  useEffect(() => {
+    setInternalEntityType(propEntityType);
+    setInternalEntityId(propEntityId);
+    setInternalInsightData(propInsightData);
+    setNavHistory([]);
+  }, [propEntityType, propEntityId, propInsightData]);
+
+  const handleInternalNavigate = (type: string, id: string) => {
+    setNavHistory(prev => [...prev, { type: internalEntityType, id: internalEntityId, insightData: internalInsightData }]);
+    setInternalEntityType(type);
+    setInternalEntityId(id);
+    setInternalInsightData(undefined);
+    setActiveTab('overview');
+  };
+
+  const handleBack = () => {
+    const prev = navHistory[navHistory.length - 1];
+    if (prev) {
+      setNavHistory(h => h.slice(0, -1));
+      setInternalEntityType(prev.type);
+      setInternalEntityId(prev.id);
+      setInternalInsightData(prev.insightData);
+      setActiveTab('overview');
+    }
+  };
+
+  const handleClose = () => {
+    setNavHistory([]);
+    onClose();
+  };
   
+  const entityType = internalEntityType;
+  const entityId = internalEntityId;
+  const insightData = internalInsightData;
+
   // Fetch interventions to find one related to this entity for deep-linking
   useEffect(() => {
-    if (!isOpen || !entityId) return;
+    if (!isOpen || !internalEntityId) return;
     
     const fetchRelatedIntervention = async () => {
       try {
         const response = await fetch('/api/interventions');
         if (response.ok) {
           const interventions = await response.json();
-          const entityLower = entityId.toLowerCase();
+          const entityLower = internalEntityId.toLowerCase();
           
           // Find an intervention related to this entity with broad matching
           const match = interventions.find((i: any) => {
             // Match by project ID
-            if (i.projectId === entityId) return true;
+            if (i.projectId === internalEntityId) return true;
             // Match by project name
             if (i.projectName?.toLowerCase().includes(entityLower)) return true;
             if (entityLower.includes(i.projectName?.toLowerCase() || '')) return true;
@@ -517,7 +556,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       }
     };
     fetchRelatedIntervention();
-  }, [isOpen, entityId]);
+  }, [isOpen, internalEntityId]);
   
   // Fetch and subscribe to agent activities for the History tab
   useEffect(() => {
@@ -528,7 +567,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     });
     
     return () => unsubscribe();
-  }, [entityId]);
+  }, [internalEntityId]);
   
   // Only call hook with valid entity type and id to prevent null returns
   const drilldownData = useEntityDrilldown(
@@ -585,6 +624,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
 
   // Don't render if drawer is not open or entity is not selected
   if (!isOpen || !entityType || !entityId) return null;
+  
+  const hasHistory = navHistory.length > 0;
   
   // Determine if we should use registry-based rendering
   // Only use registry renderer for full dossiers (action playbooks, metrics, teams, etc.)
@@ -1716,7 +1757,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
               animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black z-40"
-              onClick={onClose}
+              onClick={handleClose}
             />
             <motion.div
               initial={{ x: '100%' }}
@@ -1725,16 +1766,23 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-50 overflow-y-auto"
             >
-              <div className="sticky top-0 bg-white border-b z-10">
-                <div className="flex items-center justify-between p-4">
-                  <div>
-                    <Badge variant="outline" className="mb-1 text-xs">
-                      {entityType.toUpperCase()}
-                    </Badge>
-                    <h2 className="text-lg font-bold">{entityType.charAt(0).toUpperCase() + entityType.slice(1).replace(/-/g, ' ')}</h2>
-                    <p className="text-sm text-gray-500">ID: {String(entityId).slice(0, 20)}</p>
+              <div className="sticky top-0 bg-white border-b z-10 pt-2">
+                <div className="flex items-center justify-between px-4 pb-3 pt-2">
+                  <div className="flex items-center gap-2">
+                    {hasHistory && (
+                      <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back">
+                        <ArrowLeft size={18} />
+                      </Button>
+                    )}
+                    <div>
+                      <Badge variant="outline" className="mb-1 text-xs">
+                        {internalEntityType.toUpperCase()}
+                      </Badge>
+                      <h2 className="text-lg font-bold">{internalEntityType.charAt(0).toUpperCase() + internalEntityType.slice(1).replace(/-/g, ' ')}</h2>
+                      <p className="text-sm text-gray-500">ID: {String(internalEntityId).slice(0, 20)}</p>
+                    </div>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={onClose}>
+                  <Button variant="ghost" size="icon" onClick={handleClose}>
                     <X size={20} />
                   </Button>
                 </div>
@@ -1745,10 +1793,10 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Content Not Available</h3>
                 <p className="text-sm text-gray-600 mb-6 max-w-sm">
-                  Detailed information for this {entityType.replace(/-/g, ' ')} is not yet configured in the system.
+                  Detailed information for this {internalEntityType.replace(/-/g, ' ')} is not yet configured in the system.
                 </p>
                 <div className="space-y-2">
-                  <Button variant="outline" onClick={onClose} className="w-full">
+                  <Button variant="outline" onClick={handleClose} className="w-full">
                     Close Panel
                   </Button>
                 </div>
@@ -1771,7 +1819,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
             animate={{ opacity: 0.5 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black z-40"
-            onClick={onClose}
+            onClick={handleClose}
           />
           <motion.div
             initial={{ x: '100%' }}
@@ -1780,16 +1828,23 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-50 overflow-y-auto"
           >
-            <div className="sticky top-0 bg-white border-b z-10">
-              <div className="flex items-center justify-between p-4">
-                <div>
-                  <Badge variant="outline" className="mb-1 text-xs">
-                    {entityType.toUpperCase()}
-                  </Badge>
-                  <h2 className="text-lg font-bold">{displayData.entityName}</h2>
-                  <p className="text-sm text-gray-500">{displayData.bu}</p>
+            <div className="sticky top-0 bg-white border-b z-10 pt-2">
+              <div className="flex items-center justify-between px-4 pb-3 pt-2">
+                <div className="flex items-center gap-2">
+                  {hasHistory && (
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back">
+                      <ArrowLeft size={18} />
+                    </Button>
+                  )}
+                  <div>
+                    <Badge variant="outline" className="mb-1 text-xs">
+                      {internalEntityType.toUpperCase()}
+                    </Badge>
+                    <h2 className="text-lg font-bold">{displayData.entityName}</h2>
+                    <p className="text-sm text-gray-500">{displayData.bu}</p>
+                  </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={onClose}>
+                <Button variant="ghost" size="icon" onClick={handleClose}>
                   <X size={20} />
                 </Button>
               </div>
@@ -1808,7 +1863,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                 <TabsContent value="overview">
                   {/* Use registry-based rendering for action/metric/team/dependency entities */}
                   {useRegistryRenderer && registryContent ? (
-                    <RegistryContentRenderer content={registryContent} onNavigate={onNavigate} />
+                    <RegistryContentRenderer content={registryContent} onNavigate={handleInternalNavigate} />
                   ) : (
                   <div className="space-y-4 drilldown-overview">
                     {/* PROJECT-SPECIFIC: VRO VALUE + PMO DELIVERY dual-lane metrics */}
@@ -2228,9 +2283,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                                   className={`flex items-center justify-between p-3 bg-white rounded-lg cursor-pointer hover:bg-gray-50 transition-colors border ${borderColor} shadow-sm`}
                                   data-testid={`related-entity-${entity.id}`}
                                   onClick={() => {
-                                    if (onNavigate && entity.id) {
+                                    if (entity.id) {
                                       const navType = entity.type?.toLowerCase() || 'project';
-                                      onNavigate(navType, entity.id);
+                                      handleInternalNavigate(navType, entity.id);
                                     }
                                   }}
                                 >
@@ -2405,8 +2460,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                               key={project.id} 
                               className="flex items-center justify-between p-3 bg-white rounded-lg border border-green-100 cursor-pointer hover:bg-green-50 transition-colors"
                               onClick={() => {
-                                if (onNavigate && project.id) {
-                                  onNavigate('project', project.id);
+                                if (project.id) {
+                                  handleInternalNavigate('project', project.id);
                                 }
                               }}
                             >
@@ -2552,8 +2607,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                               className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
                               data-testid={`agent-link-${agentId}`}
                               onClick={() => {
-                                if (onNavigate) {
-                                  onNavigate('agent', agentId);
+                                if (agentId) {
+                                  handleInternalNavigate('agent', agentId);
                                 }
                               }}
                             >
@@ -2632,8 +2687,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
                                 key={activity.id} 
                                 className="flex gap-3 p-2 bg-white rounded-lg border border-purple-100 hover:bg-purple-50 transition-colors cursor-pointer"
                                 onClick={() => {
-                                  if (onNavigate && activity.targetEntityId) {
-                                    onNavigate(activity.targetEntityType || 'project', activity.targetEntityId);
+                                  if (activity.targetEntityId) {
+                                    handleInternalNavigate(activity.targetEntityType || 'project', activity.targetEntityId);
                                   }
                                 }}
                               >
