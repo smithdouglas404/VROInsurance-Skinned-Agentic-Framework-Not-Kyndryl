@@ -818,57 +818,57 @@ export class DatabaseStorage implements IStorage {
 
   async forceSeedDivisions(): Promise<void> {
     await this.clearDivisions();
-    // Now seed - the existing check will pass since we cleared
+    // 9M25 Actuals from Unipol 9M25 Consolidated Results
     const divisionData: InsertDivision[] = [
       {
         id: "motor-insurance",
         name: "Motor Insurance",
-        ceo: "Matteo Laterza",
-        profit2023: 4850,
-        profit2024: 5200,
-        changePercent: 7,
-        description: "Italy's leading motor insurance provider with over 10 million policies. Comprehensive auto, motorcycle, and fleet insurance products with integrated telematics.",
-        color: "#0072CE"
+        ceo: "Enrico San Pietro",
+        profit2023: 3165,
+        profit2024: 3301,
+        changePercent: 4.3,
+        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Unipol 9M25 Results.",
+        color: "#1E40AF"
       },
       {
         id: "non-motor-insurance",
         name: "Non-Motor Insurance",
-        ceo: "Enrico Zoboli",
-        profit2023: 2100,
-        profit2024: 2350,
-        changePercent: 12,
-        description: "Property, liability, and specialty insurance lines including home, business, and professional indemnity coverage across Italy.",
-        color: "#00A651"
+        ceo: "Matteo Laterza",
+        profit2023: 2504,
+        profit2024: 2560,
+        changePercent: 4.8,
+        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Unipol 9M25 Results.",
+        color: "#059669"
       },
       {
         id: "health-insurance",
         name: "Health Insurance",
-        ceo: "Carlo Cimbri",
-        profit2023: 850,
-        profit2024: 920,
-        changePercent: 8,
-        description: "Growing health and welfare insurance segment providing medical, dental, and long-term care coverage to individuals and corporate clients.",
-        color: "#E91E63"
+        ceo: "Roberto Giay",
+        profit2023: 819,
+        profit2024: 923,
+        changePercent: 12.7,
+        description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Unipol 9M25 Results.",
+        color: "#DC2626"
       },
       {
         id: "agency-network",
         name: "Agency Network",
-        ceo: "Salvatore Militello",
-        profit2023: 450,
-        profit2024: 480,
-        changePercent: 7,
-        description: "Extensive distribution network of over 7,000 agents across Italy, providing insurance advisory and policy management services.",
-        color: "#8B5CF6"
+        ceo: "Giacomo Campora",
+        profit2023: 1078,
+        profit2024: 1249,
+        changePercent: 15.9,
+        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. Source: Unipol 9M25 Results.",
+        color: "#EA580C"
       },
       {
         id: "bancassurance",
         name: "Bancassurance",
-        ceo: "Giuseppe Santella",
-        profit2023: 380,
-        profit2024: 420,
-        changePercent: 11,
-        description: "Insurance distribution through banking partnerships including BPER Banca and Unipol Banca, offering life and non-life products.",
-        color: "#F59E0B"
+        ceo: "Isabella Fumagalli",
+        profit2023: 2361,
+        profit2024: 2564,
+        changePercent: 8.5,
+        description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
+        color: "#0891B2"
       }
     ];
 
@@ -878,10 +878,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
-      { divisionId: "motor-insurance", name: "Gross Written Premium", value2023: "8200", value2024: "8750", target2025: "9200", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "94.2", value2024: "93.1", target2025: "92.0", unit: "%", trend: "down", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Active Policies", value2023: "9.8", value2024: "10.2", target2025: "10.8", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Claims Settlement Speed", value2023: "12", value2024: "10", target2025: "8", unit: "days", trend: "down", status: "on-track" }
+      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of motorKpis) {
@@ -890,10 +890,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
-      { divisionId: "non-motor-insurance", name: "Gross Written Premium", value2023: "3800", value2024: "4200", target2025: "4600", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Property Policies", value2023: "2.8", value2024: "3.1", target2025: "3.5", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Loss Ratio", value2023: "62", value2024: "60", target2025: "58", unit: "%", trend: "down", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Digital Underwriting Rate", value2023: "45", value2024: "58", target2025: "75", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of nonMotorKpis) {
@@ -1914,52 +1914,52 @@ export class DatabaseStorage implements IStorage {
       {
         id: "motor-insurance",
         name: "Motor Insurance",
-        ceo: "Matteo Laterza",
-        profit2023: 4850,
-        profit2024: 5200,
-        changePercent: 7,
-        description: "Italy's leading motor insurance provider with over 10 million policies. Comprehensive auto, motorcycle, and fleet insurance products with integrated telematics.",
-        color: "#0072CE"
+        ceo: "Enrico San Pietro",
+        profit2023: 3165,
+        profit2024: 3301,
+        changePercent: 4.3,
+        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Unipol 9M25 Results.",
+        color: "#1E40AF"
       },
       {
         id: "non-motor-insurance",
         name: "Non-Motor Insurance",
-        ceo: "Enrico Zoboli",
-        profit2023: 2100,
-        profit2024: 2350,
-        changePercent: 12,
-        description: "Property, liability, and specialty insurance lines including home, business, and professional indemnity coverage across Italy.",
-        color: "#00A651"
+        ceo: "Matteo Laterza",
+        profit2023: 2504,
+        profit2024: 2560,
+        changePercent: 4.8,
+        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Unipol 9M25 Results.",
+        color: "#059669"
       },
       {
         id: "health-insurance",
         name: "Health Insurance",
-        ceo: "Carlo Cimbri",
-        profit2023: 850,
-        profit2024: 920,
-        changePercent: 8,
-        description: "Growing health and welfare insurance segment providing medical, dental, and long-term care coverage to individuals and corporate clients.",
-        color: "#E91E63"
+        ceo: "Roberto Giay",
+        profit2023: 819,
+        profit2024: 923,
+        changePercent: 12.7,
+        description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Unipol 9M25 Results.",
+        color: "#DC2626"
       },
       {
         id: "agency-network",
         name: "Agency Network",
-        ceo: "Salvatore Militello",
-        profit2023: 450,
-        profit2024: 480,
-        changePercent: 7,
-        description: "Extensive distribution network of over 7,000 agents across Italy, providing insurance advisory and policy management services.",
-        color: "#8B5CF6"
+        ceo: "Giacomo Campora",
+        profit2023: 1078,
+        profit2024: 1249,
+        changePercent: 15.9,
+        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Source: Unipol 9M25 Results.",
+        color: "#EA580C"
       },
       {
         id: "bancassurance",
         name: "Bancassurance",
-        ceo: "Giuseppe Santella",
-        profit2023: 380,
-        profit2024: 420,
-        changePercent: 11,
-        description: "Insurance distribution through banking partnerships including BPER Banca and Unipol Banca, offering life and non-life products.",
-        color: "#F59E0B"
+        ceo: "Isabella Fumagalli",
+        profit2023: 2361,
+        profit2024: 2564,
+        changePercent: 8.5,
+        description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
+        color: "#0891B2"
       }
     ];
 
@@ -1969,10 +1969,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
-      { divisionId: "motor-insurance", name: "Gross Written Premium", value2023: "8200", value2024: "8750", target2025: "9200", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "94.2", value2024: "93.1", target2025: "92.0", unit: "%", trend: "down", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Active Policies", value2023: "9.8", value2024: "10.2", target2025: "10.8", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Claims Settlement Speed", value2023: "12", value2024: "10", target2025: "8", unit: "days", trend: "down", status: "on-track" }
+      { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of motorKpis) {
@@ -1981,10 +1981,10 @@ export class DatabaseStorage implements IStorage {
 
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
-      { divisionId: "non-motor-insurance", name: "Gross Written Premium", value2023: "3800", value2024: "4200", target2025: "4600", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Property Policies", value2023: "2.8", value2024: "3.1", target2025: "3.5", unit: "m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Loss Ratio", value2023: "62", value2024: "60", target2025: "58", unit: "%", trend: "down", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Digital Underwriting Rate", value2023: "45", value2024: "58", target2025: "75", unit: "%", trend: "up", status: "on-track" }
+      { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
     for (const kpi of nonMotorKpis) {

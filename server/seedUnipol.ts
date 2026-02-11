@@ -5,16 +5,16 @@ import { safeProjects } from "../client/src/lib/safeProjectData";
 async function seed() {
   console.log("🏛️ Seeding Unipol Assicurazioni data...");
 
-  // ============ 8 DIVISIONS ============
+  // ============ 8 DIVISIONS (9M25 Actuals from Unipol 9M25 Consolidated Results) ============
   const divisionData = [
-    { id: "div-motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 380, profit2024: 410, changePercent: 7.9, description: "Italy's largest motor insurer with 10M+ policies. MTPL and comprehensive motor coverage including telematics-based UBI products.", color: "#1E40AF", portfolioId: "portfolio-motor" },
-    { id: "div-nonmotor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 145, profit2024: 168, changePercent: 15.9, description: "Property, liability, agriculture, and specialty lines. Leading position in Nat Cat coverage with advanced risk mapping.", color: "#059669", portfolioId: "portfolio-nonmotor" },
-    { id: "div-health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 85, profit2024: 98, changePercent: 15.3, description: "Integrated health ecosystem combining insurance with SiSalute welfare services and Santagostino health centers. 6,000+ provider network.", color: "#DC2626", portfolioId: "portfolio-health" },
-    { id: "div-life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 195, profit2024: 220, changePercent: 12.8, description: "Life insurance, savings, and pension products. Shifting to capital-light unit-linked and protection products per 2025-2027 Strategic Plan.", color: "#7C3AED", portfolioId: "portfolio-life" },
-    { id: "div-agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 52, profit2024: 61, changePercent: 17.3, description: "2,400+ exclusive agencies and 1,800 Insurance Family Specialists. Italy's largest exclusive agency distribution network.", color: "#EA580C", portfolioId: "portfolio-agency" },
-    { id: "div-bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 120, profit2024: 142, changePercent: 18.3, description: "Insurance distribution through BPER Banca and banking partners. Uniport platform enabling 10,000+ bank advisors to sell Unipol products.", color: "#0891B2", portfolioId: "portfolio-banca" },
-    { id: "div-corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 78, profit2024: 85, changePercent: 9.0, description: "Group-level functions including IT transformation, IFRS17/Solvency II compliance, DORA implementation, and enterprise data platform.", color: "#6B7280", portfolioId: "portfolio-corporate" },
-    { id: "div-climate", name: "Climate Change", ceo: "Carlo Cimbri", profit2023: 0, profit2024: 0, changePercent: 0, description: "Group-wide climate strategy per Unipol Climate Change Strategy (Feb 2025). Triple role: risk carrier, risk manager, institutional investor. 46.2% Scope 1&2 reduction by 2030 (1.5°C science-based), Net Zero by 2050, 40% ESG premiums target, €1,800M SDG investments, NZAOA portfolio commitments, UNEP FIT membership.", color: "#16A34A", portfolioId: "portfolio-climate" },
+    { id: "div-motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Unipol 9M25 Results.", color: "#1E40AF", portfolioId: "portfolio-motor" },
+    { id: "div-nonmotor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 2504, profit2024: 2560, changePercent: 4.8, description: "Property, liability, agriculture, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. ~88% retention, ~600 data scientists. CoR 94.6% (9M25). Leading Nat Cat coverage with DDL 1182 readiness. Source: Unipol 9M25 Results.", color: "#059669", portfolioId: "portfolio-nonmotor" },
+    { id: "div-health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 819, profit2024: 923, changePercent: 12.7, description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. SiSalute welfare services, Santagostino ~50 health centers, ~11m Health customers. CoR 87.7% (9M25). Source: Unipol 9M25 Results.", color: "#DC2626", portfolioId: "portfolio-health" },
+    { id: "div-life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 4928, profit2024: 5862, changePercent: 19.0, description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m (57%), Pension Funds €1,602m (27%), Unit-Linked €667m (11%), Capitalization €237m (4%). CSM €2,619m. Pre-tax result €276m (+24.7%). Net inflows +€2,020m. Source: Unipol 9M25 Results.", color: "#7C3AED", portfolioId: "portfolio-life" },
+    { id: "div-agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 1078, profit2024: 1249, changePercent: 15.9, description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY) via agent channel. 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. ~16.9m Group customers. Source: Unipol 9M25 Results.", color: "#EA580C", portfolioId: "portfolio-agency" },
+    { id: "div-bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 2361, profit2024: 2564, changePercent: 8.5, description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca and banking partners. Uniport platform, including Arca Assicurazioni €257m Non-Life (+11.6%). Total bank-distributed premiums growing across Life and Non-Life. Source: Unipol 9M25 Results.", color: "#0891B2", portfolioId: "portfolio-banca" },
+    { id: "div-corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 46, profit2024: 66, changePercent: 43.5, description: "Group-level functions. Other segment pre-tax result €66m (9M25 vs €46m 9M24). IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation, enterprise data platform. Source: Unipol 9M25 Results.", color: "#6B7280", portfolioId: "portfolio-corporate" },
+    { id: "div-climate", name: "Climate Change", ceo: "Carlo Cimbri", profit2023: 0, profit2024: 0, changePercent: 0, description: "Group-wide climate strategy per Unipol Climate Change Strategy (Feb 2025). Triple role: risk carrier, risk manager, institutional investor. 46.2% Scope 1&2 reduction by 2030 (1.5°C science-based), Net Zero by 2050, 40% ESG premiums target, €1,800M SDG investments. Source: Unipol Climate Change Strategy Feb 2025.", color: "#16A34A", portfolioId: "portfolio-climate" },
   ];
 
   await db.insert(divisions).values(divisionData).onConflictDoNothing();
@@ -35,29 +35,41 @@ async function seed() {
   await db.insert(portfolios).values(portfolioData).onConflictDoNothing();
   console.log("✅ 8 portfolios inserted");
 
-  // ============ DIVISION KPIs ============
+  // ============ DIVISION KPIs (9M25 Actuals from Unipol 9M25 Consolidated Results) ============
   const kpiData = [
-    { divisionId: "div-motor", name: "Combined Ratio", value2023: "94.2%", value2024: "93.1%", target2025: "92.0%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "GWP Motor", value2023: "€4,820m", value2024: "€5,100m", target2025: "€5,400m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Telematics Policies", value2023: "7.2M", value2024: "8.5M", target2025: "10.0M", unit: "policies", trend: "up", status: "on-track" },
-    { divisionId: "div-motor", name: "Loss Ratio", value2023: "68.5%", value2024: "66.8%", target2025: "65.0%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "Combined Ratio", value2023: "95.8%", value2024: "94.2%", target2025: "93.0%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "GWP Non-Motor", value2023: "€2,800m", value2024: "€3,150m", target2025: "€3,500m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-nonmotor", name: "Nat Cat Exposure Coverage", value2023: "62%", value2024: "71%", target2025: "85%", unit: "%", trend: "up", status: "at-risk" },
-    { divisionId: "div-health", name: "Health GWP", value2023: "€680m", value2024: "€785m", target2025: "€900m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Provider Network Size", value2023: "4,800", value2024: "6,200", target2025: "8,000", unit: "providers", trend: "up", status: "on-track" },
-    { divisionId: "div-health", name: "Claims Digital Rate", value2023: "45%", value2024: "62%", target2025: "80%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Life GWP", value2023: "€5,200m", value2024: "€5,650m", target2025: "€6,100m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Capital-Light Mix", value2023: "32%", value2024: "38%", target2025: "45%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-life", name: "Solvency II Ratio", value2023: "218%", value2024: "222%", target2025: "220%", unit: "%", trend: "stable", status: "on-track" },
-    { divisionId: "div-agency", name: "Active Agencies", value2023: "2,380", value2024: "2,420", target2025: "2,450", unit: "agencies", trend: "stable", status: "on-track" },
-    { divisionId: "div-agency", name: "Policies per Household", value2023: "2.1", value2024: "2.3", target2025: "2.8", unit: "policies", trend: "up", status: "at-risk" },
-    { divisionId: "div-agency", name: "Agent NPS", value2023: "42", value2024: "48", target2025: "55", unit: "score", trend: "up", status: "on-track" },
-    { divisionId: "div-bancassurance", name: "Bancassurance GWP", value2023: "€1,450m", value2024: "€1,720m", target2025: "€2,100m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-bancassurance", name: "Active Bank Advisors", value2023: "4,200", value2024: "6,800", target2025: "10,000", unit: "advisors", trend: "up", status: "at-risk" },
-    { divisionId: "div-bancassurance", name: "Non-Life Bank GWP", value2023: "€480m", value2024: "€620m", target2025: "€800m", unit: "€m", trend: "up", status: "on-track" },
-    { divisionId: "div-corporate", name: "IT Spend Ratio", value2023: "4.2%", value2024: "4.5%", target2025: "4.8%", unit: "%", trend: "up", status: "on-track" },
-    { divisionId: "div-corporate", name: "Digital Adoption Rate", value2023: "42%", value2024: "56%", target2025: "70%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "MTPL Premiums", value2023: "€2,350m", value2024: "€2,438m", target2025: "+4.2% CAGR", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "Motor Other Damage", value2023: "€815m", value2024: "€863m", target2025: "+6.1% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "Telematics Insured Vehicles", value2023: ">9M", value2024: ">10M", target2025: "Scale-up", unit: "vehicles", trend: "up", status: "on-track" },
+    { divisionId: "div-motor", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-nonmotor", name: "Combined Ratio (Non-Motor excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
+    { divisionId: "div-nonmotor", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-nonmotor", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-nonmotor", name: "General TPL Premiums", value2023: "€522m", value2024: "€518m", target2025: "Stabilize", unit: "€m", trend: "stable", status: "on-track" },
+    { divisionId: "div-nonmotor", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-health", name: "Health Combined Ratio", value2023: "n/a", value2024: "87.7%", target2025: "<88%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-health", name: "Health Premiums (Group)", value2023: "€819m", value2024: "€923m", target2025: "€1,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-health", name: "UniSalute Premiums", value2023: "€716m", value2024: "€844m", target2025: "+17.8% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-health", name: "Health Customers", value2023: "~10M", value2024: "~11M", target2025: "Growth", unit: "customers", trend: "up", status: "on-track" },
+    { divisionId: "div-health", name: "Santagostino Centers", value2023: "~40", value2024: "~50", target2025: "Expand", unit: "centers", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "Life Premiums (9M25)", value2023: "€4,928m", value2024: "€5,862m", target2025: "€7,400m (2027)", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "Life Pre-Tax Result", value2023: "€221m", value2024: "€276m", target2025: "+24.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "CSM (Contractual Service Margin)", value2023: "€2,426m", value2024: "€2,619m", target2025: "+7.9%", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "Unit-Linked Premiums", value2023: "€450m", value2024: "€667m", target2025: "+48.1% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "Pension Fund Premiums", value2023: "€1,041m", value2024: "€1,602m", target2025: "+53.9% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-life", name: "Solvency II Ratio (Insurance Group)", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-agency", name: "Agent Channel Life Premiums", value2023: "€1,078m", value2024: "€1,249m", target2025: "+15.9% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-agency", name: "Active Agencies", value2023: "2,380", value2024: "2,400+", target2025: "2,450", unit: "agencies", trend: "stable", status: "on-track" },
+    { divisionId: "div-agency", name: "Policies per Household", value2023: "2.1", value2024: "2.3", target2025: "3.0 (2027)", unit: "policies", trend: "up", status: "at-risk" },
+    { divisionId: "div-agency", name: "Insurance Family Specialists", value2023: "1,500", value2024: "1,800", target2025: "1,800 certified", unit: "specialists", trend: "up", status: "on-track" },
+    { divisionId: "div-bancassurance", name: "Bancassurance Life Premiums", value2023: "€2,361m", value2024: "€2,564m", target2025: "+8.5% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-bancassurance", name: "Arca Assicurazioni (Non-Life)", value2023: "€230m", value2024: "€257m", target2025: "+11.6% YoY", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "div-bancassurance", name: "Active Bank Advisors", value2023: "4,200", value2024: "6,800", target2025: "10,000 (2027)", unit: "advisors", trend: "up", status: "at-risk" },
+    { divisionId: "div-corporate", name: "Group Solvency II (Consolidated)", value2023: "212%", value2024: "220%", target2025: ">200%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-corporate", name: "Insurance Group Solvency II", value2023: "260%", value2024: "265%", target2025: ">250%", unit: "%", trend: "up", status: "on-track" },
+    { divisionId: "div-corporate", name: "Group Net Result (9M25)", value2023: "€681m", value2024: "€1,086m", target2025: "€3,800m cumul. (2025-2027)", unit: "€m", trend: "up", status: "on-track" },
     { divisionId: "div-corporate", name: "DORA Compliance", value2023: "35%", value2024: "62%", target2025: "100%", unit: "%", trend: "up", status: "at-risk" },
   ];
 
