@@ -521,6 +521,9 @@ function DashboardContent() {
             {/* AI Executive Intelligence - Portfolio-level insights and recommendations */}
             <AIExecutiveInsights />
 
+            {/* Unified Metrics Section - VRO and PMO side by side */}
+            <UnifiedMetricsSection onDrillDown={handleDrillDown} />
+
             {/* Critical AI Agent Alerts - Insurance-specific predictions and recommendations */}
             <div className="space-y-3" data-testid="critical-alerts-section">
               <div className="flex items-center justify-between">
@@ -549,9 +552,6 @@ function DashboardContent() {
                 ))}
               </div>
             </div>
-            
-            {/* Unified Metrics Section - VRO and PMO side by side */}
-            <UnifiedMetricsSection onDrillDown={handleDrillDown} />
 
             {/* Data Sources & Citations */}
             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
