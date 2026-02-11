@@ -1573,6 +1573,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       await seedAllData();
       console.log('[Seed] All base data seeded (divisions, KPIs, company, SAFe, etc.).');
       
+      // Clear existing projects first to allow full reseed with all details
+      const existingProjects = await storage.getProjects();
+      console.log(`[Seed] Deleting ${existingProjects.length} existing projects...`);
+      for (const proj of existingProjects) {
+        await storage.deleteProject(proj.id);
+      }
+      console.log('[Seed] Existing projects deleted.');
+      
       // Map business unit / division names to canonical division IDs
       const buToDivisionId: Record<string, string> = {
         'Motor Insurance': 'motor',
