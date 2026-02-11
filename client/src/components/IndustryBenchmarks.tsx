@@ -28,15 +28,15 @@ const NEE_GREEN = "#2E7D32";
 const COMPETITOR_GRAY = "#94a3b8";
 
 function getBarColor(name: string): string {
-  return name === "NextEra Energy" ? NEE_BLUE : COMPETITOR_GRAY;
+  return name === "Unipol Assicurazioni" ? NEE_BLUE : COMPETITOR_GRAY;
 }
 
 export function MarketShareChart() {
   const data = industryBenchmarks.map(c => ({
-    name: c.name.replace("NextEra Energy", "NEE").replace("Duke Energy", "Duke").replace("Southern Company", "Southern"),
+    name: c.name.replace("Unipol Assicurazioni", "Unipol").replace("Duke Energy", "Duke").replace("Southern Company", "Southern"),
     volume: c.prtVolume2024,
     share: c.marketShare,
-    isNEE: c.name === "NextEra Energy"
+    isNEE: c.name === "Unipol Assicurazioni"
   })).sort((a, b) => b.volume - a.volume);
 
   return (
@@ -168,8 +168,8 @@ export function YearOverYearChart() {
 }
 
 export function CompetitorCards() {
-  const topCompetitors = industryBenchmarks.filter(c => c.name !== "NextEra Energy").slice(0, 4);
-  const nee = industryBenchmarks.find(c => c.name === "NextEra Energy")!;
+  const topCompetitors = industryBenchmarks.filter(c => c.name !== "Unipol Assicurazioni").slice(0, 4);
+  const nee = industryBenchmarks.find(c => c.name === "Unipol Assicurazioni")!;
 
   return (
     <Card className="bg-card" data-testid="card-competitor-comparison">
