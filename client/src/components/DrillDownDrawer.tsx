@@ -1509,6 +1509,52 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     'tmo-at-risk': 'Convene an emergency meeting on the Field Mobility device shortage (Critical, €8M at risk) — this is the highest-value risk item. Assign a dedicated data quality team to the Analytics Rollout issues in 2 regions (€3M at risk). Negotiate the Training Platform vendor timeline slip (€1M at risk).',
   };
 
+  const metricToProjects: Record<string, string[]> = {
+    'current-roi': ['proj-motor-claims', 'proj-agency-crm', 'proj-banca-uniport'],
+    'net-present-value': ['proj-life-capitallight', 'proj-banca-uniport', 'proj-motor-pricing'],
+    'timeline-progress': ['proj-motor-claims', 'proj-health-integration', 'proj-nonmotor-natcat'],
+    'budget-utilization': ['proj-motor-claims', 'proj-agency-crm', 'proj-motor-pricing', 'proj-health-phygital'],
+    'cycle-time': ['proj-motor-claims', 'proj-motor-pricing', 'proj-agency-crm'],
+    'flow-efficiency': ['proj-motor-claims', 'proj-banca-uniport', 'proj-health-phygital'],
+    'throughput': ['proj-motor-pricing', 'proj-agency-crm', 'proj-nonmotor-natcat'],
+    'wip-items': ['proj-motor-claims', 'proj-banca-uniport', 'proj-life-capitallight'],
+    'vro-metric-001': ['proj-motor-claims', 'proj-banca-uniport', 'proj-health-phygital'],
+    'vro-metric-002': ['proj-motor-pricing', 'proj-agency-crm', 'proj-nonmotor-natcat'],
+    'vro-metric-003': ['proj-motor-claims', 'proj-agency-specialist', 'proj-banca-uniport', 'proj-life-capitallight'],
+    'vro-metric-004': ['proj-health-integration', 'proj-nonmotor-natcat', 'proj-banca-nonlife'],
+    'vro-metric-005': ['proj-motor-pricing', 'proj-motor-claims', 'proj-agency-crm', 'proj-banca-uniport'],
+    'governance-decisions': ['proj-nonmotor-natcat', 'proj-motor-pricing', 'proj-banca-uniport'],
+    'governance-pending': ['proj-nonmotor-natcat', 'proj-banca-uniport', 'proj-agency-specialist'],
+    'governance-compliance': ['proj-motor-pricing', 'proj-banca-uniport', 'proj-nonmotor-natcat'],
+    'governance-high-risks': ['proj-nonmotor-natcat', 'proj-health-integration', 'proj-motor-claims'],
+    'governance-cro': ['proj-motor-claims', 'proj-nonmotor-natcat', 'proj-banca-uniport', 'proj-motor-pricing'],
+    'planning-phase': ['proj-motor-claims', 'proj-agency-crm', 'proj-motor-pricing'],
+    'planning-progress': ['proj-motor-claims', 'proj-banca-uniport', 'proj-agency-crm'],
+    'planning-budget': ['proj-motor-pricing', 'proj-banca-uniport', 'proj-health-phygital'],
+    'planning-deadlines': ['proj-health-integration', 'proj-banca-uniport', 'proj-motor-claims'],
+    'planning-projects': ['proj-motor-claims', 'proj-agency-crm', 'proj-banca-uniport', 'proj-motor-pricing'],
+    'finops-budget': ['proj-motor-claims', 'proj-banca-uniport', 'proj-nonmotor-natcat'],
+    'finops-spend': ['proj-motor-pricing', 'proj-health-phygital', 'proj-banca-uniport'],
+    'finops-forecast': ['proj-motor-claims', 'proj-banca-uniport', 'proj-life-capitallight'],
+    'finops-savings': ['proj-motor-claims', 'proj-agency-crm', 'proj-motor-pricing'],
+    'finops-profit': ['proj-motor-claims', 'proj-banca-uniport', 'proj-life-capitallight'],
+    'ocm-readiness': ['proj-agency-crm', 'proj-agency-specialist', 'proj-motor-claims'],
+    'ocm-training': ['proj-agency-specialist', 'proj-agency-crm', 'proj-banca-nonlife'],
+    'ocm-sentiment': ['proj-agency-crm', 'proj-motor-claims', 'proj-banca-uniport'],
+    'ocm-satisfaction': ['proj-agency-specialist', 'proj-agency-crm', 'proj-banca-nonlife'],
+    'ocm-staff': ['proj-motor-claims', 'proj-agency-crm', 'proj-banca-uniport'],
+    'tmo-adoption': ['proj-motor-claims', 'proj-agency-crm', 'proj-health-phygital'],
+    'tmo-users': ['proj-motor-claims', 'proj-agency-crm', 'proj-banca-uniport'],
+    'tmo-initiatives': ['proj-motor-claims', 'proj-banca-uniport', 'proj-health-phygital'],
+    'tmo-value': ['proj-motor-claims', 'proj-banca-uniport', 'proj-motor-pricing'],
+    'tmo-at-risk': ['proj-health-integration', 'proj-nonmotor-natcat', 'proj-banca-nonlife'],
+  };
+
+  const linkedProjectIds = metricToProjects[resolvedEntityId] || [];
+  const linkedEnrichedProjects = linkedProjectIds
+    .map(pid => enrichedProjects.find(p => p.id === pid))
+    .filter((p): p is EnrichedProject => !!p);
+
   const metricDrilldown = metricConfig ? {
     entityType: 'metric' as const,
     entityId: parsedEntityId,
@@ -1519,7 +1565,13 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
       : ['integrated-management' as AgentType, 'tmo' as AgentType, 'planning' as AgentType],
     events: [],
     metrics: metricConfig.metrics,
-    projectBreakdown: metricConfig.projectBreakdown,
+    projectBreakdown: linkedEnrichedProjects.length > 0
+      ? linkedEnrichedProjects.map(p => ({
+          name: p.name,
+          value: p.status === 'green' ? 'On Track' : p.status === 'amber' ? 'At Risk' : 'Critical',
+          budget: `${formatValueWithUnit(p.budget.spent, p.budget.unit)} / ${formatValueWithUnit(p.budget.total, p.budget.unit)}`
+        }))
+      : metricConfig.projectBreakdown,
     actions: (metricConfig as any).pendingAlerts?.length > 0 ? [] : [
       { id: 'narrative', label: (actionNarratives as Record<string, string>)[resolvedEntityId] || metricConfig.insight, type: 'investigate' },
     ],
@@ -1532,11 +1584,16 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
     ],
     aiInsight: metricConfig.insight,
     summary: metricConfig.summary,
-    relatedEntities: (metricConfig as any).pendingAlerts?.length > 0 ? [] : [
-      { type: 'Portfolio', id: 'PF-TMO', name: 'Transformation Office Portfolio' },
-      { type: 'OKR', id: 'OKR-Q4-01', name: 'Improve Operational Efficiency' },
-      { type: 'Project', id: 'PRJ-DIG-001', name: 'Digital Transformation Initiative' }
-    ],
+    relatedEntities: linkedEnrichedProjects.length > 0
+      ? linkedEnrichedProjects.map(p => ({
+          type: 'Project',
+          id: p.id,
+          name: p.name,
+          status: p.status,
+          entityType: 'project',
+          entityId: p.id
+        }))
+      : [],
     traceability: {
       sourceSystem: metricConfig.category === 'VRO' ? 'VRO Analytics' : 'PMO Flow Metrics',
       sourceId: `MET-${parsedEntityId.toUpperCase().slice(0, 8)}`,
@@ -1546,10 +1603,10 @@ export function DrillDownDrawer({ isOpen, onClose, entityType, entityId, dataMod
         { source: 'Historical Analytics', freshness: 'Daily refresh' },
         { source: 'AI Prediction Engine', freshness: '< 5 min' }
       ],
-      linkedProjects: metricConfig.projectBreakdown.slice(0, 3).map((p, i) => ({
-        id: `PRJ-${String(i + 1).padStart(3, '0')}`,
+      linkedProjects: linkedEnrichedProjects.map(p => ({
+        id: p.id,
         name: p.name,
-        status: i === 0 ? 'green' : i === 1 ? 'amber' : 'green'
+        status: p.status
       }))
     }
   } : null;
