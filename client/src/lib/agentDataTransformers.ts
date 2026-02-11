@@ -649,12 +649,11 @@ export function getObjectivesFromDivisions(mode: DataMode): TransformedObjective
       status: status as 'on-track' | 'at-risk' | 'ahead',
       keyResults: okr.keyResults.map((kr, j) => {
         const krProgress = Math.min(100, Math.max(0, kr.progress + mult.progressBoost));
-        // Format values with proper unit placement ($ before number, M after)
         const formatWithUnit = (value: number, unit: string): string => {
-          if (unit === '$m' || unit === '$M') {
-            return `$${value}M`;
-          } else if (unit.startsWith('$')) {
-            return `$${value}${unit.slice(1).toUpperCase()}`;
+          if (unit === '€m' || unit === '€M' || unit === '$m' || unit === '$M') {
+            return `€${value}M`;
+          } else if (unit.startsWith('€') || unit.startsWith('$')) {
+            return `€${value}${unit.slice(1).toUpperCase()}`;
           }
           return `${value}${unit}`;
         };

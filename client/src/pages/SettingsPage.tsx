@@ -358,7 +358,7 @@ function PortfolioStats() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total ROI Value</CardDescription>
-            <CardTitle className="text-2xl">${metrics?.financial.totalRoiValue}M</CardTitle>
+            <CardTitle className="text-2xl">€{metrics?.financial.totalRoiValue}M</CardTitle>
           </CardHeader>
         </Card>
         <Card>

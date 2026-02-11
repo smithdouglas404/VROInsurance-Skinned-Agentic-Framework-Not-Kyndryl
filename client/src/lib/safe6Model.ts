@@ -385,7 +385,7 @@ export interface FinancialSnapshot {
   roiConfidence: number;
   paybackMonths: number;
   
-  currency: '$' | '$' | '€';
+  currency: '€';
 }
 
 // ===================== CROSS-CUTTING: RISK =====================
