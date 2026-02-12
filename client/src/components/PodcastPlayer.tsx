@@ -114,7 +114,7 @@ export function PodcastPlayer() {
 
   return (
     <div className="relative" data-testid="podcast-player-section">
-      {!showPlayer && !isGenerating ? (
+      {!showPlayer ? (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
