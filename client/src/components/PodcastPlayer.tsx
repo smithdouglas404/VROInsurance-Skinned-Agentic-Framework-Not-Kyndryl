@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp, Minimize2, Maximize2, Clock, Lock } from "lucide-react";
+import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp, Minimize2, Maximize2, Clock, Lock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -43,6 +43,7 @@ function FloatingPlayer({
   onClose: () => void;
   allPodcasts: PodcastData[];
   onSelectPodcast: (p: PodcastData) => void;
+  onDeletePodcast: (id: string) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -301,6 +302,19 @@ function FloatingPlayer({
                     {ep.id === podcast.id && (
                       <div className="h-2 w-2 rounded-full bg-green-400 flex-shrink-0 animate-pulse" />
                     )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirm("Delete this episode?")) {
+                          onDeletePodcast(ep.id);
+                        }
+                      }}
+                      className="p-1 rounded hover:bg-red-500/30 text-purple-400 hover:text-red-300 transition-colors flex-shrink-0"
+                      data-testid={`button-delete-podcast-${ep.id}`}
+                      title="Delete episode"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </button>
                 ))}
               </div>
@@ -436,6 +450,19 @@ export function PodcastPlayer() {
       if (err.message === "daily_limit") {
         setShowCodePrompt(true);
       }
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/podcast/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/podcasts"] });
+      setSelectedPodcast(null);
     },
   });
 
@@ -612,6 +639,7 @@ export function PodcastPlayer() {
           onClose={() => setShowFloatingPlayer(false)}
           allPodcasts={allPodcasts.filter(p => p.status === "ready" || p.status === "transcript-only")}
           onSelectPodcast={(p) => setSelectedPodcast(p)}
+          onDeletePodcast={(id) => deleteMutation.mutate(id)}
         />
       )}
     </>
