@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 
 interface PageContext {
   pageName: string;
@@ -392,7 +393,7 @@ export function PageAgentWizard({ context, agentName = 'AI Agent', onDrillDown }
                         <span className="text-sm">Thinking...</span>
                       </div>
                     ) : (
-                      <p className="text-sm text-gray-800 whitespace-pre-wrap">{chatResponse}</p>
+                      <MarkdownRenderer content={chatResponse} className="text-gray-800" />
                     )}
                   </div>
                 </div>

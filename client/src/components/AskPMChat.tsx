@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { 
   MessageCircle, 
   Send, 
@@ -34,116 +35,6 @@ interface Message {
   isActionConfirmation?: boolean;
 }
 
-function MarkdownRenderer({ content, onNavigate }: { content: string; onNavigate: (path: string) => void }) {
-  const lines = content.split('\n');
-  
-  const renderInline = (text: string): React.ReactNode => {
-    const parts: React.ReactNode[] = [];
-    let remaining = text;
-    let keyCounter = 0;
-    
-    while (remaining.length > 0) {
-      // Check for project links first: [Project Name](proj-id)
-      const linkMatch = remaining.match(/\[([^\]]+)\]\((proj-[a-z0-9-]+)\)/);
-      if (linkMatch && linkMatch.index !== undefined) {
-        if (linkMatch.index > 0) {
-          // Process any bold text in the prefix
-          const prefix = remaining.slice(0, linkMatch.index);
-          parts.push(...renderTextWithBold(prefix, keyCounter));
-          keyCounter += 10;
-        }
-        const projectName = linkMatch[1];
-        const projectId = linkMatch[2];
-        parts.push(
-          <button
-            key={`link${keyCounter++}`}
-            onClick={() => onNavigate(`/project/${projectId}`)}
-            className="text-purple-600 hover:text-purple-800 underline font-medium cursor-pointer bg-purple-50 hover:bg-purple-100 px-1 py-0.5 rounded transition-colors"
-          >
-            {projectName}
-          </button>
-        );
-        remaining = remaining.slice(linkMatch.index + linkMatch[0].length);
-        continue;
-      }
-      
-      // Check for bold text: **text**
-      const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
-      if (boldMatch && boldMatch.index !== undefined) {
-        if (boldMatch.index > 0) {
-          parts.push(<span key={`t${keyCounter++}`}>{remaining.slice(0, boldMatch.index)}</span>);
-        }
-        parts.push(<strong key={`b${keyCounter++}`} className="font-bold text-gray-900">{boldMatch[1]}</strong>);
-        remaining = remaining.slice(boldMatch.index + boldMatch[0].length);
-        continue;
-      }
-      
-      parts.push(<span key={`r${keyCounter++}`}>{remaining}</span>);
-      break;
-    }
-    
-    return parts.length > 0 ? <>{parts}</> : text;
-  };
-  
-  const renderTextWithBold = (text: string, startKey: number): React.ReactNode[] => {
-    const parts: React.ReactNode[] = [];
-    let remaining = text;
-    let keyCounter = startKey;
-    
-    while (remaining.length > 0) {
-      const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
-      if (boldMatch && boldMatch.index !== undefined) {
-        if (boldMatch.index > 0) {
-          parts.push(<span key={`pre${keyCounter++}`}>{remaining.slice(0, boldMatch.index)}</span>);
-        }
-        parts.push(<strong key={`bold${keyCounter++}`} className="font-bold text-gray-900">{boldMatch[1]}</strong>);
-        remaining = remaining.slice(boldMatch.index + boldMatch[0].length);
-        continue;
-      }
-      parts.push(<span key={`txt${keyCounter++}`}>{remaining}</span>);
-      break;
-    }
-    return parts;
-  };
-  
-  const renderLine = (line: string, index: number): React.ReactNode => {
-    const trimmed = line.trim();
-    
-    if (trimmed.startsWith('### ')) {
-      return <h4 key={index} className="font-bold text-purple-700 mt-3 mb-1 text-base">{renderInline(trimmed.slice(4))}</h4>;
-    }
-    if (trimmed.startsWith('## ')) {
-      return <h3 key={index} className="font-bold text-purple-800 mt-4 mb-2 text-base">{renderInline(trimmed.slice(3))}</h3>;
-    }
-    if (trimmed.startsWith('# ')) {
-      return <h2 key={index} className="font-bold text-purple-900 text-lg mt-3 mb-2 border-b border-purple-200 pb-1">{renderInline(trimmed.slice(2))}</h2>;
-    }
-    
-    if (trimmed.startsWith('• ') || trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      const bulletContent = trimmed.slice(2);
-      const leadingSpaces = line.length - line.trimStart().length;
-      const indentLevel = Math.floor(leadingSpaces / 2);
-      return (
-        <div key={index} className="flex gap-2 my-1" style={{ marginLeft: indentLevel * 16 }}>
-          <span className="text-purple-500 flex-shrink-0">•</span>
-          <span className="flex-1">{renderInline(bulletContent)}</span>
-        </div>
-      );
-    }
-    
-    if (trimmed === '') {
-      return <div key={index} className="h-2" />;
-    }
-    
-    return <p key={index} className="my-1">{renderInline(trimmed)}</p>;
-  };
-  
-  return (
-    <div className="text-sm leading-relaxed">
-      {lines.map((line, index) => renderLine(line, index))}
-    </div>
-  );
-}
 
 export function AskPMChat() {
   const [, setLocation] = useLocation();

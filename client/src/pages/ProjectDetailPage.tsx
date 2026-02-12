@@ -1,6 +1,7 @@
 import { useParams, useLocation } from "wouter";
 import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   ArrowLeft, 
@@ -411,9 +412,7 @@ export default function ProjectDetailPage() {
                   <span>Generating executive summary...</span>
                 </div>
               ) : executiveSummary ? (
-                <div className="prose prose-sm max-w-none text-gray-700 whitespace-pre-wrap">
-                  {executiveSummary}
-                </div>
+                <MarkdownRenderer content={executiveSummary} className="text-gray-700" />
               ) : null}
             </div>
           </motion.div>

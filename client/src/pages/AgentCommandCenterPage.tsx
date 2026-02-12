@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Brain,
@@ -990,7 +991,11 @@ export default function AgentCommandCenterPage() {
                               ? 'bg-blue-600 text-white'
                               : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
                           }`}>
-                            <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                            {message.role === 'assistant' ? (
+                              <MarkdownRenderer content={message.content} />
+                            ) : (
+                              <p className="text-sm">{message.content}</p>
+                            )}
                             <p className={`text-xs mt-2 ${message.role === 'user' ? 'text-blue-200' : 'text-gray-400'}`}>
                               {message.timestamp.toLocaleTimeString()}
                             </p>

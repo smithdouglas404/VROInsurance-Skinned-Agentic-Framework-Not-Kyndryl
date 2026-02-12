@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { EntityDrilldown, AgentType } from '@/lib/dataHub';
+import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 
 interface AICoPilotProps {
   drilldown: EntityDrilldown;
@@ -349,7 +350,7 @@ function AgentCard({
                                 <span className="text-sm">Analyzing...</span>
                               </div>
                             ) : (
-                              <p className="text-sm text-purple-800 whitespace-pre-wrap">{chatResponse}</p>
+                              <MarkdownRenderer content={chatResponse} className="text-purple-800" />
                             )}
                           </div>
                         </div>

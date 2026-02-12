@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { 
   Bot, 
   MessageSquare, 
@@ -859,7 +860,11 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                               : 'bg-gray-100 text-gray-900'
                           }`}
                         >
-                          <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                          {msg.role === 'assistant' ? (
+                            <MarkdownRenderer content={msg.content} />
+                          ) : (
+                            <p className="text-sm">{msg.content}</p>
+                          )}
                         </div>
                       </div>
                     ))}
