@@ -38,7 +38,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
-import type { Feature, Story, Task, Milestone, Resource, Dependency } from "@/lib/safeProjectData";
+interface Feature { id: string; name: string; description?: string; status?: string; storyPoints?: number; acceptanceCriteria?: string; stories?: Story[]; [key: string]: any; }
+interface Story { id: string; name: string; description?: string; status?: string; storyPoints?: number; tasks?: Task[]; [key: string]: any; }
+interface Task { id: string; name: string; description?: string; status?: string; assignee?: string; [key: string]: any; }
+interface Milestone { id: string; name: string; targetDate?: string; status?: string; [key: string]: any; }
+interface Resource { id: string; name: string; role?: string; allocation?: number; [key: string]: any; }
+interface Dependency { id: string; name?: string; type?: string; status?: string; targetProjectName?: string; [key: string]: any; }
 
 const statusColors = {
   green: 'bg-green-500',

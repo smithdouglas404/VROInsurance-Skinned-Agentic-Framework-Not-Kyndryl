@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { PMOProject, SAFePortfolioStage } from '@/lib/buPrograms';
+import { type PMOProject, type SAFePortfolioStage } from '@/hooks/usePortfolioData';
 import { formatValueWithUnit } from '@/lib/formatters';
 
 interface PMOProjectWorkspaceProps {

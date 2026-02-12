@@ -3,10 +3,29 @@
 // Merges pmoProjects, vroPrograms, riskIssues, buPortfolios with live events
 // ============================================================================
 
-import { pmoProjects, vroPrograms, riskIssues, buPortfolios, PMOProject, VROProgram, RiskIssue, BUPortfolio } from './buPrograms';
+import type { PMOProject, VROProgram, RiskIssue, BUPortfolio } from './buPrograms';
 import { SimulationEvent } from './liveSimulation';
-import { getProjectsByMetricId, EXPANDED_PMO_PROJECTS } from './unifiedMetrics';
 import { formatValueInMillions, formatValueWithUnit } from './formatters';
+
+let _pmoProjects: PMOProject[] = [];
+let _vroPrograms: VROProgram[] = [];
+let _riskIssues: RiskIssue[] = [];
+let _buPortfolios: BUPortfolio[] = [];
+
+export function setDataHubStore(data: { pmoProjects: PMOProject[]; vroPrograms: VROProgram[]; riskIssues: RiskIssue[]; buPortfolios: BUPortfolio[] }) {
+  _pmoProjects = data.pmoProjects;
+  _vroPrograms = data.vroPrograms;
+  _riskIssues = data.riskIssues;
+  _buPortfolios = data.buPortfolios;
+}
+
+function getProjectsByStage(stage: string): PMOProject[] {
+  if (stage === 'implementing') return _pmoProjects.filter(p => p.safeStage === 'implementing');
+  if (stage === 'on-track') return _pmoProjects.filter(p => p.status === 'green');
+  if (stage === 'at-risk') return _pmoProjects.filter(p => p.status === 'amber' || p.status === 'red');
+  if (stage === 'critical') return _pmoProjects.filter(p => p.status === 'red');
+  return _pmoProjects;
+}
 
 export type AgentType = 'integrated-management' | 'tmo' | 'finops' | 'okr' | 'governance' | 'planning' | 'ocm';
 
@@ -281,32 +300,32 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
   }
   
   // Filter projects/programs based on agent focus
-  let filteredProjects = [...pmoProjects];
-  let filteredPrograms = [...vroPrograms];
-  let filteredRisks = [...riskIssues];
+  let filteredProjects = [..._pmoProjects];
+  let filteredPrograms = [..._vroPrograms];
+  let filteredRisks = [..._riskIssues];
   
   // Agent-specific filtering
   switch (agentId) {
     case 'governance':
-      filteredRisks = riskIssues;
-      filteredProjects = pmoProjects.filter(p => p.bu === 'Corporate & Other' || p.risks.length > 1);
+      filteredRisks = _riskIssues;
+      filteredProjects = _pmoProjects.filter(p => p.bu === 'Corporate & Other' || p.risks.length > 1);
       break;
     case 'finops':
-      filteredProjects = pmoProjects.filter(p => p.budget.spent / p.budget.total > 0.7);
-      filteredPrograms = vroPrograms.filter(p => p.roiValue > 20);
+      filteredProjects = _pmoProjects.filter(p => p.budget.spent / p.budget.total > 0.7);
+      filteredPrograms = _vroPrograms.filter(p => p.roiValue > 20);
       break;
     case 'ocm':
-      filteredProjects = pmoProjects.filter(p => p.safe.okr !== undefined);
+      filteredProjects = _pmoProjects.filter(p => p.safe.okr !== undefined);
       break;
     case 'okr':
-      filteredProjects = pmoProjects.filter(p => p.safe.okr !== undefined);
-      filteredPrograms = vroPrograms.filter(p => p.safe.okr !== undefined);
+      filteredProjects = _pmoProjects.filter(p => p.safe.okr !== undefined);
+      filteredPrograms = _vroPrograms.filter(p => p.safe.okr !== undefined);
       break;
     case 'planning':
-      filteredProjects = pmoProjects.filter(p => p.timeline.elapsed / p.timeline.total < 0.8);
+      filteredProjects = _pmoProjects.filter(p => p.timeline.elapsed / p.timeline.total < 0.8);
       break;
     case 'tmo':
-      filteredPrograms = vroPrograms.filter(p => p.valueStatus === 'accelerating' || p.valueStatus === 'at-risk');
+      filteredPrograms = _vroPrograms.filter(p => p.valueStatus === 'accelerating' || p.valueStatus === 'at-risk');
       break;
   }
   
@@ -332,7 +351,7 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
     projects: filteredProjects,
     programs: filteredPrograms,
     risks: filteredRisks,
-    portfolios: buPortfolios,
+    portfolios: _buPortfolios,
     events: viewMode === 'realtime' ? relevantEvents : [], // No live events in snapshot mode
     metrics,
     crossAgentMessages: viewMode === 'realtime' ? crossAgentMessages : [] // No live messages in snapshot mode
@@ -511,8 +530,8 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
       
     case 'wip-items':
     case 'implementing': {
-      const wipProjects = getProjectsByMetricId('implementing');
-      const allProjects = EXPANDED_PMO_PROJECTS;
+      const wipProjects = getProjectsByStage('implementing');
+      const allProjects = _pmoProjects;
       entityName = `Work In Progress - ${wipProjects.length} Projects`;
       relatedAgents.push('integrated-management', 'governance');
       calculationMethod = 'Projects currently in Implementing stage per SAFe 6.0 Kanban flow';
@@ -538,8 +557,8 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
     
     case 'on-track':
     case 'onTrack': {
-      const onTrackProjects = getProjectsByMetricId('on-track');
-      const allProjects = EXPANDED_PMO_PROJECTS;
+      const onTrackProjects = getProjectsByStage('on-track');
+      const allProjects = _pmoProjects;
       entityName = `On Track Projects - ${onTrackProjects.length} of ${allProjects.length}`;
       relatedAgents.push('integrated-management', 'integrated-management');
       calculationMethod = 'Projects with green status - budget and timeline on target';
@@ -563,8 +582,8 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
     
     case 'at-risk':
     case 'atRisk': {
-      const atRiskProjects = getProjectsByMetricId('at-risk');
-      const allProjects = EXPANDED_PMO_PROJECTS;
+      const atRiskProjects = getProjectsByStage('at-risk');
+      const allProjects = _pmoProjects;
       entityName = `At Risk Projects - ${atRiskProjects.length} of ${allProjects.length}`;
       relatedAgents.push('integrated-management', 'governance', 'integrated-management');
       calculationMethod = 'Projects with amber status - requiring attention';
@@ -587,8 +606,8 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
     }
     
     case 'critical': {
-      const criticalProjects = getProjectsByMetricId('critical');
-      const allProjects = EXPANDED_PMO_PROJECTS;
+      const criticalProjects = getProjectsByStage('critical');
+      const allProjects = _pmoProjects;
       entityName = `Critical Projects - ${criticalProjects.length} of ${allProjects.length}`;
       relatedAgents.push('integrated-management', 'governance', 'integrated-management');
       calculationMethod = 'Projects with red status - immediate intervention required';
@@ -611,7 +630,7 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
     
     case 'active-projects':
     case 'all-projects': {
-      const allProjects = EXPANDED_PMO_PROJECTS;
+      const allProjects = _pmoProjects;
       entityName = `All Active Projects - ${allProjects.length}`;
       relatedAgents.push('integrated-management', 'integrated-management');
       calculationMethod = 'Complete portfolio of transformation projects';
@@ -969,7 +988,7 @@ export function getEntityDrilldown(entityType: string, entityId: string, events:
   
   switch (entityType) {
     case 'project':
-      entity = pmoProjects.find(p => p.id === entityId);
+      entity = _pmoProjects.find(p => p.id === entityId);
       if (entity) {
         const proj = entity as PMOProject;
         relatedAgents = ['integrated-management', 'governance', 'ocm'];
@@ -986,7 +1005,7 @@ export function getEntityDrilldown(entityType: string, entityId: string, events:
       }
       break;
     case 'program':
-      entity = vroPrograms.find(p => p.id === entityId);
+      entity = _vroPrograms.find(p => p.id === entityId);
       if (entity) {
         const prog = entity as VROProgram;
         relatedAgents = ['integrated-management', 'finops', 'okr'];
@@ -1002,7 +1021,7 @@ export function getEntityDrilldown(entityType: string, entityId: string, events:
       }
       break;
     case 'risk':
-      entity = riskIssues.find(r => r.id === entityId);
+      entity = _riskIssues.find(r => r.id === entityId);
       if (entity) {
         const risk = entity as RiskIssue;
         relatedAgents = ['governance', 'integrated-management', 'integrated-management'];
@@ -1014,7 +1033,7 @@ export function getEntityDrilldown(entityType: string, entityId: string, events:
       }
       break;
     case 'portfolio':
-      entity = buPortfolios.find(p => p.id === entityId);
+      entity = _buPortfolios.find(p => p.id === entityId);
       if (entity) {
         const portfolio = entity as BUPortfolio;
         relatedAgents = ['integrated-management', 'integrated-management', 'finops', 'tmo'];

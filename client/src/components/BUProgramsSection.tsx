@@ -7,13 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  pmoProjects, vroPrograms, riskIssues,
-  pmoSummary, vroSummary, riskSummary,
-  PMOProject, VROProgram, RiskIssue, ProactiveAction, AISignal,
-  buPortfolios, BUPortfolio
-} from "@/lib/buPrograms";
-import { challenges, VROMetric } from "@/lib/data";
+import { usePMOProjects, useVROPrograms, useRiskIssues, useBUPortfolios, useChallenges, type PMOProject, type VROProgram, type RiskIssue, type BUPortfolio, type AISignal, type ProactiveAction, type TrendPoint, type SAFeMetrics, type SAFePortfolioStage, type Challenge, type VROMetric } from '@/hooks/usePortfolioData';
 import { type ProjectDependency } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { 
@@ -1062,7 +1056,7 @@ interface UnifiedProject {
   // AI
   aiInsight: string;
   aiConfidence: number;
-  proactiveAction?: { action: string; impact: string; type: 'mitigate' | 'accelerate' | 'investigate' | 'escalate' };
+  proactiveAction?: { action: string; impact: string; type: string };
 }
 
 interface LiveAgentAlert {
@@ -1371,7 +1365,8 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
 }
 
 // Helper to merge PMO + VRO data into unified format
-function createUnifiedProjects(): UnifiedProject[] {
+function createUnifiedProjects(pmoProjects: PMOProject[], vroPrograms: VROProgram[]): UnifiedProject[] {
+  if (pmoProjects.length === 0) return [];
   return pmoProjects.map(pmo => {
     const matchingVRO = vroPrograms.find(v => v.bu === pmo.bu) || vroPrograms[0];
     return {
@@ -1410,6 +1405,12 @@ const AGENT_ALERTS: Omit<LiveAgentAlert, 'projectId' | 'timestamp'>[] = [
 ];
 
 export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionProps) {
+  const { pmoProjects, pmoSummary } = usePMOProjects();
+  const { vroPrograms, vroSummary } = useVROPrograms();
+  const { riskIssues, riskSummary } = useRiskIssues();
+  const { buPortfolios } = useBUPortfolios();
+  const { data: challenges = [] } = useChallenges();
+
   const [selectedBU, setSelectedBU] = useState<string | null>(null);
   const [pulseActive, setPulseActive] = useState(true);
   const [selectedProject, setSelectedProject] = useState<PMOProject | null>(null);
@@ -1418,7 +1419,7 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
   const [liveAlerts, setLiveAlerts] = useState<Map<string, LiveAgentAlert>>(new Map());
   
   // Generate unified projects (VRO + PMO combined)
-  const unifiedProjects = createUnifiedProjects();
+  const unifiedProjects = createUnifiedProjects(pmoProjects, vroPrograms);
   
   // Get projects for selected BU (now always unified)
   const filteredUnified = selectedBU 

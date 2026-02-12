@@ -1,15 +1,115 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, TrendingDown, Info, ChevronDown, ChevronUp, Calculator, Target, Layers, ChevronRight, FileText, BarChart3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSimulation } from '@/lib/liveSimulationEngine';
-import type { VROAggregatedMetric, TraceableMetricBreakdown } from '@/lib/unifiedMetrics';
-import { getFullTraceabilityChain, OKRS } from '@/lib/unifiedMetrics';
+import { usePortfolioData } from '@/hooks/usePortfolioData';
+
+interface TraceableMetricBreakdown {
+  level: 'okr' | 'kr' | 'kpi' | 'project';
+  id: string;
+  name: string;
+  value: number;
+  contribution: number;
+  children?: TraceableMetricBreakdown[];
+}
+
+interface VROAggregatedMetric {
+  id: string;
+  name: string;
+  currentValue: number;
+  targetValue: number;
+  unit: string;
+  sourceOKRs: string[];
+  calculationFormula: string;
+  breakdown: { source: string; contribution: number; value: number }[];
+  lastUpdated: Date;
+}
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+
+interface APIKeyResult {
+  id: string;
+  name: string;
+  currentValue: number;
+  targetValue: number;
+  unit: string;
+  status: string;
+}
+
+interface APIOKR {
+  id: string;
+  name: string;
+  description: string;
+  keyResults: APIKeyResult[];
+}
+
+function useOKRsFromAPI() {
+  return useQuery<APIOKR[]>({
+    queryKey: ['/api/okrs'],
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    select: (data: any) => {
+      const okrs = data?.okrs ?? data ?? [];
+      return okrs as APIOKR[];
+    },
+  });
+}
+
+function buildTraceabilityChain(
+  okrId: string,
+  okrs: APIOKR[],
+  pmoProjects: { id: string; name: string; bu: string; status: string; safe: { epicProgress: number; okr?: { objective: string; keyResult: string; progress: number } } }[]
+): TraceableMetricBreakdown | null {
+  const okr = okrs.find(o => o.id === okrId);
+  if (!okr) return null;
+
+  const krChildren: TraceableMetricBreakdown[] = okr.keyResults.map(kr => {
+    const krProgress = kr.targetValue > 0
+      ? Math.min(100, Math.round((kr.currentValue / kr.targetValue) * 100))
+      : 0;
+
+    const matchingProjects = pmoProjects.filter(p =>
+      p.safe?.okr?.keyResult && kr.name &&
+      (p.safe.okr.keyResult.toLowerCase().includes(kr.name.toLowerCase().substring(0, 20)) ||
+       kr.name.toLowerCase().includes((p.safe.okr.keyResult || '').toLowerCase().substring(0, 20)))
+    );
+
+    const projectChildren: TraceableMetricBreakdown[] = matchingProjects.map(p => ({
+      level: 'project' as const,
+      id: p.id,
+      name: p.name,
+      value: p.safe.epicProgress,
+      contribution: p.status === 'green' ? 100 : p.status === 'amber' ? 60 : 30,
+    }));
+
+    return {
+      level: 'kr' as const,
+      id: kr.id,
+      name: kr.name,
+      value: krProgress,
+      contribution: krProgress,
+      children: projectChildren.length > 0 ? projectChildren : undefined,
+    };
+  });
+
+  const overallProgress = krChildren.length > 0
+    ? Math.round(krChildren.reduce((sum, kr) => sum + kr.value, 0) / krChildren.length)
+    : 0;
+
+  return {
+    level: 'okr' as const,
+    id: okr.id,
+    name: okr.name,
+    value: overallProgress,
+    contribution: overallProgress,
+    children: krChildren,
+  };
+}
 
 interface TraceabilityItemProps {
   item: TraceableMetricBreakdown | null;
@@ -89,6 +189,11 @@ interface VROMetricCardProps {
 export function VROMetricCard({ metric, index }: VROMetricCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const { state } = useSimulation();
+  const { data: okrsList } = useOKRsFromAPI();
+  const { data: portfolioData } = usePortfolioData();
+
+  const okrs = okrsList ?? [];
+  const pmoProjects = portfolioData?.pmoProjects ?? [];
   
   const isPulsing = state.pulsingMetrics.includes(`vro-${metric.id}`);
   const progressPercent = Math.min(100, (metric.currentValue / metric.targetValue) * 100);
@@ -237,13 +342,13 @@ export function VROMetricCard({ metric, index }: VROMetricCardProps) {
                         </div>
                         <div className="space-y-2">
                           {metric.sourceOKRs.map(okrId => {
-                            const okr = OKRS.find(o => o.id === okrId);
-                            const traceChain = getFullTraceabilityChain(okrId);
+                            const okr = okrs.find(o => o.id === okrId);
+                            const traceChain = buildTraceabilityChain(okrId, okrs, pmoProjects as any);
                             return (
                               <TraceabilityItem 
                                 key={okrId} 
                                 item={traceChain}
-                                okrName={okr?.objective || okrId}
+                                okrName={okr?.name || okrId}
                               />
                             );
                           })}

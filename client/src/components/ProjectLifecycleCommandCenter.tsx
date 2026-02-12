@@ -33,7 +33,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSimulation } from "@/lib/liveSimulationEngine";
 import { getTaskQueue, getMemoryStore, delegateTask } from "@/lib/agentOrchestrator";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { SAFE_STAGES, SAFE_STAGE_LABELS } from "@/lib/unifiedMetrics";
+import { SAFE_STAGES, SAFE_STAGE_LABELS } from '@/hooks/usePortfolioData';
 
 const LG_BLUE = "#005EB8";
 const LG_TEAL = "#00843D";

@@ -15,7 +15,7 @@ import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { usePageContext } from "@/contexts/PageContext";
-import { buPortfolios, type BUPortfolio } from "@/lib/buPrograms";
+import { useBUPortfolios, type BUPortfolio } from '@/hooks/usePortfolioData';
 import { Brain } from "lucide-react";
 
 // Helper function to format KPI values based on their unit type
@@ -224,6 +224,7 @@ export default function SegmentPage() {
   const [stageFilter, setStageFilter] = useState<string>("all");
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: industryBenchmarks } = useBenchmarks();
+  const { buPortfolios } = useBUPortfolios();
   
   // Get the fromTab query parameter to know where to navigate back
   const searchParams = new URLSearchParams(window.location.search);

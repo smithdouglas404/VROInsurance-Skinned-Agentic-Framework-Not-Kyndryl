@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { SAFePortfolioStage } from '@/lib/buPrograms';
-import { EXPANDED_PMO_PROJECTS, getStageCounts, getGroupFunctionCounts } from '@/lib/unifiedMetrics';
+import { usePMOProjects, SAFE_STAGES as SAFE_STAGES_LIST, SAFE_STAGE_LABELS, getStageCounts, getGroupFunctionCounts, type SAFePortfolioStage, type PMOProject } from '@/hooks/usePortfolioData';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Lightbulb, Search, BarChart3, ClipboardList, Cog, CheckCircle2, Building2 } from 'lucide-react';
@@ -29,12 +28,13 @@ interface PMOPipelineProps {
 }
 
 export function PMOPipeline({ onDrillDown }: PMOPipelineProps) {
+  const { pmoProjects } = usePMOProjects();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<{type: string; id: string} | null>(null);
   
-  const allProjects = EXPANDED_PMO_PROJECTS;
-  const stageCounts = getStageCounts();
-  const groupFunctionCounts = getGroupFunctionCounts();
+  const allProjects = pmoProjects;
+  const stageCounts = getStageCounts(pmoProjects);
+  const groupFunctionCounts = getGroupFunctionCounts(pmoProjects);
   
   const handleProjectClick = (projectId: string) => {
     if (onDrillDown) {

@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ExternalLink, Info, X } from "lucide-react";
-import { Challenge } from "@/lib/data";
+import { type Challenge } from "@/hooks/usePortfolioData";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";

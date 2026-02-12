@@ -268,6 +268,23 @@ export const projects = pgTable("projects", {
   aiRecommendation: text("ai_recommendation"),
   timelineElapsed: integer("timeline_elapsed"),
   timelineTotal: integer("timeline_total"),
+  aiSignals: text("ai_signals"),
+  proactiveActions: text("proactive_actions"),
+  trendData: text("trend_data"),
+  piTrend: text("pi_trend"),
+  deliverablesDone: integer("deliverables_done"),
+  deliverablesTotal: integer("deliverables_total"),
+  nextMilestone: text("next_milestone"),
+  valueStatus: text("value_status"),
+  strategicAlignment: integer("strategic_alignment"),
+  aiInsight: text("ai_insight"),
+  prediction: text("prediction"),
+  keyOutcomes: text("key_outcomes"),
+  collaborators: text("collaborators"),
+  riskMitigation: text("risk_mitigation"),
+  scopeDelivered: integer("scope_delivered"),
+  scopeTotal: integer("scope_total"),
+  scopeUnit: text("scope_unit"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1829,3 +1846,24 @@ export const insertAuditTrailSchema = createInsertSchema(auditTrail).omit({
 
 export type InsertAuditTrail = z.infer<typeof insertAuditTrailSchema>;
 export type AuditTrail = typeof auditTrail.$inferSelect;
+
+export const challenges = pgTable("challenges", {
+  id: varchar("id").primaryKey(),
+  number: integer("number").notNull(),
+  title: text("title").notNull(),
+  problem: text("problem").notNull(),
+  solution: text("solution").notNull(),
+  mechanism: text("mechanism").notNull(),
+  metrics: text("metrics").notNull(),
+  vroMetrics: text("vro_metrics").notNull(),
+  coreTrackingFields: text("core_tracking_fields").notNull(),
+  iconName: text("icon_name").notNull(),
+  themes: text("themes").notNull(),
+  relatedIds: text("related_ids").notNull(),
+  strategicAlignment: text("strategic_alignment").notNull(),
+});
+
+export const insertChallengeSchema = createInsertSchema(challenges);
+
+export type InsertChallenge = z.infer<typeof insertChallengeSchema>;
+export type ChallengeRecord = typeof challenges.$inferSelect;

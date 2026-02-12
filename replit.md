@@ -6,11 +6,13 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
 
 ## Recent Changes (Feb 2026)
 
+- **Static Data Elimination Complete**: All 6 legacy static data files (buPrograms.ts, safe6Data.ts, unifiedMetrics.ts, data.ts, lgData.ts, safeProjectData.ts) removed from component imports. Zero non-type imports remain. All dashboard data now sourced exclusively from PostgreSQL via API hooks.
+- **Data Hub Refactoring**: `dataHub.ts` converted from static-import to data-store pattern (`setDataHubStore()`). Agent data hooks populate the store from `/api/portfolio-data` API endpoint.
+- **Portfolio Data API**: Single `/api/portfolio-data` endpoint aggregates 21 PMO projects, 21 VRO programs, 8 risk issues, 5 BU portfolios, and full SAFe entity hierarchy from database.
+- **VROMetricCard API Migration**: OKR traceability chains now built from `/api/okrs` endpoint data instead of static `OKRS` constant.
 - **9M25 Financial Data**: Integrated real figures from Unipol 9M25 Results: €1,086m Group net result, €12,645m total premiums, Motor CoR 94.2%, Non-Motor CoR 92.9%, Health CoR 87.7%, 220% Group Solvency II, 265% Insurance Group Solvency II, €74,728m investments, €9,402m equity
 - **Strategic Plan Integration**: 4 pillars (Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution, Better Tech & People) with targets: €3.8bn cumulative profit, €10.6bn Non-Life premiums by 2027, 92% combined ratio, €2.2bn cumulative dividends
 - **OpenProject MCP Integration**: New `server/openProjectClient.ts` API client with full CRUD, SAFe entity mapping, and bidirectional sync. Routes at `/api/integrations/openproject/*`
-- **Citation Updates**: All source citations updated to "Unipol 9M25 Results" and "Unipol 2025-2027 Strategic Plan"
-- **Currency/Terminology Cleanup**: All remaining $, GW, and energy/utility references replaced with €, €bn, and insurance terminology (combined ratio, premiums, claims, solvency)
 
 ## User Preferences
 

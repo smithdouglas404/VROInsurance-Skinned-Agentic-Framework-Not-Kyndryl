@@ -2,7 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { challenges } from "@/lib/data";
+import { useChallenges } from "@/hooks/usePortfolioData";
 import { 
   Clock, Calendar, TrendingUp, Zap, Target, 
   CheckCircle, Activity, BarChart3 
@@ -27,6 +27,7 @@ const cadenceIcons: Record<string, React.ReactNode> = {
 };
 
 export function VROMetricsTable() {
+  const { data: challenges = [] } = useChallenges();
   return (
     <Card className="border-l-4 border-l-[#005EB8]">
       <CardHeader className="pb-3">

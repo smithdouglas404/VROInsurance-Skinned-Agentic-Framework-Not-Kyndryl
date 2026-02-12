@@ -13,11 +13,7 @@ import { AICoPilot } from './AICoPilot';
 import { getActionLog, subscribeToActions, AgentAction } from '@/lib/agentActionEngine';
 import { getStageLabel, type EnrichedProject } from '@/lib/projects';
 import { useEnrichedProjects } from '@/hooks/useProjects';
-import { buPortfolios, type BUPortfolio } from '@/lib/buPrograms';
-import { 
-  strategicThemes, valueStreams, portfolioEpics, features, stories, tasks, teams, teamMembers
-} from '@/lib/safe6Data';
-import type { Feature, Story, Task } from '@/lib/safe6Model';
+import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/usePortfolioData';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
 import { formatValueWithUnit } from '@/lib/formatters';
 
@@ -116,31 +112,36 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
 }
 
 // Helper function to look up SAFe entities by ID
-function lookupSAFeEntity(entityType: string, entityId: string) {
+function lookupSAFeEntity(entityType: string, entityId: string, safeArrays: {
+  features: any[]; stories: any[]; tasks: any[]; portfolioEpics: any[];
+  strategicThemes: any[]; valueStreams: any[]; teams: any[]; teamMembers: any[];
+}) {
   switch (entityType) {
     case 'feature':
-      return features.find(f => f.id === entityId);
+      return safeArrays.features.find(f => f.id === entityId);
     case 'story':
-      return stories.find(s => s.id === entityId);
+      return safeArrays.stories.find(s => s.id === entityId);
     case 'task':
-      return tasks.find(t => t.id === entityId);
+      return safeArrays.tasks.find(t => t.id === entityId);
     case 'epic':
-      return portfolioEpics.find(e => e.id === entityId);
+      return safeArrays.portfolioEpics.find(e => e.id === entityId);
     case 'theme':
-      return strategicThemes.find(t => t.id === entityId);
+      return safeArrays.strategicThemes.find(t => t.id === entityId);
     case 'value-stream':
-      return valueStreams.find(vs => vs.id === entityId);
+      return safeArrays.valueStreams.find(vs => vs.id === entityId);
     case 'team':
-      return teams.find(t => t.id === entityId);
+      return safeArrays.teams.find(t => t.id === entityId);
     case 'resource':
-      return teamMembers.find(m => m.id === entityId);
+      return safeArrays.teamMembers.find(m => m.id === entityId);
     default:
       return null;
   }
 }
 
 // Build drill-down data for SAFe entities
-function buildSAFeDrilldown(entityType: string, entityId: string, entity: any) {
+function buildSAFeDrilldown(entityType: string, entityId: string, entity: any, safeArrays: {
+  features: any[]; stories: any[]; tasks: any[]; portfolioEpics: any[]; teamMembers: any[];
+}) {
   const baseData = {
     entityType,
     entityId,
@@ -154,20 +155,20 @@ function buildSAFeDrilldown(entityType: string, entityId: string, entity: any) {
 
   switch (entityType) {
     case 'feature':
-      const feature = entity as Feature;
-      const parentEpic = portfolioEpics.find(e => e.linkedFeatures.includes(feature.id));
-      const featureStories = stories.filter(s => s.featureId === feature.id);
+      const feature = entity as any;
+      const parentEpic = safeArrays.portfolioEpics.find(e => (e.linkedFeatures || []).includes(feature.id));
+      const featureStories = safeArrays.stories.filter(s => s.featureId === feature.id);
       return {
         ...baseData,
         entityName: feature.title,
         metrics: {
           'Status': feature.status,
-          'Story Points': feature.storyPoints.toString(),
-          'Progress': `${feature.completedPoints}/${feature.storyPoints} pts`,
+          'Story Points': (feature.storyPoints || 0).toString(),
+          'Progress': `${feature.completedPoints || 0}/${feature.storyPoints || 0} pts`,
           'Stories': featureStories.length.toString(),
           'Parent Epic': parentEpic?.name || 'None'
         },
-        aiInsight: `Feature "${feature.title}" is ${feature.status}. ${featureStories.length} stories attached with ${feature.completedPoints}/${feature.storyPoints} story points completed.`,
+        aiInsight: `Feature "${feature.title}" is ${feature.status}. ${featureStories.length} stories attached with ${feature.completedPoints || 0}/${feature.storyPoints || 0} story points completed.`,
         summary: feature.description || 'Feature in the SAFe portfolio.',
         relatedEntities: featureStories.map(s => ({
           type: 'Story',
@@ -185,15 +186,15 @@ function buildSAFeDrilldown(entityType: string, entityId: string, entity: any) {
       };
 
     case 'story':
-      const story = entity as Story;
-      const storyTasks = tasks.filter(t => t.storyId === story.id);
-      const parentFeature = features.find(f => f.id === story.featureId);
+      const story = entity as any;
+      const storyTasks = safeArrays.tasks.filter(t => t.storyId === story.id);
+      const parentFeature = safeArrays.features.find(f => f.id === story.featureId);
       return {
         ...baseData,
         entityName: story.title,
         metrics: {
           'Status': story.status,
-          'Story Points': story.storyPoints.toString(),
+          'Story Points': (story.storyPoints || 0).toString(),
           'Tasks': storyTasks.length.toString(),
           'Priority': story.priority,
           'Parent Feature': parentFeature?.title || 'None'
@@ -216,20 +217,20 @@ function buildSAFeDrilldown(entityType: string, entityId: string, entity: any) {
       };
 
     case 'task':
-      const task = entity as Task;
-      const parentStory = stories.find(s => s.id === task.storyId);
-      const assignee = teamMembers.find(m => m.id === task.assigneeId);
+      const task = entity as any;
+      const parentStory = safeArrays.stories.find(s => s.id === task.storyId);
+      const assignee = safeArrays.teamMembers.find(m => m.id === task.assigneeId);
       return {
         ...baseData,
         entityName: task.title,
         metrics: {
           'Status': task.status,
-          'Estimated Hours': task.estimatedHours.toString(),
+          'Estimated Hours': (task.estimatedHours || 0).toString(),
           'Actual Hours': task.actualHours?.toString() || '0',
           'Assignee': assignee?.name || 'Unassigned',
           'Parent Story': parentStory?.title || 'None'
         },
-        aiInsight: `Task "${task.title}" is ${task.status}. Estimated ${task.estimatedHours}h, actual ${task.actualHours || 0}h.`,
+        aiInsight: `Task "${task.title}" is ${task.status}. Estimated ${task.estimatedHours || 0}h, actual ${task.actualHours || 0}h.`,
         summary: task.description || 'Development task.',
         relatedEntities: assignee ? [{
           type: 'Resource',
@@ -475,6 +476,17 @@ function RegistryContentRenderer({ content, onNavigate }: RegistryContentProps) 
 export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, entityId: propEntityId, dataMode = 'VRO', onNavigate, insightData: propInsightData }: DrillDownDrawerProps) {
   const [, setLocation] = useLocation();
   const { data: enrichedProjects = [] } = useEnrichedProjects();
+  const { data: portfolioHookData } = usePortfolioData();
+  const buPortfolios = portfolioHookData?.buPortfolios ?? [];
+  const strategicThemes = portfolioHookData?.safeEntities?.strategicThemes ?? [];
+  const valueStreams = portfolioHookData?.safeEntities?.valueStreams ?? [];
+  const portfolioEpics = portfolioHookData?.safeEntities?.epics ?? [];
+  const features = portfolioHookData?.safeEntities?.features ?? [];
+  const stories = portfolioHookData?.safeEntities?.stories ?? [];
+  const tasks = portfolioHookData?.safeEntities?.tasks ?? [];
+  const teams = portfolioHookData?.safeEntities?.teams ?? [];
+  const teamMembers: any[] = [];
+  const safeArrays = { features, stories, tasks, portfolioEpics, strategicThemes, valueStreams, teams, teamMembers };
   const [activeTab, setActiveTab] = useState('overview');
   const [agentActivities, setAgentActivities] = useState<AgentAction[]>([]);
   const [relatedInterventionId, setRelatedInterventionId] = useState<string | null>(null);
@@ -591,8 +603,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       : undefined;
   
   // Look up SAFe entities for other entity types
-  const safeEntity = lookupSAFeEntity(entityType, entityId);
-  const safeDrilldown = safeEntity ? buildSAFeDrilldown(entityType, entityId, safeEntity) : null;
+  const safeEntity = lookupSAFeEntity(entityType, entityId, safeArrays);
+  const safeDrilldown = safeEntity ? buildSAFeDrilldown(entityType, entityId, safeEntity, safeArrays) : null;
 
   // Look up registry content for actions, metrics, teams, agents, dependencies
   const staticRegistryContent = getDrilldownContent(entityType, entityId);

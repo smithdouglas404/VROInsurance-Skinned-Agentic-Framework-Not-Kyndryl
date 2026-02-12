@@ -2,27 +2,40 @@
 // AGENT DATA HOOKS - React hooks for live agent data
 // ============================================================================
 
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { 
   getAgentDataSlice, 
   getEntityDrilldown, 
   getAllCrossAgentMessages,
   getAllAgentsSummary,
+  setDataHubStore,
   AgentType, 
   AgentDataSlice,
   EntityDrilldown,
   CrossAgentMessage,
   AgentMetrics
 } from '@/lib/dataHub';
+import { usePortfolioData } from './usePortfolioData';
 
 // Hook to get live data for a specific agent
 // viewMode affects the data: 'realtime' shows live events, 'snapshot' shows historical trend aggregates
 export function useAgentData(agentId: AgentType): AgentDataSlice {
   const { events, viewMode } = useSimulation();
+  const { data: portfolioData } = usePortfolioData();
+
+  useEffect(() => {
+    if (portfolioData) {
+      setDataHubStore({
+        pmoProjects: portfolioData.pmoProjects,
+        vroPrograms: portfolioData.vroPrograms,
+        riskIssues: portfolioData.riskIssues,
+        buPortfolios: portfolioData.buPortfolios,
+      });
+    }
+  }, [portfolioData]);
   
   return useMemo(() => {
-    // Pass viewMode to getAgentDataSlice which returns different metrics/data based on mode
     return getAgentDataSlice(agentId, events, viewMode);
   }, [agentId, events, viewMode]);
 }

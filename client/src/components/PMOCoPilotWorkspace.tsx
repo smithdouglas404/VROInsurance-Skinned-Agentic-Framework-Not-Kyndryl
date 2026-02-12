@@ -7,8 +7,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { PMOProject, SAFePortfolioStage } from '@/lib/buPrograms';
-import { EXPANDED_PMO_PROJECTS } from '@/lib/unifiedMetrics';
+import { type PMOProject, type SAFePortfolioStage, usePMOProjects } from '@/hooks/usePortfolioData';
 import { PMOProjectWorkspace } from './PMOProjectWorkspace';
 
 const STAGE_LABELS: Record<SAFePortfolioStage, { label: string; color: string }> = {
@@ -36,8 +35,9 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
   const [selectedProject, setSelectedProject] = useState<PMOProject | null>(null);
   const [stageFilter, setStageFilter] = useState<SAFePortfolioStage | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const { pmoProjects } = usePMOProjects();
 
-  const allProjects = EXPANDED_PMO_PROJECTS as PMOProject[];
+  const allProjects = pmoProjects as PMOProject[];
   
   const handleProjectClick = (project: PMOProject) => {
     if (onDrillDown) {

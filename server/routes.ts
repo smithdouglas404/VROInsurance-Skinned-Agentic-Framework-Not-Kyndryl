@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable } from "@shared/schema";
+import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
@@ -1113,6 +1113,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error) {
       console.error("External influences error:", error);
       res.status(500).json({ error: "Failed to fetch external influences" });
+    }
+  });
+
+  // Portfolio Data - comprehensive endpoint replacing buPrograms.ts, safe6Data.ts static files
+  app.get("/api/portfolio-data", async (_req, res) => {
+    try {
+      const { getPortfolioData } = await import("./portfolioData");
+      const data = await getPortfolioData();
+      res.json(data);
+    } catch (error) {
+      console.error("Failed to fetch portfolio data:", error);
+      res.status(500).json({ error: "Failed to fetch portfolio data" });
     }
   });
 
@@ -5615,6 +5627,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error: any) {
       console.error("Jira sync from adapter error:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/challenges", async (_req, res) => {
+    try {
+      const allChallenges = await db.select().from(challengesTable);
+      res.json(allChallenges);
+    } catch (error) {
+      console.error("Failed to fetch challenges:", error);
+      res.status(500).json({ error: "Failed to fetch challenges" });
     }
   });
 
