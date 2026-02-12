@@ -1067,6 +1067,53 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get("/api/external-influences", async (req, res) => {
+    try {
+      const allDeps = await storage.getAllDependencies();
+      const externalTypes = ['regulatory', 'market', 'technology'];
+      const externalDeps = allDeps.filter(d => externalTypes.includes(d.dependencyType || ''));
+
+      const grouped: Record<string, any[]> = {};
+      for (const dep of externalDeps) {
+        const type = dep.dependencyType || 'other';
+        if (!grouped[type]) grouped[type] = [];
+        grouped[type].push({
+          id: dep.id,
+          name: dep.name,
+          description: dep.description,
+          status: dep.status,
+          projectId: dep.projectId,
+          impactIfDelayed: dep.impactIfDelayed,
+          dependencyType: dep.dependencyType,
+        });
+      }
+
+      const allProjects = await storage.getProjects();
+      const projectMap = new Map(allProjects.map(p => [p.id, p.name]));
+
+      const typeLabels: Record<string, string> = {
+        regulatory: 'Regulatory & Compliance',
+        market: 'Market & Strategic',
+        technology: 'Technology & Infrastructure',
+      };
+
+      const result = Object.entries(grouped).map(([type, deps]) => ({
+        type,
+        label: typeLabels[type] || type,
+        count: deps.length,
+        items: deps.map(d => ({
+          ...d,
+          projectName: projectMap.get(d.projectId) || d.projectId,
+        })),
+      }));
+
+      res.json(result);
+    } catch (error) {
+      console.error("External influences error:", error);
+      res.status(500).json({ error: "Failed to fetch external influences" });
+    }
+  });
+
   // Features endpoints
   app.get("/api/projects/:id/features", async (req, res) => {
     try {

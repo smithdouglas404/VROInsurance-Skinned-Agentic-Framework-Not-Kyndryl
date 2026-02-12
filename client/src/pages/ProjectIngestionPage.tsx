@@ -14,7 +14,7 @@ import {
   Upload, FileJson, ChevronRight, ChevronLeft, Check, Loader2, 
   Bot, MessageSquare, Sparkles, Users, Calendar, DollarSign,
   Target, Layers, Milestone, Link2, AlertTriangle, CheckCircle2,
-  Building2, ArrowRight
+  Building2, ArrowRight, Shield, Globe, ExternalLink
 } from 'lucide-react';
 import { usePageContext } from '@/contexts/PageContext';
 import { toast } from 'sonner';
@@ -144,6 +144,133 @@ const postSaveAgentActions = [
   { agent: 'OKR Agent', action: 'Linking project to strategic objectives...', delay: 6000 },
   { agent: 'OCM Agent', action: 'Preparing change communication plan...', delay: 7500 }
 ];
+
+function ExternalInfluencesSection({ projectId }: { projectId?: string }) {
+  const [influences, setInfluences] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const loadData = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    fetch('/api/external-influences')
+      .then(r => {
+        if (!r.ok) throw new Error('Failed');
+        return r.json();
+      })
+      .then(data => {
+        setInfluences(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError(true);
+        setLoading(false);
+      });
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Loading external influences...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center py-8">
+          <AlertTriangle className="h-12 w-12 mx-auto mb-3 text-amber-400" />
+          <p className="text-muted-foreground mb-3">Failed to load external influences</p>
+          <Button variant="outline" size="sm" onClick={loadData}>Retry</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!influences.length) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center py-8">
+          <Globe className="h-12 w-12 mx-auto mb-3 opacity-30" />
+          <p className="text-muted-foreground">No external influences tracked</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const statusColor = (s: string) => {
+    switch (s) {
+      case 'red': return 'bg-red-100 text-red-800 border-red-200';
+      case 'yellow': return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'green': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      default: return 'bg-slate-100 text-slate-800 border-slate-200';
+    }
+  };
+
+  const typeIcon = (type: string) => {
+    if (type === 'regulatory') return <Shield className="h-5 w-5 text-blue-600" />;
+    if (type === 'technology') return <Layers className="h-5 w-5 text-teal-600" />;
+    return <Globe className="h-5 w-5 text-purple-600" />;
+  };
+
+  return (
+    <div className="space-y-6">
+      {influences.map((group: any) => (
+        <Card key={group.type} data-testid={`external-group-${group.type}`}>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              {typeIcon(group.type)}
+              {group.label}
+              <Badge variant="secondary" className="ml-auto">{group.count} forces</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {group.items.map((item: any) => {
+              const isCurrentProject = projectId && item.projectId === projectId;
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`external-item-${item.id}`}
+                  className={`p-4 rounded-lg border ${isCurrentProject ? 'border-blue-300 bg-blue-50/50' : 'border-slate-200 bg-slate-50/50'}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="font-semibold text-sm">{item.name}</h4>
+                        <Badge className={`text-xs ${statusColor(item.status)}`} variant="outline">
+                          {item.status === 'red' ? 'Critical' : item.status === 'yellow' ? 'At Risk' : 'On Track'}
+                        </Badge>
+                      </div>
+                      {item.description && (
+                        <p className="text-xs text-muted-foreground mb-2">{item.description}</p>
+                      )}
+                      {item.impactIfDelayed && (
+                        <div className="flex items-start gap-1.5 mt-2 p-2 bg-amber-50 rounded border border-amber-100">
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600 mt-0.5 shrink-0" />
+                          <p className="text-xs text-amber-800">{item.impactIfDelayed}</p>
+                        </div>
+                      )}
+                    </div>
+                    <Badge variant="outline" className="text-xs whitespace-nowrap shrink-0">
+                      <ExternalLink className="h-3 w-3 mr-1" />
+                      {item.projectName}
+                    </Badge>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function ProjectIngestionPage() {
   const [, navigate] = useLocation();
@@ -514,6 +641,9 @@ export default function ProjectIngestionPage() {
                   </TabsTrigger>
                   <TabsTrigger value="financials" className="gap-1 text-xs">
                     <DollarSign className="h-3 w-3" /> Financials
+                  </TabsTrigger>
+                  <TabsTrigger value="external" className="gap-1 text-xs" data-testid="tab-external">
+                    <Globe className="h-3 w-3" /> External Forces
                   </TabsTrigger>
                 </TabsList>
 
@@ -978,6 +1108,10 @@ export default function ProjectIngestionPage() {
                       </div>
                     </CardContent>
                   </Card>
+                </TabsContent>
+
+                <TabsContent value="external" className="mt-6">
+                  <ExternalInfluencesSection projectId={projectData.id} />
                 </TabsContent>
               </Tabs>
             </motion.div>
