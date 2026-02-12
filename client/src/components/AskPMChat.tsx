@@ -11,7 +11,8 @@ import {
   Maximize2,
   Minimize2,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  RotateCcw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -366,6 +367,18 @@ export function AskPMChat() {
               </Badge>
             </CardTitle>
             <div className="flex items-center gap-1">
+              {messages.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-white hover:bg-white/20"
+                  onClick={() => { setMessages([]); setPendingAction(null); }}
+                  title="Clear conversation"
+                  data-testid="button-clear-ask-pm"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
