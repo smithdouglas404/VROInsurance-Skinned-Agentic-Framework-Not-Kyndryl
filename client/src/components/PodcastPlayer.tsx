@@ -36,6 +36,7 @@ function FloatingPlayer({
   allPodcasts,
   onSelectPodcast,
   onDeletePodcast,
+  startWithHistory = false,
 }: {
   podcast: PodcastData;
   hasTranscriptOnly: boolean;
@@ -45,14 +46,15 @@ function FloatingPlayer({
   allPodcasts: PodcastData[];
   onSelectPodcast: (p: PodcastData) => void;
   onDeletePodcast: (id: string) => void;
+  startWithHistory?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [showTranscript, setShowTranscript] = useState(true);
+  const [showTranscript, setShowTranscript] = useState(!startWithHistory);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(startWithHistory);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [audioBase64, setAudioBase64] = useState<string | null>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
@@ -441,6 +443,7 @@ export function PodcastPlayer() {
   const queryClient = useQueryClient();
   const [showFloatingPlayer, setShowFloatingPlayer] = useState(false);
   const [selectedPodcast, setSelectedPodcast] = useState<PodcastData | null>(null);
+  const [openWithHistory, setOpenWithHistory] = useState(false);
   const [showCodePrompt, setShowCodePrompt] = useState(false);
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState(false);
@@ -559,28 +562,48 @@ export function PodcastPlayer() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {hasPodcast && !showFloatingPlayer && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowFloatingPlayer(true)}
-                  className="border-purple-300 text-purple-700 hover:bg-purple-50"
-                  data-testid="button-view-podcast"
-                >
-                  <Play className="h-4 w-4 mr-1" /> {hasTranscriptOnly && !podcastHasAudio ? "Read Transcript" : "Listen"}
-                </Button>
-              )}
-              {allPodcasts.length > 1 && !showFloatingPlayer && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { setShowFloatingPlayer(true); }}
-                  className="border-purple-300 text-purple-700 hover:bg-purple-50"
-                  data-testid="button-podcast-episodes"
-                >
-                  <Clock className="h-4 w-4 mr-1" /> {allPodcasts.length} Episodes
-                </Button>
-              )}
+              {(() => {
+                const readyList = allPodcasts.filter(p => p.status === "ready" || p.status === "transcript-only");
+                const hasReady = readyList.length > 0;
+                return (
+                  <>
+                    {hasReady && !showFloatingPlayer && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (!hasPodcast && readyList.length > 0) {
+                            setSelectedPodcast(readyList[0]);
+                          }
+                          setOpenWithHistory(false);
+                          setShowFloatingPlayer(true);
+                        }}
+                        className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                        data-testid="button-view-podcast"
+                      >
+                        <Play className="h-4 w-4 mr-1" /> Listen
+                      </Button>
+                    )}
+                    {readyList.length > 1 && !showFloatingPlayer && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (readyList.length > 0) {
+                            setSelectedPodcast(readyList[0]);
+                          }
+                          setOpenWithHistory(true);
+                          setShowFloatingPlayer(true);
+                        }}
+                        className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                        data-testid="button-podcast-episodes"
+                      >
+                        <Clock className="h-4 w-4 mr-1" /> {readyList.length} Episodes
+                      </Button>
+                    )}
+                  </>
+                );
+              })()}
               <Button
                 onClick={handleGenerate}
                 disabled={isGenerating}
@@ -684,18 +707,25 @@ export function PodcastPlayer() {
         </motion.div>
       </div>
 
-      {showFloatingPlayer && activePodcast && hasPodcast && (
-        <FloatingPlayer
-          podcast={activePodcast}
-          hasTranscriptOnly={hasTranscriptOnly}
-          isGenerating={isGenerating}
-          onRegenerate={handleGenerate}
-          onClose={() => setShowFloatingPlayer(false)}
-          allPodcasts={allPodcasts.filter(p => p.status === "ready" || p.status === "transcript-only")}
-          onSelectPodcast={(p) => setSelectedPodcast(p)}
-          onDeletePodcast={(id) => deleteMutation.mutate(id)}
-        />
-      )}
+      {showFloatingPlayer && (() => {
+        const readyPodcasts = allPodcasts.filter(p => p.status === "ready" || p.status === "transcript-only");
+        const playerPodcast = (activePodcast && hasPodcast) ? activePodcast : readyPodcasts[0];
+        if (!playerPodcast) return null;
+        const playerHasTranscriptOnly = playerPodcast.status === "transcript-only" && !!playerPodcast.transcript;
+        return (
+          <FloatingPlayer
+            podcast={playerPodcast}
+            hasTranscriptOnly={playerHasTranscriptOnly}
+            isGenerating={isGenerating}
+            onRegenerate={handleGenerate}
+            onClose={() => { setShowFloatingPlayer(false); setOpenWithHistory(false); }}
+            allPodcasts={readyPodcasts}
+            onSelectPodcast={(p) => setSelectedPodcast(p)}
+            onDeletePodcast={(id) => deleteMutation.mutate(id)}
+            startWithHistory={openWithHistory}
+          />
+        );
+      })()}
     </>
   );
 }
