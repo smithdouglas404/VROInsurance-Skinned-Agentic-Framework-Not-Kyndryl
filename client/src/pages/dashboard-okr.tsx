@@ -19,11 +19,10 @@ import { useSegments } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
-  getObjectivesFromDivisions,
-  getCompanyMetrics,
   type DataMode,
   type TransformedObjective
 } from '@/lib/agentDataTransformers';
+import { useOKRData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { UnipolLogo } from "@/components/UnipolLogo";
@@ -204,6 +203,7 @@ export default function OKRDashboard() {
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('okr');
   const { data: divisions = [] } = useSegments();
+  const { objectives, companyMetrics, isLoading, error } = useOKRData();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
 
@@ -221,8 +221,20 @@ export default function OKRDashboard() {
     setDrillDownEntity({ type: entityType, id: entityId });
     setDrillDownOpen(true);
   };
-  
-  const objectives = getObjectivesFromDivisions(dataMode);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500" />
+            <p className="text-muted-foreground text-sm">Loading OKR data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const avgProgress = Math.round(objectives.reduce((sum, o) => sum + o.progress, 0) / objectives.length);
   const totalValue = objectives.reduce((sum, o) => sum + o.totalValueImpact.costSavings + o.totalValueImpact.revenueImpact, 0);
@@ -384,7 +396,7 @@ export default function OKRDashboard() {
                     >
                       <p className="text-sm font-medium text-gray-500">{segment.name}</p>
                       <div className="mt-2 space-y-2">
-                        {segment.okrs.slice(0, 2).map((okr, i) => (
+                        {segment.okrs.slice(0, 2).map((okr: any, i: number) => (
                           <div key={i} className="text-xs">
                             <p className="font-medium text-gray-700">{okr.objective}</p>
                             <div className="flex items-center gap-2 mt-1">

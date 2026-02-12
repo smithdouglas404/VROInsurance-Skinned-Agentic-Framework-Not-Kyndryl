@@ -19,13 +19,11 @@ import { formatMoney } from '@/lib/formatters';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
-  getCostCategoriesFromDivisions, 
-  getSavingsOpportunitiesFromProjects,
-  getCompanyMetrics,
   type DataMode,
   type TransformedCostCategory,
   type TransformedSavingsOpportunity
 } from '@/lib/agentDataTransformers';
+import { useFinOpsData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { UnipolLogo } from "@/components/UnipolLogo";
@@ -222,9 +220,7 @@ export default function FinOpsDashboard() {
     setDrillDownOpen(true);
   };
   
-  const costCategories = getCostCategoriesFromDivisions(dataMode);
-  const savingsOpportunities = getSavingsOpportunitiesFromProjects(dataMode);
-  const companyMetrics = getCompanyMetrics();
+  const { costCategories, savingsOpportunities, companyMetrics, isLoading, error } = useFinOpsData();
 
   const totalBudget = costCategories.reduce((sum, c) => sum + c.budget, 0);
   const totalSpent = costCategories.reduce((sum, c) => sum + c.spent, 0);
@@ -241,6 +237,12 @@ export default function FinOpsDashboard() {
         <AgentSidebar />
         
         <main className="flex-1 px-8 py-8">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-20">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
+              <span className="ml-3 text-muted-foreground">Loading FinOps data...</span>
+            </div>
+          ) : (<>
           <div className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3 mb-2">
@@ -337,7 +339,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Group Profit</p>
-                    <p className="text-2xl font-bold text-blue-600">€{companyMetrics.totalProfit}M</p>
+                    <p className="text-2xl font-bold text-blue-600">€{companyMetrics?.totalProfit}M</p>
                   </div>
                   <Building2 className="h-8 w-8 text-blue-200" />
                 </div>
@@ -429,6 +431,7 @@ export default function FinOpsDashboard() {
           </Card>
 
           <CrossAgentCollaboration />
+          </>)}
         </main>
       </div>
 

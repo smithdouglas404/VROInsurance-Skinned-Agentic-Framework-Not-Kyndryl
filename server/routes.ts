@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
+import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
@@ -1111,6 +1113,206 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error) {
       console.error("External influences error:", error);
       res.status(500).json({ error: "Failed to fetch external influences" });
+    }
+  });
+
+  // Agent Dashboard Data - single endpoint for all 6 agent dashboards
+  app.get("/api/agent-dashboard-data", async (_req, res) => {
+    try {
+      const [
+        allDivisions,
+        allProjects,
+        allFinancials,
+        companyOverviewRow,
+        allProjectMetrics,
+        allOkrsWithKr,
+      ] = await Promise.all([
+        storage.getDivisions(),
+        storage.getProjects(),
+        db.select().from(projectFinancials),
+        storage.getCompanyOverview(),
+        storage.getAllProjectMetrics(),
+        storage.getOkrsWithKeyResults(),
+      ]);
+
+      const divisionMap = new Map(allDivisions.map(d => [d.id, d]));
+
+      const divisionsWithDetails = await Promise.all(
+        allDivisions.map(async (div) => {
+          const [kpis, okrsList, risksList] = await Promise.all([
+            storage.getDivisionKpis(div.id),
+            storage.getDivisionOkrs(div.id),
+            storage.getDivisionRisks(div.id),
+          ]);
+          const projectCount = allProjects.filter(p => p.divisionId === div.id).length;
+          return {
+            id: div.id,
+            name: div.name,
+            profit2024: div.profit2024 ?? 0,
+            color: div.color ?? '',
+            ceo: div.ceo ?? '',
+            kpis: kpis.map(k => ({
+              id: k.id,
+              name: k.name,
+              value: k.value2024 ?? k.value2023 ?? '',
+              unit: k.unit ?? '',
+              target: k.target2025 ?? '',
+              trend: k.trend ?? 'stable',
+              category: k.status ?? 'on-track',
+            })),
+            okrs: okrsList.map(o => {
+              let parsedKRs: Array<{ id: string; result: string; progress: number; target: string; unit: string }> = [];
+              if (o.keyResults) {
+                try {
+                  const raw = JSON.parse(o.keyResults);
+                  parsedKRs = Array.isArray(raw) ? raw.map((kr: any, idx: number) => ({
+                    id: kr.id ?? `${o.id}-kr-${idx}`,
+                    result: kr.result ?? kr.name ?? '',
+                    progress: kr.progress ?? 0,
+                    target: kr.target ?? '',
+                    unit: kr.unit ?? '',
+                  })) : [];
+                } catch { /* ignore parse errors */ }
+              }
+              return {
+                id: o.id,
+                objective: o.objective,
+                keyResults: parsedKRs,
+              };
+            }),
+            risks: risksList.map(r => ({
+              id: r.id,
+              description: r.description ?? '',
+              level: r.level ?? 'medium',
+              mitigation: r.mitigation ?? '',
+              category: r.type,
+            })),
+            projectCount,
+          };
+        })
+      );
+
+      const projectsFormatted = allProjects.map(p => {
+        const div = p.divisionId ? divisionMap.get(p.divisionId) : undefined;
+        return {
+          id: p.id,
+          name: p.name,
+          status: p.status ?? 'active',
+          priority: p.priority ?? 'medium',
+          description: p.description ?? '',
+          division: div?.name ?? '',
+          budget: {
+            spent: parseFloat(p.budgetSpent ?? '0'),
+            total: parseFloat(p.budgetTotal ?? '0'),
+          },
+          expectedROI: p.expectedRoi ?? '',
+          progress: p.timelineElapsed && p.timelineTotal
+            ? Math.round((p.timelineElapsed / p.timelineTotal) * 100)
+            : 0,
+        };
+      });
+
+      const allMilestones = (await Promise.all(
+        allProjects.map(p => storage.getMilestones(p.id))
+      )).flat();
+
+      const milestonesFormatted = allMilestones.map(m => {
+        let deliverables: string[] = [];
+        if (m.deliverables) {
+          try {
+            const parsed = JSON.parse(m.deliverables);
+            deliverables = Array.isArray(parsed) ? parsed : [m.deliverables];
+          } catch {
+            deliverables = [m.deliverables];
+          }
+        }
+        return {
+          id: m.id,
+          name: m.name,
+          projectId: m.projectId,
+          status: m.status ?? 'pending',
+          targetDate: m.targetDate?.toISOString() ?? '',
+          deliverables,
+        };
+      });
+
+      const allRisks = (await Promise.all(
+        allProjects.map(p => storage.getRisks(p.id))
+      )).flat();
+
+      const risksFormatted = allRisks.map(r => ({
+        id: r.id,
+        name: r.name,
+        projectId: r.projectId,
+        severity: r.impact ?? 'medium',
+        status: r.status ?? 'open',
+        description: r.name,
+        mitigation: r.mitigation ?? '',
+      }));
+
+      const financialsFormatted = allFinancials.map(f => ({
+        projectId: f.projectId,
+        totalBudget: parseFloat(f.capitalex ?? '0') + parseFloat(f.opex ?? '0'),
+        spent: parseFloat(f.capitalex ?? '0'),
+        npv: parseFloat(f.npv ?? '0'),
+        irr: parseFloat(f.irr ?? '0'),
+        paybackMonths: parseFloat(f.paybackMonths ?? '0'),
+      }));
+
+      const companyOverviewFormatted = companyOverviewRow ? {
+        companyName: companyOverviewRow.companyName,
+        employees: companyOverviewRow.employees ?? 0,
+        ceo: companyOverviewRow.ceo ?? '',
+        cfo: companyOverviewRow.cfo ?? '',
+        cro: companyOverviewRow.cro ?? '',
+        adjustedOperatingProfit: companyOverviewRow.adjustedOperatingProfitValue ?? 0,
+        assetsUnderManagement: companyOverviewRow.assetsUnderManagementValue ?? 0,
+      } : {
+        companyName: '',
+        employees: 0,
+        ceo: '',
+        cfo: '',
+        cro: '',
+        adjustedOperatingProfit: 0,
+        assetsUnderManagement: 0,
+      };
+
+      const projectMetricsFormatted = allProjectMetrics.map(m => ({
+        id: m.id,
+        projectId: m.projectId,
+        metricName: m.metricName,
+        currentValue: parseFloat(m.currentValue ?? '0'),
+        targetValue: parseFloat(m.threshold ?? '0'),
+        unit: m.unit ?? '',
+      }));
+
+      const okrsFormatted = allOkrsWithKr.map(o => ({
+        id: o.id,
+        name: o.objective,
+        description: o.strategicPriority ?? '',
+        keyResults: o.keyResults.map(kr => ({
+          id: kr.id,
+          name: kr.description,
+          currentValue: parseFloat(kr.currentValue ?? '0'),
+          targetValue: parseFloat(kr.targetValue ?? '0'),
+          unit: kr.unit ?? '',
+          status: kr.trend ?? 'stable',
+        })),
+      }));
+
+      res.json({
+        divisions: divisionsWithDetails,
+        projects: projectsFormatted,
+        milestones: milestonesFormatted,
+        risks: risksFormatted,
+        financials: financialsFormatted,
+        companyOverview: companyOverviewFormatted,
+        projectMetrics: projectMetricsFormatted,
+        okrs: okrsFormatted,
+      });
+    } catch (error) {
+      console.error("Agent dashboard data error:", error);
+      res.status(500).json({ error: "Failed to fetch agent dashboard data" });
     }
   });
 

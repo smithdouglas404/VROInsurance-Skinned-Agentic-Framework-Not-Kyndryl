@@ -1,0 +1,123 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useSimulation } from "@/contexts/SimulationContext";
+import type { AgentDashboardData } from "@/lib/agentDataTransformers";
+import {
+  getCostCategoriesFromDivisions,
+  getSavingsOpportunitiesFromProjects,
+  getGovernanceItemsFromRiskData,
+  getRiskMetricsFromDivisions,
+  getChangeReadinessFromDivisions,
+  getStakeholderGroupsFromDivisions,
+  getTrainingProgramsFromOKRs,
+  getMilestonesFromProjects,
+  getDeadlinesFromProjects,
+  getAdoptionMetricsFromDivisions,
+  getInitiativesFromDivisions,
+  getObjectivesFromDivisions,
+  getCompanyMetrics,
+} from "@/lib/agentDataTransformers";
+
+function useAgentDashboardDataQuery() {
+  return useQuery<AgentDashboardData>({
+    queryKey: ["/api/agent-dashboard-data"],
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useFinOpsData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, costCategories: [], savingsOpportunities: [], companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      costCategories: getCostCategoriesFromDivisions(dataMode, data),
+      savingsOpportunities: getSavingsOpportunitiesFromProjects(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}
+
+export function useGovernanceData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, governanceItems: [], riskMetrics: null, companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      governanceItems: getGovernanceItemsFromRiskData(dataMode, data),
+      riskMetrics: getRiskMetricsFromDivisions(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}
+
+export function useOCMData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, readiness: [], stakeholders: [], trainingPrograms: [], companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      readiness: getChangeReadinessFromDivisions(dataMode, data),
+      stakeholders: getStakeholderGroupsFromDivisions(dataMode, data),
+      trainingPrograms: getTrainingProgramsFromOKRs(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}
+
+export function usePlanningData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, milestones: [], deadlines: [], companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      milestones: getMilestonesFromProjects(dataMode, data),
+      deadlines: getDeadlinesFromProjects(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}
+
+export function useTMOData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, adoptionMetrics: [], initiatives: [], companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      adoptionMetrics: getAdoptionMetricsFromDivisions(dataMode, data),
+      initiatives: getInitiativesFromDivisions(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}
+
+export function useOKRData() {
+  const { data, isLoading, error } = useAgentDashboardDataQuery();
+  const { dataMode } = useSimulation();
+
+  return useMemo(() => {
+    if (!data) return { isLoading, error, objectives: [], companyMetrics: null };
+    return {
+      isLoading: false,
+      error: null,
+      objectives: getObjectivesFromDivisions(dataMode, data),
+      companyMetrics: getCompanyMetrics(data),
+    };
+  }, [data, dataMode, isLoading, error]);
+}

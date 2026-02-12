@@ -17,10 +17,8 @@ import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useRiskData } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
+import { useGovernanceData } from '@/hooks/useAgentDashboardData';
 import { 
-  getGovernanceItemsFromRiskData,
-  getRiskMetricsFromDivisions,
-  getCompanyMetrics,
   type DataMode,
   type TransformedGovernanceItem
 } from '@/lib/agentDataTransformers';
@@ -160,7 +158,7 @@ function RiskCategoryCard({ category }: { category: any }) {
           >
             <div className="p-4 bg-gray-50">
               <div className="space-y-3">
-                {category.subRisks?.map((subRisk, i) => (
+                {category.subRisks?.map((subRisk: any, i: number) => (
                   <div key={i} className="bg-white p-3 rounded-lg border">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium text-sm">{subRisk.name}</span>
@@ -215,12 +213,24 @@ export default function GovernanceDashboard() {
     setDrillDownOpen(true);
   };
   
-  const governanceItems = getGovernanceItemsFromRiskData(dataMode);
-  const riskMetrics = getRiskMetricsFromDivisions(dataMode);
-  const companyMetrics = getCompanyMetrics();
+  const { governanceItems, riskMetrics, companyMetrics, isLoading, error } = useGovernanceData();
   
   const completedCount = governanceItems.filter(i => i.status === 'complete').length;
   const pendingCount = governanceItems.filter(i => i.status === 'pending').length;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+            <p className="text-muted-foreground text-sm">Loading governance data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -300,7 +310,7 @@ export default function GovernanceDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Compliance Score</p>
-                    <p className="text-2xl font-bold text-green-600">{liveData.metrics.avgConfidence || riskMetrics.complianceScore}%</p>
+                    <p className="text-2xl font-bold text-green-600">{liveData.metrics.avgConfidence || riskMetrics?.complianceScore}%</p>
                   </div>
                   <Shield className="h-8 w-8 text-green-200" />
                 </div>
@@ -312,7 +322,7 @@ export default function GovernanceDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">High Risks</p>
-                    <p className="text-2xl font-bold text-red-600">{liveData.metrics.atRiskProjects || riskMetrics.high}</p>
+                    <p className="text-2xl font-bold text-red-600">{liveData.metrics.atRiskProjects || riskMetrics?.high}</p>
                   </div>
                   <AlertOctagon className="h-8 w-8 text-red-200" />
                 </div>
@@ -324,7 +334,7 @@ export default function GovernanceDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">CRO</p>
-                    <p className="text-lg font-bold text-blue-600">{companyMetrics.cro}</p>
+                    <p className="text-lg font-bold text-blue-600">{companyMetrics?.cro}</p>
                   </div>
                   <Users className="h-8 w-8 text-blue-200" />
                 </div>
@@ -363,7 +373,7 @@ export default function GovernanceDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {riskData.categories.slice(0, 5).map((category) => (
+                  {riskData.categories.slice(0, 5).map((category: any) => (
                     <RiskCategoryCard key={category.id} category={category} />
                   ))}
                 </div>
@@ -377,7 +387,7 @@ export default function GovernanceDashboard() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {riskData.threeLines.map((line) => (
+                {riskData.threeLines.map((line: any) => (
                   <div key={line.line} className="p-4 rounded-lg border bg-gray-50">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold">

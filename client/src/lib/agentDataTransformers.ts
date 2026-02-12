@@ -1,12 +1,96 @@
-import { 
-  divisions, 
-  lgCompanyOverview, 
-  riskData 
-} from './lgData';
 import { DataMode, SimulationMultipliers } from '../contexts/SimulationContext';
 import { formatValueInMillions } from './formatters';
 
 export type { DataMode, SimulationMultipliers };
+
+export interface AgentDashboardData {
+  divisions: AgentDivision[];
+  projects: AgentProject[];
+  milestones: AgentMilestone[];
+  risks: AgentRisk[];
+  financials: AgentFinancial[];
+  companyOverview: AgentCompanyOverview;
+  projectMetrics: AgentProjectMetric[];
+  okrs: AgentOkr[];
+}
+
+export interface AgentDivision {
+  id: string;
+  name: string;
+  profit2024: number;
+  color: string;
+  ceo: string;
+  kpis: { id: string; name: string; value: string; unit: string; target: string; trend: string; category: string }[];
+  okrs: { id: string; objective: string; keyResults: { id: string; result: string; progress: number; target: string; unit: string }[] }[];
+  risks: { id: string; description: string; level: string; mitigation: string; category: string }[];
+  projectCount: number;
+}
+
+export interface AgentProject {
+  id: string;
+  name: string;
+  status: string;
+  priority: string;
+  description: string;
+  division: string;
+  budget: { spent: number; total: number };
+  expectedROI: string;
+  progress: number;
+}
+
+export interface AgentMilestone {
+  id: string;
+  name: string;
+  projectId: string;
+  status: string;
+  targetDate: string;
+  deliverables: string[];
+}
+
+export interface AgentRisk {
+  id: string;
+  name: string;
+  projectId: string;
+  severity: string;
+  status: string;
+  description: string;
+  mitigation: string;
+}
+
+export interface AgentFinancial {
+  projectId: string;
+  totalBudget: number;
+  spent: number;
+  npv: number;
+  irr: number;
+  paybackMonths: number;
+}
+
+export interface AgentCompanyOverview {
+  companyName: string;
+  employees: number;
+  ceo: string;
+  cfo: string;
+  cro: string;
+  adjustedOperatingProfit: number;
+  assetsUnderManagement: number;
+}
+
+export interface AgentProjectMetric {
+  id: string;
+  projectId: string;
+  metricName: string;
+  currentValue: number;
+  targetValue: number;
+  unit: string;
+}
+
+export interface AgentOkr {
+  id: string;
+  name: string;
+  description: string;
+  keyResults: { id: string; name: string; currentValue: number; targetValue: number; unit: string; status: string }[];
+}
 
 const VRO_MULTIPLIERS: SimulationMultipliers = {
   forecastEfficiency: 0.96,
@@ -43,19 +127,22 @@ export interface TransformedCostCategory {
   aiInsight: string;
 }
 
-export function getCostCategoriesFromDivisions(mode: DataMode): TransformedCostCategory[] {
+export function getCostCategoriesFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedCostCategory[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  return divisions.map((div, i) => {
-    const budget = Math.round(div.profit2024 * 0.12);
-    const spent = Math.round(budget * (0.75 + (i * 0.03)));
+
+  return data.divisions.map((div, i) => {
+    const divProjects = data.projects.filter(p => p.division === div.name);
+    const totalBudget = divProjects.reduce((sum, p) => sum + p.budget.total, 0);
+    const totalSpent = divProjects.reduce((sum, p) => sum + p.budget.spent, 0);
+    const budget = totalBudget > 0 ? Math.round(totalBudget) : Math.round(div.profit2024 * 0.12);
+    const spent = totalSpent > 0 ? Math.round(totalSpent) : Math.round(budget * (0.75 + (i * 0.03)));
     const forecast = Math.round(budget * mult.forecastEfficiency);
-    const variance = Math.round(((forecast - budget) / budget) * 100 * 10) / 10;
+    const variance = budget > 0 ? Math.round(((forecast - budget) / budget) * 100 * 10) / 10 : 0;
     const savings = Math.round(budget * mult.savingsRate);
-    
+
     const kpiCount = div.kpis.length;
-    const projectCount = div.potentialProjects.length;
-    
+    const projectCount = divProjects.length;
+
     return {
       name: div.name,
       budget,
@@ -64,7 +151,7 @@ export function getCostCategoriesFromDivisions(mode: DataMode): TransformedCostC
       variance,
       division: div.ceo,
       savings,
-      aiInsight: mode === 'VRO' 
+      aiInsight: mode === 'VRO'
         ? `AI analysis of ${kpiCount} KPIs identified ${formatValueInMillions(savings)} optimization across ${projectCount} projects`
         : `Manual review of ${kpiCount} KPIs pending. ${projectCount} projects require assessment.`
     };
@@ -82,37 +169,34 @@ export interface TransformedSavingsOpportunity {
   paybackMonths: number;
 }
 
-export function getSavingsOpportunitiesFromProjects(mode: DataMode): TransformedSavingsOpportunity[] {
-  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  const allProjects = divisions.flatMap(d => 
-    d.potentialProjects.map(p => ({ ...p, division: d.name }))
-  );
-  
-  return allProjects.slice(0, 6).map((project, i) => {
-    const roiMatch = project.expectedROI.match(/\$?(\d+(?:\.\d+)?)/);
+export function getSavingsOpportunitiesFromProjects(mode: DataMode, data: AgentDashboardData): TransformedSavingsOpportunity[] {
+  const financialMap = new Map(data.financials.map(f => [f.projectId, f]));
+
+  return data.projects.slice(0, 6).map((project, i) => {
+    const fin = financialMap.get(project.id);
+    const roiMatch = project.expectedROI.match(/€?(\d+(?:\.\d+)?)/);
     const baseRoi = roiMatch ? parseFloat(roiMatch[1]) : 5 + i * 2;
-    
-    const baseConfidence = 50 + (project.status === 'completed' ? 40 : project.status === 'in-progress' ? 20 : 0);
-    const confidence = Math.min(100, baseConfidence + mult.confidenceBoost);
-    
+
+    const baseConfidence = 50 + (project.status === 'green' ? 40 : project.status === 'amber' ? 20 : 0);
+    const confidence = Math.min(100, baseConfidence + (mode === 'VRO' ? VRO_MULTIPLIERS.confidenceBoost : 0));
+
     const statusMap: Record<string, 'validated' | 'in-progress' | 'pending'> = {
-      'completed': 'validated',
-      'in-progress': 'in-progress',
-      'proposed': 'pending'
+      'green': 'validated',
+      'amber': 'in-progress',
+      'red': 'pending'
     };
-    
+
     return {
       area: project.name,
       potential: mode === 'VRO' ? baseRoi : Math.round(baseRoi * 0.4 * 10) / 10,
       confidence: Math.round(confidence),
-      status: mode === 'VRO' 
+      status: mode === 'VRO'
         ? statusMap[project.status] || 'pending'
         : 'pending',
-      aiInsight: project.aiRecommendation || project.description.slice(0, 80),
+      aiInsight: project.description.slice(0, 80),
       division: project.division,
-      roi: mode === 'VRO' ? 3.5 + (i * 0.3) : 1.2 + (i * 0.1),
-      paybackMonths: mode === 'VRO' ? 6 + i * 2 : 18 + i * 3
+      roi: fin ? fin.irr : (mode === 'VRO' ? 3.5 + (i * 0.3) : 1.2 + (i * 0.1)),
+      paybackMonths: fin ? fin.paybackMonths : (mode === 'VRO' ? 6 + i * 2 : 18 + i * 3)
     };
   });
 }
@@ -129,46 +213,50 @@ export interface TransformedGovernanceItem {
   relatedRisks: number;
 }
 
-export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGovernanceItem[] {
+export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashboardData): TransformedGovernanceItem[] {
   const today = new Date();
-  
+  const co = data.companyOverview;
+
+  const highRiskCount = data.risks.filter(r => r.severity === 'high' || r.severity === 'critical').length;
+  const totalRisks = data.risks.length;
+
   const uniqueItemData = [
     {
       title: 'IVASS Solvency II Annual Attestation',
       type: 'compliance' as const,
-      owner: lgCompanyOverview.cro,
+      owner: co.cro || 'CRO',
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -5 : 10,
-      aiStatusVRO: 'AI validated Solvency II ratio at 220% (Group consolidated, 9M25) against 150% threshold. Own Funds €9.4bn confirmed. All quantitative reporting templates auto-populated with 99.2% accuracy.',
-      aiStatusPMO: 'Manual compilation of QRTs from 4 legal entities. Spreadsheet-based Solvency II ratio calculation pending actuarial sign-off.',
+      aiStatusVRO: `AI validated Solvency II ratio at 220% (Group consolidated, 9M25) against 150% threshold. Own Funds €9.4bn confirmed. ${totalRisks} risks monitored across portfolio.`,
+      aiStatusPMO: `Manual compilation of QRTs from ${data.divisions.length} legal entities. Spreadsheet-based Solvency II ratio calculation pending actuarial sign-off.`,
       completionVRO: '2 days ahead of schedule',
       completionPMO: 'On schedule',
       statusVRO: 'complete' as const,
       statusPMO: 'in-review' as const,
-      relatedRisks: 4
+      relatedRisks: Math.min(highRiskCount, 6)
     },
     {
       title: 'DDL 1182 Nat Cat Product Filing',
       type: 'approval' as const,
-      owner: lgCompanyOverview.ceo,
+      owner: co.ceo || 'CEO',
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -2 : 15,
-      aiStatusVRO: 'Mandatory Nat Cat product filing prepared. AI-driven risk maps covering 71% of Italian municipalities. Pricing models validated against satellite imagery and ISTAT data.',
+      aiStatusVRO: `Mandatory Nat Cat product filing prepared. AI-driven risk maps covering 71% of Italian municipalities. Pricing models validated against satellite imagery and ISTAT data. ${data.projects.length} projects tracked.`,
       aiStatusPMO: 'Nat Cat product design document pending legal review. Municipality risk mapping spreadsheets being consolidated from 3 reinsurance partners.',
       completionVRO: '1 day ahead of schedule',
       completionPMO: 'Delayed 6 days',
       statusVRO: 'complete' as const,
       statusPMO: 'pending' as const,
-      relatedRisks: 5
+      relatedRisks: Math.min(highRiskCount + 1, 8)
     },
     {
       title: 'DORA ICT Risk Framework Review',
       type: 'review' as const,
-      owner: lgCompanyOverview.cfo,
+      owner: co.cfo || 'CFO',
       priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 1 : 20,
-      aiStatusVRO: 'Digital Operational Resilience Act compliance dashboard live. 680 of 1,200 employees completed ICT risk training. Third-party ICT provider registry 92% complete.',
-      aiStatusPMO: 'DORA gap analysis report in progress. ICT incident register awaiting manual reconciliation across 6 IT departments.',
+      aiStatusVRO: `Digital Operational Resilience Act compliance dashboard live. ICT risk training tracked across ${data.divisions.length} divisions. Third-party ICT provider registry 92% complete.`,
+      aiStatusPMO: `DORA gap analysis report in progress. ICT incident register awaiting manual reconciliation across ${data.divisions.length} IT departments.`,
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 9 days',
       statusVRO: 'complete' as const,
@@ -181,7 +269,7 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
       owner: 'Compliance',
       priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 4 : 25,
-      aiStatusVRO: 'Insurance Distribution Directive compliance across 2,400 agencies and BPER bank network. Product suitability monitoring live for bancassurance channel. No conduct breaches detected.',
+      aiStatusVRO: `Insurance Distribution Directive compliance across agency and BPER bank network. Product suitability monitoring live for bancassurance channel. No conduct breaches detected.`,
       aiStatusPMO: 'Manual IDD compliance reports being consolidated from agency network and bancassurance partners. IVASS filing data pending legal team review.',
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 12 days',
@@ -190,11 +278,11 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
       relatedRisks: 2
     }
   ];
-  
+
   return uniqueItemData.map((item) => {
     const dueDate = new Date(today);
     dueDate.setDate(dueDate.getDate() + item.daysOffset);
-    
+
     return {
       title: item.title,
       type: item.type,
@@ -209,16 +297,18 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
   });
 }
 
-export function getRiskMetricsFromDivisions(mode: DataMode) {
-  const allRisks = divisions.flatMap(d => d.risks);
-  const highRisks = allRisks.filter(r => r.level === 'high').length;
-  const mediumRisks = allRisks.filter(r => r.level === 'medium').length;
-  const lowRisks = allRisks.filter(r => r.level === 'low').length;
-  
+export function getRiskMetricsFromDivisions(mode: DataMode, data: AgentDashboardData) {
+  const allDivRisks = data.divisions.flatMap(d => d.risks);
+  const allProjectRisks = data.risks;
+  const combinedCount = allDivRisks.length + allProjectRisks.length;
+  const highRisks = allDivRisks.filter(r => r.level === 'high').length + allProjectRisks.filter(r => r.severity === 'high' || r.severity === 'critical').length;
+  const mediumRisks = allDivRisks.filter(r => r.level === 'medium').length + allProjectRisks.filter(r => r.severity === 'medium').length;
+  const lowRisks = combinedCount - highRisks - mediumRisks;
+
   const baseCompliance = 100 - (highRisks * 3 + mediumRisks * 1);
-  
+
   return {
-    total: allRisks.length,
+    total: combinedCount,
     high: highRisks,
     medium: mediumRisks,
     low: lowRisks,
@@ -236,7 +326,7 @@ export interface TransformedReadinessMetric {
   trend: number;
 }
 
-export function getChangeReadinessFromDivisions(mode: DataMode): TransformedReadinessMetric[] {
+export function getChangeReadinessFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedReadinessMetric[] {
   const categories = ['Awareness', 'Desire', 'Knowledge', 'Ability', 'Reinforcement'];
   const descriptions = [
     'Understanding of change purpose',
@@ -249,18 +339,20 @@ export function getChangeReadinessFromDivisions(mode: DataMode): TransformedRead
 
   const vroScores = [82, 74, 68, 58, 52];
   const pmoScores = [65, 55, 48, 38, 32];
-  
+
+  const divCount = data.divisions.length;
+
   return categories.map((cat, i) => {
     const score = mode === 'VRO' ? vroScores[i] : pmoScores[i];
-    
+
     return {
       category: cat,
       score,
       target: targets[i],
       description: descriptions[i],
       aiInsight: mode === 'VRO'
-        ? `AI-driven ${cat.toLowerCase()} optimization tracking ${divisions.length} divisions`
-        : `Manual ${cat.toLowerCase()} tracking across ${divisions.length} divisions`,
+        ? `AI-driven ${cat.toLowerCase()} optimization tracking ${divCount} divisions`
+        : `Manual ${cat.toLowerCase()} tracking across ${divCount} divisions`,
       trend: mode === 'VRO' ? 8 + i * 2 : 2 + i
     };
   });
@@ -275,7 +367,7 @@ export interface TransformedStakeholderGroup {
   division: string;
 }
 
-export function getStakeholderGroupsFromDivisions(mode: DataMode): TransformedStakeholderGroup[] {
+export function getStakeholderGroupsFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedStakeholderGroup[] {
   const segmentProfiles: Record<string, { staff: number; vroEngagement: number; pmoEngagement: number }> = {
     'Motor Insurance':       { staff: 4200, vroEngagement: 88, pmoEngagement: 62 },
     'Non-Motor Insurance':   { staff: 2800, vroEngagement: 72, pmoEngagement: 48 },
@@ -286,13 +378,13 @@ export function getStakeholderGroupsFromDivisions(mode: DataMode): TransformedSt
     'Corporate & Holding':   { staff: 1100, vroEngagement: 91, pmoEngagement: 65 },
   };
 
-  return divisions.map((div) => {
+  return data.divisions.map((div) => {
     const profile = segmentProfiles[div.name] || { staff: 1200, vroEngagement: 70, pmoEngagement: 45 };
     const engagement = mode === 'VRO' ? profile.vroEngagement : profile.pmoEngagement;
 
     const sentiment: 'positive' | 'neutral' | 'mixed' | 'negative' =
       engagement > 82 ? 'positive' : engagement > 70 ? 'neutral' : engagement > 55 ? 'mixed' : 'negative';
-    
+
     return {
       name: div.name,
       sentiment,
@@ -316,7 +408,7 @@ export interface TransformedTrainingProgram {
   division: string;
 }
 
-export function getTrainingProgramsFromOKRs(mode: DataMode): TransformedTrainingProgram[] {
+export function getTrainingProgramsFromOKRs(mode: DataMode, _data: AgentDashboardData): TransformedTrainingProgram[] {
   const trainingCatalog = [
     { name: 'GenAI & LLM for Insurance Underwriting', enrolled: 1240, baseCompletion: 0.82, division: 'Tech & Digital Transformation', vrSatisfaction: 4.6, pmoSatisfaction: 3.8 },
     { name: 'DORA ICT Risk Management Certification', enrolled: 890, baseCompletion: 0.91, division: 'Compliance & Risk', vrSatisfaction: 4.3, pmoSatisfaction: 3.5 },
@@ -350,46 +442,47 @@ export interface TransformedMilestone {
   division: string;
 }
 
-export function getMilestonesFromProjects(mode: DataMode): TransformedMilestone[] {
+export function getMilestonesFromProjects(mode: DataMode, data: AgentDashboardData): TransformedMilestone[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  const allProjects = divisions.flatMap(d => 
-    d.potentialProjects.map(p => ({ ...p, division: d.name }))
-  );
-  
+
   const phases = ['Foundation', 'Development', 'Rollout', 'Optimization'];
-  const quarters = ['Q4 2024', 'Q1 2025', 'Q2 2025', 'Q3 2025'];
-  
-  return phases.map((phase, i) => {
-    const relatedProjects = allProjects.filter((p, j) => j % 4 === i).slice(0, 3);
-    
-    const baseProgress = i === 0 ? 100 : i === 1 ? 45 : 0;
-    const progress = Math.min(100, Math.max(0, baseProgress + mult.progressBoost));
-    
-    const plannedBudget = 15 + i * 12;
+
+  const milestonesByPhase = phases.map((phase, i) => {
+    const phaseMilestones = data.milestones.filter((_, j) => j % 4 === i);
+    const relatedProjects = data.projects.filter((_, j) => j % 4 === i).slice(0, 3);
+
+    const completedCount = phaseMilestones.filter(m => m.status === 'completed' || m.status === 'complete').length;
+    const totalCount = phaseMilestones.length || 1;
+    const rawProgress = Math.round((completedCount / totalCount) * 100);
+    const progress = Math.min(100, Math.max(0, rawProgress + mult.progressBoost));
+
+    const totalBudget = relatedProjects.reduce((sum, p) => sum + p.budget.total, 0);
+    const totalSpent = relatedProjects.reduce((sum, p) => sum + p.budget.spent, 0);
     const actualMultiplier = mode === 'VRO' ? 0.92 : (i === 1 ? 1.18 : 1);
-    
+
     const phaseStatus: 'complete' | 'in-progress' | 'upcoming' | 'at-risk' | 'planned' = mode === 'VRO'
-      ? (progress === 100 ? 'complete' : progress > 0 ? 'in-progress' : 'upcoming')
-      : (progress === 100 ? 'complete' : progress > 0 ? 'at-risk' : 'planned');
-    
+      ? (progress >= 90 ? 'complete' : progress > 0 ? 'in-progress' : 'upcoming')
+      : (progress >= 90 ? 'complete' : progress > 0 ? 'at-risk' : 'planned');
+
     return {
       name: `Phase ${i + 1}: ${phase}`,
       status: phaseStatus,
-      startDate: quarters[i].replace('Q', 'Jan ').replace(' 2', ', 2'),
-      endDate: quarters[i].replace('Q', 'Mar ').replace(' 2', ', 2'),
+      startDate: `Q${i + 1} 2025`,
+      endDate: `Q${Math.min(i + 2, 4)} 2025`,
       progress,
       deliverables: relatedProjects.map(p => p.name),
       aiInsight: mode === 'VRO'
         ? `AI analysis: ${90 + i * 2}% on-time probability with ${relatedProjects.length} deliverables`
         : `Manual tracking: ${relatedProjects.length} deliverables ${i > 0 ? 'at risk' : 'on track'}`,
       budget: {
-        planned: plannedBudget,
-        actual: Math.round(plannedBudget * actualMultiplier * 10) / 10
+        planned: totalBudget > 0 ? Math.round(totalBudget) : 15 + i * 12,
+        actual: totalSpent > 0 ? Math.round(totalSpent) : Math.round((15 + i * 12) * actualMultiplier * 10) / 10
       },
       division: relatedProjects[0]?.division || 'Group'
     };
   });
+
+  return milestonesByPhase;
 }
 
 export interface TransformedDeadline {
@@ -401,31 +494,57 @@ export interface TransformedDeadline {
   aiPrediction: string;
 }
 
-export function getDeadlinesFromProjects(mode: DataMode): TransformedDeadline[] {
-  const allProjects = divisions.flatMap(d => 
-    d.potentialProjects.map(p => ({ ...p, division: d.name, ceo: d.ceo }))
-  );
-  
+export function getDeadlinesFromProjects(mode: DataMode, data: AgentDashboardData): TransformedDeadline[] {
+  const upcomingMilestones = data.milestones
+    .filter(m => m.targetDate && m.status !== 'completed' && m.status !== 'complete')
+    .sort((a, b) => new Date(a.targetDate).getTime() - new Date(b.targetDate).getTime())
+    .slice(0, 6);
+
+  const projectMap = new Map(data.projects.map(p => [p.id, p]));
+  const divisionCeoMap = new Map(data.divisions.map(d => [d.name, d.ceo]));
+
+  if (upcomingMilestones.length > 0) {
+    return upcomingMilestones.map((m, i) => {
+      const project = projectMap.get(m.projectId);
+      const divName = project?.division || 'Group';
+      const owner = divisionCeoMap.get(divName) || 'PMO';
+      const dueDate = m.targetDate ? new Date(m.targetDate) : new Date();
+
+      const vroStatus = m.status === 'completed' ? 'complete' : 'on-track';
+      const pmoStatus = m.status === 'completed' ? 'complete' : m.status === 'at-risk' ? 'at-risk' : 'pending';
+      const onTimeProb = mode === 'VRO' ? 92 + i : 50 + i * 5;
+
+      return {
+        task: m.name,
+        date: dueDate.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' }),
+        owner,
+        status: (mode === 'VRO' ? vroStatus : pmoStatus) as TransformedDeadline['status'],
+        division: divName,
+        aiPrediction: mode === 'VRO'
+          ? `${onTimeProb}% on-time confidence`
+          : project?.priority === 'critical' ? 'High priority - risk of delay' : 'Standard tracking'
+      };
+    });
+  }
+
   const today = new Date();
-  
-  return allProjects.slice(0, 6).map((project, i) => {
+  return data.projects.slice(0, 6).map((project, i) => {
     const dueDate = new Date(today);
     dueDate.setDate(dueDate.getDate() + (mode === 'VRO' ? 10 + i * 7 : 20 + i * 10));
-    
-    const vroStatus = project.status === 'completed' ? 'complete' : 'on-track';
-    const pmoStatus = project.status === 'completed' ? 'complete' : project.priority === 'high' ? 'at-risk' : 'pending';
-    
+    const owner = divisionCeoMap.get(project.division) || 'PMO';
+    const vroStatus = project.status === 'green' ? 'on-track' : 'on-track';
+    const pmoStatus = project.priority === 'critical' ? 'at-risk' : 'pending';
     const onTimeProb = mode === 'VRO' ? 92 + i : 50 + i * 5;
-    
+
     return {
       task: project.name,
       date: dueDate.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' }),
-      owner: project.ceo,
+      owner,
       status: (mode === 'VRO' ? vroStatus : pmoStatus) as TransformedDeadline['status'],
       division: project.division,
       aiPrediction: mode === 'VRO'
         ? `${onTimeProb}% on-time confidence`
-        : project.priority === 'high' ? 'High priority - risk of delay' : 'Standard tracking'
+        : project.priority === 'critical' ? 'High priority - risk of delay' : 'Standard tracking'
     };
   });
 }
@@ -440,7 +559,7 @@ export interface TransformedAdoptionMetric {
   color: string;
 }
 
-export function getAdoptionMetricsFromDivisions(mode: DataMode): TransformedAdoptionMetric[] {
+export function getAdoptionMetricsFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedAdoptionMetric[] {
   const adoptionProfiles: Record<string, { vroAdopt: number; pmoAdopt: number; users: number }> = {
     'Motor Insurance':       { vroAdopt: 85, pmoAdopt: 58, users: 4200 },
     'Non-Motor Insurance':   { vroAdopt: 71, pmoAdopt: 44, users: 2800 },
@@ -451,11 +570,11 @@ export function getAdoptionMetricsFromDivisions(mode: DataMode): TransformedAdop
     'Corporate & Holding':   { vroAdopt: 89, pmoAdopt: 63, users: 1100 },
   };
 
-  return divisions.map((div, i) => {
+  return data.divisions.map((div, i) => {
     const profile = adoptionProfiles[div.name] || { vroAdopt: 70, pmoAdopt: 45, users: 1200 };
     const adoption = mode === 'VRO' ? profile.vroAdopt : profile.pmoAdopt;
     const trendValue = mode === 'VRO' ? 8 + i * 2 : 2 + i;
-    
+
     return {
       division: div.name,
       adoption,
@@ -500,56 +619,64 @@ export interface TransformedInitiative {
   risks: { description: string; severity: 'low' | 'medium' | 'high'; mitigation: string }[];
 }
 
-export function getInitiativesFromDivisions(mode: DataMode): TransformedInitiative[] {
+export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedInitiative[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  const allProjects = divisions.flatMap(d => 
-    d.potentialProjects.map(p => ({ ...p, division: d.name, ceo: d.ceo, divisionOkrs: d.okrs, divisionRisks: d.risks }))
-  );
-  
+  const divisionCeoMap = new Map(data.divisions.map(d => [d.name, d.ceo]));
+  const divisionOkrMap = new Map(data.divisions.map(d => [d.name, d.okrs]));
+  const divisionRiskMap = new Map(data.divisions.map(d => [d.name, d.risks]));
+  const financialMap = new Map(data.financials.map(f => [f.projectId, f]));
+
   const agents = [
     { agentId: 'integrated-management', agentName: 'Integrated Management Agent', role: 'Value & Delivery' },
     { agentId: 'ocm', agentName: 'OCM Agent', role: 'Change management' },
     { agentId: 'finops', agentName: 'FinOps Agent', role: 'Cost monitoring' },
     { agentId: 'okr', agentName: 'OKR Agent', role: 'Alignment tracking' }
   ];
-  
-  return allProjects.map((project, i) => {
-    const roiMatch = project.expectedROI.match(/\$?(\d+(?:\.\d+)?)/);
+
+  const staffLookup: Record<string, number> = {
+    'Motor Insurance': 4200, 'Non-Motor Insurance': 2800, 'Health Insurance': 1650,
+    'Life Insurance': 2100, 'Agency Network': 3400, 'Bancassurance': 950, 'Corporate & Holding': 1100,
+  };
+
+  return data.projects.map((project, i) => {
+    const fin = financialMap.get(project.id);
+    const roiMatch = project.expectedROI.match(/€?(\d+(?:\.\d+)?)/);
     const roiValue = roiMatch ? parseFloat(roiMatch[1]) : 25;
-    
-    const baseProgress = project.status === 'completed' ? 100 : project.status === 'in-progress' ? 50 : 10;
+
+    const baseProgress = project.progress > 0 ? project.progress : (project.status === 'green' ? 60 : project.status === 'amber' ? 35 : 10);
     const progress = Math.min(100, Math.max(0, baseProgress + mult.progressBoost));
-    
-    const staffLookup: Record<string, number> = {
-      'Motor Insurance': 4200, 'Non-Motor Insurance': 2800, 'Health Insurance': 1650,
-      'Life Insurance': 2100, 'Agency Network': 3400, 'Bancassurance': 950, 'Corporate & Holding': 1100,
-    };
+
     const estimatedUsers = staffLookup[project.division] || 1200;
-    
+    const divOkrs = divisionOkrMap.get(project.division) || [];
+    const divRisks = divisionRiskMap.get(project.division) || [];
+    const owner = divisionCeoMap.get(project.division) || 'PMO';
+
     const initiativeStatus: 'on-track' | 'at-risk' | 'complete' = mode === 'VRO'
-      ? (project.status === 'completed' ? 'complete' : 'on-track')
-      : (project.status === 'completed' ? 'complete' : 'at-risk');
-    
+      ? (project.status === 'green' ? 'on-track' : project.status === 'amber' ? 'on-track' : 'at-risk')
+      : (project.status === 'green' ? 'on-track' : 'at-risk');
+
+    const projectMilestones = data.milestones.filter(m => m.projectId === project.id).slice(0, 4);
+    const projectRisks = data.risks.filter(r => r.projectId === project.id).slice(0, 3);
+
     return {
-      id: `init-${i + 1}`,
+      id: project.id,
       name: project.name,
       description: project.description,
-      phase: project.status === 'completed' ? 'Complete' : project.status === 'in-progress' ? 'Development' : 'Planning',
+      phase: progress >= 90 ? 'Complete' : progress >= 40 ? 'Development' : 'Planning',
       progress,
       impactedUsers: estimatedUsers,
       status: initiativeStatus,
       division: project.division,
-      owner: project.ceo,
+      owner,
       startDate: 'Oct 2024',
       targetDate: mode === 'VRO' ? 'Jun 2025' : 'Dec 2025',
       valueImpact: {
-        costSavings: mode === 'VRO' ? Math.round(roiValue * 0.4) : Math.round(roiValue * 0.15),
-        revenueImpact: mode === 'VRO' ? Math.round(roiValue * 0.8) : Math.round(roiValue * 0.25),
+        costSavings: fin ? Math.round(fin.npv * 0.4) : (mode === 'VRO' ? Math.round(roiValue * 0.4) : Math.round(roiValue * 0.15)),
+        revenueImpact: fin ? Math.round(fin.npv * 0.8) : (mode === 'VRO' ? Math.round(roiValue * 0.8) : Math.round(roiValue * 0.25)),
         efficiencyGain: mode === 'VRO' ? 35 + i * 5 : 10 + i * 3
       },
-      okrMappings: project.divisionOkrs.slice(0, 2).map((okr, j) => ({
-        objectiveId: `okr-${i}-${j}`,
+      okrMappings: divOkrs.slice(0, 2).map((okr, j) => ({
+        objectiveId: okr.id,
         objectiveName: okr.objective,
         keyResults: okr.keyResults.slice(0, 2).map((kr, k) => ({
           name: kr.result,
@@ -557,24 +684,36 @@ export function getInitiativesFromDivisions(mode: DataMode): TransformedInitiati
         })),
         valueImpact: mode === 'VRO' ? `+${formatValueInMillions(Math.round(roiValue * 0.3))} value` : 'TBD'
       })),
-      collaboratingAgents: mode === 'VRO' 
+      collaboratingAgents: mode === 'VRO'
         ? agents.slice(0, 3 + (i % 3)).map((a, j) => ({
             ...a,
             lastSync: `${5 + j * 3} min ago`,
             status: 'active' as 'active' | 'pending' | 'complete'
           }))
         : [{ ...agents[1], lastSync: '3 days ago', status: 'pending' as 'active' | 'pending' | 'complete' }],
-      milestones: [
-        { name: 'Requirements', date: 'Nov 2024', status: 'complete' as 'complete' | 'in-progress' | 'pending' },
-        { name: 'Development', date: 'Feb 2025', status: (mode === 'VRO' ? 'complete' : 'in-progress') as 'complete' | 'in-progress' | 'pending' },
-        { name: 'Testing', date: 'Apr 2025', status: (mode === 'VRO' ? 'in-progress' : 'pending') as 'complete' | 'in-progress' | 'pending' },
-        { name: 'Rollout', date: 'Jun 2025', status: 'pending' as 'complete' | 'in-progress' | 'pending' }
-      ],
-      risks: project.divisionRisks.slice(0, 2).map(r => ({
-        description: r.description,
-        severity: r.level,
-        mitigation: r.mitigation
-      }))
+      milestones: projectMilestones.length > 0
+        ? projectMilestones.map(m => ({
+            name: m.name,
+            date: m.targetDate ? new Date(m.targetDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'TBD',
+            status: (m.status === 'completed' || m.status === 'complete' ? 'complete' : m.status === 'in-progress' ? 'in-progress' : 'pending') as 'complete' | 'in-progress' | 'pending'
+          }))
+        : [
+            { name: 'Requirements', date: 'Nov 2024', status: 'complete' as 'complete' | 'in-progress' | 'pending' },
+            { name: 'Development', date: 'Feb 2025', status: (mode === 'VRO' ? 'complete' : 'in-progress') as 'complete' | 'in-progress' | 'pending' },
+            { name: 'Testing', date: 'Apr 2025', status: (mode === 'VRO' ? 'in-progress' : 'pending') as 'complete' | 'in-progress' | 'pending' },
+            { name: 'Rollout', date: 'Jun 2025', status: 'pending' as 'complete' | 'in-progress' | 'pending' }
+          ],
+      risks: projectRisks.length > 0
+        ? projectRisks.map(r => ({
+            description: r.description || r.name,
+            severity: (r.severity === 'critical' ? 'high' : r.severity || 'medium') as 'low' | 'medium' | 'high',
+            mitigation: r.mitigation || ''
+          }))
+        : divRisks.slice(0, 2).map(r => ({
+            description: r.description,
+            severity: r.level as 'low' | 'medium' | 'high',
+            mitigation: r.mitigation
+          }))
     };
   });
 }
@@ -610,19 +749,20 @@ export interface TransformedObjective {
   totalValueImpact: { costSavings: number; revenueImpact: number };
 }
 
-export function getObjectivesFromDivisions(mode: DataMode): TransformedObjective[] {
+export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedObjective[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  const divisionOkrs = divisions.flatMap(d => 
+  const divisionCeoMap = new Map(data.divisions.map(d => [d.name, d.ceo]));
+
+  const divisionOkrs = data.divisions.flatMap(d =>
     d.okrs.map(okr => ({
       ...okr,
       division: d.name,
       ceo: d.ceo,
-      projects: d.potentialProjects,
-      profit: d.profit2024
+      profit: d.profit2024,
+      projects: data.projects.filter(p => p.division === d.name)
     }))
   );
-  
+
   const agents = [
     { agentId: 'integrated-management', agentName: 'Integrated Management Agent', contribution: 'Value & Delivery' },
     { agentId: 'finops', agentName: 'FinOps Agent', contribution: 'Cost optimization' },
@@ -630,16 +770,16 @@ export function getObjectivesFromDivisions(mode: DataMode): TransformedObjective
     { agentId: 'governance', agentName: 'Governance Agent', contribution: 'Compliance oversight' },
     { agentId: 'planning', agentName: 'Planning Agent', contribution: 'Roadmap alignment' }
   ];
-  
+
   return divisionOkrs.slice(0, 4).map((okr, i) => {
     const avgKrProgress = okr.keyResults.reduce((sum, kr) => sum + kr.progress, 0) / (okr.keyResults.length || 1);
     const progress = Math.min(100, Math.max(0, Math.round(avgKrProgress + mult.progressBoost)));
-    
+
     const status = progress > 85 ? 'ahead' : progress > 60 ? 'on-track' : 'at-risk';
     const relatedProjects = okr.projects.slice(0, 2);
-    
+
     return {
-      id: `okr-${i + 1}`,
+      id: okr.id,
       title: okr.objective,
       owner: okr.ceo,
       division: okr.division,
@@ -658,20 +798,20 @@ export function getObjectivesFromDivisions(mode: DataMode): TransformedObjective
         return {
           title: kr.result,
           progress: Math.round(krProgress),
-          target: formatWithUnit(kr.target, kr.unit),
+          target: formatWithUnit(Number(kr.target) || 0, kr.unit),
           current: formatWithUnit(kr.progress, kr.unit),
           linkedInitiatives: relatedProjects.map((p, k) => {
-            const initStatus: 'on-track' | 'at-risk' | 'complete' = mode === 'VRO' 
-              ? (p.status === 'completed' ? 'complete' : 'on-track')
+            const initStatus: 'on-track' | 'at-risk' | 'complete' = mode === 'VRO'
+              ? (p.status === 'green' ? 'on-track' : p.status === 'amber' ? 'on-track' : 'at-risk')
               : 'at-risk';
             return {
-              id: `init-${i}-${j}-${k}`,
+              id: p.id,
               name: p.name,
               division: okr.division,
               contribution: mode === 'VRO' ? 25 + j * 10 + k * 5 : 5 + j * 2 + k,
               status: initStatus,
               valueImpact: p.expectedROI,
-              phase: p.status === 'completed' ? 'Complete' : p.status === 'in-progress' ? 'Development' : 'Planning'
+              phase: p.progress >= 90 ? 'Complete' : p.progress >= 40 ? 'Development' : 'Planning'
             };
           })
         };
@@ -690,14 +830,14 @@ export function getObjectivesFromDivisions(mode: DataMode): TransformedObjective
   });
 }
 
-export function getCompanyMetrics() {
+export function getCompanyMetrics(data: AgentDashboardData) {
   return {
-    totalProfit: divisions.reduce((sum, d) => sum + d.profit2024, 0),
-    totalEmployees: lgCompanyOverview.employees,
-    aum: lgCompanyOverview.assetsUnderManagement,
-    divisions: divisions.length,
-    ceo: lgCompanyOverview.ceo,
-    cfo: lgCompanyOverview.cfo,
-    cro: lgCompanyOverview.cro
+    totalProfit: data.divisions.reduce((sum, d) => sum + d.profit2024, 0),
+    totalEmployees: data.companyOverview.employees,
+    aum: data.companyOverview.assetsUnderManagement,
+    divisions: data.divisions.length,
+    ceo: data.companyOverview.ceo,
+    cfo: data.companyOverview.cfo,
+    cro: data.companyOverview.cro
   };
 }

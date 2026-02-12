@@ -17,10 +17,8 @@ import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
+import { usePlanningData } from '@/hooks/useAgentDashboardData';
 import { 
-  getMilestonesFromProjects,
-  getDeadlinesFromProjects,
-  getCompanyMetrics,
   type DataMode,
   type TransformedMilestone,
   type TransformedDeadline
@@ -230,8 +228,7 @@ export default function PlanningDashboard() {
     setDrillDownOpen(true);
   };
   
-  const milestones = getMilestonesFromProjects(dataMode);
-  const deadlines = getDeadlinesFromProjects(dataMode);
+  const { milestones, deadlines, companyMetrics, isLoading, error } = usePlanningData();
   
   const completedPhases = milestones.filter(m => m.status === 'complete').length;
   const currentPhase = milestones.find(m => m.status === 'in-progress');
@@ -244,6 +241,20 @@ export default function PlanningDashboard() {
 
   const allProjects = divisions.flatMap(d => d.potentialProjects);
   const inProgressProjects = allProjects.filter(p => p.status === 'in-progress').length;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500" />
+            <p className="text-sm text-muted-foreground">Loading planning data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -416,14 +427,14 @@ export default function PlanningDashboard() {
                         <span className="text-sm text-gray-500">projects</span>
                       </div>
                       <div className="flex gap-2 mt-2">
-                        {segment.potentialProjects.filter(p => p.status === 'in-progress').length > 0 && (
+                        {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length > 0 && (
                           <Badge variant="secondary" className="text-[10px]">
-                            {segment.potentialProjects.filter(p => p.status === 'in-progress').length} active
+                            {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length} active
                           </Badge>
                         )}
-                        {segment.potentialProjects.filter(p => p.priority === 'high').length > 0 && (
+                        {segment.potentialProjects.filter((p: any) => p.priority === 'high').length > 0 && (
                           <Badge variant="destructive" className="text-[10px]">
-                            {segment.potentialProjects.filter(p => p.priority === 'high').length} high priority
+                            {segment.potentialProjects.filter((p: any) => p.priority === 'high').length} high priority
                           </Badge>
                         )}
                       </div>

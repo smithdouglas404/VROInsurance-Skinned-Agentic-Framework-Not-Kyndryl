@@ -16,11 +16,8 @@ import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
+import { useOCMData } from '@/hooks/useAgentDashboardData';
 import { 
-  getChangeReadinessFromDivisions,
-  getStakeholderGroupsFromDivisions,
-  getTrainingProgramsFromOKRs,
-  getCompanyMetrics,
   type DataMode,
   type TransformedReadinessMetric,
   type TransformedStakeholderGroup,
@@ -263,10 +260,7 @@ export default function OCMDashboard() {
     setDrillDownOpen(true);
   };
   
-  const readinessMetrics = getChangeReadinessFromDivisions(dataMode);
-  const stakeholderGroups = getStakeholderGroupsFromDivisions(dataMode);
-  const trainingPrograms = getTrainingProgramsFromOKRs(dataMode);
-  const companyMetrics = getCompanyMetrics();
+  const { readiness: readinessMetrics, stakeholders: stakeholderGroups, trainingPrograms, companyMetrics, isLoading, error } = useOCMData();
   
   const avgReadiness = Math.round(readinessMetrics.reduce((sum, m) => sum + m.score, 0) / readinessMetrics.length);
   const totalCompleted = trainingPrograms.reduce((sum, p) => sum + p.completed, 0);
@@ -274,6 +268,20 @@ export default function OCMDashboard() {
   const avgSatisfaction = (trainingPrograms.reduce((sum, p) => sum + p.satisfaction, 0) / trainingPrograms.length).toFixed(1);
   
   const positiveStakeholders = stakeholderGroups.filter(g => g.sentiment === 'positive').length;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+            <p className="text-muted-foreground text-sm">Loading OCM data…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">

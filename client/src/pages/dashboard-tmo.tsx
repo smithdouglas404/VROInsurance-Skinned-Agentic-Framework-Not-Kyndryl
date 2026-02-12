@@ -18,13 +18,11 @@ import { useSegments } from '@/hooks/useUnipolData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
-  getAdoptionMetricsFromDivisions,
-  getInitiativesFromDivisions,
-  getCompanyMetrics,
   type DataMode,
   type TransformedAdoptionMetric,
   type TransformedInitiative
 } from '@/lib/agentDataTransformers';
+import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions } from "@/lib/formatters";
@@ -312,11 +310,23 @@ export default function TMODashboard() {
     setDrillDownOpen(true);
   };
   
-  const adoptionMetrics = getAdoptionMetricsFromDivisions(dataMode);
-  const initiatives = getInitiativesFromDivisions(dataMode);
-  const companyMetrics = getCompanyMetrics();
+  const { adoptionMetrics, initiatives, companyMetrics, isLoading, error } = useTMOData();
   
-  const avgAdoption = Math.round(adoptionMetrics.reduce((sum, m) => sum + m.adoption, 0) / adoptionMetrics.length);
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500 mx-auto mb-4" />
+            <p className="text-muted-foreground">Loading TMO data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const avgAdoption = adoptionMetrics.length > 0 ? Math.round(adoptionMetrics.reduce((sum, m) => sum + m.adoption, 0) / adoptionMetrics.length) : 0;
   const totalUsers = adoptionMetrics.reduce((sum, m) => sum + m.users, 0);
   const completeInitiatives = initiatives.filter(i => i.status === 'complete').length;
   const atRiskInitiatives = initiatives.filter(i => i.status === 'at-risk').length;
@@ -425,7 +435,7 @@ export default function TMODashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Unipol Employees</p>
-                    <p className="text-2xl font-bold text-green-600">{companyMetrics.totalEmployees.toLocaleString()}</p>
+                    <p className="text-2xl font-bold text-green-600">{companyMetrics?.totalEmployees?.toLocaleString() ?? '—'}</p>
                   </div>
                   <CheckCircle2 className="h-8 w-8 text-green-200" />
                 </div>
