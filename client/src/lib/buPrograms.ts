@@ -1222,31 +1222,6 @@ export const buPortfolios: BUPortfolio[] = [
       { objective: "Achieve €500m Non-Life bancassurance GWP", progress: 35, status: "on-track" },
       { objective: "Activate 1,500 BPER branches on Uniport", progress: 19, status: "at-risk" }
     ]
-  },
-  {
-    id: "portfolio-climate",
-    name: "Climate Change",
-    description: "Group-wide decarbonization, net-zero investment transition, ESG underwriting, and sustainability plan execution per Unipol 2025-2027 Strategic Plan",
-    projectCount: getBUProjects("Climate Change").length,
-    programCount: getBUPrograms("Climate Change").length,
-    totalBudget: getBUProjects("Climate Change").reduce((s, p) => s + p.budget.total, 0),
-    budgetSpent: getBUProjects("Climate Change").reduce((s, p) => s + p.budget.spent, 0),
-    valueRealized: getBUPrograms("Climate Change").reduce((s, p) => s + p.valueRealized, 0),
-    expectedValue: getBUPrograms("Climate Change").reduce((s, p) => s + p.roiValue, 0),
-    healthScore: 76,
-    strategicAlignment: 98,
-    activeEpics: 9,
-    completedEpics: 3,
-    currentPI: "PI 25.2",
-    velocity: 38,
-    predictability: 82,
-    flowEfficiency: 68,
-    topAISignal: { type: "insight", message: "Scope 1&2 emissions on track for -63% by 2030 — fleet electrification accelerating faster than planned", confidence: 91, dataSource: "ESG monitoring platform" },
-    topAction: { id: "port-cc-001", action: "Accelerate SDG investment deployment to capture €1.8B target", impact: "Close gap on NZAOA commitment", urgency: "this-week", type: "accelerate" },
-    okrs: [
-      { objective: "Achieve 63% Scope 1&2 emission reduction by 2030", progress: 32, status: "on-track" },
-      { objective: "40% of premiums from ESG products by 2027", progress: 28, status: "at-risk" }
-    ]
   }
 ];
 

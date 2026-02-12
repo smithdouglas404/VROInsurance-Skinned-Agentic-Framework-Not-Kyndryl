@@ -73,8 +73,6 @@ const legacySlugs: Record<string, string> = {
   'corporate': 'corporate',
   'corporate-other': 'corporate',
   'corporate-and-other': 'corporate',
-  'climate': 'climate',
-  'climate-change': 'climate',
 };
 
 const segmentNameMapping: Record<string, string[]> = {
@@ -92,11 +90,7 @@ const segmentNameMapping: Record<string, string[]> = {
   'div-bancassurance': ['Bancassurance'],
   'corporate': ['Corporate & Holding'],
   'div-corporate': ['Corporate & Holding'],
-  'tech': ['Technology & Digital'],
-  'div-tech': ['Technology & Digital'],
-  'climate': ['Climate Change'],
-  'div-climate': ['Climate Change'],
-  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding', 'Climate Change']
+  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding']
 };
 
 const segmentToPortfolioMapping: Record<string, string> = {
@@ -114,10 +108,6 @@ const segmentToPortfolioMapping: Record<string, string> = {
   'div-bancassurance': 'portfolio-banca',
   'corporate': 'portfolio-corporate',
   'div-corporate': 'portfolio-corporate',
-  'tech': 'portfolio-tech',
-  'div-tech': 'portfolio-tech',
-  'climate': 'portfolio-climate',
-  'div-climate': 'portfolio-climate',
 };
 
 const segmentToDivisionId: Record<string, string> = {
@@ -143,11 +133,6 @@ const segmentToDivisionId: Record<string, string> = {
   'div-corporate': 'corporate',
   'corporate-other': 'corporate',
   'corporate-and-other': 'corporate',
-  'tech': 'tech',
-  'div-tech': 'tech',
-  'climate': 'climate',
-  'div-climate': 'climate',
-  'climate-change': 'climate',
 };
 
 const segmentDataSources: Record<string, { source: string; reference: string; note?: string }[]> = {
@@ -180,10 +165,6 @@ const segmentDataSources: Record<string, { source: string; reference: string; no
     { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Holding & corporate functions, €2.2bn cumulative dividends, Solvency II 222%' },
     { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 consolidated profit €622m, equity €9,402m, investments €74,728m' },
   ],
-  'climate': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 4: Better Tech & People — ESG underwriting, Scope 1&2 emissions, Net Zero investment' },
-    { source: 'Unipol Climate Change Strategy Feb 2025', reference: 'Decarbonization targets, green product portfolio, ESG integration metrics' },
-  ],
 };
 
 const divIdToSlug: Record<string, string> = {
@@ -201,10 +182,6 @@ const divIdToSlug: Record<string, string> = {
   'div-bancassurance': 'bancassurance',
   'corporate': 'corporate',
   'div-corporate': 'corporate',
-  'tech': 'tech',
-  'div-tech': 'tech',
-  'climate': 'climate',
-  'div-climate': 'climate',
 };
 
 function resolveSegmentKey(id: string): string {

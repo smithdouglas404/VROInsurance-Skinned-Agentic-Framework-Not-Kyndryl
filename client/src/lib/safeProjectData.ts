@@ -101,7 +101,7 @@ export interface SAFeProject {
   id: string;
   name: string;
   description: string;
-  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance' | 'Climate Change';
+  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance' | 'Corporate & Holding';
   portfolioTheme: string;
   artName: string; // Agile Release Train name
   
@@ -2681,7 +2681,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-climate-decarbonization',
     name: 'Scope 1&2 Emissions Reduction Program',
     description: 'Group-wide decarbonization of operations. 46.2% reduction target by 2030. Covers all buildings (Italy and abroad), employee car fleet. Science-based target aligned with 1.5°C scenario per IPCC AR6.',
-    bu: 'Climate Change',
+    bu: 'Corporate & Holding',
     portfolioTheme: 'ESG & Sustainability',
     artName: 'Decarbonization ART',
     safeStage: 'implementing',
@@ -2881,7 +2881,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-climate-investment',
     name: 'Net Zero Investment Portfolio Transition',
     description: 'Transition investment portfolio to net-zero by 2050. NZAOA commitments: 50% reduction by 2030 in carbon intensity of listed equities and corporate bonds (baseline Sep 2022). Engagement with top 20 highest-emission companies. €1,800M increase in SDG thematic investments.',
-    bu: 'Climate Change',
+    bu: 'Corporate & Holding',
     portfolioTheme: 'ESG & Sustainability',
     artName: 'Responsible Investment ART',
     safeStage: 'implementing',
@@ -3081,7 +3081,7 @@ export const safeProjects: SAFeProject[] = [
     id: 'proj-climate-underwriting',
     name: 'ESG Underwriting & Green Products',
     description: 'Achieve 40% of direct premiums from insurance products and services with environmental and social value. Green box telematics for sustainable driving. Virtual claims assessment. Exclusion of coal and unconventional mining from underwriting. UNEP FIT membership implementation.',
-    bu: 'Climate Change',
+    bu: 'Corporate & Holding',
     portfolioTheme: 'ESG & Sustainability',
     artName: 'ESG Products ART',
     safeStage: 'implementing',

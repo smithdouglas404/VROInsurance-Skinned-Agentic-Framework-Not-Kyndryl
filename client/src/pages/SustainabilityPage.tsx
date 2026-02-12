@@ -8,14 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCompanyOverview, useClimateData, useFullDivision } from "@/hooks/useUnipolData";
+import { useCompanyOverview, useClimateData } from "@/hooks/useUnipolData";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 
 export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
-  const { data: climateDivision } = useFullDivision('div-climate');
   const defaultClimate = {
     headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050 },
     targets: { portfolioTemperature: { current: 0, target: 1.5 }, scope3OccupierReduction: { progress: 0, target: 50, by: 2030, baseYear: 2019 }, supplierEngagement: { progress: 0, target: 80, by: 2027 } },
@@ -75,9 +74,9 @@ export default function SustainabilityPage() {
     { sector: "Circular Economy", allocation: 120, color: "#ec4899" }
   ];
 
-  const divisionKpis = climateDivision?.kpis || [];
-  const divisionOkrs = climateDivision?.okrs || [];
-  const divisionRisks = climateDivision?.risks || [];
+  const divisionKpis: any[] = [];
+  const divisionOkrs: any[] = [];
+  const divisionRisks: any[] = [];
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
