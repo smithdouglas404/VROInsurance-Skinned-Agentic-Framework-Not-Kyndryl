@@ -285,12 +285,14 @@ ABSOLUTELY FORBIDDEN:
 
 TARGET: 20-28 dialogue turns. Each turn 1-3 sentences. The conversation should feel like it flies by.
 
-Output ONLY a JSON object:
+Output ONLY a JSON object. CRITICAL: Elise's lines MUST have "speaker": "host". Josh's lines MUST have "speaker": "analyst". Alternate between them. Never use character names as speaker values — only "host" or "analyst":
 {
   "title": "Catchy episode title",
   "lines": [
-    {"speaker": "host", "text": "..."},
-    {"speaker": "analyst", "text": "..."}
+    {"speaker": "host", "text": "Elise's first line..."},
+    {"speaker": "analyst", "text": "Josh's response..."},
+    {"speaker": "host", "text": "Elise continues..."},
+    {"speaker": "analyst", "text": "Josh responds..."}
   ]
 }`;
 
@@ -323,12 +325,19 @@ ${context}`,
   }
 
   const parsed = JSON.parse(jsonMatch[0]);
+  const rawLines = parsed.lines.map((l: any) => ({
+    speaker: (l.speaker === "host" || l.speaker === "Elise" || l.speaker === "elise") ? "host" as const : "analyst" as const,
+    text: l.text,
+  }));
+
+  const allSameSpeaker = rawLines.length > 2 && rawLines.every((l: any) => l.speaker === rawLines[0].speaker);
+  const lines = allSameSpeaker
+    ? rawLines.map((l: any, i: number) => ({ ...l, speaker: i % 2 === 0 ? "host" as const : "analyst" as const }))
+    : rawLines;
+
   return {
     title: parsed.title || "Unipol Transformation Intelligence Briefing",
-    lines: parsed.lines.map((l: any) => ({
-      speaker: l.speaker === "host" ? "host" : "analyst",
-      text: l.text,
-    })),
+    lines,
   };
 }
 
