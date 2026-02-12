@@ -472,9 +472,10 @@ export function PodcastPlayer() {
       return res.json();
     },
     onSuccess: () => {
+      setShowFloatingPlayer(false);
+      setSelectedPodcast(null);
       queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
       queryClient.invalidateQueries({ queryKey: ["/api/podcasts"] });
-      setSelectedPodcast(null);
     },
   });
 
