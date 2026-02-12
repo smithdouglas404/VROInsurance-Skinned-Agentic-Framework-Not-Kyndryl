@@ -9,7 +9,8 @@ interface PodcastData {
   id: string;
   title: string;
   transcript: string;
-  audioBase64: string | null;
+  audioBase64?: string | null;
+  hasAudio?: boolean;
   durationSeconds: number | null;
   status: string;
   createdAt: string;
@@ -28,7 +29,6 @@ function formatDate(dateStr: string): string {
 
 function FloatingPlayer({
   podcast,
-  hasAudio,
   hasTranscriptOnly,
   isGenerating,
   onRegenerate,
@@ -37,7 +37,6 @@ function FloatingPlayer({
   onSelectPodcast,
 }: {
   podcast: PodcastData;
-  hasAudio: boolean;
   hasTranscriptOnly: boolean;
   isGenerating: boolean;
   onRegenerate: () => void;
@@ -52,16 +51,34 @@ function FloatingPlayer({
   const [showTranscript, setShowTranscript] = useState(true);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [audioBase64, setAudioBase64] = useState<string | null>(null);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+
+  const podcastHasAudio = podcast.hasAudio || podcast.status === "ready";
 
   useEffect(() => {
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
-  }, [podcast.id]);
+    setAudioBase64(null);
+
+    if (podcastHasAudio && podcast.id) {
+      setLoadingAudio(true);
+      fetch(`/api/podcast/${podcast.id}/audio`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.audioBase64) {
+            setAudioBase64(data.audioBase64);
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingAudio(false));
+    }
+  }, [podcast.id, podcastHasAudio]);
 
   useEffect(() => {
-    if (hasAudio && podcast?.audioBase64) {
-      const audio = new Audio(`data:audio/mpeg;base64,${podcast.audioBase64}`);
+    if (audioBase64) {
+      const audio = new Audio(`data:audio/mpeg;base64,${audioBase64}`);
       audioRef.current = audio;
 
       const onLoadedMetadata = () => setDuration(audio.duration);
@@ -80,7 +97,7 @@ function FloatingPlayer({
         audioRef.current = null;
       };
     }
-  }, [hasAudio, podcast?.audioBase64, podcast.id]);
+  }, [audioBase64]);
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current) return;
@@ -185,7 +202,15 @@ function FloatingPlayer({
               </div>
             </div>
 
-            {hasTranscriptOnly && !hasAudio && !isMinimized && (
+            {loadingAudio && !isMinimized && (
+              <div className="mt-3 p-2.5 bg-purple-800/30 border border-purple-500/30 rounded-lg">
+                <p className="text-purple-300 text-xs flex items-center gap-2">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Loading audio...
+                </p>
+              </div>
+            )}
+
+            {hasTranscriptOnly && !audioBase64 && !loadingAudio && !isMinimized && (
               <div className="mt-3 p-2.5 bg-yellow-900/30 border border-yellow-600/30 rounded-lg">
                 <p className="text-yellow-300 text-xs" data-testid="text-transcript-only-notice">
                   Audio unavailable — transcript only mode. Update your ElevenLabs API key permissions for audio narration.
@@ -193,7 +218,7 @@ function FloatingPlayer({
               </div>
             )}
 
-            {hasAudio && (
+            {audioBase64 && !loadingAudio && (
               <div className={`space-y-2 ${isMinimized ? "mt-2" : "mt-3"}`}>
                 <div
                   className="h-1.5 bg-purple-800/50 rounded-full cursor-pointer relative group"
@@ -415,7 +440,7 @@ export function PodcastPlayer() {
   });
 
   const activePodcast = selectedPodcast || latestPodcast;
-  const hasAudio = !!(activePodcast?.audioBase64 && activePodcast.status === "ready");
+  const podcastHasAudio = !!(activePodcast?.hasAudio || activePodcast?.status === "ready");
   const hasTranscriptOnly = !!(activePodcast?.status === "transcript-only" && activePodcast?.transcript);
   const isGenerating = generateMutation.isPending;
   const hasPodcast = activePodcast && (activePodcast.status === "ready" || activePodcast.status === "transcript-only");
@@ -461,7 +486,7 @@ export function PodcastPlayer() {
                   className="border-purple-300 text-purple-700 hover:bg-purple-50"
                   data-testid="button-view-podcast"
                 >
-                  <Play className="h-4 w-4 mr-1" /> {hasTranscriptOnly ? "Read Transcript" : "Listen"}
+                  <Play className="h-4 w-4 mr-1" /> {hasTranscriptOnly && !podcastHasAudio ? "Read Transcript" : "Listen"}
                 </Button>
               )}
               {allPodcasts.length > 1 && !showFloatingPlayer && (
@@ -581,7 +606,6 @@ export function PodcastPlayer() {
       {showFloatingPlayer && activePodcast && hasPodcast && (
         <FloatingPlayer
           podcast={activePodcast}
-          hasAudio={hasAudio}
           hasTranscriptOnly={hasTranscriptOnly}
           isGenerating={isGenerating}
           onRegenerate={handleGenerate}

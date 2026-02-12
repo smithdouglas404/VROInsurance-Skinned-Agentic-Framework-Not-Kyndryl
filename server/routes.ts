@@ -241,19 +241,33 @@ export async function registerRoutes(
       if (!podcast) {
         return res.json(null);
       }
-      res.json(podcast);
+      const { audioBase64, ...metadata } = podcast as any;
+      res.json({ ...metadata, hasAudio: !!(audioBase64) });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to fetch podcast" });
     }
   });
 
-  app.get("/api/podcast/:id", async (req, res) => {
+  app.get("/api/podcast/:id/audio", async (req, res) => {
     try {
-      const podcast = await storage.getPodcast(req.params.id);
+      const podcast = await storage.getPodcast(req.params.id) as any;
       if (!podcast) {
         return res.status(404).json({ error: "Podcast not found" });
       }
-      res.json(podcast);
+      res.json({ audioBase64: podcast.audioBase64 || null });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to fetch podcast audio" });
+    }
+  });
+
+  app.get("/api/podcast/:id", async (req, res) => {
+    try {
+      const podcast = await storage.getPodcast(req.params.id) as any;
+      if (!podcast) {
+        return res.status(404).json({ error: "Podcast not found" });
+      }
+      const { audioBase64, ...metadata } = podcast;
+      res.json({ ...metadata, hasAudio: !!(audioBase64) });
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to fetch podcast" });
     }
@@ -263,7 +277,8 @@ export async function registerRoutes(
     try {
       const limit = parseInt(req.query.limit as string) || 10;
       const list = await storage.getPodcasts(limit);
-      res.json(list);
+      const withoutAudio = (list as any[]).map(({ audioBase64, ...rest }) => ({ ...rest, hasAudio: !!(audioBase64) }));
+      res.json(withoutAudio);
     } catch (error: any) {
       res.status(500).json({ error: error.message || "Failed to fetch podcasts" });
     }
