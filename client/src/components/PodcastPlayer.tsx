@@ -444,6 +444,7 @@ export function PodcastPlayer() {
   const [showFloatingPlayer, setShowFloatingPlayer] = useState(false);
   const [selectedPodcast, setSelectedPodcast] = useState<PodcastData | null>(null);
   const [openWithHistory, setOpenWithHistory] = useState(false);
+  const [showComingSoon, setShowComingSoon] = useState(false);
   const [showCodePrompt, setShowCodePrompt] = useState(false);
   const [codeInput, setCodeInput] = useState("");
   const [codeError, setCodeError] = useState(false);
@@ -605,23 +606,25 @@ export function PodcastPlayer() {
                 );
               })()}
               <Button
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md"
+                onClick={() => setShowComingSoon(true)}
+                className="bg-gray-400 hover:bg-gray-400 text-white shadow-md cursor-not-allowed opacity-75"
                 data-testid="button-generate-podcast"
               >
-                {isGenerating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Generating...
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4 mr-2" /> Generate Podcast
-                  </>
-                )}
+                <Mic className="h-4 w-4 mr-2" /> Generate Podcast
               </Button>
             </div>
           </div>
+
+          {showComingSoon && (
+            <motion.div
+              initial={{ opacity: 0, y: -5 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-3 p-3 bg-purple-50 border border-purple-200 rounded-lg text-sm text-purple-700 flex items-center justify-between"
+            >
+              <span>New episode generation coming soon!</span>
+              <button onClick={() => setShowComingSoon(false)} className="text-purple-400 hover:text-purple-600 ml-2 text-xs font-bold" type="button">Dismiss</button>
+            </motion.div>
+          )}
 
           {isGenerating && (
             <motion.div
