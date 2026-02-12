@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, AlertTriangle, AlertCircle, ChevronRight, ChevronLeft, Bell } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { useLocation } from 'wouter';
 
 interface Notification {
   id: string;
@@ -18,12 +19,15 @@ interface Notification {
 }
 
 export function SideNotificationPanel() {
+  const [location] = useLocation();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [isOpen, setIsOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
+  const isHomePage = location === '/';
 
   useEffect(() => {
+    if (isHomePage) return;
     const fetchNotifications = async () => {
       try {
         const response = await fetch('/api/interventions?status=pending');
@@ -48,7 +52,9 @@ export function SideNotificationPanel() {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 15000);
     return () => clearInterval(interval);
-  }, [dismissedIds]);
+  }, [dismissedIds, isHomePage]);
+
+  if (isHomePage) return null;
 
   const handleDismiss = async (id: string) => {
     setDismissedIds(prev => { const next = new Set(Array.from(prev)); next.add(id); return next; });
