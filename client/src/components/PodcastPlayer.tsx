@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp, Minimize2, Maximize2 } from "lucide-react";
+import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp, Minimize2, Maximize2, Clock, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -21,6 +21,11 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 function FloatingPlayer({
   podcast,
   hasAudio,
@@ -28,6 +33,8 @@ function FloatingPlayer({
   isGenerating,
   onRegenerate,
   onClose,
+  allPodcasts,
+  onSelectPodcast,
 }: {
   podcast: PodcastData;
   hasAudio: boolean;
@@ -35,6 +42,8 @@ function FloatingPlayer({
   isGenerating: boolean;
   onRegenerate: () => void;
   onClose: () => void;
+  allPodcasts: PodcastData[];
+  onSelectPodcast: (p: PodcastData) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -42,6 +51,13 @@ function FloatingPlayer({
   const [duration, setDuration] = useState(0);
   const [showTranscript, setShowTranscript] = useState(true);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+
+  useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [podcast.id]);
 
   useEffect(() => {
     if (hasAudio && podcast?.audioBase64) {
@@ -64,7 +80,7 @@ function FloatingPlayer({
         audioRef.current = null;
       };
     }
-  }, [hasAudio, podcast?.audioBase64]);
+  }, [hasAudio, podcast?.audioBase64, podcast.id]);
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current) return;
@@ -119,14 +135,25 @@ function FloatingPlayer({
                       <span className="flex items-center gap-1">
                         <Volume2 className="h-3 w-3" /> Giulia & Marco
                       </span>
-                      {podcast.durationSeconds && (
+                      {podcast.durationSeconds ? (
                         <span>· {formatTime(podcast.durationSeconds)}</span>
-                      )}
+                      ) : null}
+                      <span>· {formatDate(podcast.createdAt)}</span>
                     </p>
                   )}
                 </div>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
+                {allPodcasts.length > 1 && (
+                  <button
+                    onClick={() => { setShowHistory(!showHistory); setShowTranscript(false); }}
+                    className={`p-1.5 rounded-lg transition-colors ${showHistory ? "text-white bg-purple-700" : "text-purple-300 hover:text-white hover:bg-purple-800"}`}
+                    data-testid="button-podcast-history"
+                    title="Episode history"
+                  >
+                    <Clock className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => onRegenerate()}
                   disabled={isGenerating}
@@ -208,7 +235,54 @@ function FloatingPlayer({
             )}
           </div>
 
-          {!isMinimized && podcast.transcript && (
+          {!isMinimized && showHistory && allPodcasts.length > 0 && (
+            <div className="border-t border-purple-800/50">
+              <div className="px-4 py-2.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-purple-300">Episode History</span>
+              </div>
+              <div className="px-4 pb-4 max-h-48 overflow-y-auto space-y-1.5">
+                {allPodcasts.map((ep) => (
+                  <button
+                    key={ep.id}
+                    onClick={() => {
+                      onSelectPodcast(ep);
+                      setShowHistory(false);
+                      setShowTranscript(true);
+                    }}
+                    className={`w-full text-left p-2.5 rounded-lg transition-all flex items-center gap-3 ${
+                      ep.id === podcast.id
+                        ? "bg-purple-700/50 border border-purple-500/40"
+                        : "bg-purple-900/20 hover:bg-purple-800/30"
+                    }`}
+                    data-testid={`podcast-history-item-${ep.id}`}
+                  >
+                    <div className={`h-8 w-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                      ep.id === podcast.id ? "bg-purple-500" : "bg-purple-800"
+                    }`}>
+                      {ep.status === "ready" ? (
+                        <Play className="h-3.5 w-3.5 text-white ml-0.5" />
+                      ) : (
+                        <Radio className="h-3.5 w-3.5 text-purple-300" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-white truncate font-medium">{ep.title || "Intelligence Briefing"}</p>
+                      <p className="text-xs text-purple-400 flex items-center gap-2">
+                        <span>{formatDate(ep.createdAt)}</span>
+                        {ep.durationSeconds ? <span>· {formatTime(ep.durationSeconds)}</span> : null}
+                        {ep.status === "transcript-only" && <span className="text-yellow-400">· Transcript only</span>}
+                      </p>
+                    </div>
+                    {ep.id === podcast.id && (
+                      <div className="h-2 w-2 rounded-full bg-green-400 flex-shrink-0 animate-pulse" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isMinimized && !showHistory && podcast.transcript && (
             <div className="border-t border-purple-800/50">
               <button
                 onClick={() => setShowTranscript(!showTranscript)}
@@ -285,6 +359,10 @@ function FloatingPlayer({
 export function PodcastPlayer() {
   const queryClient = useQueryClient();
   const [showFloatingPlayer, setShowFloatingPlayer] = useState(false);
+  const [selectedPodcast, setSelectedPodcast] = useState<PodcastData | null>(null);
+  const [showCodePrompt, setShowCodePrompt] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState(false);
 
   const { data: latestPodcast } = useQuery<PodcastData | null>({
     queryKey: ["/api/podcast/latest"],
@@ -296,26 +374,65 @@ export function PodcastPlayer() {
     staleTime: 60000,
   });
 
+  const { data: allPodcasts = [] } = useQuery<PodcastData[]>({
+    queryKey: ["/api/podcasts"],
+    queryFn: async () => {
+      const res = await fetch("/api/podcasts?limit=5");
+      return res.json();
+    },
+    staleTime: 60000,
+  });
+
   const generateMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/podcast/generate", { method: "POST" });
+    mutationFn: async (code?: string) => {
+      const res = await fetch("/api/podcast/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(code ? { code } : {}),
+      });
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.error || "Failed to generate podcast");
+        if (err.error === "daily_limit") {
+          throw new Error("daily_limit");
+        }
+        throw new Error(err.message || err.error || "Failed to generate podcast");
       }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/podcasts"] });
       setShowFloatingPlayer(true);
+      setSelectedPodcast(null);
+      setShowCodePrompt(false);
+      setCodeInput("");
+    },
+    onError: (err: Error) => {
+      if (err.message === "daily_limit") {
+        setShowCodePrompt(true);
+      }
     },
   });
 
-  const podcast = latestPodcast;
-  const hasAudio = !!(podcast?.audioBase64 && podcast.status === "ready");
-  const hasTranscriptOnly = !!(podcast?.status === "transcript-only" && podcast?.transcript);
+  const activePodcast = selectedPodcast || latestPodcast;
+  const hasAudio = !!(activePodcast?.audioBase64 && activePodcast.status === "ready");
+  const hasTranscriptOnly = !!(activePodcast?.status === "transcript-only" && activePodcast?.transcript);
   const isGenerating = generateMutation.isPending;
-  const hasPodcast = podcast && (podcast.status === "ready" || podcast.status === "transcript-only");
+  const hasPodcast = activePodcast && (activePodcast.status === "ready" || activePodcast.status === "transcript-only");
+
+  const handleGenerate = () => {
+    setCodeError(false);
+    generateMutation.mutate(undefined);
+  };
+
+  const handleCodeSubmit = () => {
+    if (codeInput === "0798") {
+      setCodeError(false);
+      generateMutation.mutate(codeInput);
+    } else {
+      setCodeError(true);
+    }
+  };
 
   return (
     <>
@@ -347,8 +464,19 @@ export function PodcastPlayer() {
                   <Play className="h-4 w-4 mr-1" /> {hasTranscriptOnly ? "Read Transcript" : "Listen"}
                 </Button>
               )}
+              {allPodcasts.length > 1 && !showFloatingPlayer && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setShowFloatingPlayer(true); }}
+                  className="border-purple-300 text-purple-700 hover:bg-purple-50"
+                  data-testid="button-podcast-episodes"
+                >
+                  <Clock className="h-4 w-4 mr-1" /> {allPodcasts.length} Episodes
+                </Button>
+              )}
               <Button
-                onClick={() => generateMutation.mutate()}
+                onClick={handleGenerate}
                 disabled={isGenerating}
                 className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-md"
                 data-testid="button-generate-podcast"
@@ -397,7 +525,52 @@ export function PodcastPlayer() {
             </motion.div>
           )}
 
-          {generateMutation.isError && (
+          {showCodePrompt && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              className="mt-4 p-4 bg-white/90 rounded-lg border border-amber-300"
+            >
+              <div className="flex items-center gap-2 mb-3">
+                <Lock className="h-4 w-4 text-amber-600" />
+                <p className="text-sm font-medium text-amber-900">Daily limit reached</p>
+              </div>
+              <p className="text-xs text-amber-700 mb-3">You've already generated a podcast today. Enter the access code to generate another.</p>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={codeInput}
+                  onChange={(e) => { setCodeInput(e.target.value); setCodeError(false); }}
+                  onKeyDown={(e) => e.key === "Enter" && handleCodeSubmit()}
+                  placeholder="Enter access code"
+                  className={`flex-1 px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                    codeError ? "border-red-400 bg-red-50" : "border-gray-300"
+                  }`}
+                  data-testid="input-podcast-code"
+                />
+                <Button
+                  onClick={handleCodeSubmit}
+                  disabled={isGenerating || !codeInput}
+                  size="sm"
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                  data-testid="button-submit-code"
+                >
+                  {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit"}
+                </Button>
+                <Button
+                  onClick={() => { setShowCodePrompt(false); setCodeInput(""); setCodeError(false); }}
+                  variant="ghost"
+                  size="sm"
+                  data-testid="button-cancel-code"
+                >
+                  Cancel
+                </Button>
+              </div>
+              {codeError && <p className="text-xs text-red-600 mt-2">Invalid code. Please try again.</p>}
+            </motion.div>
+          )}
+
+          {generateMutation.isError && generateMutation.error?.message !== "daily_limit" && (
             <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
               Failed to generate podcast: {generateMutation.error?.message}
             </div>
@@ -405,14 +578,16 @@ export function PodcastPlayer() {
         </motion.div>
       </div>
 
-      {showFloatingPlayer && podcast && hasPodcast && (
+      {showFloatingPlayer && activePodcast && hasPodcast && (
         <FloatingPlayer
-          podcast={podcast}
+          podcast={activePodcast}
           hasAudio={hasAudio}
           hasTranscriptOnly={hasTranscriptOnly}
           isGenerating={isGenerating}
-          onRegenerate={() => generateMutation.mutate()}
+          onRegenerate={handleGenerate}
           onClose={() => setShowFloatingPlayer(false)}
+          allPodcasts={allPodcasts.filter(p => p.status === "ready" || p.status === "transcript-only")}
+          onSelectPodcast={(p) => setSelectedPodcast(p)}
         />
       )}
     </>

@@ -211,10 +211,23 @@ export async function registerRoutes(
   });
 
   // Podcast generation endpoints
-  app.post("/api/podcast/generate", async (_req, res) => {
+  app.post("/api/podcast/generate", async (req, res) => {
     try {
+      const bypassCode = req.body?.code;
+      const todayCount = await storage.getTodayPodcastCount();
+
+      if (todayCount >= 1 && bypassCode !== "0798") {
+        return res.status(429).json({
+          error: "daily_limit",
+          message: "You've already generated a podcast today. Enter the access code to generate another.",
+        });
+      }
+
       const { generatePodcast } = await import("./podcastGenerator");
       const result = await generatePodcast();
+
+      await storage.deleteOldPodcasts(5);
+
       res.json(result);
     } catch (error: any) {
       console.error("Podcast generation error:", error);

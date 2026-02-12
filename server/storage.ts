@@ -84,7 +84,7 @@ import {
   chatMessages, executiveInsights, impactAnalyses, podcasts
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, inArray, gte } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
 
@@ -376,6 +376,8 @@ export interface IStorage {
   getLatestPodcast(): Promise<PodcastRecord | undefined>;
   savePodcast(podcast: InsertPodcast): Promise<PodcastRecord>;
   updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined>;
+  deleteOldPodcasts(keepCount: number): Promise<number>;
+  getTodayPodcastCount(): Promise<number>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -2989,6 +2991,26 @@ export class DatabaseStorage implements IStorage {
   async updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined> {
     const [updated] = await db.update(podcasts).set(updates).where(eq(podcasts.id, id)).returning();
     return updated;
+  }
+
+  async deleteOldPodcasts(keepCount: number): Promise<number> {
+    const all = await db.select({ id: podcasts.id }).from(podcasts).orderBy(desc(podcasts.createdAt));
+    if (all.length <= keepCount) return 0;
+    const toDelete = all.slice(keepCount).map(p => p.id);
+    await db.delete(podcasts).where(inArray(podcasts.id, toDelete));
+    return toDelete.length;
+  }
+
+  async getTodayPodcastCount(): Promise<number> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const result = await db.select({ id: podcasts.id }).from(podcasts).where(
+      and(
+        gte(podcasts.createdAt, today),
+        inArray(podcasts.status, ["ready", "transcript-only"])
+      )
+    );
+    return result.length;
   }
 }
 

@@ -5,8 +5,8 @@ const anthropic = new Anthropic();
 
 const ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1";
 
-const HOST_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
-const ANALYST_VOICE_ID = "AZnzlk1XvdvUeBnXmlld";
+const HOST_VOICE_ID = "EXAVITQu4vr4xnSDxMaL";
+const ANALYST_VOICE_ID = "TX3LPaxmHKxFdv7VOQHJ";
 
 interface DialogueLine {
   speaker: "host" | "analyst";
@@ -31,15 +31,21 @@ async function getAvailableVoices(): Promise<{ hostVoice: string; analystVoice: 
     const voices = data.voices || [];
 
     if (voices.length >= 2) {
-      const maleVoices = voices.filter((v: any) =>
-        v.labels?.gender === "male" || v.name?.toLowerCase().includes("adam") || v.name?.toLowerCase().includes("josh")
+      const conversationalFemale = voices.find((v: any) =>
+        v.labels?.gender === "female" && (v.labels?.use_case === "conversational" || v.labels?.use_case === "narration")
+      );
+      const conversationalMale = voices.find((v: any) =>
+        v.labels?.gender === "male" && (v.labels?.use_case === "conversational" || v.labels?.use_case === "narration")
       );
       const femaleVoices = voices.filter((v: any) =>
-        v.labels?.gender === "female" || v.name?.toLowerCase().includes("rachel") || v.name?.toLowerCase().includes("sarah")
+        v.labels?.gender === "female" || v.name?.toLowerCase().includes("rachel") || v.name?.toLowerCase().includes("bella")
+      );
+      const maleVoices = voices.filter((v: any) =>
+        v.labels?.gender === "male" || v.name?.toLowerCase().includes("liam") || v.name?.toLowerCase().includes("josh")
       );
 
-      const hostVoice = femaleVoices[0]?.voice_id || voices[0]?.voice_id || HOST_VOICE_ID;
-      const analystVoice = maleVoices[0]?.voice_id || voices[1]?.voice_id || ANALYST_VOICE_ID;
+      const hostVoice = conversationalFemale?.voice_id || femaleVoices[0]?.voice_id || voices[0]?.voice_id || HOST_VOICE_ID;
+      const analystVoice = conversationalMale?.voice_id || maleVoices[0]?.voice_id || voices[1]?.voice_id || ANALYST_VOICE_ID;
       return { hostVoice, analystVoice };
     }
 
@@ -62,9 +68,9 @@ async function generateSpeech(text: string, voiceId: string): Promise<Buffer> {
       text,
       model_id: "eleven_multilingual_v2",
       voice_settings: {
-        stability: 0.5,
-        similarity_boost: 0.75,
-        style: 0.3,
+        stability: 0.35,
+        similarity_boost: 0.85,
+        style: 0.65,
         use_speaker_boost: true,
       },
     }),
