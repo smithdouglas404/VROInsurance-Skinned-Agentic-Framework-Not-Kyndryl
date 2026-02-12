@@ -289,36 +289,45 @@ export async function generatePodcast(): Promise<{
       status: "synthesizing",
     });
 
-    const { hostVoice, analystVoice } = await getAvailableVoices();
+    let audioBase64: string | null = null;
+    let estimatedDuration = 0;
 
-    const audioBuffers: Buffer[] = [];
-    for (const line of script.lines) {
-      const voiceId = line.speaker === "host" ? hostVoice : analystVoice;
-      const audioBuffer = await generateSpeech(line.text, voiceId);
-      audioBuffers.push(audioBuffer);
+    try {
+      const { hostVoice, analystVoice } = await getAvailableVoices();
+
+      const audioBuffers: Buffer[] = [];
+      for (const line of script.lines) {
+        const voiceId = line.speaker === "host" ? hostVoice : analystVoice;
+        const audioBuffer = await generateSpeech(line.text, voiceId);
+        audioBuffers.push(audioBuffer);
+      }
+
+      const combinedAudio = Buffer.concat(audioBuffers);
+      audioBase64 = combinedAudio.toString("base64");
+
+      estimatedDuration = Math.round(
+        script.lines.reduce((sum, line) => sum + line.text.split(/\s+/).length, 0) * 0.4
+      );
+    } catch (ttsErr: any) {
+      console.warn("ElevenLabs TTS failed, saving transcript-only podcast:", ttsErr.message);
     }
 
-    const combinedAudio = Buffer.concat(audioBuffers);
-    const audioBase64 = combinedAudio.toString("base64");
-
-    const estimatedDuration = Math.round(
-      script.lines.reduce((sum, line) => sum + line.text.split(/\s+/).length, 0) * 0.4
-    );
+    const finalStatus = audioBase64 ? "ready" : "transcript-only";
 
     await storage.updatePodcast(record.id, {
       title: script.title,
       transcript,
-      audioBase64,
-      durationSeconds: estimatedDuration,
-      status: "ready",
+      ...(audioBase64 ? { audioBase64 } : {}),
+      durationSeconds: estimatedDuration || null,
+      status: finalStatus,
     });
 
     return {
       id: record.id,
       title: script.title,
       transcript,
-      audioBase64,
-      status: "ready",
+      audioBase64: audioBase64 || "",
+      status: finalStatus,
     };
   } catch (err: any) {
     console.error("Podcast generation failed:", err);

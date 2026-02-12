@@ -58,6 +58,7 @@ export function PodcastPlayer() {
 
   const podcast = latestPodcast;
   const hasAudio = podcast?.audioBase64 && podcast.status === "ready";
+  const hasTranscriptOnly = podcast?.status === "transcript-only" && podcast?.transcript;
 
   useEffect(() => {
     if (hasAudio && podcast?.audioBase64) {
@@ -130,7 +131,7 @@ export function PodcastPlayer() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {podcast && podcast.status === "ready" && (
+              {podcast && (podcast.status === "ready" || podcast.status === "transcript-only") && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -138,7 +139,7 @@ export function PodcastPlayer() {
                   className="border-purple-300 text-purple-700 hover:bg-purple-50"
                   data-testid="button-view-podcast"
                 >
-                  <Play className="h-4 w-4 mr-1" /> Listen
+                  <Play className="h-4 w-4 mr-1" /> {podcast.status === "transcript-only" ? "Read Transcript" : "Listen"}
                 </Button>
               )}
               <Button
@@ -253,6 +254,14 @@ export function PodcastPlayer() {
                   </Button>
                 </div>
               </div>
+
+              {hasTranscriptOnly && !hasAudio && (
+                <div className="mb-4 p-3 bg-yellow-900/30 border border-yellow-600/30 rounded-lg">
+                  <p className="text-yellow-300 text-sm" data-testid="text-transcript-only-notice">
+                    Audio narration unavailable — ElevenLabs API key needs text-to-speech permission. Transcript is available below.
+                  </p>
+                </div>
+              )}
 
               {hasAudio && (
                 <div className="space-y-3">
