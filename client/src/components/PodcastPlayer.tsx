@@ -52,6 +52,7 @@ function FloatingPlayer({
   const [showTranscript, setShowTranscript] = useState(true);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [audioBase64, setAudioBase64] = useState<string | null>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
 
@@ -172,18 +173,37 @@ function FloatingPlayer({
                     <Clock className="h-4 w-4" />
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    if (confirm("Delete this episode?")) {
-                      onDeletePodcast(podcast.id);
-                    }
-                  }}
-                  className="p-1.5 text-purple-300 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition-colors"
-                  data-testid="button-delete-current-podcast"
-                  title="Delete this episode"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {confirmDelete ? (
+                  <div className="flex items-center gap-1 bg-red-900/60 rounded-lg px-2 py-1">
+                    <span className="text-[10px] text-red-300 whitespace-nowrap">Delete?</span>
+                    <button
+                      onClick={() => {
+                        onDeletePodcast(podcast.id);
+                        setConfirmDelete(false);
+                      }}
+                      className="px-1.5 py-0.5 text-[10px] font-bold bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
+                      data-testid="button-confirm-delete-podcast"
+                    >
+                      Yes
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-1.5 py-0.5 text-[10px] font-bold bg-purple-700 hover:bg-purple-600 text-white rounded transition-colors"
+                      data-testid="button-cancel-delete-podcast"
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className="p-1.5 text-purple-300 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition-colors"
+                    data-testid="button-delete-current-podcast"
+                    title="Delete this episode"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => onRegenerate()}
                   disabled={isGenerating}
@@ -467,15 +487,26 @@ export function PodcastPlayer() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      console.log("[Podcast] Deleting podcast:", id);
       const res = await fetch(`/api/podcast/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete");
+      console.log("[Podcast] Delete response status:", res.status);
+      if (!res.ok) {
+        const errData = await res.text();
+        console.error("[Podcast] Delete failed:", errData);
+        throw new Error("Failed to delete");
+      }
       return res.json();
     },
     onSuccess: () => {
+      console.log("[Podcast] Delete successful, closing player");
       setShowFloatingPlayer(false);
       setSelectedPodcast(null);
       queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
       queryClient.invalidateQueries({ queryKey: ["/api/podcasts"] });
+    },
+    onError: (err: Error) => {
+      console.error("[Podcast] Delete error:", err.message);
+      alert("Failed to delete podcast: " + err.message);
     },
   });
 
