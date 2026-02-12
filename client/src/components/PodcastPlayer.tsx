@@ -178,21 +178,30 @@ function FloatingPlayer({
                   <div className="flex items-center gap-1 bg-red-900/60 rounded-lg px-2 py-1">
                     <span className="text-[10px] text-red-300 whitespace-nowrap">Delete?</span>
                     <button
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        console.log("[Podcast] Yes clicked, deleting:", podcast.id);
                         onDeletePodcast(podcast.id);
                         setConfirmDelete(false);
                       }}
-                      className="px-1.5 py-0.5 text-[10px] font-bold bg-red-600 hover:bg-red-500 text-white rounded transition-colors"
+                      className="px-2 py-1 text-xs font-bold bg-red-600 hover:bg-red-500 text-white rounded transition-colors cursor-pointer"
                       data-testid="button-confirm-delete-podcast"
+                      type="button"
                     >
-                      Yes
+                      YES
                     </button>
                     <button
-                      onClick={() => setConfirmDelete(false)}
-                      className="px-1.5 py-0.5 text-[10px] font-bold bg-purple-700 hover:bg-purple-600 text-white rounded transition-colors"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setConfirmDelete(false);
+                      }}
+                      className="px-2 py-1 text-xs font-bold bg-purple-700 hover:bg-purple-600 text-white rounded transition-colors cursor-pointer"
                       data-testid="button-cancel-delete-podcast"
+                      type="button"
                     >
-                      No
+                      NO
                     </button>
                   </div>
                 ) : (
