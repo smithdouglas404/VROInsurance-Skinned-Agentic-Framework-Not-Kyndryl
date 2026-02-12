@@ -133,7 +133,7 @@ function FloatingPlayer({
                   {!isMinimized && (
                     <p className="text-purple-300 text-xs flex items-center gap-2">
                       <span className="flex items-center gap-1">
-                        <Volume2 className="h-3 w-3" /> Giulia & Marco
+                        <Volume2 className="h-3 w-3" /> Elise & Josh
                       </span>
                       {podcast.durationSeconds ? (
                         <span>· {formatTime(podcast.durationSeconds)}</span>
@@ -303,11 +303,11 @@ function FloatingPlayer({
                   >
                     <div className="px-4 pb-4 max-h-60 overflow-y-auto space-y-2 scrollbar-thin" data-testid="podcast-transcript">
                       {transcriptLines.map((line, index) => {
-                        const isGiulia = line.startsWith("**Giulia**:");
-                        const isMarco = line.startsWith("**Marco**:");
+                        const isElise = line.startsWith("**Elise**:");
+                        const isJosh = line.startsWith("**Josh**:");
                         const isActive = isPlaying && index === currentLineIndex;
-                        const speakerName = isGiulia ? "Giulia" : isMarco ? "Marco" : null;
-                        const content = line.replace(/^\*\*(Giulia|Marco)\*\*:\s*/, "");
+                        const speakerName = isElise ? "Elise" : isJosh ? "Josh" : null;
+                        const content = line.replace(/^\*\*(Elise|Josh)\*\*:\s*/, "");
 
                         if (!speakerName) return null;
 
@@ -323,7 +323,7 @@ function FloatingPlayer({
                           >
                             <div
                               className={`h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
-                                isGiulia
+                                isElise
                                   ? "bg-pink-500/30 text-pink-300"
                                   : "bg-blue-500/30 text-blue-300"
                               }`}
@@ -333,7 +333,7 @@ function FloatingPlayer({
                             <div className="flex-1 min-w-0">
                               <span
                                 className={`text-[10px] font-semibold uppercase tracking-wide ${
-                                  isGiulia ? "text-pink-400" : "text-blue-400"
+                                  isElise ? "text-pink-400" : "text-blue-400"
                                 }`}
                               >
                                 {speakerName}
