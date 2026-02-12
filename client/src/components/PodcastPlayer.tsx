@@ -35,6 +35,7 @@ function FloatingPlayer({
   onClose,
   allPodcasts,
   onSelectPodcast,
+  onDeletePodcast,
 }: {
   podcast: PodcastData;
   hasTranscriptOnly: boolean;
