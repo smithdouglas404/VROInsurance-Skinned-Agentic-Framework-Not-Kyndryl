@@ -173,6 +173,18 @@ function FloatingPlayer({
                   </button>
                 )}
                 <button
+                  onClick={() => {
+                    if (confirm("Delete this episode?")) {
+                      onDeletePodcast(podcast.id);
+                    }
+                  }}
+                  className="p-1.5 text-purple-300 hover:text-red-300 hover:bg-red-500/20 rounded-lg transition-colors"
+                  data-testid="button-delete-current-podcast"
+                  title="Delete this episode"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
                   onClick={() => onRegenerate()}
                   disabled={isGenerating}
                   className="p-1.5 text-purple-300 hover:text-white hover:bg-purple-800 rounded-lg transition-colors"
