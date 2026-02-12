@@ -376,6 +376,7 @@ export interface IStorage {
   getLatestPodcast(): Promise<PodcastRecord | undefined>;
   savePodcast(podcast: InsertPodcast): Promise<PodcastRecord>;
   updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined>;
+  deletePodcast(id: string): Promise<boolean>;
   deleteOldPodcasts(keepCount: number): Promise<number>;
   getTodayPodcastCount(): Promise<number>;
 }
@@ -2991,6 +2992,11 @@ export class DatabaseStorage implements IStorage {
   async updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined> {
     const [updated] = await db.update(podcasts).set(updates).where(eq(podcasts.id, id)).returning();
     return updated;
+  }
+
+  async deletePodcast(id: string): Promise<boolean> {
+    const result = await db.delete(podcasts).where(eq(podcasts.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   async deleteOldPodcasts(keepCount: number): Promise<number> {

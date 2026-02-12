@@ -273,6 +273,18 @@ export async function registerRoutes(
     }
   });
 
+  app.delete("/api/podcast/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deletePodcast(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Podcast not found" });
+      }
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to delete podcast" });
+    }
+  });
+
   app.get("/api/podcasts", async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 10;
