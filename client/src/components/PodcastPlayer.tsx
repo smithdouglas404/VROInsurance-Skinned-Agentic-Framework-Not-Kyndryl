@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp } from "lucide-react";
+import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, ChevronDown, ChevronUp, Minimize2, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createPortal } from "react-dom";
 
 interface PodcastData {
   id: string;
@@ -21,44 +21,27 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function PodcastPlayer() {
-  const queryClient = useQueryClient();
+function FloatingPlayer({
+  podcast,
+  hasAudio,
+  hasTranscriptOnly,
+  isGenerating,
+  onRegenerate,
+  onClose,
+}: {
+  podcast: PodcastData;
+  hasAudio: boolean;
+  hasTranscriptOnly: boolean;
+  isGenerating: boolean;
+  onRegenerate: () => void;
+  onClose: () => void;
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [showTranscript, setShowTranscript] = useState(false);
-  const [showPlayer, setShowPlayer] = useState(false);
-
-  const { data: latestPodcast, isLoading: loadingLatest } = useQuery<PodcastData | null>({
-    queryKey: ["/api/podcast/latest"],
-    queryFn: async () => {
-      const res = await fetch("/api/podcast/latest");
-      const data = await res.json();
-      return data;
-    },
-    staleTime: 60000,
-  });
-
-  const generateMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch("/api/podcast/generate", { method: "POST" });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to generate podcast");
-      }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
-      setShowPlayer(true);
-      setShowTranscript(true);
-    },
-  });
-
-  const podcast = latestPodcast;
-  const hasAudio = podcast?.audioBase64 && podcast.status === "ready";
-  const hasTranscriptOnly = podcast?.status === "transcript-only" && podcast?.transcript;
+  const [showTranscript, setShowTranscript] = useState(true);
+  const [isMinimized, setIsMinimized] = useState(false);
 
   useEffect(() => {
     if (hasAudio && podcast?.audioBase64) {
@@ -105,16 +88,238 @@ export function PodcastPlayer() {
     audioRef.current.currentTime = Math.max(0, Math.min(audioRef.current.currentTime + seconds, duration));
   }, [duration]);
 
-  const isGenerating = generateMutation.isPending;
-
   const transcriptLines = podcast?.transcript?.split("\n\n") || [];
-
   const estimatedLineTime = duration > 0 ? duration / Math.max(transcriptLines.length, 1) : 5;
   const currentLineIndex = Math.floor(currentTime / estimatedLineTime);
 
+  return createPortal(
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0, y: 100, scale: 0.9 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 100, scale: 0.9 }}
+        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+        className="fixed bottom-4 right-4 z-50 shadow-2xl"
+        style={{ maxWidth: isMinimized ? "320px" : "420px", width: "calc(100vw - 32px)" }}
+        data-testid="floating-podcast-player"
+      >
+        <div className="bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 rounded-2xl overflow-hidden border border-purple-500/30 backdrop-blur-xl">
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={`flex-shrink-0 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg ${isMinimized ? "h-8 w-8" : "h-10 w-10"}`}>
+                  <Radio className={isMinimized ? "h-4 w-4 text-white" : "h-5 w-5 text-white"} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className={`font-bold text-white truncate ${isMinimized ? "text-sm" : "text-base"}`} data-testid="text-floating-podcast-title">
+                    {podcast.title || "Intelligence Briefing"}
+                  </h3>
+                  {!isMinimized && (
+                    <p className="text-purple-300 text-xs flex items-center gap-2">
+                      <span className="flex items-center gap-1">
+                        <Volume2 className="h-3 w-3" /> Giulia & Marco
+                      </span>
+                      {podcast.durationSeconds && (
+                        <span>· {formatTime(podcast.durationSeconds)}</span>
+                      )}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                  onClick={() => onRegenerate()}
+                  disabled={isGenerating}
+                  className="p-1.5 text-purple-300 hover:text-white hover:bg-purple-800 rounded-lg transition-colors"
+                  data-testid="button-regenerate-podcast"
+                >
+                  {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <button
+                  onClick={() => setIsMinimized(!isMinimized)}
+                  className="p-1.5 text-purple-300 hover:text-white hover:bg-purple-800 rounded-lg transition-colors"
+                  data-testid="button-minimize-player"
+                >
+                  {isMinimized ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+                </button>
+                <button
+                  onClick={() => {
+                    if (audioRef.current) {
+                      audioRef.current.pause();
+                      setIsPlaying(false);
+                    }
+                    onClose();
+                  }}
+                  className="p-1.5 text-purple-300 hover:text-white hover:bg-purple-800 rounded-lg transition-colors"
+                  data-testid="button-close-player"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {hasTranscriptOnly && !hasAudio && !isMinimized && (
+              <div className="mt-3 p-2.5 bg-yellow-900/30 border border-yellow-600/30 rounded-lg">
+                <p className="text-yellow-300 text-xs" data-testid="text-transcript-only-notice">
+                  Audio unavailable — transcript only mode. Update your ElevenLabs API key permissions for audio narration.
+                </p>
+              </div>
+            )}
+
+            {hasAudio && (
+              <div className={`space-y-2 ${isMinimized ? "mt-2" : "mt-3"}`}>
+                <div
+                  className="h-1.5 bg-purple-800/50 rounded-full cursor-pointer relative group"
+                  onClick={seekTo}
+                  data-testid="podcast-progress-bar"
+                >
+                  <div
+                    className="h-full bg-gradient-to-r from-purple-400 to-pink-400 rounded-full transition-all relative"
+                    style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+                  >
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 h-3 w-3 rounded-full bg-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-purple-400 w-10">{formatTime(currentTime)}</span>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => skip(-10)} className="text-purple-300 hover:text-white transition-colors" data-testid="button-skip-back">
+                      <SkipBack className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={togglePlay}
+                      className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform"
+                      data-testid="button-play-pause"
+                    >
+                      {isPlaying ? (
+                        <Pause className="h-4 w-4 text-purple-900" />
+                      ) : (
+                        <Play className="h-4 w-4 text-purple-900 ml-0.5" />
+                      )}
+                    </button>
+                    <button onClick={() => skip(10)} className="text-purple-300 hover:text-white transition-colors" data-testid="button-skip-forward">
+                      <SkipForward className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <span className="text-xs text-purple-400 w-10 text-right">{formatTime(duration)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {!isMinimized && podcast.transcript && (
+            <div className="border-t border-purple-800/50">
+              <button
+                onClick={() => setShowTranscript(!showTranscript)}
+                className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-purple-300 hover:text-white transition-colors"
+                data-testid="button-toggle-transcript"
+              >
+                <span className="font-medium text-xs uppercase tracking-wider">Transcript</span>
+                {showTranscript ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              </button>
+
+              <AnimatePresence>
+                {showTranscript && (
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: "auto" }}
+                    exit={{ height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-4 pb-4 max-h-60 overflow-y-auto space-y-2 scrollbar-thin" data-testid="podcast-transcript">
+                      {transcriptLines.map((line, index) => {
+                        const isGiulia = line.startsWith("**Giulia**:");
+                        const isMarco = line.startsWith("**Marco**:");
+                        const isActive = isPlaying && index === currentLineIndex;
+                        const speakerName = isGiulia ? "Giulia" : isMarco ? "Marco" : null;
+                        const content = line.replace(/^\*\*(Giulia|Marco)\*\*:\s*/, "");
+
+                        if (!speakerName) return null;
+
+                        return (
+                          <div
+                            key={index}
+                            className={`flex gap-2 p-2.5 rounded-lg transition-all ${
+                              isActive
+                                ? "bg-purple-700/40 border border-purple-500/50"
+                                : "bg-purple-900/20 hover:bg-purple-800/30"
+                            }`}
+                            data-testid={`transcript-line-${index}`}
+                          >
+                            <div
+                              className={`h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
+                                isGiulia
+                                  ? "bg-pink-500/30 text-pink-300"
+                                  : "bg-blue-500/30 text-blue-300"
+                              }`}
+                            >
+                              {speakerName[0]}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span
+                                className={`text-[10px] font-semibold uppercase tracking-wide ${
+                                  isGiulia ? "text-pink-400" : "text-blue-400"
+                                }`}
+                              >
+                                {speakerName}
+                              </span>
+                              <p className="text-xs text-purple-100 mt-0.5 leading-relaxed">{content}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </AnimatePresence>,
+    document.body
+  );
+}
+
+export function PodcastPlayer() {
+  const queryClient = useQueryClient();
+  const [showFloatingPlayer, setShowFloatingPlayer] = useState(false);
+
+  const { data: latestPodcast } = useQuery<PodcastData | null>({
+    queryKey: ["/api/podcast/latest"],
+    queryFn: async () => {
+      const res = await fetch("/api/podcast/latest");
+      const data = await res.json();
+      return data;
+    },
+    staleTime: 60000,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/podcast/generate", { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Failed to generate podcast");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/podcast/latest"] });
+      setShowFloatingPlayer(true);
+    },
+  });
+
+  const podcast = latestPodcast;
+  const hasAudio = !!(podcast?.audioBase64 && podcast.status === "ready");
+  const hasTranscriptOnly = !!(podcast?.status === "transcript-only" && podcast?.transcript);
+  const isGenerating = generateMutation.isPending;
+  const hasPodcast = podcast && (podcast.status === "ready" || podcast.status === "transcript-only");
+
   return (
-    <div className="relative" data-testid="podcast-player-section">
-      {!showPlayer ? (
+    <>
+      <div className="relative" data-testid="podcast-player-section">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -131,15 +336,15 @@ export function PodcastPlayer() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {podcast && (podcast.status === "ready" || podcast.status === "transcript-only") && (
+              {hasPodcast && !showFloatingPlayer && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => { setShowPlayer(true); setShowTranscript(true); }}
+                  onClick={() => setShowFloatingPlayer(true)}
                   className="border-purple-300 text-purple-700 hover:bg-purple-50"
                   data-testid="button-view-podcast"
                 >
-                  <Play className="h-4 w-4 mr-1" /> {podcast.status === "transcript-only" ? "Read Transcript" : "Listen"}
+                  <Play className="h-4 w-4 mr-1" /> {hasTranscriptOnly ? "Read Transcript" : "Listen"}
                 </Button>
               )}
               <Button
@@ -198,190 +403,18 @@ export function PodcastPlayer() {
             </div>
           )}
         </motion.div>
-      ) : null}
+      </div>
 
-      <AnimatePresence>
-        {showPlayer && podcast && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 rounded-xl shadow-2xl overflow-hidden"
-            data-testid="podcast-player-active"
-          >
-            <div className="p-5">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
-                    <Radio className="h-6 w-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-white text-lg">{podcast.title || "Intelligence Briefing"}</h3>
-                    <p className="text-purple-300 text-sm flex items-center gap-2">
-                      <span className="flex items-center gap-1">
-                        <Volume2 className="h-3 w-3" /> Giulia & Marco
-                      </span>
-                      {podcast.durationSeconds && (
-                        <span>· {formatTime(podcast.durationSeconds)}</span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => generateMutation.mutate()}
-                    disabled={isGenerating}
-                    className="text-purple-300 hover:text-white hover:bg-purple-800"
-                    data-testid="button-regenerate-podcast"
-                  >
-                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => {
-                      setShowPlayer(false);
-                      if (audioRef.current) {
-                        audioRef.current.pause();
-                        setIsPlaying(false);
-                      }
-                    }}
-                    className="text-purple-300 hover:text-white hover:bg-purple-800"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {hasTranscriptOnly && !hasAudio && (
-                <div className="mb-4 p-3 bg-yellow-900/30 border border-yellow-600/30 rounded-lg">
-                  <p className="text-yellow-300 text-sm" data-testid="text-transcript-only-notice">
-                    Audio narration unavailable — ElevenLabs API key needs text-to-speech permission. Transcript is available below.
-                  </p>
-                </div>
-              )}
-
-              {hasAudio && (
-                <div className="space-y-3">
-                  <div
-                    className="h-2 bg-purple-800/50 rounded-full cursor-pointer relative group"
-                    onClick={seekTo}
-                    data-testid="podcast-progress-bar"
-                  >
-                    <div
-                      className="h-full bg-gradient-to-r from-purple-400 to-pink-400 rounded-full transition-all relative"
-                      style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
-                    >
-                      <div className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 rounded-full bg-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-purple-400">{formatTime(currentTime)}</span>
-                    <div className="flex items-center gap-3">
-                      <button onClick={() => skip(-10)} className="text-purple-300 hover:text-white transition-colors" data-testid="button-skip-back">
-                        <SkipBack className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={togglePlay}
-                        className="h-12 w-12 rounded-full bg-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform"
-                        data-testid="button-play-pause"
-                      >
-                        {isPlaying ? (
-                          <Pause className="h-5 w-5 text-purple-900" />
-                        ) : (
-                          <Play className="h-5 w-5 text-purple-900 ml-0.5" />
-                        )}
-                      </button>
-                      <button onClick={() => skip(10)} className="text-purple-300 hover:text-white transition-colors" data-testid="button-skip-forward">
-                        <SkipForward className="h-5 w-5" />
-                      </button>
-                    </div>
-                    <span className="text-xs text-purple-400">{formatTime(duration)}</span>
-                  </div>
-                </div>
-              )}
-
-              {!hasAudio && podcast.status === "generating" && (
-                <div className="flex items-center gap-3 py-4">
-                  <Loader2 className="h-5 w-5 text-purple-400 animate-spin" />
-                  <span className="text-purple-300">Generating audio...</span>
-                </div>
-              )}
-            </div>
-
-            {podcast.transcript && (
-              <div className="border-t border-purple-800/50">
-                <button
-                  onClick={() => setShowTranscript(!showTranscript)}
-                  className="w-full flex items-center justify-between px-5 py-3 text-sm text-purple-300 hover:text-white transition-colors"
-                  data-testid="button-toggle-transcript"
-                >
-                  <span className="font-medium">Transcript</span>
-                  {showTranscript ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-                </button>
-
-                <AnimatePresence>
-                  {showTranscript && (
-                    <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height: "auto" }}
-                      exit={{ height: 0 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="px-5 pb-5 max-h-80 overflow-y-auto space-y-3 scrollbar-thin" data-testid="podcast-transcript">
-                        {transcriptLines.map((line, index) => {
-                          const isGiulia = line.startsWith("**Giulia**:");
-                          const isMarco = line.startsWith("**Marco**:");
-                          const isActive = isPlaying && index === currentLineIndex;
-                          const speakerName = isGiulia ? "Giulia" : isMarco ? "Marco" : null;
-                          const content = line.replace(/^\*\*(Giulia|Marco)\*\*:\s*/, "");
-
-                          if (!speakerName) return null;
-
-                          return (
-                            <div
-                              key={index}
-                              className={`flex gap-3 p-3 rounded-lg transition-all ${
-                                isActive
-                                  ? "bg-purple-700/40 border border-purple-500/50"
-                                  : "bg-purple-900/20 hover:bg-purple-800/30"
-                              }`}
-                              data-testid={`transcript-line-${index}`}
-                            >
-                              <div
-                                className={`h-8 w-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
-                                  isGiulia
-                                    ? "bg-pink-500/30 text-pink-300"
-                                    : "bg-blue-500/30 text-blue-300"
-                                }`}
-                              >
-                                {speakerName[0]}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <span
-                                  className={`text-xs font-semibold uppercase tracking-wide ${
-                                    isGiulia ? "text-pink-400" : "text-blue-400"
-                                  }`}
-                                >
-                                  {speakerName}
-                                </span>
-                                <p className="text-sm text-purple-100 mt-0.5 leading-relaxed">{content}</p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      {showFloatingPlayer && podcast && hasPodcast && (
+        <FloatingPlayer
+          podcast={podcast}
+          hasAudio={hasAudio}
+          hasTranscriptOnly={hasTranscriptOnly}
+          isGenerating={isGenerating}
+          onRegenerate={() => generateMutation.mutate()}
+          onClose={() => setShowFloatingPlayer(false)}
+        />
+      )}
+    </>
   );
 }
