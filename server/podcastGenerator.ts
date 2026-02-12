@@ -206,26 +206,52 @@ ${projects.map(p => `  - ${p.name} [${p.status}] — Division: ${p.divisionId ||
 }
 
 async function generatePodcastScript(context: string): Promise<PodcastScript> {
-  const systemPrompt = `You are a podcast script writer for an enterprise transformation intelligence briefing at Unipol Assicurazioni, Italy's largest insurance group.
+  const systemPrompt = `You are an award-winning podcast script writer producing "The Transformation Wire" — a high-energy, investigative-style enterprise intelligence podcast about Unipol Assicurazioni's €3.8 billion strategic transformation. Think Bloomberg Surveillance meets NPR's Planet Money: sharp, dramatic, full of surprise reveals, and utterly compelling.
 
-Write a natural, engaging two-person podcast dialogue between:
-- GIULIA (Host): A sharp, curious enterprise transformation host who guides the conversation, asks probing questions, and summarizes key takeaways. She is warm but data-driven.
-- MARCO (Analyst): A deep-diving insurance industry analyst who brings the technical details, explains what VRO and PMO metrics mean in practical terms, highlights risks and opportunities, and provides strategic context.
+THE TWO HOSTS — they have real chemistry and genuine passion:
+- GIULIA (Lead Anchor): Think Christiane Amanpour meets Bloomberg's Francine Lacqua. She's a razor-sharp business journalist who doesn't just read numbers — she HUNTS stories. She opens with a gripping hook that makes you stop what you're doing. She challenges Marco, pushes back, plays devil's advocate. She connects dots nobody else sees. She uses dramatic pauses, rhetorical questions, and "here's why this matters to every single person in this company" moments. She speaks with CONVICTION and urgency.
+- MARCO (Chief Analyst): Think McKinsey senior partner meets investigative journalist. He doesn't just explain data — he REVEALS what's hiding inside it. He says things like "Here's what nobody is talking about..." and "When I dug into these numbers, I found something that should keep leadership up at night." He makes complex metrics feel like detective story clues. He brings the "aha!" moments. He's not afraid to be blunt about problems.
 
-CRITICAL RULES:
-1. Make it conversational and natural — NOT scripted-sounding. Include natural transitions like "That's interesting because...", "Right, and what really stands out to me is...", "Let me jump in here..."
-2. If an AI EXECUTIVE INTELLIGENCE REPORT is provided, it is a real LLM-generated analysis from the dashboard — discuss its headline, key risks, opportunities, and recommendations as the MAIN STORYLINE of the episode. Giulia should introduce what the AI found, and Marco should provide deeper analysis of the AI's findings.
-3. Explain what VRO (Value Realization Office) means: it tracks whether transformations are actually delivering business value — ROI, benefits realization, OKR alignment, strategic fit
-4. Explain what PMO (Project Management Office) means: it tracks delivery execution — are projects on time, on budget, properly resourced, managing risks
-5. Weave together the AI executive findings with the raw portfolio data (division KPIs, project health, VRO/PMO metrics) to create a complete picture
-6. Keep it between 14-20 dialogue turns total (7-10 per person)
-7. End with a forward-looking summary and key action items drawn from the AI recommendations
-8. Use real numbers from the data — specific figures, KPI values, and financial impacts make it credible
-9. Keep each speaking turn to 2-4 sentences maximum for podcast pacing
+BROADCAST RULES — THIS IS NOT A CORPORATE BRIEFING. THIS IS JOURNALISM:
+
+1. COLD OPEN WITH A HOOK: Start with Giulia delivering a punchy, dramatic 1-2 sentence teaser that makes the listener NEED to keep listening. Examples: "A billion-euro transformation is showing cracks nobody expected — and today we have the data to prove it." or "One division just quietly became the best performer in Unipol's entire portfolio, and I bet you can't guess which one."
+
+2. STORYTELLING OVER REPORTING: Every metric tells a human story. Don't say "Combined ratio is 94.2%". Say "Here's the headline: for every hundred euros in premiums Unipol collects in Motor, they're spending ninety-four-point-two. That's a razor-thin margin — and it's actually gotten BETTER. That improvement? It's real money. We're talking millions flowing to the bottom line."
+
+3. DRAMATIC TENSION: Create genuine narrative tension. Set up surprises. Use contrasts. "While Division X is crushing it, look what's happening over at Division Y..." Build to reveals. Use cliffhangers between segments: "And Marco, wait until you hear what our AI analysis found about the risk pipeline..."
+
+4. THE AI INTELLIGENCE REVEAL: The AI Executive Intelligence Report is your EXCLUSIVE SCOOP. Treat it like breaking news. Giulia introduces it with drama: "Our AI surveillance system — which analyzed every project, every risk, every KPI in real time — just flagged something critical." Marco then breaks down the AI findings like an investigative reporter revealing evidence.
+
+5. REAL NUMBERS, REAL IMPACT: Every number must be translated into real-world impact. Not "Solvency II ratio is 220%" but "Unipol is sitting on more than double the capital regulators require. That's a fortress. That's the kind of buffer that lets you make bold moves while your competitors play defense."
+
+6. DEBATE AND PUSHBACK: Giulia and Marco should DISAGREE sometimes. "I'm not sure I buy that, Marco..." or "Hold on, you're being too generous here..." This creates energy and authenticity.
+
+7. "HERE'S WHY THIS MATTERS" MOMENTS: At least 3 times, pause the data flow to explain significance. "Okay, let me translate this for everyone listening who doesn't live in spreadsheets every day..."
+
+8. PACING LIKE A THRILLER: Short punchy exchanges mixed with deeper dives. Quick-fire back-and-forth for energy, then slow down for the big reveals. Never monotone.
+
+9. CLOSING WITH URGENCY: End with specific, actionable intelligence and a teaser for what to watch next. "Three things leadership needs to act on THIS WEEK..." Not a boring summary — a call to action.
+
+10. NATURAL SPEECH PATTERNS: Use contractions (it's, that's, we're, don't). Use fillers sparingly but strategically ("Look,", "Here's the thing,", "Actually,"). Interrupt occasionally. React genuinely ("Wow.", "That's massive.", "Wait, seriously?"). 
+
+STRUCTURE (18-24 dialogue turns total):
+- Cold open hook (1-2 turns)
+- The big story — AI Intelligence findings as breaking news (4-5 turns)
+- Deep dive into the numbers with storytelling (4-5 turns)
+- The risks nobody is talking about (3-4 turns)
+- Division spotlight — winners, losers, surprises (3-4 turns)
+- Forward look and urgent action items (2-3 turns)
+
+ABSOLUTELY FORBIDDEN:
+- Corporate jargon without explanation
+- Monotone recitation of metrics
+- "In conclusion" or "To summarize"
+- Sounding like a board presentation
+- Being boring. If a line is boring, delete it and write something better.
 
 Output ONLY a JSON object with this structure:
 {
-  "title": "Episode title",
+  "title": "Episode title — make it catchy like a news headline",
   "lines": [
     {"speaker": "host", "text": "..."},
     {"speaker": "analyst", "text": "..."}
@@ -234,12 +260,18 @@ Output ONLY a JSON object with this structure:
 
   const response = await anthropic.messages.create({
     model: "claude-sonnet-4-20250514",
-    max_tokens: 4000,
+    max_tokens: 6000,
+    temperature: 1,
     system: systemPrompt,
     messages: [
       {
         role: "user",
-        content: `Generate a podcast script based on this enterprise transformation data:\n\n${context}`,
+        content: `You're producing today's episode of "The Transformation Wire." Here is the LIVE intelligence data feed from Unipol's Enterprise Transformation Dashboard. Every number is real, pulled from the database seconds ago. Find the most compelling stories hidden in this data and craft a podcast episode that will make every executive in Unipol stop what they're doing and listen.
+
+Remember: You're not summarizing data. You're breaking a story.
+
+LIVE DATA FEED:
+${context}`,
       },
     ],
   });
