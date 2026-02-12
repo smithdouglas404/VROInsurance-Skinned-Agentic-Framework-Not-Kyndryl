@@ -73,6 +73,42 @@ let cachedInsight: ExecutiveInsight | null = null;
 let cacheTimestamp: number = 0;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
+async function loadFromDatabase(): Promise<ExecutiveInsight | null> {
+  try {
+    const record = await storage.getLatestExecutiveInsight();
+    if (!record) return null;
+    return {
+      headline: record.headline,
+      portfolioHealth: record.portfolioHealth as 'green' | 'amber' | 'red',
+      healthSummary: record.healthSummary,
+      keyRisks: JSON.parse(record.keyRisks),
+      opportunities: JSON.parse(record.opportunities),
+      recommendations: JSON.parse(record.recommendations),
+      kpiHighlights: JSON.parse(record.kpiHighlights),
+      generatedAt: record.generatedAt?.toISOString() || new Date().toISOString()
+    };
+  } catch (err) {
+    console.warn('Failed to load executive insight from DB:', err);
+    return null;
+  }
+}
+
+async function saveToDatabase(insight: ExecutiveInsight): Promise<void> {
+  try {
+    await storage.saveExecutiveInsight({
+      headline: insight.headline,
+      portfolioHealth: insight.portfolioHealth,
+      healthSummary: insight.healthSummary,
+      keyRisks: JSON.stringify(insight.keyRisks),
+      opportunities: JSON.stringify(insight.opportunities),
+      recommendations: JSON.stringify(insight.recommendations),
+      kpiHighlights: JSON.stringify(insight.kpiHighlights),
+    });
+  } catch (err) {
+    console.warn('Failed to save executive insight to DB:', err);
+  }
+}
+
 async function buildExecutiveContext(): Promise<string> {
   const [
     strategicThemes,
@@ -172,6 +208,16 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
   const now = Date.now();
   if (cachedInsight && (now - cacheTimestamp) < CACHE_TTL_MS) {
     return cachedInsight;
+  }
+
+  const dbInsight = await loadFromDatabase();
+  if (dbInsight) {
+    const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
+    if ((now - dbTimestamp) < CACHE_TTL_MS) {
+      cachedInsight = dbInsight;
+      cacheTimestamp = dbTimestamp;
+      return dbInsight;
+    }
   }
 
   const context = await buildExecutiveContext();
@@ -280,6 +326,8 @@ Focus on insurance industry issues: combined ratio optimization, claims processi
     
     cachedInsight = insight;
     cacheTimestamp = Date.now();
+    
+    await saveToDatabase(insight);
     
     return insight;
   } catch (error) {

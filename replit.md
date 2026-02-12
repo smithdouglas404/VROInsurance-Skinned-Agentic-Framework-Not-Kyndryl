@@ -6,6 +6,10 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
 
 ## Recent Changes (Feb 2026)
 
+- **AI Output Database Persistence**: All AI-generated outputs now saved to PostgreSQL:
+  - **Chat Messages**: PM Chat conversations persisted to `chat_messages` table with session tracking. Frontend loads previous chat history on open. Endpoint: `/api/chat/messages`, `/api/chat/sessions`
+  - **Executive Insights**: AI-generated executive reports saved to `executive_insights` table. On load, checks DB for recent insight before calling AI. History available at `/api/insights/executive/history`
+  - **Impact Analyses**: What-if analysis results saved to `impact_analyses` table automatically. Retrievable via `/api/impact-analyses`
 - **Static Data Elimination Complete**: All 6 legacy static data files (buPrograms.ts, safe6Data.ts, unifiedMetrics.ts, data.ts, lgData.ts, safeProjectData.ts) removed from component imports. Zero non-type imports remain. All dashboard data now sourced exclusively from PostgreSQL via API hooks.
 - **Data Hub Refactoring**: `dataHub.ts` converted from static-import to data-store pattern (`setDataHubStore()`). Agent data hooks populate the store from `/api/portfolio-data` API endpoint.
 - **Portfolio Data API**: Single `/api/portfolio-data` endpoint aggregates 21 PMO projects, 21 VRO programs, 8 risk issues, 5 BU portfolios, and full SAFe entity hierarchy from database.

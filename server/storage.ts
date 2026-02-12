@@ -65,6 +65,9 @@ import {
   type ExportJob, type InsertExportJob,
   type TutorialProgress, type InsertTutorialProgress,
   type AuditTrail, type InsertAuditTrail,
+  type ChatMessage, type InsertChatMessage,
+  type ExecutiveInsightRecord, type InsertExecutiveInsight,
+  type ImpactAnalysisRecord, type InsertImpactAnalysis,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
@@ -76,7 +79,8 @@ import {
   syncJobs, syncJobRuns, webhookEndpoints, webhookEvents,
   ingestionSessions, qaReviews, clarifyingQuestions,
   vroMetrics, benchmarks, appConfig, dashboardWidgets,
-  notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail
+  notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail,
+  chatMessages, executiveInsights, impactAnalyses
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, desc, and, inArray } from "drizzle-orm";
@@ -350,6 +354,20 @@ export interface IStorage {
   createAuditTrail(entry: InsertAuditTrail): Promise<AuditTrail>;
   getAuditTrailByCode(confirmationCode: string): Promise<AuditTrail | undefined>;
   getRecentAuditTrail(limit?: number): Promise<AuditTrail[]>;
+
+  // Chat Message Methods (AI PM Chat persistence)
+  getChatMessages(sessionId: string, limit?: number): Promise<ChatMessage[]>;
+  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
+  getChatSessions(limit?: number): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
+
+  // Executive Insight Methods (AI-generated reports persistence)
+  getLatestExecutiveInsight(): Promise<ExecutiveInsightRecord | undefined>;
+  getExecutiveInsightHistory(limit?: number): Promise<ExecutiveInsightRecord[]>;
+  saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord>;
+
+  // Impact Analysis Methods (what-if analysis persistence)
+  getImpactAnalyses(entityId?: string, limit?: number): Promise<ImpactAnalysisRecord[]>;
+  saveImpactAnalysis(analysis: InsertImpactAnalysis): Promise<ImpactAnalysisRecord>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -2875,6 +2893,70 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(auditTrail)
       .orderBy(desc(auditTrail.createdAt))
       .limit(limit);
+  }
+
+  async getChatMessages(sessionId: string, limit: number = 100): Promise<ChatMessage[]> {
+    return await db.select().from(chatMessages)
+      .where(eq(chatMessages.sessionId, sessionId))
+      .orderBy(chatMessages.createdAt)
+      .limit(limit);
+  }
+
+  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
+    const [created] = await db.insert(chatMessages).values(message).returning();
+    return created;
+  }
+
+  async getChatSessions(limit: number = 20): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]> {
+    const result = await db.select({
+      sessionId: chatMessages.sessionId,
+      lastMessage: chatMessages.content,
+      createdAt: chatMessages.createdAt,
+    }).from(chatMessages)
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(limit * 2);
+    const seen = new Map<string, { sessionId: string; lastMessage: string; createdAt: Date | null }>();
+    for (const row of result) {
+      if (!seen.has(row.sessionId)) {
+        seen.set(row.sessionId, row);
+      }
+    }
+    return Array.from(seen.values()).slice(0, limit);
+  }
+
+  async getLatestExecutiveInsight(): Promise<ExecutiveInsightRecord | undefined> {
+    const result = await db.select().from(executiveInsights)
+      .orderBy(desc(executiveInsights.generatedAt))
+      .limit(1);
+    return result[0];
+  }
+
+  async getExecutiveInsightHistory(limit: number = 10): Promise<ExecutiveInsightRecord[]> {
+    return await db.select().from(executiveInsights)
+      .orderBy(desc(executiveInsights.generatedAt))
+      .limit(limit);
+  }
+
+  async saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord> {
+    const [created] = await db.insert(executiveInsights).values(insight).returning();
+    return created;
+  }
+
+  async getImpactAnalyses(entityId?: string, limit: number = 20): Promise<ImpactAnalysisRecord[]> {
+    if (entityId) {
+      return await db.select().from(impactAnalyses)
+        .where(eq(impactAnalyses.entityId, entityId))
+        .orderBy(desc(impactAnalyses.createdAt))
+        .limit(limit);
+    }
+    return await db.select().from(impactAnalyses)
+      .orderBy(desc(impactAnalyses.createdAt))
+      .limit(limit);
+  }
+
+  async saveImpactAnalysis(analysis: InsertImpactAnalysis): Promise<ImpactAnalysisRecord> {
+    const [created] = await db.insert(impactAnalyses).values(analysis).returning();
+    return created;
   }
 }
 

@@ -127,6 +127,89 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/insights/executive/history", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const history = await storage.getExecutiveInsightHistory(limit);
+      const parsed = history.map(record => ({
+        id: record.id,
+        headline: record.headline,
+        portfolioHealth: record.portfolioHealth,
+        healthSummary: record.healthSummary,
+        keyRisks: JSON.parse(record.keyRisks),
+        opportunities: JSON.parse(record.opportunities),
+        recommendations: JSON.parse(record.recommendations),
+        kpiHighlights: JSON.parse(record.kpiHighlights),
+        generatedAt: record.generatedAt?.toISOString() || new Date().toISOString()
+      }));
+      res.json(parsed);
+    } catch (error: any) {
+      console.error("Executive insights history error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch insights history" });
+    }
+  });
+
+  // Chat message persistence endpoints
+  app.get("/api/chat/messages/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 100;
+      const messages = await storage.getChatMessages(sessionId, limit);
+      res.json(messages);
+    } catch (error: any) {
+      console.error("Chat messages error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch chat messages" });
+    }
+  });
+
+  app.post("/api/chat/messages", async (req, res) => {
+    try {
+      const { sessionId, role, content, pageContext } = req.body;
+      if (!sessionId || !role || !content) {
+        return res.status(400).json({ error: "sessionId, role, and content are required" });
+      }
+      const message = await storage.createChatMessage({
+        sessionId,
+        role,
+        content,
+        pageContext: pageContext ? JSON.stringify(pageContext) : null,
+      });
+      res.json(message);
+    } catch (error: any) {
+      console.error("Chat message save error:", error);
+      res.status(500).json({ error: error.message || "Failed to save chat message" });
+    }
+  });
+
+  app.get("/api/chat/sessions", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 20;
+      const sessions = await storage.getChatSessions(limit);
+      res.json(sessions);
+    } catch (error: any) {
+      console.error("Chat sessions error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch chat sessions" });
+    }
+  });
+
+  // Impact analysis persistence endpoints
+  app.get("/api/impact-analyses", async (req, res) => {
+    try {
+      const entityId = req.query.entityId as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const analyses = await storage.getImpactAnalyses(entityId, limit);
+      const parsed = analyses.map(a => ({
+        ...a,
+        requestData: JSON.parse(a.requestData),
+        resultData: JSON.parse(a.resultData),
+      }));
+      res.json(parsed);
+    } catch (error: any) {
+      console.error("Impact analyses error:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch impact analyses" });
+    }
+  });
+
   app.post("/api/policies/upload-pdf", upload.single('pdf'), async (req, res) => {
     try {
       if (!req.file) {
@@ -466,6 +549,7 @@ export async function registerRoutes(
 
   const askPMSchema = z.object({
     question: z.string().min(1, "Question is required").max(500, "Question too long"),
+    sessionId: z.string().optional(),
     pageContext: z.object({
       pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'segment', 'other']).optional(),
       entityId: z.string().optional(),
@@ -481,8 +565,24 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
 
-      const { question, pageContext } = parsed.data;
+      const { question, pageContext, sessionId } = parsed.data;
+      const chatSessionId = sessionId || `session-${Date.now()}`;
+
+      await storage.createChatMessage({
+        sessionId: chatSessionId,
+        role: 'user',
+        content: question,
+        pageContext: pageContext ? JSON.stringify(pageContext) : null,
+      });
+
       const response = await askPM(question, pageContext);
+
+      await storage.createChatMessage({
+        sessionId: chatSessionId,
+        role: 'assistant',
+        content: response,
+        pageContext: pageContext ? JSON.stringify(pageContext) : null,
+      });
       
       // Detect action keywords in user question and create agent cascade
       const actionKeywords = ['increase budget', 'extend deadline', 'reallocate', 'add resources', 'change priority', 'escalate', 'approve', 'delay', 'accelerate'];
@@ -543,7 +643,7 @@ export async function registerRoutes(
         }
       }
       
-      res.json({ response, agentCascade });
+      res.json({ response, agentCascade, sessionId: chatSessionId });
     } catch (error: any) {
       console.error("Ask PM error:", error);
       res.status(500).json({ error: error.message || "Failed to get AI response" });

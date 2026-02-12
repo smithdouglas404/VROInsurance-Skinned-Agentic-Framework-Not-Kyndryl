@@ -155,10 +155,44 @@ export function AskPMChat() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState<ActionScenario | null>(null);
+  const [sessionId, setSessionId] = useState(() => `session-${Date.now()}`);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   
   const suggestedQuestions = getSuggestedQuestions(context);
+
+  useEffect(() => {
+    if (isOpen && !historyLoaded) {
+      fetch(`/api/chat/sessions?limit=1`)
+        .then(res => res.json())
+        .then(sessions => {
+          if (sessions.length > 0) {
+            const prevSessionId = sessions[0].sessionId;
+            setSessionId(prevSessionId);
+            return fetch(`/api/chat/messages/${prevSessionId}?limit=50`);
+          }
+          return null;
+        })
+        .then(res => res?.json())
+        .then(dbMessages => {
+          if (dbMessages && dbMessages.length > 0) {
+            const restored: Message[] = dbMessages.map((m: any) => ({
+              id: m.id,
+              role: m.role as 'user' | 'assistant',
+              content: m.content,
+              timestamp: new Date(m.createdAt),
+            }));
+            setMessages(restored);
+          }
+          setHistoryLoaded(true);
+        })
+        .catch(err => {
+          console.warn('Failed to load chat history:', err);
+          setHistoryLoaded(true);
+        });
+    }
+  }, [isOpen, historyLoaded]);
   
   const handleNavigate = (path: string) => {
     setLocation(path);
@@ -285,6 +319,7 @@ export function AskPMChat() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           question: messageText,
+          sessionId,
           pageContext: {
             pageType: context.pageType,
             entityId: context.entityId,

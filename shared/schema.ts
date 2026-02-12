@@ -1867,3 +1867,73 @@ export const insertChallengeSchema = createInsertSchema(challenges);
 
 export type InsertChallenge = z.infer<typeof insertChallengeSchema>;
 export type ChallengeRecord = typeof challenges.$inferSelect;
+
+// ============================================================================
+// AI CHAT MESSAGES - Persist PM Chat conversation history
+// ============================================================================
+
+export const chatMessages = pgTable("chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").notNull(),
+  role: text("role").notNull(), // user, assistant
+  content: text("content").notNull(),
+  pageContext: text("page_context"), // JSON: pageType, entityId, entityName
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+
+// ============================================================================
+// EXECUTIVE INSIGHTS - Persist AI-generated executive reports
+// ============================================================================
+
+export const executiveInsights = pgTable("executive_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  headline: text("headline").notNull(),
+  portfolioHealth: text("portfolio_health").notNull(), // green, amber, red
+  healthSummary: text("health_summary").notNull(),
+  keyRisks: text("key_risks").notNull(), // JSON array
+  opportunities: text("opportunities").notNull(), // JSON array
+  recommendations: text("recommendations").notNull(), // JSON array
+  kpiHighlights: text("kpi_highlights").notNull(), // JSON array
+  generatedAt: timestamp("generated_at").defaultNow(),
+});
+
+export const insertExecutiveInsightSchema = createInsertSchema(executiveInsights).omit({
+  id: true,
+  generatedAt: true,
+});
+
+export type InsertExecutiveInsight = z.infer<typeof insertExecutiveInsightSchema>;
+export type ExecutiveInsightRecord = typeof executiveInsights.$inferSelect;
+
+// ============================================================================
+// IMPACT ANALYSES - Persist what-if analysis results
+// ============================================================================
+
+export const impactAnalyses = pgTable("impact_analyses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  changeType: text("change_type").notNull(), // delay, resource, scope, budget
+  entityType: text("entity_type").notNull(), // epic, feature, story, task, project
+  entityId: varchar("entity_id").notNull(),
+  entityName: text("entity_name"),
+  requestData: text("request_data").notNull(), // JSON of full request
+  resultData: text("result_data").notNull(), // JSON of full result
+  totalCostImpact: real("total_cost_impact"),
+  delayDays: integer("delay_days"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertImpactAnalysisSchema = createInsertSchema(impactAnalyses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertImpactAnalysis = z.infer<typeof insertImpactAnalysisSchema>;
+export type ImpactAnalysisRecord = typeof impactAnalyses.$inferSelect;

@@ -195,7 +195,7 @@ export async function analyzeImpact(request: ImpactAnalysisRequest): Promise<Imp
     });
   }
   
-  return {
+  const result: ImpactAnalysisResult = {
     request,
     analysisTimestamp: new Date().toISOString(),
     directScheduleImpact: {
@@ -219,6 +219,23 @@ export async function analyzeImpact(request: ImpactAnalysisRequest): Promise<Imp
     escalatedRisks: [],
     mitigationOptions
   };
+
+  try {
+    await storage.saveImpactAnalysis({
+      changeType: request.changeType,
+      entityType: request.entityType,
+      entityId: request.entityId,
+      entityName,
+      requestData: JSON.stringify(request),
+      resultData: JSON.stringify(result),
+      totalCostImpact: result.totalCostImpact,
+      delayDays: delayDays,
+    });
+  } catch (err) {
+    console.warn('Failed to save impact analysis to DB:', err);
+  }
+
+  return result;
 }
 
 // Parse natural language "what if" queries
