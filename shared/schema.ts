@@ -76,8 +76,9 @@ export const divisionKpis = pgTable("division_kpis", {
   value2024: text("value_2024"),
   target2025: text("target_2025"),
   unit: text("unit"),
-  trend: text("trend").default("stable"), // up, down, stable
-  status: text("status").default("on-track"), // on-track, at-risk, off-track
+  trend: text("trend").default("stable"),
+  status: text("status").default("on-track"),
+  source: text("source"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
