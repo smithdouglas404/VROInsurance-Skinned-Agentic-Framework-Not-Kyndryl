@@ -116,20 +116,24 @@ async function buildExecutiveContext(): Promise<string> {
     epics,
     arts,
     divisions,
-    projects
+    projects,
+    vroMetrics,
+    companyData
   ] = await Promise.all([
     storage.getStrategicThemes(),
     storage.getValueStreams(),
     storage.getEpics(),
     storage.getArts(),
     storage.getDivisions(),
-    storage.getProjects()
+    storage.getProjects(),
+    storage.getVroMetrics(),
+    storage.getCompanyOverview()
   ]);
 
   const allDivisionKpis: Array<{ divisionName: string; kpis: any[] }> = [];
   const allDivisionRisks: Array<{ divisionName: string; risks: any[] }> = [];
   
-  for (const div of divisions.slice(0, 6)) {
+  for (const div of divisions.slice(0, 7)) {
     const [kpis, risks] = await Promise.all([
       storage.getDivisionKpis(div.id),
       storage.getDivisionRisks(div.id)
@@ -144,34 +148,45 @@ async function buildExecutiveContext(): Promise<string> {
   );
 
   const totalBudget = epics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
+  const greenProjects = projects.filter(p => p.status === 'green' || p.status === 'on-track').length;
+  const amberProjects = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
+  const redProjects = projects.filter(p => p.status === 'red' || p.status === 'off-track').length;
+
+  const companyName = companyData?.companyName || 'Unipol Group S.p.A.';
+  const profit = companyData?.adjustedOperatingProfitValue || 0;
+  const assets = companyData?.assetsUnderManagementValue || 0;
+  const equity = companyData?.proprietaryAssetsValue || 0;
+  const dataSource = companyData?.source || 'Latest Results';
+
+  const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
+  const pmoOnly = vroMetrics.filter(m => m.category === 'dashboard-pmo');
 
   return `
-UNIPOL ASSICURAZIONI ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
+${companyName} — ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 ====================================================================
-Data Source: PostgreSQL Database (Real-time) + Unipol Consolidated Interim Financial Report H1 2025
-Strategic Plan: "Stronger|Faster|Better" 2025-2027 (approved 27 March 2025)
+Data Source: PostgreSQL Database (Real-time) | Financial Source: ${dataSource}
 
-GROUP FINANCIAL HIGHLIGHTS (H1 2025 ACTUALS):
-- Consolidated Net Profit: €622m (+12.1% vs H1 2024: €555m)
-- Total Premiums: €9,171m (annualized €18.3bn) — Non-Life: €4,788m | Life: €4,383m
-- Combined Ratio (Non-Life): 92.7% (H1 2024: 93.3%) → Target 2027: 92.0%
-- Solvency II Ratio: 222% (end-2024: 212%) → Well above 150% regulatory minimum
-- Total Investments: €74,728m | Shareholders' Equity: €9,402m
-- Loss Ratio: 64.0% (improved from 64.9% H1 2024) | Expense Ratio: 28.7%
+GROUP FINANCIAL HIGHLIGHTS (from database):
+- Group Net Result: €${profit}m
+- Total Investments: €${assets}m
+- Shareholders' Equity: €${equity}m
+- Employees: ${companyData?.employees || 'N/A'}
+- CEO: ${companyData?.ceo || 'N/A'}
+- ESG Ratings: Sustainalytics ${companyData?.sustainalyticsRating || 'N/A'} (${companyData?.sustainalyticsPercentile || 'N/A'}th percentile) | MSCI ${companyData?.msciRating || 'N/A'}
 
-STRATEGIC PLAN 2025-2027 KEY TARGETS:
-- Cumulative Net Profit: €3.8bn over 2025-2027
-- Non-Life Premiums Target: €10.6bn by 2027
-- Cumulative Dividends: €2.2bn | Dividend CAGR: 10%
-- Technology Investment: €500m over plan period
-- New Tech Hires: 400 people
-
-PORTFOLIO FINANCIALS:
+PORTFOLIO OVERVIEW:
 - Total Portfolio Budget: €${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
-- Active Projects: ${projects.length}
+- Active Projects: ${projects.length} across ${divisions.length} divisions
+- Project Health: ${greenProjects} Green | ${amberProjects} Amber | ${redProjects} Red
+
+VRO METRICS (Value Realization — business value delivery):
+${vroOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
+
+PMO METRICS (Delivery Execution — schedule, resources, throughput):
+${pmoOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
 
 STRATEGIC THEMES (${strategicThemes.length}):
-${strategicThemes.map(t => `  • ${t.name}: ${t.budgetAllocation || 0}% budget allocation | Status: ${(t.status || 'active').toUpperCase()}`).join('\n')}
+${strategicThemes.map(t => `  • ${t.name}: Budget ${t.budgetAllocation || 'N/A'} | Status: ${(t.status || 'active').toUpperCase()}`).join('\n')}
 
 VALUE STREAMS (${valueStreams.length}):
 ${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'} | Status: ${vs.status || 'active'}`).join('\n')}
@@ -183,16 +198,16 @@ ${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: €${((Number(e.estimate
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
 
-BUSINESS SEGMENTS (IVASS Reportable):
-${divisions.slice(0, 6).map(d => {
-  const profit = d.profit2024 || 0;
-  const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;
-  return `  • ${d.name}: ${formatted} profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
+BUSINESS SEGMENTS (from database):
+${divisions.slice(0, 7).map(d => {
+  const divProfit = d.profit2024 || 0;
+  const formatted = divProfit >= 1000 ? `€${(divProfit/1000).toFixed(1)}B` : `€${divProfit}M`;
+  return `  • ${d.name}: ${formatted} premiums/profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
 }).join('\n')}
 
-DIVISION KPIs:
+DIVISION KPIs (from database — includes combined ratios, premiums, solvency, loss ratios):
 ${allDivisionKpis.map(d => 
-  `  ${d.divisionName}:\n${d.kpis.slice(0, 3).map(k => `    - ${k.name}: ${k.value2024 || 'N/A'} ${k.unit || ''} (Target: ${k.target2025 || 'N/A'})`).join('\n')}`
+  `  ${d.divisionName}:\n${d.kpis.slice(0, 5).map(k => `    - ${k.name}: ${k.value2024 || 'N/A'} ${k.unit || ''} (Target: ${k.target2025 || 'N/A'})`).join('\n')}`
 ).join('\n')}
 
 RISK REGISTER:
@@ -200,7 +215,7 @@ RISK REGISTER:
 ${criticalRisks.slice(0, 5).map(r => `  🔴 ${r.type}: ${r.description || 'No description'} | Mitigation: ${r.mitigation || 'Pending'}`).join('\n')}
 
 ACTIVE PROJECTS (use these exact IDs for linkedProjectId):
-${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'} | Health: ${p.health || 'N/A'}`).join('\n')}
+${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'}`).join('\n')}
 `;
 }
 
@@ -222,21 +237,9 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
 
   const context = await buildExecutiveContext();
   
-  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Group S.p.A.
-Unipol Group is Italy's largest insurance group (18% market share) with €9.4bn shareholders' equity and 222% Solvency II ratio.
+  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Group S.p.A., Italy's largest insurance group.
 
-Key business segments:
-- Non-Life Insurance (UnipolSai): Italy's #1 motor insurer (10M+ policies), Non-Motor P&C, and specialty lines — €4,788m H1 2025 premiums
-- Life Insurance (UnipolSai Life): Traditional and unit-linked life products — €4,383m H1 2025 premiums  
-- Health Insurance (UniSalute/SiSalute/Santagostino): Italy's leading health insurer, key growth pillar
-- Banking Associates (BPER Banca): Major bancassurance partnership contributing €122m H1 profit
-- Distribution: 3,700-agent network plus digital channels (Linear, UnipolMove)
-
-Strategic Plan 2025-2027 "Stronger|Faster|Better" has 4 pillars:
-1. STRONGER Industrial Profitability: Target 92% combined ratio, risk-based optimization
-2. FASTER Integrated Offering: Data-driven retail platform, phygital health ecosystem
-3. STRONGER Distribution: Omnichannel agency model, bancassurance productivity
-4. BETTER Tech & People: €500m tech investment, 400 new tech hires, AI/GenAI at scale
+All company financials, division data, KPIs, strategic themes, and project details are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any financial figures not present in the context.
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action

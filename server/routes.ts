@@ -210,6 +210,52 @@ export async function registerRoutes(
     }
   });
 
+  // Podcast generation endpoints
+  app.post("/api/podcast/generate", async (_req, res) => {
+    try {
+      const { generatePodcast } = await import("./podcastGenerator");
+      const result = await generatePodcast();
+      res.json(result);
+    } catch (error: any) {
+      console.error("Podcast generation error:", error);
+      res.status(500).json({ error: error.message || "Failed to generate podcast" });
+    }
+  });
+
+  app.get("/api/podcast/latest", async (_req, res) => {
+    try {
+      const podcast = await storage.getLatestPodcast();
+      if (!podcast) {
+        return res.json(null);
+      }
+      res.json(podcast);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to fetch podcast" });
+    }
+  });
+
+  app.get("/api/podcast/:id", async (req, res) => {
+    try {
+      const podcast = await storage.getPodcast(req.params.id);
+      if (!podcast) {
+        return res.status(404).json({ error: "Podcast not found" });
+      }
+      res.json(podcast);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to fetch podcast" });
+    }
+  });
+
+  app.get("/api/podcasts", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const list = await storage.getPodcasts(limit);
+      res.json(list);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to fetch podcasts" });
+    }
+  });
+
   app.post("/api/policies/upload-pdf", upload.single('pdf'), async (req, res) => {
     try {
       if (!req.file) {

@@ -50,6 +50,7 @@ import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
 import { useAIAlerts } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
+import { PodcastPlayer } from "@/components/PodcastPlayer";
 
 // Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -526,6 +527,9 @@ function DashboardContent() {
           <TabsContent value="overview" className="space-y-8">
             {/* AI Executive Intelligence - Portfolio-level insights and recommendations */}
             <AIExecutiveInsights />
+
+            {/* AI Podcast - Two-voice intelligence briefing */}
+            <PodcastPlayer />
 
             {/* Unified Metrics Section - VRO and PMO side by side */}
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />

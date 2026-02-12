@@ -68,6 +68,7 @@ import {
   type ChatMessage, type InsertChatMessage,
   type ExecutiveInsightRecord, type InsertExecutiveInsight,
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
+  type PodcastRecord, type InsertPodcast,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
@@ -80,7 +81,7 @@ import {
   ingestionSessions, qaReviews, clarifyingQuestions,
   vroMetrics, benchmarks, appConfig, dashboardWidgets,
   notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail,
-  chatMessages, executiveInsights, impactAnalyses
+  chatMessages, executiveInsights, impactAnalyses, podcasts
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, desc, and, inArray } from "drizzle-orm";
@@ -368,6 +369,13 @@ export interface IStorage {
   // Impact Analysis Methods (what-if analysis persistence)
   getImpactAnalyses(entityId?: string, limit?: number): Promise<ImpactAnalysisRecord[]>;
   saveImpactAnalysis(analysis: InsertImpactAnalysis): Promise<ImpactAnalysisRecord>;
+
+  // Podcast Methods
+  getPodcasts(limit?: number): Promise<PodcastRecord[]>;
+  getPodcast(id: string): Promise<PodcastRecord | undefined>;
+  getLatestPodcast(): Promise<PodcastRecord | undefined>;
+  savePodcast(podcast: InsertPodcast): Promise<PodcastRecord>;
+  updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -2957,6 +2965,30 @@ export class DatabaseStorage implements IStorage {
   async saveImpactAnalysis(analysis: InsertImpactAnalysis): Promise<ImpactAnalysisRecord> {
     const [created] = await db.insert(impactAnalyses).values(analysis).returning();
     return created;
+  }
+
+  async getPodcasts(limit: number = 10): Promise<PodcastRecord[]> {
+    return await db.select().from(podcasts).orderBy(desc(podcasts.createdAt)).limit(limit);
+  }
+
+  async getPodcast(id: string): Promise<PodcastRecord | undefined> {
+    const [result] = await db.select().from(podcasts).where(eq(podcasts.id, id)).limit(1);
+    return result;
+  }
+
+  async getLatestPodcast(): Promise<PodcastRecord | undefined> {
+    const [result] = await db.select().from(podcasts).orderBy(desc(podcasts.createdAt)).limit(1);
+    return result;
+  }
+
+  async savePodcast(podcast: InsertPodcast): Promise<PodcastRecord> {
+    const [created] = await db.insert(podcasts).values(podcast).returning();
+    return created;
+  }
+
+  async updatePodcast(id: string, updates: Partial<InsertPodcast>): Promise<PodcastRecord | undefined> {
+    const [updated] = await db.update(podcasts).set(updates).where(eq(podcasts.id, id)).returning();
+    return updated;
   }
 }
 

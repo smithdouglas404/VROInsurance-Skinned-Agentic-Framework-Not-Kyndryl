@@ -1937,3 +1937,22 @@ export const insertImpactAnalysisSchema = createInsertSchema(impactAnalyses).omi
 
 export type InsertImpactAnalysis = z.infer<typeof insertImpactAnalysisSchema>;
 export type ImpactAnalysisRecord = typeof impactAnalyses.$inferSelect;
+
+export const podcasts = pgTable("podcasts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  transcript: text("transcript").notNull(),
+  audioUrl: text("audio_url"),
+  audioBase64: text("audio_base64"),
+  durationSeconds: integer("duration_seconds"),
+  status: text("status").notNull().default("generating"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPodcastSchema = createInsertSchema(podcasts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPodcast = z.infer<typeof insertPodcastSchema>;
+export type PodcastRecord = typeof podcasts.$inferSelect;
