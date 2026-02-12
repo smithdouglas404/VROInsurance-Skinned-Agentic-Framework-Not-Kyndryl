@@ -204,3 +204,83 @@ export function useEnterpriseRiskProfile() {
     }
   });
 }
+
+export type AlertSeverity = "critical" | "warning" | "info" | "success";
+export type AlertType = "prediction" | "anomaly" | "threshold" | "recommendation" | "collaboration";
+
+export interface AIAlert {
+  id: string;
+  type: AlertType;
+  severity: AlertSeverity;
+  title: string;
+  description: string;
+  metric: string;
+  value: string;
+  prediction: string;
+  recommendation: string;
+  targetPersona: string;
+  division: string;
+  timestamp: Date;
+  confidence: number;
+  source: string;
+  actions: { label: string; type: "primary" | "secondary" }[];
+  notifications: { label: string; recipient: string; channel: "email" | "teams" | "sms" }[];
+}
+
+export function useAIAlerts() {
+  return useQuery<AIAlert[]>({
+    queryKey: ["/api/ai-alerts"],
+    queryFn: async () => {
+      const response = await fetch("/api/ai-alerts");
+      if (!response.ok) throw new Error("Failed to fetch AI alerts");
+      return response.json();
+    }
+  });
+}
+
+export function useSegments() {
+  return useQuery<any[]>({
+    queryKey: ["/api/segments"],
+    queryFn: async () => {
+      const response = await fetch("/api/segments");
+      if (!response.ok) throw new Error("Failed to fetch segments");
+      return response.json();
+    }
+  });
+}
+
+export function useBenchmarks(category?: string) {
+  return useQuery<any[]>({
+    queryKey: ["/api/benchmarks", category],
+    queryFn: async () => {
+      const url = category
+        ? `/api/benchmarks?category=${encodeURIComponent(category)}`
+        : "/api/benchmarks";
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Failed to fetch benchmarks");
+      return response.json();
+    }
+  });
+}
+
+export function useRiskData() {
+  return useQuery<any>({
+    queryKey: ["/api/risk-data"],
+    queryFn: async () => {
+      const response = await fetch("/api/risk-data");
+      if (!response.ok) throw new Error("Failed to fetch risk data");
+      return response.json();
+    }
+  });
+}
+
+export function useClimateData() {
+  return useQuery<any>({
+    queryKey: ["/api/climate-data"],
+    queryFn: async () => {
+      const response = await fetch("/api/climate-data");
+      if (!response.ok) throw new Error("Failed to fetch climate data");
+      return response.json();
+    }
+  });
+}
