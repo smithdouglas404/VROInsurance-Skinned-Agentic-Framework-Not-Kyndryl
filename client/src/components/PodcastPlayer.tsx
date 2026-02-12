@@ -328,11 +328,11 @@ function FloatingPlayer({
                   >
                     <div className="px-4 pb-4 max-h-60 overflow-y-auto space-y-2 scrollbar-thin" data-testid="podcast-transcript">
                       {transcriptLines.map((line, index) => {
-                        const isElise = line.startsWith("**Elise**:");
-                        const isJosh = line.startsWith("**Josh**:");
+                        const isHost = line.startsWith("**Elise**:") || line.startsWith("**Giulia**:");
+                        const isAnalyst = line.startsWith("**Josh**:") || line.startsWith("**Marco**:");
                         const isActive = isPlaying && index === currentLineIndex;
-                        const speakerName = isElise ? "Elise" : isJosh ? "Josh" : null;
-                        const content = line.replace(/^\*\*(Elise|Josh)\*\*:\s*/, "");
+                        const speakerName = isHost ? "Elise" : isAnalyst ? "Josh" : null;
+                        const content = line.replace(/^\*\*(Elise|Josh|Giulia|Marco)\*\*:\s*/, "");
 
                         if (!speakerName) return null;
 
@@ -348,7 +348,7 @@ function FloatingPlayer({
                           >
                             <div
                               className={`h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold ${
-                                isElise
+                                isHost
                                   ? "bg-pink-500/30 text-pink-300"
                                   : "bg-blue-500/30 text-blue-300"
                               }`}
@@ -358,7 +358,7 @@ function FloatingPlayer({
                             <div className="flex-1 min-w-0">
                               <span
                                 className={`text-[10px] font-semibold uppercase tracking-wide ${
-                                  isElise ? "text-pink-400" : "text-blue-400"
+                                  isHost ? "text-pink-400" : "text-blue-400"
                                 }`}
                               >
                                 {speakerName}
