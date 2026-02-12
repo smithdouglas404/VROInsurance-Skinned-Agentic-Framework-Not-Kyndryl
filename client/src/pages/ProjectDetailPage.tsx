@@ -29,6 +29,7 @@ import {
   X
 } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
+import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -499,6 +500,7 @@ export default function ProjectDetailPage() {
             <TabsTrigger value="dependencies" data-testid="tab-dependencies">Dependencies</TabsTrigger>
             <TabsTrigger value="financials" data-testid="tab-financials">Financials</TabsTrigger>
             <TabsTrigger value="ai-insights" data-testid="tab-ai-insights">AI Insights</TabsTrigger>
+            <TabsTrigger value="external-forces" data-testid="tab-external-forces">External Forces</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
@@ -1158,6 +1160,10 @@ export default function ProjectDetailPage() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="external-forces" className="space-y-6">
+            <ExternalInfluencesPanel projectId={params.id} />
           </TabsContent>
         </Tabs>
       </main>

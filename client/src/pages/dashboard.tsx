@@ -34,6 +34,7 @@ import { formatMoney } from "@/lib/formatters";
 import { colors } from "@/lib/designTokens";
 import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
+import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
 import { SimulationProvider } from "@/components/SimulationProvider";
 import { VROMetricsGrid } from "@/components/VROMetricCard";
 import { useSimulation } from "@/lib/liveSimulationEngine";
@@ -557,6 +558,9 @@ function DashboardContent() {
                 ))}
               </div>
             </div>
+
+            {/* External Forces - Regulatory & Market Influences */}
+            <ExternalInfluencesPanel compact />
 
             {/* Data Sources & Citations */}
             <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
