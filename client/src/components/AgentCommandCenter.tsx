@@ -33,6 +33,7 @@ import { routeToCommandCenter, AgentAction } from '@/lib/commandCenterBridge';
 import { interventionEvents } from '@/lib/interventionEvents';
 import { useConfirmationToast } from '@/hooks/useConfirmationToast';
 import { TraceabilityDrawer } from '@/components/TraceabilityDrawer';
+import { usePMOProjects } from '@/hooks/usePortfolioData';
 
 interface RiskIntervention {
   id: string;
@@ -65,104 +66,91 @@ interface ChatMessage {
   timestamp: Date;
 }
 
-const initialInterventions: RiskIntervention[] = [
-  {
-    id: 'int-001',
-    type: 'dependency',
-    severity: 'critical',
-    title: 'Cross-ART Dependency Blocking',
-    description: 'Enterprise Data Platform API delivery delayed by 3 sprints, blocking Sustainability Analytics data ingestion.',
-    projectId: 'pmo-lgc-002',
-    projectName: 'Sustainability Analytics Platform',
-    confidence: 94,
-    suggestedAction: 'Escalate to RTE and implement interim mock API for parallel development',
-    impact: '€1.2M schedule cost if unresolved',
-    timestamp: new Date(),
-    status: 'pending',
-    agentSource: 'Planning Agent'
-  },
-  {
-    id: 'int-002',
-    type: 'budget',
-    severity: 'high',
-    title: 'Budget Overrun Trajectory',
-    description: 'Current burn rate projects €850K overrun by PI 25.1. Primary driver: unplanned infrastructure costs.',
-    projectId: 'pmo-grp-001',
-    projectName: 'Enterprise Data Platform',
-    confidence: 87,
-    suggestedAction: 'Defer AI/ML Infrastructure feature to Phase 2, release €400K contingency',
-    impact: 'Saves €1.1M, maintains core deliverables',
-    timestamp: new Date(),
-    status: 'pending',
-    agentSource: 'FinOps Agent'
-  },
-  {
-    id: 'int-003',
-    type: 'timeline',
-    severity: 'high',
-    title: 'Regulatory Deadline Risk',
-    description: 'IVASS compliance may miss Q1 2025 deadline based on current velocity.',
-    projectId: 'uni-corp-001',
-    projectName: 'Unipol Cybersecurity Enhancement',
-    confidence: 82,
-    suggestedAction: 'Add 2 contractors for TCFD feature, parallel track with Net-Zero Tracker',
-    impact: 'Regulatory compliance maintained',
-    timestamp: new Date(),
-    status: 'pending',
-    agentSource: 'Governance Agent'
-  },
-  {
-    id: 'int-004',
-    type: 'resource',
-    severity: 'medium',
-    title: 'Key Resource Allocation Conflict',
-    description: 'Lead platform engineer assigned to 3 overlapping projects with 150% allocation.',
-    projectId: 'uni-motor-001',
-    projectName: 'Motor Insurance Platform Modernization',
-    confidence: 78,
-    suggestedAction: 'Reassign secondary architect from Client Portal; defer non-critical design reviews',
-    impact: 'Prevents burnout, maintains quality',
-    timestamp: new Date(),
-    status: 'pending',
-    agentSource: 'Resource Agent'
-  },
-  {
-    id: 'int-005',
-    type: 'quality',
-    severity: 'high',
-    title: 'Technical Debt Threshold Exceeded',
-    description: 'Motor Insurance Claims Analytics has 23 critical code quality issues blocking deployment.',
-    projectId: 'uni-motor-002',
-    projectName: 'Motor Insurance Digital Infrastructure',
-    confidence: 91,
-    suggestedAction: 'Allocate 1 sprint for tech debt remediation before next feature release',
-    impact: 'Reduces production incident risk by 65%',
-    timestamp: new Date(),
-    status: 'pending',
-    agentSource: 'Quality Agent'
-  }
-];
+const AGENT_COLORS: Record<string, string> = {
+  'FinOps Agent': 'bg-green-500',
+  'finops': 'bg-green-500',
+  'Planning Agent': 'bg-blue-500',
+  'planning': 'bg-blue-500',
+  'TMO Agent': 'bg-teal-500',
+  'tmo': 'bg-teal-500',
+  'Governance Agent': 'bg-purple-500',
+  'governance': 'bg-purple-500',
+  'OKR Agent': 'bg-orange-500',
+  'okr': 'bg-orange-500',
+  'OCM Agent': 'bg-cyan-500',
+  'ocm': 'bg-cyan-500',
+  'Integrated Management Agent': 'bg-indigo-500',
+  'integrated_management': 'bg-indigo-500',
+  'Risk Agent': 'bg-red-500',
+};
 
-const agentDiscussion: AgentMessage[] = [
-  { id: 'msg-1', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "I've analyzed the Enterprise Data Foundation budget trajectory. Current burn rate suggests €850K overrun by PI 25.1.", type: 'analysis' },
-  { id: 'msg-2', agent: 'Planning Agent', agentColor: 'bg-blue-500', message: "Looking at the feature backlog, AI/ML Infrastructure could be deferred to Phase 2 without impacting dependent projects. This would reduce scope by ~25%.", type: 'recommendation' },
-  { id: 'msg-3', agent: 'TMO Agent', agentColor: 'bg-teal-500', message: "Change impact assessment: Deferring AI/ML affects 8 stakeholders. I can prepare communications if we proceed.", type: 'analysis' },
-  { id: 'msg-4', agent: 'Governance Agent', agentColor: 'bg-purple-500', message: "Scope reduction requires steering committee approval. I can fast-track through CAB with proper documentation.", type: 'question' },
-  { id: 'msg-5', agent: 'FinOps Agent', agentColor: 'bg-green-500', message: "Deferral saves €1.1M. Combined with €400K contingency release, we're back within budget tolerance.", type: 'analysis' },
-  { id: 'msg-6', agent: 'OKR Agent', agentColor: 'bg-orange-500', message: "This aligns with Q4 objective 'Optimize Portfolio Delivery'. Key result KR2.3 would improve from 65% to 78% achievement.", type: 'agreement' },
-  { id: 'msg-7', agent: 'Planning Agent', agentColor: 'bg-blue-500', message: "Consensus reached. Proposed: 1) Defer AI/ML to Phase 2, 2) Release contingency, 3) Fast-track CAB. Ready for human approval.", type: 'action' }
-];
+function buildAgentDiscussion(interventions: RiskIntervention[]): AgentMessage[] {
+  const critical = interventions.filter(i => i.severity === 'critical' || i.severity === 'high').slice(0, 3);
+  if (critical.length === 0) return [];
 
-const projects = [
-  { id: 'uni-motor-001', name: 'Motor Insurance Platform Modernization', status: 'amber' },
-  { id: 'uni-motor-002', name: 'Motor Insurance Digital Infrastructure', status: 'green' },
-  { id: 'uni-motor-003', name: 'Motor Insurance Telematics Phase III', status: 'green' },
-  { id: 'uni-motor-004', name: 'Motor Insurance Claims Protection Plan', status: 'amber' },
-  { id: 'uni-nonmotor-001', name: 'Non-Motor Portfolio Expansion', status: 'green' },
-  { id: 'uni-nonmotor-002', name: 'Non-Motor Digital Claims Systems', status: 'green' },
-  { id: 'uni-corp-001', name: 'Unipol Cybersecurity Enhancement', status: 'green' },
-  { id: 'uni-corp-002', name: 'Bancassurance Integration Platform', status: 'green' }
-];
+  const focus = critical[0];
+  const messages: AgentMessage[] = [];
+
+  const budgetItem = critical.find(i => i.type === 'budget');
+  const timelineItem = critical.find(i => i.type === 'timeline' || i.type === 'dependency');
+  const qualityItem = critical.find(i => i.type === 'quality' || i.type === 'resource');
+
+  messages.push({
+    id: `disc-1-${focus.id}`,
+    agent: 'FinOps Agent',
+    agentColor: 'bg-green-500',
+    message: budgetItem
+      ? `Budget analysis for ${budgetItem.projectName}: ${budgetItem.description}`
+      : `Portfolio budget review: ${focus.projectName} requires attention — ${focus.description}`,
+    type: 'analysis'
+  });
+
+  messages.push({
+    id: `disc-2-${focus.id}`,
+    agent: 'Planning Agent',
+    agentColor: 'bg-blue-500',
+    message: timelineItem
+      ? `Timeline assessment: ${timelineItem.title}. Recommended: ${timelineItem.suggestedAction}`
+      : `Capacity review for ${focus.projectName}. Suggested: ${focus.suggestedAction}`,
+    type: 'recommendation'
+  });
+
+  messages.push({
+    id: `disc-3-${focus.id}`,
+    agent: 'TMO Agent',
+    agentColor: 'bg-teal-500',
+    message: `Change impact assessment for ${focus.projectName}: ${focus.impact}. Stakeholder communication plan ready.`,
+    type: 'analysis'
+  });
+
+  messages.push({
+    id: `disc-4-${focus.id}`,
+    agent: 'Governance Agent',
+    agentColor: 'bg-purple-500',
+    message: qualityItem
+      ? `Governance review: ${qualityItem.title}. ${qualityItem.suggestedAction}`
+      : `Compliance review required for scope changes on ${focus.projectName}.`,
+    type: 'question'
+  });
+
+  messages.push({
+    id: `disc-5-${focus.id}`,
+    agent: 'OKR Agent',
+    agentColor: 'bg-orange-500',
+    message: `Strategic alignment check: ${focus.projectName} impacts OKR delivery. Confidence: ${focus.confidence}%.`,
+    type: 'agreement'
+  });
+
+  messages.push({
+    id: `disc-6-${focus.id}`,
+    agent: 'Planning Agent',
+    agentColor: 'bg-blue-500',
+    message: `Consensus reached on ${critical.length} critical items. Top action: ${focus.suggestedAction}. Ready for human approval.`,
+    type: 'action'
+  });
+
+  return messages;
+}
 
 interface AgentCommandCenterProps {
   onNavigateToProject?: (projectId: string) => void;
@@ -180,7 +168,10 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   const [discussionIndex, setDiscussionIndex] = useState(0);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [agentDiscussion, setAgentDiscussion] = useState<AgentMessage[]>([]);
   const { showConfirmation, selectedCode, drawerOpen, setDrawerOpen } = useConfirmationToast();
+  const { pmoProjects } = usePMOProjects();
+  const projects = pmoProjects.map(p => ({ id: p.id, name: p.name, status: p.status }));
 
   // Fetch interventions from database
   const fetchInterventions = useCallback(async () => {
@@ -207,19 +198,16 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
           agentSource: i.agentSource
         }));
         
-        // Combine with initial demo data for richer display if DB is sparse
-        if (mappedInterventions.length < 3) {
-          setInterventions([...mappedInterventions, ...initialInterventions.slice(0, 3 - mappedInterventions.length)]);
-        } else {
-          setInterventions(mappedInterventions);
+        setInterventions(mappedInterventions);
+        if (agentDiscussion.length === 0 && mappedInterventions.length > 0) {
+          setAgentDiscussion(buildAgentDiscussion(mappedInterventions));
         }
       } else {
-        // Fallback to demo data
-        setInterventions(initialInterventions);
+        setInterventions([]);
       }
     } catch (error) {
       console.error('Failed to fetch interventions:', error);
-      setInterventions(initialInterventions);
+      setInterventions([]);
     } finally {
       setIsLoading(false);
     }
