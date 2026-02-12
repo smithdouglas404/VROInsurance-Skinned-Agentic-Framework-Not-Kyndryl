@@ -676,30 +676,44 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
           }
           
-          templateData.features = dbFeatures.map((f, idx) => ({
-            id: f.id,
-            name: f.name,
-            description: f.description,
-            status: f.status || 'in-progress',
-            storyPoints: f.storyPoints || 0,
-            completedPoints: f.completedPoints || 0,
-            priority: f.priority || 'medium',
-            stories: allStories[idx]?.map(s => ({
-              id: s.id,
-              name: s.name,
-              description: s.description,
-              storyPoints: s.storyPoints || 0,
-              status: s.status || 'in-progress',
-              tasks: allTasks.filter(t => t.storyId === s.id).flatMap(t => t.tasks).map(t => ({
-                id: t.id,
-                name: t.name,
-                status: t.status || 'pending',
-                effortHours: t.effortHours || 0,
-                assignee: t.assignee || '',
-                skills: t.skills || [],
-              }))
-            })) || []
-          }));
+          templateData.features = dbFeatures.map((f, idx) => {
+            const wsjfNum = parseInt(f.wsjfScore as string) || 0;
+            let acParsed: string[] = [];
+            try { acParsed = f.acceptanceCriteria ? JSON.parse(f.acceptanceCriteria as string) : []; } catch { acParsed = []; }
+            const sp = parseInt(f.storyPoints as string) || 0;
+            const cp = parseInt(f.completedPoints as string) || 0;
+            return {
+              id: f.id,
+              name: f.name,
+              description: f.description,
+              status: f.status || 'in-progress',
+              storyPoints: sp,
+              completedPoints: cp,
+              priority: f.priority || 'medium',
+              wsjf: wsjfNum > 0 ? { businessValue: Math.ceil(wsjfNum * 0.4), timeCriticality: Math.ceil(wsjfNum * 0.25), riskReduction: Math.ceil(wsjfNum * 0.2), jobSize: Math.ceil(wsjfNum * 0.15), score: wsjfNum } : undefined,
+              acceptanceCriteria: acParsed,
+              stories: allStories[idx]?.map(s => {
+                let sAc: string[] = [];
+                try { sAc = s.acceptanceCriteria ? JSON.parse(s.acceptanceCriteria as string) : []; } catch { sAc = []; }
+                return {
+                  id: s.id,
+                  name: s.name,
+                  description: s.description,
+                  storyPoints: parseInt(s.storyPoints as string) || 0,
+                  status: s.status || 'in-progress',
+                  acceptanceCriteria: sAc,
+                  tasks: allTasks.filter(t => t.storyId === s.id).flatMap(t => t.tasks).map((t: any) => ({
+                    id: t.id,
+                    name: t.name,
+                    status: t.status || 'pending',
+                    effortHours: parseInt(t.effortHours as string) || 0,
+                    assignee: t.assignee || '',
+                    skills: t.skills || [],
+                  }))
+                };
+              }) || []
+            };
+          });
         }
         
         if (dbResources.length > 0) {
