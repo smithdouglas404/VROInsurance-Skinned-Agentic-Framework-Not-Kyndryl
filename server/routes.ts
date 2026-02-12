@@ -646,7 +646,6 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/templates/:name", async (req, res) => {
     try {
-      // Support both "Motor-Claims-Platform.json" and "Motor-Claims-Platform"
       const slug = req.params.name.replace('.json', '');
       const template = await storage.getProjectTemplateBySlug(slug);
       
@@ -654,8 +653,102 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(404).json({ error: "Template not found" });
       }
       
-      // Return the parsed template data
-      res.json(JSON.parse(template.templateData));
+      const templateData = JSON.parse(template.templateData);
+      
+      if (templateData.id) {
+        const projectId = templateData.id;
+        const [dbFeatures, dbResources, dbMilestones, dbDependencies] = await Promise.all([
+          storage.getFeatures(projectId),
+          storage.getResources(projectId),
+          storage.getMilestones(projectId),
+          storage.getDependencies(projectId),
+        ]);
+        
+        if (dbFeatures.length > 0) {
+          const allStories = await Promise.all(
+            dbFeatures.map(f => storage.getStories(f.id))
+          );
+          const allTasks: any[] = [];
+          for (const stories of allStories) {
+            for (const story of stories) {
+              const storyTasks = await storage.getTasks(story.id);
+              allTasks.push({ storyId: story.id, tasks: storyTasks });
+            }
+          }
+          
+          templateData.features = dbFeatures.map((f, idx) => ({
+            id: f.id,
+            name: f.name,
+            description: f.description,
+            status: f.status || 'in-progress',
+            storyPoints: f.storyPoints || 0,
+            completedPoints: f.completedPoints || 0,
+            priority: f.priority || 'medium',
+            stories: allStories[idx]?.map(s => ({
+              id: s.id,
+              name: s.name,
+              description: s.description,
+              storyPoints: s.storyPoints || 0,
+              status: s.status || 'in-progress',
+              tasks: allTasks.filter(t => t.storyId === s.id).flatMap(t => t.tasks).map(t => ({
+                id: t.id,
+                name: t.name,
+                status: t.status || 'pending',
+                effortHours: t.effortHours || 0,
+                assignee: t.assignee || '',
+                skills: t.skills || [],
+              }))
+            })) || []
+          }));
+        }
+        
+        if (dbResources.length > 0) {
+          templateData.resources = dbResources.map(r => ({
+            id: r.id,
+            name: r.name,
+            role: r.role || '',
+            allocation: r.allocation || 100,
+            team: r.team || '',
+            skills: r.skills || [],
+            costRate: r.costRate || 0,
+          }));
+        }
+        
+        if (dbMilestones.length > 0) {
+          templateData.milestones = dbMilestones.map(m => ({
+            id: m.id,
+            name: m.name,
+            date: m.date || '',
+            status: m.status || 'pending',
+            deliverables: m.deliverables || [],
+          }));
+        }
+        
+        if (dbDependencies.length > 0) {
+          templateData.dependencies = dbDependencies.map(d => ({
+            id: d.id,
+            name: d.name,
+            type: d.dependencyType || 'related',
+            status: d.status || 'green',
+            description: d.description || '',
+          }));
+        }
+        
+        const dbRisks = await storage.getRisks(projectId);
+        if (dbRisks.length > 0) {
+          templateData.risks = dbRisks.map(r => ({
+            id: r.id,
+            name: r.name || r.description || '',
+            probability: r.probability || 'medium',
+            impact: r.impact || 'medium',
+            status: r.status || 'open',
+            mitigation: r.mitigation || '',
+            owner: r.owner || '',
+          }));
+        }
+      }
+      
+      res.json(templateData);
     } catch (error: any) {
       console.error("Template fetch error:", error);
       res.status(500).json({ error: "Failed to fetch template" });
