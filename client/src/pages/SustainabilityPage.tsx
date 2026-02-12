@@ -41,8 +41,8 @@ export default function SustainabilityPage() {
     { year: "2022", emissions: 74, target: 84 },
     { year: "2023", emissions: 66, target: 75 },
     { year: "2024", emissions: 58, target: 66 },
-    { year: "2025", emissions: null, target: 60 },
-    { year: "2030", emissions: null, target: 53.8 },
+    { year: "2025", emissions: null, target: 58 },
+    { year: "2030", emissions: null, target: 37 },
     { year: "2050", emissions: null, target: 0 }
   ];
 
@@ -60,7 +60,8 @@ export default function SustainabilityPage() {
   ];
 
   const insuranceProgressMetrics = [
-    { category: "Scope 1&2 Reduction Progress", current: 42, target: 46.2 },
+    { category: "Scope 1&2 Net Zero by 2030", current: 42, target: 63 },
+    { category: "Scope 3 Net Zero by 2030", current: 28, target: 50 },
     { category: "ESG Premiums Penetration", current: 32, target: 40 },
     { category: "NZAOA Portfolio Alignment", current: 38, target: 50 },
     { category: "SDG Investment Deployment", current: 72, target: 100 }
@@ -117,9 +118,9 @@ export default function SustainabilityPage() {
                   <TrendingDown className="h-6 w-6 text-green-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Scope 1&2 Reduction Target</p>
+                  <p className="text-sm text-gray-500">Scope 1&2 Net Zero Target</p>
                   <p className="text-2xl font-bold text-green-600" data-testid="text-operational-reduction">
-                    46.2%
+                    -63%
                   </p>
                   <p className="text-xs text-gray-400">by 2030 from 2019 baseline</p>
                 </div>
@@ -217,8 +218,8 @@ export default function SustainabilityPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={() => handleDrillDown('commitment-scope12', 'scope12-target')} data-testid="metric-scope12-target">
-                <p className="text-3xl font-bold text-green-700">46.2%</p>
-                <p className="text-sm text-green-600">Scope 1&2 Reduction by 2030</p>
+                <p className="text-3xl font-bold text-green-700">-63%</p>
+                <p className="text-sm text-green-600">Scope 1&2 Net Zero by 2030</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
                 <p className="text-3xl font-bold text-blue-700">2050</p>
@@ -303,7 +304,7 @@ export default function SustainabilityPage() {
               <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('emissions-trajectory', 'emissions-chart-001')} data-testid="card-emissions-trajectory">
                 <CardHeader>
                   <CardTitle>Scope 1&2 Emissions Reduction Trajectory</CardTitle>
-                  <CardDescription>Indexed to 2019 baseline (100) — Target: 46.2% reduction by 2030</CardDescription>
+                  <CardDescription>Indexed to 2019 baseline (100) — Target: -63% by 2030 (net zero)</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={300}>
@@ -355,17 +356,17 @@ export default function SustainabilityPage() {
             <Card data-testid="card-current-progress">
               <CardHeader>
                 <CardTitle>Current Reduction Progress</CardTitle>
-                <CardDescription>42% achieved toward 46.2% target (2019 baseline)</CardDescription>
+                <CardDescription>42% achieved toward 63% target (2019 baseline)</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
                   <div>
                     <div className="flex justify-between mb-2">
                       <span className="font-medium">Scope 1&2 Reduction</span>
-                      <span className="font-bold text-green-600">42% / 46.2%</span>
+                      <span className="font-bold text-green-600">42% / 63%</span>
                     </div>
-                    <Progress value={(42 / 46.2) * 100} className="h-4" />
-                    <p className="text-xs text-gray-400 mt-1">91% of 2030 target achieved ahead of schedule</p>
+                    <Progress value={(42 / 63) * 100} className="h-4" />
+                    <p className="text-xs text-gray-400 mt-1">67% of 2030 net zero target achieved</p>
                   </div>
                 </div>
               </CardContent>
