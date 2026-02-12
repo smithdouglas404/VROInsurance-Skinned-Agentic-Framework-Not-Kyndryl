@@ -139,7 +139,7 @@ export function getGovernanceItemsFromRiskData(mode: DataMode): TransformedGover
       owner: lgCompanyOverview.cro,
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -5 : 10,
-      aiStatusVRO: 'AI validated Solvency II ratio at 222% against 150% threshold. Own Funds €9.4bn confirmed. All quantitative reporting templates auto-populated with 99.2% accuracy.',
+      aiStatusVRO: 'AI validated Solvency II ratio at 220% (Group consolidated, 9M25) against 150% threshold. Own Funds €9.4bn confirmed. All quantitative reporting templates auto-populated with 99.2% accuracy.',
       aiStatusPMO: 'Manual compilation of QRTs from 4 legal entities. Spreadsheet-based Solvency II ratio calculation pending actuarial sign-off.',
       completionVRO: '2 days ahead of schedule',
       completionPMO: 'On schedule',

@@ -2,14 +2,14 @@
 
 ## Overview
 
-This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology, built around the 2025-2027 Strategic Plan "Stronger|Faster|Better". It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All financial data sourced from the Unipol Consolidated Interim Financial Report H1 2025 and the 2025-2027 Strategic Plan. All figures in Euros (€). All data stored in PostgreSQL.
+This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology, built around the 2025-2027 Strategic Plan "Stronger|Faster|Better". It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All financial data sourced from the Unipol 9M25 Results, Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", and Unipol Climate Change Strategy. All figures in Euros (€). All data stored in PostgreSQL.
 
 ## Recent Changes (Feb 2026)
 
-- **H1 2025 Financial Data**: Integrated real figures from Unipol Consolidated Interim Financial Report H1 2025: €622m profit, €9,171m premiums, 92.7% combined ratio, 222% Solvency II, €74,728m investments, €9,402m equity
+- **9M25 Financial Data**: Integrated real figures from Unipol 9M25 Results: €1,086m Group net result, €12,645m total premiums, Motor CoR 94.2%, Non-Motor CoR 92.9%, Health CoR 87.7%, 220% Group Solvency II, 265% Insurance Group Solvency II, €74,728m investments, €9,402m equity
 - **Strategic Plan Integration**: 4 pillars (Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution, Better Tech & People) with targets: €3.8bn cumulative profit, €10.6bn Non-Life premiums by 2027, 92% combined ratio, €2.2bn cumulative dividends
 - **OpenProject MCP Integration**: New `server/openProjectClient.ts` API client with full CRUD, SAFe entity mapping, and bidirectional sync. Routes at `/api/integrations/openproject/*`
-- **Citation Updates**: All source citations updated from "Annual Report 2024" to "Unipol Consolidated Interim Financial Report H1 2025" and "Unipol 2025-2027 Strategic Plan"
+- **Citation Updates**: All source citations updated to "Unipol 9M25 Results" and "Unipol 2025-2027 Strategic Plan"
 - **Currency/Terminology Cleanup**: All remaining $, GW, and energy/utility references replaced with €, €bn, and insurance terminology (combined ratio, premiums, claims, solvency)
 
 ## User Preferences

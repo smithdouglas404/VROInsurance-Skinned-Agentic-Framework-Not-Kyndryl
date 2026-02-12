@@ -22,7 +22,7 @@ export const lgCompanyOverview = {
   proprietaryAssets: { value: 16.9, unit: "m customers" },
   totalInvestments: { value: 74728, unit: "€m", period: "H1 2025" },
   shareholdersEquity: { value: 9402, unit: "€m", period: "H1 2025" },
-  solvencyII: { unipolSai: 220, group: 265, unit: "%", period: "9M25" },
+  solvencyII: { consolidated: 220, insuranceGroup: 265, unit: "%", period: "9M25" },
   combinedRatio: { value: 93.5, motorCoR: 94.2, nonMotorCoR: 92.9, unit: "%", period: "9M25" },
   fortune200: false,
   esgRatings: {
