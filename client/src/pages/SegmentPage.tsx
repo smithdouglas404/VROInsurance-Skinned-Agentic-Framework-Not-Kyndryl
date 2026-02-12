@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
-import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink } from "lucide-react";
+import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -449,6 +449,9 @@ export default function SegmentPage() {
                             {(kpi.status || 'on-track').replace("-", " ")}
                           </span>
                         </div>
+                        {kpi.source && (
+                          <p className="text-[9px] text-gray-400 italic mt-1 truncate">{kpi.source}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -923,6 +926,12 @@ export default function SegmentPage() {
                               <span>Target: {formatKpiValue(kpi.target2025, kpi.unit)}</span>
                             </div>
                           </div>
+                          {kpi.source && (
+                            <div className="flex items-center gap-1 mt-2 pt-2 border-t border-gray-100">
+                              <FileText className="h-3 w-3 text-gray-300 flex-shrink-0" />
+                              <span className="text-[9px] text-gray-400 italic truncate" data-testid={`kpi-source-${i}`}>{kpi.source}</span>
+                            </div>
+                          )}
                         </CardContent>
                       </Card>
                     );

@@ -123,6 +123,7 @@ export default function SustainabilityPage() {
                     -63%
                   </p>
                   <p className="text-xs text-gray-400">by 2030 from 2019 baseline</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol Climate Change Strategy</p>
                 </div>
               </div>
             </CardContent>
@@ -140,6 +141,7 @@ export default function SustainabilityPage() {
                     €1,800M
                   </p>
                   <p className="text-xs text-gray-400">thematic SDG investments</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
                 </div>
               </div>
             </CardContent>
@@ -157,6 +159,7 @@ export default function SustainabilityPage() {
                     40%
                   </p>
                   <p className="text-xs text-gray-400">of total premiums by 2027</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
                 </div>
               </div>
             </CardContent>
@@ -174,6 +177,7 @@ export default function SustainabilityPage() {
                     2050
                   </p>
                   <p className="text-xs text-gray-400">full value chain net zero</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol Climate Change Strategy</p>
                 </div>
               </div>
             </CardContent>
@@ -220,18 +224,22 @@ export default function SustainabilityPage() {
               <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={() => handleDrillDown('commitment-scope12', 'scope12-target')} data-testid="metric-scope12-target">
                 <p className="text-3xl font-bold text-green-700">-63%</p>
                 <p className="text-sm text-green-600">Scope 1&2 Net Zero by 2030</p>
+                <p className="text-[9px] text-green-400 italic mt-1">Unipol Climate Change Strategy</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
                 <p className="text-3xl font-bold text-blue-700">2050</p>
                 <p className="text-sm text-blue-600">Net Zero Target Year</p>
+                <p className="text-[9px] text-blue-400 italic mt-1">Unipol Climate Change Strategy</p>
               </div>
               <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={() => handleDrillDown('commitment-esg', 'esg-premiums')} data-testid="metric-esg-premiums">
                 <p className="text-3xl font-bold text-amber-700">40%</p>
                 <p className="text-sm text-amber-600">ESG Premiums Target</p>
+                <p className="text-[9px] text-amber-400 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">
                 <p className="text-3xl font-bold text-purple-700">€1,800M</p>
                 <p className="text-sm text-purple-600">SDG Investments</p>
+                <p className="text-[9px] text-purple-400 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
               </div>
             </div>
 

@@ -24,6 +24,7 @@ export interface DivisionKpi {
   unit: string | null;
   trend: string | null;
   status: string | null;
+  source: string | null;
 }
 
 export interface DivisionOkr {
