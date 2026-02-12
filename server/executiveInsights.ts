@@ -250,7 +250,7 @@ Your role is to provide executive-level insights that are:
 
 Respond in valid JSON format only. Do not include any text outside the JSON object.`;
 
-  const userPrompt = `Based on this portfolio data from the Unipol Group database (including H1 2025 financial actuals and 2025-2027 Strategic Plan targets), generate an executive insight report:
+  const userPrompt = `Based on this portfolio data sourced from the database, generate an executive insight report:
 
 ${context}
 
@@ -336,77 +336,47 @@ Focus on insurance industry issues: combined ratio optimization, claims processi
   } catch (error) {
     console.error('Failed to generate executive insights:', error);
     
+    const dbInsight = await loadFromDatabase();
+    if (dbInsight) {
+      return dbInsight;
+    }
+
+    const projects = await storage.getProjects();
+    const greenCount = projects.filter(p => p.status === 'green' || p.status === 'on-track').length;
+    const amberCount = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
+    const health: 'green' | 'amber' | 'red' = amberCount > greenCount ? 'amber' : 'green';
+
     return {
-      headline: "Unipol portfolio progressing with claims platform modernization and digital underwriting transformation",
-      portfolioHealth: 'amber',
-      healthSummary: "The enterprise transformation portfolio is progressing with Motor Insurance claims modernization and Non-Motor digital underwriting as priority initiatives. Some areas require executive attention to maintain momentum ahead of IVASS regulatory deadlines.",
+      headline: `Portfolio has ${projects.length} active projects: ${greenCount} green, ${amberCount} amber — AI analysis temporarily unavailable`,
+      portfolioHealth: health,
+      healthSummary: `AI-powered analysis is temporarily unavailable. The portfolio contains ${projects.length} active projects with ${greenCount} on track and ${amberCount} requiring attention. Please refresh to retry AI analysis.`,
       keyRisks: [
         {
-          title: "Claims Platform Migration Risk",
-          impact: "€45M potential operational disruption if migration timeline slips",
-          mitigation: "Accelerate parallel testing and phased rollout across regional offices",
-          severity: "high",
-          linkedEntity: "Motor Claims Digitalization",
-          linkedProjectId: "proj-motor-claims"
-        },
-        {
-          title: "Digital Underwriting Integration Delays",
-          impact: "€21M in premium processing at risk of missing Q4 targets",
-          mitigation: "Engage IVASS on expedited approval for new digital product filings",
-          severity: "high",
-          linkedEntity: "Product Design Engineering",
-          linkedProjectId: "proj-nonmotor-product"
-        },
-        {
-          title: "Agency Network Portal Dependencies",
-          impact: "€12M potential rework if agency portal integration delayed",
-          mitigation: "Establish dedicated integration team with Agency Network platform owners",
-          severity: "medium",
-          linkedEntity: "Agency CRM Modernization",
-          linkedProjectId: "proj-agency-crm"
+          title: "AI Analysis Unavailable",
+          impact: "Executive insight generation failed — data shown is from project status only",
+          mitigation: "Click refresh to retry AI-powered analysis",
+          severity: "medium"
         }
       ],
       opportunities: [
         {
-          title: "Accelerate Telematics-Based Pricing",
-          potentialValue: "€85M in improved loss ratio through usage-based insurance",
-          action: "Fast-track telematics data integration for motor pricing models",
-          linkedEntity: "Smart Move Telematics Platform",
-          linkedProjectId: "proj-motor-telematics"
-        },
-        {
-          title: "Digital Self-Service Cost Reduction",
-          potentialValue: "€18M annual operational savings with 75% digital claims adoption",
-          action: "Approve expanded digital claims marketing campaign",
-          linkedEntity: "Phygital Health Platform",
-          linkedProjectId: "proj-health-phygital"
+          title: "Refresh for Full Analysis",
+          potentialValue: "AI-powered insights available on retry",
+          action: "Click the refresh button to regenerate executive intelligence"
         }
       ],
       recommendations: [
         {
-          action: "Conduct pre-IVASS audit readiness review with Compliance",
-          rationale: "Solvency II reporting deadline approaching - 85% automation completion may leave gaps",
-          priority: "urgent",
-          actionRef: "REVIEW_PROJECT:solvency-compliance"
-        },
-        {
-          action: "Escalate underwriting platform delays to IT steering committee",
-          rationale: "Integration delays affecting €680M in new premium pipeline",
-          priority: "high",
-          actionRef: "REVIEW_RISK:underwriting-delay"
-        },
-        {
-          action: "Approve Q2 agency network digital enhancement budget",
-          rationale: "Agent satisfaction opportunity with 62% current digital tool adoption",
-          priority: "high",
-          actionRef: "OPEN_PROJECT:agency-digital"
+          action: "Retry executive insight generation",
+          rationale: "AI service temporarily unavailable",
+          priority: "high"
         }
       ],
       kpiHighlights: [
-        { name: "Combined Ratio", status: "on-track", delta: "-1.2pp vs prior year" },
-        { name: "Claims Processing Time", status: "at-risk", delta: "73% of SLA target met" },
-        { name: "Customer Retention Rate", status: "on-track", delta: "94.2% retention achieved" },
-        { name: "Digital Channel Adoption", status: "at-risk", delta: "68% adoption, 80% target" }
+        { name: "Active Projects", status: "on-track", delta: `${projects.length} total` },
+        { name: "Green Projects", status: "on-track", delta: `${greenCount} on track` },
+        { name: "Amber Projects", status: amberCount > 0 ? "at-risk" : "on-track", delta: `${amberCount} need attention` },
+        { name: "AI Status", status: "off-track", delta: "Temporarily unavailable" }
       ],
       generatedAt: new Date().toISOString()
     };

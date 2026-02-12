@@ -90,12 +90,12 @@ export interface PageContext {
 }
 
 export async function askPM(question: string, pageContext?: PageContext): Promise<string> {
-  const [projectContext, safeContext] = await Promise.all([
+  const [projectContext, safeContext, companyData] = await Promise.all([
     buildProjectContext(),
-    buildSAFe6Context()
+    buildSAFe6Context(),
+    storage.getCompanyOverview()
   ]);
   
-  // Build context hint based on current page
   let contextHint = '';
   if (pageContext) {
     if (pageContext.pageType === 'division' && pageContext.entityName) {
@@ -114,21 +114,18 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
     }
   }
   
-  const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at Unipol Assicurazioni. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
+  const companyName = companyData?.companyName || 'Unipol Group S.p.A.';
+  
+  const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 
-Unipol Assicurazioni is one of Italy's largest insurance and financial services groups with segments:
-- Motor Insurance (UnipolSai Motor Division): Italy's leading motor insurance provider with 10M+ policies
-- Non-Motor Insurance (UnipolSai Non-Motor Division): Property, liability, and specialty insurance lines
-- Health Insurance: Growing health and welfare insurance segment
-- Agency Network: Extensive distribution network across Italy
-- Bancassurance: Insurance distribution through banking partnerships
+All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context.
 
 Your role is to:
 1. Answer questions about projects, dependencies, status, and financials
 2. Provide insights on portfolio health and risks
 3. Identify cross-project dependencies and their impacts
 4. Recommend actions based on project data
-5. Focus on insurance industry issues: combined ratio, claims processing, underwriting profitability, IVASS/Solvency II compliance, customer retention
+5. Focus on insurance industry issues: combined ratio, claims processing, underwriting profitability, regulatory compliance, customer retention
 
 When answering:
 - Be concise but thorough
