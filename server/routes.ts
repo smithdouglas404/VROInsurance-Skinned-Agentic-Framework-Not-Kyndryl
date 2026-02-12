@@ -717,25 +717,34 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
         
         if (dbResources.length > 0) {
-          templateData.resources = dbResources.map(r => ({
-            id: r.id,
-            name: r.name,
-            role: r.role || '',
-            allocation: r.allocation || 100,
-            team: r.team || '',
-            skills: r.skills || [],
-            costRate: r.costRate || 0,
-          }));
+          templateData.resources = dbResources.map(r => {
+            let skillsParsed: string[] = [];
+            try { skillsParsed = r.skills ? JSON.parse(r.skills as string) : []; } catch { skillsParsed = r.skills ? [r.skills as string] : []; }
+            return {
+              id: r.id,
+              name: r.name,
+              role: r.role || '',
+              allocation: parseInt(r.allocation as string) || 100,
+              team: r.team || '',
+              skills: skillsParsed,
+              costRate: parseInt(r.costRate as string) || 0,
+            };
+          });
         }
         
         if (dbMilestones.length > 0) {
-          templateData.milestones = dbMilestones.map(m => ({
-            id: m.id,
-            name: m.name,
-            date: m.date || '',
-            status: m.status || 'pending',
-            deliverables: m.deliverables || [],
-          }));
+          templateData.milestones = dbMilestones.map(m => {
+            let deliverablesParsed: string[] = [];
+            try { deliverablesParsed = m.deliverables ? JSON.parse(m.deliverables as string) : []; } catch { deliverablesParsed = []; }
+            return {
+              id: m.id,
+              name: m.name,
+              date: m.targetDate ? new Date(m.targetDate).toISOString().split('T')[0] : '',
+              status: m.status || 'pending',
+              deliverables: deliverablesParsed,
+              piNumber: m.piNumber || '',
+            };
+          });
         }
         
         if (dbDependencies.length > 0) {
@@ -748,7 +757,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           }));
         }
         
-        const dbRisks = await storage.getRisks(projectId);
+        const [dbRisks, dbFinancials, dbProject] = await Promise.all([
+          storage.getRisks(projectId),
+          storage.getProjectFinancials(projectId),
+          storage.getProject(projectId),
+        ]);
         if (dbRisks.length > 0) {
           templateData.risks = dbRisks.map(r => ({
             id: r.id,
@@ -759,6 +772,55 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             mitigation: r.mitigation || '',
             owner: r.owner || '',
           }));
+        }
+        
+        if (dbFinancials) {
+          templateData.financials = {
+            capitalex: parseFloat(dbFinancials.capitalex as string) || 0,
+            opex: parseFloat(dbFinancials.opex as string) || 0,
+            contingency: parseFloat(dbFinancials.contingency as string) || 0,
+            npv: parseFloat(dbFinancials.npv as string) || 0,
+            irr: parseFloat(dbFinancials.irr as string) || 0,
+            paybackMonths: parseInt(dbFinancials.paybackMonths as string) || 0,
+          };
+        }
+        
+        if (dbProject && !templateData.budget) {
+          templateData.budget = {
+            spent: parseFloat(dbProject.budgetSpent as string) || 0,
+            total: parseFloat(dbProject.budgetTotal as string) || 0,
+            unit: dbProject.budgetUnit || '€m',
+          };
+        }
+        
+        if (dbProject) {
+          if (!templateData.safe) {
+            templateData.safe = {};
+          }
+          templateData.safe.velocity = parseInt(dbProject.velocity as string) || templateData.safe.velocity;
+          templateData.safe.predictability = parseFloat(dbProject.predictability as string) / 100 || templateData.safe.predictability;
+          templateData.safe.flowEfficiency = parseFloat(dbProject.flowEfficiency as string) / 100 || templateData.safe.flowEfficiency;
+          templateData.safe.currentPI = dbProject.currentPi || templateData.safe.currentPI;
+          templateData.safe.totalPIs = parseInt(dbProject.totalPis as string) || templateData.safe.totalPIs;
+          templateData.safe.epicId = dbProject.epicId || templateData.safe.epicId;
+          templateData.safe.epicName = dbProject.epicName || templateData.safe.epicName;
+          templateData.safe.epicProgress = parseInt(dbProject.epicProgress as string) || templateData.safe.epicProgress;
+          
+          if (!templateData.description && dbProject.description) {
+            templateData.description = dbProject.description;
+          }
+          if (!templateData.artName && dbProject.artName) {
+            templateData.artName = dbProject.artName;
+          }
+          if (!templateData.portfolioTheme && dbProject.portfolioTheme) {
+            templateData.portfolioTheme = dbProject.portfolioTheme;
+          }
+          if (!templateData.expectedROI && dbProject.expectedRoi) {
+            templateData.expectedROI = dbProject.expectedRoi;
+          }
+          if (!templateData.priority && dbProject.priority) {
+            templateData.priority = dbProject.priority;
+          }
         }
       }
       
