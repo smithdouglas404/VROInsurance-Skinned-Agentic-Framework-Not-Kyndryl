@@ -317,27 +317,25 @@ export interface TransformedTrainingProgram {
 }
 
 export function getTrainingProgramsFromOKRs(mode: DataMode): TransformedTrainingProgram[] {
-  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  
-  const allOkrs = divisions.flatMap(d => 
-    d.okrs.map(o => ({ ...o, division: d.name }))
-  );
-  
-  return allOkrs.slice(0, 5).map((okr, i) => {
-    const avgProgress = okr.keyResults.reduce((sum, kr) => sum + kr.progress, 0) / (okr.keyResults.length || 1);
-    const enrolled = 500 + (i * 300);
-    const completionRate = Math.min(100, avgProgress + mult.completionBoost) / 100;
-    
-    return {
-      name: okr.objective.slice(0, 40) + (okr.objective.length > 40 ? '...' : ''),
-      enrolled,
-      completed: Math.round(enrolled * completionRate),
-      satisfaction: mode === 'VRO' ? 4.2 + (i * 0.1) : 3.2 + (i * 0.1),
-      format: mode === 'VRO' ? 'AI-adaptive' : 'Classroom',
-      duration: mode === 'VRO' ? '45 min avg' : '3 hours',
-      division: okr.division
-    };
-  });
+  const trainingCatalog = [
+    { name: 'GenAI & LLM for Insurance Underwriting', enrolled: 1240, baseCompletion: 0.82, division: 'Tech & Digital Transformation', vrSatisfaction: 4.6, pmoSatisfaction: 3.8 },
+    { name: 'DORA ICT Risk Management Certification', enrolled: 890, baseCompletion: 0.91, division: 'Compliance & Risk', vrSatisfaction: 4.3, pmoSatisfaction: 3.5 },
+    { name: 'Telematics Data Analytics & Smart Move', enrolled: 760, baseCompletion: 0.74, division: 'Motor Insurance', vrSatisfaction: 4.5, pmoSatisfaction: 3.6 },
+    { name: 'DDL 1182 Nat Cat Mandatory Insurance', enrolled: 1580, baseCompletion: 0.88, division: 'Non-Motor Insurance', vrSatisfaction: 4.4, pmoSatisfaction: 3.4 },
+    { name: 'ESG Underwriting & Climate Risk Assessment', enrolled: 620, baseCompletion: 0.69, division: 'Sustainability', vrSatisfaction: 4.2, pmoSatisfaction: 3.3 },
+    { name: 'Bancassurance Sales & BPER Integration', enrolled: 950, baseCompletion: 0.78, division: 'Bancassurance', vrSatisfaction: 4.1, pmoSatisfaction: 3.2 },
+    { name: 'SAFe 6.0 Agile for Insurance Delivery', enrolled: 420, baseCompletion: 0.85, division: 'Tech & Digital Transformation', vrSatisfaction: 4.7, pmoSatisfaction: 3.9 },
+  ];
+
+  return trainingCatalog.slice(0, 5).map(prog => ({
+    name: prog.name,
+    enrolled: prog.enrolled,
+    completed: Math.round(prog.enrolled * prog.baseCompletion),
+    satisfaction: mode === 'VRO' ? prog.vrSatisfaction : prog.pmoSatisfaction,
+    format: mode === 'VRO' ? 'AI-adaptive' : 'Classroom',
+    duration: mode === 'VRO' ? '45 min avg' : '3 hours',
+    division: prog.division,
+  }));
 }
 
 export interface TransformedMilestone {

@@ -427,7 +427,7 @@ export default function OCMDashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                   <span>Training Programs</span>
-                  <Badge variant="outline" className="text-xs">From OKRs</Badge>
+                  <Badge variant="outline" className="text-xs">Strategic Plan 2025-2027</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent>
