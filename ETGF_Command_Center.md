@@ -1,10 +1,10 @@
-# Unipol ETGF — Agentic AI Value Realization Command Center
+# Kyndryl 365 — Agentic AI Value Realization Command Center
 
 ---
 
 ## High Level Pitch
 
-Unipol ETGF is an AI-powered enterprise transformation platform deployed inside Unipol Group S.p.A. to measure, predict, and protect the value of the 2025–2027 Strategic Plan "Stronger | Faster | Better" every day. Unlike traditional PMO dashboards or static frameworks, ETGF operates as a permanent enterprise value layer — continuously aligning 21 transformation projects, 7 business divisions, and 10 autonomous AI agents to strategic outcomes. It combines human oversight with agentic AI to track realized value across a €182M portfolio, forecast value at risk, and trigger intervention in real time. We don't just deliver transformation — we leave the organization with a living system that ensures every euro invested keeps creating measurable business value long after implementation, with a projected 5.1x return (€928M).
+Kyndryl 365 is an AI-powered value platform that is implemented inside your organization to measure, predict, and protect transformation and AI value every day. Unlike frameworks or project-based governance, Kyndryl 365 becomes a permanent enterprise value layer — continuously aligning strategic initiatives, value streams, and workforce adoption to strategic outcomes. It combines human oversight with agentic AI to track realized value, forecast value at risk, and trigger intervention in real time. We don't just help you deliver AI — we leave you with a living system that ensures AI and transformation investments keep creating measurable business value long after implementation.
 
 ---
 
@@ -12,49 +12,49 @@ Unipol ETGF is an AI-powered enterprise transformation platform deployed inside 
 
 | # | Pillar | Key Capabilities |
 |---|---|---|
-| **1** | **Stronger Industrial Profitability** | Motor Combined Ratio optimization (94.2% → 92%) · AI/ML Pricing Engine · Nat Cat claims settlement · Portfolio de-risking and Non-Motor growth |
-| **2** | **Faster Integrated Offering** | Bancassurance platform (Uniport) · Health ecosystem integration (SiSalute-Santagostino) · Protection bundling · Capital-light product suite · Cross-sell to 3.0 policies per household |
-| **3** | **Stronger Distribution** | Agency CRM modernization across 2,000+ agencies · Insurance Family Specialist program · Sales capacity allocation · Bancassurance expansion to €2.5B GWP |
-| **4** | **Better Tech & People** | Smart Move telematics platform · Virtual Care & Care Manager · DORA compliance · AI-powered workforce readiness · 10-agent autonomous governance network |
-| **5** | **ESG & Sustainability** | Scope 1&2 emissions reduction · ESG underwriting & green products · Net Zero investment portfolio transition · DDL 1182 Nat Cat regulatory readiness |
+| **1** | **Strategic Profitability** | Cost optimization and margin improvement · AI/ML-driven pricing and underwriting · Portfolio de-risking · Revenue growth acceleration |
+| **2** | **Integrated Offering** | Cross-channel platform unification · Ecosystem integration · Product bundling and cross-sell optimization · Customer lifetime value maximization |
+| **3** | **Distribution Excellence** | CRM modernization · Sales force effectiveness · Channel capacity allocation · Partner network expansion |
+| **4** | **Technology & People** | Digital platform modernization · AI-powered workforce readiness · Regulatory compliance automation · 10-agent autonomous governance network |
+| **5** | **ESG & Sustainability** | Carbon emissions tracking and reduction · ESG reporting automation · Sustainable investment portfolio alignment · Regulatory compliance (CSRD, TCFD, EU Taxonomy) |
 
 ---
 
-## ETGF Core Offerings
+## Kyndryl 365 Core Offerings
 
 ### Value Realization
 
-**Define & Protect Value** — Establishes clear business outcomes, financial baselines, and ownership of every initiative across Unipol's €182M transformation portfolio. Tracks ROI realization in real time across 21 projects with predictive value-at-risk alerts, ensuring the projected €928M return stays on course. The FinOps Intelligence Agent generates 1,488 automated interventions for budget variance, cost optimization, and investment return tracking. The Value Realization Agent orchestrates outcome-based portfolio governance with live ROI/NPV calculations and scenario modeling.
+**Define & Protect Value** — Establishes clear business outcomes, financial baselines, and ownership of every initiative across your transformation portfolio. Tracks ROI realization in real time across all projects with predictive value-at-risk alerts, ensuring projected returns stay on course. The FinOps Intelligence Agent generates automated interventions for budget variance, cost optimization, and investment return tracking. The Value Realization Agent orchestrates outcome-based portfolio governance with live ROI/NPV calculations and scenario modeling.
 
 ---
 
 ### Organizational Change Management
 
-**Execute the "People Element"** — Strategy to manage the cultural shift across 7 business divisions, positioning transformation and AI as a creative partner while maintaining governance and compliance (IVASS, DORA, IDD, DDL 1182). The OCM Readiness Agent monitors stakeholder engagement, training completion, and adoption metrics with 898 automated interventions. DORA training tracked at 680/1,200 employees. The TMO Transformation Agent manages enterprise-wide change impact analysis, adoption tracking, and benefits realization with 1,320 interventions — ensuring sustained adoption and a thriving, adaptable insurance culture.
+**Execute the "People Element"** — Strategy to manage the cultural shift across business divisions, positioning transformation and AI as a creative partner while maintaining governance and compliance with applicable regulations. The OCM Readiness Agent monitors stakeholder engagement, training completion, and adoption metrics with automated interventions. The TMO Transformation Agent manages enterprise-wide change impact analysis, adoption tracking, and benefits realization — ensuring sustained adoption and a thriving, adaptable organizational culture.
 
 ---
 
 ### Workforce & Skills Transformation
 
-**Harvest, Scale, and Sustain Collective Knowledge** — 10 autonomous AI agents generate 5,817+ interventions to enable understanding, interpretation, and decisioning at scale. AI-powered podcast briefings (hosted by Elise & Josh) distill complex portfolio data into accessible two-person audio briefings using real dashboard data. NotebookLM-style knowledge synthesis ensures transformation intelligence flows to every level of the organization. The askPM AI assistant provides instant, conversational access to SAFe portfolio context for any team member.
+**Harvest, Scale, and Sustain Collective Knowledge** — 10 autonomous AI agents generate thousands of interventions to enable understanding, interpretation, and decisioning at scale. AI-powered podcast briefings distill complex portfolio data into accessible two-person audio briefings using real dashboard data. NotebookLM-style knowledge synthesis ensures transformation intelligence flows to every level of the organization. The askPM AI assistant provides instant, conversational access to portfolio context for any team member.
 
 ---
 
 ### Strategic PMO
 
-**Align to Strategy & Value** — Ensures all 21 initiatives are directly tied to the "Stronger | Faster | Better" strategic plan and measurable business outcomes (€3.8B cumulative profit target, 92% combined ratio, €2.2B cumulative dividends). SAFe 6.0 Portfolio → Value Stream → ART → Team hierarchy focuses investment and capacity on the highest-value work. PMO flow metrics track cycle time (14 days), throughput (16 items/week), and WIP to drive delivery predictability at 94%. The OKR Alignment Agent ensures strategic cascade from Group-level targets down to team-level key results.
+**Align to Strategy & Value** — Ensures all initiatives are directly tied to your strategic plan and measurable business outcomes. SAFe 6.0 Portfolio → Value Stream → ART → Team hierarchy focuses investment and capacity on the highest-value work. PMO flow metrics track cycle time, throughput, and WIP to drive delivery predictability. The OKR Alignment Agent ensures strategic cascade from enterprise-level targets down to team-level key results.
 
 ---
 
 ### Business Process Transformation
 
-**Execute Transformation Strategy to Accelerate Outcomes** — Data-driven, AI-powered solutions optimizing insurance processes across Motor, Non-Motor, Health, Life, Agency, Bancassurance, and Corporate divisions. MCP and A2A integration protocols enable bidirectional sync with 9 external PPM tools. AI ingestion wizard with 5-step workflow (Connect → Analyze → Questions → Review → Approve) ensures quality data flows into the transformation command center, positioning Unipol at the forefront of AI-driven insurance innovation.
+**Execute Transformation Strategy to Accelerate Outcomes** — Data-driven, AI-powered solutions optimizing business processes across all divisions. MCP and A2A integration protocols enable bidirectional sync with 9 external PPM tools. AI ingestion wizard with 5-step workflow (Connect → Analyze → Questions → Review → Approve) ensures quality data flows into the transformation command center, positioning your organization at the forefront of AI-driven innovation.
 
 ---
 
 ## Autonomous Agent Network
 
-The ETGF deploys 10 core governance agents, 2 protocol agents, and 4 integration connectors operating as a hierarchical multi-agent system. Each agent has defined responsibilities, autonomous intervention capabilities, and explicit inter-agent relationships.
+Kyndryl 365 deploys 10 core governance agents, 2 protocol agents, and 4 integration connectors operating as a hierarchical multi-agent system. Each agent has defined responsibilities, autonomous intervention capabilities, and explicit inter-agent relationships.
 
 ### Agent Architecture
 
@@ -99,89 +99,59 @@ The ETGF deploys 10 core governance agents, 2 protocol agents, and 4 integration
 
 ### 10 Core Agents
 
-| # | Agent | Category | Role | Interventions |
-|---|---|---|---|---|
-| 1 | **Value Realization Agent** | Value Realization | Orchestrates outcome-based portfolio governance with real-time ROI tracking, NPV analysis, and investment decision support | — |
-| 2 | **PMO WorkFlow Orchestrator** | Project Management | Implements Lean/Agile PMO with flow metrics (cycle time, throughput, WIP), replacing traditional Gantt charts | — |
-| 3 | **TMO Transformation Agent** | Transformation | Manages enterprise transformation initiatives with change impact analysis, adoption tracking, and benefits realization | 1,320 |
-| 4 | **FinOps Intelligence Agent** | Financial Operations | Provides financial intelligence with cost optimization, budget forecasting, and spend analytics across portfolios | 1,488 |
-| 5 | **OKR Alignment Agent** | Strategy Execution | Ensures strategic alignment through OKR tracking, cascade management, and goal achievement monitoring | 165 |
-| 6 | **Governance Guardian Agent** | Governance | Ensures compliance (IVASS, DORA, IDD, DDL 1182), risk management, and governance standards across all activities | 175 |
-| 7 | **Strategic Planning Agent** | Planning | Coordinates strategic planning with scenario modeling, capacity planning, and resource optimization | 637 |
-| 8 | **OCM Readiness Agent** | Change Management | Manages organizational change readiness, stakeholder engagement, and adoption tracking | 898 |
-| 9 | **Risk Assessment Agent** | Risk Management | Identifies, assesses, and monitors risks across the transformation portfolio with probabilistic impact analysis | 191 |
-| 10 | **Integrated Management Agent** | Portfolio Orchestration | Coordinates cross-division portfolio synergies, dependency resolution, and enterprise-level strategic alignment | 943 |
-
-**Total Autonomous Interventions: 5,817+**
+| # | Agent | Category | What It Does |
+|---|---|---|---|
+| 1 | **Value Realization Agent** | Value Realization | Orchestrates outcome-based portfolio governance with real-time ROI tracking, NPV analysis, and investment decision support |
+| 2 | **PMO WorkFlow Orchestrator** | Project Management | Implements Lean/Agile PMO with flow metrics (cycle time, throughput, WIP), replacing traditional Gantt charts |
+| 3 | **TMO Transformation Agent** | Transformation | Manages enterprise transformation initiatives with change impact analysis, adoption tracking, and benefits realization |
+| 4 | **FinOps Intelligence Agent** | Financial Operations | Provides financial intelligence with cost optimization, budget forecasting, and spend analytics across portfolios |
+| 5 | **OKR Alignment Agent** | Strategy Execution | Ensures strategic alignment through OKR tracking, cascade management, and goal achievement monitoring |
+| 6 | **Governance Guardian Agent** | Governance | Ensures regulatory compliance, risk management, and governance standards across all transformation activities |
+| 7 | **Strategic Planning Agent** | Planning | Coordinates strategic planning with scenario modeling, capacity planning, and resource optimization |
+| 8 | **OCM Readiness Agent** | Change Management | Manages organizational change readiness, stakeholder engagement, and adoption tracking |
+| 9 | **Risk Assessment Agent** | Risk Management | Identifies, assesses, and monitors risks across the transformation portfolio with probabilistic impact analysis |
+| 10 | **Integrated Management Agent** | Portfolio Orchestration | Coordinates cross-division portfolio synergies, dependency resolution, and enterprise-level strategic alignment |
 
 ---
 
 ## Value & Benefits
 
-### Portfolio Investment Summary
+### What Kyndryl 365 Measures and Protects
 
-| Metric | Value |
-|---|---|
-| **Total Portfolio Budget** | €182M |
-| **Total Spent to Date** | €70.1M |
-| **Overall Budget Utilization** | 39% |
-| **Total Expected ROI** | €928M |
-| **ROI Multiple** | 5.1x (€928M return on €182M investment) |
-| **Projects On Track (Green)** | 13 of 21 (62%) |
-| **Projects At Risk (Amber)** | 8 of 21 (38%) |
-| **Business Divisions** | 7 (Motor, Non-Motor, Health, Life, Agency, Bancassurance, Corporate) |
-| **SAFe ARTs** | 21 Agile Release Trains |
-
-### Division-Level ROI
-
-| Division | Budget (€M) | Spent (€M) | Expected ROI (€M) | Projects |
-|---|---|---|---|---|
-| Motor Insurance | 26.0 | 11.8 | 135 | AI/ML Pricing Engine, Claims Digitalization, Smart Move Telematics |
-| Non-Motor Insurance | 31.0 | 12.9 | 158 | Nat Cat Settlement, Portfolio De-risking, Product Design Engineering |
-| Health Insurance | 21.0 | 7.6 | 107 | Phygital Health, SiSalute-Santagostino, Virtual Care |
-| Life Insurance | 19.0 | 7.1 | 108 | Capital-Light Suite, Savings Enlargement, Protection Bundling |
-| Agency Network | 21.0 | 8.2 | 106 | CRM Modernization, Family Specialist, Sales Capacity |
-| Bancassurance | 26.0 | 10.0 | 134 | Uniport Platform, Non-Life Expansion, Life Capital-Light Boost |
-| Corporate & Holding | 38.0 | 12.5 | 180 | Emissions Reduction, ESG Underwriting, Net Zero Transition |
-| **TOTAL** | **182.0** | **70.1** | **928** | **21 Projects** |
-
-### Key OKR Benefit Targets
-
-| OKR | Current | Target | Gap |
-|---|---|---|---|
-| Motor Combined Ratio | 94.2% | 92.0% | -2.2pp |
-| Bancassurance GWP | €1.72B | €2.5B | €780M |
-| Policies per Household | 2.3 | 3.0 | 0.7 |
-| Health Provider Network | 6,200 | 8,000 | 1,800 |
-| Nat Cat Product Readiness | 68% | 100% | 32pp |
-| Capital-Light Mix | 38% | 50% | 12pp |
-| CRM Agency Deployment | 35% | 100% | 65pp |
-| Telemedicine Consultations/mo | 12,000 | 50,000 | 38,000 |
+| Metric Category | What We Track | Why It Matters |
+|---|---|---|
+| **Portfolio ROI** | Real-time return on investment across all transformation initiatives | Ensures every dollar/euro invested delivers measurable business value |
+| **Budget Utilization** | Spend-to-plan ratio with variance alerts and forecasting | Prevents cost overruns and identifies reallocation opportunities |
+| **Delivery Predictability** | On-time, on-scope delivery confidence scoring | Gives leadership forward-looking project health, not rear-view status |
+| **OKR Achievement** | Strategic alignment scores from enterprise to team level | Links every initiative to measurable business outcomes |
+| **Value at Risk** | Predictive modeling of threatened value with intervention triggers | Protects outcomes before value leakage occurs |
+| **Adoption & Readiness** | Workforce adoption rates, training completion, change readiness | Addresses the #1 barrier to transformation success: people |
+| **Flow Efficiency** | Cycle time, throughput, WIP across all value streams | Identifies bottlenecks and accelerates time-to-value |
 
 ### Value & Benefits Tracking Agents
 
-| Agent | Category | Role |
+| Agent | Category | What It Does |
 |---|---|---|
-| **ROI Tracking Engine** | Value Measurement | Tracks return on investment across all 21 transformation initiatives with real-time calculations, benefit realization tracking, and value leakage detection |
-| **Cost Optimization Agent** | Cost Management | Identifies cost reduction opportunities and optimizes resource allocation across €182M portfolio. Vendor spend analysis and savings opportunity identification |
+| **ROI Tracking Engine** | Value Measurement | Tracks return on investment across all transformation initiatives with real-time calculations, benefit realization tracking, and value leakage detection |
+| **Cost Optimization Agent** | Cost Management | Identifies cost reduction opportunities and optimizes resource allocation. Vendor spend analysis and savings opportunity identification |
 | **Benefit Realization Agent** | Benefits | Ensures planned benefits are achieved and tracks against business case projections. Business case alignment and stakeholder value reporting |
 | **Efficiency Monitor** | Productivity | Monitors productivity gains and operational efficiency improvements. Process efficiency tracking and automation impact assessment |
 
-### Regulatory Compliance Benefits
+### Transformation Challenges We Solve
 
-| Regulation | Impact | Agent Owner |
+| Challenge | Industry Benchmark | How Kyndryl 365 Addresses It |
 |---|---|---|
-| **DDL 1182** (Nat Cat Mandatory Insurance) | €5B market opportunity — first-mover advantage | Governance Agent |
-| **DORA** (Digital Operational Resilience) | ICT risk management — 680/1,200 employees trained | OCM Agent |
-| **IDD** (Insurance Distribution Directive) | Bancassurance compliance for bank-sold products | Governance Agent |
-| **IVASS Regulation 40/2018** | ML pricing model explainability documentation | Governance Agent |
-| **EU PRIIP** | Key Information Document automation | Governance Agent |
+| Digital transformation failure rate | 70% fail to achieve full value potential | Continuous value measurement with predictive intervention prevents value leakage |
+| Post-go-live value loss | 50–60% of projected value lost after launch | Autonomous agents monitor and protect realized value daily — not just at milestones |
+| Missing value targets | 7–10 initiatives launch without clear KPIs | Every initiative has defined outcomes, financial baselines, and agent-monitored ownership |
+| Global transformation waste | $2.3T lost on failed digital transformations | AI-powered early warning system identifies at-risk initiatives before they fail |
+| Workforce adoption barrier | #1 barrier to transformation success | OCM Agent + TMO Agent drive change readiness, training, and sustained adoption |
 
 ---
 
 ## Integration Layer: MCP & A2A Protocols
 
-The ETGF integration layer connects 10 internal agents with 9 external PPM tools through two core protocols and 4 integration connector categories, enabling a single source of truth across the entire transformation ecosystem.
+The integration layer connects 10 internal agents with 9 external PPM tools through two core protocols and 4 integration connector categories, enabling a single source of truth across your entire transformation ecosystem.
 
 ### Model Context Protocol (MCP)
 
@@ -189,7 +159,7 @@ The MCP Context Manager agent manages context serialization and sharing between 
 
 | Capability | Description |
 |---|---|
-| **Context Serialization** | Standardized data packaging for inter-agent communication — every agent reads the same PostgreSQL-sourced truth |
+| **Context Serialization** | Standardized data packaging for inter-agent communication — every agent reads from the same source of truth |
 | **Version Control** | Every context update is versioned, enabling audit trails and rollback to any prior state |
 | **Conflict Resolution** | When multiple agents update the same entity, MCP resolves conflicts using configurable strategies (source_wins, target_wins, last_write_wins, manual) |
 | **AI Ingestion Wizard** | 5-step workflow (Connect → Analyze → Questions → Review → Approve) with AI-powered data summarization and SAFe mapping recommendations |
@@ -238,7 +208,7 @@ Bidirectional sync with 9 enterprise PPM tools via production-ready API clients:
 |---|---|
 | **Cron-Based Scheduling** | Sync jobs configured with cron expressions for automated data refresh |
 | **Webhook Handlers** | Real-time updates from external systems via incoming webhooks |
-| **Background Sync** | 60-second interval checks for due sync jobs |
+| **Background Sync** | Continuous interval checks for due sync jobs |
 | **Conflict Resolution** | Configurable strategies: source_wins, target_wins, last_write_wins, manual |
 
 ---
@@ -247,12 +217,12 @@ Bidirectional sync with 9 enterprise PPM tools via production-ready API clients:
 
 | Phase | Timeline | Focus | Key Deliverables |
 |---|---|---|---|
-| **Phase 1: Foundation** | H1 2026 | Core agent deployment | 10 core agents operational, basic MCP protocol, dashboard integration |
-| **Phase 2: Intelligence** | H2 2026 | Predictive analytics | Cross-agent learning models, advanced risk modeling, ML-based predictions |
-| **Phase 3: Autonomy** | H1 2027 | Self-healing workflows | Autonomous decision execution, full A2A orchestration, audit trails |
-| **Phase 4: Scale** | H2 2027 | Enterprise rollout | Multi-portfolio support, partner ecosystem integration, global deployment |
+| **Phase 1: Foundation** | Months 1–3 | Core agent deployment | 10 core agents operational, basic MCP protocol, dashboard integration |
+| **Phase 2: Intelligence** | Months 4–6 | Predictive analytics | Cross-agent learning models, advanced risk modeling, ML-based predictions |
+| **Phase 3: Autonomy** | Months 7–9 | Self-healing workflows | Autonomous decision execution, full A2A orchestration, audit trails |
+| **Phase 4: Scale** | Months 10–12 | Enterprise rollout | Multi-portfolio support, partner ecosystem integration, global deployment |
 
 ---
 
-*Unipol Group S.p.A. | Enterprise Transformation Governance Framework | February 2026*
+*Kyndryl 365 | Agentic AI Value Realization Command Center*
 *"Board-level visibility into whether transformation investments are delivering results — not just being delivered"*
