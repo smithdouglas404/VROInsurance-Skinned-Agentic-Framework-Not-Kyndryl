@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ScenarioChartsGrid } from "@/components/ScenarioCharts";
 import { BusinessPerformanceSection } from "@/components/BusinessPerformance";
@@ -51,7 +52,9 @@ import { UnipolLogo } from "@/components/UnipolLogo";
 import { useAIAlerts } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
+import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { Globe, Radio } from "lucide-react";
 
 // Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -526,83 +529,133 @@ function DashboardContent() {
         {/* Tab Content - Navigation handled by sidebar */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
           {/* Overview Tab */}
-          <TabsContent value="overview" className="space-y-8">
-            {/* AI Executive Intelligence - Portfolio-level insights and recommendations */}
-            <AIExecutiveInsights />
+          <TabsContent value="overview" className="space-y-6">
+            <CollapsibleSection
+              storageKey="overview-executive-insights"
+              defaultExpanded={true}
+              icon={<Brain className="h-4 w-4 text-blue-600" />}
+              title="AI Executive Intelligence"
+              summary="Portfolio health & recommendations"
+              data-testid="collapsible-executive-insights"
+            >
+              <AIExecutiveInsights />
+            </CollapsibleSection>
 
-            {/* AI Podcast - Two-voice intelligence briefing */}
-            <PodcastPlayer />
-
-            {/* Unified Metrics Section - VRO and PMO side by side */}
             <UnifiedMetricsSection onDrillDown={handleDrillDown} />
 
-            {/* Critical AI Agent Alerts - Insurance-specific predictions and recommendations */}
-            <div className="space-y-3" data-testid="critical-alerts-section">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Brain className="h-5 w-5 text-purple-600" />
-                  <h2 className="text-lg font-bold text-gray-900">AI Agent Alerts — 9M25 Actuals cross-referenced with the Strategic Plan targets</h2>
-                  <Badge variant="outline" className="text-xs">{aiAlerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length} Active</Badge>
+            <CollapsibleSection
+              storageKey="overview-podcast"
+              defaultExpanded={false}
+              icon={<Radio className="h-4 w-4 text-purple-600" />}
+              title="Intelligence Podcast"
+              summary="AI-generated audio briefing"
+              data-testid="collapsible-podcast"
+            >
+              <PodcastPlayer />
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              storageKey="overview-ai-alerts"
+              defaultExpanded={true}
+              icon={<Brain className="h-4 w-4 text-purple-600" />}
+              title="AI Agent Alerts"
+              badge={<Badge variant="outline" className="text-xs">{aiAlerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length} Active</Badge>}
+              summary={`${aiAlerts.filter(a => a.severity === 'critical').length} critical, ${aiAlerts.filter(a => a.severity === 'warning').length} warnings`}
+              data-testid="collapsible-ai-alerts"
+            >
+              <div className="space-y-3" data-testid="critical-alerts-section">
+                <p className="text-sm text-muted-foreground">
+                  100% {companyName} data — all sourced from actuals cross-referenced with the <strong className="font-bold text-gray-900">{strategicPlanPeriod} Strategic Plan targets</strong>. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs.
+                </p>
+                <div className="space-y-3">
+                  {aiAlerts.slice(0, 5).map(alert => (
+                    <AIAgentRecommendation
+                      key={alert.id}
+                      alert={alert}
+                      accentColor="#183A56"
+                      onAction={(alertId, action) => {
+                        toast.success(`Action "${action}" triggered for alert ${alertId}`);
+                      }}
+                      onNotify={(alertId, recipient, channel) => {
+                        toast.success(`Notification sent to ${recipient} via ${channel}`);
+                      }}
+                    />
+                  ))}
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground -mt-1">
-                100% {companyName} data — all sourced from actuals cross-referenced with the <strong className="font-bold text-gray-900">{strategicPlanPeriod} Strategic Plan targets</strong>. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
-              </p>
-              <div className="space-y-3">
-                {aiAlerts.slice(0, 5).map(alert => (
-                  <AIAgentRecommendation
-                    key={alert.id}
-                    alert={alert}
-                    accentColor="#183A56"
-                    onAction={(alertId, action) => {
-                      toast.success(`Action "${action}" triggered for alert ${alertId}`);
-                    }}
-                    onNotify={(alertId, recipient, channel) => {
-                      toast.success(`Notification sent to ${recipient} via ${channel}`);
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
+            </CollapsibleSection>
 
-            {/* External Forces - Regulatory & Market Influences */}
-            <ExternalInfluencesPanel compact />
+            <CollapsibleSection
+              storageKey="overview-external-influences"
+              defaultExpanded={false}
+              icon={<Globe className="h-4 w-4 text-purple-600" />}
+              title="External Forces"
+              summary="Regulatory & market influences"
+              data-testid="collapsible-external-influences"
+            >
+              <ExternalInfluencesPanel compact />
+            </CollapsibleSection>
 
-            {/* Data Sources & Citations */}
-            <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-semibold text-foreground mb-2">Data Sources & Citations</p>
-                  <div className="text-xs text-muted-foreground space-y-1">
-                    <p className="font-medium text-gray-600 mb-1">2025-2027 Strategic Plan "Stronger|Faster|Better" (March 2025) — Primary Tracking Framework</p>
-                    <p>† Insurance KPI targets: Non-Life Premiums €10.6bn, Motor €4.9bn, Non-Motor €4.2bn, Health €1.4bn, Non-Life CoR 92.0%, Life Premiums €7.4bn (pp.38-39)</p>
-                    <p>† Financial KPI targets: €3.8bn cumulative consolidated net profit, €3.4bn Insurance Group net profit (~+13% EPS CAGR), €2.2bn cumulative dividends (~+10% DPS CAGR) (pp.39-40)</p>
-                    <p>† 4 Strategic Pillars: Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution Network, Better Tech & People Skills (pp.12-35)</p>
-                    <p>† Motor value drivers: ~95% CoR target, 6bn telematics journeys, 130+ pricing variables, Smart Move device rollout (p.18)</p>
-                    <p>† Non-Motor value drivers: ~90% CoR target, Nat Cat claims model, product design engineering, de-risking & exposures management (pp.19-23)</p>
-                    <p>† Life & Health: €1.0bn New Business Value, phygital health offering, 16m health services, bancassurance Life €3.4bn (pp.24-28, 32)</p>
-                    <p>† Distribution: Agency Network €8.3bn Non-Life (+3.9% CAGR), Bancassurance €1.0bn Non-Life (+24.0% CAGR), new CRM system (pp.31-32)</p>
-                    <p>† Tech & People: €500m tech investments, 400 new tech/data hires, AI along entire value chain, GenAI scale-up (pp.34-35)</p>
-                    <p>† Capital generation: €3.6bn organic capital generation, €1.0bn organic excess post-dividends (p.41)</p>
-                    <p className="font-medium text-gray-600 mt-2 mb-1">2025-2027 Sustainability Plan — ESG Targets</p>
-                    <p>† €600m+ SCR Nat Cat capital allocated for mandatory business coverage</p>
-                    <p>† Scope 1 & 2 emissions: -63% by 2030, Net Zero by 2050 | Scope 3: -50% by 2030</p>
-                    <p>† 40% of premiums from products with environmental and social value</p>
-                    <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
-                    <p>† NPS improvement for proprietary network services (target: 75+)</p>
-                    <p className="font-medium text-gray-600 mt-2 mb-1">Actuals — Progress Tracking</p>
-                    <p>† Financial report actuals — {companyName} Consolidated Financial Reports</p>
-                    <p className="font-medium text-gray-600 mt-2 mb-1">Regulatory Framework</p>
-                    <p>† DDL 1182 Nat Cat mandatory insurance (Legislative Decree 1182/2024) | DORA ICT compliance (EU Reg. 2022/2554, Jan 2025) | IVASS Reg. 40/2018 ML pricing</p>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-blue-600 transition-colors cursor-pointer"
+                    data-testid="button-view-sources"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span className="underline underline-offset-2">View Sources & Citations</span>
+                  </button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[440px] sm:max-w-[440px] overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle className="flex items-center gap-2">
+                      <FileText className="h-5 w-5 text-gray-600" />
+                      Data Sources & Citations
+                    </SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6 space-y-4 text-xs text-muted-foreground">
+                    <div>
+                      <p className="font-semibold text-gray-700 text-sm mb-2">2025-2027 Strategic Plan</p>
+                      <p className="font-medium text-gray-600 mb-1">"Stronger|Faster|Better" (March 2025) — Primary Tracking Framework</p>
+                      <div className="space-y-1">
+                        <p>† Insurance KPI targets: Non-Life Premiums €10.6bn, Motor €4.9bn, Non-Motor €4.2bn, Health €1.4bn, Non-Life CoR 92.0%, Life Premiums €7.4bn (pp.38-39)</p>
+                        <p>† Financial KPI targets: €3.8bn cumulative consolidated net profit, €3.4bn Insurance Group net profit (~+13% EPS CAGR), €2.2bn cumulative dividends (~+10% DPS CAGR) (pp.39-40)</p>
+                        <p>† 4 Strategic Pillars: Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution Network, Better Tech & People Skills (pp.12-35)</p>
+                        <p>† Motor value drivers: ~95% CoR target, 6bn telematics journeys, 130+ pricing variables, Smart Move device rollout (p.18)</p>
+                        <p>† Non-Motor value drivers: ~90% CoR target, Nat Cat claims model, product design engineering, de-risking & exposures management (pp.19-23)</p>
+                        <p>† Life & Health: €1.0bn New Business Value, phygital health offering, 16m health services, bancassurance Life €3.4bn (pp.24-28, 32)</p>
+                        <p>† Distribution: Agency Network €8.3bn Non-Life (+3.9% CAGR), Bancassurance €1.0bn Non-Life (+24.0% CAGR), new CRM system (pp.31-32)</p>
+                        <p>† Tech & People: €500m tech investments, 400 new tech/data hires, AI along entire value chain, GenAI scale-up (pp.34-35)</p>
+                        <p>† Capital generation: €3.6bn organic capital generation, €1.0bn organic excess post-dividends (p.41)</p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-700 text-sm mb-2">2025-2027 Sustainability Plan — ESG Targets</p>
+                      <div className="space-y-1">
+                        <p>† €600m+ SCR Nat Cat capital allocated for mandatory business coverage</p>
+                        <p>† Scope 1 & 2 emissions: -63% by 2030, Net Zero by 2050 | Scope 3: -50% by 2030</p>
+                        <p>† 40% of premiums from products with environmental and social value</p>
+                        <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
+                        <p>† NPS improvement for proprietary network services (target: 75+)</p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-700 text-sm mb-2">Actuals — Progress Tracking</p>
+                      <p>† Financial report actuals — {companyName} Consolidated Financial Reports</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-700 text-sm mb-2">Regulatory Framework</p>
+                      <p>† DDL 1182 Nat Cat mandatory insurance (Legislative Decree 1182/2024) | DORA ICT compliance (EU Reg. 2022/2554, Jan 2025) | IVASS Reg. 40/2018 ML pricing</p>
+                    </div>
+                    <div className="pt-3 border-t border-gray-100 text-[11px] text-gray-400">
+                      <p>Last updated: {new Date().toLocaleString()}</p>
+                      <p>{state.isLive ? "Data refreshes every 4 seconds (LIVE)" : "Live updates paused"}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Last updated: {new Date().toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {state.isLive ? "Data refreshes every 4 seconds (LIVE)" : "Live updates paused"}
-                  </p>
-                </div>
-              </div>
+                </SheetContent>
+              </Sheet>
             </div>
             
           </TabsContent>
