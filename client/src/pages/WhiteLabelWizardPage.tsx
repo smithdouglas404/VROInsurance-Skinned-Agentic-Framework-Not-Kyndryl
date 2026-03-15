@@ -152,7 +152,7 @@ export default function WhiteLabelWizardPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
-      setLocation("/dashboard");
+      setLocation("/home");
     },
     onError: (err: Error) => {
       setSwitchError(err.message);
@@ -317,9 +317,18 @@ export default function WhiteLabelWizardPage() {
     setStep(3);
   };
 
+  const activeConfigId = useMemo(() => {
+    const applied = existingConfigs.filter(c => c.status === "applied" && c.appliedAt);
+    if (applied.length === 0) return null;
+    const sorted = [...applied].sort((a, b) => new Date(b.appliedAt!).getTime() - new Date(a.appliedAt!).getTime());
+    return sorted[0].id;
+  }, [existingConfigs]);
+
   const handleSelectExisting = (config: WhiteLabelConfig) => {
-    if (config.status === "applied") {
-      switchMutation.mutate(config.id);
+    if (config.id === "default") {
+      setLocation("/home");
+    } else if (config.id === activeConfigId) {
+      setLocation("/home");
     } else {
       switchMutation.mutate(config.id);
     }
@@ -350,11 +359,11 @@ export default function WhiteLabelWizardPage() {
             </div>
           </div>
           <button
-            onClick={() => setLocation("/settings")}
+            onClick={() => setLocation("/home")}
             className="text-sm text-slate-500 hover:text-slate-900 transition-colors"
             data-testid="button-exit-wizard"
           >
-            Exit Wizard
+            Exit to Dashboard
           </button>
         </div>
       </header>
@@ -401,6 +410,8 @@ export default function WhiteLabelWizardPage() {
               onCreateNew={handleCreateNew}
               onDelete={handleDeleteConfig}
               isDeletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : undefined}
+              onResetToDefault={() => switchMutation.mutate("default")}
+              isDefaultActive={!activeConfigId}
             />
           )}
           {step === 1 && (
@@ -452,7 +463,7 @@ export default function WhiteLabelWizardPage() {
               isComplete={applyMutation.isSuccess}
               error={applyMutation.error?.message}
               companyName={research?.companyName || companyName}
-              onGoToDashboard={() => setLocation("/dashboard")}
+              onGoToDashboard={() => setLocation("/home")}
             />
           )}
         </AnimatePresence>
@@ -462,7 +473,7 @@ export default function WhiteLabelWizardPage() {
 }
 
 function Step0SelectCompany({
-  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId,
+  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId, onResetToDefault, isDefaultActive,
 }: {
   configs: WhiteLabelConfig[];
   isLoading: boolean;
@@ -473,6 +484,8 @@ function Step0SelectCompany({
   onCreateNew: () => void;
   onDelete: (e: React.MouseEvent, configId: string, configName: string) => void;
   isDeletingId?: string;
+  onResetToDefault: () => void;
+  isDefaultActive: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -610,6 +623,54 @@ function Step0SelectCompany({
                     onDelete={(e) => onDelete(e, config.id, config.companyName)}
                   />
                 ))}
+              </div>
+            </div>
+          )}
+
+          {!searchQuery && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <Shield className="w-4 h-4 text-slate-400" />
+                Reference Demo
+              </h3>
+              <div
+                className={`bg-white border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all group shadow-sm ${
+                  isDefaultActive ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-300"
+                }`}
+                onClick={isDefaultActive ? () => onSelect({ id: "default", companyName: "Unipol Assicurazioni (Reference Demo)" } as WhiteLabelConfig) : onResetToDefault}
+                data-testid="card-company-default"
+              >
+                <div className="flex-shrink-0">
+                  <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
+                    <Building2 className="w-7 h-7 text-slate-500" />
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-semibold text-slate-900 truncate">Unipol Assicurazioni (Reference Demo)</h3>
+                    {isDefaultActive && (
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs font-medium flex-shrink-0">
+                        <CheckCircle2 className="w-3 h-3" /> Currently Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm text-slate-500">Pre-built showcase dashboard with sample data, 7 divisions, 21 projects</p>
+                </div>
+                <div className="flex-shrink-0">
+                  {isSwitching && switchingId === "default" ? (
+                    <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
+                  ) : (
+                    <button className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${
+                      isDefaultActive ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}>
+                      {isDefaultActive ? (
+                        <><ExternalLink className="w-4 h-4" /> View Dashboard</>
+                      ) : (
+                        <><RefreshCw className="w-4 h-4" /> Use Reference Demo</>
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -1963,6 +2024,7 @@ function Step5Apply({
               <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
             </div>
             <h2 className="text-2xl font-bold mb-2 text-slate-900">Building Your Dashboard</h2>
+            <p className="text-lg text-blue-600 font-medium mb-2">Please wait — creating a new skinned version for {companyName}</p>
             <p className="text-slate-500 mb-8">{status}</p>
             
             <div className="w-full bg-slate-100 rounded-full h-3 mb-4">

@@ -45,9 +45,10 @@ import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
+      <Route path="/" component={WhiteLabelWizardPage} />
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/white-label/new" component={WhiteLabelWizardPage} />
       <Route path="/dashboard/pmo" component={Dashboard} />
       <Route path="/dashboard/tmo" component={TMODashboard} />
       <Route path="/dashboard/finops" component={FinOpsDashboard} />
@@ -67,6 +68,7 @@ function Router() {
       <Route path="/mcp-config" component={MCPConfigPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/white-label" component={WhiteLabelWizardPage} />
+      <Route path="/select" component={WhiteLabelWizardPage} />
       <Route component={NotFound} />
     </Switch>
   );
