@@ -11,6 +11,7 @@ import { eq } from "drizzle-orm";
 import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
@@ -975,7 +976,18 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     console.log(`[Research] Formatting section: ${sectionName}...`);
     try {
       let text = "";
-      if (process.env.XAI_API_KEY) {
+      if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
+        const gemini = new GoogleGenAI({
+          apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
+          httpOptions: { apiVersion: "", baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL },
+        });
+        const response = await gemini.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: sectionPrompt + "\n\nRespond with ONLY valid JSON, no markdown or code fences.",
+          config: { maxOutputTokens: maxTokens, temperature: 0.2 },
+        });
+        text = response.text || "";
+      } else if (process.env.XAI_API_KEY) {
         const grok = new OpenAI({ baseURL: "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY });
         const completion = await grok.chat.completions.create({
           model: "grok-3-mini",
@@ -993,11 +1005,22 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
         });
         text = message.content[0].type === "text" ? message.content[0].text : "";
       }
+      text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error(`No JSON in ${sectionName} response`);
+      let jsonStr = match[0];
       const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-      console.log(`[Research] Section ${sectionName} complete (${elapsed}s)`);
-      return JSON.parse(match[0]);
+      console.log(`[Research] Section ${sectionName} complete (${elapsed}s, ${text.length} chars)`);
+      try {
+        return JSON.parse(jsonStr);
+      } catch (parseErr: any) {
+        console.warn(`[Research] JSON parse failed for ${sectionName}, attempting repair: ${parseErr.message}`);
+        jsonStr = jsonStr.replace(/,\s*([}\]])/g, "$1");
+        let depth = 0;
+        for (const ch of jsonStr) { if (ch === '{' || ch === '[') depth++; if (ch === '}' || ch === ']') depth--; }
+        while (depth > 0) { jsonStr += jsonStr.lastIndexOf('[') > jsonStr.lastIndexOf('{') ? ']' : '}'; depth--; }
+        return JSON.parse(jsonStr);
+      }
     } catch (err: any) {
       console.error(`[Research] Section ${sectionName} failed: ${err.message}`);
       return null;
@@ -1016,7 +1039,7 @@ Extract ALL facts from the research data and return JSON:
 "leadershipInsights":[{"leader":"","role":"","quote":"","inferredOKR":"","source":""}],
 "questions":[{"id":"q1","question":"","context":"","category":"strategic|financial|operational|technical"}],
 "confidence":0.85}
-Generate 4-8 REAL divisions with 3-5 KPIs, 1-2 OKRs, 1-2 risks each. 3-5 leadership insights. 3-5 questions.`, "extract-facts", 6000);
+Generate 4-8 REAL divisions with 3-5 KPIs, 1-2 OKRs, 1-2 risks each. 3-5 leadership insights. 3-5 questions.`, "extract-facts", 8000);
 
   const facts = extractedFacts || { companyName, industry: "Unknown", headquarters: "", ceo: "Unknown", cfo: "Unknown", employees: 0, revenue: "Unknown", currency: "EUR", locale: "en-US", fiscalYear: "2024-2025", brandColors: { primary: "#003366", secondary: "#0066cc", accent: "#ff6600" }, divisions: [], strategicPlan: { name: "", period: "2025-2028", pillars: [], financialTargets: {} }, sustainabilityData: {}, leadershipInsights: [], questions: [], confidence: 0.5 };
   const divs: DivisionData[] = facts.divisions || [];
