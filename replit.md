@@ -19,7 +19,12 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
     - Filing document retrieval for extracting leadership quotes and risk factors from actual 10-K text
     - UI shows "SEC EDGAR Verified" badge, links to SEC.gov filings, and tags EDGAR-sourced KPIs
     - Key File: `server/edgarClient.ts`
-  - **Website Scraping Fallback**: Research chain is EDGAR → company website scrape → AI-only (with low confidence notice + upload prompt). `server/webScraper.ts` infers homepage/IR page URLs, strips HTML, feeds text to Claude. `researchMethod` field tracks provenance.
+  - **FMP Integration (Optional)**: Financial Modeling Prep provides ESG risk scores, company profile, and executive intelligence. Runs in parallel with EDGAR — needs `FMP_API_KEY` env var (free tier: 250 req/day). Key File: `server/fmpClient.ts`
+    - ESG Risk Rating: composite score + Environmental, Social, Governance sub-scores
+    - Company Profile: verified CEO, sector, industry, market cap, headquarters
+    - Key Executives: up to 15 C-suite members with titles and compensation
+    - UI shows dedicated "FMP — Market Intelligence" section in Data Sources tab with ESG score dashboard and executive list
+  - **Website Scraping Fallback**: Research chain is EDGAR → FMP → company website scrape → AI-only (with low confidence notice + upload prompt). `server/webScraper.ts` infers homepage/IR page URLs, strips HTML, feeds text to Claude. `researchMethod` field tracks provenance.
   - **Full Data Segmentation (Multi-Tenant)**: Each white-label config gets its own isolated dataset — no cross-contamination across client demos:
     - `configId` column added to 30 data tables (divisions, projects, features, stories, tasks, alerts, OKRs, KPIs, epics, teams, ARTs, portfolios, value streams, sprints, capabilities, program increments, risks, milestones, resources, dependencies, project financials, project metrics, climate metrics, enterprise risks, enterprise risk categories, benchmarks, company overview, division KPIs/OKRs/risks, strategic themes, key results)
     - `getActiveConfigId()` helper in `server/storage.ts` with 5s cache — looks up most recently applied config's ID (falls back to `'default'`)

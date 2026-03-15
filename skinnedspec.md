@@ -56,13 +56,19 @@ The wizard takes a user through 6 steps to transform the dashboard from one comp
 The research pipeline uses a **fallback chain** to maximize data quality and verified provenance:
 
 ```
-┌──────────────┐     Found?     ┌──────────────────┐     Found?     ┌──────────────┐
+┌──────────────┐     Found?     ┌──────────────────┐               ┌──────────────┐
 │  SEC EDGAR   │──── Yes ──────▶│ Merge EDGAR data │               │              │
 │  XBRL + 10-K │               │ into AI prompt   │               │              │
 │              │──── No ───────▶│                  │               │              │
 └──────────────┘                └──────────────────┘               │              │
-                                                                   │   Claude AI  │
-┌──────────────┐     Found?     ┌──────────────────┐               │   Synthesis  │──▶ ResearchResult
+                                                                   │              │
+┌──────────────┐     Found?     ┌──────────────────┐               │              │
+│  FMP API     │──── Yes ──────▶│ Merge ESG scores │               │   Claude AI  │
+│  ESG + Execs │               │ + executives     │──────────────▶│   Synthesis  │──▶ ResearchResult
+│  + Profile   │──── No ───────▶│ into AI prompt   │               │              │
+└──────────────┘                └──────────────────┘               │              │
+                                                                   │              │
+┌──────────────┐     Found?     ┌──────────────────┐               │              │
 │   Website    │──── Yes ──────▶│ Merge website    │──────────────▶│              │
 │   Scraper    │               │ text into prompt │               │              │
 │              │──── No ───────▶│                  │               │              │
@@ -84,10 +90,13 @@ Every research result includes a `researchMethod` field that records exactly whi
 
 ```typescript
 researchMethod: {
-  edgarAvailable: boolean;    // Did SEC EDGAR return filings?
-  websiteScraped: boolean;    // Did we successfully scrape the company website?
-  documentsUploaded: boolean; // Did the user upload PDFs?
-  needsUpload: boolean;       // Should we prompt for uploads? (true when no external data)
+  edgarAvailable: boolean;          // Did SEC EDGAR return filings?
+  websiteScraped: boolean;          // Did we successfully scrape the company website?
+  documentsUploaded: boolean;       // Did the user upload PDFs?
+  needsUpload: boolean;             // Should we prompt for uploads? (true when no external data)
+  fmpAvailable: boolean;            // Did FMP return any data?
+  fmpEsgAvailable: boolean;         // Did FMP return ESG scores?
+  fmpExecutivesAvailable: boolean;  // Did FMP return executive data?
 }
 ```
 
@@ -167,6 +176,89 @@ When EDGAR data is available, the UI shows:
 - **Filing links** that open directly on SEC.gov
 - **"SEC" tags** on individual KPIs that came from verified XBRL data
 - **Data Sources tab** with a dedicated EDGAR section showing CIK, ticker, filings list, and financial values
+
+---
+
+## 3b. Financial Modeling Prep (FMP) Integration
+
+### Overview
+
+FMP provides three complementary data sources that enhance the research pipeline — ESG risk scores, company profiles, and detailed executive intelligence. FMP runs in parallel with EDGAR and is fully optional: if no `FMP_API_KEY` is configured, this step is silently skipped.
+
+### APIs Used
+
+| API | Endpoint | Purpose | Free Tier Limit |
+|-----|----------|---------|-----------------|
+| **Company Profile** | `/v3/profile/{SYMBOL}` | CEO, industry, market cap, description, logo, headquarters | 250 req/day |
+| **Key Executives** | `/v3/key-executives/{SYMBOL}` | Full C-suite with titles, compensation, gender, year of birth | 250 req/day |
+| **ESG Risk Rating** | `/v4/esg-environmental-social-governance-data-ratings?symbol={SYMBOL}` | Composite ESG score + E/S/G sub-scores + risk rating | 250 req/day |
+| **Ticker Search** | `/v3/search?query={NAME}` | Resolve company name → stock ticker | 250 req/day |
+
+### FMP Data Flow
+
+```
+Company Name (or EDGAR ticker if already known)
+    │
+    ▼
+┌─────────────────────────────┐
+│ 1. Ticker Resolution         │  If no ticker from EDGAR, search FMP
+│    /v3/search               │  Returns: AAPL, MSFT, etc.
+└─────────────┬───────────────┘
+              │
+              ▼ (3 parallel requests)
+┌─────────────────────────────┐
+│ 2a. Company Profile          │  Verified: CEO, sector, market cap,
+│     /v3/profile/{SYMBOL}    │  headquarters, employees, description
+├─────────────────────────────┤
+│ 2b. Key Executives           │  Verified: 10-15 executives with
+│     /v3/key-executives      │  titles, compensation, gender
+├─────────────────────────────┤
+│ 2c. ESG Risk Rating          │  Verified: Overall ESG score,
+│     /v4/esg-...-ratings     │  Environmental, Social, Governance
+│                             │  sub-scores + risk category
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 3. Inject into AI Prompt     │  "Use these VERIFIED executive names
+│                             │  and ESG scores — do NOT estimate."
+└─────────────────────────────┘
+```
+
+### What FMP Provides
+
+| Data Point | Source | How It's Used |
+|-----------|--------|---------------|
+| CEO, CFO names | Company Profile | Populates `ceo`, `cfo` fields with verified names |
+| Industry, Sector | Company Profile | Accurate `industry` classification |
+| Market Cap | Company Profile | Revenue context for AI research |
+| Full C-suite list | Key Executives | Up to 15 executives with titles and compensation |
+| Executive compensation | Key Executives | Referenced in `leadershipInsights` |
+| Overall ESG Score | ESG Rating | Direct → `sustainabilityData.esgRating` |
+| Environmental Score | ESG Rating | Shown in Data Sources tab |
+| Social Score | ESG Rating | Shown in Data Sources tab |
+| Governance Score | ESG Rating | Shown in Data Sources tab |
+| ESG Risk Rating | ESG Rating | "Low Risk", "Medium Risk", etc. |
+
+### FMP vs EDGAR — Complementary, Not Competing
+
+| Aspect | SEC EDGAR | FMP |
+|--------|-----------|-----|
+| **Financial Statements** | Primary source (XBRL verified) | Not used for financials |
+| **Executive Names** | Not provided | Primary source (verified) |
+| **ESG Scores** | Not available | Primary source (verified) |
+| **Company Profile** | Partial (from filings) | Full (description, sector, logo) |
+| **Availability** | US-listed only | Global (but best for US equities) |
+| **Cost** | Free (no key needed) | Free tier: 250 req/day with API key |
+
+### UI Indicators
+
+When FMP data is available, the Data Sources tab shows:
+- **"Financial Modeling Prep — Market Intelligence" section** in violet theme
+- **ESG Score dashboard** with 4 cards: Overall, Environmental, Social, Governance
+- **Executive list** with titles, compensation, and gender
+- **"FMP VERIFIED" badges** on individual data source entries
+- All FMP-sourced data points are color-coded violet (vs. emerald for EDGAR)
 
 ---
 
@@ -315,12 +407,32 @@ interface ResearchResult {
     financials: Record<string, any>;
   };
   
+  // FMP-specific (populated when FMP_API_KEY is set and ticker resolves)
+  fmpData?: {
+    ticker: string;            // "AAPL"
+    esgScore?: number;         // 72.5
+    environmentalScore?: number; // 68.2
+    socialScore?: number;      // 74.1
+    governanceScore?: number;  // 78.3
+    esgRiskRating?: string;    // "Low Risk"
+    esgDate?: string;          // "2024-12-31"
+    executives: Array<{        // Up to 15 C-suite members
+      name: string;            // "Tim Cook"
+      title: string;           // "Chief Executive Officer"
+      pay: number | null;      // 16425933
+      gender: string;          // "M"
+    }>;
+  };
+  
   // Research method tracking
   researchMethod?: {
     edgarAvailable: boolean;
     websiteScraped: boolean;
     documentsUploaded: boolean;
     needsUpload: boolean;
+    fmpAvailable: boolean;            // Did FMP return any data?
+    fmpEsgAvailable: boolean;         // Did FMP return ESG scores?
+    fmpExecutivesAvailable: boolean;  // Did FMP return executive data?
   };
 }
 ```
@@ -689,6 +801,7 @@ When no EDGAR data:
 |------|---------|
 | `server/whiteLabelWizard.ts` | Core research pipeline, AI prompt template, `applyWhiteLabel()` transaction |
 | `server/edgarClient.ts` | SEC EDGAR full-text search, XBRL Company Facts, filing document retrieval |
+| `server/fmpClient.ts` | FMP ESG scores, company profile, key executives (optional, needs `FMP_API_KEY`) |
 | `server/webScraper.ts` | Company website inference and HTML scraping fallback |
 | `server/storage.ts` | `getActiveConfigId()` helper, all configId-scoped database queries |
 | `server/portfolioData.ts` | Portfolio aggregation endpoint — also scoped by configId |
@@ -707,5 +820,6 @@ When no EDGAR data:
 | Variable | Purpose | Default |
 |----------|---------|---------|
 | `EDGAR_USER_AGENT` | SEC EDGAR requires contact email in User-Agent header | `"CompanyResearch admin@example.com"` |
+| `FMP_API_KEY` | Financial Modeling Prep API key for ESG scores, executives, and company profiles | (optional — FMP skipped if not set) |
 | `ANTHROPIC_API_KEY` | API key for Claude AI | (required) |
 | `DATABASE_URL` | PostgreSQL connection string | (required) |

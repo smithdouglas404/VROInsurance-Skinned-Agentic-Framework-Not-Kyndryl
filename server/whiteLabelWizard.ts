@@ -11,6 +11,7 @@ import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
+import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 
 const anthropic = new Anthropic();
 
@@ -123,6 +124,19 @@ export interface ResearchResult {
     websiteScraped: boolean;
     documentsUploaded: boolean;
     needsUpload: boolean;
+    fmpAvailable: boolean;
+    fmpEsgAvailable: boolean;
+    fmpExecutivesAvailable: boolean;
+  };
+  fmpData?: {
+    ticker: string;
+    esgScore?: number;
+    environmentalScore?: number;
+    socialScore?: number;
+    governanceScore?: number;
+    esgRiskRating?: string;
+    esgDate?: string;
+    executives: Array<{ name: string; title: string; pay: number | null; gender: string }>;
   };
 }
 
@@ -288,6 +302,8 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let edgarData: EdgarCompanyData | null = null;
   let websiteContext = "";
   let websiteSources: string[] = [];
+  let fmpData: FmpCompanyData | null = null;
+  let fmpContext = "";
 
   try {
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
@@ -300,6 +316,20 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     }
   } catch (err) {
     console.error("[Research] EDGAR lookup failed (non-fatal):", err);
+  }
+
+  try {
+    console.log(`[Research] Step 1a: Checking FMP for ESG scores, profile & executives...`);
+    const edgarTicker = edgarData?.ticker || undefined;
+    fmpData = await researchFromFmp(companyName, edgarTicker);
+    if (fmpData) {
+      fmpContext = buildFmpContext(fmpData);
+      console.log(`[Research] FMP data found: ${fmpData.sources.join(", ")}`);
+    } else {
+      console.log(`[Research] No FMP data available for "${companyName}"`);
+    }
+  } catch (err) {
+    console.error("[Research] FMP lookup failed (non-fatal):", err);
   }
 
   if (!edgarData || !edgarData.latestFilingText) {
@@ -318,7 +348,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     }
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext;
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
@@ -338,6 +368,19 @@ IMPORTANT: In your response, add "SEC EDGAR (CIK ${edgarData!.cik})" to the data
 Also, for any KPI that uses EDGAR-sourced values, set the "source" field to "SEC Filing (10-K ${edgarData!.filings[0]?.filedDate || ''})" or similar.
 
 ${edgarContext}`;
+  }
+
+  if (fmpContext) {
+    prompt += `\n\n=== VERIFIED FINANCIAL MODELING PREP DATA ===
+The following data comes from Financial Modeling Prep (FMP), a verified financial data provider.
+
+${fmpContext}
+
+IMPORTANT: 
+- If FMP ESG scores are provided, use them EXACTLY in your sustainabilityData.esgRating field — do NOT estimate.
+- If FMP executives are listed, use these VERIFIED names and titles for CEO, CFO, and leadership. Do NOT guess.
+- If FMP compensation data is available, reference it in leadershipInsights.
+- Add "FMP" to the dataSources array for each data type retrieved.`;
   }
 
   if (websiteContext) {
@@ -402,11 +445,41 @@ Add "AI Training Data Only (no external sources verified)" to dataSources.`;
     }
   }
 
+  if (fmpData) {
+    for (const src of fmpData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+
+    const fmpTicker = fmpData.profile?.symbol || edgarData?.ticker || "";
+    result.fmpData = {
+      ticker: fmpTicker,
+      executives: fmpData.executives.slice(0, 15).map(e => ({
+        name: e.name,
+        title: e.title,
+        pay: e.pay,
+        gender: e.gender,
+      })),
+    };
+    if (fmpData.esg) {
+      result.fmpData.esgScore = fmpData.esg.ESGScore;
+      result.fmpData.environmentalScore = fmpData.esg.environmentalScore;
+      result.fmpData.socialScore = fmpData.esg.socialScore;
+      result.fmpData.governanceScore = fmpData.esg.governanceScore;
+      result.fmpData.esgRiskRating = fmpData.esg.ESGRiskRating;
+      result.fmpData.esgDate = fmpData.esg.date;
+    }
+  }
+
   result.researchMethod = {
     edgarAvailable: !!edgarData,
     websiteScraped: websiteSources.length > 0,
     documentsUploaded: false,
     needsUpload: !hasExternalData,
+    fmpAvailable: !!fmpData,
+    fmpEsgAvailable: !!fmpData?.esg,
+    fmpExecutivesAvailable: (fmpData?.executives?.length || 0) > 0,
   };
 
   return result;

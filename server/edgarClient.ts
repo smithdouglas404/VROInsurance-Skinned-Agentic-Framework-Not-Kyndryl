@@ -37,7 +37,7 @@ interface EdgarFinancials {
   employees?: number;
 }
 
-interface EdgarCompanyData {
+export interface EdgarCompanyData {
   companyName: string;
   cik: string;
   ticker?: string;

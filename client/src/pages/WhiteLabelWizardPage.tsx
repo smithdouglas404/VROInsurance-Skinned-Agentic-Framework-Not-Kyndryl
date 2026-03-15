@@ -7,7 +7,7 @@ import {
   Loader2, FileText, X, AlertCircle, Palette, Users, BarChart3,
   Globe, Briefcase, Target, Shield, Leaf, Check,
   MessageSquare, HelpCircle, Sparkles, RefreshCw, Search, Plus,
-  Calendar, ExternalLink, Trash2
+  Calendar, ExternalLink, Trash2, TrendingUp
 } from "lucide-react";
 
 interface WhiteLabelConfig {
@@ -82,6 +82,25 @@ interface ResearchResult {
     ticker?: string;
     filings: Array<{ form: string; filedDate: string; periodEnding: string; url: string }>;
     financials: Record<string, any>;
+  };
+  fmpData?: {
+    ticker: string;
+    esgScore?: number;
+    environmentalScore?: number;
+    socialScore?: number;
+    governanceScore?: number;
+    esgRiskRating?: string;
+    esgDate?: string;
+    executives: Array<{ name: string; title: string; pay: number | null; gender: string }>;
+  };
+  researchMethod?: {
+    edgarAvailable: boolean;
+    websiteScraped: boolean;
+    documentsUploaded: boolean;
+    needsUpload: boolean;
+    fmpAvailable: boolean;
+    fmpEsgAvailable: boolean;
+    fmpExecutivesAvailable: boolean;
   };
 }
 
@@ -1298,6 +1317,65 @@ function Step3AIResearch({
                 </div>
               )}
 
+              {research.fmpData && (
+                <div className="bg-violet-500/5 border border-violet-500/20 rounded-xl p-5">
+                  <h4 className="font-semibold text-violet-400 flex items-center gap-2 mb-4" data-testid="text-fmp-section">
+                    <TrendingUp className="w-5 h-5" />
+                    Financial Modeling Prep — Market Intelligence
+                  </h4>
+
+                  {research.fmpData.esgScore != null && (
+                    <>
+                      <h5 className="text-sm font-medium text-slate-300 mb-2">ESG Risk Rating (Verified)</h5>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                          <p className="text-xs text-slate-500">Overall ESG</p>
+                          <p className="text-lg text-white font-bold">{research.fmpData.esgScore}</p>
+                          <p className="text-[10px] text-violet-400">{research.fmpData.esgRiskRating}</p>
+                        </div>
+                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                          <p className="text-xs text-slate-500">Environmental</p>
+                          <p className="text-lg text-green-400 font-bold">{research.fmpData.environmentalScore}</p>
+                        </div>
+                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                          <p className="text-xs text-slate-500">Social</p>
+                          <p className="text-lg text-blue-400 font-bold">{research.fmpData.socialScore}</p>
+                        </div>
+                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                          <p className="text-xs text-slate-500">Governance</p>
+                          <p className="text-lg text-amber-400 font-bold">{research.fmpData.governanceScore}</p>
+                        </div>
+                      </div>
+                      {research.fmpData.esgDate && (
+                        <p className="text-xs text-slate-500 mb-4">Rating date: {research.fmpData.esgDate}</p>
+                      )}
+                    </>
+                  )}
+
+                  {research.fmpData.executives.length > 0 && (
+                    <>
+                      <h5 className="text-sm font-medium text-slate-300 mb-2">Key Executives (Verified)</h5>
+                      <div className="space-y-1 max-h-64 overflow-y-auto">
+                        {research.fmpData.executives.map((exec, i) => (
+                          <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-2">
+                            <div className="flex items-center gap-3">
+                              <span className="px-2 py-0.5 bg-violet-500/20 text-violet-400 rounded text-xs font-medium">{(exec.title || "Executive").split(",")[0].split(" -")[0].substring(0, 30)}</span>
+                              <span className="text-sm text-white">{exec.name || "Unknown"}</span>
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-slate-500">
+                              {exec.pay != null && exec.pay > 0 && (
+                                <span>${(exec.pay / 1e6).toFixed(2)}M</span>
+                              )}
+                              {exec.gender && <span>{exec.gender}</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="bg-slate-900/50 rounded-xl p-5">
                 <h4 className="font-semibold text-slate-300 flex items-center gap-2 mb-3">
                   <FileText className="w-5 h-5" />
@@ -1308,6 +1386,8 @@ function Step3AIResearch({
                     <div key={i} className="flex items-center gap-2 text-sm">
                       {source.includes("SEC EDGAR") || source.includes("SEC Filing") ? (
                         <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
+                      ) : source.includes("FMP") ? (
+                        <span className="w-2 h-2 rounded-full bg-violet-400 flex-shrink-0" />
                       ) : (
                         <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
                       )}
@@ -1315,12 +1395,15 @@ function Step3AIResearch({
                       {(source.includes("SEC EDGAR") || source.includes("SEC Filing")) && (
                         <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[10px] font-medium">VERIFIED</span>
                       )}
+                      {source.includes("FMP") && (
+                        <span className="px-1.5 py-0.5 bg-violet-500/10 text-violet-400 rounded text-[10px] font-medium">VERIFIED</span>
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
 
-              {!research.edgarData && (
+              {!research.edgarData && !research.fmpData && (
                 <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
                   <p className="text-sm text-amber-400 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
