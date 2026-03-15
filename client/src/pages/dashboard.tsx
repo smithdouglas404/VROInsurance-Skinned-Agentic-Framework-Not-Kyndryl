@@ -1,5 +1,5 @@
-import { motion, AnimatePresence } from "framer-motion";
-import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as LinkIcon, FileText, ArrowRight, RefreshCw, Play, Pause, Download, TrendingDown, Brain, BarChart3, Building2, AlertCircle, Briefcase, AlertOctagon, PieChart, FileCode, Zap, Settings, Network, ChevronDown } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as LinkIcon, FileText, ArrowRight, RefreshCw, Play, Pause, Download, TrendingDown, Brain, BarChart3, Building2, AlertCircle, Briefcase, AlertOctagon, PieChart, FileCode, Zap, Settings, Network, ChevronDown, CheckCircle2, AlertTriangle as AlertTriangleIcon, XCircle } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +75,7 @@ const NEE = {
 function VROMetricsSummaryLive() {
   const { state } = useSimulation();
   const metrics = state.vroMetrics;
+  const shouldReduceMotion = useReducedMotion();
   
   return (
     <div className="mt-4">
@@ -85,8 +86,8 @@ function VROMetricsSummaryLive() {
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
           {state.isLive && (
             <motion.div
-              animate={{ scale: [1, 1.2, 1] }}
-              transition={{ repeat: Infinity, duration: 1.5 }}
+              animate={shouldReduceMotion ? {} : { scale: [1, 1.2, 1] }}
+              transition={shouldReduceMotion ? {} : { repeat: Infinity, duration: 1.5 }}
               className="flex items-center gap-1"
             >
               <span className="w-2 h-2 rounded-full bg-green-500" />
@@ -104,8 +105,8 @@ function VROMetricsSummaryLive() {
           return (
             <motion.div
               key={metric.id}
-              animate={isPulsing ? { scale: [1, 1.02, 1], backgroundColor: ['rgba(59, 130, 246, 0)', 'rgba(59, 130, 246, 0.1)', 'rgba(59, 130, 246, 0)'] } : {}}
-              transition={{ duration: 0.5 }}
+              animate={isPulsing && !shouldReduceMotion ? { scale: [1, 1.02, 1], backgroundColor: ['rgba(59, 130, 246, 0)', 'rgba(59, 130, 246, 0.1)', 'rgba(59, 130, 246, 0)'] } : {}}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.5 }}
               className={cn(
                 "bg-blue-50 border border-blue-200 rounded-[4px] p-3 flex flex-col transition-all",
                 isPulsing && "ring-2 ring-blue-400 ring-opacity-50"
@@ -116,11 +117,16 @@ function VROMetricsSummaryLive() {
               <div className="flex items-baseline gap-1">
                 <motion.span 
                   className={cn("text-xl font-bold", isOnTarget ? "text-green-600" : "text-amber-600")}
-                  animate={isPulsing ? { scale: [1, 1.1, 1] } : {}}
+                  animate={isPulsing && !shouldReduceMotion ? { scale: [1, 1.1, 1] } : {}}
                 >
                   {metric.currentValue}
                 </motion.span>
                 <span className="text-sm text-gray-500">{metric.unit}</span>
+                {isOnTarget ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600 ml-1" aria-label="On track" />
+                ) : (
+                  <AlertTriangleIcon className="h-3.5 w-3.5 text-amber-600 ml-1" aria-label="At risk" />
+                )}
               </div>
               <Progress 
                 value={Math.min(100, (metric.currentValue / metric.targetValue) * 100)} 
@@ -199,6 +205,7 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
         isLive ? "border-[#2E7D32] text-[#2E7D32] bg-[#2E7D32]/10" : "border-gray-300"
       )}
       data-testid="button-live-toggle"
+      aria-label={isLive ? "Pause live simulation" : "Start live simulation"}
     >
       {isLive ? (
         <>
@@ -221,6 +228,7 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
 }
 
 function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown?: (type: string, id: string) => void }) {
+  const shouldReduceMotion = useReducedMotion();
   // VRO shows value-focused metrics (ROI, NPV, Benefits Realization)
   const vroStats = [
     { 
@@ -342,9 +350,9 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
         return (
           <motion.div
             key={i}
-            initial={{ opacity: 0, y: 10 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 + i * 0.1, duration: 0.3 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { delay: 0.2 + i * 0.1, duration: 0.3 }}
             className="bg-white border border-border rounded-[4px] p-6 flex flex-col items-start shadow-sm hover:shadow-md transition-shadow duration-150 cursor-pointer"
             data-testid={`stat-card-${stat.label.toLowerCase().replace(/\s+/g, '-')}`}
             onClick={() => onDrillDown?.("metric", stat.id)}
@@ -359,7 +367,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
             <div className="flex items-baseline gap-1 w-full">
               <motion.span 
                 key={`${mode}-${stat.label}`}
-                initial={{ scale: 1.1, opacity: 0 }}
+                initial={shouldReduceMotion ? false : { scale: 1.1, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="text-4xl font-bold text-foreground tracking-tight"
               >
@@ -373,8 +381,17 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
                 <span className="font-medium text-[#2E7D32]">2026: {stat.target}</span>
               </div>
               <Progress value={stat.progress} className="h-2" />
-              <div className="text-xs text-right mt-1 font-medium" style={{ color: mode === "VRO" ? "#2E7D32" : "#757575" }}>
-                {stat.progress}% to target
+              <div className="flex items-center justify-end gap-1 mt-1">
+                {stat.progress >= 90 ? (
+                  <CheckCircle2 className="h-3 w-3 text-green-600" aria-hidden="true" />
+                ) : stat.progress >= 50 ? (
+                  <AlertTriangleIcon className="h-3 w-3 text-amber-600" aria-hidden="true" />
+                ) : (
+                  <XCircle className="h-3 w-3 text-red-600" aria-hidden="true" />
+                )}
+                <span className="text-xs font-medium" style={{ color: mode === "VRO" ? "#2E7D32" : "#757575" }}>
+                  {stat.progress >= 90 ? "On track" : stat.progress >= 50 ? "At risk" : "Off track"} · {stat.progress}%
+                </span>
               </div>
             </div>
             <div className="mt-3 pt-2 border-t border-gray-100">
@@ -393,7 +410,7 @@ function NavBar() {
     <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
       <div className="flex items-center gap-4 md:gap-8">
         <MobileMenuButton />
-        <Link href="/">
+        <Link href="/" aria-label="Go to home page">
           <UnipolLogo size="md" className="cursor-pointer" data-testid="link-home" />
         </Link>
       </div>
@@ -404,13 +421,34 @@ function NavBar() {
             placeholder="Search dashboard..." 
             className="pl-9 h-9 bg-background border-border rounded-[4px]" 
             data-testid="input-search"
+            aria-label="Search dashboard"
           />
         </div>
         <NotificationsDropdown />
         <HelpMenu />
-        <Button size="icon" variant="ghost" className="rounded-full" data-testid="button-user" onClick={() => alert('User Profile\n\nAccount settings, preferences, and logout options would appear here.')}>
-          <User className="h-5 w-5 text-muted-foreground" />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" className="rounded-full" data-testid="button-user" aria-label="User profile menu">
+              <User className="h-5 w-5 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem data-testid="menu-item-profile">
+              <User className="h-4 w-4 mr-2" />
+              Profile
+            </DropdownMenuItem>
+            <DropdownMenuItem data-testid="menu-item-settings" asChild>
+              <Link href="/settings">
+                <Settings className="h-4 w-4 mr-2" />
+                Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem data-testid="menu-item-logout" className="text-red-600">
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

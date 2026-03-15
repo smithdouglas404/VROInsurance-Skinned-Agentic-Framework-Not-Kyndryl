@@ -173,6 +173,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           isItemActive ? activeClass : "hover:bg-gray-100 text-gray-700"
         )}
         data-testid={`nav-${item.id}`}
+        aria-label={`Navigate to ${item.label}`}
+        aria-current={isItemActive ? "page" : undefined}
       >
         <Icon className={cn("h-4 w-4 flex-shrink-0", isItemActive ? "text-white" : "text-gray-500")} />
         {!collapsed && <span className="text-sm font-medium">{item.label}</span>}
@@ -207,7 +209,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-2">
+      <nav className="flex-1 overflow-y-auto py-2" aria-label="Dashboard navigation">
         {!collapsed && (
           <div className="px-3 mb-1">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
@@ -236,7 +238,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           const metrics = getAgentMetrics(agent.id);
           
           const agentLink = (
-            <Link key={agent.id} href={agent.href} onClick={closeMobile}>
+            <Link key={agent.id} href={agent.href} onClick={closeMobile} aria-label={`Navigate to ${agent.name} agent dashboard`}>
               <div
                 className={cn(
                   "mx-2 mb-1 px-3 py-2.5 rounded-lg cursor-pointer transition-all group relative",
@@ -246,6 +248,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
                   collapsed && "flex justify-center"
                 )}
                 data-testid={`sidebar-agent-${agent.id}`}
+                aria-current={active ? "page" : undefined}
               >
                 <div className="flex items-center gap-3">
                   <div className={cn(
@@ -304,11 +307,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         )}
         <div className="px-2 space-y-1">
           {[
-            { href: '/settings', icon: Settings, label: 'Settings', testId: 'nav-settings' },
-            { href: '/mcp-config', icon: Network, label: 'MCP Config', testId: 'nav-mcp-config' },
+            { href: '/settings', icon: Settings, label: 'Settings', testId: 'nav-settings', ariaLabel: 'Navigate to Settings' },
+            { href: '/mcp-config', icon: Network, label: 'MCP Config', testId: 'nav-mcp-config', ariaLabel: 'Navigate to MCP Configuration' },
           ].map(item => {
             const linkEl = (
-              <Link key={item.href} href={item.href} onClick={closeMobile}>
+              <Link key={item.href} href={item.href} onClick={closeMobile} aria-label={item.ariaLabel}>
                 <div className="w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3 hover:bg-gray-100 text-gray-700" data-testid={item.testId}>
                   <item.icon className="h-4 w-4 text-gray-500 flex-shrink-0" />
                   {!collapsed && <span className="text-sm font-medium">{item.label}</span>}
@@ -329,7 +332,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       </div>
 
       <div className="p-3 border-t border-gray-100">
-        <Link href="/vro-framework" onClick={closeMobile}>
+        <Link href="/vro-framework" onClick={closeMobile} aria-label="Navigate to VRO Framework">
           <div className="px-3 py-2 rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 cursor-pointer hover:shadow-sm transition-all" data-testid="sidebar-framework-link">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-purple-500 flex-shrink-0" />
@@ -349,7 +352,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       <aside className={cn(
         "bg-white border-r border-gray-200 flex-col h-[calc(100vh-64px)] sticky top-16 transition-all duration-200 hidden md:flex",
         collapsed ? "w-16" : "w-64"
-      )} data-testid="sidebar-desktop">
+      )} data-testid="sidebar-desktop" aria-label="Main navigation sidebar">
         {sidebarContent}
       </aside>
 

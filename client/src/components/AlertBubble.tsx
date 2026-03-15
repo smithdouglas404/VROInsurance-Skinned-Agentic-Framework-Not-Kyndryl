@@ -45,6 +45,7 @@ export function AlertBubble({
         }
       }}
       data-testid="alert-bubble"
+    aria-label={severity === 'warning' ? `${count || 'Active'} warning alerts` : `${count || 'Critical'} critical alerts`}
     >
       {pulse && (
         <span className={cn("absolute inset-0 rounded-full animate-ping opacity-75", pingColor)} />

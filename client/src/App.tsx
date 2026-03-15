@@ -19,7 +19,7 @@ import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { CurrencyProvider } from "@/lib/currency-context";
 import { CompanyConfigProvider } from "@/lib/company-config-context";
 import { SidebarProvider } from "@/hooks/useSidebar";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion, MotionConfig } from "framer-motion";
 import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
@@ -82,6 +82,7 @@ function GlobalAIOverlay() {
   });
   const messages = useCrossAgentFeed();
   const metrics = useLiveMetrics();
+  const shouldReduceMotion = useReducedMotion();
   
   // Check if we should show on this route
   const shouldShowOverlay = location && (
@@ -112,11 +113,12 @@ function GlobalAIOverlay() {
   if (!isVisible) {
     return (
       <motion.button
-        initial={{ scale: 0 }}
+        initial={shouldReduceMotion ? false : { scale: 0 }}
         animate={{ scale: 1 }}
         className="fixed bottom-4 right-4 z-50 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg"
         onClick={() => handleSetVisible(true)}
         data-testid="button-show-ai-overlay"
+        aria-label="Show AI agent activity overlay"
       >
         <Activity size={20} />
         {activeAlerts > 0 && (
@@ -134,10 +136,10 @@ function GlobalAIOverlay() {
       <AnimatePresence>
         {isExpanded && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
             className="bg-white rounded-lg shadow-xl border border-gray-200 overflow-hidden max-h-[400px] overflow-y-auto"
           >
             <CrossAgentActivityFeed compact={false} maxItems={8} />
@@ -146,11 +148,16 @@ function GlobalAIOverlay() {
       </AnimatePresence>
 
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg shadow-lg p-3 cursor-pointer"
         onClick={() => setIsExpanded(!isExpanded)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setIsExpanded(!isExpanded); } }}
         data-testid="button-toggle-ai-feed"
+        role="button"
+        tabIndex={0}
+        aria-label={isExpanded ? "Collapse AI agent activity feed" : "Expand AI agent activity feed"}
+        aria-expanded={isExpanded}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -172,7 +179,7 @@ function GlobalAIOverlay() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {isExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -180,6 +187,7 @@ function GlobalAIOverlay() {
               }}
               className="hover:bg-white/20 rounded p-1 transition-colors"
               data-testid="button-hide-ai-overlay"
+              aria-label="Hide AI agent activity overlay"
             >
               <X size={14} />
             </button>
@@ -241,28 +249,30 @@ function ConditionalAskPMChat() {
 function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <CompanyConfigProvider>
-        <CurrencyProvider>
-          <WebSocketProvider>
-            <SimulationProvider>
-              <EventSimulationProvider>
-                <PageContextProvider>
-                  <SidebarProvider>
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <CompanyConfigProvider>
+          <CurrencyProvider>
+            <WebSocketProvider>
+              <SimulationProvider>
+                <EventSimulationProvider>
+                  <PageContextProvider>
+                    <SidebarProvider>
                     <TooltipProvider>
                       <SideNotificationPanel />
                       <LiveEventDrawer />
                       <ConditionalAskPMChat />
                       <Router />
                     </TooltipProvider>
-                  </SidebarProvider>
-                </PageContextProvider>
-              </EventSimulationProvider>
-            </SimulationProvider>
-          </WebSocketProvider>
-        </CurrencyProvider>
-        </CompanyConfigProvider>
-      </QueryClientProvider>
+                    </SidebarProvider>
+                  </PageContextProvider>
+                </EventSimulationProvider>
+              </SimulationProvider>
+            </WebSocketProvider>
+          </CurrencyProvider>
+          </CompanyConfigProvider>
+        </QueryClientProvider>
+      </MotionConfig>
     </ErrorBoundary>
   );
 }

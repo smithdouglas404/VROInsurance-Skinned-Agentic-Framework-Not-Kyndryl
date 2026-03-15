@@ -6,14 +6,14 @@ import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, Chev
 import { motion, AnimatePresence } from "framer-motion";
 import type { AIAlert } from "@/hooks/useUnipolData";
 
-const severityConfig: Record<string, { bg: string; border: string; iconBg: string; iconColor: string; badge: string }> = {
-  critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },
-  high: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700" },
-  warning: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700" },
-  medium: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700" },
-  low: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700" },
-  info: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700" },
-  success: { bg: "bg-green-50", border: "border-l-green-500", iconBg: "bg-green-100", iconColor: "text-green-600", badge: "bg-green-100 text-green-700" },
+const severityConfig: Record<string, { bg: string; border: string; iconBg: string; iconColor: string; badge: string; label: string }> = {
+  critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700", label: "Critical" },
+  high: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700", label: "High" },
+  warning: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700", label: "Warning" },
+  medium: { bg: "bg-amber-50", border: "border-l-amber-500", iconBg: "bg-amber-100", iconColor: "text-amber-600", badge: "bg-amber-100 text-amber-700", label: "Medium" },
+  low: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700", label: "Low" },
+  info: { bg: "bg-blue-50", border: "border-l-blue-500", iconBg: "bg-blue-100", iconColor: "text-blue-600", badge: "bg-blue-100 text-blue-700", label: "Info" },
+  success: { bg: "bg-green-50", border: "border-l-green-500", iconBg: "bg-green-100", iconColor: "text-green-600", badge: "bg-green-100 text-green-700", label: "Success" },
 };
 
 const channelIcons = {
@@ -55,15 +55,17 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
           className={`w-full text-left px-5 py-3.5 ${config.bg} cursor-pointer transition-colors`}
           onClick={() => setOpen(!open)}
           data-testid={`agent-rec-toggle-${alert.id}`}
+          aria-expanded={open}
+          aria-label={`${open ? 'Collapse' : 'Expand'} recommendation: ${alert.title}`}
         >
           <div className="flex items-center gap-3">
-            <div className={`p-1.5 rounded-full ${config.iconBg} shrink-0`}>
+            <div className={`p-1.5 rounded-full ${config.iconBg} shrink-0`} aria-label={`Severity: ${config.label}`}>
               <SeverityIcon className={`h-4 w-4 ${config.iconColor}`} />
             </div>
             <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
               <h3 className="font-semibold text-gray-900 text-sm" data-testid={`agent-rec-title-${alert.id}`}>{alert.title}</h3>
-              <Badge className={`text-[10px] px-1.5 py-0 ${config.badge} border-0`}>{alert.type}</Badge>
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0">{alert.confidence}%</Badge>
+              <Badge className={`text-[10px] px-1.5 py-0 ${config.badge} border-0`} aria-label={`Alert type: ${alert.type}`}>{alert.type}</Badge>
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0" aria-label={`Confidence: ${alert.confidence}%`}>{alert.confidence}%</Badge>
             </div>
             <div className="shrink-0 text-gray-400">
               {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -129,6 +131,8 @@ export function AIAgentRecommendation({ alert, accentColor = "#1E40AF", defaultO
                         className="text-xs text-gray-500 gap-1"
                         onClick={(e) => { e.stopPropagation(); setRoutingOpen(!routingOpen); }}
                         data-testid={`agent-notify-toggle-${alert.id}`}
+                        aria-expanded={routingOpen}
+                        aria-label={`${routingOpen ? 'Hide' : 'Show'} notification routing options`}
                       >
                         <Bell className="h-3.5 w-3.5" />
                         Route to ({alert.notifications.length})
