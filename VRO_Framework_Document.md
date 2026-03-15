@@ -14,7 +14,7 @@
 
 ## 1. Framework Overview
 
-The VRO Framework is an AI-powered, multi-agent governance system designed to orchestrate Unipol Assicurazioni's 2025–2027 enterprise transformation. It replaces traditional PMO dashboards with an intelligent, autonomous agent network that monitors, predicts, and acts across 21 transformation projects spanning 7 business divisions.
+The VRO Framework is an AI-powered, multi-agent governance system that now supports any company via the White-Label Client Onboarding Wizard. Originally built to orchestrate Unipol Assicurazioni's 2025–2027 enterprise transformation, Unipol remains the reference implementation and live demo environment. The framework replaces traditional PMO dashboards with an intelligent, autonomous agent network that monitors, predicts, and acts across transformation portfolios — scaling from Unipol's 21 projects across 7 business divisions to any enterprise willing to onboard.
 
 ### Architecture Principles
 
@@ -25,6 +25,19 @@ The VRO Framework is an AI-powered, multi-agent governance system designed to or
 | **SAFe 6.0 Alignment** | Full Portfolio → Value Stream → ART → Team hierarchy |
 | **Real-Time Intelligence** | Live database feeds, no static data — all metrics from PostgreSQL |
 | **Cross-Agent Collaboration** | A2A (Agent-to-Agent) communication via Model Context Protocol |
+
+### White-Label Capability
+
+The VRO dashboard can be fully re-skinned and deployed for any company using the 6-step onboarding wizard:
+
+| Capability | Detail |
+|---|---|
+| **Research Fallback Chain** | 7 data sources queried in sequence: EDGAR → D&B → FMP → European IR → Website → Perplexity → Manual Upload |
+| **AI Data Extraction** | 14 AI extraction questions automatically generate the full company data model from discovered documents |
+| **Multi-Tenant Isolation** | Each onboarded client receives a unique `configId` ensuring complete data segmentation across tenants |
+| **SAFe Hierarchy Generation** | Full SAFe structure auto-generated: Epics (with WSJF scoring, hypothesis statements, MVP definitions, cost-benefit analysis), Program Increments, and Sprints |
+| **Rich Alert System** | AI-generated alerts with predictions, confidence scores, and configurable notification rules per client |
+| **Competitor Benchmarks** | Real competitor benchmarks populated with market share data and financial ratios from public filings |
 
 ### Strategic Targets (2025–2027)
 
@@ -240,6 +253,8 @@ The ETGF deploys a hierarchical multi-agent system with 10 core governance agent
 | **Integrates With** | All Agents |
 | **Intervention Count** | 943 interventions generated |
 
+> **White-Label Onboarding Note:** All 10 core governance agents are automatically initialized during white-label client onboarding. The agent task queue and activity logs are pre-populated for the new client's projects, ensuring immediate operational readiness from day one.
+
 ---
 
 ### 2.2 Protocol & Communication Agents
@@ -404,4 +419,4 @@ The transformation portfolio comprises 21 projects across 7 divisions with a tot
 ---
 
 *Document generated from live ETGF dashboard data — Unipol Group S.p.A.*
-*Framework Version: 2.0 | February 2026*
+*Framework Version: 3.0 | March 2026*

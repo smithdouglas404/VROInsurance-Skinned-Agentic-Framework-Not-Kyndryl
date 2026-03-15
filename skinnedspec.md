@@ -2,9 +2,9 @@
 
 ## Executive Summary
 
-The Skinned Dashboard Wizard is a white-label onboarding system that takes any company name and automatically rebuilds the entire Enterprise Transformation Dashboard for that client. It combines SEC EDGAR verified financial data, Financial Modeling Prep ESG and executive intelligence, company website scraping, and AI-powered research (Anthropic Claude) to generate a complete corporate profile — including divisions, KPIs, OKRs, strategic projects, sustainability metrics, and enterprise risks — all in under 60 seconds.
+The Skinned Dashboard Wizard is a white-label onboarding system that takes any company name and automatically rebuilds the entire Enterprise Transformation Dashboard for that client. It combines a 7-source research fallback chain — SEC EDGAR, Dun & Bradstreet (D&B), Financial Modeling Prep (FMP), European IR sources, company website scraping, Perplexity AI (4 parallel research calls), and user-uploaded documents — with a 14-question AI extraction pipeline powered by Claude Haiku 4.5 to generate a complete corporate profile including divisions, KPIs, OKRs, strategic projects, SAFe epics with WSJF scoring, program increments, rich alerts with predictions, competitor benchmarks, governance data, OCM readiness assessments, and enterprise risks.
 
-The system supports multiple client configurations simultaneously with full data isolation, allowing instant switching between clients for demo purposes without any cross-contamination of data.
+The system supports multiple client configurations simultaneously with full data isolation (unique company name enforcement, per-config deletion of all 30+ scoped tables), allowing instant switching between clients for demo purposes without any cross-contamination of data.
 
 ---
 
@@ -14,17 +14,21 @@ The system supports multiple client configurations simultaneously with full data
 2. [Research Pipeline — How Data is Gathered](#2-research-pipeline--how-data-is-gathered)
 3. [Data Source 1: SEC EDGAR — Financial Filings](#3-data-source-1-sec-edgar--financial-filings)
 4. [Data Source 2: Financial Modeling Prep (FMP) — ESG & Executives](#4-data-source-2-financial-modeling-prep-fmp--esg--executives)
-5. [Data Source 3: Company Website Scraper](#5-data-source-3-company-website-scraper)
-6. [Data Source 4: Uploaded Documents (PDF)](#6-data-source-4-uploaded-documents-pdf)
-7. [AI Research Engine — Claude Synthesis](#7-ai-research-engine--claude-synthesis)
-8. [The Template — Full ResearchResult Data Model](#8-the-template--full-researchresult-data-model)
-9. [Applying the Template — Database Transaction](#9-applying-the-template--database-transaction)
-10. [Multi-Tenant Data Segmentation](#10-multi-tenant-data-segmentation)
-11. [Database Tables Affected](#11-database-tables-affected)
-12. [API Endpoints](#12-api-endpoints)
-13. [Wizard UI — Step by Step](#13-wizard-ui--step-by-step)
-14. [Complete Source Code Reference](#14-complete-source-code-reference)
-15. [Environment Variables](#15-environment-variables)
+5. [Data Source 3: Dun & Bradstreet (D&B) — Risk & Credit](#5-data-source-3-dun--bradstreet-db--risk--credit)
+6. [Data Source 4: European IR Sources](#6-data-source-4-european-ir-sources)
+7. [Data Source 5: Perplexity AI Research](#7-data-source-5-perplexity-ai-research)
+8. [Data Source 6: Company Website Scraper](#8-data-source-6-company-website-scraper)
+9. [Data Source 7: Uploaded Documents (PDF)](#9-data-source-7-uploaded-documents-pdf)
+10. [AI Extraction Engine — 14-Question Pipeline](#10-ai-extraction-engine--14-question-pipeline)
+11. [The Template — Full ResearchResult Data Model](#11-the-template--full-researchresult-data-model)
+12. [Applying the Template — Database Transaction](#12-applying-the-template--database-transaction)
+13. [Multi-Tenant Data Segmentation](#13-multi-tenant-data-segmentation)
+14. [Database Tables Affected](#14-database-tables-affected)
+15. [API Endpoints](#15-api-endpoints)
+16. [Client Management — Delete & Active Config](#16-client-management--delete--active-config)
+17. [Wizard UI — Step by Step](#17-wizard-ui--step-by-step)
+18. [Complete Source Code Reference](#18-complete-source-code-reference)
+19. [Environment Variables](#19-environment-variables)
 
 ---
 
@@ -63,33 +67,31 @@ The wizard takes a user through 6 steps to transform the dashboard from one comp
 
 ## 2. Research Pipeline — How Data is Gathered
 
-The research pipeline uses a **multi-source enrichment chain**. All sources are optional and additive — each one enhances the AI's context:
+The research pipeline uses a **7-source enrichment fallback chain**. All sources are optional and additive — each one enhances the AI's context. Sources are queried in order; if one fails, the chain continues:
 
 ```
-┌──────────────┐     Found?     ┌──────────────────┐               ┌──────────────┐
-│  SEC EDGAR   │──── Yes ──────▶│ Merge EDGAR data │               │              │
-│  XBRL + 10-K │               │ into AI prompt   │               │              │
-│              │──── No ───────▶│                  │               │              │
-└──────────────┘                └──────────────────┘               │              │
-                                                                   │              │
-┌──────────────┐     Found?     ┌──────────────────┐               │              │
-│  FMP API     │──── Yes ──────▶│ Merge ESG scores │               │   Claude AI  │
-│  ESG + Execs │               │ + executives     │──────────────▶│   Synthesis  │──▶ ResearchResult
-│  + Profile   │──── No ───────▶│ into AI prompt   │               │              │
-└──────────────┘                └──────────────────┘               │              │
-                                                                   │              │
-┌──────────────┐     Found?     ┌──────────────────┐               │              │
-│   Website    │──── Yes ──────▶│ Merge website    │──────────────▶│              │
-│   Scraper    │               │ text into prompt │               │              │
-│              │──── No ───────▶│                  │               │              │
-└──────────────┘                └──────────────────┘               │              │
-                                                                   │              │
-┌──────────────┐                                                   │              │
-│  Uploaded    │───────────────────────────────────────────────────▶│              │
-│  Documents   │                                                   └──────────────┘
-└──────────────┘
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│ 1. SEC EDGAR │────▶│ 2. D&B       │────▶│ 3. FMP       │────▶│ 4. European  │
+│  XBRL + 10-K │     │  Risk/Credit │     │  ESG + Execs │     │  IR Sources  │
+│  (US public) │     │  (Private)   │     │  + Profile   │     │  (EU public) │
+└──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
+                                                                       │
+       ┌───────────────────────────────────────────────────────────────┘
+       ▼
+┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│ 5. Website   │────▶│ 6. Perplexity│────▶│ 7. Upload    │
+│  Scraper     │     │  AI Research │     │  Documents   │
+│  (any co.)   │     │  (4 parallel)│     │  (user PDFs) │
+└──────────────┘     └──────────────┘     └──────────────┘
+                                                 │
+       All context merged into ──────────────────┘
+       ┌────────────────────────────────────┐
+       │  Claude Haiku 4.5 — 14 Questions  │
+       │  (via Replit Anthropic proxy)      │──▶ Full ResearchResult
+       │  Parallel Q1-Q7 → Sequential Q8-Q14│
+       └────────────────────────────────────┘
 
-After AI synthesis, if no external data was found:
+If no external data found:
   → confidence set to 0.70 or lower
   → UI shows "Low Confidence" warning
   → User is prompted to upload documents for better accuracy
@@ -102,9 +104,12 @@ Every result includes a `researchMethod` field so the UI knows exactly what data
 ```typescript
 researchMethod: {
   edgarAvailable: boolean;          // Did SEC EDGAR return filings?
+  dnbAvailable: boolean;            // Did D&B return company data?
   fmpAvailable: boolean;            // Did FMP return any data?
   fmpEsgAvailable: boolean;         // Did FMP return ESG scores?
   fmpExecutivesAvailable: boolean;  // Did FMP return executive data?
+  europeanDataAvailable: boolean;   // Did European IR sources return data?
+  perplexityAvailable: boolean;     // Did Perplexity AI return research?
   websiteScraped: boolean;          // Did we successfully scrape the company website?
   documentsUploaded: boolean;       // Did the user upload PDFs?
   needsUpload: boolean;             // Should we prompt for uploads? (true when no external data)
@@ -407,7 +412,148 @@ interface FmpEsgScore {
 
 ---
 
-## 5. Data Source 3: Company Website Scraper
+## 5. Data Source 3: Dun & Bradstreet (D&B) — Risk & Credit
+
+**File: `server/dnbClient.ts`**
+
+### What It Is
+
+Dun & Bradstreet provides commercial data on private and public companies worldwide. It's especially useful for private companies that don't file with SEC EDGAR, providing verified financial data, risk assessments, and credit scores.
+
+**Requires `DNB_API_KEY` + `DNB_API_SECRET` environment variables.** If not set, D&B is silently skipped and the pipeline continues.
+
+### Authentication
+
+D&B uses a 2-step OAuth flow:
+1. Exchange `DNB_API_KEY` + `DNB_API_SECRET` for a short-lived Bearer token
+2. Use the Bearer token for all subsequent API calls
+
+### APIs Used
+
+| API | Endpoint | What It Returns |
+|-----|----------|-----------------|
+| **Company Search** | `/v1/match/cleanseMatch` | Resolves company name → D-U-N-S Number |
+| **Company Profile** | `/v1/data/duns/{DUNS}` | Full company profile with financials |
+| **Risk Assessment** | `/v1/risk/duns/{DUNS}` | PAYDEX score, failure probability, delinquency score, viability rating |
+
+### Data Retrieved
+
+| Data Point | Description | Example |
+|-----------|-------------|---------|
+| D-U-N-S Number | Unique 9-digit identifier | 123456789 |
+| Revenue | Annual revenue from latest filing | $45.2B |
+| Total Assets | Balance sheet total | $128.7B |
+| Net Worth | Equity / book value | $32.1B |
+| Employee Count | Total employees worldwide | 85,000 |
+| PAYDEX Score | Payment behavior score (0-100) | 78 |
+| Failure Score | Probability of business failure (1-5) | 2 |
+| Delinquency Score | Late payment risk (1-5) | 1 |
+| Viability Rating | Overall business viability (A-F) | B |
+
+### Context for AI
+
+```typescript
+export function buildDnbContext(data: DnbCompanyData): string {
+  // Produces:
+  // === VERIFIED D&B DATA ===
+  // D-U-N-S: 123456789
+  // Revenue: $45.2B | Total Assets: $128.7B | Net Worth: $32.1B
+  // Employees: 85,000
+  // PAYDEX Score: 78 | Failure Score: 2 | Delinquency: 1
+  // Viability Rating: B
+  // IMPORTANT: Use these VERIFIED financial figures as primary source.
+}
+```
+
+---
+
+## 6. Data Source 4: European IR Sources
+
+**File: `server/europeanDataClient.ts`**
+
+### What It Is
+
+Automatically detects European companies (by HQ country, domain TLD, or stock exchange) and scrapes their investor relations pages, annual report PDFs, and regulatory filings. For insurance companies, it specifically targets Solvency II SFCR (Solvency and Financial Condition Report) documents.
+
+### Auto-Detection Logic
+
+```typescript
+function isEuropeanCompany(companyName: string, domain?: string): boolean {
+  // Checks:
+  // 1. Company name contains European country indicators
+  // 2. Domain TLD matches European countries (.it, .de, .fr, .uk, etc.)
+  // 3. Stock exchange references (Borsa Italiana, Euronext, LSE, XETRA)
+}
+```
+
+### Data Sources Scraped
+
+| Source | What It Provides |
+|--------|-----------------|
+| **Company IR Page** | Investor presentations, annual report downloads, governance documents |
+| **Annual Report PDF** | Full financial statements, strategic plan, divisional breakdown |
+| **SFCR Reports** | Solvency II metrics, SCR/MCR ratios, risk capital (insurance-specific) |
+
+### Context for AI
+
+All scraped text is merged into the AI context alongside other data sources, providing European-specific financial data, regulatory compliance information, and governance structures.
+
+---
+
+## 7. Data Source 5: Perplexity AI Research
+
+**File: `server/perplexityClient.ts`**
+
+### What It Is
+
+Perplexity AI performs real-time web research using the `sonar` model with search capabilities. It's called with 4 parallel research queries to maximize coverage and minimize latency.
+
+**Requires `PERPLEXITY_API_KEY` environment variable.** If not set, Perplexity is silently skipped.
+
+### The 4 Parallel Research Calls
+
+All 4 run simultaneously via `Promise.allSettled`:
+
+| Call | Focus | Key Output |
+|------|-------|------------|
+| **General Overview** | Company profile, history, leadership, market position | CEO/CFO names, revenue, employees, HQ, industry, competitive landscape |
+| **Financial / Annual Report** | Revenue breakdown, margins, growth, capital allocation | Division-level financials, strategic investments, M&A activity |
+| **Transformation Projects** | Digital transformation, technology initiatives, innovation | Ongoing projects, technology stack, partnership announcements |
+| **Governance & OCM** | Board composition, ESG, compliance, organizational change | Board members, audit committee, regulatory frameworks, change programs |
+
+### Freshness Constraint
+
+The governance/OCM call uses an 18-month freshness constraint to ensure recent data:
+
+```typescript
+const govResponse = await perplexity.chat.completions.create({
+  model: "sonar",
+  web_search_options: { search_recency_filter: "month" },
+  messages: [{ role: "user", content: governancePrompt }],
+});
+```
+
+### Context for AI
+
+Each Perplexity response is labeled and merged into the AI context:
+
+```typescript
+// === PERPLEXITY AI RESEARCH: GENERAL ===
+// [general research text]
+//
+// === PERPLEXITY AI RESEARCH: FINANCIAL ===
+// [financial research text]
+//
+// === PERPLEXITY AI RESEARCH: PROJECTS ===
+// [project research text]
+//
+// === PERPLEXITY AI RESEARCH: GOVERNANCE & OCM ===
+// [governance research text with 18-month freshness]
+```
+
+---
+
+## 8. Data Source 6: Company Website Scraper
 
 **File: `server/webScraper.ts`** (171 lines)
 
@@ -484,7 +630,7 @@ export async function scrapeCompanyWebsite(companyName: string) {
 
 ---
 
-## 6. Data Source 4: Uploaded Documents (PDF)
+## 9. Data Source 7: Uploaded Documents (PDF)
 
 **File: `server/routes.ts`** (upload endpoint) + **`server/whiteLabelWizard.ts`** (analysis function)
 
@@ -531,71 +677,80 @@ The output replaces the initial research with more accurate data, correcting any
 
 ---
 
-## 7. AI Research Engine — Claude Synthesis
+## 10. AI Extraction Engine — 14-Question Pipeline
 
-**File: `server/whiteLabelWizard.ts`** — `RESEARCH_PROMPT_TEMPLATE` + `researchCompany()`
+**File: `server/whiteLabelWizard.ts`** — `researchCompany()`
 
-### The Prompt
+### LLM Configuration
 
-Claude receives a dynamically assembled prompt with all available context:
+| Setting | Value |
+|---------|-------|
+| **Model** | Claude Haiku 4.5 (`claude-haiku-4-5`) |
+| **Provider** | Anthropic via Replit AI Integrations proxy |
+| **Auth** | `AI_INTEGRATIONS_ANTHROPIC_API_KEY` + `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` |
+| **Max Tokens** | 4096 per question |
+| **Temperature** | 0.3 (focused, deterministic output) |
 
-```
-Base Prompt: RESEARCH_PROMPT_TEMPLATE
-  "You are an elite corporate research analyst..."
-  "Research {COMPANY} comprehensively..."
-  "Return JSON with this EXACT structure: { companyName, divisions, projects, ... }"
+### The 14-Question Structure
 
-+ EDGAR Context (if available):
-  "=== VERIFIED SEC EDGAR DATA ==="
-  "Use these EXACT figures — do NOT estimate."
-  [Revenue: $394.3B, Net Income: $97.0B, ...]
-  [15,000 chars of 10-K filing text]
+Instead of a single monolithic prompt, the pipeline uses 14 targeted questions with a `callFormatter(sectionName, prompt)` helper. Each returns focused JSON.
 
-+ FMP Context (if available):
-  "=== VERIFIED FINANCIAL MODELING PREP DATA ==="
-  "Use these VERIFIED executive names and ESG scores."
-  [CEO: Tim Cook, CFO: Luca Maestri, ...]
-  [ESG Score: 72.5, Environmental: 68.2, ...]
+#### Parallel Block 1 (Q1-Q7) — via `Promise.all`
 
-+ Website Context (if available):
-  "=== COMPANY WEBSITE DATA ==="
-  [Scraped text from company pages]
+| # | Section Name | What It Extracts |
+|---|-------------|------------------|
+| Q1 | `basics` | companyName, industry, ticker, headquarters, ceo, cfo, cro, employees, revenue, currency, locale, fiscalYear, brandColors |
+| Q2 | `divisions` | Exactly 5 divisions with id, name, head, revenue, description, color (system note enforces exactly 5) |
+| Q4 | `strategy` | strategicPlan: name, period, pillars with targets, financialTargets |
+| Q5 | `sustainability` | esgRating, carbonTargets, climateMetrics array |
+| Q6 | `leadership` | 3-5 LeadershipInsights with quotes, inferred OKRs, source attribution |
+| Q7 | `questions` | 3-5 clarifying questions for the user |
 
-+ No-Data Warning (if no external sources):
-  "Set confidence to 0.70 or lower."
-  "Ask user to upload documents."
-```
+#### Sequential After Q2
 
-### AI Generation Rules
+| # | Section Name | Depends On | What It Extracts |
+|---|-------------|-----------|------------------|
+| Q3 | `division-kpis` | Q2 (division names) | 3-5 KPIs per division + 1-2 OKRs per division + 1-2 risks per division |
 
-The prompt instructs Claude to generate:
+#### Merge & Refinement (Q8-Q9)
 
-| Category | Minimum | Details |
-|----------|---------|---------|
-| Divisions | 4-8 | Realistic business units reflecting actual company structure |
-| KPIs per division | 3-5 | With prior-year, current-year, and target values |
-| OKRs per division | 1-2 | Inferred from leadership priorities |
-| Risks per division | 1-2 | With severity level and mitigation strategy |
-| Projects | 21+ | Transformation projects mapped to divisions |
-| Features per project | 2-4 | With story point estimates |
-| Stories per feature | 2-3 | User stories with descriptions |
-| Dependencies | 40%+ | At least 40% of projects must depend on other projects |
-| Strategic Pillars | 3-5 | Named strategic plan with period and targets |
-| Leadership Insights | 3-5 | CEO/CFO quotes with inferred OKRs |
-| Climate Metrics | 3-5 | ESG ratings, carbon targets, sustainability data |
-| Status Mix | Required | 60% active, 20% at-risk, 10% delayed, 10% completed |
+| # | Section Name | Depends On | What It Extracts |
+|---|-------------|-----------|------------------|
+| Q8 | `crossref` | Q1+Q2+Q3 merge | Resolves missing division heads, fills leadership gaps, validates consistency |
+| Q9 | `report-projects` | Q8 | 12-15 real transformation projects using 3-tier sourcing: Real (from filings) → Inferred (from strategy) → Industry Template. Each with features (2-4), stories (2-3 per feature), dependencies, budget, timeline |
+
+#### Specialized Modules (Q10-Q14) — Sequential with Focused Contexts
+
+| # | Section Name | Context Used | What It Extracts |
+|---|-------------|-------------|------------------|
+| Q10 | `governance-okr` | `govResearchOnly` (Perplexity governance data only) | Board composition, compliance frameworks (SOX/GDPR/Solvency II), external auditor, 4-6 company-level OKRs |
+| Q11 | `ocm-data` | `govResearchOnly` | Change readiness score, employee engagement, training programs, stakeholder groups with influence/impact |
+| Q12 | `rich-alerts` | `finResearchOnly` + project summary | 6-8 executive alerts with predictions, confidence (0.0-1.0), notification rules, recommended actions |
+| Q13 | `competitor-benchmarks` | `finResearchOnly` + first 3K general research | 15-25 industry benchmarks comparing real competitors: market share, financial ratios, ESG scores |
+| Q14 | `epics-pis` | SAFe hierarchy IDs + project summaries | 8-12 Portfolio Epics (WSJF score, hypothesis, MVP, cost-benefit) + 4-6 Program Increments (objectives, velocity, predictability) |
+
+### Context Isolation for Q10-Q14
+
+To prevent the "exactly 5 divisions" system note from leaking into later questions, Q10-Q14 use focused context subsets:
+
+- **`govResearchOnly`**: Only the Perplexity governance/OCM research text — no general research, no financial data
+- **`finResearchOnly`**: Only the Perplexity financial research text — focused on numbers and market data
+- **`systemNote`**: Only injected when `sectionName === "divisions"` in `callFormatter`
 
 ### Data Priority Rules
 
 1. **EDGAR financials** → must be used exactly as-is (no AI estimation)
-2. **FMP ESG scores** → must be used exactly as-is for `sustainabilityData.esgRating`
-3. **FMP executives** → must be used for CEO, CFO, and leadership names
-4. **Website text** → primary factual source when EDGAR is unavailable
-5. **AI training data** → last resort, with low confidence warning
+2. **D&B financials** → verified source for private companies
+3. **FMP ESG scores** → must be used exactly as-is for `sustainabilityData.esgRating`
+4. **FMP executives** → must be used for CEO, CFO, and leadership names
+5. **European IR data** → primary source for EU companies
+6. **Perplexity research** → real-time web research with citations
+7. **Website text** → factual source when other sources unavailable
+8. **AI training data** → last resort, with low confidence warning
 
 ---
 
-## 8. The Template — Full ResearchResult Data Model
+## 11. The Template — Full ResearchResult Data Model
 
 This is the complete TypeScript data model that the AI generates:
 
@@ -629,6 +784,64 @@ interface ResearchResult {
   dataSources: string[];       // ["SEC EDGAR (CIK 320193)", "FMP ESG Rating", ...]
   confidence: number;          // 0.0 to 1.0
 
+  // V3 additions — generated by Q10-Q14
+  epicsData?: Array<{
+    id: string;                      // "epic-digital-platform"
+    name: string;                    // "Digital Platform Modernization"
+    description: string;
+    wsjfScore: number;               // Weighted Shortest Job First
+    hypothesis: string;              // Lean business case hypothesis
+    mvp: string;                     // Minimum viable product definition
+    costBenefit: string;             // Cost-benefit analysis summary
+    targetPi?: string;               // Target Program Increment
+    status: string;                  // "defining" | "implementing" | "done"
+  }>;
+  programIncrementsData?: Array<{
+    id: string;                      // "pi-2025-q1"
+    name: string;                    // "PI 2025.1"
+    startDate: string;
+    endDate: string;
+    objectives: string[];
+    velocity?: number;
+    predictability?: number;         // 0-100
+    status: string;
+  }>;
+  richAlerts?: Array<{
+    title: string;                   // "Budget Variance Alert: Cloud Migration"
+    severity: string;                // "critical" | "high" | "medium" | "low"
+    category: string;                // "financial" | "delivery" | "risk" | "compliance"
+    description: string;
+    prediction: string;              // AI-generated prediction
+    confidence: number;              // 0.0 to 1.0
+    notifyRoles: string[];           // ["CTO", "PMO Lead"]
+    recommendedAction: string;
+  }>;
+  competitorBenchmarks?: Array<{
+    competitorName: string;          // "Allianz SE"
+    metric: string;                  // "Combined Ratio"
+    companyValue: string;            // "92.1%"
+    competitorValue: string;         // "93.5%"
+    industry: string;
+    category: string;                // "financial" | "operational" | "esg"
+  }>;
+  companyOkrs?: Array<{
+    objective: string;
+    keyResults: string[];
+    owner: string;
+    timeframe: string;
+  }>;
+  governanceData?: {
+    boardMembers: Array<{ name: string; role: string; independent: boolean }>;
+    complianceFrameworks: string[];   // ["SOX", "GDPR", "Solvency II"]
+    externalAuditor: string;
+  };
+  ocmData?: {
+    changeReadinessScore: number;     // 0-100
+    employeeEngagement: number;       // 0-100
+    trainingPrograms: Array<{ name: string; completionRate: number }>;
+    stakeholderGroups: Array<{ name: string; influence: string; impact: string }>;
+  };
+
   // Verified data attachments
   edgarData?: {
     cik: string;
@@ -648,15 +861,15 @@ interface ResearchResult {
   };
   researchMethod?: {
     edgarAvailable: boolean;
+    dnbAvailable: boolean;
     fmpAvailable: boolean;
     fmpEsgAvailable: boolean;
     fmpExecutivesAvailable: boolean;
+    europeanDataAvailable: boolean;
+    perplexityAvailable: boolean;
     websiteScraped: boolean;
     documentsUploaded: boolean;
     needsUpload: boolean;
-    fmpAvailable: boolean;            // Did FMP return any data?
-    fmpEsgAvailable: boolean;         // Did FMP return ESG scores?
-    fmpExecutivesAvailable: boolean;  // Did FMP return executive data?
   };
 }
 ```
@@ -767,93 +980,61 @@ interface LeadershipInsight {
 
 ---
 
-## 9. Applying the Template — Database Transaction
+## 12. Applying the Template — Database Transaction
 
 **File: `server/whiteLabelWizard.ts`** — `applyWhiteLabel()`
 
 When the user clicks "Approve & Apply", the system runs a single atomic database transaction that:
 
-1. **Deletes** all existing data for this configId (scoped — doesn't touch other configs)
+1. **Deletes** all existing data for this configId across 30+ tables (scoped — doesn't touch other configs)
 2. **Inserts** all new data from the AI research result
 3. **Updates** the `white_label_configs` record to `status: "applied"`
 4. **Invalidates** the config cache so all future API calls use this data
 
-### What Gets Created
+### Complete Entity List — What Gets Created
+
+| Category | Entity | Count | Details |
+|----------|--------|-------|---------|
+| **Company** | Company Overview | 1 | CEO, CFO, CRO, employees, revenue, HQ |
+| **Divisions** | Division records | 5 | With revenue, head, description, color |
+| **Division KPIs** | KPIs per division | 15-25 | Prior-year, current, target values with source badges |
+| **Division OKRs** | OKRs per division | 5-10 | Objectives with key results, owner, due date |
+| **Division Risks** | Risks per division | 5-10 | Type, severity, description, mitigation |
+| **Projects** | Transformation projects | 12-15 | Budget, timeline, status, dependencies |
+| **Features** | Features per project | 28+ | With `wsjfScore` and `targetPi` fields |
+| **Stories** | User stories | 56+ | With `sprint` number and `acceptanceCriteria` (JSON) |
+| **Tasks** | Tasks per story | Per story | Effort hours, assignee, required skills |
+| **Dependencies** | Project dependencies | 40%+ of projects | Cross-project dependency links |
+| **SAFe Epics** | Portfolio Epics | 8-12 | WSJF score, hypothesis, MVP, cost-benefit, targetPi |
+| **Program Increments** | PIs | 4-6 | Objectives, velocity, predictability |
+| **Sprints** | Sprint records | Auto-generated | From story sprint numbers within PIs |
+| **Rich Alerts** | AI-generated alerts | 6-8 | Predictions, confidence, notification rules, recommended actions (metadata JSON) |
+| **Competitor Benchmarks** | Industry benchmarks | 15-25 | Real competitors, market share, financial ratios, ESG scores |
+| **Climate Metrics** | Sustainability metrics | 3-5 | Carbon targets, ESG data |
+| **Enterprise Risk Categories** | Risk categories | 5 | Market, Operational, Regulatory, Technology, Climate |
+| **Enterprise Risks** | Detailed risks | 5 | One per category with probability, impact, mitigation |
+| **SAFe Hierarchy** | Portfolios, Value Streams, ARTs, Teams | Full structure | With capacity and flow metrics |
+| **OKRs + Key Results** | Company-level OKRs | 4-6 | From Q10 governance extraction |
+| **VRO Metrics** | Dashboard metrics | 8 | ON CONFLICT DO NOTHING (global table) |
+| **Notifications** | System notifications | 4 | Welcome + key milestone notifications |
+| **Agent Task Queue** | Agent tasks | 6+ | Domain scan entries + intervention-based tasks |
+| **Agent Activity Logs** | Agent logs | 6 | Initial agent scan entries |
+| **Agent Memory** | Agent memory entries | 4 | For governance/OCM/OKR/finops agents |
+
+### Transaction Structure
 
 ```typescript
 await db.transaction(async (tx) => {
-  // Scoped delete — only removes THIS config's data
-  await tx.delete(dependencies).where(eq(dependencies.configId, configId));
-  await tx.delete(tasks).where(eq(tasks.configId, configId));
-  await tx.delete(stories).where(eq(stories.configId, configId));
-  await tx.delete(features).where(eq(features.configId, configId));
-  // ... 18 more tables ...
+  // Phase 1: Scoped delete — removes THIS config's data from 30+ tables
+  const cfgFilter = eq(table.configId, configId);
+  // dependencies, tasks, stories, features, projects, divisions, ...
+  // epics, programIncrements, sprints, alerts, benchmarks, ...
+  // NOTE: vroMetrics, notifications, agentActivityLog are global — NOT deleted
 
-  // Insert company overview
-  await tx.insert(companyOverview).values({
-    configId,
-    companyName: research.companyName,
-    employees: research.employees,
-    ceo: research.ceo,
-    cfo: research.cfo,
-  });
+  // Phase 2: Insert all entities (see table above)
+  // All IDs prefixed with configId: "${configId}-${entityId}"
 
-  // Insert divisions with scoped IDs
-  for (const div of research.divisions) {
-    const scopedDivId = `${configId}-${div.id}`;  // "abc123-div-services"
-    await tx.insert(divisions).values({ id: scopedDivId, configId, name: div.name, ... });
-
-    // Insert KPIs per division
-    for (const kpi of div.kpis) {
-      await tx.insert(divisionKpis).values({ configId, divisionId: scopedDivId, ... });
-    }
-
-    // Insert OKRs per division
-    for (const okr of div.okrs) {
-      await tx.insert(divisionOkrs).values({ configId, divisionId: scopedDivId, ... });
-    }
-
-    // Insert risks per division
-    for (const risk of div.risks) {
-      await tx.insert(divisionRisks).values({ configId, divisionId: scopedDivId, ... });
-    }
-  }
-
-  // Insert projects → features → stories (3-level hierarchy)
-  for (const proj of research.projects) {
-    const projectId = `${configId}-${proj.id}`;
-    await tx.insert(projects).values({ id: projectId, configId, ... });
-
-    for (const feat of proj.features) {
-      const featureId = `${projectId}-feat-${i}`;
-      await tx.insert(features).values({ id: featureId, configId, projectId, ... });
-
-      for (const story of feat.stories) {
-        const storyId = `${featureId}-story-${j}`;
-        await tx.insert(stories).values({ id: storyId, configId, featureId, projectId, ... });
-      }
-    }
-  }
-
-  // Insert project dependencies
-  for (const proj of research.projects) {
-    for (const depId of proj.dependsOn) {
-      await tx.insert(dependencies).values({ configId, projectId: proj.id, ... });
-    }
-  }
-
-  // Insert climate metrics from sustainability data
-  for (const metric of research.sustainabilityData.climateMetrics) {
-    await tx.insert(climateMetrics).values({ configId, metricName: metric.name, ... });
-  }
-
-  // Insert 5 standard enterprise risk categories
-  for (const cat of ["Market", "Operational", "Regulatory", "Technology", "Climate"]) {
-    await tx.insert(enterpriseRiskCategories).values({ id: `${configId}-rc-${cat}`, configId, ... });
-    await tx.insert(enterpriseRisks).values({ configId, categoryId: `${configId}-rc-${cat}`, ... });
-  }
-
-  // Mark config as applied
+  // Phase 3: Mark config as applied
   await tx.update(whiteLabelConfigs).set({ status: "applied", appliedAt: new Date() });
 });
 
@@ -862,7 +1043,7 @@ invalidateConfigCache();  // Force all API calls to use new data
 
 ---
 
-## 10. Multi-Tenant Data Segmentation
+## 13. Multi-Tenant Data Segmentation
 
 ### The Problem
 
@@ -943,9 +1124,9 @@ JPMorgan: "def456-div-ib", "def456-proj-risk-engine"
 
 ---
 
-## 11. Database Tables Affected
+## 14. Database Tables Affected
 
-### 30 Tables with configId Column
+### 30+ Tables with configId Column
 
 | Category | Tables |
 |----------|--------|
@@ -957,6 +1138,9 @@ JPMorgan: "def456-div-ib", "def456-proj-risk-engine"
 | **Risk & Compliance** | `risks`, `enterprise_risk_categories`, `enterprise_risks` |
 | **Sustainability** | `climate_metrics` |
 | **Intelligence** | `alerts`, `benchmarks` |
+| **VRO Metrics** | `vro_metrics` (global, ON CONFLICT DO NOTHING) |
+| **Notifications** | `notifications` (scoped initial notifications per config) |
+| **Agent System** | `agent_task_queue`, `agent_activity_log`, `agent_memory` |
 
 ### Tables NOT Segmented (shared across all clients)
 
@@ -966,25 +1150,24 @@ JPMorgan: "def456-div-ib", "def456-proj-risk-engine"
 | `white_label_configs` | Meta-table for configs themselves |
 | `app_config` | Global application settings |
 | `dashboard_widgets` | Widget layout is global |
-| `notifications` | User notifications are global |
 | `chat_messages` | AI chat history is global |
-| `agent_activity_log` | Agent simulation logs are global |
 | `source_systems`, `mcp_adapters`, `field_mappings` | MCP integration config is global |
 
 ---
 
-## 12. API Endpoints
+## 15. API Endpoints
 
 ### White-Label Wizard Endpoints
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| `POST` | `/api/white-label/research` | Start AI research — runs EDGAR → FMP → Website → Claude pipeline |
+| `POST` | `/api/white-label/research` | Start AI research — runs full 7-source pipeline → 14-question Claude extraction |
 | `POST` | `/api/white-label/upload-documents` | Upload and analyze PDFs for research refinement |
 | `PATCH` | `/api/white-label/config/:id` | Update config metadata (colors, currency, etc.) |
 | `POST` | `/api/white-label/apply/:id` | Generate and insert all data for a config |
 | `POST` | `/api/white-label/switch/:id` | Switch active config (instant if already applied) |
 | `POST` | `/api/white-label/switch/default` | Revert to Unipol seed data |
+| `DELETE` | `/api/white-label/configs/:id` | Delete a config AND all 30+ scoped data tables for that configId |
 | `GET` | `/api/white-label/active` | Get the currently active white-label config |
 | `GET` | `/api/white-label/configs` | List all saved white-label configs |
 
@@ -1000,9 +1183,12 @@ Response: {
   "research": { ...full ResearchResult... },
   "researchMethod": {
     "edgarAvailable": true,
+    "dnbAvailable": false,
     "fmpAvailable": true,
     "fmpEsgAvailable": true,
     "fmpExecutivesAvailable": true,
+    "europeanDataAvailable": false,
+    "perplexityAvailable": true,
     "websiteScraped": false,
     "documentsUploaded": false,
     "needsUpload": false
@@ -1023,7 +1209,29 @@ Response (first time):
 
 ---
 
-## 13. Wizard UI — Step by Step
+## 16. Client Management — Delete & Active Config
+
+### Unique Company Name Enforcement
+
+When creating a new white-label config, the system enforces **case-insensitive uniqueness** on the company name. If a config with the same name (case-insensitive) already exists, the API returns **409 Conflict** with a descriptive error message. This prevents duplicate configs that would cause confusion during switching.
+
+### DELETE Endpoint
+
+```
+DELETE /api/white-label/configs/:id
+```
+
+Removes the config record **AND** all scoped data across 30+ tables (divisions, projects, features, stories, tasks, epics, PIs, alerts, benchmarks, agent data, etc.). Uses the same cascading delete pattern as `applyWhiteLabel()` but without reinserting. If the deleted config was the active one, the system falls back to the default seed data.
+
+### Step 0 UI Enhancements
+
+- **"Currently Active" badge** — Displayed on the config card that is currently active (most recently applied)
+- **Delete button** — Hover-visible on each config card; click triggers a confirmation dialog before calling the DELETE endpoint
+- **Instant activation** — Clicking an existing "applied" config card instantly switches the dashboard to that client's data
+
+---
+
+## 17. Wizard UI — Step by Step
 
 **File: `client/src/pages/WhiteLabelWizardPage.tsx`**
 
@@ -1039,6 +1247,9 @@ Response (first time):
 - Search bar to find existing dashboards by name
 - "New Client" button to start from scratch
 - Lists **Ready Dashboards** (applied) and **In Progress** (researched but not applied)
+- **"Currently Active" badge** on the config that is powering the current dashboard view
+- **Delete button** (hover-visible) on each config card with confirmation dialog
+- **Unique company name enforcement** — duplicate names return 409 Conflict with link to existing config
 - Clicking an existing dashboard instantly activates it
 
 ### Step 1 — Company Identity
@@ -1093,20 +1304,23 @@ Response (first time):
 
 ---
 
-## 14. Complete Source Code Reference
+## 18. Complete Source Code Reference
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `server/whiteLabelWizard.ts` | 859 | Core research pipeline, AI prompts, `researchCompany()`, `analyzeUploadedDocuments()`, `applyWhiteLabel()` transaction |
-| `server/edgarClient.ts` | 395 | SEC EDGAR: search filings, fetch XBRL financials, download filing text, build context for AI |
-| `server/fmpClient.ts` | 195 | FMP: ticker search, company profile, key executives, ESG ratings, build context for AI |
-| `server/webScraper.ts` | 171 | Website scraper: URL inference, HTML fetch/strip, build context for AI |
-| `server/storage.ts` | 3154 | `getActiveConfigId()`, `invalidateConfigCache()`, all configId-scoped database queries |
+| `server/whiteLabelWizard.ts` | ~2500+ | Core research pipeline, 14-question AI extraction, `researchCompany()`, `analyzeUploadedDocuments()`, `applyWhiteLabel()` transaction |
+| `server/edgarClient.ts` | ~400 | SEC EDGAR: search filings, fetch XBRL financials, download filing text, build context for AI |
+| `server/fmpClient.ts` | ~200 | FMP: ticker search, company profile, key executives, ESG ratings, build context for AI |
+| `server/dnbClient.ts` | — | D&B (Dun & Bradstreet): OAuth token, company search, financials, risk assessment (PAYDEX, failure score) |
+| `server/europeanDataClient.ts` | — | European data sources: auto-detect EU companies, IR page scraping, annual report PDF extraction, Solvency II SFCR |
+| `server/perplexityClient.ts` | — | Perplexity AI: 4 parallel research queries (overview, financial, transformation, governance/OCM) |
+| `server/webScraper.ts` | ~170 | Website scraper: URL inference, HTML fetch/strip, build context for AI |
+| `server/storage.ts` | ~3500+ | `getActiveConfigId()`, `invalidateConfigCache()`, all configId-scoped database queries |
 | `server/portfolioData.ts` | — | Portfolio aggregation endpoint — also scoped by configId |
 | `server/agentSimulation.ts` | — | Agent simulation — risk rotation scoped by configId |
-| `server/routes.ts` | — | API endpoints: research, upload-documents, apply, switch, configs, active |
+| `server/routes.ts` | — | API endpoints: research, upload-documents, apply, switch, configs, active, delete |
 | `shared/schema.ts` | — | All 30+ table definitions with `configId` column |
-| `client/src/pages/WhiteLabelWizardPage.tsx` | 1733 | Full wizard UI: 6 steps, search/select, research review with 6 tabs, data sources display |
+| `client/src/pages/WhiteLabelWizardPage.tsx` | ~2000+ | Full wizard UI: 6 steps, search/select, research review with 6 tabs, data sources display |
 | `client/src/lib/currency-context.tsx` | — | Dynamic currency/locale context from active config |
 | `client/src/lib/formatters.ts` | — | Dynamic currency symbol formatting |
 | `client/src/components/UnipolLogo.tsx` | — | Dynamic logo component (reads from active config) |
@@ -1114,11 +1328,15 @@ Response (first time):
 
 ---
 
-## 15. Environment Variables
+## 19. Environment Variables
 
 | Variable | Required | Purpose | Default |
 |----------|----------|---------|---------|
-| `ANTHROPIC_API_KEY` | Yes | API key for Claude AI research | — |
+| `AI_INTEGRATIONS_ANTHROPIC_API_KEY` | Yes | API key for Claude AI research (via Replit proxy) | — |
+| `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` | Yes | Base URL for Anthropic integration (Replit proxy endpoint) | — |
 | `DATABASE_URL` | Yes | PostgreSQL connection string | — |
 | `EDGAR_USER_AGENT` | No | SEC EDGAR User-Agent header (must include contact email per SEC policy) | `"UnipolDashboard/1.0 (enterprise-dashboard@example.com)"` |
 | `FMP_API_KEY` | No | Financial Modeling Prep API key — enables ESG scores, executive data, company profiles. Free tier: 250 req/day. If not set, FMP is silently skipped. | — |
+| `DNB_API_KEY` | No | Dun & Bradstreet API key — enables company profile, financials, risk assessment. If not set, D&B is silently skipped. | — |
+| `DNB_API_SECRET` | No | Dun & Bradstreet API secret — required together with DNB_API_KEY for OAuth token generation. | — |
+| `PERPLEXITY_API_KEY` | No | Perplexity AI API key — enables real-time web research with 4 parallel queries. If not set, Perplexity is silently skipped. | — |

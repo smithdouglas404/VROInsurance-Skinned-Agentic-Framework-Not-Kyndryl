@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
-import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
+import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
 import { whiteLabelConfigs } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
@@ -6002,6 +6002,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "companyName is required" });
       }
 
+      const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, status: whiteLabelConfigs.status })
+        .from(whiteLabelConfigs)
+        .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
+      if (existing.length > 0) {
+        return res.status(409).json({
+          error: `"${existing[0].companyName}" already exists in the system. Please select it from the dashboard list or delete it first to re-research.`,
+          existingId: existing[0].id,
+          existingStatus: existing[0].status,
+        });
+      }
+
       const research = await researchCompany(companyName);
 
       const [config] = await db.insert(whiteLabelConfigs).values({
@@ -6104,6 +6115,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json(result);
     } catch (error: any) {
       console.error("White-label apply error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/white-label/configs/:id", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const result = await deleteWhiteLabelConfig(req.params.id);
+      res.json(result);
+    } catch (error: any) {
+      console.error("White-label delete error:", error);
+      if (error.message === "Config not found") {
+        return res.status(404).json({ error: "Config not found" });
+      }
       res.status(500).json({ error: error.message });
     }
   });

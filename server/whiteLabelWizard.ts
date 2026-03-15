@@ -3150,3 +3150,57 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.`,
   };
 }
+
+export async function deleteWhiteLabelConfig(configId: string): Promise<{ success: boolean; message: string }> {
+  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  if (configs.length === 0) throw new Error("Config not found");
+
+  const companyName = configs[0].companyName;
+  console.log(`[WhiteLabel] Deleting config "${companyName}" (${configId}) and all associated data...`);
+
+  await db.transaction(async (tx) => {
+    const cfgFilter = (table: any) => eq(table.configId, configId);
+    await tx.delete(interventions).where(cfgFilter(interventions));
+    await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
+    await tx.delete(okrsTable).where(cfgFilter(okrsTable));
+    await tx.delete(dependencies).where(cfgFilter(dependencies));
+    await tx.delete(tasks).where(cfgFilter(tasks));
+    await tx.delete(stories).where(cfgFilter(stories));
+    await tx.delete(features).where(cfgFilter(features));
+    await tx.delete(milestones).where(cfgFilter(milestones));
+    await tx.delete(resources).where(cfgFilter(resources));
+    await tx.delete(projectFinancials).where(cfgFilter(projectFinancials));
+    await tx.delete(projectMetricsTable).where(cfgFilter(projectMetricsTable));
+    await tx.delete(projectsTable).where(cfgFilter(projectsTable));
+    await tx.delete(sprints).where(cfgFilter(sprints));
+    await tx.delete(programIncrements).where(cfgFilter(programIncrements));
+    await tx.delete(epics).where(cfgFilter(epics));
+    await tx.delete(teams).where(cfgFilter(teams));
+    await tx.delete(arts).where(cfgFilter(arts));
+    await tx.delete(valueStreams).where(cfgFilter(valueStreams));
+    await tx.delete(strategicThemes).where(cfgFilter(strategicThemes));
+    await tx.delete(portfolios).where(cfgFilter(portfolios));
+    await tx.delete(divisionKpis).where(cfgFilter(divisionKpis));
+    await tx.delete(divisionOkrs).where(cfgFilter(divisionOkrs));
+    await tx.delete(divisionRisks).where(cfgFilter(divisionRisks));
+    await tx.delete(divisions).where(cfgFilter(divisions));
+    await tx.delete(companyOverview).where(cfgFilter(companyOverview));
+    await tx.delete(climateMetrics).where(cfgFilter(climateMetrics));
+    await tx.delete(enterpriseRisks).where(cfgFilter(enterpriseRisks));
+    await tx.delete(enterpriseRiskCategories).where(cfgFilter(enterpriseRiskCategories));
+    await tx.delete(alerts).where(cfgFilter(alerts));
+    await tx.delete(benchmarks).where(cfgFilter(benchmarks));
+    await tx.delete(agentMemory).where(
+      sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + configId + '"%'}`
+    );
+    await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  });
+
+  invalidateConfigCache();
+  console.log(`[WhiteLabel] Deleted config "${companyName}" (${configId}) and all associated data`);
+
+  return {
+    success: true,
+    message: `Deleted "${companyName}" and all associated dashboard data`,
+  };
+}

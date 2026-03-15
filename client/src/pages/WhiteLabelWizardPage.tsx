@@ -168,6 +168,9 @@ export default function WhiteLabelWizardPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          throw new Error(err.error || `"${name}" already exists. Select it from the dashboard list or delete it first.`);
+        }
         if (res.status === 404) {
           throw new Error(`Company "${name}" not found in SEC EDGAR or public databases — try checking the spelling, using the full legal name, or uploading documents directly.`);
         }
@@ -256,6 +259,28 @@ export default function WhiteLabelWizardPage() {
       return res.json();
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/white-label/configs/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to delete configuration");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
+    },
+  });
+
+  const handleDeleteConfig = useCallback((e: React.MouseEvent, configId: string, configName: string) => {
+    e.stopPropagation();
+    if (window.confirm(`Delete "${configName}" and all its dashboard data? This cannot be undone.`)) {
+      deleteMutation.mutate(configId);
+    }
+  }, [deleteMutation]);
 
   const handleLogoUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -374,6 +399,8 @@ export default function WhiteLabelWizardPage() {
               switchError={switchError}
               onSelect={handleSelectExisting}
               onCreateNew={handleCreateNew}
+              onDelete={handleDeleteConfig}
+              isDeletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : undefined}
             />
           )}
           {step === 1 && (
@@ -435,7 +462,7 @@ export default function WhiteLabelWizardPage() {
 }
 
 function Step0SelectCompany({
-  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew,
+  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId,
 }: {
   configs: WhiteLabelConfig[];
   isLoading: boolean;
@@ -444,6 +471,8 @@ function Step0SelectCompany({
   switchError?: string | null;
   onSelect: (config: WhiteLabelConfig) => void;
   onCreateNew: () => void;
+  onDelete: (e: React.MouseEvent, configId: string, configName: string) => void;
+  isDeletingId?: string;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -459,6 +488,13 @@ function Step0SelectCompany({
 
   const appliedConfigs = filtered.filter(c => c.status === "applied");
   const draftConfigs = filtered.filter(c => c.status !== "applied");
+
+  const activeConfigId = useMemo(() => {
+    const applied = configs.filter(c => c.status === "applied" && c.appliedAt);
+    if (applied.length === 0) return null;
+    applied.sort((a, b) => new Date(b.appliedAt!).getTime() - new Date(a.appliedAt!).getTime());
+    return applied[0].id;
+  }, [configs]);
 
   return (
     <motion.div
@@ -544,8 +580,11 @@ function Step0SelectCompany({
                     key={config.id}
                     config={config}
                     isActive={true}
+                    isCurrentlyActive={config.id === activeConfigId}
                     isSwitching={isSwitching && switchingId === config.id}
+                    isDeleting={isDeletingId === config.id}
                     onSelect={() => onSelect(config)}
+                    onDelete={(e) => onDelete(e, config.id, config.companyName)}
                   />
                 ))}
               </div>
@@ -564,8 +603,11 @@ function Step0SelectCompany({
                     key={config.id}
                     config={config}
                     isActive={false}
+                    isCurrentlyActive={false}
                     isSwitching={isSwitching && switchingId === config.id}
+                    isDeleting={isDeletingId === config.id}
                     onSelect={() => onSelect(config)}
+                    onDelete={(e) => onDelete(e, config.id, config.companyName)}
                   />
                 ))}
               </div>
@@ -593,20 +635,24 @@ function Step0SelectCompany({
 }
 
 function CompanyCard({
-  config, isActive, isSwitching, onSelect,
+  config, isActive, isCurrentlyActive, isSwitching, isDeleting, onSelect, onDelete,
 }: {
   config: WhiteLabelConfig;
   isActive: boolean;
+  isCurrentlyActive: boolean;
   isSwitching: boolean;
+  isDeleting: boolean;
   onSelect: () => void;
+  onDelete: (e: React.MouseEvent) => void;
 }) {
   const currencySymbol = getCurrencySymbol(config.currency || "USD");
 
   return (
     <div
       className={`bg-white border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all group shadow-sm ${
+        isCurrentlyActive ? "border-blue-400 ring-2 ring-blue-100 hover:border-blue-500" :
         isActive ? "border-green-300 hover:border-green-400" : "border-slate-200 hover:border-blue-300"
-      }`}
+      } ${isDeleting ? "opacity-50 pointer-events-none" : ""}`}
       onClick={onSelect}
       data-testid={`card-company-${config.id}`}
     >
@@ -626,7 +672,10 @@ function CompanyCard({
         <div className="flex items-center gap-2">
           <h4 className="font-semibold text-slate-900 truncate" data-testid={`text-company-name-${config.id}`}>{config.companyName}</h4>
           {config.ticker && <span className="text-xs text-slate-400 font-mono">{config.ticker}</span>}
-          {isActive && (
+          {isCurrentlyActive && (
+            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-semibold border border-blue-200">Currently Active</span>
+          )}
+          {isActive && !isCurrentlyActive && (
             <span className="px-2 py-0.5 bg-green-50 text-green-600 rounded text-xs font-medium">Ready</span>
           )}
         </div>
@@ -655,19 +704,34 @@ function CompanyCard({
         </div>
       </div>
 
-      <div className="flex-shrink-0">
+      <div className="flex-shrink-0 flex items-center gap-2">
+        <button
+          onClick={onDelete}
+          className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
+          title={`Delete ${config.companyName}`}
+          data-testid={`button-delete-${config.id}`}
+        >
+          {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+        </button>
         {isSwitching ? (
           <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
         ) : (
           <button
             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${
-              isActive
+              isCurrentlyActive
+                ? "bg-blue-50 text-blue-700 hover:bg-blue-100 group-hover:bg-blue-100"
+                : isActive
                 ? "bg-green-50 text-green-600 hover:bg-green-100 group-hover:bg-green-100"
                 : "bg-blue-50 text-blue-600 hover:bg-blue-100 group-hover:bg-blue-100"
             }`}
             data-testid={`button-activate-${config.id}`}
           >
-            {isActive ? (
+            {isCurrentlyActive ? (
+              <>
+                <ExternalLink className="w-4 h-4" />
+                View Dashboard
+              </>
+            ) : isActive ? (
               <>
                 <ExternalLink className="w-4 h-4" />
                 Launch Demo

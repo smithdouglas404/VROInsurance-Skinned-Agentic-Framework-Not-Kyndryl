@@ -213,6 +213,89 @@ Bidirectional sync with 9 enterprise PPM tools via production-ready API clients:
 
 ---
 
+## White-Label Client Onboarding Wizard
+
+### What It Does
+
+Takes any company name and automatically rebuilds the entire Enterprise Transformation Dashboard for that client in under 2 minutes. The wizard researches the company across multiple data sources, extracts structured transformation data using AI, and generates a fully populated, client-branded command center — ready for executive demo or live engagement.
+
+### 7 Data Sources (Research Fallback Chain)
+
+The wizard employs an intelligent fallback chain, attempting each source in sequence and aggregating all available data:
+
+| Priority | Data Source | What It Provides |
+|---|---|---|
+| **1** | **SEC EDGAR** | 10-K/10-Q filings, financial statements, risk factors, business segment data for US-listed companies |
+| **2** | **D&B (Dun & Bradstreet)** | Company firmographics, industry classification, organizational hierarchy, credit data |
+| **3** | **Financial Modeling Prep** | Real-time financial metrics, stock data, key ratios, analyst estimates, competitor comparisons |
+| **4** | **European IR Sources** | Investor relations data for EU-listed companies — annual reports, sustainability reports, governance disclosures |
+| **5** | **Company Website Scraping** | Leadership team, organizational structure, strategic priorities, press releases, transformation initiatives |
+| **6** | **Perplexity AI (4 parallel research calls)** | Deep research across company strategy, competitive landscape, industry trends, and transformation challenges — executed as 4 simultaneous queries for speed |
+| **7** | **Prompt User to Upload Documents** | Annual reports, strategic plans, board presentations, or any proprietary documents the client provides for deeper extraction |
+
+### 14 AI Extraction Questions
+
+Claude Haiku 4.5 extracts structured data through 14 focused API calls, optimized for speed with parallelism where possible:
+
+| Phase | Questions | Execution | What Gets Extracted |
+|---|---|---|---|
+| **Parallel Basics** | Q1–Q7 | 7 simultaneous calls | Company overview, divisions/business units, financial metrics, strategic priorities, leadership structure, industry context, competitive positioning |
+| **Sequential Refinement** | Q8–Q9 | 2 sequential calls | Cross-division dependencies, portfolio-level risk factors, and transformation maturity assessment refined from Q1–Q7 outputs |
+| **Specialized Modules** | Q10–Q14 | 5 sequential calls | Q10: Governance structure & compliance frameworks · Q11: OCM readiness & change management maturity · Q12: Alerts with predictions, confidence scores & recommended actions · Q13: Competitor benchmarks with market positioning · Q14: SAFe epics with WSJF scoring, hypotheses, MVPs & program increments |
+
+### Multi-Tenant Data Segmentation
+
+Each client gets a fully isolated dataset with `configId`-scoped tables — no cross-contamination across client demos.
+
+| Capability | Description |
+|---|---|
+| **Isolated Data Layer** | Every generated record (projects, features, stories, alerts, benchmarks, etc.) is tagged with a unique `configId` that scopes all queries |
+| **Zero Cross-Contamination** | Client A's data is never visible when viewing Client B — complete tenant isolation at the data layer |
+| **Instant Client Switching** | Switch between fully populated client dashboards in seconds — each with its own complete dataset, branding, and metrics |
+| **Unlimited Client Configs** | Generate as many client environments as needed — each demo-ready with real researched data |
+
+### What Gets Generated
+
+A single wizard run produces a complete enterprise transformation dataset:
+
+| Category | Volume | Details |
+|---|---|---|
+| **Divisions** | 5+ | Business units with revenue, headcount, strategic focus, and transformation maturity |
+| **Projects** | 14+ | Transformation initiatives mapped across divisions with budgets, timelines, and ownership |
+| **Features** | 28+ | Detailed feature breakdowns within each project with priority and status |
+| **Stories** | 56+ | User stories with acceptance criteria, story points, and sprint assignments |
+| **Tasks** | Per story | Granular task breakdowns for execution tracking |
+| **SAFe Epics** | 12+ | Epics with WSJF scoring, lean business case, hypothesis statements, and MVP definitions |
+| **Program Increments** | 6+ | PI planning with objectives, features, and capacity allocation |
+| **Sprints** | Per PI | Sprint-level planning with velocity and burndown data |
+| **Alerts** | 7+ | Rich alerts with AI predictions, confidence scores, impact analysis, and recommended interventions |
+| **Competitor Benchmarks** | 21+ | Market positioning data with competitor comparisons across key metrics |
+| **VRO Metrics** | Full set | Value Realization Office metrics with baselines, targets, and actuals |
+| **Notifications** | Generated | System notifications for key events, milestones, and intervention triggers |
+| **Agent Task Queue** | Populated | Pre-loaded agent tasks for all 10 autonomous agents |
+| **Agent Activity Logs** | Seeded | Historical agent activity demonstrating autonomous governance in action |
+| **OKRs** | Full cascade | Enterprise → Division → Team OKR hierarchy with progress tracking |
+| **Governance Data** | Complete | Compliance frameworks, audit schedules, policy adherence metrics |
+| **OCM Readiness** | Assessed | Change readiness scores, stakeholder maps, training completion, adoption curves |
+| **Climate Metrics** | Tracked | Carbon emissions, sustainability targets, ESG compliance scores |
+| **Enterprise Risks** | Cataloged | Risk register with probability, impact, mitigation strategies, and owner assignments |
+| **SAFe Hierarchy** | Full structure | Portfolios → Value Streams → ARTs → Teams with capacity and flow metrics |
+
+### Verified Data Provenance
+
+Every data point is tagged with its source, ensuring transparency and trust in the generated dataset:
+
+| Source Badge | Meaning |
+|---|---|
+| **EDGAR Verified** | Data extracted directly from SEC filings — audited financial statements and regulatory disclosures |
+| **FMP Verified** | Real-time financial data from Financial Modeling Prep with market-verified accuracy |
+| **Perplexity Researched** | AI-researched data synthesized from multiple web sources with citation tracking |
+| **AI-Inferred** | Structured data generated by Claude Haiku 4.5 based on available context — clearly marked for human review |
+
+The UI displays source badges on every data point, enabling users to distinguish between verified financial data, AI-researched insights, and AI-inferred projections at a glance.
+
+---
+
 ## Implementation Roadmap
 
 | Phase | Timeline | Focus | Key Deliverables |
