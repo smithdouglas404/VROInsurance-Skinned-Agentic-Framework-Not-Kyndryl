@@ -10,6 +10,7 @@ import {
 import { eq } from "drizzle-orm";
 import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
@@ -528,6 +529,286 @@ RULES:
 18. Generate 15-25 interventions across these 7 agent types: governance (board/compliance), tmo (delivery/coordination), finops (budget/ROI), ocm (change management/adoption), okr-tracking (objectives tracking), value-realization (benefits delivery), risk (enterprise risk). Mix severities: 20% critical, 40% high, 40% medium
 19. IMPORTANT: All IDs (division, project, portfolio, value stream, ART, team) must use slug format and be consistent — projectFinancials.projectId, projectResources.projectId, projectMilestones.projectId must match a project id`;
 
+const PROJECT_TEMPLATES: Record<string, Array<{name: string; desc: string; priority: string; features: string[]}>> = {
+  "Insurance": [
+    { name: "Claims Platform Modernization", desc: "End-to-end digital claims processing with AI triage", priority: "critical", features: ["AI Claims Triage", "Digital FNOL Portal"] },
+    { name: "Telematics & IoT Platform", desc: "Usage-based insurance with connected device data", priority: "high", features: ["Device Integration Hub", "Risk Scoring Engine"] },
+    { name: "Digital Underwriting Engine", desc: "Automated underwriting with real-time risk assessment", priority: "critical", features: ["Risk Model API", "Pricing Optimization"] },
+    { name: "Customer Portal Redesign", desc: "Unified self-service portal for policyholders", priority: "high", features: ["Policy Management", "Claims Tracking"] },
+    { name: "Regulatory Compliance Suite", desc: "Solvency II and IVASS reporting automation", priority: "critical", features: ["SCR Calculator", "Regulatory Reporting"] },
+    { name: "Bancassurance Integration", desc: "Cross-channel distribution through banking partnerships", priority: "high", features: ["Product Catalog API", "Channel Integration"] },
+    { name: "Health Insurance Portal", desc: "Digital health services and claims management", priority: "medium", features: ["Provider Network", "Health Claims"] },
+    { name: "Cybersecurity Enhancement", desc: "Enterprise security posture improvement program", priority: "high", features: ["Zero Trust Architecture", "SOC Modernization"] },
+    { name: "Data Analytics Platform", desc: "Enterprise data lake and advanced analytics capabilities", priority: "high", features: ["Data Lake Setup", "BI Dashboard Suite"] },
+    { name: "Legacy System Migration", desc: "Core insurance system modernization to cloud-native", priority: "critical", features: ["Cloud Migration", "API Gateway"] },
+    { name: "ESG Reporting Framework", desc: "Sustainability data collection and CSRD compliance", priority: "medium", features: ["Carbon Tracking", "ESG Dashboard"] },
+    { name: "Agent & Broker Portal", desc: "Digital tools for insurance intermediaries", priority: "medium", features: ["Quote Engine", "Commission Management"] },
+    { name: "Fraud Detection System", desc: "ML-powered fraud prevention across all lines", priority: "high", features: ["Pattern Detection", "Alert Management"] },
+  ],
+  "default": [
+    { name: "Digital Transformation Platform", desc: "Core digital capabilities modernization", priority: "critical", features: ["Cloud Migration", "API Platform"] },
+    { name: "Customer Experience Redesign", desc: "Unified omnichannel customer journey", priority: "high", features: ["Self-Service Portal", "Mobile App"] },
+    { name: "Data & Analytics Platform", desc: "Enterprise data lake and BI capabilities", priority: "high", features: ["Data Lake", "BI Dashboards"] },
+    { name: "Process Automation Suite", desc: "RPA and workflow automation across operations", priority: "medium", features: ["RPA Bots", "Workflow Engine"] },
+    { name: "Cybersecurity Program", desc: "Enterprise security enhancement", priority: "critical", features: ["Zero Trust", "SOC Upgrade"] },
+    { name: "ERP Modernization", desc: "Core enterprise systems upgrade", priority: "high", features: ["Cloud ERP", "Integration Layer"] },
+    { name: "AI/ML Operations", desc: "Machine learning platform for business insights", priority: "medium", features: ["ML Pipeline", "Model Serving"] },
+    { name: "Compliance & Reporting", desc: "Regulatory compliance automation", priority: "high", features: ["Compliance Engine", "Report Generator"] },
+    { name: "Supply Chain Optimization", desc: "End-to-end supply chain visibility", priority: "medium", features: ["Tracking System", "Vendor Portal"] },
+    { name: "HR & Talent Platform", desc: "Workforce management modernization", priority: "medium", features: ["Talent Management", "Learning Platform"] },
+    { name: "Sustainability Dashboard", desc: "ESG metrics tracking and reporting", priority: "medium", features: ["Carbon Tracking", "ESG Reports"] },
+    { name: "Innovation Lab", desc: "Rapid prototyping and experimentation", priority: "low", features: ["Prototype Toolkit", "A/B Testing"] },
+  ],
+};
+
+const ROLE_TEMPLATES = ["Solution Architect", "Scrum Master", "Senior Developer", "QA Lead", "Business Analyst", "DevOps Engineer", "Data Engineer", "UX Designer"];
+const AGENT_TYPES = ["governance", "tmo", "finops", "ocm", "okr-tracking", "value-realization", "risk"] as const;
+const INTERVENTION_TEMPLATES: Record<string, Array<{type: string; title: string; desc: string; action: string; impact: string}>> = {
+  "governance": [
+    { type: "governance", title: "Board Approval Required for Budget Increase", desc: "Project budget exceeded threshold requiring board approval", action: "Submit revised business case to board", impact: "Delays if not addressed within 2 sprints" },
+    { type: "governance", title: "Regulatory Compliance Gap Identified", desc: "New regulatory requirements impact project scope", action: "Conduct compliance impact assessment", impact: "Potential fines and reputational damage" },
+  ],
+  "tmo": [
+    { type: "timeline", title: "Cross-Team Dependency Blocking Sprint", desc: "Upstream team deliverable delayed by 2 sprints", action: "Escalate to RTE for dependency resolution", impact: "PI objectives at risk" },
+    { type: "dependency", title: "Integration Milestone at Risk", desc: "System integration testing blocked by API changes", action: "Coordinate emergency sync with platform team", impact: "Release train delay" },
+  ],
+  "finops": [
+    { type: "budget", title: "Cloud Spend Exceeding Forecast", desc: "Infrastructure costs 30% above quarterly forecast", action: "Review resource allocation and implement cost controls", impact: "Annual budget overrun if unchecked" },
+    { type: "budget", title: "ROI Below Threshold for Continued Investment", desc: "Project NPV trending negative against business case", action: "Conduct value stream mapping and identify waste", impact: "Investment committee may halt funding" },
+  ],
+  "ocm": [
+    { type: "resource", title: "Low User Adoption Rate Post-Launch", desc: "Only 35% of target users actively using new platform", action: "Deploy targeted training and change champions program", impact: "Benefits realization delayed by 6 months" },
+    { type: "quality", title: "Change Fatigue Detected Across Teams", desc: "Multiple transformation initiatives overwhelming staff", action: "Consolidate change waves and prioritize initiatives", impact: "Productivity decline and attrition risk" },
+  ],
+  "okr-tracking": [
+    { type: "quality", title: "Key Result Falling Behind Target", desc: "Q2 key result at 40% with only 3 weeks remaining", action: "Reallocate resources to critical path activities", impact: "Strategic objective miss for the quarter" },
+  ],
+  "value-realization": [
+    { type: "quality", title: "Benefits Not Tracking to Business Case", desc: "Realized benefits at 60% of projected value", action: "Conduct benefits audit and adjust projections", impact: "Investment committee scrutiny" },
+  ],
+  "risk": [
+    { type: "risk", title: "Vendor Lock-in Risk Increasing", desc: "Critical dependency on single vendor with no exit strategy", action: "Develop multi-vendor strategy and exit clauses", impact: "Operational continuity at risk" },
+    { type: "risk", title: "Data Privacy Exposure in New Integration", desc: "Third-party integration handling PII without adequate controls", action: "Implement data masking and encryption requirements", impact: "GDPR/privacy regulation breach risk" },
+  ],
+};
+
+function slugify(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+function generateProjects(divisions: DivisionData[], currency: string, industry: string): ResearchResult["projects"] {
+  const templates = PROJECT_TEMPLATES[industry] || PROJECT_TEMPLATES["default"];
+  const currUnit = currency === "EUR" ? "€m" : currency === "GBP" ? "£m" : "$m";
+  const statuses = ["active", "active", "active", "active", "active", "active", "at-risk", "at-risk", "delayed", "completed"];
+  const priorities = ["critical", "high", "high", "medium"];
+  const projects: ResearchResult["projects"] = [];
+
+  for (let i = 0; i < Math.min(templates.length, 13); i++) {
+    const t = templates[i];
+    const div = divisions[i % divisions.length];
+    const projId = slugify(t.name);
+    const startOffset = Math.floor(Math.random() * 12);
+    const duration = 12 + Math.floor(Math.random() * 18);
+    const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
+    const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
+    const budget = (3 + Math.random() * 20).toFixed(1);
+
+    const dependsOn: string[] = [];
+    if (i > 0 && Math.random() > 0.5) {
+      dependsOn.push(slugify(templates[Math.floor(Math.random() * i)].name));
+    }
+
+    projects.push({
+      id: projId,
+      name: t.name,
+      description: t.desc,
+      divisionId: div?.id || `div-${i}`,
+      status: statuses[i % statuses.length],
+      priority: t.priority || priorities[i % priorities.length],
+      budgetTotal: budget,
+      budgetUnit: currUnit,
+      startDate: startDate.toISOString().split("T")[0],
+      endDate: endDate.toISOString().split("T")[0],
+      dependsOn,
+      features: t.features.map((fname, fi) => ({
+        name: fname,
+        description: `${fname} implementation for ${t.name}`,
+        storyPoints: String(8 + Math.floor(Math.random() * 13)),
+        stories: [
+          { name: `${fname} - Design & Architecture`, description: `Technical design for ${fname}`, storyPoints: String(3 + Math.floor(Math.random() * 5)) },
+          { name: `${fname} - Implementation`, description: `Core development of ${fname}`, storyPoints: String(5 + Math.floor(Math.random() * 8)) },
+        ],
+      })),
+    });
+  }
+  return projects;
+}
+
+function generateProjectFinancials(projects: ResearchResult["projects"], currency: string): NonNullable<ResearchResult["projectFinancials"]> {
+  return projects.map(p => {
+    const total = parseFloat(p.budgetTotal) || 10;
+    const capex = (total * 0.65).toFixed(1);
+    const opex = (total * 0.25).toFixed(1);
+    const contingency = (total * 0.10).toFixed(1);
+    return {
+      projectId: p.id,
+      capex, opex, contingency,
+      npv: (total * (1.2 + Math.random() * 0.8)).toFixed(1),
+      irr: `${(15 + Math.floor(Math.random() * 20))}%`,
+      paybackMonths: String(12 + Math.floor(Math.random() * 24)),
+    };
+  });
+}
+
+function generateProjectResources(projects: ResearchResult["projects"]): NonNullable<ResearchResult["projectResources"]> {
+  const resources: NonNullable<ResearchResult["projectResources"]> = [];
+  const allocations = ["100%", "75%", "50%"];
+  const rates = ["950/day", "1100/day", "1200/day", "850/day", "1000/day"];
+  for (const p of projects) {
+    const count = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < count; i++) {
+      const role = ROLE_TEMPLATES[i % ROLE_TEMPLATES.length];
+      resources.push({
+        projectId: p.id,
+        name: `${role} - ${p.name.split(" ")[0]}`,
+        role,
+        allocation: allocations[i % allocations.length],
+        team: `${p.name.split(" ").slice(0, 2).join(" ")} Team`,
+        costRate: rates[i % rates.length],
+      });
+    }
+  }
+  return resources;
+}
+
+function generateProjectMilestones(projects: ResearchResult["projects"]): NonNullable<ResearchResult["projectMilestones"]> {
+  const milestones: NonNullable<ResearchResult["projectMilestones"]> = [];
+  const msTemplates = [
+    { name: "Architecture & Design Complete", status: "completed" },
+    { name: "MVP Release", status: "on-track" },
+    { name: "UAT Sign-off", status: "pending" },
+    { name: "Go-Live", status: "pending" },
+  ];
+  for (const p of projects) {
+    const start = new Date(p.startDate);
+    const end = new Date(p.endDate);
+    const span = end.getTime() - start.getTime();
+    const count = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < Math.min(count, msTemplates.length); i++) {
+      const t = msTemplates[i];
+      const targetDate = new Date(start.getTime() + span * ((i + 1) / (count + 1)));
+      milestones.push({
+        projectId: p.id,
+        name: `${p.name} - ${t.name}`,
+        targetDate: targetDate.toISOString().split("T")[0],
+        deliverables: `${t.name} deliverables for ${p.name}`,
+        piNumber: `PI-${i + 1}`,
+        status: t.status,
+      });
+    }
+  }
+  return milestones;
+}
+
+function generatePortfolios(divisions: DivisionData[], owner: string): NonNullable<ResearchResult["portfolios"]> {
+  const themes = [
+    { name: "Digital Transformation", desc: "Core digital capabilities and platform modernization", vision: "Fully digital operations by 2028" },
+    { name: "Customer Experience", desc: "Omnichannel customer journey and self-service", vision: "Industry-leading NPS and digital engagement" },
+    { name: "Risk & Compliance", desc: "Regulatory compliance and enterprise risk management", vision: "Automated compliance and proactive risk management" },
+    { name: "Operational Excellence", desc: "Process optimization and cost efficiency", vision: "Best-in-class operational efficiency" },
+  ];
+  return themes.map((t, i) => ({
+    id: slugify(t.name),
+    name: t.name,
+    description: t.desc,
+    vision: t.vision,
+    owner: owner || "Chief Strategy Officer",
+    divisionIds: divisions.slice(i % divisions.length, (i % divisions.length) + 2).map(d => d.id),
+    budgetAllocation: String((15 + Math.random() * 20).toFixed(1)),
+    budgetUnit: "€M",
+  }));
+}
+
+function generateSafeHierarchy(divisions: DivisionData[]): NonNullable<ResearchResult["safeHierarchy"]> {
+  const valueStreams: NonNullable<ResearchResult["safeHierarchy"]>["valueStreams"] = [];
+  const arts: NonNullable<ResearchResult["safeHierarchy"]>["arts"] = [];
+  const teams: NonNullable<ResearchResult["safeHierarchy"]>["teams"] = [];
+  const portfolioId = "digital-transformation";
+  const types: Array<"operational" | "development"> = ["operational", "development"];
+  const teamTypes: Array<"feature" | "platform" | "enabler" | "shared-services"> = ["feature", "platform", "enabler", "shared-services"];
+
+  for (let di = 0; di < Math.min(divisions.length, 6); di++) {
+    const div = divisions[di];
+    const vsId = `vs-${div.id}`;
+    valueStreams.push({
+      id: vsId,
+      portfolioId,
+      name: `${div.name} Value Stream`,
+      description: `End-to-end value delivery for ${div.name}`,
+      type: types[di % 2],
+      owner: div.head || `VS Owner ${di + 1}`,
+    });
+
+    const artId = `art-${div.id}`;
+    const velocity = 200 + Math.floor(Math.random() * 200);
+    arts.push({
+      id: artId,
+      valueStreamId: vsId,
+      portfolioId,
+      name: `${div.name} ART`,
+      description: `Agile Release Train for ${div.name} transformation`,
+      releaseTrainEngineer: `RTE-${div.name.split(" ")[0]}`,
+      productManager: `PM-${div.name.split(" ")[0]}`,
+      systemArchitect: `SA-${div.name.split(" ")[0]}`,
+      teamCount: String(3 + Math.floor(Math.random() * 4)),
+      velocity: String(velocity),
+      predictability: `${75 + Math.floor(Math.random() * 20)}%`,
+    });
+
+    const teamCount = 2 + Math.floor(Math.random() * 3);
+    for (let ti = 0; ti < teamCount; ti++) {
+      teams.push({
+        id: `team-${div.id}-${ti + 1}`,
+        artId,
+        name: `${div.name.split(" ")[0]} Team ${ti + 1}`,
+        description: `${teamTypes[ti % teamTypes.length]} team for ${div.name}`,
+        type: teamTypes[ti % teamTypes.length],
+        scrumMaster: `SM-${div.name.split(" ")[0]}-${ti + 1}`,
+        productOwner: `PO-${div.name.split(" ")[0]}-${ti + 1}`,
+        techLead: `TL-${div.name.split(" ")[0]}-${ti + 1}`,
+        memberCount: String(6 + Math.floor(Math.random() * 5)),
+        capacity: String(30 + Math.floor(Math.random() * 15)),
+        velocity: String(25 + Math.floor(Math.random() * 20)),
+      });
+    }
+  }
+
+  return { valueStreams, arts, teams };
+}
+
+function generateInterventions(divisions: DivisionData[], industry: string): NonNullable<ResearchResult["interventions"]> {
+  const interventions: NonNullable<ResearchResult["interventions"]> = [];
+  const severities: Array<"critical" | "high" | "medium"> = ["critical", "high", "high", "medium", "medium"];
+
+  for (const agentType of AGENT_TYPES) {
+    const templates = INTERVENTION_TEMPLATES[agentType] || [];
+    for (const t of templates) {
+      const div = divisions[Math.floor(Math.random() * divisions.length)];
+      interventions.push({
+        type: t.type,
+        severity: severities[Math.floor(Math.random() * severities.length)],
+        title: t.title,
+        description: `${t.desc} — affecting ${div?.name || "operations"}`,
+        agentSource: agentType,
+        suggestedAction: t.action,
+        impact: t.impact,
+        confidence: (0.75 + Math.random() * 0.2).toFixed(2),
+      });
+    }
+  }
+  return interventions;
+}
+
 export async function researchCompany(companyName: string): Promise<ResearchResult> {
   let edgarContext = "";
   let edgarData: EdgarCompanyData | null = null;
@@ -674,30 +955,89 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     researchData += `\n--- COMPANY WEBSITE ---\n${websiteContext}\n`;
   }
 
-  let prompt = `You are a data formatter. Your ONLY job is to take the research data below and structure it into a specific JSON format for an enterprise dashboard. Do NOT research or invent new facts — use ONLY the data provided below.
-
+  const baseContext = `You are a data formatter. Use ONLY the research data below. Do NOT invent facts.
 ${researchData}
+${!hasExternalData ? `NOTE: No external data available. Use your knowledge of "${companyName}" but keep confidence low.\n` : ""}
+DATA PRIORITY: EDGAR > FMP > D&B > European IR > Perplexity > Website
+Company: ${companyName}`;
 
-${!hasExternalData ? `NOTE: No external research data was available. Use your knowledge of "${companyName}" to populate the JSON, but set confidence to 0.70 or lower and add a question asking the user to upload documents.\n` : ""}
+  const INDUSTRY_KPIS = `Insurance: Combined Ratio, Loss Ratio, Expense Ratio, Solvency Ratio, Retention Rate, Claims Frequency, Investment Yield
+Banking: NIM, NPL Ratio, CET1 Capital Ratio, Cost-to-Income Ratio, ROE, Loan Growth Rate
+Telecom: ARPU, Churn Rate, CAPEX/Revenue, Subscriber Growth, Network Uptime, Data Revenue %
+Retail: Same-Store Sales Growth, Inventory Turnover, Gross Margin, Revenue/Sq Ft, CAC, Basket Size
+SaaS: ARR, NDR, CAC/LTV, Gross Margin, Rule of 40, DAU/MAU
+Healthcare: HCAHPS, Readmission Rate, Operating Margin, Revenue/Bed, Average Length of Stay
+Manufacturing: OEE, Scrap Rate, On-Time Delivery, Inventory Days, Capacity Utilization
+Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix %`;
 
-DATA PRIORITY (when sources conflict): EDGAR > FMP > D&B > European IR > Perplexity > Website
-
-` + RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
-
-  const message = await anthropic.messages.create({
-    model: "claude-haiku-4-5",
-    max_tokens: 16000,
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  const responseText = message.content[0].type === "text" ? message.content[0].text : "";
-  
-  const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error("Failed to parse AI research response");
+  async function callFormatter(sectionPrompt: string, sectionName: string, maxTokens = 4000): Promise<any> {
+    const start = Date.now();
+    console.log(`[Research] Formatting section: ${sectionName}...`);
+    try {
+      let text = "";
+      if (process.env.XAI_API_KEY) {
+        const grok = new OpenAI({ baseURL: "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY });
+        const completion = await grok.chat.completions.create({
+          model: "grok-3-mini",
+          messages: [{ role: "user", content: sectionPrompt }],
+          max_tokens: maxTokens,
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+        });
+        text = completion.choices[0]?.message?.content || "";
+      } else {
+        const message = await anthropic.messages.create({
+          model: "claude-haiku-4-5",
+          max_tokens: maxTokens,
+          messages: [{ role: "user", content: sectionPrompt }],
+        });
+        text = message.content[0].type === "text" ? message.content[0].text : "";
+      }
+      const match = text.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error(`No JSON in ${sectionName} response`);
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      console.log(`[Research] Section ${sectionName} complete (${elapsed}s)`);
+      return JSON.parse(match[0]);
+    } catch (err: any) {
+      console.error(`[Research] Section ${sectionName} failed: ${err.message}`);
+      return null;
+    }
   }
-  
-  const result = JSON.parse(jsonMatch[0]) as ResearchResult;
+
+  console.log("[Research] Step 2: Formatting research into dashboard JSON (parallel sections)...");
+
+  const extractedFacts = await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}
+
+Extract ALL facts from the research data and return JSON:
+{"companyName":"Full legal name","industry":"","ticker":"or null","headquarters":"City, Country","ceo":"","cfo":"","cro":"or null","employees":50000,"revenue":"with currency","currency":"ISO 4217","locale":"","fiscalYear":"","brandColors":{"primary":"#hex","secondary":"#hex","accent":"#hex"},
+"divisions":[{"id":"div-slug","name":"REAL division name","head":"","revenue":"","revenueLastYear":"","yoyChange":"","description":"","color":"#hex","kpis":[{"name":"INDUSTRY-SPECIFIC KPI","value2023":"","value2024":"","target2025":"","unit":"","trend":"up|down|stable","status":"on-track|at-risk|delayed","source":""}],"okrs":[{"objective":"","keyResults":["","",""],"owner":"","dueDate":"2025-12-31"}],"risks":[{"type":"","level":"high|medium|low","description":"","mitigation":""}]}],
+"strategicPlan":{"name":"","period":"2025-2028","pillars":[{"name":"","description":"","targets":[]}],"financialTargets":{"revenue":"","profit":"","margin":""}},
+"sustainabilityData":{"esgRating":"","carbonTargets":[],"climateMetrics":[{"name":"","value":"","unit":"","target":""}]},
+"leadershipInsights":[{"leader":"","role":"","quote":"","inferredOKR":"","source":""}],
+"questions":[{"id":"q1","question":"","context":"","category":"strategic|financial|operational|technical"}],
+"confidence":0.85}
+Generate 4-8 REAL divisions with 3-5 KPIs, 1-2 OKRs, 1-2 risks each. 3-5 leadership insights. 3-5 questions.`, "extract-facts", 6000);
+
+  const facts = extractedFacts || { companyName, industry: "Unknown", headquarters: "", ceo: "Unknown", cfo: "Unknown", employees: 0, revenue: "Unknown", currency: "EUR", locale: "en-US", fiscalYear: "2024-2025", brandColors: { primary: "#003366", secondary: "#0066cc", accent: "#ff6600" }, divisions: [], strategicPlan: { name: "", period: "2025-2028", pillars: [], financialTargets: {} }, sustainabilityData: {}, leadershipInsights: [], questions: [], confidence: 0.5 };
+  const divs: DivisionData[] = facts.divisions || [];
+  console.log(`[Research] Extracted ${divs.length} divisions, now generating projects/SAFe/interventions programmatically...`);
+
+  const result: ResearchResult = {
+    ...facts,
+    divisions: divs,
+    projects: generateProjects(divs, facts.currency || "EUR", facts.industry),
+    projectFinancials: [],
+    projectResources: [],
+    projectMilestones: [],
+    portfolios: generatePortfolios(divs, facts.ceo),
+    safeHierarchy: generateSafeHierarchy(divs),
+    interventions: generateInterventions(divs, facts.industry),
+    dataSources: sourcesList,
+  };
+
+  result.projectFinancials = generateProjectFinancials(result.projects, facts.currency || "EUR");
+  result.projectResources = generateProjectResources(result.projects);
+  result.projectMilestones = generateProjectMilestones(result.projects);
 
   if (!Array.isArray(result.dataSources)) {
     result.dataSources = [];
