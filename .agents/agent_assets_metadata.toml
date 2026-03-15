@@ -12,3 +12,9 @@ id = "DOgteKIQofKVMpD5bhwUh"
 uri = "file://skinnedspec.md"
 type = "text"
 title = "Skinned Dashboard Wizard — Complete Technical Specification"
+
+[[outputs]]
+id = "xv-fva1lu48YcRnLGDplc"
+uri = "file://docs/research-pipeline-reference.md"
+type = "text"
+title = "Research Pipeline Reference — All 15 Prompts & Response Formats"
