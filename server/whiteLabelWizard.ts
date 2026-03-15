@@ -2006,11 +2006,34 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     for (const div of research.divisions) {
       const scopedDivId = `${configId}-${div.id}`;
       divisionIdMap[div.id] = scopedDivId;
+      const parseRevenueToMillions = (rev?: string): number | null => {
+        if (!rev || rev === "TBD") return null;
+        const cleaned = rev.replace(/[€$£¥,\s]/g, "");
+        const match = cleaned.match(/([\d.]+)\s*(T|B|M|K)?/i);
+        if (!match) return null;
+        const num = parseFloat(match[1]);
+        const suffix = (match[2] || "").toUpperCase();
+        if (suffix === "T") return Math.round(num * 1_000_000);
+        if (suffix === "B") return Math.round(num * 1_000);
+        if (suffix === "M") return Math.round(num);
+        if (suffix === "K") return Math.round(num / 1_000);
+        return Math.round(num);
+      };
+
+      const parseChangePercent = (change?: string): number | null => {
+        if (!change) return null;
+        const match = change.match(/([+-]?\d+\.?\d*)/);
+        return match ? parseFloat(match[1]) : null;
+      };
+
       await tx.insert(divisions).values({
         id: scopedDivId,
         configId,
         name: div.name,
         ceo: div.head,
+        profit2024: parseRevenueToMillions(div.revenue),
+        profit2023: parseRevenueToMillions(div.revenueLastYear),
+        changePercent: parseChangePercent(div.yoyChange),
         description: div.description,
         color: div.color,
       }).onConflictDoNothing();
