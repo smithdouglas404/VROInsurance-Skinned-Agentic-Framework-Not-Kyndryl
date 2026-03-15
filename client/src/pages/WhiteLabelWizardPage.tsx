@@ -685,6 +685,14 @@ function CompanyCard({
   );
 }
 
+interface CompanyCandidate {
+  name: string;
+  ticker?: string;
+  exchange?: string;
+  currency?: string;
+  source: string;
+}
+
 function Step1CompanyInput({
   companyName, setCompanyName, logoPreview, onLogoUpload, onNext, onBack, isLoading, error,
 }: {
@@ -697,6 +705,72 @@ function Step1CompanyInput({
   isLoading: boolean;
   error?: string;
 }) {
+  const [searchQuery, setSearchQuery] = useState(companyName || "");
+  const [candidates, setCandidates] = useState<CompanyCandidate[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState<CompanyCandidate | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [manualMode, setManualMode] = useState(false);
+
+  const handleSearch = async () => {
+    const q = searchQuery.trim();
+    if (q.length < 2) return;
+    setIsSearching(true);
+    setSearchError(null);
+    setCandidates([]);
+    setSelectedCandidate(null);
+    setHasSearched(false);
+    setManualMode(false);
+    setCompanyName("");
+    try {
+      const res = await fetch("/api/white-label/search-company", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: q }),
+      });
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("Session expired — please reload the page and log in again.");
+        if (res.status === 429) throw new Error("Too many searches — please wait a moment and try again.");
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Search failed");
+      }
+      const data = await res.json();
+      const results = data.candidates || [];
+      setCandidates(results);
+      setHasSearched(true);
+      if (results.length === 0) {
+        setCompanyName(q);
+        setManualMode(true);
+      }
+    } catch (err: any) {
+      setSearchError(err.message || "Search failed");
+      setHasSearched(true);
+      setCompanyName(q);
+      setManualMode(true);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectCandidate = (c: CompanyCandidate) => {
+    setSelectedCandidate(c);
+    setCompanyName(c.name);
+    setManualMode(false);
+  };
+
+  const handleUseCustomName = () => {
+    setSelectedCandidate(null);
+    setManualMode(true);
+    setCompanyName(searchQuery.trim());
+  };
+
+  const handleSwitchToManual = () => {
+    setManualMode(true);
+    setSelectedCandidate(null);
+    if (!companyName) setCompanyName(searchQuery.trim());
+  };
+
   return (
     <motion.div
       key="step1"
@@ -710,27 +784,156 @@ function Step1CompanyInput({
           <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-4">
             <Building2 className="w-8 h-8 text-blue-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step1-title">Tell us about the company</h2>
-          <p className="text-slate-500">Enter the company name and our AI will research everything needed to build your dashboard</p>
+          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step1-title">Find your company</h2>
+          <p className="text-slate-500">Search for the company to make sure we research the right one</p>
         </div>
 
         <div className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">Company Name</label>
-            <input
-              type="text"
-              value={companyName}
-              onChange={e => setCompanyName(e.target.value)}
-              placeholder="e.g. JPMorgan Chase, Allianz SE, Tesla Inc..."
-              className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              data-testid="input-company-name"
-              onKeyDown={e => e.key === "Enter" && onNext()}
-            />
+            <label className="block text-sm font-medium text-slate-700 mb-2">Search Company Name</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="e.g. JPMorgan, Allianz, Tesla, Unipol..."
+                className="flex-1 px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                data-testid="input-company-search"
+                onKeyDown={e => e.key === "Enter" && handleSearch()}
+              />
+              <button
+                onClick={handleSearch}
+                disabled={searchQuery.trim().length < 2 || isSearching}
+                className="px-5 py-3 bg-blue-500 hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-medium flex items-center gap-2 transition-colors text-white"
+                data-testid="button-search-company"
+              >
+                {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                Search
+              </button>
+            </div>
           </div>
+
+          {!manualMode && (
+            <div className="text-center">
+              <button
+                onClick={handleSwitchToManual}
+                className="text-sm text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+                data-testid="button-switch-manual"
+              >
+                Or enter the company name manually
+              </button>
+            </div>
+          )}
+
+          {searchError && (
+            <div className="flex items-start gap-2 text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <span className="text-sm">{searchError}</span>
+            </div>
+          )}
+
+          {hasSearched && candidates.length > 0 && !manualMode && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Select the right company ({candidates.length} found)
+              </label>
+              <div className="space-y-2 max-h-64 overflow-y-auto border border-slate-200 rounded-xl p-2">
+                {candidates.map((c, i) => (
+                  <button
+                    key={`${c.name}-${c.ticker}-${i}`}
+                    onClick={() => handleSelectCandidate(c)}
+                    className={`w-full text-left px-4 py-3 rounded-lg transition-all flex items-center justify-between gap-3 ${
+                      selectedCandidate?.name === c.name && selectedCandidate?.ticker === c.ticker
+                        ? "bg-blue-50 border-2 border-blue-500 ring-2 ring-blue-500/20"
+                        : "bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                    }`}
+                    data-testid={`button-candidate-${i}`}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-slate-900 truncate" data-testid={`text-candidate-name-${i}`}>{c.name}</div>
+                      <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                        {c.ticker && <span className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-600">{c.ticker}</span>}
+                        {c.exchange && <span>{c.exchange}</span>}
+                        {c.currency && <span>{c.currency}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${
+                        c.source === "EDGAR" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"
+                      }`}>
+                        {c.source}
+                      </span>
+                      {selectedCandidate?.name === c.name && selectedCandidate?.ticker === c.ticker && (
+                        <CheckCircle2 className="w-5 h-5 text-blue-500" />
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleUseCustomName}
+                className="mt-2 w-full text-left px-4 py-3 rounded-lg bg-white border border-dashed border-slate-300 hover:bg-slate-50 hover:border-slate-400 transition-all text-sm text-slate-600 flex items-center gap-2"
+                data-testid="button-use-custom-name"
+              >
+                <Plus className="w-4 h-4" />
+                Not listed? Use "{searchQuery.trim()}" as entered
+              </button>
+            </div>
+          )}
+
+          {hasSearched && candidates.length === 0 && !searchError && !manualMode && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
+              <p className="text-sm text-slate-600 mb-2">No matches found for "{searchQuery.trim()}"</p>
+              <p className="text-xs text-slate-500">You can still proceed — our AI will try to research this company using other sources.</p>
+            </div>
+          )}
+
+          {manualMode && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">Company Name (manual entry)</label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={e => setCompanyName(e.target.value)}
+                placeholder="Type the full company name..."
+                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                data-testid="input-company-name-manual"
+                onKeyDown={e => e.key === "Enter" && companyName.trim() && onNext()}
+              />
+              {candidates.length > 0 && (
+                <button
+                  onClick={() => setManualMode(false)}
+                  className="mt-2 text-sm text-blue-600 hover:text-blue-800 hover:underline transition-colors"
+                  data-testid="button-back-to-results"
+                >
+                  Back to search results
+                </button>
+              )}
+            </div>
+          )}
+
+          {companyName && (
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-blue-900">Ready to research: {companyName}</p>
+                  {selectedCandidate?.ticker && (
+                    <p className="text-xs text-blue-700 mt-0.5">
+                      {selectedCandidate.ticker} · {selectedCandidate.exchange} · {selectedCandidate.source}
+                    </p>
+                  )}
+                  {manualMode && !selectedCandidate && (
+                    <p className="text-xs text-blue-700 mt-0.5">Manual entry</p>
+                  )}
+                </div>
+                <CheckCircle2 className="w-5 h-5 text-blue-500" />
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
-              Corporate Logo <span className="text-slate-400">(approved version)</span>
+              Corporate Logo <span className="text-slate-400">(optional)</span>
             </label>
             <div className="flex items-center gap-4">
               {logoPreview ? (

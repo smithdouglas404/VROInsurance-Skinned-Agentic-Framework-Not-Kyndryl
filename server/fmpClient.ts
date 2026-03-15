@@ -178,6 +178,30 @@ export async function fetchFmpEsg(ticker: string): Promise<FmpEsgScore | null> {
   return data[0] as FmpEsgScore;
 }
 
+export interface FmpSearchResult {
+  symbol: string;
+  name: string;
+  currency?: string;
+  stockExchange?: string;
+  exchangeShortName?: string;
+}
+
+export async function searchFmpCompanies(query: string): Promise<FmpSearchResult[]> {
+  if (!getApiKey()) return [];
+  let data = await fmpFetch(`/stable/search?query=${encodeURIComponent(query)}&limit=10`);
+  if (!data || !Array.isArray(data) || data.length === 0) {
+    data = await fmpFetch(`/api/v3/search?query=${encodeURIComponent(query)}&limit=10`);
+  }
+  if (!Array.isArray(data)) return [];
+  return data.map((d: any) => ({
+    symbol: d.symbol || "",
+    name: d.name || "",
+    currency: d.currency || undefined,
+    stockExchange: d.stockExchange || undefined,
+    exchangeShortName: d.exchangeShortName || undefined,
+  })).filter((d: FmpSearchResult) => d.symbol && d.name);
+}
+
 export async function searchFmpTicker(companyName: string): Promise<string | null> {
   const known = lookupKnownTicker(companyName);
   if (known) {

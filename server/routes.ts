@@ -5,6 +5,7 @@ import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
+import { searchFmpCompanies } from "./fmpClient";
 import { whiteLabelConfigs } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 import { registerCoPilotRoutes } from "./copilot";
@@ -5940,6 +5941,57 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (err: any) {
       console.error("[TestResearch] Failed:", err);
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/white-label/search-company", isAuthenticated, async (req, res) => {
+    try {
+      const { query } = req.body;
+      if (!query || typeof query !== "string" || query.trim().length < 2) {
+        return res.status(400).json({ error: "Search query must be at least 2 characters" });
+      }
+      const searchQuery = query.trim().substring(0, 100);
+      console.log(`[CompanySearch] Searching for "${searchQuery}"...`);
+
+      const fmpResults = await searchFmpCompanies(searchQuery);
+      const candidates = fmpResults.map((r) => ({
+        name: r.name,
+        ticker: r.symbol,
+        exchange: r.exchangeShortName || r.stockExchange || undefined,
+        currency: r.currency || undefined,
+        source: "FMP" as const,
+      }));
+
+      const seen = new Set(candidates.map(c => c.name.toLowerCase()));
+      try {
+        const { searchEdgarCompany } = await import("./edgarClient");
+        const edgarFilings = await searchEdgarCompany(searchQuery);
+        const edgarCompanies = new Map<string, { name: string; cik: string }>();
+        for (const filing of edgarFilings || []) {
+          const key = filing.companyName.toLowerCase();
+          if (!edgarCompanies.has(key) && !seen.has(key)) {
+            edgarCompanies.set(key, { name: filing.companyName, cik: filing.cik });
+          }
+        }
+        for (const [, ec] of edgarCompanies) {
+          seen.add(ec.name.toLowerCase());
+          candidates.push({
+            name: ec.name,
+            ticker: undefined,
+            exchange: "SEC EDGAR",
+            currency: "USD",
+            source: "EDGAR" as const,
+          });
+        }
+      } catch (e) {
+        console.log(`[CompanySearch] EDGAR search failed (non-fatal):`, e);
+      }
+
+      console.log(`[CompanySearch] Found ${candidates.length} candidates for "${searchQuery}"`);
+      res.json({ candidates });
+    } catch (err: any) {
+      console.error("[CompanySearch] Search failed:", err);
+      res.status(500).json({ error: "Company search failed — please try again" });
     }
   });
 
