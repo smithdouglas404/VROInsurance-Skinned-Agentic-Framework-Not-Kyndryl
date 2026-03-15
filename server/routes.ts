@@ -1791,7 +1791,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/interventions", isAuthenticated, async (req, res) => {
     try {
-      const intervention = await storage.createIntervention(req.body);
+      const { insertInterventionSchema } = await import("@shared/schema");
+      const parsed = insertInterventionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const intervention = await storage.createIntervention(parsed.data);
       
       if (intervention.severity === 'critical' || intervention.severity === 'high') {
         broadcastCriticalAlert({
@@ -1852,7 +1857,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Audit Trail endpoints for traceability
   app.post("/api/audit-trail", isAuthenticated, async (req, res) => {
     try {
-      const entry = await storage.createAuditTrail(req.body);
+      const { insertAuditTrailSchema } = await import("@shared/schema");
+      const parsed = insertAuditTrailSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const entry = await storage.createAuditTrail(parsed.data);
       res.json({ success: true, confirmationCode: entry.confirmationCode, entry });
     } catch (error: any) {
       console.error("Create audit trail error:", error);
@@ -1900,7 +1910,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   const createDiscussionHandler = async (req: any, res: any) => {
     try {
-      const discussion = await storage.createDiscussion(req.body);
+      const { insertAgentDiscussionSchema } = await import("@shared/schema");
+      const parsed = insertAgentDiscussionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const discussion = await storage.createDiscussion(parsed.data);
       res.json(discussion);
     } catch (error: any) {
       console.error("Create discussion error:", error);
@@ -1924,10 +1939,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   const addMessageHandler = async (req: any, res: any) => {
     try {
-      const message = await storage.addDiscussionMessage({
+      const { insertDiscussionMessageSchema } = await import("@shared/schema");
+      const parsed = insertDiscussionMessageSchema.safeParse({
         ...req.body,
         discussionId: req.params.discussionId
       });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const message = await storage.addDiscussionMessage(parsed.data);
       res.json(message);
     } catch (error: any) {
       console.error("Add discussion message error:", error);
@@ -2261,7 +2281,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/alerts", isAuthenticated, async (req, res) => {
     try {
-      const alert = await storage.createAlert(req.body);
+      const { insertAlertSchema } = await import("@shared/schema");
+      const parsed = insertAlertSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const alert = await storage.createAlert(parsed.data);
       res.json({ success: true, alert });
     } catch (error: any) {
       console.error("Create alert error:", error);
@@ -2271,7 +2296,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.patch("/api/alerts/:id/status", isAuthenticated, async (req, res) => {
     try {
-      const { status, userId } = req.body;
+      const alertStatusSchema = z.object({
+        status: z.string().min(1),
+        userId: z.string().optional(),
+      });
+      const parsed = alertStatusSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const { status, userId } = parsed.data;
       const alert = await storage.updateAlertStatus(req.params.id, status, userId);
       res.json({ success: true, alert });
     } catch (error: any) {
@@ -2733,7 +2766,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/portfolios", isAuthenticated, async (req, res) => {
     try {
-      const portfolio = await storage.createPortfolio(req.body);
+      const { insertPortfolioSchema } = await import("@shared/schema");
+      const parsed = insertPortfolioSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const portfolio = await storage.createPortfolio(parsed.data);
       res.json({ success: true, portfolio });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create portfolio" });
@@ -2753,7 +2791,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/value-streams", isAuthenticated, async (req, res) => {
     try {
-      const vs = await storage.createValueStream(req.body);
+      const { insertValueStreamSchema } = await import("@shared/schema");
+      const parsed = insertValueStreamSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const vs = await storage.createValueStream(parsed.data);
       res.json({ success: true, valueStream: vs });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create value stream" });
@@ -2773,7 +2816,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/arts", isAuthenticated, async (req, res) => {
     try {
-      const art = await storage.createArt(req.body);
+      const { insertArtSchema } = await import("@shared/schema");
+      const parsed = insertArtSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const art = await storage.createArt(parsed.data);
       res.json({ success: true, art });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create ART" });
@@ -2793,7 +2841,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/teams", isAuthenticated, async (req, res) => {
     try {
-      const team = await storage.createTeam(req.body);
+      const { insertTeamSchema } = await import("@shared/schema");
+      const parsed = insertTeamSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const team = await storage.createTeam(parsed.data);
       res.json({ success: true, team });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create team" });
@@ -2813,7 +2866,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/program-increments", isAuthenticated, async (req, res) => {
     try {
-      const pi = await storage.createProgramIncrement(req.body);
+      const { insertProgramIncrementSchema } = await import("@shared/schema");
+      const parsed = insertProgramIncrementSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const pi = await storage.createProgramIncrement(parsed.data);
       res.json({ success: true, programIncrement: pi });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create program increment" });
@@ -2833,7 +2891,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/safe/epics", isAuthenticated, async (req, res) => {
     try {
-      const epic = await storage.createEpic(req.body);
+      const { insertEpicSchema } = await import("@shared/schema");
+      const parsed = insertEpicSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const epic = await storage.createEpic(parsed.data);
       res.json({ success: true, epic });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create epic" });
@@ -2878,7 +2941,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/integrations/source-systems", isAuthenticated, async (req, res) => {
     try {
-      const system = await storage.createSourceSystem(req.body);
+      const { insertSourceSystemSchema } = await import("@shared/schema");
+      const parsed = insertSourceSystemSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const system = await storage.createSourceSystem(parsed.data);
       res.json({ success: true, sourceSystem: system });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create source system" });
@@ -2887,7 +2955,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.patch("/api/integrations/source-systems/:id/status", isAuthenticated, async (req, res) => {
     try {
-      const { status } = req.body;
+      const sourceSystemStatusSchema = z.object({
+        status: z.string().min(1),
+      });
+      const parsed = sourceSystemStatusSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const { status } = parsed.data;
       await storage.updateSourceSystemStatus(req.params.id, status);
       res.json({ success: true });
     } catch (error: any) {
@@ -2944,7 +3019,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/integrations/mcp-adapters", isAuthenticated, async (req, res) => {
     try {
-      const adapter = await storage.createMcpAdapter(req.body);
+      const { insertMcpAdapterSchema } = await import("@shared/schema");
+      const parsed = insertMcpAdapterSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const adapter = await storage.createMcpAdapter(parsed.data);
       res.json({ success: true, mcpAdapter: adapter });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create MCP adapter" });
@@ -2964,7 +3044,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/integrations/field-mappings", isAuthenticated, async (req, res) => {
     try {
-      const mapping = await storage.createFieldMapping(req.body);
+      const { insertFieldMappingSchema } = await import("@shared/schema");
+      const parsed = insertFieldMappingSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const mapping = await storage.createFieldMapping(parsed.data);
       res.json({ success: true, fieldMapping: mapping });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create field mapping" });
@@ -2995,7 +3080,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/integrations/ingestion-jobs", isAuthenticated, async (req, res) => {
     try {
-      const job = await storage.createIngestionJob(req.body);
+      const { insertIngestionJobSchema } = await import("@shared/schema");
+      const parsed = insertIngestionJobSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
+      }
+      const job = await storage.createIngestionJob(parsed.data);
       res.json({ success: true, ingestionJob: job });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to create ingestion job" });
