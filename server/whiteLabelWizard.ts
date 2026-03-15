@@ -640,90 +640,53 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
 
-  console.log(`[Research] Step 2: Running AI research for "${companyName}"...`);
+  console.log(`[Research] Step 2: Formatting research into dashboard JSON for "${companyName}"...`);
 
-  let prompt = RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
+  let researchData = `=== COLLECTED RESEARCH DATA FOR "${companyName}" ===\n`;
+  const sourcesList: string[] = [];
 
-  if (edgarContext) {
-    prompt += `\n\n=== VERIFIED SEC EDGAR DATA ===
-The following financial data has been sourced directly from SEC EDGAR (official US Securities filings). 
-Use these EXACT figures for revenue, net income, assets, and other financials — do NOT estimate or hallucinate values when EDGAR data is available.
-Where EDGAR provides YoY data, calculate accurate growth rates.
-If the filing text is included, extract leadership quotes, risk factors, and segment breakdowns from it.
-
-IMPORTANT: In your response, add "SEC EDGAR (CIK ${edgarData!.cik})" to the dataSources array and set confidence to at least 0.90 when EDGAR data is available.
-Also, for any KPI that uses EDGAR-sourced values, set the "source" field to "SEC Filing (10-K ${edgarData!.filings[0]?.filedDate || ''})" or similar.
-
-${edgarContext}`;
+  if (perplexityContext) {
+    researchData += `\n--- PERPLEXITY WEB RESEARCH (Primary Source — real-time internet search with citations) ---\n${perplexityContext}\n`;
+    sourcesList.push("Perplexity Web Research");
   }
 
-  if (dnbContext) {
-    prompt += `\n\n=== VERIFIED DUN & BRADSTREET DATA ===
-The following data comes from Dun & Bradstreet Direct+, a verified business data provider.
-
-${dnbContext}
-
-IMPORTANT:
-- If D&B company profile is provided, use the VERIFIED company name, headquarters, employee count, and revenue figures. Do NOT guess when D&B data is available.
-- If D&B risk assessment is provided, incorporate PAYDEX scores, failure scores, and viability ratings into your enterprise risk categories and division risk assessments.
-- D&B data is especially valuable for non-US companies where EDGAR data may not be available.
-- Add "D&B Direct+" to the dataSources array.`;
+  if (edgarContext) {
+    researchData += `\n--- SEC EDGAR (Verified US Securities Filings) ---\n${edgarContext}\n`;
+    sourcesList.push(`SEC EDGAR (CIK ${edgarData!.cik})`);
   }
 
   if (fmpContext) {
-    prompt += `\n\n=== VERIFIED FINANCIAL MODELING PREP DATA ===
-The following data comes from Financial Modeling Prep (FMP), a verified financial data provider.
+    researchData += `\n--- FINANCIAL MODELING PREP (Verified Financial Data) ---\n${fmpContext}\n`;
+    sourcesList.push("FMP");
+  }
 
-${fmpContext}
-
-IMPORTANT: 
-- If FMP ESG scores are provided, use them EXACTLY in your sustainabilityData.esgRating field — do NOT estimate.
-- If FMP executives are listed, use these VERIFIED names and titles for CEO, CFO, and leadership. Do NOT guess.
-- If FMP compensation data is available, reference it in leadershipInsights.
-- Add "FMP" to the dataSources array for each data type retrieved.`;
+  if (dnbContext) {
+    researchData += `\n--- DUN & BRADSTREET (Verified Business Data) ---\n${dnbContext}\n`;
+    sourcesList.push("D&B Direct+");
   }
 
   if (europeanContext) {
-    prompt += `\n\n=== EUROPEAN COMPANY DATA (Investor Relations & Annual Reports) ===
-The following data has been sourced from the company's European investor relations page and annual report documents.
-Use these for revenue, financial figures, leadership, and strategic priorities — these are PRIMARY sources for European companies.
-If annual report text is included, extract leadership quotes, risk factors, division breakdowns, and financial data from it.
-
-IMPORTANT: Add the European data sources to the dataSources array. If this data includes annual report text, set confidence to at least 0.85.
-
-${europeanContext}`;
+    researchData += `\n--- EUROPEAN DATA (Investor Relations & Annual Reports) ---\n${europeanContext}\n`;
+    sourcesList.push("European IR Data");
   }
 
   if (websiteContext) {
-    prompt += `\n\n${websiteContext}
-
-Use the website data to identify the company's divisions, leadership team, products/services, and strategic priorities.
-Add the website URLs to the dataSources array. If EDGAR data was NOT available, the website is your primary factual source — use it carefully.`;
+    researchData += `\n--- COMPANY WEBSITE ---\n${websiteContext}\n`;
   }
 
-  if (perplexityContext) {
-    prompt += `\n\n=== PERPLEXITY WEB RESEARCH (Real-Time Internet Search) ===
-The following data comes from a real-time internet search performed by Perplexity AI. This is current, web-sourced data with citations.
-Use this data to fill gaps not covered by EDGAR, FMP, D&B, or the company website. 
-When Perplexity provides specific numbers (revenue, employees, etc.) that conflict with EDGAR or FMP, prefer EDGAR/FMP verified data.
-When Perplexity provides information NOT available from other sources (leadership names, divisions, strategic initiatives, competitors), use it with confidence.
+  let prompt = `You are a data formatter. Your ONLY job is to take the research data below and structure it into a specific JSON format for an enterprise dashboard. Do NOT research or invent new facts — use ONLY the data provided below.
 
-IMPORTANT: Add "Perplexity Web Research" to the dataSources array. Include the cited URLs as additional sources.
+${researchData}
 
-${perplexityContext}`;
-  }
+${!hasExternalData ? `NOTE: No external research data was available. Use your knowledge of "${companyName}" to populate the JSON, but set confidence to 0.70 or lower and add a question asking the user to upload documents.\n` : ""}
 
-  if (!hasExternalData) {
-    prompt += `\n\nNOTE: No external data sources (SEC EDGAR, D&B, FMP, or company website) could be retrieved for this company. 
-Your research is based entirely on your training data. Set confidence to 0.70 or lower.
-In your response, add a question asking the user to upload annual reports or financial filings for better accuracy.
-Add "AI Training Data Only (no external sources verified)" to dataSources.
-IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hierarchy, project financials, resources, milestones, and interventions — use industry-standard ratios and realistic values based on company size and sector.`;
-  }
+DATA PRIORITY (when sources conflict): EDGAR > FMP > D&B > European IR > Perplexity > Website
+
+` + RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
 
   const message = await anthropic.messages.create({
-    model: "claude-sonnet-4-5",
-    max_tokens: 32000,
+    model: "claude-haiku-4-5",
+    max_tokens: 16000,
     messages: [{ role: "user", content: prompt }],
   });
 
