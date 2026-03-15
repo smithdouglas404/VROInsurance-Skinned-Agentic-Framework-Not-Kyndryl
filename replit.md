@@ -19,6 +19,15 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
     - Filing document retrieval for extracting leadership quotes and risk factors from actual 10-K text
     - UI shows "SEC EDGAR Verified" badge, links to SEC.gov filings, and tags EDGAR-sourced KPIs
     - Key File: `server/edgarClient.ts`
+  - **European Data Sources**: When EDGAR returns no results and the company is detected as European (via FMP country, company name suffix like S.p.A./AG/SE, or website TLD), the system activates European-specific data collection. Key File: `server/europeanDataClient.ts`
+    - Auto-detects European companies via FMP profile country, corporate suffixes (S.p.A., AG, SE, N.V., etc.), and European website TLDs
+    - Scrapes investor relations pages using country-prioritized URL inference (e.g., `.it` for Italian companies)
+    - Locates and downloads annual report PDFs from IR pages, extracts text via `pdf-parse` for AI analysis
+    - For insurance companies, also searches for Solvency II SFCR report PDFs
+    - Extracts financial highlights and leadership information from IR page HTML
+    - Supports multilingual patterns (Italian, French, German financial terms)
+    - Research chain is: EDGAR → FMP → European Sources (if EU detected) → Website Scrape → AI-only
+    - `researchMethod.europeanDataAvailable` field tracks whether European sources contributed data
   - **FMP Integration (Optional)**: Financial Modeling Prep provides ESG risk scores, company profile, and executive intelligence. Runs in parallel with EDGAR — needs `FMP_API_KEY` env var (free tier: 250 req/day). Key File: `server/fmpClient.ts`
     - ESG Risk Rating: composite score + Environmental, Social, Governance sub-scores
     - Company Profile: verified CEO, sector, industry, market cap, headquarters

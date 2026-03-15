@@ -14,6 +14,7 @@ import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./e
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
+import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
 
 const anthropic = new Anthropic();
 
@@ -214,6 +215,7 @@ export interface ResearchResult {
     fmpEsgAvailable: boolean;
     fmpExecutivesAvailable: boolean;
     dnbAvailable: boolean;
+    europeanDataAvailable: boolean;
   };
   fmpData?: {
     ticker: string;
@@ -530,6 +532,8 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let fmpContext = "";
   let dnbData: DnbCompanyData | null = null;
   let dnbContext = "";
+  let europeanData: EuropeanCompanyData | null = null;
+  let europeanContext = "";
 
   try {
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
@@ -571,6 +575,29 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.error("[Research] FMP lookup failed (non-fatal):", err);
   }
 
+  const fmpCountry = fmpData?.profile?.country;
+  const fmpWebsite = fmpData?.profile?.website;
+  const fmpIndustry = fmpData?.profile?.industry?.toLowerCase() || "";
+  const isInsurance = fmpIndustry.includes("insurance") ||
+    companyName.toLowerCase().includes("insurance") ||
+    companyName.toLowerCase().includes("assicura");
+  const isEuropean = !edgarData && isEuropeanCompany(fmpCountry, companyName, fmpWebsite);
+
+  if (isEuropean) {
+    try {
+      console.log(`[Research] Step 1b2: European company detected — checking European data sources for "${companyName}"...`);
+      europeanData = await researchFromEuropeanSources(companyName, fmpWebsite, fmpCountry, isInsurance);
+      if (europeanData) {
+        europeanContext = buildEuropeanContext(europeanData);
+        console.log(`[Research] European data found: ${europeanData.sources.length} sources`);
+      } else {
+        console.log(`[Research] No European data found for "${companyName}"`);
+      }
+    } catch (err) {
+      console.error("[Research] European data lookup failed (non-fatal):", err);
+    }
+  }
+
   try {
     console.log(`[Research] Step 1c: Scraping company website for "${companyName}"...`);
     const scrapedData = await scrapeCompanyWebsite(companyName);
@@ -585,7 +612,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.error("[Research] Website scrape failed (non-fatal):", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext;
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
@@ -631,6 +658,17 @@ IMPORTANT:
 - If FMP executives are listed, use these VERIFIED names and titles for CEO, CFO, and leadership. Do NOT guess.
 - If FMP compensation data is available, reference it in leadershipInsights.
 - Add "FMP" to the dataSources array for each data type retrieved.`;
+  }
+
+  if (europeanContext) {
+    prompt += `\n\n=== EUROPEAN COMPANY DATA (Investor Relations & Annual Reports) ===
+The following data has been sourced from the company's European investor relations page and annual report documents.
+Use these for revenue, financial figures, leadership, and strategic priorities — these are PRIMARY sources for European companies.
+If annual report text is included, extract leadership quotes, risk factors, division breakdowns, and financial data from it.
+
+IMPORTANT: Add the European data sources to the dataSources array. If this data includes annual report text, set confidence to at least 0.85.
+
+${europeanContext}`;
   }
 
   if (websiteContext) {
@@ -741,6 +779,14 @@ IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hie
     };
   }
 
+  if (europeanData) {
+    for (const src of europeanData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+  }
+
   result.researchMethod = {
     edgarAvailable: !!edgarData,
     websiteScraped: websiteSources.length > 0,
@@ -750,6 +796,7 @@ IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hie
     fmpEsgAvailable: !!fmpData?.esg,
     fmpExecutivesAvailable: (fmpData?.executives?.length || 0) > 0,
     dnbAvailable: !!dnbData,
+    europeanDataAvailable: !!europeanData,
   };
 
   return result;

@@ -18,7 +18,7 @@ function inferCompanyUrl(companyName: string): string[] {
   const slug = cleaned.replace(/[^a-z0-9]+/g, "");
   const slugDash = cleaned.replace(/[^a-z0-9]+/g, "-");
 
-  return [
+  const urls = [
     `https://www.${slug}.com`,
     `https://${slug}.com`,
     `https://www.${slugDash}.com`,
@@ -28,6 +28,16 @@ function inferCompanyUrl(companyName: string): string[] {
     `https://www.${slug}.com/investors`,
     `https://www.${slug}.com/annual-report`,
   ];
+
+  const europeanTlds = [".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".group", ".eu"];
+  for (const tld of europeanTlds) {
+    urls.push(`https://www.${slug}${tld}`);
+    urls.push(`https://www.${slug}${tld}/investor-relations`);
+    urls.push(`https://www.${slug}${tld}/en/investor-relations`);
+    urls.push(`https://www.${slug}${tld}/investors`);
+  }
+
+  return urls;
 }
 
 function stripHtml(html: string): string {
