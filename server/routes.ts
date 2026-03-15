@@ -6,6 +6,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
 import { whiteLabelConfigs } from "@shared/schema";
+import { invalidateConfigCache } from "./storage";
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
 import { generateExecutiveInsights, refreshInsights } from "./executiveInsights";
@@ -13,7 +14,7 @@ import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
@@ -1330,7 +1331,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       ] = await Promise.all([
         storage.getDivisions(),
         storage.getProjects(),
-        db.select().from(projectFinancials),
+        storage.getProjects().then(async ps => {
+          const fins = [];
+          for (const p of ps) {
+            const f = await storage.getProjectFinancials(p.id);
+            if (f) fins.push(f);
+          }
+          return fins;
+        }),
         storage.getCompanyOverview(),
         storage.getAllProjectMetrics(),
         storage.getOkrsWithKeyResults(),
@@ -5955,9 +5963,26 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.post("/api/white-label/switch/:id", async (req, res) => {
     try {
       const { id } = req.params;
+      if (id === "default") {
+        await db.update(whiteLabelConfigs)
+          .set({ appliedAt: null })
+          .where(eq(whiteLabelConfigs.status, "applied"));
+        invalidateConfigCache();
+        return res.json({ success: true, message: "Switched to default (Unipol) configuration" });
+      }
+
       const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, id));
       if (configs.length === 0) {
         return res.status(404).json({ error: "Config not found" });
+      }
+
+      const config = configs[0];
+      if (config.status === "applied") {
+        await db.update(whiteLabelConfigs)
+          .set({ appliedAt: new Date() })
+          .where(eq(whiteLabelConfigs.id, id));
+        invalidateConfigCache();
+        return res.json({ success: true, message: `Switched to ${config.companyName} (instant — data already exists)` });
       }
 
       const result = await applyWhiteLabel(id);
@@ -5971,7 +5996,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/white-label/active", async (_req, res) => {
     try {
       const active = await db.select().from(whiteLabelConfigs)
-        .where(eq(whiteLabelConfigs.status, "applied"))
+        .where(isNotNull(whiteLabelConfigs.appliedAt))
         .orderBy(sql`applied_at DESC NULLS LAST`)
         .limit(1);
       res.json(active[0] || null);

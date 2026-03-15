@@ -6,9 +6,11 @@ import {
   strategicThemes, valueStreams, arts, teams, epics, alerts,
   projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable
 } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
+import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 
 const anthropic = new Anthropic();
 
@@ -115,6 +117,12 @@ export interface ResearchResult {
     ticker?: string;
     filings: Array<{ form: string; filedDate: string; periodEnding: string; url: string }>;
     financials: Record<string, any>;
+  };
+  researchMethod?: {
+    edgarAvailable: boolean;
+    websiteScraped: boolean;
+    documentsUploaded: boolean;
+    needsUpload: boolean;
   };
 }
 
@@ -278,6 +286,8 @@ RULES:
 export async function researchCompany(companyName: string): Promise<ResearchResult> {
   let edgarContext = "";
   let edgarData: EdgarCompanyData | null = null;
+  let websiteContext = "";
+  let websiteSources: string[] = [];
 
   try {
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
@@ -286,10 +296,31 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
       edgarContext = buildEdgarContext(edgarData);
       console.log(`[Research] EDGAR data found: ${edgarData.filings.length} filings, CIK ${edgarData.cik}`);
     } else {
-      console.log(`[Research] No EDGAR data found for "${companyName}" — proceeding with AI-only research`);
+      console.log(`[Research] No EDGAR data found for "${companyName}"`);
     }
   } catch (err) {
     console.error("[Research] EDGAR lookup failed (non-fatal):", err);
+  }
+
+  if (!edgarData || !edgarData.latestFilingText) {
+    try {
+      console.log(`[Research] Step 1b: Scraping company website for "${companyName}"...`);
+      const scrapedData = await scrapeCompanyWebsite(companyName);
+      if (scrapedData) {
+        websiteContext = buildWebsiteContext(scrapedData);
+        websiteSources = scrapedData.sources;
+        console.log(`[Research] Website data found: ${scrapedData.pages.length} pages, ${scrapedData.combinedText.length} chars`);
+      } else {
+        console.log(`[Research] No website data could be scraped for "${companyName}"`);
+      }
+    } catch (err) {
+      console.error("[Research] Website scrape failed (non-fatal):", err);
+    }
+  }
+
+  const hasExternalData = !!edgarContext || !!websiteContext;
+  if (!hasExternalData) {
+    console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
 
   console.log(`[Research] Step 2: Running AI research for "${companyName}"...`);
@@ -309,6 +340,20 @@ Also, for any KPI that uses EDGAR-sourced values, set the "source" field to "SEC
 ${edgarContext}`;
   }
 
+  if (websiteContext) {
+    prompt += `\n\n${websiteContext}
+
+Use the website data to identify the company's divisions, leadership team, products/services, and strategic priorities.
+Add the website URLs to the dataSources array. If EDGAR data was NOT available, the website is your primary factual source — use it carefully.`;
+  }
+
+  if (!hasExternalData) {
+    prompt += `\n\nNOTE: No SEC EDGAR filings or company website data could be retrieved for this company. 
+Your research is based entirely on your training data. Set confidence to 0.70 or lower.
+In your response, add a question asking the user to upload annual reports or financial filings for better accuracy.
+Add "AI Training Data Only (no external sources verified)" to dataSources.`;
+  }
+
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-20250514",
     max_tokens: 16000,
@@ -324,6 +369,10 @@ ${edgarContext}`;
   
   const result = JSON.parse(jsonMatch[0]) as ResearchResult;
 
+  if (!Array.isArray(result.dataSources)) {
+    result.dataSources = [];
+  }
+
   if (edgarData) {
     result.edgarData = {
       cik: edgarData.cik,
@@ -337,9 +386,6 @@ ${edgarContext}`;
       financials: edgarData.financials,
     };
 
-    if (!Array.isArray(result.dataSources)) {
-      result.dataSources = [];
-    }
     if (!result.dataSources.includes(`SEC EDGAR (CIK ${edgarData.cik})`)) {
       result.dataSources.unshift(`SEC EDGAR (CIK ${edgarData.cik})`);
     }
@@ -349,6 +395,19 @@ ${edgarContext}`;
       }
     }
   }
+
+  for (const src of websiteSources) {
+    if (!result.dataSources.includes(src)) {
+      result.dataSources.push(src);
+    }
+  }
+
+  result.researchMethod = {
+    edgarAvailable: !!edgarData,
+    websiteScraped: websiteSources.length > 0,
+    documentsUploaded: false,
+    needsUpload: !hasExternalData,
+  };
 
   return result;
 }
@@ -493,27 +552,29 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   let riskCount = 0;
 
   await db.transaction(async (tx) => {
-    await tx.delete(dependencies);
-    await tx.delete(tasks);
-    await tx.delete(stories);
-    await tx.delete(features);
-    await tx.delete(milestones);
-    await tx.delete(resources);
-    await tx.delete(projectFinancials);
-    await tx.delete(projectMetricsTable);
-    await tx.delete(projectsTable);
-    await tx.delete(divisionKpis);
-    await tx.delete(divisionOkrs);
-    await tx.delete(divisionRisks);
-    await tx.delete(divisions);
-    await tx.delete(companyOverview);
-    await tx.delete(climateMetrics);
-    await tx.delete(enterpriseRisks);
-    await tx.delete(enterpriseRiskCategories);
-    await tx.delete(alerts);
-    await tx.delete(benchmarks);
+    const cfgFilter = (table: any) => eq(table.configId, configId);
+    await tx.delete(dependencies).where(cfgFilter(dependencies));
+    await tx.delete(tasks).where(cfgFilter(tasks));
+    await tx.delete(stories).where(cfgFilter(stories));
+    await tx.delete(features).where(cfgFilter(features));
+    await tx.delete(milestones).where(cfgFilter(milestones));
+    await tx.delete(resources).where(cfgFilter(resources));
+    await tx.delete(projectFinancials).where(cfgFilter(projectFinancials));
+    await tx.delete(projectMetricsTable).where(cfgFilter(projectMetricsTable));
+    await tx.delete(projectsTable).where(cfgFilter(projectsTable));
+    await tx.delete(divisionKpis).where(cfgFilter(divisionKpis));
+    await tx.delete(divisionOkrs).where(cfgFilter(divisionOkrs));
+    await tx.delete(divisionRisks).where(cfgFilter(divisionRisks));
+    await tx.delete(divisions).where(cfgFilter(divisions));
+    await tx.delete(companyOverview).where(cfgFilter(companyOverview));
+    await tx.delete(climateMetrics).where(cfgFilter(climateMetrics));
+    await tx.delete(enterpriseRisks).where(cfgFilter(enterpriseRisks));
+    await tx.delete(enterpriseRiskCategories).where(cfgFilter(enterpriseRiskCategories));
+    await tx.delete(alerts).where(cfgFilter(alerts));
+    await tx.delete(benchmarks).where(cfgFilter(benchmarks));
 
     await tx.insert(companyOverview).values({
+      configId,
       companyName: research.companyName,
       employees: research.employees,
       ceo: research.ceo,
@@ -524,8 +585,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     });
 
     for (const div of research.divisions) {
+      const scopedDivId = `${configId}-${div.id}`;
       await tx.insert(divisions).values({
-        id: div.id,
+        id: scopedDivId,
+        configId,
         name: div.name,
         ceo: div.head,
         description: div.description,
@@ -535,7 +598,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       if (div.kpis && div.kpis.length > 0) {
         for (const kpi of div.kpis) {
           await tx.insert(divisionKpis).values({
-            divisionId: div.id,
+            configId,
+            divisionId: scopedDivId,
             name: kpi.name,
             value2023: kpi.value2023 || null,
             value2024: kpi.value2024,
@@ -549,7 +613,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         }
       } else {
         await tx.insert(divisionKpis).values({
-          divisionId: div.id,
+          configId,
+          divisionId: scopedDivId,
           name: `${div.name} Revenue`,
           value2024: div.revenue,
           target2025: div.revenue,
@@ -564,7 +629,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       if (div.okrs && div.okrs.length > 0) {
         for (const okr of div.okrs) {
           await tx.insert(divisionOkrs).values({
-            divisionId: div.id,
+            configId,
+            divisionId: scopedDivId,
             objective: okr.objective,
             keyResults: JSON.stringify(okr.keyResults),
             owner: okr.owner || div.head,
@@ -577,7 +643,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       if (div.risks && div.risks.length > 0) {
         for (const risk of div.risks) {
           await tx.insert(divisionRisks).values({
-            divisionId: div.id,
+            configId,
+            divisionId: scopedDivId,
             type: risk.type,
             level: risk.level || "medium",
             description: risk.description,
@@ -591,15 +658,17 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     const projectIdMap: Record<string, string> = {};
     
     for (const proj of research.projects) {
-      const projectId = proj.id;
+      const projectId = `${configId}-${proj.id}`;
       projectIdMap[proj.id] = projectId;
+      const scopedDivisionId = proj.divisionId ? `${configId}-${proj.divisionId}` : null;
       
       await tx.insert(projectsTable).values({
         id: projectId,
+        configId,
         name: proj.name,
         description: proj.description,
         status: proj.status || "active",
-        divisionId: proj.divisionId,
+        divisionId: scopedDivisionId,
         priority: proj.priority || "medium",
         budgetTotal: proj.budgetTotal,
         budgetUnit: proj.budgetUnit || config.currency || "$m",
@@ -615,6 +684,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           
           await tx.insert(features).values({
             id: featureId,
+            configId,
             projectId: projectId,
             name: feat.name,
             description: feat.description,
@@ -630,6 +700,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
               
               await tx.insert(stories).values({
                 id: storyId,
+                configId,
                 featureId: featureId,
                 projectId: projectId,
                 name: story.name,
@@ -648,6 +719,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         for (const depId of proj.dependsOn) {
           if (projectIdMap[depId]) {
             await tx.insert(dependencies).values({
+              configId,
               projectId: proj.id,
               name: `Depends on ${depId}`,
               dependencyType: "blocks",
@@ -663,6 +735,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     if (research.sustainabilityData?.climateMetrics) {
       for (const metric of research.sustainabilityData.climateMetrics) {
         await tx.insert(climateMetrics).values({
+          configId,
           category: "operational",
           metricName: metric.name,
           value: parseFloat(metric.value) || 0,
@@ -682,9 +755,11 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     ];
 
     for (const cat of riskCategories) {
-      await tx.insert(enterpriseRiskCategories).values(cat).onConflictDoNothing();
+      const scopedCatId = `${configId}-${cat.id}`;
+      await tx.insert(enterpriseRiskCategories).values({ ...cat, id: scopedCatId, configId }).onConflictDoNothing();
       await tx.insert(enterpriseRisks).values({
-        categoryId: cat.id,
+        configId,
+        categoryId: scopedCatId,
         name: `${cat.name} - ${research.companyName}`,
         description: `Enterprise ${cat.name.toLowerCase()} assessment for ${research.companyName}`,
         severity: "medium",
@@ -700,6 +775,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       })
       .where(eq(whiteLabelConfigs.id, configId));
   });
+
+  invalidateConfigCache();
 
   return {
     success: true,

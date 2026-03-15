@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { projects as projectsTable, divisions as divisionsTable, divisionKpis, divisionOkrs, risks as risksTable, milestones as milestonesTable, projectFinancials, strategicThemes as stTable, valueStreams as vsTable, epics as epicsTable, features as featuresTable, stories as storiesTable, tasks as tasksTable, arts as artsTable, teams as teamsTable, enterpriseRisks as enterpriseRisksTable, enterpriseRiskCategories as enterpriseRiskCategoriesTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { getActiveConfigId } from "./storage";
 
 interface AISignal { type: string; message: string; confidence: number; dataSource: string; }
 interface ProactiveAction { id: string; action: string; impact: string; urgency: string; type: string; isAutonomous?: boolean; }
@@ -59,21 +60,23 @@ interface BUPortfolio {
 }
 
 export async function getPortfolioData() {
+  const cfgId = await getActiveConfigId();
+  const cfgWhere = (table: any) => eq(table.configId, cfgId);
   const [allProjects, allDivisions, allRisks, allMilestones, allStrategicThemes, allValueStreams, allEpics, allFeatures, allStories, allTasks, allArts, allTeams, allEnterpriseRisks, allEnterpriseRiskCategories] = await Promise.all([
-    db.select().from(projectsTable),
-    db.select().from(divisionsTable),
-    db.select().from(risksTable),
-    db.select().from(milestonesTable),
-    db.select().from(stTable),
-    db.select().from(vsTable),
-    db.select().from(epicsTable),
-    db.select().from(featuresTable),
-    db.select().from(storiesTable),
-    db.select().from(tasksTable),
-    db.select().from(artsTable),
-    db.select().from(teamsTable),
-    db.select().from(enterpriseRisksTable),
-    db.select().from(enterpriseRiskCategoriesTable),
+    db.select().from(projectsTable).where(cfgWhere(projectsTable)),
+    db.select().from(divisionsTable).where(cfgWhere(divisionsTable)),
+    db.select().from(risksTable).where(cfgWhere(risksTable)),
+    db.select().from(milestonesTable).where(cfgWhere(milestonesTable)),
+    db.select().from(stTable).where(cfgWhere(stTable)),
+    db.select().from(vsTable).where(cfgWhere(vsTable)),
+    db.select().from(epicsTable).where(cfgWhere(epicsTable)),
+    db.select().from(featuresTable).where(cfgWhere(featuresTable)),
+    db.select().from(storiesTable).where(cfgWhere(storiesTable)),
+    db.select().from(tasksTable).where(cfgWhere(tasksTable)),
+    db.select().from(artsTable).where(cfgWhere(artsTable)),
+    db.select().from(teamsTable).where(cfgWhere(teamsTable)),
+    db.select().from(enterpriseRisksTable).where(cfgWhere(enterpriseRisksTable)),
+    db.select().from(enterpriseRiskCategoriesTable).where(cfgWhere(enterpriseRiskCategoriesTable)),
   ]);
 
   const divMap = new Map(allDivisions.map(d => [d.id, d]));

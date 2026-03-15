@@ -81,12 +81,41 @@ import {
   ingestionSessions, qaReviews, clarifyingQuestions,
   vroMetrics, benchmarks, appConfig, dashboardWidgets,
   notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail,
-  chatMessages, executiveInsights, impactAnalyses, podcasts
+  chatMessages, executiveInsights, impactAnalyses, podcasts,
+  whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, and, inArray, gte } from "drizzle-orm";
+import { eq, desc, and, inArray, gte, isNotNull } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
+
+let cachedConfigId: string | null = null;
+let cachedConfigIdTime = 0;
+const CONFIG_CACHE_MS = 5000;
+
+export async function getActiveConfigId(): Promise<string> {
+  const now = Date.now();
+  if (cachedConfigId && (now - cachedConfigIdTime) < CONFIG_CACHE_MS) {
+    return cachedConfigId;
+  }
+  try {
+    const result = await db.select({ id: whiteLabelConfigs.id })
+      .from(whiteLabelConfigs)
+      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .orderBy(desc(whiteLabelConfigs.appliedAt))
+      .limit(1);
+    cachedConfigId = result.length > 0 ? result[0].id : "default";
+    cachedConfigIdTime = now;
+    return cachedConfigId;
+  } catch {
+    return "default";
+  }
+}
+
+export function invalidateConfigCache() {
+  cachedConfigId = null;
+  cachedConfigIdTime = 0;
+}
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -440,7 +469,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProjects(): Promise<Project[]> {
-    return await db.select().from(projects);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(projects).where(eq(projects.configId, cfgId));
   }
 
   async getProject(id: string): Promise<Project | undefined> {
@@ -795,21 +825,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAlerts(status?: string, category?: string): Promise<Alert[]> {
-    let query = db.select().from(alerts).orderBy(desc(alerts.createdAt));
+    const cfgId = await getActiveConfigId();
+    const cfgFilter = eq(alerts.configId, cfgId);
     if (status && category) {
       return await db.select().from(alerts)
-        .where(and(eq(alerts.status, status), eq(alerts.category, category)))
+        .where(and(eq(alerts.status, status), eq(alerts.category, category), cfgFilter))
         .orderBy(desc(alerts.createdAt));
     } else if (status) {
       return await db.select().from(alerts)
-        .where(eq(alerts.status, status))
+        .where(and(eq(alerts.status, status), cfgFilter))
         .orderBy(desc(alerts.createdAt));
     } else if (category) {
       return await db.select().from(alerts)
-        .where(eq(alerts.category, category))
+        .where(and(eq(alerts.category, category), cfgFilter))
         .orderBy(desc(alerts.createdAt));
     }
-    return await query;
+    return await db.select().from(alerts).where(cfgFilter).orderBy(desc(alerts.createdAt));
   }
 
   async createAlert(alert: InsertAlert): Promise<Alert> {
@@ -1571,10 +1602,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOkrs(businessUnitId?: string): Promise<Okr[]> {
+    const cfgId = await getActiveConfigId();
     if (businessUnitId) {
-      return await db.select().from(okrs).where(eq(okrs.businessUnitId, businessUnitId));
+      return await db.select().from(okrs).where(and(eq(okrs.businessUnitId, businessUnitId), eq(okrs.configId, cfgId)));
     }
-    return await db.select().from(okrs);
+    return await db.select().from(okrs).where(eq(okrs.configId, cfgId));
   }
 
   async getOkr(id: string): Promise<Okr | undefined> {
@@ -1608,13 +1640,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]> {
+    const cfgId = await getActiveConfigId();
     if (projectId) {
-      return await db.select().from(kpis).where(eq(kpis.projectId, projectId));
+      return await db.select().from(kpis).where(and(eq(kpis.projectId, projectId), eq(kpis.configId, cfgId)));
     }
     if (businessUnitId) {
-      return await db.select().from(kpis).where(eq(kpis.businessUnitId, businessUnitId));
+      return await db.select().from(kpis).where(and(eq(kpis.businessUnitId, businessUnitId), eq(kpis.configId, cfgId)));
     }
-    return await db.select().from(kpis);
+    return await db.select().from(kpis).where(eq(kpis.configId, cfgId));
   }
 
   async createKpi(kpi: InsertKpi): Promise<Kpi> {
@@ -1629,10 +1662,11 @@ export class DatabaseStorage implements IStorage {
 
   // SAFe Ontology Methods
   async getStrategicThemes(portfolioId?: string): Promise<StrategicTheme[]> {
+    const cfgId = await getActiveConfigId();
     if (portfolioId) {
-      return await db.select().from(strategicThemes).where(eq(strategicThemes.portfolioId, portfolioId));
+      return await db.select().from(strategicThemes).where(and(eq(strategicThemes.portfolioId, portfolioId), eq(strategicThemes.configId, cfgId)));
     }
-    return await db.select().from(strategicThemes);
+    return await db.select().from(strategicThemes).where(eq(strategicThemes.configId, cfgId));
   }
 
   async createStrategicTheme(theme: InsertStrategicTheme): Promise<StrategicTheme> {
@@ -1656,7 +1690,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPortfolios(): Promise<Portfolio[]> {
-    return await db.select().from(portfolios);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(portfolios).where(eq(portfolios.configId, cfgId));
   }
 
   async getPortfolio(id: string): Promise<Portfolio | undefined> {
@@ -1670,10 +1705,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getValueStreams(portfolioId?: string): Promise<ValueStream[]> {
+    const cfgId = await getActiveConfigId();
     if (portfolioId) {
-      return await db.select().from(valueStreams).where(eq(valueStreams.portfolioId, portfolioId));
+      return await db.select().from(valueStreams).where(and(eq(valueStreams.portfolioId, portfolioId), eq(valueStreams.configId, cfgId)));
     }
-    return await db.select().from(valueStreams);
+    return await db.select().from(valueStreams).where(eq(valueStreams.configId, cfgId));
   }
 
   async createValueStream(vs: InsertValueStream): Promise<ValueStream> {
@@ -1682,10 +1718,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getArts(valueStreamId?: string): Promise<Art[]> {
+    const cfgId = await getActiveConfigId();
     if (valueStreamId) {
-      return await db.select().from(arts).where(eq(arts.valueStreamId, valueStreamId));
+      return await db.select().from(arts).where(and(eq(arts.valueStreamId, valueStreamId), eq(arts.configId, cfgId)));
     }
-    return await db.select().from(arts);
+    return await db.select().from(arts).where(eq(arts.configId, cfgId));
   }
 
   async createArt(art: InsertArt): Promise<Art> {
@@ -1694,10 +1731,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getTeams(artId?: string): Promise<Team[]> {
+    const cfgId = await getActiveConfigId();
     if (artId) {
-      return await db.select().from(teams).where(eq(teams.artId, artId));
+      return await db.select().from(teams).where(and(eq(teams.artId, artId), eq(teams.configId, cfgId)));
     }
-    return await db.select().from(teams);
+    return await db.select().from(teams).where(eq(teams.configId, cfgId));
   }
 
   async createTeam(team: InsertTeam): Promise<Team> {
@@ -1706,10 +1744,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProgramIncrements(artId?: string): Promise<ProgramIncrement[]> {
+    const cfgId = await getActiveConfigId();
     if (artId) {
-      return await db.select().from(programIncrements).where(eq(programIncrements.artId, artId));
+      return await db.select().from(programIncrements).where(and(eq(programIncrements.artId, artId), eq(programIncrements.configId, cfgId)));
     }
-    return await db.select().from(programIncrements);
+    return await db.select().from(programIncrements).where(eq(programIncrements.configId, cfgId));
   }
 
   async createProgramIncrement(pi: InsertProgramIncrement): Promise<ProgramIncrement> {
@@ -1718,16 +1757,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getEpics(portfolioId?: string, valueStreamId?: string): Promise<Epic[]> {
+    const cfgId = await getActiveConfigId();
+    const cfgFilter = eq(epics.configId, cfgId);
     if (portfolioId && valueStreamId) {
-      return await db.select().from(epics).where(and(eq(epics.portfolioId, portfolioId), eq(epics.valueStreamId, valueStreamId)));
+      return await db.select().from(epics).where(and(eq(epics.portfolioId, portfolioId), eq(epics.valueStreamId, valueStreamId), cfgFilter));
     }
     if (portfolioId) {
-      return await db.select().from(epics).where(eq(epics.portfolioId, portfolioId));
+      return await db.select().from(epics).where(and(eq(epics.portfolioId, portfolioId), cfgFilter));
     }
     if (valueStreamId) {
-      return await db.select().from(epics).where(eq(epics.valueStreamId, valueStreamId));
+      return await db.select().from(epics).where(and(eq(epics.valueStreamId, valueStreamId), cfgFilter));
     }
-    return await db.select().from(epics);
+    return await db.select().from(epics).where(cfgFilter);
   }
 
   async createEpic(epic: InsertEpic): Promise<Epic> {
@@ -1736,10 +1777,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCapabilities(epicId?: string): Promise<Capability[]> {
+    const cfgId = await getActiveConfigId();
     if (epicId) {
-      return await db.select().from(capabilities).where(eq(capabilities.epicId, epicId));
+      return await db.select().from(capabilities).where(and(eq(capabilities.epicId, epicId), eq(capabilities.configId, cfgId)));
     }
-    return await db.select().from(capabilities);
+    return await db.select().from(capabilities).where(eq(capabilities.configId, cfgId));
   }
 
   async createCapability(cap: InsertCapability): Promise<Capability> {
@@ -1748,16 +1790,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSprints(piId?: string, teamId?: string): Promise<Sprint[]> {
+    const cfgId = await getActiveConfigId();
+    const cfgFilter = eq(sprints.configId, cfgId);
     if (piId && teamId) {
-      return await db.select().from(sprints).where(and(eq(sprints.programIncrementId, piId), eq(sprints.teamId, teamId)));
+      return await db.select().from(sprints).where(and(eq(sprints.programIncrementId, piId), eq(sprints.teamId, teamId), cfgFilter));
     }
     if (piId) {
-      return await db.select().from(sprints).where(eq(sprints.programIncrementId, piId));
+      return await db.select().from(sprints).where(and(eq(sprints.programIncrementId, piId), cfgFilter));
     }
     if (teamId) {
-      return await db.select().from(sprints).where(eq(sprints.teamId, teamId));
+      return await db.select().from(sprints).where(and(eq(sprints.teamId, teamId), cfgFilter));
     }
-    return await db.select().from(sprints);
+    return await db.select().from(sprints).where(cfgFilter);
   }
 
   async createSprint(sprint: InsertSprint): Promise<Sprint> {
@@ -1882,7 +1926,8 @@ export class DatabaseStorage implements IStorage {
 
   // Division Methods
   async getDivisions(): Promise<Division[]> {
-    return await db.select().from(divisions);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(divisions).where(eq(divisions.configId, cfgId));
   }
 
   async getDivision(id: string): Promise<Division | undefined> {
@@ -2075,7 +2120,8 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
   
   async getCompanyOverview(): Promise<CompanyOverview | undefined> {
-    const result = await db.select().from(companyOverview).limit(1);
+    const cfgId = await getActiveConfigId();
+    const result = await db.select().from(companyOverview).where(eq(companyOverview.configId, cfgId)).limit(1);
     return result[0];
   }
 
@@ -2089,10 +2135,11 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
   
   async getClimateMetrics(category?: string): Promise<ClimateMetric[]> {
+    const cfgId = await getActiveConfigId();
     if (category) {
-      return await db.select().from(climateMetrics).where(eq(climateMetrics.category, category));
+      return await db.select().from(climateMetrics).where(and(eq(climateMetrics.category, category), eq(climateMetrics.configId, cfgId)));
     }
-    return await db.select().from(climateMetrics);
+    return await db.select().from(climateMetrics).where(eq(climateMetrics.configId, cfgId));
   }
 
   async createClimateMetric(metric: InsertClimateMetric): Promise<ClimateMetric> {
@@ -2105,7 +2152,8 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
   
   async getEnterpriseRiskCategories(): Promise<EnterpriseRiskCategory[]> {
-    return await db.select().from(enterpriseRiskCategories);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(enterpriseRiskCategories).where(eq(enterpriseRiskCategories.configId, cfgId));
   }
 
   async createEnterpriseRiskCategory(category: InsertEnterpriseRiskCategory): Promise<EnterpriseRiskCategory> {
@@ -2114,10 +2162,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getEnterpriseRisks(categoryId?: string): Promise<EnterpriseRisk[]> {
+    const cfgId = await getActiveConfigId();
     if (categoryId) {
-      return await db.select().from(enterpriseRisks).where(eq(enterpriseRisks.categoryId, categoryId));
+      return await db.select().from(enterpriseRisks).where(and(eq(enterpriseRisks.categoryId, categoryId), eq(enterpriseRisks.configId, cfgId)));
     }
-    return await db.select().from(enterpriseRisks);
+    return await db.select().from(enterpriseRisks).where(eq(enterpriseRisks.configId, cfgId));
   }
 
   async createEnterpriseRisk(risk: InsertEnterpriseRisk): Promise<EnterpriseRisk> {
@@ -2144,8 +2193,7 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
   
   async seedCompanyData(): Promise<void> {
-    // Check if already seeded
-    const existing = await db.select().from(companyOverview).limit(1);
+    const existing = await db.select().from(companyOverview).where(eq(companyOverview.configId, "default")).limit(1);
     if (existing.length > 0) {
       console.log("[Seed] Company data already exists, skipping...");
       return;
@@ -2504,11 +2552,12 @@ export class DatabaseStorage implements IStorage {
 
   // Benchmarks Methods
   async getBenchmarks(category?: string): Promise<Benchmark[]> {
+    const cfgId = await getActiveConfigId();
     if (category) {
       return await db.select().from(benchmarks)
-        .where(and(eq(benchmarks.category, category), eq(benchmarks.isActive, true)));
+        .where(and(eq(benchmarks.category, category), eq(benchmarks.isActive, true), eq(benchmarks.configId, cfgId)));
     }
-    return await db.select().from(benchmarks).where(eq(benchmarks.isActive, true));
+    return await db.select().from(benchmarks).where(and(eq(benchmarks.isActive, true), eq(benchmarks.configId, cfgId)));
   }
 
   async getBenchmark(id: string): Promise<Benchmark | undefined> {

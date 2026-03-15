@@ -1,4 +1,4 @@
-import { storage } from "./storage";
+import { storage, getActiveConfigId } from "./storage";
 import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
 import { db } from "./db";
 import { vroMetrics, enterpriseRisks } from "@shared/schema";
@@ -264,7 +264,8 @@ async function rotateEnterpriseRisks(): Promise<void> {
   if (riskRotationCounter % 8 !== 0) return;
 
   try {
-    const allRisks = await db.select().from(enterpriseRisks);
+    const cfgId = await getActiveConfigId();
+    const allRisks = await db.select().from(enterpriseRisks).where(eq(enterpriseRisks.configId, cfgId));
     if (allRisks.length === 0) return;
 
     const allHighRisks = allRisks.filter(r => r.severity === 'high');

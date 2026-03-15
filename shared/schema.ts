@@ -55,6 +55,7 @@ export const divisions = pgTable("divisions", {
   description: text("description"),
   color: text("color"), // Brand color hex
   portfolioId: varchar("portfolio_id"), // Link to SAFe portfolio
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -79,6 +80,7 @@ export const divisionKpis = pgTable("division_kpis", {
   trend: text("trend").default("stable"),
   status: text("status").default("on-track"),
   source: text("source"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -98,6 +100,7 @@ export const divisionOkrs = pgTable("division_okrs", {
   keyResults: text("key_results"), // JSON array of key results
   owner: text("owner"),
   dueDate: text("due_date"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -117,6 +120,7 @@ export const divisionRisks = pgTable("division_risks", {
   level: text("level").default("medium"), // low, medium, high
   description: text("description"),
   mitigation: text("mitigation"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -154,6 +158,7 @@ export const companyOverview = pgTable("company_overview", {
   sustainalyticsPercentile: integer("sustainalytics_percentile"),
   sustainalyticsRating: text("sustainalytics_rating"),
   msciRating: text("msci_rating"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -183,6 +188,7 @@ export const climateMetrics = pgTable("climate_metrics", {
   baseYear: integer("base_year"),
   progress: real("progress"),
   source: text("source"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -204,6 +210,7 @@ export const enterpriseRiskCategories = pgTable("enterprise_risk_categories", {
   subtitle: text("subtitle"),
   icon: text("icon"),
   color: text("color"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -221,6 +228,7 @@ export const enterpriseRisks = pgTable("enterprise_risks", {
   description: text("description"),
   severity: text("severity").default("medium"), // low, medium, high
   trend: text("trend").default("stable"), // improving, stable, worsening
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -285,6 +293,7 @@ export const projects = pgTable("projects", {
   scopeDelivered: integer("scope_delivered"),
   scopeTotal: integer("scope_total"),
   scopeUnit: text("scope_unit"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -332,6 +341,7 @@ export const features = pgTable("features", {
   targetPi: text("target_pi"),
   acceptanceCriteria: text("acceptance_criteria"),
   wsjfScore: text("wsjf_score"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -354,6 +364,7 @@ export const stories = pgTable("stories", {
   sprint: text("sprint"),
   assignedTeam: text("assigned_team"),
   acceptanceCriteria: text("acceptance_criteria"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -377,6 +388,7 @@ export const tasks = pgTable("tasks", {
   assignee: text("assignee"),
   skills: text("skills"),
   priority: text("priority").default("medium"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -397,6 +409,7 @@ export const resources = pgTable("resources", {
   team: text("team"),
   skills: text("skills"),
   costRate: text("cost_rate"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -416,6 +429,7 @@ export const milestones = pgTable("milestones", {
   status: text("status").default("pending"),
   deliverables: text("deliverables"),
   piNumber: text("pi_number"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -436,6 +450,7 @@ export const dependencies = pgTable("dependencies", {
   description: text("description"),
   targetProjectId: varchar("target_project_id"),
   impactIfDelayed: text("impact_if_delayed"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -456,6 +471,7 @@ export const projectFinancials = pgTable("project_financials", {
   npv: text("npv"),
   irr: text("irr"),
   paybackMonths: text("payback_months"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -476,6 +492,7 @@ export const risks = pgTable("risks", {
   status: text("status").default("open"),
   mitigation: text("mitigation"),
   owner: text("owner"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -604,6 +621,7 @@ export const projectMetrics = pgTable("project_metrics", {
   unit: text("unit").default("decimal"), // decimal, percentage, days, currency
   agentOwner: text("agent_owner").notNull(), // finops, planning, okr, ocm, tmo
   lastUpdated: timestamp("last_updated").defaultNow(),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -732,6 +750,7 @@ export const alerts = pgTable("alerts", {
   resolvedBy: text("resolved_by"),
   resolvedAt: timestamp("resolved_at"),
   expiresAt: timestamp("expires_at"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -756,6 +775,7 @@ export const okrs = pgTable("okrs", {
   dataSourceUrl: text("data_source_url"), // URL to source document
   dataSourceDate: text("data_source_date"), // Date of source data
   fiscalYear: text("fiscal_year"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -783,6 +803,7 @@ export const keyResults = pgTable("key_results", {
   dataSource: text("data_source"),
   dataSourceUrl: text("data_source_url"),
   lastMeasuredDate: text("last_measured_date"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -839,6 +860,7 @@ export const strategicThemes = pgTable("strategic_themes", {
   budgetAllocation: text("budget_allocation"), // % of portfolio budget
   status: text("status").default("active"), // active, retired, planned
   linkedOkrIds: text("linked_okr_ids"), // JSON array of OKR ids
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -902,6 +924,7 @@ export const valueStreams = pgTable("value_streams", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -937,6 +960,7 @@ export const arts = pgTable("arts", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -973,6 +997,7 @@ export const teams = pgTable("teams", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1010,6 +1035,7 @@ export const programIncrements = pgTable("program_increments", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1053,6 +1079,7 @@ export const epics = pgTable("epics", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1088,6 +1115,7 @@ export const capabilities = pgTable("capabilities", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1122,6 +1150,7 @@ export const sprints = pgTable("sprints", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1618,6 +1647,7 @@ export const benchmarks = pgTable("benchmarks", {
   source: text("source"),
   year: integer("year"),
   isActive: boolean("is_active").default(true),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

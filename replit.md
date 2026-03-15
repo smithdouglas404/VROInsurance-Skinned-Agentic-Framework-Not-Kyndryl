@@ -13,23 +13,26 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
   - Step 3: AI researches the company using Claude (divisions, strategic plan, financials, ESG, brand colors) and generates 21+ projects with dependencies
   - Step 4: Review all findings, answer AI clarifying questions, approve changes
   - Step 5: Atomic transaction replaces all data (divisions, projects, features, stories, dependencies, risks, climate metrics)
-  - **SEC EDGAR Integration (NEW)**: Before AI research, the system queries SEC EDGAR APIs for real financial data:
+  - **SEC EDGAR Integration**: Before AI research, the system queries SEC EDGAR APIs for real financial data:
     - Full-text search API to find 10-K/20-F filings by company name
     - XBRL Company Facts API for structured financial data (revenue, net income, assets, equity, debt, EPS, employees)
     - Filing document retrieval for extracting leadership quotes and risk factors from actual 10-K text
-    - Works for US-listed companies (10-K) and foreign filers (20-F)
-    - EDGAR data is injected into AI prompts with instructions to use exact figures instead of estimates
     - UI shows "SEC EDGAR Verified" badge, links to SEC.gov filings, and tags EDGAR-sourced KPIs
-    - New "Data Sources" tab in Step 3 shows all EDGAR filings, XBRL financials, and provenance
-    - Step 4 review shows verification status (EDGAR-verified vs AI-estimated)
-    - Key File: `server/edgarClient.ts` (EDGAR search, XBRL facts, filing document retrieval)
+    - Key File: `server/edgarClient.ts`
+  - **Website Scraping Fallback**: Research chain is EDGAR → company website scrape → AI-only (with low confidence notice + upload prompt). `server/webScraper.ts` infers homepage/IR page URLs, strips HTML, feeds text to Claude. `researchMethod` field tracks provenance.
+  - **Full Data Segmentation (Multi-Tenant)**: Each white-label config gets its own isolated dataset — no cross-contamination across client demos:
+    - `configId` column added to 30 data tables (divisions, projects, features, stories, tasks, alerts, OKRs, KPIs, epics, teams, ARTs, portfolios, value streams, sprints, capabilities, program increments, risks, milestones, resources, dependencies, project financials, project metrics, climate metrics, enterprise risks, enterprise risk categories, benchmarks, company overview, division KPIs/OKRs/risks, strategic themes, key results)
+    - `getActiveConfigId()` helper in `server/storage.ts` with 5s cache — looks up most recently applied config's ID (falls back to `'default'`)
+    - All SELECT queries filter by active configId — storage.ts, portfolioData.ts, agentSimulation.ts all scoped
+    - `applyWhiteLabel()` uses configId-scoped DELETEs then INSERTs (not delete-all) — seed data under `configId='default'` is preserved
+    - All entity IDs are prefixed with configId to prevent cross-tenant PK collisions (e.g., `${configId}-div-1`)
+    - Switch endpoint (`/api/white-label/switch/:id`): instant for already-applied configs (just updates `appliedAt`); `switch/default` clears `appliedAt` to revert to Unipol seed data
+    - Cache invalidation on config switch via `invalidateConfigCache()`
+    - Key Files: `server/storage.ts` (getActiveConfigId, all scoped queries), `server/whiteLabelWizard.ts` (scoped applyWhiteLabel), `server/portfolioData.ts` (scoped portfolio aggregation)
   - **Dynamic Logo**: `UnipolLogo` component now checks `/api/white-label/active` for uploaded corporate logos, falls back to default SVG
-  - **Dynamic Currency**: All monetary formatting (`formatCurrency`, `formatMoney`, `formatValueWithUnit`, etc.) is now dynamic — reads from active white-label config's `currency` and `locale` fields. Uses `CurrencyProvider` context + module-level sync for non-React code
-  - **Database**: New `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, and application status
-  - **Backend**: `server/whiteLabelWizard.ts` with AI research engine, document analysis, and transactional data replacement
-  - **Settings Integration**: New "White-Label" tab in Settings page to launch the wizard
+  - **Dynamic Currency**: All monetary formatting is now dynamic — reads from active white-label config's `currency` and `locale` fields
+  - **Database**: `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, and application status
   - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/switch/:id`, `/api/white-label/config/:id`, `/api/white-label/active`, `/api/white-label/configs`
-  - **Key Files**: `server/edgarClient.ts` (SEC EDGAR client), `client/src/lib/currency-context.tsx` (React context provider), `client/src/lib/formatters.ts` (dynamic currency symbol), `client/src/lib/utils.ts` (Intl.NumberFormat with dynamic locale/currency)
 
 ## Recent Changes (Feb 2026)
 
