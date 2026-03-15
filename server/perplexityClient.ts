@@ -231,6 +231,85 @@ Provide EXACT FIGURES with currency and year. Reference the annual report sectio
   };
 }
 
+export async function researchProjectsWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+  knownDivisions?: string[],
+  revenue?: string,
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
+  const countryHint = country ? `, headquartered in ${country}` : "";
+  const industryHint = industry ? `, ${industry} sector` : "";
+  const divsHint = knownDivisions?.length ? `\nBusiness divisions: ${knownDivisions.join(", ")}` : "";
+  const revHint = revenue ? `\nAnnual revenue: ${revenue}` : "";
+
+  const systemPrompt = `You are a corporate strategy researcher. Find REAL, publicly announced projects, programs, and initiatives that this company is currently undertaking or has recently announced. Search press releases, investor presentations, annual reports, news articles, and corporate blogs. Only report projects you can verify from public sources.`;
+
+  const query = `Find ALL current and recently announced TRANSFORMATION PROJECTS, TECHNOLOGY INITIATIVES, and STRATEGIC PROGRAMS for ${companyName}${domainHint}${industryHint}${countryHint}.${divsHint}${revHint}
+
+Search for:
+
+**1. DIGITAL TRANSFORMATION & IT PROJECTS**
+- Cloud migration or modernization programs
+- Core system replacements (ERP, CRM, policy admin, claims systems)
+- Data analytics / AI / machine learning initiatives
+- Cybersecurity enhancement programs
+- Mobile app or customer portal projects
+
+**2. STRATEGIC BUSINESS PROGRAMS**
+- M&A integration projects (recent mergers or acquisitions)
+- New market entry or expansion programs
+- Product line launches or redesigns
+- Partnership or distribution channel programs
+- Cost optimization or restructuring initiatives
+
+**3. REGULATORY & COMPLIANCE PROJECTS**
+- Regulatory compliance programs (Solvency II, DORA, ESG reporting, CSRD, Basel III, etc.)
+- Risk management system upgrades
+- Reporting automation initiatives
+
+**4. CUSTOMER & OPERATIONAL INITIATIVES**
+- Customer experience transformation programs
+- Process automation (RPA, workflow) projects
+- Supply chain or distribution modernization
+- Employee experience / HR transformation
+
+**5. SUSTAINABILITY & ESG PROGRAMS**
+- Carbon reduction or net-zero programs
+- Sustainable investment initiatives
+- ESG reporting and measurement projects
+
+For EACH project found, provide:
+- The exact project name (as announced publicly)
+- Brief description (what it does)
+- Budget or investment amount (if disclosed)
+- Timeline (start/end dates or period)
+- Which business division it relates to
+- Source (press release, annual report, news article)
+- Current status (announced, in progress, completed)
+
+Also include any technology vendor partnerships mentioned (e.g., "partnered with Salesforce for CRM", "selected AWS for cloud migration").
+
+List as many real projects as you can find. Be specific — use actual project names, not generic descriptions.`;
+
+  console.log(`[Perplexity] Researching projects/initiatives for ${companyName}...`);
+  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Projects research complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return {
+    content: result.content,
+    citations: result.citations,
+    sources: result.citations.length > 0
+      ? result.citations.map((url: string) => `Perplexity Projects Research: ${url}`)
+      : ["Perplexity Projects Research"],
+  };
+}
+
 export function buildPerplexityContext(result: PerplexityResearchResult): string {
   let context = result.content;
 
