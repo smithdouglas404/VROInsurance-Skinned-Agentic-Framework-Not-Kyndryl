@@ -6,3 +6,9 @@ id = "Z1ReL2zh83KfxLtbKEQlL"
 uri = "file://.local/tasks/datacollection.md"
 type = "text"
 title = "Data Collection Template for White-Label Skinning"
+
+[[outputs]]
+id = "DOgteKIQofKVMpD5bhwUh"
+uri = "file://skinnedspec.md"
+type = "text"
+title = "Skinned Dashboard Wizard — Technical Specification"
