@@ -1271,28 +1271,15 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     console.log(`[Research] Formatting section: ${sectionName}...`);
     try {
       let text = "";
-      if (process.env.XAI_API_KEY) {
-        const grok = new OpenAI({ baseURL: "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY });
-        const completion = await grok.chat.completions.create({
-          model: "grok-3",
-          messages: [
-            { role: "system", content: "You are a business analyst. Return ONLY valid JSON. Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions." },
-            { role: "user", content: sectionPrompt }
-          ],
-          max_tokens: maxTokens,
-          temperature: 0.3,
-          response_format: { type: "json_object" },
-        });
-        text = completion.choices[0]?.message?.content || "";
-        console.log(`[Research] Grok finish_reason: ${completion.choices[0]?.finish_reason}, total chars: ${text.length}`);
-      } else {
-        const message = await anthropic.messages.create({
-          model: "claude-haiku-4-5",
-          max_tokens: maxTokens,
-          messages: [{ role: "user", content: sectionPrompt }],
-        });
-        text = message.content[0].type === "text" ? message.content[0].text : "";
-      }
+      const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
+      const haikuMsg = await anthropic.messages.create({
+        model: "claude-haiku-4-5",
+        max_tokens: maxTokens,
+        messages: [
+          { role: "user", content: `You are a business analyst. Return ONLY valid JSON.\n${systemNote}${sectionPrompt}` }
+        ],
+      });
+      text = haikuMsg.content[0].type === "text" ? haikuMsg.content[0].text : "";
       text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error(`No JSON in ${sectionName} response`);
@@ -1552,187 +1539,99 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
     console.log(`[Research] Q9 returned ${rawReportProjects.length} items but only ${validReportProjects.length} valid — falling back to industry templates`);
   }
 
-  // Q10 + Q11: Extract governance/OKR and OCM data in parallel
-  const [q10_govOkr, q11_ocm] = await Promise.all([
-    callFormatter(`${baseContext}
-
-Extract GOVERNANCE and COMPANY-LEVEL OKR data for ${facts.companyName}.
-
-Known divisions: ${divNamesForQ9}
-CEO: ${facts.ceo}, CFO: ${facts.cfo}
-Industry: ${facts.industry}
-${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
-
-**GOVERNANCE** — extract from Perplexity Governance Research and annual report data:
-- Board size and number of independent directors
-- Board committees (e.g., Audit, Risk, Remuneration, Nomination)
-- Compliance frameworks the company follows (e.g., DORA, Solvency II, SOX, ISO 27001, GDPR)
-- External auditor name and audit opinion type
-- Risk management framework name
-- 5-8 specific compliance/governance items that need ongoing monitoring
-
-**COMPANY OKRs** — extract from strategic plan, investor presentations, and targets:
-- 4-6 company-level objectives (not division-level — those already exist)
-- Each objective should have 2-3 measurable key results
-- Use REAL targets from investor presentations when available
-- Include current value and target value with units
-- Assign each OKR to the most relevant C-suite owner
-
-Return JSON:
-{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Digital Operational Resilience Act implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE by 2025","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Increase combined ratio efficiency","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report 2024"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "governance-okr", 8000),
-
-    callFormatter(`${baseContext}
-
-Extract ORGANIZATIONAL CHANGE MANAGEMENT (OCM) data for ${facts.companyName}.
-
-Company: ${facts.companyName} (${facts.industry}), ${facts.employees} employees
-Divisions: ${divNamesForQ9}
-
-Extract from Perplexity Governance Research, annual report, and any HR/people data:
-
-**1. CHANGE READINESS** — overall assessment: "high", "medium", or "low"
-**2. EMPLOYEE ENGAGEMENT** — score or rating if disclosed (e.g., "78%", "4.2/5")
-**3. TRAINING PROGRAMS** — 3-5 active or planned programs with name, scale, budget, status
-**4. ADOPTION METRICS** — 4-6 metrics tracking digital/transformation adoption
-**5. STAKEHOLDER GROUPS** — 4-6 key stakeholder groups with impact level, readiness, and engagement strategy
-**6. COMMUNICATION PLAN** — 4-5 communication channels/audiences with frequency and owner
-
-If specific data isn't in the research, INFER realistic values based on:
-- Company size (${facts.employees} employees)
-- Industry norms for ${facts.industry}
-- Typical transformation program change management needs
-Mark inferred values with source "inferred from industry benchmarks"
-
-Return JSON:
-{"changeReadiness":"medium","employeeEngagement":"76%","trainingPrograms":[{"name":"Digital Skills Academy","scale":"5000 employees","budget":"2.5","status":"active"}],"adoptionMetrics":[{"name":"Digital Channel Adoption","currentValue":"62","targetValue":"85","unit":"%"}],"stakeholderGroups":[{"name":"Senior Leadership","impact":"high","readiness":"high","strategy":"Executive briefings and steering committee"}],"communicationPlan":[{"audience":"All Employees","channel":"Town Hall + Intranet","frequency":"Monthly","owner":"CHRO"}]}`, "ocm-data", 8000),
-  ]);
-
-  // Validate Q10/Q11 outputs before use
-  const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
-  const safeOcm = q11_ocm && typeof q11_ocm === "object" ? q11_ocm : null;
-  console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
-  console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
-
   // Generate projects now so we can reference them in Q12/Q13/Q14
   const generatedProjects = generateProjects(divs, facts.currency || "EUR", facts.industry, reportProjects);
   const generatedPortfolios = generatePortfolios(divs, facts.ceo);
   const generatedSafe = generateSafeHierarchy(divs);
 
-  // Q12 + Q13 + Q14: Rich alerts (Sonnet), competitor benchmarks (Sonnet), epics + PIs (Sonnet) — in parallel
   const projectSummary = generatedProjects.slice(0, 10).map(p => `${p.name} (${p.divisionId}, budget: ${p.budgetTotal}${p.budgetUnit})`).join("; ");
   const artSummary = generatedSafe.arts.map(a => `${a.name} (id: ${a.id}, vsId: ${a.valueStreamId})`).join("; ");
   const vsSummary = generatedSafe.valueStreams.map(vs => `${vs.name} (id: ${vs.id}, portfolioId: ${vs.portfolioId})`).join("; ");
   const portfolioSummary = generatedPortfolios.map(p => `${p.name} (id: ${p.id})`).join("; ");
   const hasSustainability = !!(facts.sustainabilityData?.esgRating || facts.sustainabilityData?.carbonTargets?.length || facts.sustainabilityData?.climateMetrics?.length);
 
-  async function callSonnet(prompt: string, sectionName: string, maxTokens = 8000): Promise<any> {
-    const start = Date.now();
-    console.log(`[Research] Sonnet formatting: ${sectionName}...`);
-    try {
-      const message = await anthropic.messages.create({
-        model: "claude-sonnet-4-5",
-        max_tokens: maxTokens,
-        messages: [{ role: "user", content: prompt }],
-      });
-      let text = message.content[0].type === "text" ? message.content[0].text : "";
-      text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-      const match = text.match(/\{[\s\S]*\}/);
-      if (!match) throw new Error(`No JSON in ${sectionName} response`);
-      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-      console.log(`[Research] Sonnet ${sectionName} complete (${elapsed}s, ${text.length} chars)`);
-      return JSON.parse(match[0]);
-    } catch (err: any) {
-      console.error(`[Research] Sonnet ${sectionName} failed: ${err.message}`);
-      return null;
-    }
-  }
+  const companyFacts = `Company: ${facts.companyName}, Industry: ${facts.industry}, Revenue: ${facts.revenue}, Employees: ${facts.employees}, CEO: ${facts.ceo}, CFO: ${facts.cfo}, HQ: ${facts.headquarters}, Currency: ${facts.currency}`;
+  const govResearchOnly = perplexityGovernanceContext ? `--- GOVERNANCE RESEARCH ---\n${perplexityGovernanceContext}` : "";
+  const finResearchOnly = perplexityFinancialContext ? `--- FINANCIAL RESEARCH ---\n${perplexityFinancialContext}` : "";
 
-  const [q12_richAlerts, q13_benchmarks, q14_epics] = await Promise.all([
-    callSonnet(`You are an expert SAFe transformation analyst. Generate 6-8 executive-level AI alerts for ${facts.companyName} (${facts.industry}).
-
-Company: ${facts.companyName}
-Revenue: ${facts.revenue}, Employees: ${facts.employees}
-CEO: ${facts.ceo}, CFO: ${facts.cfo}
+  // Q10: Governance + OKRs — use only governance research, not full context
+  console.log(`[Research] Step 3a: Q10 governance/OKR...`);
+  const q10_govOkr = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
+${companyFacts}
 Divisions: ${divNamesForQ9}
-Industry: ${facts.industry}
+${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
+${govResearchOnly}
+
+Extract GOVERNANCE and COMPANY-LEVEL OKR data.
+
+**GOVERNANCE**: Board size, independent directors, committees, compliance frameworks (DORA, Solvency II, GDPR etc), external auditor, risk framework, 5-8 compliance monitoring items.
+**OKRs**: 4-6 company-level objectives with 2-3 key results each, real targets, current/target values, C-suite owners.
+
+Return JSON:
+{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "governance-okr", 6000);
+  const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
+  console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
+
+  // Q11: OCM data — use only governance research
+  console.log(`[Research] Step 3b: Q11 OCM...`);
+  const q11_ocm = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
+${companyFacts}
+Divisions: ${divNamesForQ9}
+${govResearchOnly}
+
+Extract OCM data: change readiness (high/medium/low), employee engagement score, 3-5 training programs, 4-6 adoption metrics, 4-6 stakeholder groups, 4-5 communication plan items. Infer from industry norms if not in research.
+
+Return JSON:
+{"changeReadiness":"medium","employeeEngagement":"76%","trainingPrograms":[{"name":"Digital Skills Academy","scale":"5000 employees","budget":"2.5","status":"active"}],"adoptionMetrics":[{"name":"Digital Channel Adoption","currentValue":"62","targetValue":"85","unit":"%"}],"stakeholderGroups":[{"name":"Senior Leadership","impact":"high","readiness":"high","strategy":"Executive briefings"}],"communicationPlan":[{"audience":"All Employees","channel":"Town Hall","frequency":"Monthly","owner":"CHRO"}]}`, "ocm-data", 6000);
+  const safeOcm = q11_ocm && typeof q11_ocm === "object" ? q11_ocm : null;
+  console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
+
+  // Q12: Rich alerts — use financial research + company facts
+  console.log(`[Research] Step 3c: Q12 rich alerts...`);
+  const q12_richAlerts = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
+${companyFacts}
+Divisions: ${divNamesForQ9}
 Projects: ${projectSummary}
+${finResearchOnly}
 
-Research data summary:
-${researchData.substring(0, 4000)}
-
-For each alert, include:
-- A specific metric being tracked with actual/target values
-- An AI prediction with timeline (e.g., "At current rate, X will reach Y by Q3 2027")
-- A specific recommendation with actionable steps
-- A target persona (division CEO or C-suite executive)
-- A confidence score (75-95%)
-- 2 action buttons (primary + secondary)
-- 2-3 notification routing targets (recipient + channel: email/teams/slack)
-
-Mix alert types: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold.
-Mix severities: 2 high, 2-3 medium, 2-3 low/info.
+Generate 6-8 executive-level AI alerts. Each: title, message (2-3 sentences with metrics), severity, category, metadata with type/metric/value/prediction/recommendation/targetPersona/division/confidence/actions/notifications.
+Mix: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold. Severities: 2 high, 2-3 medium, 2-3 low/info.
 
 Return JSON:
-{"alerts":[{"title":"Alert Title","message":"Detailed 2-3 sentence message with real metrics","severity":"high|medium|low|info","category":"risk|schedule|agent|budget|quality","source":"agent source (e.g., 9M25 Results + Platform Analytics)","sourceEntityType":"division","sourceEntityId":"div-id-slug","metadata":{"type":"anomaly|prediction|recommendation|threshold","metric":"Specific Metric Name","value":"Current value vs target","prediction":"At current rate... prediction with timeline","recommendation":"Specific actionable recommendation","targetPersona":"Division CEO - Name","division":"Division Name","confidence":88,"actions":[{"label":"Action Label","type":"primary"},{"label":"Secondary Action","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"CEO Name","channel":"email"},{"label":"Notify Team","recipient":"Team Name","channel":"teams"}]}}]}`, "rich-alerts", 12000),
+{"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`, "rich-alerts", 8000);
+  const safeRichAlerts = q12_richAlerts?.alerts && Array.isArray(q12_richAlerts.alerts) ? q12_richAlerts.alerts : [];
+  console.log(`[Research] Q12 rich alerts: ${safeRichAlerts.length}`);
 
-    callFormatter(`${baseContext}
+  // Q13: Competitor benchmarks — use financial + general research
+  console.log(`[Research] Step 3d: Q13 competitor benchmarks...`);
+  const q13_benchmarks = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
+${companyFacts}
+${finResearchOnly}
+${perplexityContext ? `--- GENERAL RESEARCH ---\n${perplexityContext.substring(0, 3000)}` : ""}
 
-Extract COMPETITOR BENCHMARK data for ${facts.companyName} in the ${facts.industry} industry.
-
-The Perplexity research already found competitors. Extract those competitor names and their data points.
-Company: ${facts.companyName}, Revenue: ${facts.revenue}, Country: ${facts.headquarters}
-
-Structure 15-25 benchmarks including:
-1. **Market positioning** — ${facts.companyName} + each named competitor with market share %, revenue
-2. **Financial ratios** — Key financial metrics (solvency ratios, combined ratios, margins, ROE) for ${facts.companyName} + competitors — use real values from research
-3. **ESG/Sustainability scores** — ESG scores/ratings found in research for ${facts.companyName} + competitors
-4. **Operational metrics** — Industry-specific metrics found in the research data
-
-Use the REAL competitor names from the Perplexity research. Do NOT invent competitors.
-Each benchmarkKey must be unique: use "competitor-slug-metric-name" format.
-Include the company itself (${facts.companyName}) plus all competitors found.
+Extract COMPETITOR BENCHMARKS for ${facts.companyName} in ${facts.industry}. Use REAL competitor names from research. 15-25 benchmarks: market share, financial ratios, ESG scores, operational metrics. Include ${facts.companyName} itself.
 
 Return JSON:
-{"benchmarks":[{"benchmarkKey":"competitor-slug-metric","name":"Competitor Name - Metric Description","value":22.5,"unit":"%","category":"financial|operational|esg","industry":"${facts.industry}","source":"Source name (e.g., Annual Reports 2024, MSCI ESG Ratings)","year":2024}]}`, "competitor-benchmarks", 8000),
+{"benchmarks":[{"benchmarkKey":"competitor-slug-metric","name":"Competitor - Metric","value":22.5,"unit":"%","category":"financial","industry":"${facts.industry}","source":"Annual Reports 2024","year":2024}]}`, "competitor-benchmarks", 6000);
+  const safeCompetitorBenchmarks = q13_benchmarks?.benchmarks && Array.isArray(q13_benchmarks.benchmarks) ? q13_benchmarks.benchmarks : [];
+  console.log(`[Research] Q13 competitor benchmarks: ${safeCompetitorBenchmarks.length}`);
 
-    callSonnet(`You are a SAFe 6.0 expert. Generate Portfolio Epics and Program Increments for ${facts.companyName}.
-
-Company: ${facts.companyName} (${facts.industry})
-Revenue: ${facts.revenue}, Currency: ${facts.currency}
-Strategic Plan: ${strategicPlanName || "N/A"} (${facts.strategicPlan?.period || "2025-2028"})
-
+  // Q14: Epics + PIs — use project summary + SAFe hierarchy only
+  console.log(`[Research] Step 3e: Q14 epics + PIs...`);
+  const q14_epics = await callFormatter(`You are a SAFe 6.0 expert. Return ONLY valid JSON.
+${companyFacts}
+${strategicPlanName ? `Strategic Plan: "${strategicPlanName}" (${facts.strategicPlan?.period || "2025-2028"})` : ""}
 Portfolios: ${portfolioSummary}
 Value Streams: ${vsSummary}
 ARTs: ${artSummary}
 Projects: ${projectSummary}
 
-Research data:
-${researchData.substring(0, 3000)}
-
-**EPICS** — Generate 8-12 Portfolio Epics that represent large-scale transformation initiatives:
-- Each epic should map to a portfolio and value stream
-- Include Lean Business Case fields: hypothesis, expected outcome, acceptance criteria, MVP definition
-- Include WSJF score (10-40 range), estimated cost and benefit in ${facts.currency}
-- Include T-shirt size (S/M/L/XL), target PI, and progress %
-- Mix types: 60% business, 40% enabler
-- Mix statuses: 40% implementing, 30% analyzing/backlog, 20% funnel, 10% done
-
-**PROGRAM INCREMENTS** — Generate 4-6 PIs for the current planning horizon:
-- Each PI should reference an ART
-- Include PI number (e.g., "25.1", "25.2"), dates, status
-- Include committed/delivered points and predictability %
-- Mix: 1 complete, 2-3 executing, 1-2 planning
+Generate 8-12 Portfolio Epics (map to portfolio/value stream IDs above, WSJF 10-40, hypothesis, MVP, cost/benefit in ${facts.currency}, T-shirt size, progress %) and 4-6 Program Increments (reference ART IDs above, PI numbers, dates, committed/delivered points, predictability %).
 
 Return JSON:
-{"epics":[{"id":"epic-slug","portfolioId":"portfolio-id-from-list","valueStreamId":"vs-id-from-list","name":"Epic Name","description":"2-3 sentence description","type":"business|enabler","status":"funnel|analyzing|backlog|implementing|done","owner":"Owner Name","hypothesis":"If we..., then we expect...","expectedOutcome":"Measurable outcome","acceptanceCriteria":"Comma-separated criteria","estimatedSize":"XL|L|M|S","wsjfScore":"28","mvp":"Minimum viable product definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? "€M" : facts.currency === "GBP" ? "£M" : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"art-id-from-list","name":"PI 25.1 - Theme","description":"PI theme description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"complete|executing|planning","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", 12000),
-  ]);
-
-  const safeRichAlerts = q12_richAlerts?.alerts && Array.isArray(q12_richAlerts.alerts) ? q12_richAlerts.alerts : [];
-  const safeCompetitorBenchmarks = q13_benchmarks?.benchmarks && Array.isArray(q13_benchmarks.benchmarks) ? q13_benchmarks.benchmarks : [];
+{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? "€M" : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", 8000);
   const safeEpics = q14_epics?.epics && Array.isArray(q14_epics.epics) ? q14_epics.epics : [];
   const safePIs = q14_epics?.programIncrements && Array.isArray(q14_epics.programIncrements) ? q14_epics.programIncrements : [];
-  console.log(`[Research] Q12 rich alerts: ${safeRichAlerts.length}`);
-  console.log(`[Research] Q13 competitor benchmarks: ${safeCompetitorBenchmarks.length}`);
   console.log(`[Research] Q14 epics: ${safeEpics.length}, PIs: ${safePIs.length}`);
 
   const result: ResearchResult = {
@@ -2212,6 +2111,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             status: "in-progress",
             storyPoints: feat.storyPoints || "13",
             priority: "high",
+            wsjfScore: feat.wsjfScore || null,
+            targetPi: feat.targetPi || null,
           }).onConflictDoNothing();
 
           if (feat.stories) {
