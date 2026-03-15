@@ -29,19 +29,19 @@ const cadenceIcons: Record<string, React.ReactNode> = {
 export function VROMetricsTable() {
   const { data: challenges = [] } = useChallenges();
   return (
-    <Card className="border-l-4 border-l-[#005EB8]">
+    <Card className="border-l-4 border-l-[var(--color-brand-primary)]">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#005EB8]/10">
-              <Target className="text-[#005EB8]" size={24} />
+            <div className="p-2 rounded-lg bg-[var(--color-brand-primary)]/10">
+              <Target className="text-[var(--color-brand-primary)]" size={24} />
             </div>
             <div>
               <CardTitle className="text-lg">VRO Metrics Framework</CardTitle>
               <p className="text-sm text-muted-foreground">Tracked continuously across all challenges</p>
             </div>
           </div>
-          <Badge variant="outline" className="text-xs border-[#005EB8] text-[#005EB8]">
+          <Badge variant="outline" className="text-xs border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]">
             Kyndryl Framework
           </Badge>
         </div>
@@ -79,7 +79,7 @@ export function VROMetricsTable() {
                         <Badge 
                           key={i} 
                           variant="secondary" 
-                          className="text-xs bg-[#005EB8]/10 text-[#005EB8] border border-[#005EB8]/20"
+                          className="text-xs bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)]/20"
                         >
                           {metric.name}
                         </Badge>
@@ -110,7 +110,7 @@ export function VROMetricsTable() {
                           key={i} 
                           className="inline-flex items-center gap-1 text-xs text-slate-600 bg-slate-100 rounded px-2 py-0.5"
                         >
-                          <CheckCircle size={10} className="text-[#00843D]" />
+                          <CheckCircle size={10} className="text-[var(--color-brand-secondary)]" />
                           {field}
                         </span>
                       ))}
@@ -122,20 +122,20 @@ export function VROMetricsTable() {
           </table>
         </div>
         
-        <div className="mt-4 p-3 bg-gradient-to-r from-[#005EB8]/5 to-[#00843D]/5 rounded-lg border border-[#005EB8]/10">
+        <div className="mt-4 p-3 bg-gradient-to-r from-[var(--color-brand-primary)]/5 to-[var(--color-brand-secondary)]/5 rounded-lg border border-[var(--color-brand-primary)]/10">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Total Metrics:</span>
-                <Badge className="bg-[#005EB8]">{challenges.reduce((sum, c) => sum + c.vroMetrics.length, 0)}</Badge>
+                <Badge style={{ backgroundColor: 'var(--color-brand-primary)' }}>{challenges.reduce((sum, c) => sum + c.vroMetrics.length, 0)}</Badge>
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-muted-foreground">Tracking Fields:</span>
-                <Badge className="bg-[#00843D]">{challenges.reduce((sum, c) => sum + c.coreTrackingFields.length, 0)}</Badge>
+                <Badge style={{ backgroundColor: 'var(--color-brand-secondary)' }}>{challenges.reduce((sum, c) => sum + c.coreTrackingFields.length, 0)}</Badge>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <TrendingUp size={14} className="text-[#00843D]" />
+              <TrendingUp size={14} className="text-[var(--color-brand-secondary)]" />
               <span>Data sourced from Kyndryl VRO Framework</span>
             </div>
           </div>

@@ -202,7 +202,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden" data-testid={`workspace-${project.id}`}>
-      <div className="bg-gradient-to-r from-[#005EB8] to-[#003D7A] p-4 text-white">
+      <div className="bg-gradient-to-r from-[var(--color-brand-primary)] to-[var(--color-brand-primary-hover)] p-4 text-white">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
@@ -437,7 +437,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                           size="sm" 
                           className={cn(
                             "gap-1",
-                            isCompleted ? "bg-gray-400 hover:bg-gray-500" : "bg-[#005EB8] hover:bg-[#003D7A]"
+                            isCompleted ? "bg-gray-400 hover:bg-gray-500" : "bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)]"
                           )}
                           onClick={() => toggleActionComplete(action.id)}
                           data-testid={`button-complete-${action.id}`}
@@ -689,11 +689,11 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && addCollaborationNote()}
-                className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#005EB8]"
+                className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]"
                 data-testid="input-project-comment"
               />
               <Button 
-                className="bg-[#005EB8] hover:bg-[#003D7A]" 
+                className="bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)]" 
                 onClick={addCollaborationNote}
                 data-testid="button-post-comment"
               >

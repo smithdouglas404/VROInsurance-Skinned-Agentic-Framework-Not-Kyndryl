@@ -252,7 +252,7 @@ export function PMOKnowledgeHub() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-[#005EB8]" />
+            <BookOpen className="h-5 w-5 text-[var(--color-brand-primary)]" />
             Knowledge Hub
           </h3>
           <p className="text-sm text-gray-500">Learn from past projects and share your expertise</p>
@@ -265,7 +265,7 @@ export function PMOKnowledgeHub() {
               placeholder="Search knowledge base..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-md w-64 focus:outline-none focus:ring-2 focus:ring-[#005EB8]"
+              className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-md w-64 focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]"
               data-testid="input-search-knowledge"
             />
           </div>
@@ -357,7 +357,7 @@ export function PMOKnowledgeHub() {
                   </div>
                 </div>
 
-                <Button variant="link" size="sm" className="text-xs p-0 h-auto mt-2 text-[#005EB8]" data-testid={`button-view-retro-${retro.id}`}>
+                <Button variant="link" size="sm" className="text-xs p-0 h-auto mt-2 text-[var(--color-brand-primary)]" data-testid={`button-view-retro-${retro.id}`}>
                   View full retrospective →
                 </Button>
               </motion.div>
@@ -375,7 +375,7 @@ export function PMOKnowledgeHub() {
                 variant={playbookCategory === cat ? "default" : "outline"} 
                 className={cn(
                   "cursor-pointer",
-                  playbookCategory === cat ? "bg-[#005EB8]" : "hover:bg-gray-100"
+                  playbookCategory === cat ? "bg-[var(--color-brand-primary)]" : "hover:bg-gray-100"
                 )}
                 onClick={() => setPlaybookCategory(cat)}
                 data-testid={`filter-category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
@@ -442,10 +442,10 @@ export function PMOKnowledgeHub() {
               <input
                 type="text"
                 placeholder="Ask the community or AI assistant..."
-                className="flex-1 px-3 py-2 text-sm border border-blue-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#005EB8] bg-white"
+                className="flex-1 px-3 py-2 text-sm border border-blue-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)] bg-white"
                 data-testid="input-ask-question"
               />
-              <Button className="bg-[#005EB8] hover:bg-[#003D7A]" data-testid="button-ask-question">
+              <Button className="bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)]" data-testid="button-ask-question">
                 Ask
               </Button>
             </div>
@@ -472,7 +472,7 @@ export function PMOKnowledgeHub() {
                     <Button 
                       variant="ghost" 
                       size="sm" 
-                      className="p-1 h-auto hover:text-[#005EB8]" 
+                      className="p-1 h-auto hover:text-[var(--color-brand-primary)]" 
                       onClick={() => handleQaUpvote(item.id)}
                       data-testid={`button-upvote-${item.id}`}
                     >

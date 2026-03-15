@@ -29,11 +29,11 @@ interface BUProgramsSectionProps {
 }
 
 const BU_COLORS: Record<string, string> = {
-  "Motor Insurance": "#005EB8",
-  "Non-Motor Insurance": "#00843D",
-  "Health Insurance": "#0077B6",
-  "Agency Network": "#6B21A8",
-  "Bancassurance": "#424242"
+  "Motor Insurance": "var(--color-brand-primary)",
+  "Non-Motor Insurance": "var(--color-brand-secondary)",
+  "Health Insurance": "var(--color-util-cyan)",
+  "Agency Network": "var(--color-util-purple)",
+  "Bancassurance": "var(--color-neutral-grey700)"
 };
 
 const signalIcons: Record<AISignal["type"], React.ReactNode> = {
@@ -44,10 +44,10 @@ const signalIcons: Record<AISignal["type"], React.ReactNode> = {
 };
 
 const actionTypeColors: Record<ProactiveAction["type"], string> = {
-  mitigate: "#D50032",
-  accelerate: "#00843D",
-  investigate: "#005EB8",
-  escalate: "#f59e0b"
+  mitigate: "var(--color-brand-accent)",
+  accelerate: "var(--color-brand-secondary)",
+  investigate: "var(--color-brand-primary)",
+  escalate: "var(--color-semantic-warning-amber)"
 };
 
 const actionTypeIcons: Record<ProactiveAction["type"], React.ReactNode> = {
@@ -181,7 +181,7 @@ function ProjectDetailModal({
                 <div className="flex items-center gap-3 flex-wrap">
                   <Badge 
                     className="text-white"
-                    style={{ backgroundColor: BU_COLORS[item.bu] || "#005EB8" }}
+                    style={{ backgroundColor: BU_COLORS[item.bu] || "var(--color-brand-primary)" }}
                   >
                     {item.bu}
                   </Badge>
@@ -354,7 +354,7 @@ function ProjectDetailModal({
                           <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
                             <motion.div 
                               className="h-full rounded-full"
-                              style={{ backgroundColor: i === 0 ? "#00843D" : i === 1 ? "#005EB8" : "#9ca3af" }}
+                              style={{ backgroundColor: i === 0 ? "var(--color-brand-secondary)" : i === 1 ? "var(--color-brand-primary)" : "#9ca3af" }}
                               initial={{ width: 0 }}
                               animate={{ width: `${(epic.value / 10) * 100}%` }}
                             />
@@ -379,7 +379,7 @@ function ProjectDetailModal({
                         <YAxis tick={{ fontSize: 10 }} domain={[70, 100]} />
                         <Tooltip contentStyle={{ fontSize: 12 }} />
                         <Bar dataKey="planned" fill="#93c5fd" name="Planned" />
-                        <Bar dataKey="actual" fill="#005EB8" name="Actual" />
+                        <Bar dataKey="actual" fill="var(--color-brand-primary)" name="Actual" />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -494,8 +494,8 @@ function ProjectDetailModal({
                         key={action.id}
                         className="w-full text-left p-3 rounded-lg border-2 transition-all"
                         style={{ 
-                          borderColor: taken ? "#00843D" : actionTypeColors[action.type],
-                          backgroundColor: taken ? "#dcfce7" : "white"
+                          borderColor: taken ? "var(--color-brand-secondary)" : actionTypeColors[action.type],
+                          backgroundColor: taken ? "rgb(220 252 231)" : "white"
                         }}
                         whileHover={{ scale: 1.01, x: 4 }}
                         whileTap={{ scale: 0.99 }}
@@ -512,7 +512,7 @@ function ProjectDetailModal({
                         <div className="flex items-start gap-3">
                           <div 
                             className="p-1.5 rounded text-white"
-                            style={{ backgroundColor: taken ? "#00843D" : actionTypeColors[action.type] }}
+                            style={{ backgroundColor: taken ? "var(--color-brand-secondary)" : actionTypeColors[action.type] }}
                           >
                             {taken ? <CheckCircle size={14} /> : actionTypeIcons[action.type]}
                           </div>
@@ -566,14 +566,14 @@ function ProjectDetailModal({
 // Exported for use in Overview section
 // ============================================================================
 export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfolio; onDrillDown: () => void; mode?: DataMode }) {
-  const healthColor = portfolio.healthScore >= 80 ? "#00843D" : portfolio.healthScore >= 60 ? "#f59e0b" : "#D50032";
+  const healthColor = portfolio.healthScore >= 80 ? "var(--color-brand-secondary)" : portfolio.healthScore >= 60 ? "var(--color-semantic-warning-amber)" : "var(--color-brand-accent)";
   
   const BU_COLORS: Record<string, string> = {
-    "Motor Insurance": "#005EB8",
-    "Non-Motor Insurance": "#00843D",
-    "Health Insurance": "#0077B6",
-    "Agency Network": "#6B21A8",
-    "Bancassurance": "#424242"
+    "Motor Insurance": "var(--color-brand-primary)",
+    "Non-Motor Insurance": "var(--color-brand-secondary)",
+    "Health Insurance": "var(--color-util-cyan)",
+    "Agency Network": "var(--color-util-purple)",
+    "Bancassurance": "var(--color-neutral-grey700)"
   };
 
   return (
@@ -584,7 +584,7 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
     >
       <Card 
         className="h-full hover:shadow-xl transition-all cursor-pointer relative overflow-hidden border-l-4 bg-gradient-to-br from-white to-gray-50 border-t-2 border-t-purple-500"
-        style={{ borderLeftColor: BU_COLORS[portfolio.name] || "#005EB8" }}
+        style={{ borderLeftColor: BU_COLORS[portfolio.name] || "var(--color-brand-primary)" }}
         onClick={onDrillDown}
         data-testid={`portfolio-${portfolio.id}`}
       >
@@ -675,8 +675,8 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
                   className="text-[9px] ml-2"
                   variant={portfolio.okrs[0].status === "on-track" ? "default" : "outline"}
                   style={{ 
-                    backgroundColor: portfolio.okrs[0].status === "on-track" ? "#00843D" : undefined,
-                    color: portfolio.okrs[0].status === "on-track" ? "white" : portfolio.okrs[0].status === "at-risk" ? "#f59e0b" : "#D50032"
+                    backgroundColor: portfolio.okrs[0].status === "on-track" ? "var(--color-brand-secondary)" : undefined,
+                    color: portfolio.okrs[0].status === "on-track" ? "white" : portfolio.okrs[0].status === "at-risk" ? "var(--color-semantic-warning-amber)" : "var(--color-brand-accent)"
                   }}
                 >
                   {portfolio.okrs[0].status}
@@ -719,9 +719,9 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
 // ============================================================================
 function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onViewDetails: () => void }) {
   const statusColors = {
-    green: "#00843D",
-    amber: "#f59e0b",
-    red: "#D50032"
+    green: "var(--color-brand-secondary)",
+    amber: "var(--color-semantic-warning-amber)",
+    red: "var(--color-brand-accent)"
   };
   
   const budgetPercent = (project.budget.spent / project.budget.total) * 100;
@@ -751,7 +751,7 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
             <div>
               <Badge 
                 className="mb-2 text-white text-xs"
-                style={{ backgroundColor: BU_COLORS[project.bu] || "#005EB8" }}
+                style={{ backgroundColor: BU_COLORS[project.bu] || "var(--color-brand-primary)" }}
               >
                 {project.bu}
               </Badge>
@@ -770,7 +770,7 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
           {/* Quick Stats */}
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="p-2 bg-gray-50 rounded">
-              <p className="text-lg font-bold" style={{ color: budgetPercent > 100 ? "#D50032" : "#005EB8" }}>
+              <p className="text-lg font-bold" style={{ color: budgetPercent > 100 ? "var(--color-brand-accent)" : "var(--color-brand-primary)" }}>
                 {Math.round(budgetPercent)}%
               </p>
               <p className="text-[10px] text-muted-foreground">Budget</p>
@@ -880,10 +880,10 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
 // ============================================================================
 function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onViewDetails: () => void }) {
   const statusColors = {
-    accelerating: "#00843D",
-    "on-track": "#005EB8",
-    "at-risk": "#f59e0b",
-    blocked: "#D50032"
+    accelerating: "var(--color-brand-secondary)",
+    "on-track": "var(--color-brand-primary)",
+    "at-risk": "var(--color-semantic-warning-amber)",
+    blocked: "var(--color-brand-accent)"
   };
   
   const valuePercent = program.roiValue > 0 && program.roiValue < 10000 
@@ -914,7 +914,7 @@ function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onVie
             <div>
               <Badge 
                 className="mb-2 text-white text-xs"
-                style={{ backgroundColor: BU_COLORS[program.bu] || "#005EB8" }}
+                style={{ backgroundColor: BU_COLORS[program.bu] || "var(--color-brand-primary)" }}
               >
                 {program.bu}
               </Badge>
@@ -1159,9 +1159,9 @@ function AlertBannerWithNavigation({
 
 function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: UnifiedProject; onViewDetails: () => void; liveAlert?: LiveAgentAlert }) {
   const statusColors = {
-    green: "#00843D",
-    amber: "#f59e0b", 
-    red: "#D50032"
+    green: "var(--color-brand-secondary)",
+    amber: "var(--color-semantic-warning-amber)", 
+    red: "var(--color-brand-accent)"
   };
   
   const budgetPercent = (project.budget.spent / project.budget.total) * 100;
@@ -1212,7 +1212,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
             <div>
               <Badge 
                 className="mb-2 text-white text-xs"
-                style={{ backgroundColor: BU_COLORS[project.bu] || "#005EB8" }}
+                style={{ backgroundColor: BU_COLORS[project.bu] || "var(--color-brand-primary)" }}
               >
                 {project.bu}
               </Badge>
@@ -1632,10 +1632,10 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {riskIssues.slice(0, 4).map((risk, i) => {
               const severityColors = {
-                critical: "#D50032",
-                high: "#f59e0b",
-                medium: "#005EB8",
-                low: "#00843D"
+                critical: "var(--color-brand-accent)",
+                high: "var(--color-semantic-warning-amber)",
+                medium: "var(--color-brand-primary)",
+                low: "var(--color-brand-secondary)"
               };
               
               return (

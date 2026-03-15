@@ -50,12 +50,26 @@
 }
 
 :root {
-  /* Unipol Assicurazioni S.p.A. - Enterprise Transformation 2026 */
-  
-  /* Unipol Deep Blue (Primary): #183A56 - HSL(208, 55%, 22%) */
-  /* Unipol Red (Accent): #C8102E - HSL(350, 83%, 42%) */
-  /* Success Green: #2E7D32 - HSL(122, 46%, 33%) */
-  /* Accent Amber: #F5A623 - HSL(37, 91%, 55%) */
+  --color-brand-primary: #183A56;
+  --color-brand-primary-light: rgba(24, 58, 86, 0.1);
+  --color-brand-primary-hover: #0F2A3E;
+  --color-brand-secondary: #2E7D32;
+  --color-brand-accent: #C8102E;
+  --color-brand-yellow: #F5A623;
+  --color-neutral-white: #FFFFFF;
+  --color-neutral-black: #000000;
+  --color-neutral-grey100: #F5F5F5;
+  --color-neutral-grey300: #E0E0E0;
+  --color-neutral-grey500: #757575;
+  --color-neutral-grey700: #424242;
+  --color-semantic-success: #2E7D32;
+  --color-semantic-warning: #FFC107;
+  --color-semantic-warning-amber: #f59e0b;
+  --color-semantic-error: #C8102E;
+  --color-semantic-info: #183A56;
+  --color-util-purple: #6B21A8;
+  --color-util-cyan: #0077B6;
+  --color-util-gold: #FFD700;
 
   --background: 0 0% 96%;
   --foreground: 0 0% 0%;

@@ -575,7 +575,7 @@ export default function SettingsPage() {
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <Settings className="h-8 w-8 text-[#183A56]" />
+        <Settings className="h-8 w-8 text-[var(--color-brand-primary)]" />
         <div>
           <h1 className="text-2xl font-bold">Settings</h1>
           <p className="text-gray-500">Configure dashboard and system settings</p>

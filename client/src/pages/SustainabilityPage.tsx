@@ -50,15 +50,15 @@ export default function SustainabilityPage() {
   ];
 
   const operationalBreakdown = [
-    { name: "Buildings & Offices", value: 12400, color: "#C50B30" },
-    { name: "Corporate Fleet", value: 8600, color: "#007FAA" },
-    { name: "Business Travel", value: 4200, color: "#f59e0b" },
+    { name: "Buildings & Offices", value: 12400, color: "var(--color-brand-accent)" },
+    { name: "Corporate Fleet", value: 8600, color: "var(--color-brand-primary)" },
+    { name: "Business Travel", value: 4200, color: "var(--color-semantic-warning-amber)" },
     { name: "Data Centers", value: 3800, color: "#6366f1" },
-    { name: "Other Operations", value: 2000, color: "#94a3b8" }
+    { name: "Other Operations", value: 2000, color: "var(--color-neutral-grey500)" }
   ];
 
   const temperatureData = [
-    { name: "Current Portfolio", value: 1.8, fill: "#f59e0b" },
+    { name: "Current Portfolio", value: 1.8, fill: "var(--color-semantic-warning-amber)" },
     { name: "Paris Target", value: 1.5, fill: "#10b981" }
   ];
 
@@ -73,7 +73,7 @@ export default function SustainabilityPage() {
   const investmentPortfolioData = [
     { sector: "Green Bonds", allocation: 620, color: "#10b981" },
     { sector: "SDG Thematic", allocation: 480, color: "#3b82f6" },
-    { sector: "Renewable Energy", allocation: 380, color: "#f59e0b" },
+    { sector: "Renewable Energy", allocation: 380, color: "var(--color-semantic-warning-amber)" },
     { sector: "Social Housing", allocation: 200, color: "#8b5cf6" },
     { sector: "Circular Economy", allocation: 120, color: "#ec4899" }
   ];
@@ -326,7 +326,7 @@ export default function SustainabilityPage() {
                       <YAxis />
                       <Tooltip />
                       <Legend />
-                      <Area type="monotone" dataKey="emissions" stroke="#C50B30" fill="#C50B3020" name="Actual Emissions" />
+                      <Area type="monotone" dataKey="emissions" stroke="var(--color-brand-accent)" fill="#C50B3020" name="Actual Emissions" />
                       <Area type="monotone" dataKey="target" stroke="#10b981" fill="#10b98120" name="SBTi Target Pathway" strokeDasharray="5 5" />
                     </AreaChart>
                   </ResponsiveContainer>

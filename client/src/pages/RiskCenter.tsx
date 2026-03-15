@@ -136,7 +136,7 @@ export default function RiskCenter() {
                   <PolarGrid />
                   <PolarAngleAxis dataKey="subject" tick={{ fontSize: 10 }} />
                   <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 10 }} />
-                  <Radar name="Risk Severity" dataKey="severity" stroke="#C50B30" fill="#C50B30" fillOpacity={0.4} />
+                  <Radar name="Risk Severity" dataKey="severity" stroke="var(--color-brand-accent)" fill="var(--color-brand-accent)" fillOpacity={0.4} />
                 </RadarChart>
               </ResponsiveContainer>
             </CardContent>
@@ -230,9 +230,9 @@ export default function RiskCenter() {
                         }
                         return null;
                       }} />
-                      <Scatter name="Emerging Risks" data={emergingRisksData} fill="#C50B30">
+                      <Scatter name="Emerging Risks" data={emergingRisksData} fill="var(--color-brand-accent)">
                         {emergingRisksData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.impact > 70 && entry.probability > 70 ? "#ef4444" : entry.impact > 50 || entry.probability > 50 ? "#f59e0b" : "#22c55e"} />
+                          <Cell key={`cell-${index}`} fill={entry.impact > 70 && entry.probability > 70 ? "#ef4444" : entry.impact > 50 || entry.probability > 50 ? "var(--color-semantic-warning-amber)" : "#22c55e"} />
                         ))}
                       </Scatter>
                     </ScatterChart>

@@ -134,7 +134,7 @@ export function ScenarioParameters() {
                     <Icon className="h-4 w-4 text-gray-500" />
                     <span className="text-sm font-medium text-gray-700">{param.label}</span>
                   </div>
-                  <span className="text-sm font-bold text-[#005EB8]">
+                  <span className="text-sm font-bold text-[var(--color-brand-primary)]">
                     {param.id === 'investment' ? '€' : ''}{param.value}{param.id === 'investment' ? 'M' : param.unit === '%' ? '%' : ` ${param.unit}`}
                   </span>
                 </div>

@@ -2,6 +2,15 @@ import { createContext, useContext, useEffect, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
 
+function darkenHex(hex: string, amount: number): string {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  const r = Math.max(0, Math.round(parseInt(h.slice(0, 2), 16) * (1 - amount)));
+  const g = Math.max(0, Math.round(parseInt(h.slice(2, 4), 16) * (1 - amount)));
+  const b = Math.max(0, Math.round(parseInt(h.slice(4, 6), 16) * (1 - amount)));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 export interface DivisionConfig {
   id: string;
   name: string;
@@ -247,6 +256,18 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setCompanySlugForStorage(config.companySlug);
   }, [config.companySlug]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--color-brand-primary', config.primaryColor);
+    root.style.setProperty('--color-brand-primary-light', config.primaryColor + '1A');
+    root.style.setProperty('--color-brand-primary-hover', darkenHex(config.primaryColor, 0.2));
+    root.style.setProperty('--color-brand-secondary', config.secondaryColor);
+    root.style.setProperty('--color-brand-accent', config.accentColor);
+    root.style.setProperty('--color-semantic-success', config.secondaryColor);
+    root.style.setProperty('--color-semantic-error', config.accentColor);
+    root.style.setProperty('--color-semantic-info', config.primaryColor);
+  }, [config.primaryColor, config.secondaryColor, config.accentColor]);
 
   useEffect(() => {
     if (!config.isDefault) {

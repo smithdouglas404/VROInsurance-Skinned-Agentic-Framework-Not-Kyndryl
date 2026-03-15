@@ -41,7 +41,7 @@ function NavBar() {
           <UnipolLogo size="md" className="cursor-pointer whitespace-nowrap" />
         </Link>
         <nav className="hidden md:flex gap-6">
-          <Link href="/dashboard" className="text-sm font-medium text-[#005EB8]">Dashboard</Link>
+          <Link href="/dashboard" className="text-sm font-medium text-[var(--color-brand-primary)]">Dashboard</Link>
         </nav>
       </div>
     </header>

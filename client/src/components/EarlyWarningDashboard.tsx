@@ -220,7 +220,7 @@ export function EarlyWarningDashboard() {
                       
                       <div className="grid grid-cols-3 gap-2 text-center text-sm">
                         <div>
-                          <div className="font-semibold text-[#005EB8]">{team.throughput}</div>
+                          <div className="font-semibold text-[var(--color-brand-primary)]">{team.throughput}</div>
                           <div className="text-xs text-muted-foreground">Items/Week</div>
                         </div>
                         <div>
@@ -295,7 +295,7 @@ export function EarlyWarningDashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Rocket className="text-[#005EB8]" />
+                <Rocket className="text-[var(--color-brand-primary)]" />
                 Deployment Pipeline Health
               </CardTitle>
             </CardHeader>
@@ -377,7 +377,7 @@ export function EarlyWarningDashboard() {
                           <div className="text-xs text-muted-foreground">Blockers</div>
                         </div>
                         <div className="text-center">
-                          <div className="font-bold text-[#005EB8]">{huddle.actionItems}</div>
+                          <div className="font-bold text-[var(--color-brand-primary)]">{huddle.actionItems}</div>
                           <div className="text-xs text-muted-foreground">Actions</div>
                         </div>
                       </div>

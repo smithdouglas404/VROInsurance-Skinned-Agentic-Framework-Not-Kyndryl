@@ -1,30 +1,49 @@
+export const cssVar = {
+  brandPrimary: 'var(--color-brand-primary)',
+  brandPrimaryLight: 'var(--color-brand-primary-light)',
+  brandPrimaryHover: 'var(--color-brand-primary-hover)',
+  brandSecondary: 'var(--color-brand-secondary)',
+  brandAccent: 'var(--color-brand-accent)',
+  brandYellow: 'var(--color-brand-yellow)',
+  neutralWhite: 'var(--color-neutral-white)',
+  neutralBlack: 'var(--color-neutral-black)',
+  neutralGrey100: 'var(--color-neutral-grey100)',
+  neutralGrey300: 'var(--color-neutral-grey300)',
+  neutralGrey500: 'var(--color-neutral-grey500)',
+  neutralGrey700: 'var(--color-neutral-grey700)',
+  semanticSuccess: 'var(--color-semantic-success)',
+  semanticWarning: 'var(--color-semantic-warning)',
+  semanticError: 'var(--color-semantic-error)',
+  semanticInfo: 'var(--color-semantic-info)',
+};
+
 export const colors = {
   brand: {
-    blue: "#183A56",
-    teal: "#2E7D32",
-    red: "#C8102E",
-    yellow: "#F5A623",
+    blue: "var(--color-brand-primary)",
+    teal: "var(--color-brand-secondary)",
+    red: "var(--color-brand-accent)",
+    yellow: "var(--color-brand-yellow)",
   },
   
   neutral: {
-    white: "#FFFFFF",
-    black: "#000000",
-    grey100: "#F5F5F5",
-    grey300: "#E0E0E0",
-    grey500: "#757575",
-    grey700: "#424242",
+    white: "var(--color-neutral-white)",
+    black: "var(--color-neutral-black)",
+    grey100: "var(--color-neutral-grey100)",
+    grey300: "var(--color-neutral-grey300)",
+    grey500: "var(--color-neutral-grey500)",
+    grey700: "var(--color-neutral-grey700)",
   },
   
   semantic: {
-    success: "#2E7D32",
-    warning: "#FFC107",
-    error: "#C8102E",
-    info: "#183A56",
+    success: "var(--color-semantic-success)",
+    warning: "var(--color-semantic-warning)",
+    error: "var(--color-semantic-error)",
+    info: "var(--color-semantic-info)",
   },
   
   mobile: {
-    primary: "#C8102E",
-    secondary: "#183A56",
+    primary: "var(--color-brand-accent)",
+    secondary: "var(--color-brand-primary)",
     background: "#F6F6F6",
   }
 };

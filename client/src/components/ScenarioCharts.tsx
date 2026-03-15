@@ -108,9 +108,9 @@ export function ScenarioCycleTimeChart({ scenario, stage, refreshKey }: Scenario
                   <stop offset="95%" stopColor={stageColor} stopOpacity={0}/>
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="month" stroke="#757575" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}d`} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="month" stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}d`} />
               <Tooltip contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }} />
               <Area 
                 type="monotone" 
@@ -186,9 +186,9 @@ export function ScenarioBenefitsChart({ scenario, stage, refreshKey }: ScenarioC
         <div className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="quarter" stroke="#757575" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="quarter" stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
               <Tooltip cursor={{ fill: 'rgba(0,0,0,0.05)' }} contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }} />
               <Bar dataKey="forecasted" name="Forecasted" fill={stageColor} radius={[4, 4, 0, 0]} barSize={25} opacity={0.3} />
               <Bar dataKey="realized" name="Realized" fill="hsl(148, 100%, 26%)" radius={[4, 4, 0, 0]} barSize={25} />
@@ -311,9 +311,9 @@ export function ScenarioEfficiencyChart({ scenario, stage, refreshKey }: Scenari
         <div className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="month" stroke="#757575" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={11} tickLine={false} axisLine={false} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="month" stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }} />
               <Area type="monotone" dataKey="manual" stackId="1" stroke="hsl(51, 100%, 50%)" fill="hsl(51, 100%, 50%)" name="Manual" fillOpacity={0.8} />
               <Area type="monotone" dataKey="automated" stackId="1" stroke={stageColor} fill={stageColor} name="Automated" fillOpacity={0.8} />
@@ -369,9 +369,9 @@ export function ScenarioGovernanceChart({ scenario, stage, refreshKey }: Scenari
         <div className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart layout="vertical" data={data} margin={{ top: 10, right: 30, left: 30, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e0e0e0" />
-              <XAxis type="number" domain={[0, 100]} stroke="#757575" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis type="category" dataKey="category" stroke="#757575" fontSize={10} tickLine={false} axisLine={false} width={90} />
+              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis type="number" domain={[0, 100]} stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="category" stroke="var(--color-neutral-grey500)" fontSize={10} tickLine={false} axisLine={false} width={90} />
               <Tooltip cursor={{ fill: 'rgba(0,0,0,0.05)' }} contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }} />
               <Bar dataKey="score" name="Score" fill="hsl(148, 100%, 26%)" radius={[0, 4, 4, 0]} barSize={16} />
             </BarChart>

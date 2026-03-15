@@ -633,7 +633,7 @@ export default function MCPConfigPage() {
           </Link>
           <div className="h-8 w-px bg-gray-200" />
           <div className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-[#183A56]" />
+            <Settings className="h-5 w-5 text-[var(--color-brand-primary)]" />
             <span className="font-semibold text-lg">MCP Configuration</span>
           </div>
         </div>
@@ -1259,19 +1259,19 @@ export default function MCPConfigPage() {
                               </div>
                               <div className="grid grid-cols-4 gap-3 text-center">
                                 <div>
-                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.epics}</div>
+                                  <div className="text-lg font-bold text-[var(--color-brand-primary)]">{opSyncResult.counts.epics}</div>
                                   <div className="text-xs text-gray-500">Epics</div>
                                 </div>
                                 <div>
-                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.features}</div>
+                                  <div className="text-lg font-bold text-[var(--color-brand-primary)]">{opSyncResult.counts.features}</div>
                                   <div className="text-xs text-gray-500">Features</div>
                                 </div>
                                 <div>
-                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.stories}</div>
+                                  <div className="text-lg font-bold text-[var(--color-brand-primary)]">{opSyncResult.counts.stories}</div>
                                   <div className="text-xs text-gray-500">Stories</div>
                                 </div>
                                 <div>
-                                  <div className="text-lg font-bold text-[#183A56]">{opSyncResult.counts.tasks}</div>
+                                  <div className="text-lg font-bold text-[var(--color-brand-primary)]">{opSyncResult.counts.tasks}</div>
                                   <div className="text-xs text-gray-500">Tasks</div>
                                 </div>
                               </div>

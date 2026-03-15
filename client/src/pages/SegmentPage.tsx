@@ -880,7 +880,7 @@ export default function SegmentPage() {
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Bar dataKey="2023" fill="#94a3b8" name="2023" />
+                        <Bar dataKey="2023" fill="var(--color-neutral-grey500)" name="2023" />
                         <Bar dataKey="2024" fill="#059669" name="2024" />
                         <Bar dataKey="Target" fill="#10b981" name="Target" />
                       </BarChart>

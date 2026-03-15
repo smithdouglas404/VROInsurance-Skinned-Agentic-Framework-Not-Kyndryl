@@ -162,7 +162,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
     const isItemActive = activeTab === item.id && isOnDashboard;
-    const activeClass = "bg-[#005EB8] text-white";
+    const activeClass = "bg-[var(--color-brand-primary)] text-white";
     
     const button = (
       <button
@@ -243,7 +243,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
                 className={cn(
                   "mx-2 mb-1 px-3 py-2.5 rounded-lg cursor-pointer transition-all group relative",
                   active 
-                    ? "bg-[#005EB8] text-white" 
+                    ? "bg-[var(--color-brand-primary)] text-white" 
                     : "hover:bg-gray-100 text-gray-700",
                   collapsed && "flex justify-center"
                 )}
@@ -435,7 +435,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
                 onClick={() => handleNavClick(item.id)}
                 className={cn(
                   "w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3",
-                  isItemActive ? "bg-[#005EB8] text-white" : "hover:bg-gray-100 text-gray-700"
+                  isItemActive ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700"
                 )}
                 data-testid={`nav-mobile-${item.id}`}
               >
@@ -462,7 +462,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
               <div
                 className={cn(
                   "mx-2 mb-1 px-3 py-2.5 rounded-lg cursor-pointer transition-all group relative",
-                  active ? "bg-[#005EB8] text-white" : "hover:bg-gray-100 text-gray-700"
+                  active ? "bg-[var(--color-brand-primary)] text-white" : "hover:bg-gray-100 text-gray-700"
                 )}
                 data-testid={`sidebar-mobile-agent-${agent.id}`}
               >

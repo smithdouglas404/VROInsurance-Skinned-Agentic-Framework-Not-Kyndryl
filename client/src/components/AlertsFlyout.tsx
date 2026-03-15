@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const priorityColors: Record<string, string> = {
-  critical: "#D50032",
-  high: "#f59e0b",
-  medium: "#005EB8",
-  low: "#00843D"
+  critical: "var(--color-brand-accent)",
+  high: "var(--color-semantic-warning-amber)",
+  medium: "var(--color-brand-primary)",
+  low: "var(--color-brand-secondary)"
 };
 
 const typeIcons: Record<SimulationEventType, React.ReactNode> = {

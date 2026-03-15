@@ -152,7 +152,7 @@ export function PMOPipeline({ onDrillDown }: PMOPipelineProps) {
                           <div className="flex items-center gap-2 mt-1.5">
                             <div className="flex-1 bg-gray-100 rounded-full h-1">
                               <div 
-                                className="bg-[#005EB8] h-1 rounded-full transition-all"
+                                className="bg-[var(--color-brand-primary)] h-1 rounded-full transition-all"
                                 style={{ width: `${(project.deliverables.completed / project.deliverables.total) * 100}%` }}
                               />
                             </div>

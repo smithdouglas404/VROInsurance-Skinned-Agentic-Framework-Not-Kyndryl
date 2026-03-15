@@ -18,10 +18,10 @@ import { useConfirmationToast } from "@/hooks/useConfirmationToast";
 import { TraceabilityDrawer } from "@/components/TraceabilityDrawer";
 
 const priorityColors: Record<string, string> = {
-  critical: "#D50032",
-  high: "#f59e0b",
-  medium: "#005EB8",
-  low: "#00843D"
+  critical: "var(--color-brand-accent)",
+  high: "var(--color-semantic-warning-amber)",
+  medium: "var(--color-brand-primary)",
+  low: "var(--color-brand-secondary)"
 };
 
 const typeIcons: Record<string, React.ReactNode> = {
@@ -42,10 +42,10 @@ const actionIcons: Record<string, React.ReactNode> = {
 };
 
 const actionColors: Record<string, string> = {
-  mitigate: "#D50032",
-  accelerate: "#00843D",
-  investigate: "#005EB8",
-  escalate: "#f59e0b"
+  mitigate: "var(--color-brand-accent)",
+  accelerate: "var(--color-brand-secondary)",
+  investigate: "var(--color-brand-primary)",
+  escalate: "var(--color-semantic-warning-amber)"
 };
 
 interface AgentAction {
@@ -70,7 +70,7 @@ function generateAgentActions(event: SimulationEvent): AgentAction[] {
       question: `Shall I send an urgent notification to the ${ownerTitle}?`,
       description: `I'll draft a priority alert email highlighting the risk and requesting immediate review of ${entityName}.`,
       icon: <Mail size={18} />,
-      color: '#D50032',
+      color: 'var(--color-brand-accent)',
       status: 'pending'
     });
     baseActions.push({
@@ -78,7 +78,7 @@ function generateAgentActions(event: SimulationEvent): AgentAction[] {
       question: 'Would you like me to schedule an emergency risk review meeting?',
       description: `I can find the next available slot for key stakeholders and send calendar invites for a 30-minute risk assessment.`,
       icon: <Calendar size={18} />,
-      color: '#f59e0b',
+      color: 'var(--color-semantic-warning-amber)',
       status: 'pending'
     });
   }
@@ -89,7 +89,7 @@ function generateAgentActions(event: SimulationEvent): AgentAction[] {
       question: `Should I request a status update from the ${ownerTitle}?`,
       description: `I'll send a friendly request for the latest progress update and any blockers they're facing on ${entityName}.`,
       icon: <MessageSquare size={18} />,
-      color: '#005EB8',
+      color: 'var(--color-brand-primary)',
       status: 'pending'
     });
   }
@@ -100,7 +100,7 @@ function generateAgentActions(event: SimulationEvent): AgentAction[] {
       question: 'Want me to notify the team about this acceleration opportunity?',
       description: `I'll share this insight with the delivery team and suggest a quick sync to capture the value window.`,
       icon: <Rocket size={18} />,
-      color: '#00843D',
+      color: 'var(--color-brand-secondary)',
       status: 'pending'
     });
   }
@@ -228,7 +228,7 @@ export function LiveEventDrawer() {
                     <Target size={16} /> Related Entity
                   </h4>
                   <div className="flex items-center gap-3">
-                    <Badge className="bg-[#005EB8] text-white">{selectedEvent.relatedEntity.bu}</Badge>
+                    <Badge className="bg-[var(--color-brand-primary)] text-white">{selectedEvent.relatedEntity.bu}</Badge>
                     <span className="font-medium">{selectedEvent.relatedEntity.name}</span>
                     <Badge variant="outline" className="capitalize">{selectedEvent.relatedEntity.type}</Badge>
                   </div>

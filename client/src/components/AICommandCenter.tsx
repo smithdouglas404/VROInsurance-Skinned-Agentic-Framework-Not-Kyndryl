@@ -49,11 +49,11 @@ import {
 } from "lucide-react";
 
 const LG = {
-  blue: "#005EB8",
-  teal: "#00843D",
-  red: "#D50032",
-  yellow: "#FFD700",
-  grey: "#757575",
+  blue: "var(--color-brand-primary)",
+  teal: "var(--color-brand-secondary)",
+  red: "var(--color-brand-accent)",
+  yellow: "var(--color-util-gold)",
+  grey: "var(--color-neutral-grey500)",
 };
 
 function formatTimeAgo(date: Date): string {
@@ -308,7 +308,7 @@ function TaskCard({ task, taskStatus, onApprove, onStart }: TaskCardProps) {
                   className="w-6 h-6 rounded-full flex items-center justify-center text-xs"
                   style={{ 
                     backgroundColor: a.status === "approved" ? LG.teal + "20" : 
-                                     a.status === "rejected" ? LG.red + "20" : "#f3f4f6"
+                                     a.status === "rejected" ? LG.red + "20" : "var(--color-neutral-grey100)"
                   }}
                   title={`${p?.name}: ${a.status}`}
                 >
@@ -391,7 +391,7 @@ function CollaborationFeed({
                 <div key={msg.id} className="flex items-start gap-2">
                   <div 
                     className="w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0"
-                    style={{ backgroundColor: msg.isAI ? LG.blue + "20" : "#f3f4f6" }}
+                    style={{ backgroundColor: msg.isAI ? LG.blue + "20" : "var(--color-neutral-grey100)" }}
                   >
                     {msg.isAI ? <Brain size={12} /> : persona?.avatar}
                   </div>

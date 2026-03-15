@@ -36,11 +36,11 @@ import {
 
 // Mobile-only colors (L&G Design System - Art of the Possible section only)
 const MOBILE = {
-  red: "#C50B30",
-  blue: "#007FAA",
-  grey: "#F6F6F6",
-  white: "#FFFFFF",
-  dark: "#1a1a1a",
+  red: "var(--color-brand-accent)",
+  blue: "var(--color-brand-primary)",
+  grey: "var(--color-neutral-grey100)",
+  white: "var(--color-neutral-white)",
+  dark: "var(--color-neutral-black)",
 };
 
 interface ArtOfPossibleFlyoutProps {
@@ -128,7 +128,7 @@ export function ArtOfPossibleFlyout({ open, onOpenChange }: ArtOfPossibleFlyoutP
   const getSeverityColor = (severity: AIAlert["severity"]) => {
     switch (severity) {
       case "critical": return MOBILE.red;
-      case "warning": return "#FFC107";
+      case "warning": return "var(--color-semantic-warning)";
       case "info": return MOBILE.blue;
     }
   };
@@ -167,7 +167,7 @@ export function ArtOfPossibleFlyout({ open, onOpenChange }: ArtOfPossibleFlyoutP
                 <Badge 
                   variant={scenarioMode === "asIs" ? "default" : "outline"}
                   className="cursor-pointer"
-                  style={{ backgroundColor: scenarioMode === "asIs" ? "#757575" : "transparent" }}
+                  style={{ backgroundColor: scenarioMode === "asIs" ? "var(--color-neutral-grey500)" : "transparent" }}
                   onClick={() => setScenarioMode("asIs")}
                 >
                   AS-IS
@@ -293,7 +293,7 @@ export function ArtOfPossibleFlyout({ open, onOpenChange }: ArtOfPossibleFlyoutP
           </div>
 
           {/* Center - Mobile Phone Mockup */}
-          <div className="flex-1 flex items-center justify-center p-8" style={{ backgroundColor: "#e5e5e5" }}>
+          <div className="flex-1 flex items-center justify-center p-8" style={{ backgroundColor: "var(--color-neutral-grey300)" }}>
             <div className="relative">
               {/* Phone Frame */}
               <div 
@@ -369,7 +369,7 @@ export function ArtOfPossibleFlyout({ open, onOpenChange }: ArtOfPossibleFlyoutP
                   </div>
                   <div 
                     className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: "#00843D" }}
+                    style={{ backgroundColor: "var(--color-brand-secondary)" }}
                   />
                 </div>
               ))}
@@ -411,7 +411,7 @@ export function ArtOfPossibleFlyout({ open, onOpenChange }: ArtOfPossibleFlyoutP
               <p className="text-xs text-gray-500 mb-2">Team Sentiment</p>
               <div className="flex items-center gap-2">
                 <Progress value={78} className="flex-1 h-2" />
-                <span className="text-sm font-bold" style={{ color: "#00843D" }}>78%</span>
+                <span className="text-sm font-bold" style={{ color: "var(--color-brand-secondary)" }}>78%</span>
               </div>
               <p className="text-[10px] text-gray-500 mt-1">Positive alignment across stakeholders</p>
             </div>

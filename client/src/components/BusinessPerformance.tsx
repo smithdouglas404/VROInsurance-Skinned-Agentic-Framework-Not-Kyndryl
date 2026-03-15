@@ -43,8 +43,10 @@ import {
 } from "lucide-react";
 import { formatValueInMillions } from "@/lib/formatters";
 
-const UNI_BLUE = "#183A56";
-const UNI_GREEN = "#2E7D32";
+import { cssVar } from "@/lib/designTokens";
+
+const UNI_BLUE = cssVar.brandPrimary;
+const UNI_GREEN = cssVar.brandSecondary;
 
 function CorporateKPIs() {
   const kpis = [
@@ -55,7 +57,7 @@ function CorporateKPIs() {
       baseline: `2024: €${lgAnnualReportData.prtVolume.baseline2024}bn`,
       target: `Target: €${lgAnnualReportData.prtVolume.target2027}bn`,
       progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2027) * 100),
-      color: "text-[#183A56]",
+      color: "text-[var(--color-brand-primary)]",
       source: lgAnnualReportData.prtVolume.source
     },
     { 
@@ -65,7 +67,7 @@ function CorporateKPIs() {
       baseline: `2024: ${lgAnnualReportData.combinedRatio.baseline2024}%`,
       target: `Target: ${lgAnnualReportData.combinedRatio.target2027}%`,
       progress: Math.round((lgAnnualReportData.combinedRatio.actual2025 / lgAnnualReportData.combinedRatio.target2027) * 100),
-      color: "text-[#2E7D32]",
+      color: "text-[var(--color-brand-secondary)]",
       source: lgAnnualReportData.combinedRatio.source
     },
     { 
@@ -75,7 +77,7 @@ function CorporateKPIs() {
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.costSavings.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2027)}`,
       progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2027) * 100),
-      color: "text-[#2E7D32]",
+      color: "text-[var(--color-brand-secondary)]",
       source: lgAnnualReportData.costSavings.source
     },
     { 
@@ -85,7 +87,7 @@ function CorporateKPIs() {
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2027)}`,
       progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2027) * 100),
-      color: "text-[#183A56]",
+      color: "text-[var(--color-brand-primary)]",
       source: lgAnnualReportData.digitalInvestment.source
     }
   ];
@@ -116,7 +118,7 @@ function CorporateKPIs() {
               </div>
             </div>
             <div className="mt-2 pt-2 border-t border-gray-200">
-              <p className="text-[10px] font-semibold text-[#183A56]">{kpi.source}</p>
+              <p className="text-[10px] font-semibold text-[var(--color-brand-primary)]">{kpi.source}</p>
             </div>
           </div>
         ))}
@@ -157,8 +159,8 @@ function MetricCard({
               </div>
             )}
           </div>
-          <div className="p-2 bg-[#183A56]/10 rounded-lg">
-            <Icon size={20} className="text-[#183A56]" />
+          <div className="p-2 rounded-lg" style={{ backgroundColor: cssVar.brandPrimaryLight }}>
+            <Icon size={20} className="text-[var(--color-brand-primary)]" />
           </div>
         </div>
         {source && (
@@ -183,7 +185,7 @@ function DivisionalProfitChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 size={18} className="text-[#183A56]" />
+              <BarChart3 size={18} className="text-[var(--color-brand-primary)]" />
               Operating Profit by Division
             </CardTitle>
             <CardDescription>2023 vs 2024 comparison (€m)</CardDescription>
@@ -203,7 +205,7 @@ function DivisionalProfitChart() {
                 contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb' }}
               />
               <Legend />
-              <Bar dataKey="2023" fill="#94a3b8" name="2023" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="2023" fill="var(--color-neutral-grey500)" name="2023" radius={[4, 4, 0, 0]} />
               <Bar dataKey="2024" fill={UNI_BLUE} name="2024" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -236,7 +238,7 @@ function AUMBreakdownChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <PieChartIcon size={18} className="text-[#2E7D32]" />
+              <PieChartIcon size={18} className="text-[var(--color-brand-secondary)]" />
               Assets Under Management
             </CardTitle>
             <CardDescription>Key AUM segments (€bn)</CardDescription>
@@ -294,7 +296,7 @@ function GlobalPRTChart() {
     <Card className="bg-card" data-testid="card-global-prt">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Globe size={18} className="text-[#183A56]" />
+          <Globe size={18} className="text-[var(--color-brand-primary)]" />
           Insurance Portfolio 2024
         </CardTitle>
         <CardDescription>€{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
@@ -321,11 +323,11 @@ function GlobalPRTChart() {
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t">
           <div className="text-center">
-            <span className="text-lg font-bold text-[#183A56]">{globalPRTData.combinedRatio2024}%</span>
+            <span className="text-lg font-bold text-[var(--color-brand-primary)]">{globalPRTData.combinedRatio2024}%</span>
             <p className="text-xs text-muted-foreground">Combined Ratio</p>
           </div>
           <div className="text-center">
-            <span className="text-lg font-bold text-[#2E7D32]">{globalPRTData.solvencyII2024}%</span>
+            <span className="text-lg font-bold text-[var(--color-brand-secondary)]">{globalPRTData.solvencyII2024}%</span>
             <p className="text-xs text-muted-foreground">Solvency II Coverage</p>
           </div>
         </div>
@@ -425,14 +427,14 @@ function ShareholderReturnsCard() {
     <Card className="bg-card" data-testid="card-shareholder-returns">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Euro size={18} className="text-[#183A56]" />
+          <Euro size={18} className="text-[var(--color-brand-primary)]" />
           Shareholder Returns
         </CardTitle>
         <CardDescription>Capital allocation 2024-2027</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[#183A56]">€{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">€{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">
@@ -442,11 +444,11 @@ function ShareholderReturnsCard() {
           </div>
           <div className="flex justify-between items-center p-2 bg-blue-50 rounded">
             <span className="text-sm">New Buyback (Announced)</span>
-            <Badge className="bg-[#183A56]">{formatValueInMillions(shareholderReturns.buybackAnnounced)}</Badge>
+            <Badge style={{ backgroundColor: cssVar.brandPrimary }}>{formatValueInMillions(shareholderReturns.buybackAnnounced)}</Badge>
           </div>
           <div className="flex justify-between items-center p-2 bg-green-50 rounded">
             <span className="text-sm">Digital Transformation Investment</span>
-            <Badge className="bg-[#2E7D32]">{formatValueInMillions(shareholderReturns.capitalInvestment)}</Badge>
+            <Badge style={{ backgroundColor: cssVar.brandSecondary }}>{formatValueInMillions(shareholderReturns.capitalInvestment)}</Badge>
           </div>
         </div>
         <div className="mt-3 text-center text-xs text-muted-foreground">

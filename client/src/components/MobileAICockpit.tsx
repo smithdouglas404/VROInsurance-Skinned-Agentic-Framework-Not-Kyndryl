@@ -32,11 +32,11 @@ import {
 
 // STRICT Mobile-only colors (L&G Design System - Art of the Possible section only)
 const MOBILE = {
-  red: "#C50B30",
-  blue: "#007FAA",
-  grey: "#F6F6F6",
-  white: "#FFFFFF",
-  dark: "#1a1a1a",
+  red: "var(--color-brand-accent)",
+  blue: "var(--color-brand-primary)",
+  grey: "var(--color-neutral-grey100)",
+  white: "var(--color-neutral-white)",
+  dark: "var(--color-neutral-black)",
 };
 
 type MobileTab = "home" | "alerts" | "voice" | "sentiment";
@@ -45,7 +45,7 @@ type MobileTab = "home" | "alerts" | "voice" | "sentiment";
 const DEMO_SCENARIOS = [
   { id: "critical", label: "Critical", icon: AlertTriangle, color: MOBILE.red },
   { id: "opportunities", label: "Opportunities", icon: Target, color: MOBILE.blue },
-  { id: "climate", label: "Climate", icon: Leaf, color: "#00843D" },
+  { id: "climate", label: "Climate", icon: Leaf, color: "var(--color-brand-secondary)" },
   { id: "risk", label: "Risk", icon: Shield, color: MOBILE.red },
 ];
 
@@ -268,7 +268,7 @@ export function MobileAICockpit({
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         className="p-2 rounded-lg text-center"
-        style={{ backgroundColor: scenarioMode === "toBe" ? MOBILE.blue : "#757575" }}
+        style={{ backgroundColor: scenarioMode === "toBe" ? MOBILE.blue : "var(--color-neutral-grey500)" }}
       >
         <p className="text-[10px] text-white/80">Phase {currentPhase + 1}: {phaseContent.title}</p>
         <p className="text-xs font-bold text-white">{phaseContent.highlight}</p>
@@ -293,7 +293,7 @@ export function MobileAICockpit({
             {/* Live pulse indicator */}
             <motion.div
               className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full"
-              style={{ backgroundColor: "#00843D" }}
+              style={{ backgroundColor: "var(--color-brand-secondary)" }}
               animate={{ scale: [1, 1.3, 1], opacity: [1, 0.7, 1] }}
               transition={{ repeat: Infinity, duration: 1.5 }}
             />
@@ -715,7 +715,7 @@ export function MobileAICockpit({
             <Badge 
               className="text-xs text-white px-2"
               style={{ 
-                backgroundColor: sentimentResult.score > 0.2 ? "#00843D" : 
+                backgroundColor: sentimentResult.score > 0.2 ? "var(--color-brand-secondary)" : 
                                 sentimentResult.score < -0.2 ? MOBILE.red : MOBILE.dark 
               }}
             >
@@ -730,7 +730,7 @@ export function MobileAICockpit({
               initial={{ width: 0 }}
               animate={{ width: `${(sentimentResult.score + 1) * 50}%` }}
               style={{ 
-                backgroundColor: sentimentResult.score > 0 ? "#00843D" : MOBILE.red
+                backgroundColor: sentimentResult.score > 0 ? "var(--color-brand-secondary)" : MOBILE.red
               }}
             />
             <div className="absolute top-0 left-1/2 w-0.5 h-full bg-gray-400" />
@@ -841,7 +841,7 @@ export function MobileAICockpit({
             key={item.id}
             className="flex flex-col items-center gap-1 p-2 relative transition-transform active:scale-95"
             onClick={() => { handleTabChange(item.id); setCurrentNoteIndex(0); }}
-            style={{ color: activeTab === item.id ? MOBILE.blue : "#1a1a1a60" }}
+            style={{ color: activeTab === item.id ? MOBILE.blue : "var(--color-neutral-grey500)" }}
             data-testid={`mobile-nav-${item.id}`}
           >
             <div className="relative">

@@ -81,7 +81,7 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-            <Compass className="h-7 w-7 text-[#005EB8]" />
+            <Compass className="h-7 w-7 text-[var(--color-brand-primary)]" />
             Project Co-Pilot
           </h2>
           <p className="text-gray-600 mt-1">
@@ -120,7 +120,7 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
             variant={stageFilter === 'all' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setStageFilter('all')}
-            className={stageFilter === 'all' ? 'bg-[#005EB8]' : ''}
+            className={stageFilter === 'all' ? 'bg-[var(--color-brand-primary)]' : ''}
             data-testid="filter-all-stages"
           >
             All Stages
@@ -131,7 +131,7 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
               variant={stageFilter === stage ? 'default' : 'outline'}
               size="sm"
               onClick={() => setStageFilter(stage)}
-              className={stageFilter === stage ? 'bg-[#005EB8]' : ''}
+              className={stageFilter === stage ? 'bg-[var(--color-brand-primary)]' : ''}
               data-testid={`filter-stage-${stage}`}
             >
               {STAGE_LABELS[stage].label}
@@ -145,7 +145,7 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
             placeholder="Search projects..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-md w-full focus:outline-none focus:ring-2 focus:ring-[#005EB8]"
+            className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-md w-full focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]"
             data-testid="input-search-projects"
           />
         </div>
@@ -191,10 +191,10 @@ export function PMOCoPilotWorkspace({ onDrillDown }: PMOCoPilotWorkspaceProps) {
                       {STAGE_LABELS[project.safeStage].label}
                     </Badge>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-[#005EB8] transition-colors" />
+                  <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-[var(--color-brand-primary)] transition-colors" />
                 </div>
 
-                <h4 className="font-semibold text-gray-900 mb-1 group-hover:text-[#005EB8] transition-colors">
+                <h4 className="font-semibold text-gray-900 mb-1 group-hover:text-[var(--color-brand-primary)] transition-colors">
                   {project.name}
                 </h4>
                 <p className="text-sm text-gray-500 mb-3">{project.bu}</p>

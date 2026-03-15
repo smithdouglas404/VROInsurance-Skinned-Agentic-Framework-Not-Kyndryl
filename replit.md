@@ -4,6 +4,19 @@
 
 This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology, built around the 2025-2027 Strategic Plan "Stronger|Faster|Better". It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All financial data sourced from the Unipol 9M25 Results, Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", and Unipol Climate Change Strategy. All figures in Euros (€). All data stored in PostgreSQL.
 
+## Design Tokens & Color System
+
+All brand/UI colors are centralized via CSS custom properties defined in `client/src/index.css` on `:root`. This enables consistent white-label theming:
+
+- **Brand tokens**: `--color-brand-primary` (#183A56), `--color-brand-secondary` (#2E7D32), `--color-brand-accent` (#C8102E), `--color-brand-yellow`, `--color-brand-primary-hover`, `--color-brand-primary-light`
+- **Semantic tokens**: `--color-semantic-success`, `--color-semantic-warning`, `--color-semantic-warning-amber`, `--color-semantic-error`, `--color-semantic-info`
+- **Neutral tokens**: `--color-neutral-white`, `--color-neutral-black`, `--color-neutral-grey100`/`300`/`500`/`700`
+- **Utility tokens**: `--color-util-purple`, `--color-util-cyan`, `--color-util-gold`
+
+**Usage in components**: Use `var(--color-brand-primary)` in Tailwind arbitrary values (`text-[var(--color-brand-primary)]`) or inline styles. The `cssVar` export from `client/src/lib/designTokens.ts` provides typed references (e.g., `cssVar.brandPrimary`). The `colors` export also references CSS vars.
+
+**White-label dynamic override**: `company-config-context.tsx` calls `document.documentElement.style.setProperty()` to override CSS vars at runtime when a white-label config is active. All brand/semantic tokens are updated including hover states.
+
 ## Recent Changes (Mar 2026)
 
 - **White-Label Client Onboarding Wizard**: 6-step wizard at `/white-label` for re-skinning the entire dashboard for a new corporate client:

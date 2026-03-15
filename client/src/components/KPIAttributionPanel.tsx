@@ -352,7 +352,7 @@ export function KPIAttributionPanel() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Target className="text-[#005EB8]" />
+            <Target className="text-[var(--color-brand-primary)]" />
             KPI Tracking & Attribution
           </h2>
           <p className="text-muted-foreground">Automated measurement and value attribution analysis</p>
@@ -420,7 +420,7 @@ export function KPIAttributionPanel() {
                 return (
                   <motion.div key={kpi.id} layout>
                     <Card 
-                      className={`cursor-pointer transition-all ${expandedKpi === kpi.id ? 'ring-2 ring-[#005EB8]' : ''} ${isSuggested ? 'border-green-200' : ''}`}
+                      className={`cursor-pointer transition-all ${expandedKpi === kpi.id ? 'ring-2 ring-[var(--color-brand-primary)]' : ''} ${isSuggested ? 'border-green-200' : ''}`}
                       onClick={() => setExpandedKpi(expandedKpi === kpi.id ? null : kpi.id)}
                       data-testid={`kpi-card-${kpi.id}`}
                     >
@@ -527,9 +527,9 @@ export function KPIAttributionPanel() {
                         <p className="text-sm text-muted-foreground">Automated attribution analysis</p>
                       </div>
                       <div className="text-right">
-                        <div className="text-2xl font-bold text-[#00843D]">{analysis.totalValue}</div>
+                        <div className="text-2xl font-bold text-[var(--color-brand-secondary)]">{analysis.totalValue}</div>
                         <div className="flex flex-col items-end gap-1">
-                          <Badge className="bg-red-600 text-white text-[10px] gap-1">
+                          <Badge className="bg-blue-600 text-white text-[10px] gap-1">
                             <AlertOctagon size={10} />
                             SIMULATED
                           </Badge>
@@ -542,13 +542,13 @@ export function KPIAttributionPanel() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {analysis.kpiImpact.map((impact, i) => (
-                        <div key={i} className="p-3 bg-red-50/50 rounded-lg border border-red-100">
+                        <div key={i} className="p-3 bg-blue-50/50 rounded-lg border border-blue-100">
                           <div className="text-sm text-muted-foreground">{impact.kpi}</div>
                           <div className="flex items-center justify-between mt-1">
-                            <span className="font-semibold text-[#005EB8]">{impact.contribution}</span>
-                            <Badge variant="outline" className="text-xs border-red-200 text-red-600">{impact.confidence}%</Badge>
+                            <span className="font-semibold text-[var(--color-brand-primary)]">{impact.contribution}</span>
+                            <Badge variant="outline" className="text-xs border-blue-200 text-blue-600">{impact.confidence}%</Badge>
                           </div>
-                          <div className="text-[10px] text-red-500 mt-1">simulated value</div>
+                          <div className="text-[10px] text-blue-500 mt-1">simulated value</div>
                         </div>
                       ))}
                     </div>
@@ -557,19 +557,19 @@ export function KPIAttributionPanel() {
               </motion.div>
             ))}
 
-            <Card className="bg-red-50 border-red-200">
+            <Card className="bg-blue-50 border-blue-200">
               <CardContent className="p-4">
                 <div className="flex items-start gap-3">
-                  <Sparkles className="text-red-500 mt-1" />
+                  <Sparkles className="text-blue-500 mt-1" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-red-800">AI Attribution Insight</h4>
-                      <Badge className="bg-red-600 text-white text-[10px] gap-1">
+                      <h4 className="font-semibold text-blue-800">AI Attribution Insight</h4>
+                      <Badge className="bg-blue-600 text-white text-[10px] gap-1">
                         <AlertOctagon size={10} />
                         SIMULATED
                       </Badge>
                     </div>
-                    <p className="text-sm text-red-700 mt-1">
+                    <p className="text-sm text-blue-700 mt-1">
                       Based on multivariate analysis, Motor Claims Digitalization shows the highest
                       attribution certainty (85-90%) due to clear temporal correlation between deployment milestones
                       and combined ratio improvements. Source: 9M25 claims data cross-referenced with project milestone dates.

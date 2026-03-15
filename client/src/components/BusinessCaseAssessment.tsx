@@ -136,9 +136,9 @@ export function BusinessCaseAssessment() {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return '#00843D';
-    if (score >= 60) return '#f59e0b';
-    return '#D50032';
+    if (score >= 80) return 'var(--color-brand-secondary)';
+    if (score >= 60) return 'var(--color-semantic-warning-amber)';
+    return 'var(--color-brand-accent)';
   };
 
   return (
@@ -146,7 +146,7 @@ export function BusinessCaseAssessment() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Brain className="text-[#005EB8]" />
+            <Brain className="text-[var(--color-brand-primary)]" />
             AI Business Case Project Insights
           </h2>
           <p className="text-muted-foreground">Intelligent analysis, recommendations, and governance tracking</p>
@@ -180,7 +180,7 @@ export function BusinessCaseAssessment() {
                 className="cursor-pointer"
                 onClick={() => setSelectedCase(bc)}
               >
-                <Card className={`border-2 transition-all ${selectedCase?.id === bc.id ? 'border-[#005EB8] shadow-lg' : 'border-transparent hover:border-gray-200'}`}>
+                <Card className={`border-2 transition-all ${selectedCase?.id === bc.id ? 'border-[var(--color-brand-primary)] shadow-lg' : 'border-transparent hover:border-gray-200'}`}>
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between mb-3">
                       <div>
@@ -234,11 +234,11 @@ export function BusinessCaseAssessment() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
               >
-                <Card className="border-[#005EB8] border-2">
+                <Card className="border-[var(--color-brand-primary)] border-2">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="flex items-center gap-2">
-                        <Brain className="text-[#005EB8]" />
+                        <Brain className="text-[var(--color-brand-primary)]" />
                         AI Recommendations for {selectedCase.name}
                       </CardTitle>
                       <Button variant="ghost" size="sm" onClick={() => setSelectedCase(null)}>×</Button>
@@ -286,7 +286,7 @@ export function BusinessCaseAssessment() {
                       </div>
                       <div className="text-sm">
                         <span className="text-muted-foreground">Next:</span>{' '}
-                        <span className="font-medium text-[#005EB8]">{selectedCase.nextMilestone}</span>
+                        <span className="font-medium text-[var(--color-brand-primary)]">{selectedCase.nextMilestone}</span>
                       </div>
                     </div>
                   </CardContent>
@@ -300,7 +300,7 @@ export function BusinessCaseAssessment() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <GitBranch className="text-[#005EB8]" />
+                <GitBranch className="text-[var(--color-brand-primary)]" />
                 Change Governance Pipeline
               </CardTitle>
             </CardHeader>
@@ -310,14 +310,14 @@ export function BusinessCaseAssessment() {
                   <div key={stage.id} className="flex items-center">
                     <div className="flex flex-col items-center">
                       <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                        idx <= 2 ? 'bg-[#005EB8] text-white' : 'bg-gray-100 text-gray-400'
+                        idx <= 2 ? 'bg-[var(--color-brand-primary)] text-white' : 'bg-gray-100 text-gray-400'
                       }`}>
                         <stage.icon size={20} />
                       </div>
                       <span className="text-xs mt-2 text-center max-w-[80px]">{stage.name}</span>
                     </div>
                     {idx < GOVERNANCE_STAGES.length - 1 && (
-                      <ArrowRight className={`mx-2 ${idx < 2 ? 'text-[#005EB8]' : 'text-gray-300'}`} />
+                      <ArrowRight className={`mx-2 ${idx < 2 ? 'text-[var(--color-brand-primary)]' : 'text-gray-300'}`} />
                     )}
                   </div>
                 ))}
@@ -332,7 +332,7 @@ export function BusinessCaseAssessment() {
                   return casesInStage.length > 0 ? (
                     <div key={stage.id} className="p-3 bg-gray-50 rounded-lg">
                       <div className="flex items-center gap-2 mb-2">
-                        <stage.icon size={14} className="text-[#005EB8]" />
+                        <stage.icon size={14} className="text-[var(--color-brand-primary)]" />
                         <span className="font-medium text-sm">{stage.name}</span>
                         <Badge variant="outline" className="ml-auto">{casesInStage.length}</Badge>
                       </div>

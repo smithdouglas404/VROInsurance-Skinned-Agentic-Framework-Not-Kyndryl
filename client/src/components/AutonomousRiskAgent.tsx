@@ -476,7 +476,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
               <Shield className="h-4 w-4 text-white" />
             </div>
             Autonomous Risk Mitigation
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">SIMULATED</span>
             {pendingRisks.length > 0 && (
               <Badge variant="destructive" className="animate-pulse">
                 {pendingRisks.length} pending

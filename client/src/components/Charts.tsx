@@ -106,9 +106,9 @@ export function CycleTimeChart({ mode, refreshKey }: ChartProps) {
                   <stop offset="95%" stopColor="hsl(209, 100%, 36%)" stopOpacity={0}/>
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="month" stroke="#757575" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}d`} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="month" stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}d`} />
               <Tooltip 
                 contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }}
                 itemStyle={{ color: '#000' }}
@@ -177,9 +177,9 @@ export function ValueRealizationChart({ mode, refreshKey }: ChartProps) {
         <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="quarter" stroke="#757575" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatValueInMillions(value)} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="quarter" stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatValueInMillions(value)} />
               <Tooltip 
                 cursor={{ fill: 'rgba(0,0,0,0.05)' }}
                 contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }}
@@ -290,9 +290,9 @@ export function EfficiencyChart({ mode, refreshKey }: ChartProps) {
         <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={data} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
-              <XAxis dataKey="month" stroke="#757575" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="#757575" fontSize={12} tickLine={false} axisLine={false} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis dataKey="month" stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} />
+              <YAxis stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} />
               <Tooltip 
                 contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }}
               />
@@ -360,9 +360,9 @@ export function GovernanceHealthChart({ mode, refreshKey }: ChartProps) {
         <div className="h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart layout="vertical" data={data} margin={{ top: 10, right: 30, left: 40, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#e0e0e0" />
-              <XAxis type="number" domain={[0, 100]} stroke="#757575" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis type="category" dataKey="category" stroke="#757575" fontSize={11} tickLine={false} axisLine={false} width={100} />
+              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="var(--color-neutral-grey300)" />
+              <XAxis type="number" domain={[0, 100]} stroke="var(--color-neutral-grey500)" fontSize={12} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="category" stroke="var(--color-neutral-grey500)" fontSize={11} tickLine={false} axisLine={false} width={100} />
               <Tooltip 
                 cursor={{ fill: 'rgba(0,0,0,0.05)' }}
                 contentStyle={{ backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #e0e0e0' }}

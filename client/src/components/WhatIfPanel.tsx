@@ -439,7 +439,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Database className="text-[#005EB8]" />
+                  <Database className="text-[var(--color-brand-primary)]" />
                   Historical Application Data
                 </CardTitle>
               </CardHeader>
@@ -455,7 +455,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <PieChart className="text-[#00843D]" />
+                  <PieChart className="text-[var(--color-brand-secondary)]" />
                   Claims Analysis
                 </CardTitle>
               </CardHeader>
@@ -586,7 +586,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
             </Card>
 
             <div className="flex gap-3">
-              <Button className="flex-1 bg-[#005EB8] hover:bg-[#004a93]" disabled={!showResults}>
+              <Button className="flex-1 bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)]" disabled={!showResults}>
                 <FileText size={16} className="mr-2" />
                 Generate Compliance Report
               </Button>
@@ -657,7 +657,7 @@ function ResultMetric({ label, value, subtext }: { label: string; value: string;
 
 function HistoricalStat({ label, value, color, isText }: { label: string; value: number | string; color: string; isText?: boolean }) {
   const colors: Record<string, string> = {
-    blue: 'text-[#005EB8]',
+    blue: 'text-[var(--color-brand-primary)]',
     green: 'text-green-600',
     amber: 'text-amber-600',
     red: 'text-red-600',

@@ -58,14 +58,15 @@ import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 
-// Design System Colors (Enterprise Transformation Team 2026)
+import { cssVar } from "@/lib/designTokens";
+
 const NEE = {
-  blue: colors.brand.blue,      // #183A56 - Primary actions, links, navigation
-  teal: colors.brand.teal,      // #2E7D32 - Positive trends, success states
-  red: colors.brand.red,        // #C8102E - Alerts, errors, negative trends
-  yellow: colors.brand.yellow,  // #FFD700 - Subtle highlights
-  grey500: colors.neutral.grey500, // #757575 - Secondary text
-  grey700: colors.neutral.grey700, // #424242 - Icons
+  blue: cssVar.brandPrimary,
+  teal: cssVar.brandSecondary,
+  red: cssVar.brandAccent,
+  yellow: cssVar.brandYellow,
+  grey500: cssVar.neutralGrey500,
+  grey700: cssVar.neutralGrey700,
 };
 
 
@@ -81,9 +82,9 @@ function VROMetricsSummaryLive() {
     <div className="mt-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-[#183A56]" />
+          <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
           <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">SIMULATED</span>
           {state.isLive && (
             <motion.div
               animate={shouldReduceMotion ? {} : { scale: [1, 1.2, 1] }}
@@ -151,7 +152,7 @@ function VROMetricsSummary() {
     return (
       <div className="mt-4">
         <div className="flex items-center gap-2 mb-3">
-          <TrendingUp className="h-4 w-4 text-[#183A56]" />
+          <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
           <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -168,9 +169,9 @@ function VROMetricsSummary() {
   return (
     <div className="mt-4">
       <div className="flex items-center gap-2 mb-3">
-        <TrendingUp className="h-4 w-4 text-[#183A56]" />
+        <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
         <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-[10px] font-bold text-red-700">SIMULATED</span>
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">SIMULATED</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {metricsToDisplay.map((kpi) => (
@@ -181,11 +182,11 @@ function VROMetricsSummary() {
           >
             <span className="text-xs font-medium text-gray-500 mb-1">{kpi.label}</span>
             <div className="flex items-baseline gap-1">
-              <span className={cn("text-2xl font-bold", kpi.color || "text-[#183A56]")}>{kpi.value}</span>
+              <span className={cn("text-2xl font-bold", kpi.color || "text-[var(--color-brand-primary)]")}>{kpi.value}</span>
               <span className="text-sm text-gray-500">{kpi.unit}</span>
             </div>
             <div className="mt-2 pt-2 border-t border-blue-200">
-              <p className="text-[10px] font-semibold text-[#183A56]">{kpi.source}</p>
+              <p className="text-[10px] font-semibold text-[var(--color-brand-primary)]">{kpi.source}</p>
             </div>
           </div>
         ))}
@@ -202,7 +203,7 @@ function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: 
       onClick={onToggle}
       className={cn(
         "gap-2 transition-all",
-        isLive ? "border-[#2E7D32] text-[#2E7D32] bg-[#2E7D32]/10" : "border-gray-300"
+        isLive ? "border-[var(--color-brand-secondary)] text-[var(--color-brand-secondary)] bg-[var(--color-brand-secondary)]/10" : "border-gray-300"
       )}
       data-testid="button-live-toggle"
       aria-label={isLive ? "Pause live simulation" : "Start live simulation"}
@@ -239,7 +240,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "0%",
       target: "85%",
       icon: TrendingUp, 
-      color: "text-[#D50032]",
+      color: "text-[var(--color-brand-accent)]",
       source: "VRO Financial Analysis",
       progress: 75,
       delta: "-74% vs baseline"
@@ -252,7 +253,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "€0",
       target: "€50M",
       icon: Activity, 
-      color: "text-[#183A56]",
+      color: "text-[var(--color-brand-primary)]",
       source: "5-year projection",
       progress: 73,
       delta: "+€60K"
@@ -265,7 +266,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "Phase 1",
       target: "Phase 4",
       icon: Clock, 
-      color: "text-[#2E7D32]",
+      color: "text-[var(--color-brand-secondary)]",
       source: "Value Stream Mapping",
       progress: 69,
       delta: "Phase 2 of 4, -6%"
@@ -295,7 +296,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "35 days",
       target: "10 days",
       icon: Clock, 
-      color: "text-[#183A56]",
+      color: "text-[var(--color-brand-primary)]",
       source: "PMO Flow Metrics",
       progress: 64,
       delta: "+8 days vs target"
@@ -308,7 +309,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "45%",
       target: "50%",
       icon: Activity, 
-      color: "text-[#D50032]",
+      color: "text-[var(--color-brand-accent)]",
       source: "Lean/Agile Metrics",
       progress: 138,
       delta: "-6% vs target"
@@ -321,7 +322,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "8 items/week",
       target: "25 items/week",
       icon: TrendingUp, 
-      color: "text-[#2E7D32]",
+      color: "text-[var(--color-brand-secondary)]",
       source: "Sprint Analytics",
       progress: 44,
       delta: "+3 vs last week"
@@ -334,7 +335,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       baseline: "12 items",
       target: "8 items",
       icon: Target, 
-      color: "text-[#183A56]",
+      color: "text-[var(--color-brand-primary)]",
       source: "Kanban Board",
       progress: 75,
       delta: "3 slots available"
@@ -378,7 +379,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
             <div className="w-full mt-3">
               <div className="flex justify-between text-xs mb-1">
                 <span className="text-muted-foreground">2024: {stat.baseline}</span>
-                <span className="font-medium text-[#2E7D32]">2026: {stat.target}</span>
+                <span className="font-medium text-[var(--color-brand-secondary)]">2026: {stat.target}</span>
               </div>
               <Progress value={stat.progress} className="h-2" />
               <div className="flex items-center justify-end gap-1 mt-1">
@@ -389,13 +390,13 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
                 ) : (
                   <XCircle className="h-3 w-3 text-red-600" aria-hidden="true" />
                 )}
-                <span className="text-xs font-medium" style={{ color: mode === "VRO" ? "#2E7D32" : "#757575" }}>
+                <span className="text-xs font-medium" style={{ color: mode === "VRO" ? cssVar.brandSecondary : cssVar.neutralGrey500 }}>
                   {stat.progress >= 90 ? "On track" : stat.progress >= 50 ? "At risk" : "Off track"} · {stat.progress}%
                 </span>
               </div>
             </div>
             <div className="mt-3 pt-2 border-t border-gray-100">
-              <p className="text-[11px] font-semibold text-[#183A56]">{stat.source}</p>
+              <p className="text-[11px] font-semibold text-[var(--color-brand-primary)]">{stat.source}</p>
             </div>
           </motion.div>
         );
@@ -614,7 +615,7 @@ function DashboardContent() {
                     <AIAgentRecommendation
                       key={alert.id}
                       alert={alert}
-                      accentColor="#183A56"
+                      accentColor={cssVar.brandPrimary}
                       onAction={(alertId, action) => {
                         toast.success(`Action "${action}" triggered for alert ${alertId}`);
                       }}

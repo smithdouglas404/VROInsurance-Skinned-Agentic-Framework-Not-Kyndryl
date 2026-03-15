@@ -24,11 +24,11 @@ import { motion } from "framer-motion";
 import { TrendingUp, Building2, Trophy, Target, Info } from "lucide-react";
 import { useCompanyConfig } from "@/lib/company-config-context";
 
-const COMPETITOR_GRAY = "#94a3b8";
+const COMPETITOR_GRAY = "var(--color-neutral-grey500)";
 
 export function MarketShareChart() {
   const { companyName, primaryColor } = useCompanyConfig();
-  const UNI_BLUE = primaryColor;
+  const UNI_BLUE = 'var(--color-brand-primary)';
   const getBarColor = (name: string): string => {
     return name === companyName ? UNI_BLUE : COMPETITOR_GRAY;
   };
@@ -45,7 +45,7 @@ export function MarketShareChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Building2 size={18} className="text-[#183A56]" />
+              <Building2 size={18} className="text-[var(--color-brand-primary)]" />
               Italian Insurance Market Share H1 2025
             </CardTitle>
             <CardDescription>{companyName} vs competitors by gross written premiums</CardDescription>
@@ -96,7 +96,7 @@ export function YearOverYearChart() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp size={18} className="text-[#2E7D32]" />
+              <TrendingUp size={18} className="text-[var(--color-brand-secondary)]" />
               Year-over-Year Performance
             </CardTitle>
             <CardDescription>Premium volume and consolidated profit trajectory</CardDescription>
@@ -183,14 +183,14 @@ export function CompetitorCards() {
             </CardTitle>
             <CardDescription>{configCompanyName} market positioning vs key competitors</CardDescription>
           </div>
-          <Badge className="bg-[#183A56]">#1 Italian Insurance Group</Badge>
+          <Badge style={{ backgroundColor: 'var(--color-brand-primary)' }}>#1 Italian Insurance Group</Badge>
         </div>
       </CardHeader>
       <CardContent>
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold" style={{ color: configPrimaryColor }}>{configCompanyName}</span>
-            <span className="text-2xl font-bold text-[#183A56]">€{unipol.prtVolume2024}bn</span>
+            <span className="text-2xl font-bold text-[var(--color-brand-primary)]">€{unipol.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
             <span>{unipol.transactions2024} projects</span>
@@ -242,7 +242,7 @@ export function MarketOverview() {
     <Card className="bg-card" data-testid="card-market-overview">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Target size={18} className="text-[#183A56]" />
+          <Target size={18} className="text-[var(--color-brand-primary)]" />
           Italian Insurance Market Overview
         </CardTitle>
         <CardDescription>Source: IVASS Insurance Data 2024, ANIA Market Research</CardDescription>
@@ -250,11 +250,11 @@ export function MarketOverview() {
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[#183A56]">€{ukPrtMarketData.totalVolume2024}bn</div>
+            <div className="text-2xl font-bold text-[var(--color-brand-primary)]">€{ukPrtMarketData.totalVolume2024}bn</div>
             <div className="text-xs text-muted-foreground">2024 Total Premiums</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[#2E7D32]">{ukPrtMarketData.totalTransactions2024}</div>
+            <div className="text-2xl font-bold text-[var(--color-brand-secondary)]">{ukPrtMarketData.totalTransactions2024}</div>
             <div className="text-xs text-muted-foreground">Projects (Record)</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">

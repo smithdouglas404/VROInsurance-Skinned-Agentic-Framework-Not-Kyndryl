@@ -223,11 +223,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
     if (this.state.hasError) {
       return (
         <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
-          <h1 style={{ color: '#C8102E' }}>Something went wrong</h1>
-          <p style={{ color: '#666', marginTop: 8 }}>{this.state.error?.message}</p>
+          <h1 style={{ color: 'var(--color-brand-accent)' }}>Something went wrong</h1>
+          <p style={{ color: 'var(--color-neutral-grey500)', marginTop: 8 }}>{this.state.error?.message}</p>
           <button
             onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = '/'; }}
-            style={{ marginTop: 16, padding: '8px 16px', background: '#183A56', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
+            style={{ marginTop: 16, padding: '8px 16px', background: 'var(--color-brand-primary)', color: 'white', border: 'none', borderRadius: 4, cursor: 'pointer' }}
           >
             Go Home
           </button>

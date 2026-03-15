@@ -35,10 +35,10 @@ import { getTaskQueue, getMemoryStore, delegateTask } from "@/lib/agentOrchestra
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SAFE_STAGES, SAFE_STAGE_LABELS } from '@/hooks/usePortfolioData';
 
-const LG_BLUE = "#005EB8";
-const LG_TEAL = "#00843D";
-const LG_RED = "#D50032";
-const LG_AMBER = "#F59E0B";
+const LG_BLUE = "var(--color-brand-primary)";
+const LG_TEAL = "var(--color-brand-secondary)";
+const LG_RED = "var(--color-brand-accent)";
+const LG_AMBER = "var(--color-semantic-warning-amber)";
 
 interface Props {
   onDrillDown?: (type: string, id: string) => void;
@@ -182,7 +182,7 @@ export function ProjectLifecycleCommandCenter({ onDrillDown }: Props) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Target size={24} className="text-[#005EB8]" />
+            <Target size={24} className="text-[var(--color-brand-primary)]" />
             Project Lifecycle Command Center
           </h2>
         </div>

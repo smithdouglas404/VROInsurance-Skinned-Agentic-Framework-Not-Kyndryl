@@ -274,7 +274,7 @@ export default function PolicyGenerator() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="bg-gradient-to-r from-[#005EB8] to-[#00843D] text-white py-6 px-8">
+      <div className="bg-gradient-to-r from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] text-white py-6 px-8">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center gap-4 mb-4">
             <Link href="/">
@@ -417,7 +417,7 @@ export default function PolicyGenerator() {
                     </div>
                   )}
                   <Button 
-                    className="w-full bg-[#005EB8] hover:bg-[#004a93] gap-2"
+                    className="w-full bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)] gap-2"
                     onClick={() => {
                       handleGenerate();
                       handleDrillDown('generate', 'policy-generation');
@@ -476,7 +476,7 @@ export default function PolicyGenerator() {
                         exit={{ opacity: 0 }}
                         className="flex flex-col items-center justify-center h-[400px] text-muted-foreground"
                       >
-                        <Loader2 size={48} className="animate-spin text-[#005EB8] mb-4" />
+                        <Loader2 size={48} className="animate-spin text-[var(--color-brand-primary)] mb-4" />
                         <p className="font-medium">Analyzing policy document...</p>
                         <p className="text-sm">Claude AI is extracting rules and generating code</p>
                       </motion.div>
@@ -515,7 +515,7 @@ export default function PolicyGenerator() {
               <div className="space-y-8">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <Users className="text-[#005EB8]" size={24} />
+                    <Users className="text-[var(--color-brand-primary)]" size={24} />
                     <div>
                       <h2 className="text-xl font-bold">Business User Lens</h2>
                       <p className="text-sm text-muted-foreground">
@@ -528,7 +528,7 @@ export default function PolicyGenerator() {
                       variant={viewMode === 'business' ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => setViewMode('business')}
-                      className={viewMode === 'business' ? 'bg-[#005EB8]' : ''}
+                      className={viewMode === 'business' ? 'bg-[var(--color-brand-primary)]' : ''}
                       data-testid="button-view-business"
                     >
                       <Users size={14} className="mr-1" />
@@ -538,7 +538,7 @@ export default function PolicyGenerator() {
                       variant={viewMode === 'technical' ? 'default' : 'outline'}
                       size="sm"
                       onClick={() => setViewMode('technical')}
-                      className={viewMode === 'technical' ? 'bg-[#005EB8]' : ''}
+                      className={viewMode === 'technical' ? 'bg-[var(--color-brand-primary)]' : ''}
                       data-testid="button-view-technical"
                     >
                       <FileCode size={14} className="mr-1" />
@@ -606,7 +606,7 @@ export default function PolicyGenerator() {
                     >
                       <Card 
                         className={`cursor-pointer transition-all hover:shadow-md ${
-                          selectedPolicy?.id === policy.id ? 'ring-2 ring-[#005EB8]' : ''
+                          selectedPolicy?.id === policy.id ? 'ring-2 ring-[var(--color-brand-primary)]' : ''
                         }`}
                         onClick={() => {
                           setSelectedPolicy(policy);
@@ -749,7 +749,7 @@ export default function PolicyGenerator() {
         <DialogContent className="max-w-4xl max-h-[80vh]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <File className="text-[#005EB8]" />
+              <File className="text-[var(--color-brand-primary)]" />
               PDF Preview - {previewData?.filename}
             </DialogTitle>
           </DialogHeader>
@@ -789,7 +789,7 @@ export default function PolicyGenerator() {
               Cancel
             </Button>
             <Button 
-              className="bg-[#005EB8] hover:bg-[#004a93] gap-2"
+              className="bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover)] gap-2"
               onClick={confirmPreview}
               data-testid="button-confirm-preview"
             >

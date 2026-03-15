@@ -16,8 +16,8 @@ export default function Home() {
   const pillars = config.strategicPlan?.pillars || [];
   const financialTargets = config.strategicPlan?.financialTargets || {};
   const tagline = config.tagline || "Enterprise Transformation Governance Framework";
-  const primaryColor = config.primaryColor || "#183A56";
-  const accentColor = config.accentColor || "#C8102E";
+  const primaryColor = 'var(--color-brand-primary)';
+  const accentColor = 'var(--color-brand-accent)';
 
   const financialSummary = Object.values(financialTargets).filter(Boolean).slice(0, 3).join(", ");
 

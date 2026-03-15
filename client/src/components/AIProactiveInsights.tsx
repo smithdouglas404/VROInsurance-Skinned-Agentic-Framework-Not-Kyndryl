@@ -26,8 +26,8 @@ import {
 import { cn } from "@/lib/utils";
 import { formatValueInMillions } from "@/lib/formatters";
 
-const LG_BLUE = "#005EB8";
-const LG_TEAL = "#00843D";
+const LG_BLUE = "var(--color-brand-primary)";
+const LG_TEAL = "var(--color-brand-secondary)";
 
 const severityColors: Record<string, { bg: string; text: string; border: string }> = {
   low: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
@@ -172,8 +172,8 @@ function ReactiveVsProactiveComparison() {
           </div>
           <div className="text-center">
             <div className="flex items-center justify-center gap-1 mb-2">
-              <Eye size={14} className="text-[#005EB8]" />
-              <span className="font-medium text-[#005EB8]">VRO</span>
+              <Eye size={14} className="text-[var(--color-brand-primary)]" />
+              <span className="font-medium text-[var(--color-brand-primary)]">VRO</span>
             </div>
           </div>
           
@@ -195,7 +195,7 @@ function IndustryStatsCard() {
     <Card className="bg-card" data-testid="card-ai-industry-stats">
       <CardHeader className="pb-2">
         <CardTitle className="text-lg flex items-center gap-2">
-          <TrendingUp size={18} className="text-[#00843D]" />
+          <TrendingUp size={18} className="text-[var(--color-brand-secondary)]" />
           AI Monitoring ROI
         </CardTitle>
         <CardDescription>Industry-validated benefits</CardDescription>
@@ -204,7 +204,7 @@ function IndustryStatsCard() {
         <div className="space-y-3">
           {aiMonitoringValue.industryStats.map((stat, i) => (
             <div key={i} className="flex items-start gap-3">
-              <div className="text-xl font-bold text-[#005EB8] min-w-[60px]">{stat.stat}</div>
+              <div className="text-xl font-bold text-[var(--color-brand-primary)] min-w-[60px]">{stat.stat}</div>
               <div className="flex-1">
                 <p className="text-sm">{stat.description}</p>
                 <p className="text-[10px] text-muted-foreground">{stat.source}</p>
@@ -233,7 +233,7 @@ function CapabilitiesCard() {
             const Icon = capabilityIcons[cap.icon] || Activity;
             return (
               <div key={i} className="flex items-center gap-3 p-2 bg-gray-50 rounded">
-                <Icon size={16} className="text-[#005EB8]" />
+                <Icon size={16} className="text-[var(--color-brand-primary)]" />
                 <div>
                   <p className="text-sm font-medium">{cap.name}</p>
                   <p className="text-xs text-muted-foreground">{cap.description}</p>
@@ -280,7 +280,7 @@ function LiveAlertsFeed() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
-              <BellRing size={18} className="text-[#005EB8]" />
+              <BellRing size={18} className="text-[var(--color-brand-primary)]" />
               Live AI Alerts
               {isLive && (
                 <span className="relative flex h-2 w-2">
@@ -331,7 +331,7 @@ function ValueSummaryBanner() {
   }, 0);
   
   return (
-    <div className="bg-gradient-to-r from-[#005EB8] to-[#00843D] rounded-lg p-4 text-white" data-testid="banner-value-summary">
+    <div className="bg-gradient-to-r from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] rounded-lg p-4 text-white" data-testid="banner-value-summary">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="p-3 bg-white/10 rounded-full">
@@ -384,7 +384,7 @@ export function AIProactiveInsightsSection() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Brain className="text-[#005EB8]" />
+            <Brain className="text-[var(--color-brand-primary)]" />
             Proactive Insights
           </h2>
           <p className="text-muted-foreground">Shifting from reactive reporting to predictive value protection</p>

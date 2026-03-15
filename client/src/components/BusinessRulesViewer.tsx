@@ -54,7 +54,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
 
   return (
     <div className="space-y-6" data-testid="business-rules-viewer">
-      <div className="bg-gradient-to-r from-[#005EB8] to-[#00843D] rounded-xl p-6 text-white">
+      <div className="bg-gradient-to-r from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] rounded-xl p-6 text-white">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -109,7 +109,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
         <TabsContent value="overview" className="mt-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <VisualMetricCard
-              icon={<Users className="text-[#005EB8]" size={32} />}
+              icon={<Users className="text-[var(--color-brand-primary)]" size={32} />}
               title="Age Range"
               value={`${minAge} - ${maxAgeLife}`}
               unit="years old"
@@ -117,7 +117,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               color="blue"
             />
             <VisualMetricCard
-              icon={<Timer className="text-[#00843D]" size={32} />}
+              icon={<Timer className="text-[var(--color-brand-secondary)]" size={32} />}
               title="Survival Period"
               value="14"
               unit="days"
@@ -125,7 +125,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               color="green"
             />
             <VisualMetricCard
-              icon={<Heart className="text-[#D50032]" size={32} />}
+              icon={<Heart className="text-[var(--color-brand-accent)]" size={32} />}
               title="Terminal Illness"
               value="12"
               unit="months"
@@ -135,7 +135,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
           </div>
 
           <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="border-2 border-[#005EB8]/20">
+            <Card className="border-2 border-[var(--color-brand-primary)]/20">
               <CardHeader className="pb-2">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Zap className="text-amber-500" />
@@ -171,10 +171,10 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               </CardContent>
             </Card>
 
-            <Card className="border-2 border-[#00843D]/20">
+            <Card className="border-2 border-[var(--color-brand-secondary)]/20">
               <CardHeader className="pb-2">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Activity className="text-[#00843D]" />
+                  <Activity className="text-[var(--color-brand-secondary)]" />
                   Coverage at a Glance
                 </CardTitle>
               </CardHeader>
@@ -191,10 +191,10 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
 
         <TabsContent value="eligibility" className="mt-6">
           <div className="space-y-6">
-            <Card className="border-l-4 border-l-[#005EB8]">
+            <Card className="border-l-4 border-l-[var(--color-brand-primary)]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Calendar className="text-[#005EB8]" />
+                  <Calendar className="text-[var(--color-brand-primary)]" />
                   Age Requirements
                 </CardTitle>
               </CardHeader>
@@ -225,10 +225,10 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               </CardContent>
             </Card>
 
-            <Card className="border-l-4 border-l-[#00843D]">
+            <Card className="border-l-4 border-l-[var(--color-brand-secondary)]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Clock className="text-[#00843D]" />
+                  <Clock className="text-[var(--color-brand-secondary)]" />
                   Policy Length Requirements
                 </CardTitle>
               </CardHeader>
@@ -341,7 +341,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Timer className="text-[#005EB8]" />
+                  <Timer className="text-[var(--color-brand-primary)]" />
                   Critical Timing Rules
                 </CardTitle>
               </CardHeader>
@@ -353,7 +353,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
                     visual={
                       <div className="flex items-center gap-1 mt-3">
                         {[...Array(14)].map((_, i) => (
-                          <div key={i} className="w-4 h-8 bg-[#005EB8] rounded-sm opacity-80" />
+                          <div key={i} className="w-4 h-8 bg-[var(--color-brand-primary)] rounded-sm opacity-80" />
                         ))}
                         <ArrowRight className="mx-2 text-green-600" />
                         <CheckCircle2 className="text-green-600" size={24} />
@@ -471,7 +471,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               <BenefitCard
                 title="Accidental Death Benefit"
                 cost="Included FREE"
-                icon={<Shield className="text-[#005EB8]" />}
+                icon={<Shield className="text-[var(--color-brand-primary)]" />}
                 features={[
                   "Covers you from application for up to 90 days",
                   "Up to €300,000 payout",
@@ -481,7 +481,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               <BenefitCard
                 title="Free Life Cover"
                 cost="Included FREE (if moving home)"
-                icon={<Home className="text-[#00843D]" />}
+                icon={<Home className="text-[var(--color-brand-secondary)]" />}
                 features={[
                   "Covers gap between exchange and completion",
                   "Up to €300,000 or mortgage amount",
@@ -562,7 +562,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <History className="text-[#005EB8]" />
+                  <History className="text-[var(--color-brand-primary)]" />
                   Version History & Audit Trail
                 </CardTitle>
               </CardHeader>
@@ -635,10 +635,10 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               </CardContent>
             </Card>
 
-            <Card className="border-[#005EB8]/30">
+            <Card className="border-[var(--color-brand-primary)]/30">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <AlertCircle className="text-[#005EB8]" />
+                  <AlertCircle className="text-[var(--color-brand-primary)]" />
                   Regulatory Compliance
                 </CardTitle>
               </CardHeader>
@@ -671,7 +671,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
         </TabsContent>
       </Tabs>
 
-      <Card className="bg-gradient-to-r from-[#005EB8]/10 to-[#00843D]/10 border-[#005EB8]/20">
+      <Card className="bg-gradient-to-r from-[var(--color-brand-primary)]/10 to-[var(--color-brand-secondary)]/10 border-[var(--color-brand-primary)]/20">
         <CardContent className="p-6">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-white rounded-xl shadow-sm">
@@ -710,9 +710,9 @@ function VisualMetricCard({ icon, title, value, unit, description, color }: {
   color: 'blue' | 'green' | 'red';
 }) {
   const colors = {
-    blue: 'border-[#005EB8]/30 bg-blue-50/50',
-    green: 'border-[#00843D]/30 bg-green-50/50',
-    red: 'border-[#D50032]/30 bg-red-50/50',
+    blue: 'border-[var(--color-brand-primary)]/30 bg-blue-50/50',
+    green: 'border-[var(--color-brand-secondary)]/30 bg-green-50/50',
+    red: 'border-[var(--color-brand-accent)]/30 bg-red-50/50',
   };
   return (
     <Card className={`${colors[color]} border-2`}>
@@ -748,8 +748,8 @@ function QuickFact({ label, value, icon }: { label: string; value: string; icon:
 
 function CoverageBar({ label, percentage, color }: { label: string; percentage: number; color: string }) {
   const colors: Record<string, string> = {
-    blue: 'bg-[#005EB8]',
-    green: 'bg-[#00843D]',
+    blue: 'bg-[var(--color-brand-primary)]',
+    green: 'bg-[var(--color-brand-secondary)]',
     purple: 'bg-purple-600',
     amber: 'bg-amber-500',
     pink: 'bg-pink-500',
@@ -775,8 +775,8 @@ function AgeVisual({ product, minAge, maxAge, endAge, color }: {
   color: 'blue' | 'green' | 'purple';
 }) {
   const colors = {
-    blue: 'bg-[#005EB8]',
-    green: 'bg-[#00843D]',
+    blue: 'bg-[var(--color-brand-primary)]',
+    green: 'bg-[var(--color-brand-secondary)]',
     purple: 'bg-purple-600',
   };
   return (
@@ -785,15 +785,15 @@ function AgeVisual({ product, minAge, maxAge, endAge, color }: {
       <div className="space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-gray-500">Can start at</span>
-          <span className={`font-bold ${color === 'blue' ? 'text-[#005EB8]' : color === 'green' ? 'text-[#00843D]' : 'text-purple-600'}`}>{minAge} years</span>
+          <span className={`font-bold ${color === 'blue' ? 'text-[var(--color-brand-primary)]' : color === 'green' ? 'text-[var(--color-brand-secondary)]' : 'text-purple-600'}`}>{minAge} years</span>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-gray-500">Must start before</span>
-          <span className={`font-bold ${color === 'blue' ? 'text-[#005EB8]' : color === 'green' ? 'text-[#00843D]' : 'text-purple-600'}`}>{maxAge} years</span>
+          <span className={`font-bold ${color === 'blue' ? 'text-[var(--color-brand-primary)]' : color === 'green' ? 'text-[var(--color-brand-secondary)]' : 'text-purple-600'}`}>{maxAge} years</span>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-gray-500">Must end before</span>
-          <span className={`font-bold ${color === 'blue' ? 'text-[#005EB8]' : color === 'green' ? 'text-[#00843D]' : 'text-purple-600'}`}>{endAge} years</span>
+          <span className={`font-bold ${color === 'blue' ? 'text-[var(--color-brand-primary)]' : color === 'green' ? 'text-[var(--color-brand-secondary)]' : 'text-purple-600'}`}>{endAge} years</span>
         </div>
       </div>
       <div className="mt-3 h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -1002,7 +1002,7 @@ function ApprovalStage({ step, label, sublabel, status }: {
 }) {
   const colors = {
     complete: 'bg-green-500 text-white',
-    current: 'bg-[#005EB8] text-white ring-4 ring-blue-200',
+    current: 'bg-[var(--color-brand-primary)] text-white ring-4 ring-blue-200',
     pending: 'bg-gray-200 text-gray-500',
   };
   return (

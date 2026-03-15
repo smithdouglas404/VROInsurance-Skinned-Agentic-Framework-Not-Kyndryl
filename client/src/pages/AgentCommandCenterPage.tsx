@@ -41,11 +41,11 @@ import {
 } from "lucide-react";
 
 const NEE = {
-  blue: "#183A56",
-  teal: "#2E7D32",
-  red: "#D50032",
-  yellow: "#FFD700",
-  grey: "#757575",
+  blue: "var(--color-brand-primary)",
+  teal: "var(--color-brand-secondary)",
+  red: "var(--color-brand-accent)",
+  yellow: "var(--color-util-gold)",
+  grey: "var(--color-neutral-grey500)",
 };
 
 interface RiskIntervention {
