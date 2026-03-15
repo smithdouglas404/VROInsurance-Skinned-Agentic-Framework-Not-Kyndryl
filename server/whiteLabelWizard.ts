@@ -1267,32 +1267,50 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
   console.log(`[Research] Extracted ${divs.length} divisions with ${divs.filter(d => d.head && d.head !== "TBD").length} identified heads`);
   console.log(`[Research] Divisions: ${divs.map(d => `${d.name} (${d.head})`).join(", ")}`);
 
-  // Q9: Structure transformation projects from Perplexity research into dashboard JSON
+  // Q9: Extract/infer transformation projects — 3-tier: real (Perplexity) → inferred (report) → templates
   const divNamesForQ9 = divs.map(d => d.name).join(", ");
   const hasProjectsResearch = !!perplexityProjectsContext;
-  const projectsSourceNote = hasProjectsResearch
-    ? `\n\nIMPORTANT: The PERPLEXITY PROJECTS RESEARCH section contains REAL projects found from public sources. Extract these FIRST, then supplement with additional projects from the financial data and strategic plan.`
-    : "";
-  const q9_projects = await callFormatter(`${baseContext}${projectsSourceNote}
+  const strategicPlanName = facts.strategicPlan?.name || "";
+  const strategicPillars = facts.strategicPlan?.pillars?.map((p: any) => p.name).join(", ") || "";
 
-Extract ALL real transformation projects, IT initiatives, and strategic programs this company is undertaking.
+  const q9_projects = await callFormatter(`${baseContext}
+
+You must generate 12-15 transformation projects for ${facts.companyName}.
+
+Use this priority order to find or create projects:
+
+**TIER 1 — REAL PROJECTS (highest priority)**
+${hasProjectsResearch
+  ? "The PERPLEXITY PROJECTS RESEARCH section lists REAL projects found from public sources. Use their EXACT names and details."
+  : "No dedicated project research available — skip to Tier 2."}
+
+**TIER 2 — INFERRED FROM REPORT DATA (fill gaps)**
+Read through ALL the research data (financial reports, strategic plans, website content, regulatory filings) and look for:
+- Capital expenditure items or investment programs mentioned in financial data
+- Strategic plan pillars or initiatives${strategicPlanName ? ` (strategic plan: "${strategicPlanName}", pillars: ${strategicPillars})` : ""}
+- Technology modernization or digital transformation references
+- Regulatory compliance requirements for ${facts.industry} companies
+- M&A integrations, restructuring, or operational efficiency programs
+- Sustainability, ESG, or climate-related commitments
+- Any named program, initiative, or workstream mentioned anywhere in the data
+For each, create a project with a descriptive name that fits the company context. Mark source as "inferred from annual report" or "inferred from strategic plan".
+
+**TIER 3 — INDUSTRY-TYPICAL PROJECTS (fill remaining slots)**
+If Tiers 1+2 together produce fewer than 12 projects, add projects that a ${facts.industry} company of this size (revenue: ${facts.revenue}, ${facts.employees} employees) would realistically undertake. Use company-specific naming — NOT generic names like "Digital Transformation Program". Instead use names like "${facts.companyName} Cloud Migration" or "${facts.companyName} Customer Portal Redesign". Mark source as "industry-typical for ${facts.industry}".
 
 Known divisions: ${divNamesForQ9}
 Company revenue: ${facts.revenue}
 
-Instructions:
-1. PRIORITIZE real projects found in the Perplexity Projects Research section — use their EXACT names
-2. Add projects from the Financial Data and Strategic Plan sections
-3. For each project, assign it to the closest matching division
-4. Estimate realistic budgets proportional to company revenue (typically 0.05%-0.5% of revenue per project for large enterprises)
-5. Include 2-3 specific features/workstreams per project
-6. If fewer than 10 real projects are found, add industry-typical projects this company would logically need
+Rules:
+- Every division must have at least 1 project assigned to it
+- Budget should be proportional to company revenue (typically 0.05%-0.5% of revenue per project)
+- Include 2-3 specific features/workstreams per project
+- Each project MUST have a source field explaining where it came from
 
 Return JSON:
-{"projects":[{"name":"Exact Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","features":["Feature 1","Feature 2"],"source":"press release / annual report / investor presentation / inferred"}]}
+{"projects":[{"name":"Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","features":["Feature 1","Feature 2"],"source":"press release / annual report / inferred from strategic plan / industry-typical"}]}
 
-Return 10-15 projects. Budget in millions (number only, no currency symbol).
-Mark each project's source so we know which are real vs inferred.`, "report-projects", 6000);
+Return exactly 12-15 projects. Budget in millions (number only, no currency symbol).`, "report-projects", 8000);
 
   const rawReportProjects = q9_projects?.projects || [];
   const validReportProjects = rawReportProjects
@@ -1314,9 +1332,12 @@ Mark each project's source so we know which are real vs inferred.`, "report-proj
       };
     });
 
-  const reportProjects = validReportProjects.length >= 5 ? validReportProjects : undefined;
+  const reportProjects = validReportProjects.length >= 3 ? validReportProjects : undefined;
   if (reportProjects) {
-    console.log(`[Research] Q9 extracted ${reportProjects.length} valid projects from annual report data`);
+    const realCount = reportProjects.filter((p: any) => !p.source?.includes("inferred") && !p.source?.includes("industry")).length;
+    const inferredCount = reportProjects.filter((p: any) => p.source?.includes("inferred")).length;
+    const templateCount = reportProjects.filter((p: any) => p.source?.includes("industry")).length;
+    console.log(`[Research] Q9 produced ${reportProjects.length} projects: ${realCount} real, ${inferredCount} inferred, ${templateCount} industry-typical`);
   } else {
     console.log(`[Research] Q9 returned ${rawReportProjects.length} items but only ${validReportProjects.length} valid — falling back to industry templates`);
   }
