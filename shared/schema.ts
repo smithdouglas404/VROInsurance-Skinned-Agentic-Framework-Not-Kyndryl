@@ -1956,3 +1956,45 @@ export const insertPodcastSchema = createInsertSchema(podcasts).omit({
 
 export type InsertPodcast = z.infer<typeof insertPodcastSchema>;
 export type PodcastRecord = typeof podcasts.$inferSelect;
+
+export const whiteLabelConfigs = pgTable("white_label_configs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyName: text("company_name").notNull(),
+  industry: text("industry"),
+  ticker: text("ticker"),
+  logoUrl: text("logo_url"),
+  primaryColor: text("primary_color").default("#183A56"),
+  secondaryColor: text("secondary_color").default("#2E7D32"),
+  accentColor: text("accent_color").default("#C8102E"),
+  ceo: text("ceo"),
+  cfo: text("cfo"),
+  cro: text("cro"),
+  employees: integer("employees"),
+  revenue: text("revenue"),
+  currency: text("currency").default("USD"),
+  locale: text("locale").default("en-US"),
+  headquarters: text("headquarters"),
+  fiscalYear: text("fiscal_year"),
+  aiResearchData: text("ai_research_data"),
+  uploadedDocuments: text("uploaded_documents"),
+  aiQuestions: text("ai_questions"),
+  userAnswers: text("user_answers"),
+  divisionsData: text("divisions_data"),
+  projectsData: text("projects_data"),
+  strategicPlan: text("strategic_plan"),
+  sustainabilityData: text("sustainability_data"),
+  status: text("status").default("draft"),
+  appliedAt: timestamp("applied_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertWhiteLabelConfigSchema = createInsertSchema(whiteLabelConfigs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  appliedAt: true,
+});
+
+export type InsertWhiteLabelConfig = z.infer<typeof insertWhiteLabelConfigSchema>;
+export type WhiteLabelConfig = typeof whiteLabelConfigs.$inferSelect;

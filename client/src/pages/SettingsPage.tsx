@@ -5,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft } from "lucide-react";
+import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { useDashboardWidgets, useUpdateDashboardWidget, useReorderDashboardWidgets } from "@/hooks/useDashboardWidgets";
@@ -565,7 +565,7 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="widgets" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="widgets" className="flex items-center gap-2" data-testid="tab-widgets">
             <Layout className="h-4 w-4" />
             Widgets
@@ -585,6 +585,10 @@ export default function SettingsPage() {
           <TabsTrigger value="system" className="flex items-center gap-2" data-testid="tab-system">
             <Activity className="h-4 w-4" />
             System
+          </TabsTrigger>
+          <TabsTrigger value="white-label" className="flex items-center gap-2" data-testid="tab-white-label">
+            <Sparkles className="h-4 w-4" />
+            White-Label
           </TabsTrigger>
         </TabsList>
 
@@ -654,6 +658,46 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <SystemSettings />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="white-label">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-purple-500" />
+                White-Label Configuration
+              </CardTitle>
+              <CardDescription>
+                Set up this dashboard for a new corporate client. The wizard uses AI to research the company, pull data from public filings, and rebuild the entire dashboard with the new client's branding, structure, and projects.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-6 border border-blue-200">
+                  <h3 className="font-semibold text-lg mb-2">AI-Powered Client Setup</h3>
+                  <p className="text-sm text-gray-600 mb-4">
+                    Enter a company name and our AI will research their annual reports, 10-K filings, sustainability data, organizational structure, and strategic plan. You can also upload additional documents for more accurate results.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 mb-6 text-sm text-gray-500">
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Auto-detect brand colors & logo</div>
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Generate 21+ transformation projects</div>
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Map divisions & business units</div>
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Create project dependencies</div>
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Extract financial KPIs & metrics</div>
+                    <div className="flex items-center gap-2"><CheckCircle className="h-4 w-4 text-green-500" /> Import sustainability & ESG data</div>
+                  </div>
+                  <Button
+                    onClick={() => setLocation("/white-label")}
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                    data-testid="button-launch-wizard"
+                  >
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Launch White-Label Wizard
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

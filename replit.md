@@ -4,6 +4,20 @@
 
 This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology, built around the 2025-2027 Strategic Plan "Stronger|Faster|Better". It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All financial data sourced from the Unipol 9M25 Results, Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", and Unipol Climate Change Strategy. All figures in Euros (€). All data stored in PostgreSQL.
 
+## Recent Changes (Mar 2026)
+
+- **White-Label Client Onboarding Wizard**: New 5-step wizard at `/white-label` for re-skinning the entire dashboard for a new corporate client:
+  - Step 1: Enter company name + upload corporate-approved logo
+  - Step 2: Upload additional documents (annual reports, 10-K, sustainability reports)
+  - Step 3: AI researches the company using Claude (divisions, strategic plan, financials, ESG, brand colors) and generates 21+ projects with dependencies
+  - Step 4: Review all findings, answer AI clarifying questions, approve changes
+  - Step 5: Atomic transaction replaces all data (divisions, projects, features, stories, dependencies, risks, climate metrics)
+  - **Dynamic Logo**: `UnipolLogo` component now checks `/api/white-label/active` for uploaded corporate logos, falls back to default SVG
+  - **Database**: New `white_label_configs` table stores research data, brand colors, logo URLs, and application status
+  - **Backend**: `server/whiteLabelWizard.ts` with AI research engine, document analysis, and transactional data replacement
+  - **Settings Integration**: New "White-Label" tab in Settings page to launch the wizard
+  - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/config/:id`, `/api/white-label/active`
+
 ## Recent Changes (Feb 2026)
 
 - **AI Output Database Persistence**: All AI-generated outputs now saved to PostgreSQL:

@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
+import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
+import { whiteLabelConfigs } from "@shared/schema";
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
 import { generateExecutiveInsights, refreshInsights } from "./executiveInsights";
@@ -11,6 +13,7 @@ import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
@@ -5823,6 +5826,142 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error) {
       console.error("Failed to fetch challenges:", error);
       res.status(500).json({ error: "Failed to fetch challenges" });
+    }
+  });
+
+  app.post("/api/white-label/research", async (req, res) => {
+    try {
+      const { companyName } = req.body;
+      if (!companyName) {
+        return res.status(400).json({ error: "companyName is required" });
+      }
+
+      const research = await researchCompany(companyName);
+
+      const [config] = await db.insert(whiteLabelConfigs).values({
+        companyName: research.companyName,
+        industry: research.industry,
+        ticker: research.ticker || null,
+        primaryColor: research.brandColors?.primary || "#183A56",
+        secondaryColor: research.brandColors?.secondary || "#2E7D32",
+        accentColor: research.brandColors?.accent || "#C8102E",
+        ceo: research.ceo,
+        cfo: research.cfo,
+        cro: research.cro || null,
+        employees: research.employees,
+        revenue: research.revenue,
+        currency: research.currency || "USD",
+        locale: research.locale || "en-US",
+        headquarters: research.headquarters,
+        fiscalYear: research.fiscalYear,
+        aiResearchData: JSON.stringify(research),
+        divisionsData: JSON.stringify(research.divisions),
+        projectsData: JSON.stringify(research.projects),
+        strategicPlan: JSON.stringify(research.strategicPlan),
+        sustainabilityData: JSON.stringify(research.sustainabilityData),
+        aiQuestions: JSON.stringify(research.questions),
+        status: "researched",
+      }).returning();
+
+      res.json({ research, configId: config.id });
+    } catch (error: any) {
+      console.error("White-label research error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/upload-documents", upload.array("documents", 10), async (req, res) => {
+    try {
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        return res.status(400).json({ error: "No files uploaded" });
+      }
+
+      const configId = req.body.configId;
+      const documentTexts: Array<{ filename: string; text: string }> = [];
+
+      for (const file of files) {
+        try {
+          const parsed = await parsePdfBuffer(file.buffer);
+          documentTexts.push({ filename: file.originalname, text: parsed.text });
+        } catch (parseErr) {
+          console.error(`Failed to parse ${file.originalname}:`, parseErr);
+          documentTexts.push({ filename: file.originalname, text: `[Failed to parse PDF: ${file.originalname}]` });
+        }
+      }
+
+      if (configId) {
+        const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+        if (configs.length > 0) {
+          const existingResearch = JSON.parse(configs[0].aiResearchData || "{}");
+          const result = await analyzeUploadedDocuments(configs[0].companyName, existingResearch, documentTexts);
+
+          await db.update(whiteLabelConfigs)
+            .set({
+              aiResearchData: JSON.stringify(result.updatedResearch),
+              uploadedDocuments: JSON.stringify(documentTexts.map(d => d.filename)),
+              updatedAt: new Date(),
+            })
+            .where(eq(whiteLabelConfigs.id, configId));
+
+          return res.json({ updatedResearch: result.updatedResearch, newQuestions: result.newQuestions });
+        }
+      }
+
+      res.json({ documentTexts: documentTexts.map(d => ({ filename: d.filename, length: d.text.length })) });
+    } catch (error: any) {
+      console.error("Document upload error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/white-label/config/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates: any = { updatedAt: new Date() };
+      
+      if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
+      if (req.body.aiResearchData) updates.aiResearchData = req.body.aiResearchData;
+      if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
+
+      await db.update(whiteLabelConfigs).set(updates).where(eq(whiteLabelConfigs.id, id));
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Config update error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/apply/:id", async (req, res) => {
+    try {
+      const result = await applyWhiteLabel(req.params.id);
+      res.json(result);
+    } catch (error: any) {
+      console.error("White-label apply error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/configs", async (_req, res) => {
+    try {
+      const configs = await db.select().from(whiteLabelConfigs);
+      res.json(configs);
+    } catch (error: any) {
+      console.error("Failed to fetch configs:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/active", async (_req, res) => {
+    try {
+      const active = await db.select().from(whiteLabelConfigs)
+        .where(eq(whiteLabelConfigs.status, "applied"))
+        .orderBy(sql`applied_at DESC NULLS LAST`)
+        .limit(1);
+      res.json(active[0] || null);
+    } catch (error: any) {
+      console.error("Failed to fetch active config:", error);
+      res.status(500).json({ error: error.message });
     }
   });
 

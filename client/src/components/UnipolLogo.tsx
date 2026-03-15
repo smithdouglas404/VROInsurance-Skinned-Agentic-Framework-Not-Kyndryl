@@ -1,14 +1,51 @@
+import { useQuery } from "@tanstack/react-query";
+
 interface UnipolLogoProps {
   size?: "sm" | "md" | "lg";
   className?: string;
 }
 
+function useActiveWhiteLabel() {
+  return useQuery({
+    queryKey: ["/api/white-label/active"],
+    queryFn: async () => {
+      const res = await fetch("/api/white-label/active");
+      if (!res.ok) return null;
+      return res.json();
+    },
+    staleTime: 60000,
+    retry: false,
+  });
+}
+
 export function UnipolLogo({ size = "md", className = "" }: UnipolLogoProps) {
+  const { data: activeConfig } = useActiveWhiteLabel();
+
   const heights = {
     sm: "h-6",
     md: "h-8",
     lg: "h-10",
   };
+
+  const imgHeights = {
+    sm: 24,
+    md: 32,
+    lg: 40,
+  };
+
+  if (activeConfig?.logoUrl) {
+    return (
+      <div className={`inline-flex items-center ${className}`}>
+        <img
+          src={activeConfig.logoUrl}
+          alt={`${activeConfig.companyName} logo`}
+          style={{ height: imgHeights[size] }}
+          className="w-auto object-contain"
+          data-testid="img-corporate-logo"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={`inline-flex items-center ${className}`}>

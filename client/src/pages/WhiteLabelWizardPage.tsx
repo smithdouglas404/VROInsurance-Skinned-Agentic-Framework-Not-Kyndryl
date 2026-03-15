@@ -1,0 +1,958 @@
+import { useState, useCallback } from "react";
+import { useLocation } from "wouter";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Building2, Upload, Brain, CheckCircle2, Rocket, ArrowRight, ArrowLeft,
+  Loader2, FileText, X, AlertCircle, Palette, Users, BarChart3,
+  Globe, Briefcase, Target, Shield, Leaf, ChevronRight, Check,
+  MessageSquare, HelpCircle, Sparkles, RefreshCw
+} from "lucide-react";
+
+interface ResearchResult {
+  companyName: string;
+  industry: string;
+  ticker?: string;
+  headquarters: string;
+  ceo: string;
+  cfo: string;
+  cro?: string;
+  employees: number;
+  revenue: string;
+  currency: string;
+  locale: string;
+  fiscalYear: string;
+  brandColors: { primary: string; secondary: string; accent: string };
+  divisions: Array<{ id: string; name: string; head: string; revenue: string; description: string; color: string }>;
+  strategicPlan: {
+    name: string;
+    period: string;
+    pillars: Array<{ name: string; description: string; targets: string[] }>;
+    financialTargets: Record<string, string>;
+  };
+  sustainabilityData: {
+    esgRating?: string;
+    carbonTargets?: string[];
+    climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
+  };
+  projects: Array<{
+    id: string;
+    name: string;
+    description: string;
+    divisionId: string;
+    status: string;
+    priority: string;
+    budgetTotal: string;
+    budgetUnit: string;
+    dependsOn: string[];
+    features: Array<{ name: string; description: string; stories: Array<{ name: string }> }>;
+  }>;
+  questions: Array<{ id: string; question: string; context: string; category: string }>;
+  dataSources: string[];
+  confidence: number;
+}
+
+const STEPS = [
+  { id: 1, label: "Company", icon: Building2, description: "Enter company details" },
+  { id: 2, label: "Documents", icon: Upload, description: "Upload reports & filings" },
+  { id: 3, label: "AI Research", icon: Brain, description: "Review AI findings" },
+  { id: 4, label: "Approve", icon: CheckCircle2, description: "Review & confirm" },
+  { id: 5, label: "Apply", icon: Rocket, description: "Build your dashboard" },
+];
+
+export default function WhiteLabelWizardPage() {
+  const [, setLocation] = useLocation();
+  const [step, setStep] = useState(1);
+  const [companyName, setCompanyName] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [research, setResearch] = useState<ResearchResult | null>(null);
+  const [configId, setConfigId] = useState<string | null>(null);
+  const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
+  const [applyProgress, setApplyProgress] = useState(0);
+  const [applyStatus, setApplyStatus] = useState("");
+
+  const researchMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await fetch("/api/white-label/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyName: name }),
+      });
+      if (!res.ok) throw new Error("Research failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setResearch(data.research);
+      setConfigId(data.configId);
+      setStep(3);
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (files: File[]) => {
+      const formData = new FormData();
+      files.forEach(f => formData.append("documents", f));
+      if (configId) formData.append("configId", configId);
+
+      const res = await fetch("/api/white-label/upload-documents", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.updatedResearch) {
+        setResearch(data.updatedResearch);
+      }
+    },
+  });
+
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      setApplyProgress(10);
+      setApplyStatus("Saving configuration...");
+
+      if (configId) {
+        const patchRes = await fetch(`/api/white-label/config/${configId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userAnswers: JSON.stringify(userAnswers),
+            aiResearchData: JSON.stringify(research),
+            logoUrl: logoPreview || null,
+          }),
+        });
+        if (!patchRes.ok) throw new Error("Failed to save configuration");
+      }
+
+      setApplyProgress(30);
+      setApplyStatus("Clearing existing data...");
+      await new Promise(r => setTimeout(r, 500));
+
+      setApplyProgress(50);
+      setApplyStatus("Creating divisions and company structure...");
+      await new Promise(r => setTimeout(r, 500));
+
+      setApplyProgress(70);
+      setApplyStatus("Generating projects with dependencies...");
+
+      const res = await fetch(`/api/white-label/apply/${configId}`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error("Apply failed");
+
+      setApplyProgress(90);
+      setApplyStatus("Finalizing branding and themes...");
+      await new Promise(r => setTimeout(r, 500));
+
+      setApplyProgress(100);
+      setApplyStatus("Complete!");
+
+      return res.json();
+    },
+  });
+
+  const handleLogoUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setLogoPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  }, []);
+
+  const handleDocUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    setUploadedFiles(prev => [...prev, ...files]);
+  }, []);
+
+  const removeDoc = useCallback((index: number) => {
+    setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+  }, []);
+
+  const handleStartResearch = () => {
+    if (companyName.trim()) {
+      researchMutation.mutate(companyName.trim());
+    }
+  };
+
+  const handleUploadAndContinue = async () => {
+    if (uploadedFiles.length > 0) {
+      try {
+        const result = await uploadMutation.mutateAsync(uploadedFiles);
+        if (result?.updatedResearch) {
+          setResearch(result.updatedResearch);
+        }
+      } catch {
+      }
+    }
+    setStep(3);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+      <header className="border-b border-white/10 px-6 py-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold" data-testid="text-wizard-title">White-Label Setup Wizard</h1>
+              <p className="text-sm text-slate-400">Configure your enterprise dashboard for a new client</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setLocation("/settings")}
+            className="text-sm text-slate-400 hover:text-white transition-colors"
+            data-testid="button-exit-wizard"
+          >
+            Exit Wizard
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="flex items-center justify-center mb-12">
+          {STEPS.map((s, i) => (
+            <div key={s.id} className="flex items-center">
+              <div className="flex flex-col items-center">
+                <div
+                  className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
+                    step > s.id
+                      ? "bg-green-500 text-white"
+                      : step === s.id
+                      ? "bg-blue-500 text-white ring-4 ring-blue-500/30"
+                      : "bg-slate-800 text-slate-500"
+                  }`}
+                  data-testid={`step-indicator-${s.id}`}
+                >
+                  {step > s.id ? <Check className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+                </div>
+                <span className={`text-xs mt-2 font-medium ${step >= s.id ? "text-white" : "text-slate-500"}`}>
+                  {s.label}
+                </span>
+              </div>
+              {i < STEPS.length - 1 && (
+                <div className={`w-24 h-0.5 mx-2 mt-[-20px] ${step > s.id ? "bg-green-500" : "bg-slate-700"}`} />
+              )}
+            </div>
+          ))}
+        </div>
+
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <Step1CompanyInput
+              companyName={companyName}
+              setCompanyName={setCompanyName}
+              logoPreview={logoPreview}
+              onLogoUpload={handleLogoUpload}
+              onNext={handleStartResearch}
+              isLoading={researchMutation.isPending}
+              error={researchMutation.error?.message}
+            />
+          )}
+          {step === 2 && (
+            <Step2DocumentUpload
+              uploadedFiles={uploadedFiles}
+              onUpload={handleDocUpload}
+              onRemove={removeDoc}
+              onNext={handleUploadAndContinue}
+              onBack={() => setStep(1)}
+              isUploading={uploadMutation.isPending}
+            />
+          )}
+          {step === 3 && research && (
+            <Step3AIResearch
+              research={research}
+              userAnswers={userAnswers}
+              setUserAnswers={setUserAnswers}
+              onNext={() => setStep(4)}
+              onBack={() => setStep(2)}
+              hasDocuments={uploadedFiles.length > 0}
+              onUploadDocs={() => setStep(2)}
+            />
+          )}
+          {step === 4 && research && (
+            <Step4Review
+              research={research}
+              logoPreview={logoPreview}
+              userAnswers={userAnswers}
+              onApprove={() => { setStep(5); applyMutation.mutate(); }}
+              onBack={() => setStep(3)}
+            />
+          )}
+          {step === 5 && (
+            <Step5Apply
+              progress={applyProgress}
+              status={applyStatus}
+              isComplete={applyMutation.isSuccess}
+              error={applyMutation.error?.message}
+              companyName={research?.companyName || companyName}
+              onGoToDashboard={() => setLocation("/dashboard")}
+            />
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function Step1CompanyInput({
+  companyName, setCompanyName, logoPreview, onLogoUpload, onNext, isLoading, error,
+}: {
+  companyName: string;
+  setCompanyName: (v: string) => void;
+  logoPreview: string | null;
+  onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onNext: () => void;
+  isLoading: boolean;
+  error?: string;
+}) {
+  return (
+    <motion.div
+      key="step1"
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -50 }}
+      className="max-w-2xl mx-auto"
+    >
+      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-blue-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2" data-testid="text-step1-title">Tell us about the company</h2>
+          <p className="text-slate-400">Enter the company name and our AI will research everything needed to build your dashboard</p>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Company Name</label>
+            <input
+              type="text"
+              value={companyName}
+              onChange={e => setCompanyName(e.target.value)}
+              placeholder="e.g. JPMorgan Chase, Allianz SE, Tesla Inc..."
+              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              data-testid="input-company-name"
+              onKeyDown={e => e.key === "Enter" && onNext()}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">
+              Corporate Logo <span className="text-slate-500">(approved version)</span>
+            </label>
+            <div className="flex items-center gap-4">
+              {logoPreview ? (
+                <div className="w-20 h-20 rounded-xl bg-white p-2 flex items-center justify-center">
+                  <img src={logoPreview} alt="Logo preview" className="max-w-full max-h-full object-contain" data-testid="img-logo-preview" />
+                </div>
+              ) : (
+                <div className="w-20 h-20 rounded-xl bg-slate-900/50 border-2 border-dashed border-slate-600 flex items-center justify-center">
+                  <Building2 className="w-8 h-8 text-slate-500" />
+                </div>
+              )}
+              <div>
+                <label className="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg cursor-pointer transition-colors">
+                  <Upload className="w-4 h-4" />
+                  <span className="text-sm">Upload Logo</span>
+                  <input type="file" accept="image/*" onChange={onLogoUpload} className="hidden" data-testid="input-logo-upload" />
+                </label>
+                <p className="text-xs text-slate-500 mt-1">PNG, SVG, or JPG. Must be corporate approved.</p>
+              </div>
+            </div>
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <span className="text-sm">{error}</span>
+            </div>
+          )}
+
+          <button
+            onClick={onNext}
+            disabled={!companyName.trim() || isLoading}
+            className="w-full py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all"
+            data-testid="button-start-research"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                AI is researching {companyName}...
+              </>
+            ) : (
+              <>
+                <Brain className="w-5 h-5" />
+                Research with AI
+                <ArrowRight className="w-5 h-5" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-6 bg-slate-800/30 border border-slate-700/50 rounded-xl p-6">
+        <h3 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-purple-400" />
+          What the AI will research
+        </h3>
+        <div className="grid grid-cols-2 gap-3 text-sm text-slate-400">
+          {[
+            { icon: BarChart3, text: "Annual reports & 10-K filings" },
+            { icon: Users, text: "Organization structure & leadership" },
+            { icon: Target, text: "Strategic plan & objectives" },
+            { icon: Leaf, text: "Sustainability & ESG data" },
+            { icon: Shield, text: "Risk profile & compliance" },
+            { icon: Palette, text: "Brand colors & identity" },
+            { icon: Briefcase, text: "Business divisions & segments" },
+            { icon: Globe, text: "Market position & competitors" },
+          ].map(({ icon: Icon, text }) => (
+            <div key={text} className="flex items-center gap-2">
+              <Icon className="w-4 h-4 text-slate-500" />
+              {text}
+            </div>
+          ))}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function Step2DocumentUpload({
+  uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
+}: {
+  uploadedFiles: File[];
+  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: (i: number) => void;
+  onNext: () => void;
+  onBack: () => void;
+  isUploading: boolean;
+}) {
+  return (
+    <motion.div
+      key="step2"
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -50 }}
+      className="max-w-2xl mx-auto"
+    >
+      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-green-500/20 flex items-center justify-center mx-auto mb-4">
+            <Upload className="w-8 h-8 text-green-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2" data-testid="text-step2-title">Upload Additional Documents</h2>
+          <p className="text-slate-400">Upload annual reports, 10-K filings, sustainability reports, or strategic plans to enhance AI analysis</p>
+        </div>
+
+        <div className="space-y-6">
+          <label className="block border-2 border-dashed border-slate-600 hover:border-blue-500 rounded-xl p-8 text-center cursor-pointer transition-colors">
+            <FileText className="w-12 h-12 text-slate-500 mx-auto mb-3" />
+            <p className="text-slate-300 font-medium">Drop files here or click to upload</p>
+            <p className="text-sm text-slate-500 mt-1">PDF files up to 10MB each</p>
+            <input
+              type="file"
+              accept=".pdf"
+              multiple
+              onChange={onUpload}
+              className="hidden"
+              data-testid="input-document-upload"
+            />
+          </label>
+
+          {uploadedFiles.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium text-slate-300">Uploaded Files ({uploadedFiles.length})</h3>
+              {uploadedFiles.map((file, i) => (
+                <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-5 h-5 text-blue-400" />
+                    <div>
+                      <p className="text-sm text-white" data-testid={`text-file-name-${i}`}>{file.name}</p>
+                      <p className="text-xs text-slate-500">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+                    </div>
+                  </div>
+                  <button onClick={() => onRemove(i)} className="text-slate-500 hover:text-red-400" data-testid={`button-remove-file-${i}`}>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step2-back">
+              <ArrowLeft className="w-4 h-4" /> Back
+            </button>
+            <button
+              onClick={onNext}
+              disabled={isUploading}
+              className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2"
+              data-testid="button-step2-next"
+            >
+              {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+              {uploadedFiles.length > 0 ? "Upload & Continue" : "Skip & Continue"}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+        <p className="text-sm text-blue-300 flex items-center gap-2">
+          <HelpCircle className="w-4 h-4 flex-shrink-0" />
+          Uploading documents improves accuracy. The AI will extract financial data, org charts, strategic priorities, and sustainability commitments.
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+function Step3AIResearch({
+  research, userAnswers, setUserAnswers, onNext, onBack, hasDocuments, onUploadDocs,
+}: {
+  research: ResearchResult;
+  userAnswers: Record<string, string>;
+  setUserAnswers: (v: Record<string, string>) => void;
+  onNext: () => void;
+  onBack: () => void;
+  hasDocuments: boolean;
+  onUploadDocs: () => void;
+}) {
+  const [activeTab, setActiveTab] = useState<"overview" | "divisions" | "projects" | "questions">("overview");
+
+  return (
+    <motion.div
+      key="step3"
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -50 }}
+      className="max-w-5xl mx-auto"
+    >
+      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-2xl font-bold flex items-center gap-3" data-testid="text-step3-title">
+              <Brain className="w-7 h-7 text-purple-400" />
+              AI Research Results
+            </h2>
+            <p className="text-slate-400 mt-1">
+              Confidence: <span className="text-green-400 font-medium">{Math.round((research.confidence || 0.8) * 100)}%</span>
+              {" | "}Sources: {research.dataSources?.length || 0} documents analyzed
+            </p>
+          </div>
+          {!hasDocuments && (
+            <button onClick={onUploadDocs} className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors" data-testid="button-upload-docs-prompt">
+              <Upload className="w-4 h-4" />
+              Upload Documents for Better Results
+            </button>
+          )}
+        </div>
+
+        <div className="flex gap-2 mb-6 border-b border-slate-700 pb-3">
+          {(["overview", "divisions", "projects", "questions"] as const).map(tab => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                activeTab === tab ? "bg-blue-500 text-white" : "text-slate-400 hover:text-white hover:bg-slate-700"
+              }`}
+              data-testid={`button-tab-${tab}`}
+            >
+              {tab === "overview" && "Company Overview"}
+              {tab === "divisions" && `Divisions (${research.divisions?.length || 0})`}
+              {tab === "projects" && `Projects (${research.projects?.length || 0})`}
+              {tab === "questions" && `AI Questions (${research.questions?.length || 0})`}
+            </button>
+          ))}
+        </div>
+
+        <div className="min-h-[400px]">
+          {activeTab === "overview" && (
+            <div className="grid grid-cols-2 gap-6">
+              <InfoCard label="Company" value={research.companyName} icon={Building2} />
+              <InfoCard label="Industry" value={research.industry} icon={Globe} />
+              <InfoCard label="CEO" value={research.ceo} icon={Users} />
+              <InfoCard label="CFO" value={research.cfo} icon={Users} />
+              <InfoCard label="Employees" value={research.employees?.toLocaleString()} icon={Users} />
+              <InfoCard label="Revenue" value={research.revenue} icon={BarChart3} />
+              <InfoCard label="Headquarters" value={research.headquarters} icon={Globe} />
+              <InfoCard label="Fiscal Year" value={research.fiscalYear} icon={Target} />
+              
+              <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
+                <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+                  <Palette className="w-4 h-4" /> Brand Colors (Detected)
+                </h4>
+                <div className="flex gap-4">
+                  {Object.entries(research.brandColors || {}).map(([key, color]) => (
+                    <div key={key} className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg border border-white/20" style={{ backgroundColor: color }} />
+                      <div>
+                        <p className="text-xs text-slate-400 capitalize">{key}</p>
+                        <p className="text-sm font-mono">{color}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {research.strategicPlan && (
+                <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
+                  <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+                    <Target className="w-4 h-4" /> Strategic Plan: {research.strategicPlan.name}
+                  </h4>
+                  <p className="text-xs text-slate-500 mb-3">Period: {research.strategicPlan.period}</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {research.strategicPlan.pillars?.map((pillar, i) => (
+                      <div key={i} className="bg-slate-800/50 rounded-lg p-3">
+                        <p className="text-sm font-medium text-white">{pillar.name}</p>
+                        <p className="text-xs text-slate-400 mt-1">{pillar.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {research.sustainabilityData && (
+                <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
+                  <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+                    <Leaf className="w-4 h-4 text-green-400" /> Sustainability & ESG
+                  </h4>
+                  {research.sustainabilityData.esgRating && (
+                    <p className="text-sm text-slate-400 mb-2">ESG Rating: <span className="text-green-400">{research.sustainabilityData.esgRating}</span></p>
+                  )}
+                  {research.sustainabilityData.carbonTargets && (
+                    <div className="flex flex-wrap gap-2">
+                      {research.sustainabilityData.carbonTargets.map((t, i) => (
+                        <span key={i} className="px-2 py-1 bg-green-500/10 text-green-400 rounded text-xs">{t}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "divisions" && (
+            <div className="space-y-3">
+              {research.divisions?.map((div, i) => (
+                <div key={i} className="bg-slate-900/50 rounded-xl p-4 flex items-start gap-4">
+                  <div className="w-3 h-3 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: div.color }} />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium text-white" data-testid={`text-division-${i}`}>{div.name}</h4>
+                      <span className="text-sm text-slate-400">{div.revenue}</span>
+                    </div>
+                    <p className="text-sm text-slate-500 mt-1">Head: {div.head}</p>
+                    <p className="text-xs text-slate-500 mt-1">{div.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === "projects" && (
+            <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+              {research.projects?.map((proj, i) => (
+                <div key={i} className="bg-slate-900/50 rounded-xl p-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="font-medium text-white" data-testid={`text-project-${i}`}>{proj.name}</h4>
+                      <p className="text-xs text-slate-500 mt-1">{proj.description?.substring(0, 120)}...</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                        proj.status === "active" ? "bg-green-500/20 text-green-400" :
+                        proj.status === "at-risk" ? "bg-yellow-500/20 text-yellow-400" :
+                        proj.status === "delayed" ? "bg-red-500/20 text-red-400" :
+                        "bg-blue-500/20 text-blue-400"
+                      }`}>
+                        {proj.status}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                        proj.priority === "high" ? "bg-red-500/10 text-red-400" :
+                        proj.priority === "critical" ? "bg-red-500/20 text-red-300" :
+                        "bg-slate-500/20 text-slate-400"
+                      }`}>
+                        {proj.priority}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
+                    <span>Division: {proj.divisionId}</span>
+                    <span>Budget: {proj.budgetTotal} {proj.budgetUnit}</span>
+                    <span>Features: {proj.features?.length || 0}</span>
+                    {proj.dependsOn?.length > 0 && (
+                      <span className="text-amber-400">Dependencies: {proj.dependsOn.join(", ")}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === "questions" && (
+            <div className="space-y-4">
+              <p className="text-sm text-slate-400 mb-4">
+                The AI has some questions to improve the accuracy of your dashboard. Answering these is optional but recommended.
+              </p>
+              {research.questions?.map((q) => (
+                <div key={q.id} className="bg-slate-900/50 rounded-xl p-4">
+                  <div className="flex items-start gap-3">
+                    <MessageSquare className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-white">{q.question}</p>
+                      <p className="text-xs text-slate-500 mt-1">{q.context}</p>
+                      <span className="inline-block px-2 py-0.5 bg-slate-800 text-xs text-slate-400 rounded mt-2">{q.category}</span>
+                      <textarea
+                        value={userAnswers[q.id] || ""}
+                        onChange={e => setUserAnswers({ ...userAnswers, [q.id]: e.target.value })}
+                        placeholder="Your answer (optional)..."
+                        className="w-full mt-3 px-3 py-2 bg-slate-800/50 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-purple-500 resize-none"
+                        rows={2}
+                        data-testid={`input-answer-${q.id}`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-700">
+          <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step3-back">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <button
+            onClick={onNext}
+            className="flex-[2] py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2"
+            data-testid="button-step3-next"
+          >
+            Proceed to Review
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function Step4Review({
+  research, logoPreview, userAnswers, onApprove, onBack,
+}: {
+  research: ResearchResult;
+  logoPreview: string | null;
+  userAnswers: Record<string, string>;
+  onApprove: () => void;
+  onBack: () => void;
+}) {
+  const answeredCount = Object.values(userAnswers).filter(v => v.trim()).length;
+
+  return (
+    <motion.div
+      key="step4"
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -50 }}
+      className="max-w-3xl mx-auto"
+    >
+      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-green-500/20 flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 className="w-8 h-8 text-green-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2" data-testid="text-step4-title">Review & Approve</h2>
+          <p className="text-slate-400">Confirm the following changes before applying to your dashboard</p>
+        </div>
+
+        <div className="space-y-4">
+          <ReviewSection title="Company Identity" icon={Building2}>
+            <div className="flex items-center gap-4">
+              {logoPreview && (
+                <div className="w-16 h-16 rounded-xl bg-white p-2 flex items-center justify-center">
+                  <img src={logoPreview} alt="Logo" className="max-w-full max-h-full object-contain" />
+                </div>
+              )}
+              <div>
+                <p className="text-white font-medium">{research.companyName}</p>
+                <p className="text-sm text-slate-400">{research.industry} | {research.headquarters}</p>
+              </div>
+            </div>
+          </ReviewSection>
+
+          <ReviewSection title="Brand Colors" icon={Palette}>
+            <div className="flex gap-4">
+              {Object.entries(research.brandColors || {}).map(([key, color]) => (
+                <div key={key} className="flex items-center gap-2">
+                  <div className="w-6 h-6 rounded border border-white/20" style={{ backgroundColor: color }} />
+                  <span className="text-sm text-slate-400 capitalize">{key}</span>
+                </div>
+              ))}
+            </div>
+          </ReviewSection>
+
+          <ReviewSection title="Data to be Created" icon={BarChart3}>
+            <div className="grid grid-cols-3 gap-4">
+              <StatBox label="Divisions" value={research.divisions?.length || 0} />
+              <StatBox label="Projects" value={research.projects?.length || 0} />
+              <StatBox
+                label="Features"
+                value={research.projects?.reduce((sum, p) => sum + (p.features?.length || 0), 0) || 0}
+              />
+              <StatBox label="Strategic Pillars" value={research.strategicPlan?.pillars?.length || 0} />
+              <StatBox
+                label="Dependencies"
+                value={research.projects?.reduce((sum, p) => sum + (p.dependsOn?.length || 0), 0) || 0}
+              />
+              <StatBox label="Questions Answered" value={`${answeredCount}/${research.questions?.length || 0}`} />
+            </div>
+          </ReviewSection>
+
+          <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-amber-300">This will replace all existing data</p>
+                <p className="text-xs text-amber-400/70 mt-1">
+                  All current projects, divisions, company data, and metrics will be replaced with the new {research.companyName} data.
+                  The logo will be updated on all pages. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-700">
+          <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step4-back">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <button
+            onClick={onApprove}
+            className="flex-[2] py-4 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 rounded-xl font-bold text-lg flex items-center justify-center gap-3"
+            data-testid="button-approve-apply"
+          >
+            <Rocket className="w-5 h-5" />
+            Approve & Build Dashboard
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function Step5Apply({
+  progress, status, isComplete, error, companyName, onGoToDashboard,
+}: {
+  progress: number;
+  status: string;
+  isComplete: boolean;
+  error?: string;
+  companyName: string;
+  onGoToDashboard: () => void;
+}) {
+  return (
+    <motion.div
+      key="step5"
+      initial={{ opacity: 0, x: 50 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -50 }}
+      className="max-w-2xl mx-auto"
+    >
+      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 text-center">
+        {error ? (
+          <>
+            <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-8 h-8 text-red-400" />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">Something went wrong</h2>
+            <p className="text-red-400 text-sm">{error}</p>
+          </>
+        ) : isComplete ? (
+          <>
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 200, damping: 15 }}
+              className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-6"
+            >
+              <CheckCircle2 className="w-10 h-10 text-green-400" />
+            </motion.div>
+            <h2 className="text-2xl font-bold mb-2" data-testid="text-apply-complete">Dashboard Ready!</h2>
+            <p className="text-slate-400 mb-8">
+              Your {companyName} enterprise transformation dashboard has been built successfully.
+              All data, branding, and projects are in place.
+            </p>
+            <button
+              onClick={onGoToDashboard}
+              className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 mx-auto"
+              data-testid="button-go-to-dashboard"
+            >
+              <Rocket className="w-5 h-5" />
+              Go to {companyName} Dashboard
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center mx-auto mb-6">
+              <RefreshCw className="w-8 h-8 text-blue-400 animate-spin" />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">Building Your Dashboard</h2>
+            <p className="text-slate-400 mb-8">{status}</p>
+            
+            <div className="w-full bg-slate-700 rounded-full h-3 mb-4">
+              <motion.div
+                className="h-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600"
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                transition={{ duration: 0.5 }}
+              />
+            </div>
+            <p className="text-sm text-slate-500">{progress}% complete</p>
+          </>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function InfoCard({ label, value, icon: Icon }: { label: string; value?: string | number; icon: any }) {
+  return (
+    <div className="bg-slate-900/50 rounded-xl p-4">
+      <div className="flex items-center gap-2 mb-1">
+        <Icon className="w-4 h-4 text-slate-500" />
+        <span className="text-xs text-slate-500">{label}</span>
+      </div>
+      <p className="text-white font-medium" data-testid={`text-info-${label.toLowerCase().replace(/\s/g, "-")}`}>
+        {value || "N/A"}
+      </p>
+    </div>
+  );
+}
+
+function ReviewSection({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
+  return (
+    <div className="bg-slate-900/50 rounded-xl p-4">
+      <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+        <Icon className="w-4 h-4" /> {title}
+      </h4>
+      {children}
+    </div>
+  );
+}
+
+function StatBox({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="bg-slate-800/50 rounded-lg p-3 text-center">
+      <p className="text-2xl font-bold text-white">{value}</p>
+      <p className="text-xs text-slate-400 mt-1">{label}</p>
+    </div>
+  );
+}
