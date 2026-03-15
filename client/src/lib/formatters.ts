@@ -1,43 +1,50 @@
-/**
- * Format a value in millions to proper EUR notation with B/M/K suffixes
- * @param valueInMillions - The value in millions (e.g., 185910 = €185.9B)
- */
-export function formatMoney(valueInMillions: number): string {
-  if (valueInMillions >= 1000) {
-    return `€${(valueInMillions / 1000).toFixed(1)}B`;
-  }
-  if (valueInMillions >= 1) {
-    return `€${valueInMillions.toFixed(1)}M`;
-  }
-  if (valueInMillions >= 0.001) {
-    return `€${(valueInMillions * 1000).toFixed(0)}K`;
-  }
-  return `€${valueInMillions.toFixed(2)}M`;
+import { getActiveCurrencyConfig } from "./utils";
+
+function getSymbol(): string {
+  const { currency } = getActiveCurrencyConfig();
+  const symbols: Record<string, string> = {
+    USD: "$", EUR: "\u20AC", GBP: "\u00A3", JPY: "\u00A5", CNY: "\u00A5",
+    CHF: "CHF", CAD: "CA$", AUD: "A$", INR: "\u20B9", KRW: "\u20A9",
+    BRL: "R$", MXN: "MX$", SEK: "kr", NOK: "kr", DKK: "kr",
+    PLN: "z\u0142", CZK: "K\u010D", HUF: "Ft", TRY: "\u20BA", ZAR: "R",
+    SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
+    MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
+    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$",
+  };
+  return symbols[currency.toUpperCase()] || currency;
 }
 
-/**
- * Format a value in millions to display value - handles billions properly
- * @param valueInMillions - The value in millions
- */
-export function formatValueInMillions(valueInMillions: number): string {
+export function formatMoney(valueInMillions: number): string {
+  const sym = getSymbol();
   if (valueInMillions >= 1000) {
-    return `€${(valueInMillions / 1000).toFixed(1)}B`;
+    return `${sym}${(valueInMillions / 1000).toFixed(1)}B`;
+  }
+  if (valueInMillions >= 1) {
+    return `${sym}${valueInMillions.toFixed(1)}M`;
+  }
+  if (valueInMillions >= 0.001) {
+    return `${sym}${(valueInMillions * 1000).toFixed(0)}K`;
+  }
+  return `${sym}${valueInMillions.toFixed(2)}M`;
+}
+
+export function formatValueInMillions(valueInMillions: number): string {
+  const sym = getSymbol();
+  if (valueInMillions >= 1000) {
+    return `${sym}${(valueInMillions / 1000).toFixed(1)}B`;
   }
   if (valueInMillions >= 100) {
-    return `€${valueInMillions.toFixed(0)}M`;
+    return `${sym}${valueInMillions.toFixed(0)}M`;
   }
   if (valueInMillions >= 1) {
-    return `€${valueInMillions.toFixed(1)}M`;
+    return `${sym}${valueInMillions.toFixed(1)}M`;
   }
   if (valueInMillions >= 0.001) {
-    return `€${(valueInMillions * 1000).toFixed(0)}K`;
+    return `${sym}${(valueInMillions * 1000).toFixed(0)}K`;
   }
-  return `€${valueInMillions.toFixed(2)}M`;
+  return `${sym}${valueInMillions.toFixed(2)}M`;
 }
 
-/**
- * Format large raw numbers with appropriate suffix (B/M/K)
- */
 export function formatLargeNumber(value: number, unit: string = ''): string {
   if (value >= 1000000000) {
     return `${(value / 1000000000).toFixed(1)}B${unit}`;
@@ -51,24 +58,25 @@ export function formatLargeNumber(value: number, unit: string = ''): string {
   return `${value}${unit}`;
 }
 
-/**
- * Format a percentage value
- */
 export function formatPercent(value: number, decimals: number = 1): string {
   return `${value.toFixed(decimals)}%`;
 }
 
-/**
- * Format raw currency value with locale formatting
- */
-export function formatCurrency(value: number, currency: string = '€'): string {
-  return `${currency}${value.toLocaleString()}`;
+export function formatCurrency(value: number, currency?: string): string {
+  const { currency: activeCurrency, locale } = getActiveCurrencyConfig();
+  const currencyCode = currency || activeCurrency;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: currencyCode,
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    const sym = currency || getSymbol();
+    return `${sym}${value.toLocaleString()}`;
+  }
 }
 
-/**
- * Format value for display cards - auto-detects and formats appropriately
- * For values that are already in millions, use this to get proper B/M notation
- */
 export function formatDisplayValue(value: number, isInMillions: boolean = true): string {
   if (isInMillions) {
     return formatValueInMillions(value);
@@ -76,24 +84,21 @@ export function formatDisplayValue(value: number, isInMillions: boolean = true):
   return formatLargeNumber(value);
 }
 
-/**
- * Format a value with its unit, ensuring proper placement of currency symbols
- * Handles units like "€m", "€M", "€bn", "%", "days", "MW", etc.
- * @param value - The numeric value
- * @param unit - The unit string (e.g., "€m", "%", "days")
- */
 export function formatValueWithUnit(value: number, unit: string): string {
-  if (unit === '€m' || unit === '€M' || unit === '$m' || unit === '$M') {
-    return `€${value}M`;
+  const sym = getSymbol();
+  const lcUnit = unit.toLowerCase();
+
+  if (lcUnit === '€m' || lcUnit === '$m' || lcUnit === 'gbp m' || lcUnit.endsWith('m') && (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£'))) {
+    return `${sym}${value}M`;
   }
-  if (unit === '€bn' || unit === '€B' || unit === '€b' || unit === '$bn' || unit === '$B' || unit === '$b') {
-    return `€${value}B`;
+  if (lcUnit === '€bn' || lcUnit === '€b' || lcUnit === '$bn' || lcUnit === '$b' || lcUnit === '£bn' || lcUnit === '£b') {
+    return `${sym}${value}B`;
   }
-  if (unit === '€k' || unit === '€K' || unit === '$k' || unit === '$K') {
-    return `€${value}K`;
+  if (lcUnit === '€k' || lcUnit === '$k' || lcUnit === '£k') {
+    return `${sym}${value}K`;
   }
-  if (unit.startsWith('€') || unit.startsWith('$')) {
-    return `€${value}${unit.slice(1).toUpperCase()}`;
+  if (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£')) {
+    return `${sym}${value}${unit.slice(1).toUpperCase()}`;
   }
   const needsSpace = unit && !unit.startsWith('%') && !unit.startsWith('x');
   return `${value}${needsSpace ? ' ' : ''}${unit}`;

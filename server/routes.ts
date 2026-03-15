@@ -5952,6 +5952,22 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.post("/api/white-label/switch/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, id));
+      if (configs.length === 0) {
+        return res.status(404).json({ error: "Config not found" });
+      }
+
+      const result = await applyWhiteLabel(id);
+      res.json({ success: true, message: result.summary });
+    } catch (error: any) {
+      console.error("White-label switch error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/white-label/active", async (_req, res) => {
     try {
       const active = await db.select().from(whiteLabelConfigs)

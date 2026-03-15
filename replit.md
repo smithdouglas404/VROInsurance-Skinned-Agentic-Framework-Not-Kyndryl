@@ -6,17 +6,20 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
 
 ## Recent Changes (Mar 2026)
 
-- **White-Label Client Onboarding Wizard**: New 5-step wizard at `/white-label` for re-skinning the entire dashboard for a new corporate client:
+- **White-Label Client Onboarding Wizard**: 6-step wizard at `/white-label` for re-skinning the entire dashboard for a new corporate client:
+  - **Step 0 (NEW)**: Company search/selector — search existing skinned dashboards by name/industry/ticker; click to activate and jump straight to the dashboard; or click "New Client" to create one from scratch
   - Step 1: Enter company name + upload corporate-approved logo
   - Step 2: Upload additional documents (annual reports, 10-K, sustainability reports)
   - Step 3: AI researches the company using Claude (divisions, strategic plan, financials, ESG, brand colors) and generates 21+ projects with dependencies
   - Step 4: Review all findings, answer AI clarifying questions, approve changes
   - Step 5: Atomic transaction replaces all data (divisions, projects, features, stories, dependencies, risks, climate metrics)
   - **Dynamic Logo**: `UnipolLogo` component now checks `/api/white-label/active` for uploaded corporate logos, falls back to default SVG
-  - **Database**: New `white_label_configs` table stores research data, brand colors, logo URLs, and application status
+  - **Dynamic Currency**: All monetary formatting (`formatCurrency`, `formatMoney`, `formatValueWithUnit`, etc.) is now dynamic — reads from active white-label config's `currency` and `locale` fields. Uses `CurrencyProvider` context + module-level sync for non-React code
+  - **Database**: New `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, and application status
   - **Backend**: `server/whiteLabelWizard.ts` with AI research engine, document analysis, and transactional data replacement
   - **Settings Integration**: New "White-Label" tab in Settings page to launch the wizard
-  - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/config/:id`, `/api/white-label/active`
+  - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/switch/:id`, `/api/white-label/config/:id`, `/api/white-label/active`, `/api/white-label/configs`
+  - **Key Files**: `client/src/lib/currency-context.tsx` (React context provider), `client/src/lib/formatters.ts` (dynamic currency symbol), `client/src/lib/utils.ts` (Intl.NumberFormat with dynamic locale/currency)
 
 ## Recent Changes (Feb 2026)
 

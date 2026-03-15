@@ -1,13 +1,34 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Building2, Upload, Brain, CheckCircle2, Rocket, ArrowRight, ArrowLeft,
   Loader2, FileText, X, AlertCircle, Palette, Users, BarChart3,
-  Globe, Briefcase, Target, Shield, Leaf, ChevronRight, Check,
-  MessageSquare, HelpCircle, Sparkles, RefreshCw
+  Globe, Briefcase, Target, Shield, Leaf, Check,
+  MessageSquare, HelpCircle, Sparkles, RefreshCw, Search, Plus,
+  Calendar, ExternalLink, Trash2
 } from "lucide-react";
+
+interface WhiteLabelConfig {
+  id: string;
+  companyName: string;
+  industry: string | null;
+  ticker: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  secondaryColor: string | null;
+  accentColor: string | null;
+  ceo: string | null;
+  employees: number | null;
+  revenue: string | null;
+  currency: string | null;
+  locale: string | null;
+  headquarters: string | null;
+  status: string | null;
+  appliedAt: string | null;
+  createdAt: string | null;
+}
 
 interface ResearchResult {
   companyName: string;
@@ -53,6 +74,7 @@ interface ResearchResult {
 }
 
 const STEPS = [
+  { id: 0, label: "Select", icon: Search, description: "Search or create" },
   { id: 1, label: "Company", icon: Building2, description: "Enter company details" },
   { id: 2, label: "Documents", icon: Upload, description: "Upload reports & filings" },
   { id: 3, label: "AI Research", icon: Brain, description: "Review AI findings" },
@@ -62,7 +84,8 @@ const STEPS = [
 
 export default function WhiteLabelWizardPage() {
   const [, setLocation] = useLocation();
-  const [step, setStep] = useState(1);
+  const queryClient = useQueryClient();
+  const [step, setStep] = useState(0);
   const [companyName, setCompanyName] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -72,6 +95,37 @@ export default function WhiteLabelWizardPage() {
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
   const [applyProgress, setApplyProgress] = useState(0);
   const [applyStatus, setApplyStatus] = useState("");
+
+  const { data: existingConfigs = [], isLoading: loadingConfigs } = useQuery<WhiteLabelConfig[]>({
+    queryKey: ["/api/white-label/configs"],
+    queryFn: async () => {
+      const res = await fetch("/api/white-label/configs");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const [switchError, setSwitchError] = useState<string | null>(null);
+
+  const switchMutation = useMutation({
+    mutationFn: async (id: string) => {
+      setSwitchError(null);
+      const res = await fetch(`/api/white-label/switch/${id}`, { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Failed to activate this dashboard" }));
+        throw new Error(err.error || "Failed to activate this dashboard");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
+      setLocation("/dashboard");
+    },
+    onError: (err: Error) => {
+      setSwitchError(err.message);
+    },
+  });
 
   const researchMutation = useMutation({
     mutationFn: async (name: string) => {
@@ -95,7 +149,6 @@ export default function WhiteLabelWizardPage() {
       const formData = new FormData();
       files.forEach(f => formData.append("documents", f));
       if (configId) formData.append("configId", configId);
-
       const res = await fetch("/api/white-label/upload-documents", {
         method: "POST",
         body: formData,
@@ -104,9 +157,7 @@ export default function WhiteLabelWizardPage() {
       return res.json();
     },
     onSuccess: (data) => {
-      if (data.updatedResearch) {
-        setResearch(data.updatedResearch);
-      }
+      if (data.updatedResearch) setResearch(data.updatedResearch);
     },
   });
 
@@ -139,9 +190,7 @@ export default function WhiteLabelWizardPage() {
       setApplyProgress(70);
       setApplyStatus("Generating projects with dependencies...");
 
-      const res = await fetch(`/api/white-label/apply/${configId}`, {
-        method: "POST",
-      });
+      const res = await fetch(`/api/white-label/apply/${configId}`, { method: "POST" });
       if (!res.ok) throw new Error("Apply failed");
 
       setApplyProgress(90);
@@ -150,6 +199,9 @@ export default function WhiteLabelWizardPage() {
 
       setApplyProgress(100);
       setApplyStatus("Complete!");
+
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
 
       return res.json();
     },
@@ -184,14 +236,25 @@ export default function WhiteLabelWizardPage() {
     if (uploadedFiles.length > 0) {
       try {
         const result = await uploadMutation.mutateAsync(uploadedFiles);
-        if (result?.updatedResearch) {
-          setResearch(result.updatedResearch);
-        }
-      } catch {
-      }
+        if (result?.updatedResearch) setResearch(result.updatedResearch);
+      } catch {}
     }
     setStep(3);
   };
+
+  const handleSelectExisting = (config: WhiteLabelConfig) => {
+    if (config.status === "applied") {
+      switchMutation.mutate(config.id);
+    } else {
+      switchMutation.mutate(config.id);
+    }
+  };
+
+  const handleCreateNew = () => {
+    setStep(1);
+  };
+
+  const visibleSteps = step === 0 ? STEPS.slice(0, 1) : STEPS;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
@@ -217,34 +280,47 @@ export default function WhiteLabelWizardPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="flex items-center justify-center mb-12">
-          {STEPS.map((s, i) => (
-            <div key={s.id} className="flex items-center">
-              <div className="flex flex-col items-center">
-                <div
-                  className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
-                    step > s.id
-                      ? "bg-green-500 text-white"
-                      : step === s.id
-                      ? "bg-blue-500 text-white ring-4 ring-blue-500/30"
-                      : "bg-slate-800 text-slate-500"
-                  }`}
-                  data-testid={`step-indicator-${s.id}`}
-                >
-                  {step > s.id ? <Check className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+        {step > 0 && (
+          <div className="flex items-center justify-center mb-12">
+            {STEPS.filter(s => s.id > 0).map((s, i, arr) => (
+              <div key={s.id} className="flex items-center">
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
+                      step > s.id
+                        ? "bg-green-500 text-white"
+                        : step === s.id
+                        ? "bg-blue-500 text-white ring-4 ring-blue-500/30"
+                        : "bg-slate-800 text-slate-500"
+                    }`}
+                    data-testid={`step-indicator-${s.id}`}
+                  >
+                    {step > s.id ? <Check className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+                  </div>
+                  <span className={`text-xs mt-2 font-medium ${step >= s.id ? "text-white" : "text-slate-500"}`}>
+                    {s.label}
+                  </span>
                 </div>
-                <span className={`text-xs mt-2 font-medium ${step >= s.id ? "text-white" : "text-slate-500"}`}>
-                  {s.label}
-                </span>
+                {i < arr.length - 1 && (
+                  <div className={`w-24 h-0.5 mx-2 mt-[-20px] ${step > s.id ? "bg-green-500" : "bg-slate-700"}`} />
+                )}
               </div>
-              {i < STEPS.length - 1 && (
-                <div className={`w-24 h-0.5 mx-2 mt-[-20px] ${step > s.id ? "bg-green-500" : "bg-slate-700"}`} />
-              )}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
+          {step === 0 && (
+            <Step0SelectCompany
+              configs={existingConfigs}
+              isLoading={loadingConfigs}
+              isSwitching={switchMutation.isPending}
+              switchingId={switchMutation.variables as string | undefined}
+              switchError={switchError}
+              onSelect={handleSelectExisting}
+              onCreateNew={handleCreateNew}
+            />
+          )}
           {step === 1 && (
             <Step1CompanyInput
               companyName={companyName}
@@ -252,6 +328,7 @@ export default function WhiteLabelWizardPage() {
               logoPreview={logoPreview}
               onLogoUpload={handleLogoUpload}
               onNext={handleStartResearch}
+              onBack={() => setStep(0)}
               isLoading={researchMutation.isPending}
               error={researchMutation.error?.message}
             />
@@ -302,14 +379,266 @@ export default function WhiteLabelWizardPage() {
   );
 }
 
+function Step0SelectCompany({
+  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew,
+}: {
+  configs: WhiteLabelConfig[];
+  isLoading: boolean;
+  isSwitching: boolean;
+  switchingId?: string;
+  switchError?: string | null;
+  onSelect: (config: WhiteLabelConfig) => void;
+  onCreateNew: () => void;
+}) {
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return configs;
+    const q = searchQuery.toLowerCase();
+    return configs.filter(c =>
+      c.companyName.toLowerCase().includes(q) ||
+      (c.industry && c.industry.toLowerCase().includes(q)) ||
+      (c.ticker && c.ticker.toLowerCase().includes(q))
+    );
+  }, [configs, searchQuery]);
+
+  const appliedConfigs = filtered.filter(c => c.status === "applied");
+  const draftConfigs = filtered.filter(c => c.status !== "applied");
+
+  return (
+    <motion.div
+      key="step0"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      className="max-w-4xl mx-auto"
+    >
+      <div className="text-center mb-8">
+        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-600/20 flex items-center justify-center mx-auto mb-4">
+          <Building2 className="w-10 h-10 text-blue-400" />
+        </div>
+        <h2 className="text-3xl font-bold mb-3" data-testid="text-step0-title">Client Dashboard Manager</h2>
+        <p className="text-slate-400 max-w-lg mx-auto">
+          Search for an existing company dashboard to continue your demo, or create a new skinned version for a client.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-3 mb-6">
+        <div className="flex-1 relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search by company name, industry, or ticker..."
+            className="w-full pl-12 pr-4 py-3.5 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            data-testid="input-search-companies"
+          />
+        </div>
+        <button
+          onClick={onCreateNew}
+          className="flex items-center gap-2 px-6 py-3.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium whitespace-nowrap transition-all"
+          data-testid="button-create-new"
+        >
+          <Plus className="w-5 h-5" />
+          New Client
+        </button>
+      </div>
+
+      {switchError && (
+        <div className="flex items-center gap-2 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <span className="text-sm">{switchError}</span>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+          <span className="ml-3 text-slate-400">Loading existing dashboards...</span>
+        </div>
+      ) : configs.length === 0 ? (
+        <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl p-12 text-center">
+          <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-slate-500" />
+          </div>
+          <h3 className="text-xl font-semibold mb-2">No Client Dashboards Yet</h3>
+          <p className="text-slate-400 mb-6 max-w-md mx-auto">
+            Create your first client-specific dashboard by clicking "New Client" above. The AI will research the company and build a fully branded version.
+          </p>
+          <button
+            onClick={onCreateNew}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium transition-all"
+            data-testid="button-create-first"
+          >
+            <Sparkles className="w-5 h-5" />
+            Create First Client Dashboard
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {appliedConfigs.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-400" />
+                Ready Dashboards ({appliedConfigs.length})
+              </h3>
+              <div className="grid gap-3">
+                {appliedConfigs.map(config => (
+                  <CompanyCard
+                    key={config.id}
+                    config={config}
+                    isActive={true}
+                    isSwitching={isSwitching && switchingId === config.id}
+                    onSelect={() => onSelect(config)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {draftConfigs.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <Brain className="w-4 h-4 text-purple-400" />
+                Researched / In Progress ({draftConfigs.length})
+              </h3>
+              <div className="grid gap-3">
+                {draftConfigs.map(config => (
+                  <CompanyCard
+                    key={config.id}
+                    config={config}
+                    isActive={false}
+                    isSwitching={isSwitching && switchingId === config.id}
+                    onSelect={() => onSelect(config)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {filtered.length === 0 && searchQuery && (
+            <div className="bg-slate-800/30 border border-slate-700/50 rounded-xl p-8 text-center">
+              <Search className="w-8 h-8 text-slate-500 mx-auto mb-3" />
+              <p className="text-slate-400">No companies match "{searchQuery}"</p>
+              <button
+                onClick={onCreateNew}
+                className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
+                data-testid="button-create-from-search"
+              >
+                <Plus className="w-4 h-4" />
+                Create dashboard for a new company
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function CompanyCard({
+  config, isActive, isSwitching, onSelect,
+}: {
+  config: WhiteLabelConfig;
+  isActive: boolean;
+  isSwitching: boolean;
+  onSelect: () => void;
+}) {
+  const currencySymbol = getCurrencySymbol(config.currency || "USD");
+
+  return (
+    <div
+      className={`bg-slate-800/50 border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-800/80 transition-all group ${
+        isActive ? "border-green-500/30 hover:border-green-500/50" : "border-slate-700 hover:border-blue-500/30"
+      }`}
+      onClick={onSelect}
+      data-testid={`card-company-${config.id}`}
+    >
+      <div className="flex-shrink-0">
+        {config.logoUrl ? (
+          <div className="w-14 h-14 rounded-xl bg-white p-1.5 flex items-center justify-center">
+            <img src={config.logoUrl} alt={config.companyName} className="max-w-full max-h-full object-contain" />
+          </div>
+        ) : (
+          <div className="w-14 h-14 rounded-xl flex items-center justify-center" style={{ backgroundColor: (config.primaryColor || "#183A56") + "20" }}>
+            <Building2 className="w-7 h-7" style={{ color: config.primaryColor || "#183A56" }} />
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <h4 className="font-semibold text-white truncate" data-testid={`text-company-name-${config.id}`}>{config.companyName}</h4>
+          {config.ticker && <span className="text-xs text-slate-500 font-mono">{config.ticker}</span>}
+          {isActive && (
+            <span className="px-2 py-0.5 bg-green-500/20 text-green-400 rounded text-xs font-medium">Ready</span>
+          )}
+        </div>
+        <div className="flex items-center gap-3 mt-1 text-sm text-slate-400">
+          {config.industry && <span>{config.industry}</span>}
+          {config.headquarters && <span>{config.headquarters}</span>}
+          {config.revenue && <span>{config.revenue}</span>}
+        </div>
+        <div className="flex items-center gap-3 mt-1.5">
+          {config.primaryColor && (
+            <div className="flex items-center gap-1">
+              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.primaryColor }} />
+              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.secondaryColor || "#ccc" }} />
+              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.accentColor || "#ccc" }} />
+            </div>
+          )}
+          {config.currency && (
+            <span className="text-xs text-slate-500">{currencySymbol} {config.currency}</span>
+          )}
+          {config.createdAt && (
+            <span className="text-xs text-slate-500 flex items-center gap-1">
+              <Calendar className="w-3 h-3" />
+              {new Date(config.createdAt).toLocaleDateString()}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-shrink-0">
+        {isSwitching ? (
+          <Loader2 className="w-5 h-5 text-blue-400 animate-spin" />
+        ) : (
+          <button
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${
+              isActive
+                ? "bg-green-500/20 text-green-400 hover:bg-green-500/30 group-hover:bg-green-500/30"
+                : "bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 group-hover:bg-blue-500/30"
+            }`}
+            data-testid={`button-activate-${config.id}`}
+          >
+            {isActive ? (
+              <>
+                <ExternalLink className="w-4 h-4" />
+                Launch Demo
+              </>
+            ) : (
+              <>
+                <Rocket className="w-4 h-4" />
+                Activate & Demo
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Step1CompanyInput({
-  companyName, setCompanyName, logoPreview, onLogoUpload, onNext, isLoading, error,
+  companyName, setCompanyName, logoPreview, onLogoUpload, onNext, onBack, isLoading, error,
 }: {
   companyName: string;
   setCompanyName: (v: string) => void;
   logoPreview: string | null;
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onNext: () => void;
+  onBack: () => void;
   isLoading: boolean;
   error?: string;
 }) {
@@ -376,25 +705,34 @@ function Step1CompanyInput({
             </div>
           )}
 
-          <button
-            onClick={onNext}
-            disabled={!companyName.trim() || isLoading}
-            className="w-full py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all"
-            data-testid="button-start-research"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                AI is researching {companyName}...
-              </>
-            ) : (
-              <>
-                <Brain className="w-5 h-5" />
-                Research with AI
-                <ArrowRight className="w-5 h-5" />
-              </>
-            )}
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={onBack}
+              className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2"
+              data-testid="button-step1-back"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back
+            </button>
+            <button
+              onClick={onNext}
+              disabled={!companyName.trim() || isLoading}
+              className="flex-[2] py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all"
+              data-testid="button-start-research"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  AI is researching {companyName}...
+                </>
+              ) : (
+                <>
+                  <Brain className="w-5 h-5" />
+                  Research with AI
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -546,6 +884,7 @@ function Step3AIResearch({
             <p className="text-slate-400 mt-1">
               Confidence: <span className="text-green-400 font-medium">{Math.round((research.confidence || 0.8) * 100)}%</span>
               {" | "}Sources: {research.dataSources?.length || 0} documents analyzed
+              {" | "}Currency: <span className="text-blue-400 font-medium">{research.currency} ({getCurrencySymbol(research.currency)})</span>
             </p>
           </div>
           {!hasDocuments && (
@@ -584,7 +923,7 @@ function Step3AIResearch({
               <InfoCard label="Employees" value={research.employees?.toLocaleString()} icon={Users} />
               <InfoCard label="Revenue" value={research.revenue} icon={BarChart3} />
               <InfoCard label="Headquarters" value={research.headquarters} icon={Globe} />
-              <InfoCard label="Fiscal Year" value={research.fiscalYear} icon={Target} />
+              <InfoCard label="Currency / Locale" value={`${research.currency} (${getCurrencySymbol(research.currency)}) / ${research.locale}`} icon={Globe} />
               
               <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
                 <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
@@ -687,7 +1026,7 @@ function Step3AIResearch({
                   </div>
                   <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                     <span>Division: {proj.divisionId}</span>
-                    <span>Budget: {proj.budgetTotal} {proj.budgetUnit}</span>
+                    <span>Budget: {getCurrencySymbol(research.currency)}{proj.budgetTotal}</span>
                     <span>Features: {proj.features?.length || 0}</span>
                     {proj.dependsOn?.length > 0 && (
                       <span className="text-amber-400">Dependencies: {proj.dependsOn.join(", ")}</span>
@@ -784,6 +1123,7 @@ function Step4Review({
               <div>
                 <p className="text-white font-medium">{research.companyName}</p>
                 <p className="text-sm text-slate-400">{research.industry} | {research.headquarters}</p>
+                <p className="text-sm text-slate-400">Currency: {getCurrencySymbol(research.currency)} ({research.currency}) | Locale: {research.locale}</p>
               </div>
             </div>
           </ReviewSection>
@@ -823,7 +1163,7 @@ function Step4Review({
                 <p className="text-sm font-medium text-amber-300">This will replace all existing data</p>
                 <p className="text-xs text-amber-400/70 mt-1">
                   All current projects, divisions, company data, and metrics will be replaced with the new {research.companyName} data.
-                  The logo will be updated on all pages. This action cannot be undone.
+                  The logo will be updated on all pages. Currency will switch to {getCurrencySymbol(research.currency)} ({research.currency}).
                 </p>
               </div>
             </div>
@@ -955,4 +1295,18 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
       <p className="text-xs text-slate-400 mt-1">{label}</p>
     </div>
   );
+}
+
+function getCurrencySymbol(currency?: string): string {
+  const symbols: Record<string, string> = {
+    USD: "$", EUR: "\u20AC", GBP: "\u00A3", JPY: "\u00A5", CNY: "\u00A5",
+    CHF: "CHF", CAD: "CA$", AUD: "A$", INR: "\u20B9", KRW: "\u20A9",
+    BRL: "R$", MXN: "MX$", SEK: "kr", NOK: "kr", DKK: "kr",
+    PLN: "z\u0142", CZK: "K\u010D", HUF: "Ft", TRY: "\u20BA", ZAR: "R",
+    SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
+    MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
+    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", CLP: "CL$", COP: "CO$",
+    ARS: "AR$", PEN: "S/.", EGP: "E\u00A3", NGN: "\u20A6",
+  };
+  return symbols[(currency || "USD").toUpperCase()] || currency || "$";
 }
