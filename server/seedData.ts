@@ -316,7 +316,7 @@ async function seedCompanyOverview() {
   }
 
   await db.insert(companyOverview).values({
-    companyName: "Unipol Assicurazioni",
+    companyName: "Unipol Assicurazioni (Reference Demo)",
     yearsOfHistory: 61,
     employees: 16200,
     adjustedOperatingProfitValue: 1086,
