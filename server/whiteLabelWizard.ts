@@ -15,6 +15,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
+import { researchWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -538,6 +539,8 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let dnbContext = "";
   let europeanData: EuropeanCompanyData | null = null;
   let europeanContext = "";
+  let perplexityData: PerplexityResearchResult | null = null;
+  let perplexityContext = "";
 
   try {
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
@@ -616,7 +619,23 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.error("[Research] Website scrape failed (non-fatal):", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext;
+  try {
+    console.log(`[Research] Step 1d: Running Perplexity web research for "${companyName}"...`);
+    const fmpWebsite = fmpData?.profile?.website;
+    const fmpIndustryStr = fmpData?.profile?.industry;
+    const fmpCountryStr = fmpData?.profile?.country;
+    perplexityData = await researchWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr);
+    if (perplexityData) {
+      perplexityContext = buildPerplexityContext(perplexityData);
+      console.log(`[Research] Perplexity data found: ${perplexityData.citations.length} citations, ${perplexityData.content.length} chars`);
+    } else {
+      console.log(`[Research] No Perplexity data available for "${companyName}"`);
+    }
+  } catch (err) {
+    console.error("[Research] Perplexity lookup failed (non-fatal):", err);
+  }
+
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
@@ -680,6 +699,18 @@ ${europeanContext}`;
 
 Use the website data to identify the company's divisions, leadership team, products/services, and strategic priorities.
 Add the website URLs to the dataSources array. If EDGAR data was NOT available, the website is your primary factual source — use it carefully.`;
+  }
+
+  if (perplexityContext) {
+    prompt += `\n\n=== PERPLEXITY WEB RESEARCH (Real-Time Internet Search) ===
+The following data comes from a real-time internet search performed by Perplexity AI. This is current, web-sourced data with citations.
+Use this data to fill gaps not covered by EDGAR, FMP, D&B, or the company website. 
+When Perplexity provides specific numbers (revenue, employees, etc.) that conflict with EDGAR or FMP, prefer EDGAR/FMP verified data.
+When Perplexity provides information NOT available from other sources (leadership names, divisions, strategic initiatives, competitors), use it with confidence.
+
+IMPORTANT: Add "Perplexity Web Research" to the dataSources array. Include the cited URLs as additional sources.
+
+${perplexityContext}`;
   }
 
   if (!hasExternalData) {
@@ -791,6 +822,14 @@ IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hie
     }
   }
 
+  if (perplexityData) {
+    for (const src of perplexityData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+  }
+
   result.researchMethod = {
     edgarAvailable: !!edgarData,
     websiteScraped: websiteSources.length > 0,
@@ -801,6 +840,7 @@ IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hie
     fmpExecutivesAvailable: (fmpData?.executives?.length || 0) > 0,
     dnbAvailable: !!dnbData,
     europeanDataAvailable: !!europeanData,
+    perplexityAvailable: !!perplexityData,
   };
 
   return result;
