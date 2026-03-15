@@ -236,11 +236,21 @@ export function getDefaultConfig(): DashboardConfig {
   };
 }
 
-const STORAGE_KEY = 'unipol-dashboard-config';
+function getStorageKey(): string {
+  try {
+    const cached = (window as any).__companySlug;
+    if (cached) return `${cached}-dashboard-config`;
+  } catch {}
+  return 'default-dashboard-config';
+}
+
+export function setCompanySlugForStorage(slug: string): void {
+  (window as any).__companySlug = slug;
+}
 
 export function loadDashboardConfig(): DashboardConfig {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = localStorage.getItem(getStorageKey());
     if (stored) {
       return JSON.parse(stored);
     }
@@ -252,13 +262,13 @@ export function loadDashboardConfig(): DashboardConfig {
 
 export function saveDashboardConfig(config: DashboardConfig): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    localStorage.setItem(getStorageKey(), JSON.stringify(config));
   } catch (e) {
     console.warn('Failed to save dashboard config:', e);
   }
 }
 
 export function resetDashboardConfig(): DashboardConfig {
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(getStorageKey());
   return getDefaultConfig();
 }

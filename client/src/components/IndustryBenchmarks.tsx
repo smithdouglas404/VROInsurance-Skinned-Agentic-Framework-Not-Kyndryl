@@ -22,21 +22,21 @@ import {
 } from "recharts";
 import { motion } from "framer-motion";
 import { TrendingUp, Building2, Trophy, Target, Info } from "lucide-react";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
-const UNI_BLUE = "#183A56";
-const UNI_GREEN = "#2E7D32";
 const COMPETITOR_GRAY = "#94a3b8";
 
-function getBarColor(name: string): string {
-  return name === "Unipol Assicurazioni" ? UNI_BLUE : COMPETITOR_GRAY;
-}
-
 export function MarketShareChart() {
+  const { companyName, primaryColor } = useCompanyConfig();
+  const UNI_BLUE = primaryColor;
+  const getBarColor = (name: string): string => {
+    return name === companyName ? UNI_BLUE : COMPETITOR_GRAY;
+  };
   const data = industryBenchmarks.map(c => ({
-    name: c.name.replace("Unipol Assicurazioni", "Unipol").replace("Duke Energy", "Duke").replace("Southern Company", "Southern"),
+    name: c.name.length > 15 ? c.name.substring(0, 12) + "..." : c.name,
     volume: c.prtVolume2024,
     share: c.marketShare,
-    isUnipol: c.name === "Unipol Assicurazioni"
+    isUnipol: c.name === companyName
   })).sort((a, b) => b.volume - a.volume);
 
   return (
@@ -48,7 +48,7 @@ export function MarketShareChart() {
               <Building2 size={18} className="text-[#183A56]" />
               Italian Insurance Market Share H1 2025
             </CardTitle>
-            <CardDescription>Unipol vs competitors by gross written premiums (€bn)</CardDescription>
+            <CardDescription>{companyName} vs competitors by gross written premiums</CardDescription>
           </div>
           <Badge variant="outline" className="text-xs">
             Total: €{ukPrtMarketData.totalVolume2024}bn
@@ -77,7 +77,7 @@ export function MarketShareChart() {
         <div className="mt-4 flex items-center justify-center gap-6 text-sm">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: UNI_BLUE }} />
-            <span>Unipol Group</span>
+            <span>{companyName}</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded" style={{ backgroundColor: COMPETITOR_GRAY }} />
@@ -97,7 +97,7 @@ export function YearOverYearChart() {
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <TrendingUp size={18} className="text-[#2E7D32]" />
-              Unipol Year-over-Year Performance
+              Year-over-Year Performance
             </CardTitle>
             <CardDescription>Premium volume and consolidated profit trajectory</CardDescription>
           </div>
@@ -107,7 +107,7 @@ export function YearOverYearChart() {
                 <Info size={16} className="text-muted-foreground" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                <p>2023 & 2024 are actuals from Unipol financial reports. H1 2025 annualized and 2027 targets from Stronger|Faster|Better plan.</p>
+                <p>2023 & 2024 are actuals from financial reports. Projections and targets from the strategic plan.</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -168,8 +168,9 @@ export function YearOverYearChart() {
 }
 
 export function CompetitorCards() {
-  const topCompetitors = industryBenchmarks.filter(c => c.name !== "Unipol Assicurazioni").slice(0, 4);
-  const unipol = industryBenchmarks.find(c => c.name === "Unipol Assicurazioni")!;
+  const { companyName: configCompanyName, primaryColor: configPrimaryColor } = useCompanyConfig();
+  const topCompetitors = industryBenchmarks.filter(c => c.name !== configCompanyName && c.name !== "Unipol Assicurazioni").slice(0, 4);
+  const unipol = industryBenchmarks.find(c => c.name === configCompanyName || c.name === "Unipol Assicurazioni")!;
 
   return (
     <Card className="bg-card" data-testid="card-competitor-comparison">
@@ -180,7 +181,7 @@ export function CompetitorCards() {
               <Trophy size={18} className="text-amber-500" />
               Competitive Positioning
             </CardTitle>
-            <CardDescription>Unipol market leadership vs key competitors</CardDescription>
+            <CardDescription>{configCompanyName} market positioning vs key competitors</CardDescription>
           </div>
           <Badge className="bg-[#183A56]">#1 Italian Insurance Group</Badge>
         </div>
@@ -188,7 +189,7 @@ export function CompetitorCards() {
       <CardContent>
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
-            <span className="font-semibold text-[#183A56]">Unipol Group</span>
+            <span className="font-semibold" style={{ color: configPrimaryColor }}>{configCompanyName}</span>
             <span className="text-2xl font-bold text-[#183A56]">€{unipol.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
@@ -284,7 +285,7 @@ export function IndustryBenchmarksSection() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Industry Benchmarks & Comparison</h2>
-          <p className="text-muted-foreground">Unipol performance vs Italian insurance market competitors (2023-2026)</p>
+          <p className="text-muted-foreground">Performance vs industry competitors</p>
         </div>
       </div>
 

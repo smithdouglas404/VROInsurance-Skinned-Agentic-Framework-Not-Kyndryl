@@ -268,7 +268,7 @@ export function ChallengeCard({ challenge, index, onDrillDown }: ChallengeCardPr
 
                   <div className="pt-4 border-t flex items-center gap-2 text-xs text-muted-foreground">
                     <Info size={12} />
-                    Data sourced from Unipol Consolidated Interim Financial Report H1 2025
+                    Data sourced from Consolidated Financial Report
                   </div>
                 </div>
               </ScrollArea>

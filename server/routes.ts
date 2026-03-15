@@ -6006,5 +6006,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get("/api/white-label/favicon", async (_req, res) => {
+    try {
+      const active = await db.select().from(whiteLabelConfigs)
+        .where(isNotNull(whiteLabelConfigs.appliedAt))
+        .orderBy(sql`applied_at DESC NULLS LAST`)
+        .limit(1);
+      if (active[0]?.faviconUrl) {
+        res.redirect(active[0].faviconUrl);
+      } else {
+        res.status(404).send("No custom favicon");
+      }
+    } catch {
+      res.status(404).send("No custom favicon");
+    }
+  });
+
   return httpServer;
 }

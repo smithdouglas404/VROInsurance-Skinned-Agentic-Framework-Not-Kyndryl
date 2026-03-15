@@ -26,6 +26,7 @@ import {
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
 function NavBar() {
   return (
@@ -244,6 +245,7 @@ export default function OCMDashboard() {
   const liveData = useAgentData('ocm');
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
+  const { companyName } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -389,7 +391,7 @@ export default function OCMDashboard() {
                   </div>
                   <Building2 className="h-8 w-8 text-purple-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">Unipol employees</p>
+                <p className="text-xs text-gray-500 mt-2">{companyName} employees</p>
               </CardContent>
             </Card>
           </div>
@@ -419,7 +421,7 @@ export default function OCMDashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                   <span>Segment Stakeholders</span>
-                  <Badge variant="outline" className="text-xs">From Unipol Business Units</Badge>
+                  <Badge variant="outline" className="text-xs">From {companyName} Business Units</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent>

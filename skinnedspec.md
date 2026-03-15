@@ -111,77 +111,6 @@ researchMethod: {
 }
 ```
 
-### Pipeline Orchestration Code
-
-This is the core function in `server/whiteLabelWizard.ts` that runs the full pipeline:
-
-```typescript
-export async function researchCompany(companyName: string): Promise<ResearchResult> {
-  let edgarContext = "";
-  let edgarData: EdgarCompanyData | null = null;
-  let websiteContext = "";
-  let websiteSources: string[] = [];
-  let fmpData: FmpCompanyData | null = null;
-  let fmpContext = "";
-
-  // Step 1: SEC EDGAR — official US filings
-  try {
-    edgarData = await researchFromEdgar(companyName);
-    if (edgarData) {
-      edgarContext = buildEdgarContext(edgarData);
-    }
-  } catch (err) {
-    console.error("[Research] EDGAR lookup failed (non-fatal):", err);
-  }
-
-  // Step 1a: FMP — ESG scores, company profile, executives
-  try {
-    const edgarTicker = edgarData?.ticker || undefined;
-    fmpData = await researchFromFmp(companyName, edgarTicker);
-    if (fmpData) {
-      fmpContext = buildFmpContext(fmpData);
-    }
-  } catch (err) {
-    console.error("[Research] FMP lookup failed (non-fatal):", err);
-  }
-
-  // Step 1b: Website scraping — only if EDGAR didn't give us filing text
-  if (!edgarData || !edgarData.latestFilingText) {
-    try {
-      const scrapedData = await scrapeCompanyWebsite(companyName);
-      if (scrapedData) {
-        websiteContext = buildWebsiteContext(scrapedData);
-        websiteSources = scrapedData.sources;
-      }
-    } catch (err) {
-      console.error("[Research] Website scrape failed (non-fatal):", err);
-    }
-  }
-
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext;
-
-  // Step 2: Build the AI prompt with all gathered context
-  let prompt = RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
-  if (edgarContext) { /* append verified EDGAR financial data */ }
-  if (fmpContext)   { /* append verified ESG scores and executives */ }
-  if (websiteContext) { /* append scraped website text */ }
-  if (!hasExternalData) { /* warn AI to set low confidence */ }
-
-  // Step 3: Call Claude AI
-  const message = await anthropic.messages.create({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 16000,
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  // Step 4: Parse JSON response, attach provenance data
-  const result = JSON.parse(jsonMatch[0]) as ResearchResult;
-  // ... attach edgarData, fmpData, dataSources, researchMethod ...
-
-  return result;
-}
-```
-
 ---
 
 ## 3. Data Source 1: SEC EDGAR — Financial Filings
@@ -725,6 +654,9 @@ interface ResearchResult {
     websiteScraped: boolean;
     documentsUploaded: boolean;
     needsUpload: boolean;
+    fmpAvailable: boolean;            // Did FMP return any data?
+    fmpEsgAvailable: boolean;         // Did FMP return ESG scores?
+    fmpExecutivesAvailable: boolean;  // Did FMP return executive data?
   };
 }
 ```
@@ -1178,6 +1110,7 @@ Response (first time):
 | `client/src/lib/currency-context.tsx` | — | Dynamic currency/locale context from active config |
 | `client/src/lib/formatters.ts` | — | Dynamic currency symbol formatting |
 | `client/src/components/UnipolLogo.tsx` | — | Dynamic logo component (reads from active config) |
+| `client/src/lib/company-config-context.tsx` | — | CompanyConfigProvider context for full white-label skinning |
 
 ---
 

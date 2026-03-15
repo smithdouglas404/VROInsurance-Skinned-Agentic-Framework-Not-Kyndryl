@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyOverview, useClimateData } from "@/hooks/useUnipolData";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 
 export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
+  const { companyName, strategicPlanPeriod } = useCompanyConfig();
   const defaultClimate = {
     headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050 },
     targets: { portfolioTemperature: { current: 0, target: 1.5 }, scope3OccupierReduction: { progress: 0, target: 50, by: 2030, baseYear: 2019 }, supplierEngagement: { progress: 0, target: 80, by: 2027 } },
@@ -98,7 +100,7 @@ export default function SustainabilityPage() {
                 <Leaf className="h-8 w-8" />
                 <h1 className="text-3xl font-bold" data-testid="text-page-title">Sustainability & ESG</h1>
               </div>
-              <p className="text-green-100 mt-1">Unipol Climate Change Strategy Feb 2025 | TCFD Aligned</p>
+              <p className="text-green-100 mt-1">{companyName} Climate Change Strategy | TCFD Aligned</p>
             </div>
             <div className="text-right">
               <p className="text-green-100 text-sm">Net Zero Target</p>
@@ -123,7 +125,7 @@ export default function SustainabilityPage() {
                     -63%
                   </p>
                   <p className="text-xs text-gray-400">by 2030 from 2019 baseline</p>
-                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol Climate Change Strategy</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">{companyName} Climate Strategy</p>
                 </div>
               </div>
             </CardContent>
@@ -141,7 +143,7 @@ export default function SustainabilityPage() {
                     €1,800M
                   </p>
                   <p className="text-xs text-gray-400">thematic SDG investments</p>
-                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
                 </div>
               </div>
             </CardContent>
@@ -159,7 +161,7 @@ export default function SustainabilityPage() {
                     40%
                   </p>
                   <p className="text-xs text-gray-400">of total premiums by 2027</p>
-                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
                 </div>
               </div>
             </CardContent>
@@ -177,7 +179,7 @@ export default function SustainabilityPage() {
                     2050
                   </p>
                   <p className="text-xs text-gray-400">full value chain net zero</p>
-                  <p className="text-[9px] text-gray-300 italic mt-1">Unipol Climate Change Strategy</p>
+                  <p className="text-[9px] text-gray-300 italic mt-1">{companyName} Climate Strategy</p>
                 </div>
               </div>
             </CardContent>
@@ -196,8 +198,8 @@ export default function SustainabilityPage() {
           <TabsContent value="strategy" className="space-y-6">
             <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('triple-role', 'triple-role-001')} data-testid="card-triple-role">
               <CardHeader>
-                <CardTitle>Unipol's Triple Role in Climate Action</CardTitle>
-                <CardDescription>As Italy's leading insurance group, Unipol addresses climate change across three dimensions</CardDescription>
+                <CardTitle>{companyName}'s Role in Climate Action</CardTitle>
+                <CardDescription>{companyName} addresses climate change across multiple dimensions</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -224,22 +226,22 @@ export default function SustainabilityPage() {
               <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={() => handleDrillDown('commitment-scope12', 'scope12-target')} data-testid="metric-scope12-target">
                 <p className="text-3xl font-bold text-green-700">-63%</p>
                 <p className="text-sm text-green-600">Scope 1&2 Net Zero by 2030</p>
-                <p className="text-[9px] text-green-400 italic mt-1">Unipol Climate Change Strategy</p>
+                <p className="text-[9px] text-green-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
                 <p className="text-3xl font-bold text-blue-700">2050</p>
                 <p className="text-sm text-blue-600">Net Zero Target Year</p>
-                <p className="text-[9px] text-blue-400 italic mt-1">Unipol Climate Change Strategy</p>
+                <p className="text-[9px] text-blue-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={() => handleDrillDown('commitment-esg', 'esg-premiums')} data-testid="metric-esg-premiums">
                 <p className="text-3xl font-bold text-amber-700">40%</p>
                 <p className="text-sm text-amber-600">ESG Premiums Target</p>
-                <p className="text-[9px] text-amber-400 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
+                <p className="text-[9px] text-amber-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">
                 <p className="text-3xl font-bold text-purple-700">€1,800M</p>
                 <p className="text-sm text-purple-600">SDG Investments</p>
-                <p className="text-[9px] text-purple-400 italic mt-1">Unipol 2025-2027 Strategic Plan</p>
+                <p className="text-[9px] text-purple-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
             </div>
 
@@ -603,7 +605,7 @@ export default function SustainabilityPage() {
                 </div>
 
                 <div className="mt-6 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('unipol-response', 'response-001'); }} data-testid="metric-unipol-response">
-                  <h4 className="font-semibold mb-2">Unipol Response</h4>
+                  <h4 className="font-semibold mb-2">{companyName} Response</h4>
                   <p className="text-sm text-gray-700">
                     "As Italy's leading insurer, climate risk is central to our business model. Rising temperatures, extreme weather events, and transition risks directly impact our underwriting, claims, and investment portfolios. We are committed to building climate resilience across our operations, products, and investments — supporting our clients and communities in the transition to a low-carbon economy."
                   </p>
@@ -615,7 +617,7 @@ export default function SustainabilityPage() {
         </Tabs>
 
         <div className="mt-4 text-center">
-          <p className="text-xs text-gray-400">Source: Unipol Climate Change Strategy Feb 2025</p>
+          <p className="text-xs text-gray-400">Source: {companyName} Climate Change Strategy</p>
         </div>
 
         <DrillDownDrawer

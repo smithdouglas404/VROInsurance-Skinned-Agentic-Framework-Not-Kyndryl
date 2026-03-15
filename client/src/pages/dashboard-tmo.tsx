@@ -27,6 +27,7 @@ import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions } from "@/lib/formatters";
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
 function NavBar() {
   return (
@@ -294,6 +295,7 @@ export default function TMODashboard() {
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
+  const { companyName } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -434,7 +436,7 @@ export default function TMODashboard() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-500">Unipol Employees</p>
+                    <p className="text-xs text-gray-500">{companyName} Employees</p>
                     <p className="text-2xl font-bold text-green-600">{companyMetrics?.totalEmployees?.toLocaleString() ?? '—'}</p>
                   </div>
                   <CheckCircle2 className="h-8 w-8 text-green-200" />
@@ -454,7 +456,7 @@ export default function TMODashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                   <span>Segment Adoption Rates</span>
-                  <Badge variant="outline" className="text-xs">From Unipol Business Units</Badge>
+                  <Badge variant="outline" className="text-xs">From {companyName} Business Units</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent>

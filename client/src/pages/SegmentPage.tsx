@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAIAlerts, useBenchmarks, useFullDivision } from "@/hooks/useUnipolData";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { formatMoney, formatValueWithUnit } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
@@ -135,37 +136,39 @@ const segmentToDivisionId: Record<string, string> = {
   'corporate-and-other': 'corporate',
 };
 
-const segmentDataSources: Record<string, { source: string; reference: string; note?: string }[]> = {
-  'motor': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 1: Stronger Industrial Profitability — Motor pricing, telematics, claims digitalization targets' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Motor segment premiums, combined ratio, claims frequency data' },
-    { source: 'IVASS Market Data 2024', reference: 'Italian motor insurance market benchmarks' },
-  ],
-  'non-motor': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 1: €10.6bn Non-Life premiums target by 2027, Nat Cat exposure management' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Non-Motor premiums growth, product mix, portfolio de-risking progress' },
-  ],
-  'health': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 2: Faster Integrated Offering — Health ecosystem, UniSalute/SiSalute integration' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Health segment GWP, claims ratio, phygital platform metrics' },
-  ],
-  'life': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Capital-light product shift: unit-linked & protection mix targets, 38% capital-light by 9M25' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 Life GWP €5.7B, protection mix 28%, unit-linked share 35%' },
-  ],
-  'agency': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 3: Stronger Distribution — Agency CRM, Insurance Family Specialist, sales capacity' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 agency network productivity, multi-policy penetration rates' },
-  ],
-  'bancassurance': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Pillar 2: BPER bancassurance expansion, Uniport platform, Non-Life bancassurance growth' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 bancassurance channel premiums, BPER partnership KPIs' },
-  ],
-  'corporate': [
-    { source: 'Unipol 2025-2027 Strategic Plan', reference: 'Holding & corporate functions, €2.2bn cumulative dividends, Solvency II 222%' },
-    { source: 'Unipol Consolidated Interim Financial Report H1 2025', reference: '9M25 consolidated profit €622m, equity €9,402m, investments €74,728m' },
-  ],
-};
+function getSegmentDataSources(name: string, period: string): Record<string, { source: string; reference: string; note?: string }[]> {
+  return {
+    'motor': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Stronger Industrial Profitability — Motor pricing, telematics, claims digitalization targets' },
+      { source: `${name} Financial Reports`, reference: 'Motor segment premiums, combined ratio, claims frequency data' },
+      { source: 'Market Data', reference: 'Motor insurance market benchmarks' },
+    ],
+    'non-motor': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Non-Life premiums targets, Nat Cat exposure management' },
+      { source: `${name} Financial Reports`, reference: 'Non-Motor premiums growth, product mix, portfolio de-risking progress' },
+    ],
+    'health': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Health ecosystem, integrated offering' },
+      { source: `${name} Financial Reports`, reference: 'Health segment GWP, claims ratio, platform metrics' },
+    ],
+    'life': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Capital-light product shift, protection mix targets' },
+      { source: `${name} Financial Reports`, reference: 'Life GWP, protection mix, unit-linked share' },
+    ],
+    'agency': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Stronger Distribution — Agency CRM, specialist roles, sales capacity' },
+      { source: `${name} Financial Reports`, reference: 'Agency network productivity, multi-policy penetration rates' },
+    ],
+    'bancassurance': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Bancassurance expansion, platform growth, Non-Life bancassurance' },
+      { source: `${name} Financial Reports`, reference: 'Bancassurance channel premiums, partnership KPIs' },
+    ],
+    'corporate': [
+      { source: `${name} ${period} Strategic Plan`, reference: 'Holding & corporate functions, cumulative dividends, solvency' },
+      { source: `${name} Financial Reports`, reference: 'Consolidated profit, equity, investments' },
+    ],
+  };
+}
 
 const divIdToSlug: Record<string, string> = {
   'motor': 'motor',
@@ -225,6 +228,8 @@ export default function SegmentPage() {
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: industryBenchmarks } = useBenchmarks();
   const { buPortfolios } = useBUPortfolios();
+  const { companyName, strategicPlanPeriod } = useCompanyConfig();
+  const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
   
   // Get the fromTab query parameter to know where to navigate back
   const searchParams = new URLSearchParams(window.location.search);
@@ -615,7 +620,7 @@ export default function SegmentPage() {
                         ))}
                       </div>
                       <p className="text-[10px] text-slate-400 mt-2 italic">
-                        KPIs, OKRs, and financial figures sourced from official Unipol publications. Project progress metrics are VRO/PMO simulation data (flagged in red where applicable).
+                        KPIs, OKRs, and financial figures sourced from official {companyName} publications. Project progress metrics are VRO/PMO simulation data (flagged in red where applicable).
                       </p>
                     </div>
                   </div>

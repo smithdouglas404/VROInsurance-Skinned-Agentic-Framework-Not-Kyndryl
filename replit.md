@@ -34,10 +34,16 @@ This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with compl
     - Switch endpoint (`/api/white-label/switch/:id`): instant for already-applied configs (just updates `appliedAt`); `switch/default` clears `appliedAt` to revert to Unipol seed data
     - Cache invalidation on config switch via `invalidateConfigCache()`
     - Key Files: `server/storage.ts` (getActiveConfigId, all scoped queries), `server/whiteLabelWizard.ts` (scoped applyWhiteLabel), `server/portfolioData.ts` (scoped portfolio aggregation)
-  - **Dynamic Logo**: `UnipolLogo` component now checks `/api/white-label/active` for uploaded corporate logos, falls back to default SVG
+  - **Dynamic Logo**: `UnipolLogo` component uses `useCompanyConfig()` context for company logo, falls back to default SVG
   - **Dynamic Currency**: All monetary formatting is now dynamic — reads from active white-label config's `currency` and `locale` fields
-  - **Database**: `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, and application status
-  - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/switch/:id`, `/api/white-label/config/:id`, `/api/white-label/active`, `/api/white-label/configs`
+  - **Full White-Label Skinning**: `CompanyConfigProvider` context (`client/src/lib/company-config-context.tsx`) wraps the entire app, providing `useCompanyConfig()` hook. All dashboard pages, segment pages, risk center, sustainability, value proposition, industry benchmarks, scenario charts, KPI panels, and agent components dynamically read company name, brand colors, strategic plan period, and data from context — zero hardcoded Unipol references in visible UI when a white-label config is active.
+    - New schema fields: `heroImageUrl`, `faviconUrl`, `tagline`, `competitors`, `regulatoryBody` on `white_label_configs` table
+    - Dynamic page title and favicon injection via `CompanyConfigProvider` effects
+    - Widget storage keys scoped per company slug (`window.__companySlug`)
+    - Dynamic footer copyright with company name and current year
+    - `/api/white-label/favicon` endpoint redirects to active config's favicon URL
+  - **Database**: `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, hero image, favicon, tagline, competitors, regulatory body, and application status
+  - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/switch/:id`, `/api/white-label/config/:id`, `/api/white-label/active`, `/api/white-label/favicon`, `/api/white-label/configs`
 
 ## Recent Changes (Feb 2026)
 

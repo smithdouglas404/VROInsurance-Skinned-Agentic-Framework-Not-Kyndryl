@@ -195,7 +195,7 @@ function ProjectDetailModal({
                 <h2 className="text-xl font-bold">{item.name}</h2>
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <FileText size={12} />
-                  Source: Unipol Consolidated Interim Financial Report H1 2025, Sustainability Section
+                  Source: Consolidated Financial Report, Sustainability Section
                 </p>
               </div>
               <ViewFullDetailsButton projectId={item.id} onClose={onClose} />

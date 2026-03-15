@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useCompanyConfig } from '@/lib/company-config-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -264,7 +265,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
     };
     
     return interventions[er.name] || {
-      intervention: `Initiate risk mitigation protocol for ${er.name}. Review exposure against Unipol 2025-2027 Strategic Plan targets and engage cross-functional team for assessment.`,
+      intervention: `Initiate risk mitigation protocol for ${er.name}. Review exposure against strategic plan targets and engage cross-functional team for assessment.`,
       impact: 'Reduce risk exposure and protect operational continuity against plan targets',
       confidence: 75,
       agentSource: 'Enterprise Risk Agent'

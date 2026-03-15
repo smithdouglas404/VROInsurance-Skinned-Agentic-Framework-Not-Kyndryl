@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { 
   Scenario, 
   StageId, 
@@ -56,6 +57,8 @@ function SourceBadge({ source }: { source: string }) {
 }
 
 export function ScenarioCycleTimeChart({ scenario, stage, refreshKey }: ScenarioChartProps) {
+  const { companyName, strategicPlan } = useCompanyConfig();
+  const planSource = `${companyName} ${strategicPlan?.period || ''} Strategic Plan`;
   const [data, setData] = useState(() => generateScenarioChartData(scenario, stage));
 
   useEffect(() => {
@@ -79,7 +82,7 @@ export function ScenarioCycleTimeChart({ scenario, stage, refreshKey }: Scenario
         </div>
         <CardDescription className="flex items-center gap-2">
           Projected days from intake to approval
-          <SourceBadge source="Unipol 2025-2027 Strategic Plan, Strategic Objectives" />
+          <SourceBadge source={`${planSource}, Strategic Objectives`} />
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -139,6 +142,8 @@ export function ScenarioCycleTimeChart({ scenario, stage, refreshKey }: Scenario
 }
 
 export function ScenarioBenefitsChart({ scenario, stage, refreshKey }: ScenarioChartProps) {
+  const { companyName, strategicPlan } = useCompanyConfig();
+  const reportSource = `${companyName} Consolidated Financial Report`;
   const [data, setData] = useState(() => generateScenarioBenefitsData(scenario, stage));
 
   useEffect(() => {
@@ -161,7 +166,7 @@ export function ScenarioBenefitsChart({ scenario, stage, refreshKey }: ScenarioC
         </div>
         <CardDescription className="flex items-center gap-2">
           Forecasted vs. realized value (%)
-          <SourceBadge source="Unipol Consolidated Interim Financial Report H1 2025, p.12" />
+          <SourceBadge source={`${reportSource}`} />
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -197,6 +202,8 @@ export function ScenarioBenefitsChart({ scenario, stage, refreshKey }: ScenarioC
 }
 
 export function ScenarioRiskChart({ scenario, stage, refreshKey }: ScenarioChartProps) {
+  const { companyName } = useCompanyConfig();
+  const reportSource = `${companyName} Consolidated Financial Report, Risk Report`;
   const [data, setData] = useState(() => generateScenarioRiskData(scenario, stage));
 
   useEffect(() => {
@@ -217,7 +224,7 @@ export function ScenarioRiskChart({ scenario, stage, refreshKey }: ScenarioChart
         </div>
         <CardDescription className="flex items-center gap-2">
           Portfolio risk distribution
-          <SourceBadge source="Unipol Consolidated Interim Financial Report H1 2025, Risk Report" />
+          <SourceBadge source={reportSource} />
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -262,6 +269,8 @@ export function ScenarioRiskChart({ scenario, stage, refreshKey }: ScenarioChart
 }
 
 export function ScenarioEfficiencyChart({ scenario, stage, refreshKey }: ScenarioChartProps) {
+  const { companyName } = useCompanyConfig();
+  const reportSource = `${companyName} Consolidated Financial Report`;
   const [data, setData] = useState(() => generateScenarioEfficiencyData(scenario, stage));
 
   useEffect(() => {
@@ -284,7 +293,7 @@ export function ScenarioEfficiencyChart({ scenario, stage, refreshKey }: Scenari
         </div>
         <CardDescription className="flex items-center gap-2">
           Manual vs. automated processing
-          <SourceBadge source="Unipol Consolidated Interim Financial Report H1 2025, p.20" />
+          <SourceBadge source={reportSource} />
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -318,6 +327,8 @@ export function ScenarioEfficiencyChart({ scenario, stage, refreshKey }: Scenari
 }
 
 export function ScenarioGovernanceChart({ scenario, stage, refreshKey }: ScenarioChartProps) {
+  const { companyName, strategicPlan } = useCompanyConfig();
+  const planSource = `${companyName} ${strategicPlan?.period || ''} Strategic Plan, Governance`;
   const [data, setData] = useState(() => generateScenarioGovernanceData(scenario, stage));
 
   useEffect(() => {
@@ -338,7 +349,7 @@ export function ScenarioGovernanceChart({ scenario, stage, refreshKey }: Scenari
         </div>
         <CardDescription className="flex items-center gap-2">
           Compliance across control gates
-          <SourceBadge source="Unipol 2025-2027 Strategic Plan, Governance" />
+          <SourceBadge source={planSource} />
         </CardDescription>
       </CardHeader>
       <CardContent>

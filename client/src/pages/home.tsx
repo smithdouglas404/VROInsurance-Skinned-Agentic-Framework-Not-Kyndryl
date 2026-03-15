@@ -3,14 +3,28 @@ import { Link, useLocation } from "wouter";
 import { ArrowRight, ChevronRight, BarChart3, ShieldCheck, Zap, Brain, Target, Network, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnipolLogo } from "@/components/UnipolLogo";
-import heroImage from "@assets/generated_images/unipol_hero_background.png";
+import { useCompanyConfig } from "@/lib/company-config-context";
+import defaultHeroImage from "@assets/generated_images/unipol_hero_background.png";
 
 export default function Home() {
   const [, navigate] = useLocation();
+  const config = useCompanyConfig();
+
+  const heroImage = config.heroImageUrl || defaultHeroImage;
+  const planName = config.strategicPlan?.name || "Strategic Plan";
+  const planPeriod = config.strategicPlan?.period || "";
+  const pillars = config.strategicPlan?.pillars || [];
+  const financialTargets = config.strategicPlan?.financialTargets || {};
+  const tagline = config.tagline || "Enterprise Transformation Governance Framework";
+  const primaryColor = config.primaryColor || "#183A56";
+  const accentColor = config.accentColor || "#C8102E";
+
+  const financialSummary = Object.values(financialTargets).filter(Boolean).slice(0, 3).join(", ");
+
+  const pillarIcons = [Target, Zap, Network, Brain, ShieldCheck, Users, BarChart3];
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      {/* Header */}
       <header className="fixed top-0 left-0 right-0 h-16 border-b border-border bg-white flex items-center px-8 justify-between z-50">
         <div className="flex items-center gap-8">
           <Link href="/">
@@ -19,15 +33,16 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Hero Section */}
       <section className="relative min-h-screen flex items-center overflow-hidden pt-16">
-        {/* Background Image with Overlay */}
         <div className="absolute inset-0 z-0">
           <div 
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transform scale-105"
             style={{ backgroundImage: `url(${heroImage})` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#183A56]/90 via-[#183A56]/80 to-[#C8102E]/30 mix-blend-multiply" />
+          <div 
+            className="absolute inset-0 mix-blend-multiply"
+            style={{ background: `linear-gradient(to right, ${primaryColor}e6, ${primaryColor}cc, ${accentColor}4d)` }}
+          />
           <div className="absolute inset-0 bg-black/20" />
         </div>
 
@@ -39,8 +54,8 @@ export default function Home() {
             className="text-white space-y-6"
           >
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm">
-              <span className="w-2 h-2 rounded-full bg-[#C8102E] animate-pulse" />
-              <span className="text-sm font-medium tracking-wide">Enterprise Transformation Governance Framework [ETGF]</span>
+              <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: accentColor }} />
+              <span className="text-sm font-medium tracking-wide" data-testid="text-tagline">{tagline}</span>
             </div>
             
             <h1 className="text-5xl md:text-6xl font-bold leading-tight tracking-tight">
@@ -57,7 +72,8 @@ export default function Home() {
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <Button 
                 size="lg" 
-                className="h-14 px-8 text-lg bg-white text-[#183A56] hover:bg-blue-50 border-0"
+                className="h-14 px-8 text-lg bg-white hover:bg-blue-50 border-0"
+                style={{ color: primaryColor }}
                 onClick={() => navigate('/dashboard')}
                 data-testid="button-explore-dashboard"
               >
@@ -66,7 +82,6 @@ export default function Home() {
             </div>
           </motion.div>
 
-          {/* Abstract Floating Cards Visual */}
           <motion.div 
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -75,7 +90,7 @@ export default function Home() {
           >
             <div className="absolute top-10 right-10 w-80 p-6 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl transform rotate-3">
               <div className="flex items-center gap-4 mb-4">
-                <div className="p-3 rounded-lg bg-[#183A56] text-white">
+                <div className="p-3 rounded-lg text-white" style={{ backgroundColor: primaryColor }}>
                   <Zap size={24} />
                 </div>
                 <div>
@@ -84,13 +99,13 @@ export default function Home() {
                 </div>
               </div>
               <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                <div className="h-full w-[85%] bg-[#C8102E]" />
+                <div className="h-full w-[85%]" style={{ backgroundColor: accentColor }} />
               </div>
             </div>
 
             <div className="absolute bottom-20 left-10 w-80 p-6 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl transform -rotate-2 z-10">
               <div className="flex items-center gap-4 mb-4">
-                <div className="p-3 rounded-lg bg-[#2E7D32] text-white">
+                <div className="p-3 rounded-lg text-white" style={{ backgroundColor: config.secondaryColor }}>
                   <ShieldCheck size={24} />
                 </div>
                 <div>
@@ -106,7 +121,6 @@ export default function Home() {
           </motion.div>
         </div>
 
-        {/* Scroll Indicator */}
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -118,57 +132,47 @@ export default function Home() {
         </motion.div>
       </section>
 
-      {/* Value Pillars Section */}
       <section className="py-24 bg-background">
         <div className="container mx-auto px-6">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl font-bold text-[#183A56] mb-4">2025-2027 Strategic Plan</h2>
-            <p className="text-2xl font-semibold text-[#C8102E] mb-2">Stronger | Faster | Better</p>
-            <p className="text-muted-foreground text-lg">
-              Four pillars driving €3.8bn cumulative net profit, 10.6bn Non-Life premiums, and 10% dividend CAGR through 2027.
+            <h2 className="text-3xl font-bold mb-4" style={{ color: primaryColor }} data-testid="text-plan-period">
+              {planPeriod ? `${planPeriod} Strategic Plan` : "Strategic Plan"}
+            </h2>
+            <p className="text-2xl font-semibold mb-2" style={{ color: accentColor }} data-testid="text-plan-name">
+              {planName}
             </p>
+            {financialSummary && (
+              <p className="text-muted-foreground text-lg" data-testid="text-financial-targets">
+                {financialSummary}
+              </p>
+            )}
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                title: "Stronger Industrial Profitability",
-                desc: "Risk-based portfolio optimization, product engineering excellence, and de-risking to achieve 92% Non-Life combined ratio by 2027.",
-                icon: Target,
-                tag: "STRONGER"
-              },
-              {
-                title: "Faster Integrated Offering",
-                desc: "Data-driven retail platform, phygital health ecosystem via SiSalute and Santagostino, and beyond-insurance services.",
-                icon: Zap,
-                tag: "FASTER"
-              },
-              {
-                title: "Stronger Distribution Network",
-                desc: "Omnichannel model across 3,700 agents, bancassurance productivity boosting, and digital-physical integration.",
-                icon: Network,
-                tag: "STRONGER"
-              },
-              {
-                title: "Better Tech & People Skills",
-                desc: "Tech platform evolution, AI/GenAI at scale, 400 new tech hires, and €500m technology investment over the plan.",
-                icon: Brain,
-                tag: "BETTER"
-              }
-            ].map((pillar, i) => (
-              <div key={i} className="bg-white p-6 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-lg bg-[#183A56]/10 text-[#183A56] flex items-center justify-center">
-                    <pillar.icon size={20} />
+          <div className={`grid md:grid-cols-2 ${pillars.length >= 4 ? 'lg:grid-cols-4' : pillars.length === 3 ? 'lg:grid-cols-3' : ''} gap-6`}>
+            {(pillars.length > 0 ? pillars : [
+              { name: "Strategic Pillar 1", description: "Core strategic initiative", targets: [] },
+              { name: "Strategic Pillar 2", description: "Growth and innovation", targets: [] },
+              { name: "Strategic Pillar 3", description: "Operational excellence", targets: [] },
+              { name: "Strategic Pillar 4", description: "Technology and talent", targets: [] },
+            ]).map((pillar, i) => {
+              const Icon = pillarIcons[i % pillarIcons.length];
+              const tag = pillar.name.split(" ")[0]?.toUpperCase() || `PILLAR ${i + 1}`;
+              return (
+                <div key={i} className="bg-white p-6 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300" data-testid={`card-pillar-${i}`}>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${primaryColor}1a`, color: primaryColor }}>
+                      <Icon size={20} />
+                    </div>
+                    <span className="text-xs font-bold tracking-widest uppercase" style={{ color: accentColor }}>{tag}</span>
                   </div>
-                  <span className="text-xs font-bold tracking-widest text-[#C8102E] uppercase">{pillar.tag}</span>
+                  <h3 className="text-lg font-bold mb-2">{pillar.name}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {pillar.description}
+                    {pillar.targets && pillar.targets.length > 0 && ` — ${pillar.targets[0]}`}
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold mb-2">{pillar.title}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {pillar.desc}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>

@@ -17,6 +17,7 @@ import { SideNotificationPanel } from "@/components/SideNotificationPanel";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { CurrencyProvider } from "@/lib/currency-context";
+import { CompanyConfigProvider } from "@/lib/company-config-context";
 import { motion, AnimatePresence } from "framer-motion";
 import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
 import NotFound from "@/pages/not-found";
@@ -240,6 +241,7 @@ function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
+        <CompanyConfigProvider>
         <CurrencyProvider>
           <WebSocketProvider>
             <SimulationProvider>
@@ -256,6 +258,7 @@ function App() {
             </SimulationProvider>
           </WebSocketProvider>
         </CurrencyProvider>
+        </CompanyConfigProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

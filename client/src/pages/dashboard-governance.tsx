@@ -25,6 +25,7 @@ import {
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
 function NavBar() {
   return (
@@ -197,6 +198,7 @@ export default function GovernanceDashboard() {
   const { data: riskData = { categories: [], threeLines: [], overview: {}, emergingRisks: { keyEmergingRisks: [] }, climateRiskCategories: [] } } = useRiskData();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
+  const { companyName } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -368,7 +370,7 @@ export default function GovernanceDashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                   <span>Risk Categories</span>
-                  <Badge variant="outline" className="text-xs">From Unipol Risk Framework</Badge>
+                  <Badge variant="outline" className="text-xs">From {companyName} Risk Framework</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent>

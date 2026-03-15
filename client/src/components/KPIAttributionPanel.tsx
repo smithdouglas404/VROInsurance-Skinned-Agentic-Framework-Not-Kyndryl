@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useCompanyConfig } from '@/lib/company-config-context';
 import {
   Tooltip,
   TooltipContent,
@@ -54,7 +55,7 @@ const SEED_KPIS = [
     unit: '€m',
     trend: 'up',
     description: 'Total gross written premiums across Non-Life and Life segments',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-06-30',
   },
   {
@@ -66,8 +67,8 @@ const SEED_KPIS = [
     currentValue: '94.2',
     unit: '%',
     trend: 'up',
-    description: 'Policyholder retention across Motor and Non-Motor lines',
-    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    description: 'Policyholder retention across business lines',
+    dataSource: 'Strategic Plan',
     dataSourceDate: '2025-03-01',
   },
   {
@@ -80,7 +81,7 @@ const SEED_KPIS = [
     unit: 'days',
     trend: 'up',
     description: 'Average time from claim notification to settlement across all lines',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-06-30',
   },
   {
@@ -92,8 +93,8 @@ const SEED_KPIS = [
     currentValue: '9.8',
     unit: '€B',
     trend: 'up',
-    description: 'Non-Life GWP growth toward 2027 Strategic Plan target',
-    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    description: 'Non-Life GWP growth toward Strategic Plan target',
+    dataSource: 'Strategic Plan',
     dataSourceDate: '2025-03-01',
   },
   {
@@ -105,8 +106,8 @@ const SEED_KPIS = [
     currentValue: '92.7',
     unit: '%',
     trend: 'up',
-    description: 'Non-Life combined ratio (loss ratio + expense ratio). 9M25 actual: 92.7%',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    description: 'Non-Life combined ratio (loss ratio + expense ratio)',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-09-30',
   },
   {
@@ -118,8 +119,8 @@ const SEED_KPIS = [
     currentValue: '222',
     unit: '%',
     trend: 'stable',
-    description: 'Regulatory Solvency II ratio. 9M25 actual: 222%',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    description: 'Regulatory Solvency II ratio',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-09-30',
   }
 ];
@@ -136,54 +137,54 @@ const AI_SUGGESTED_KPIS = [
     targetValue: '45',
     currentValue: '34',
     unit: '%',
-    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSource: 'Strategic Plan',
     dataSourceDate: '2025-03-01',
-    description: 'Percentage of Motor policyholders with active telematics devices',
+    description: 'Percentage of policyholders with active telematics devices',
   },
   {
     id: 'kpi-suggested-selfservice',
     name: 'Customer Self-Service Rate',
     rationale: 'Leading indicator for digital transformation success',
-    reasoning: 'Self-service adoption reduces call center costs (est. €12 per interaction saved) and improves NPS. Strategic Plan targets 60% digital interactions by 2027. Currently lagging due to agency network reliance — tracking this KPI will surface digital adoption gaps early.',
+    reasoning: 'Self-service adoption reduces call center costs and improves NPS. Strategic Plan targets digital interactions growth. Tracking this KPI will surface digital adoption gaps early.',
     confidence: 82,
     category: 'customer',
     baselineValue: '22',
     targetValue: '60',
     currentValue: '35',
     unit: '%',
-    dataSource: 'Unipol 2025-2027 Strategic Plan',
+    dataSource: 'Strategic Plan',
     dataSourceDate: '2025-03-01',
     description: 'Percentage of policy and claims interactions completed via digital self-service channels',
   },
   {
     id: 'kpi-suggested-settlement',
     name: 'Claims Settlement Ratio',
-    rationale: 'Measures claims processing effectiveness for Italian operations',
-    reasoning: 'Settlement ratio directly impacts IVASS reporting and policyholder satisfaction. H1 2025 data shows improving trend from claims digitalization. Tracking this KPI enables early detection of reserve adequacy issues and IFRS 17 measurement gaps.',
+    rationale: 'Measures claims processing effectiveness',
+    reasoning: 'Settlement ratio directly impacts regulatory reporting and policyholder satisfaction. Financial data shows improving trend from claims digitalization. Tracking this KPI enables early detection of reserve adequacy issues.',
     confidence: 88,
     category: 'operational',
     baselineValue: '72',
     targetValue: '88',
     currentValue: '78',
     unit: '%',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-06-30',
     description: 'Percentage of claims settled within target SLA by line of business',
   },
   {
     id: 'kpi-suggested-combinedratio',
     name: 'Motor Combined Ratio',
-    rationale: 'Aligns with Unipol profitability goals and Solvency II commitments',
-    reasoning: 'Motor is Unipol\'s largest business line (€4.8B GWP). The 2025-2027 Plan targets 92% group combined ratio; Motor must achieve sub-90% to compensate for Nat Cat uncertainty. ML pricing engine and telematics-based risk selection are key levers. 9M25 Motor CoR at 93.1% — 1.1pp gap to close.',
+    rationale: 'Aligns with profitability goals and regulatory commitments',
+    reasoning: 'The Strategic Plan targets group combined ratio improvement. ML pricing engine and risk selection are key levers.',
     confidence: 96,
     category: 'financial',
     baselineValue: '95.2',
     targetValue: '90.0',
     currentValue: '93.1',
     unit: '%',
-    dataSource: 'Unipol Consolidated Interim Financial Report H1 2025',
+    dataSource: 'Consolidated Financial Report',
     dataSourceDate: '2025-09-30',
-    description: 'Motor line combined ratio (loss + expense). 9M25 actual: 93.1%',
+    description: 'Motor line combined ratio (loss + expense)',
   }
 ];
 
@@ -484,7 +485,7 @@ export function KPIAttributionPanel() {
             <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-300 rounded-lg" data-testid="simulated-data-banner">
               <AlertOctagon size={18} className="text-red-600 shrink-0" />
               <p className="text-sm text-red-800">
-                <span className="font-bold">All values below are simulated</span> — not sourced from official Unipol documents. Attribution amounts, percentages, and confidence scores are illustrative projections only.
+                <span className="font-bold">All values below are simulated</span> — not sourced from official company documents. Attribution amounts, percentages, and confidence scores are illustrative projections only.
               </p>
             </div>
 
@@ -567,7 +568,7 @@ export function KPIAttributionPanel() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-muted-foreground mb-4">
-                Based on Unipol's strategic objectives and industry benchmarks, consider adding these KPIs:
+                Based on the company's strategic objectives and industry benchmarks, consider adding these KPIs:
               </p>
               <div className="space-y-3">
                 {AI_SUGGESTED_KPIS.map((suggestion, idx) => {

@@ -26,6 +26,7 @@ import { useOKRData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { UnipolLogo } from "@/components/UnipolLogo";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
 function NavBar() {
   return (
@@ -206,6 +207,7 @@ export default function OKRDashboard() {
   const { objectives, companyMetrics, isLoading, error } = useOKRData();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
+  const { companyName } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -374,7 +376,7 @@ export default function OKRDashboard() {
 
           <div className="space-y-4 mb-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Strategic Objectives from Unipol Segments</h2>
+              <h2 className="text-lg font-semibold">Strategic Objectives from {companyName} Segments</h2>
               <Badge variant="outline" className="text-xs">Click to expand for initiative details</Badge>
             </div>
             {objectives.map((objective) => (

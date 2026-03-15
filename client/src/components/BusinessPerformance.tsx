@@ -475,7 +475,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">
-            {mode === "VRO" ? "Unipol Group Business Performance (VRO)" : "Unipol Group Business Performance (PMO)"}
+            {mode === "VRO" ? "Business Performance (VRO)" : "Business Performance (PMO)"}
           </h2>
           <p className="text-muted-foreground">
             {mode === "VRO" 

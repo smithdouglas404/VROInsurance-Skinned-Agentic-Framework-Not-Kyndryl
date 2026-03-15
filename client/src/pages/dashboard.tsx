@@ -51,8 +51,9 @@ import { UnipolLogo } from "@/components/UnipolLogo";
 import { useAIAlerts } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
-// Unipol Assicurazioni Design System Colors (Enterprise Transformation Team 2026)
+// Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
   blue: colors.brand.blue,      // #183A56 - Primary actions, links, navigation
   teal: colors.brand.teal,      // #2E7D32 - Positive trends, success states
@@ -422,6 +423,7 @@ function DashboardContent() {
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
   const { data: aiAlerts = [] } = useAIAlerts();
+  const { companyName, strategicPlanPeriod } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -544,7 +546,7 @@ function DashboardContent() {
                 </div>
               </div>
               <p className="text-sm text-muted-foreground -mt-1">
-                100% Unipol data — all sourced from 9M25 actuals cross-referenced with the <strong className="font-bold text-gray-900">2025-2027 Strategic Plan "Stronger|Faster|Better" targets</strong>. AI agents continuously analyze 9M25 financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
+                100% {companyName} data — all sourced from actuals cross-referenced with the <strong className="font-bold text-gray-900">{strategicPlanPeriod} Strategic Plan targets</strong>. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs. Each alert includes a forward-looking prediction and actionable recommendation with executive notification routing.
               </p>
               <div className="space-y-3">
                 {aiAlerts.slice(0, 5).map(alert => (
@@ -589,8 +591,7 @@ function DashboardContent() {
                     <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
                     <p>† NPS improvement for proprietary network services (target: 75+)</p>
                     <p className="font-medium text-gray-600 mt-2 mb-1">Actuals — Progress Tracking</p>
-                    <p>† H1 2025: Total premiums €9.2bn, Combined ratio 92.7%, Solvency II 222%, Consolidated profit €622m — Unipol Group Consolidated Interim Financial Report H1 2025</p>
-                    <p>† 9M25: Segment results, Motor CoR 94.2%, Non-Motor CoR 90.1%, Life GWP €5,862m, Health & Bancassurance volumes — Unipol Group 9-Month 2025 Financial Results, December 2025</p>
+                    <p>† Financial report actuals — {companyName} Consolidated Financial Reports</p>
                     <p className="font-medium text-gray-600 mt-2 mb-1">Regulatory Framework</p>
                     <p>† DDL 1182 Nat Cat mandatory insurance (Legislative Decree 1182/2024) | DORA ICT compliance (EU Reg. 2022/2554, Jan 2025) | IVASS Reg. 40/2018 ML pricing</p>
                   </div>
@@ -733,7 +734,7 @@ function DashboardContent() {
       <footer className="mt-12 py-6 border-t border-border bg-white px-8">
         <div className="container mx-auto">
           <div className="flex justify-between items-center text-sm text-muted-foreground">
-            <p>© 2026 Unipol Assicurazioni S.p.A. Internal Use Only.</p>
+            <p>© {new Date().getFullYear()} {companyName}. Internal Use Only.</p>
             <div className="flex gap-4">
               <a href="#" className="hover:text-primary">Privacy Policy</a>
             </div>
