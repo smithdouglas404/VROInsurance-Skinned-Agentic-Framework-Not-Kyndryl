@@ -656,6 +656,7 @@ export const interventions = pgTable("interventions", {
   approvedAt: timestamp("approved_at"),
   dismissedBy: text("dismissed_by"),
   dismissedAt: timestamp("dismissed_at"),
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -891,6 +892,7 @@ export const portfolios = pgTable("portfolios", {
   externalUrl: text("external_url"),
   lastSyncAt: timestamp("last_sync_at"),
   syncStatus: text("sync_status").default("none"), // none, synced, pending, error
+  configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
