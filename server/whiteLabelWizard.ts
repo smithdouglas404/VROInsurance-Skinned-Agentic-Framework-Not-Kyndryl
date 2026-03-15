@@ -8,6 +8,7 @@ import {
 } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import Anthropic from "@anthropic-ai/sdk";
+import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 
 const anthropic = new Anthropic();
 
@@ -109,6 +110,12 @@ export interface ResearchResult {
   }>;
   dataSources: string[];
   confidence: number;
+  edgarData?: {
+    cik: string;
+    ticker?: string;
+    filings: Array<{ form: string; filedDate: string; periodEnding: string; url: string }>;
+    financials: Record<string, any>;
+  };
 }
 
 const RESEARCH_PROMPT_TEMPLATE = `You are an elite corporate research analyst and strategic advisor. Research the company "{COMPANY}" comprehensively.
@@ -269,7 +276,38 @@ RULES:
 12. For OKRs, think "voice of the CEO" — what would the CEO say in an earnings call about each division's priorities?`;
 
 export async function researchCompany(companyName: string): Promise<ResearchResult> {
-  const prompt = RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
+  let edgarContext = "";
+  let edgarData: EdgarCompanyData | null = null;
+
+  try {
+    console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
+    edgarData = await researchFromEdgar(companyName);
+    if (edgarData) {
+      edgarContext = buildEdgarContext(edgarData);
+      console.log(`[Research] EDGAR data found: ${edgarData.filings.length} filings, CIK ${edgarData.cik}`);
+    } else {
+      console.log(`[Research] No EDGAR data found for "${companyName}" — proceeding with AI-only research`);
+    }
+  } catch (err) {
+    console.error("[Research] EDGAR lookup failed (non-fatal):", err);
+  }
+
+  console.log(`[Research] Step 2: Running AI research for "${companyName}"...`);
+
+  let prompt = RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
+
+  if (edgarContext) {
+    prompt += `\n\n=== VERIFIED SEC EDGAR DATA ===
+The following financial data has been sourced directly from SEC EDGAR (official US Securities filings). 
+Use these EXACT figures for revenue, net income, assets, and other financials — do NOT estimate or hallucinate values when EDGAR data is available.
+Where EDGAR provides YoY data, calculate accurate growth rates.
+If the filing text is included, extract leadership quotes, risk factors, and segment breakdowns from it.
+
+IMPORTANT: In your response, add "SEC EDGAR (CIK ${edgarData!.cik})" to the dataSources array and set confidence to at least 0.90 when EDGAR data is available.
+Also, for any KPI that uses EDGAR-sourced values, set the "source" field to "SEC Filing (10-K ${edgarData!.filings[0]?.filedDate || ''})" or similar.
+
+${edgarContext}`;
+  }
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-20250514",
@@ -284,7 +322,35 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     throw new Error("Failed to parse AI research response");
   }
   
-  return JSON.parse(jsonMatch[0]) as ResearchResult;
+  const result = JSON.parse(jsonMatch[0]) as ResearchResult;
+
+  if (edgarData) {
+    result.edgarData = {
+      cik: edgarData.cik,
+      ticker: edgarData.ticker,
+      filings: edgarData.filings.slice(0, 5).map(f => ({
+        form: f.form,
+        filedDate: f.filedDate,
+        periodEnding: f.periodEnding,
+        url: f.accessionUrl,
+      })),
+      financials: edgarData.financials,
+    };
+
+    if (!Array.isArray(result.dataSources)) {
+      result.dataSources = [];
+    }
+    if (!result.dataSources.includes(`SEC EDGAR (CIK ${edgarData.cik})`)) {
+      result.dataSources.unshift(`SEC EDGAR (CIK ${edgarData.cik})`);
+    }
+    for (const src of edgarData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+  }
+
+  return result;
 }
 
 const DOCUMENT_ANALYSIS_SYSTEM = `You are an expert corporate analyst specializing in extracting strategic intelligence from annual reports, earnings presentations, and corporate filings.
@@ -453,7 +519,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       ceo: research.ceo,
       cfo: research.cfo,
       cro: research.cro || null,
-      source: `AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
+      source: `${research.edgarData ? 'SEC EDGAR + ' : ''}AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
       sustainalyticsRating: research.sustainabilityData?.esgRating || null,
     });
 

@@ -77,6 +77,12 @@ interface ResearchResult {
   questions: Array<{ id: string; question: string; context: string; category: string }>;
   dataSources: string[];
   confidence: number;
+  edgarData?: {
+    cik: string;
+    ticker?: string;
+    filings: Array<{ form: string; filedDate: string; periodEnding: string; url: string }>;
+    financials: Record<string, any>;
+  };
 }
 
 const STEPS = [
@@ -870,7 +876,7 @@ function Step3AIResearch({
   hasDocuments: boolean;
   onUploadDocs: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"overview" | "divisions" | "leadership" | "projects" | "questions">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "divisions" | "leadership" | "projects" | "sources" | "questions">("overview");
 
   return (
     <motion.div
@@ -889,7 +895,12 @@ function Step3AIResearch({
             </h2>
             <p className="text-slate-400 mt-1">
               Confidence: <span className="text-green-400 font-medium">{Math.round((research.confidence || 0.8) * 100)}%</span>
-              {" | "}Sources: {research.dataSources?.length || 0} documents analyzed
+              {" | "}Sources: {research.dataSources?.length || 0} analyzed
+              {research.edgarData && research.edgarData.filings?.length > 0 && (
+                <span className="ml-2 px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded text-xs font-medium" data-testid="badge-edgar-verified">
+                  SEC EDGAR Verified
+                </span>
+              )}
               {" | "}Currency: <span className="text-blue-400 font-medium">{research.currency} ({getCurrencySymbol(research.currency)})</span>
             </p>
           </div>
@@ -902,7 +913,7 @@ function Step3AIResearch({
         </div>
 
         <div className="flex gap-2 mb-6 border-b border-slate-700 pb-3 flex-wrap">
-          {(["overview", "divisions", "leadership", "projects", "questions"] as const).map(tab => (
+          {(["overview", "divisions", "leadership", "projects", "sources", "questions"] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -915,6 +926,12 @@ function Step3AIResearch({
               {tab === "divisions" && `Divisions (${research.divisions?.length || 0})`}
               {tab === "leadership" && `Leadership Insights (${research.leadershipInsights?.length || 0})`}
               {tab === "projects" && `Projects (${research.projects?.length || 0})`}
+              {tab === "sources" && (
+                <span className="flex items-center gap-1.5">
+                  Data Sources
+                  {research.edgarData && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+                </span>
+              )}
               {tab === "questions" && `AI Questions (${research.questions?.length || 0})`}
             </button>
           ))}
@@ -1025,6 +1042,9 @@ function Step3AIResearch({
                                 'bg-red-500/20 text-red-400'
                               }`}>{kpi.status}</span>
                               <span className="text-xs text-slate-500">{kpi.unit}</span>
+                              {kpi.source && (kpi.source.includes("SEC") || kpi.source.includes("EDGAR") || kpi.source.includes("10-K") || kpi.source.includes("20-F")) && (
+                                <span className="text-[9px] px-1 py-0.5 bg-emerald-500/10 text-emerald-400 rounded font-medium">SEC</span>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -1174,6 +1194,144 @@ function Step3AIResearch({
             </div>
           )}
 
+          {activeTab === "sources" && (
+            <div className="space-y-6">
+              {research.edgarData && (
+                <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-5">
+                  <h4 className="font-semibold text-emerald-400 flex items-center gap-2 mb-4" data-testid="text-edgar-section">
+                    <Shield className="w-5 h-5" />
+                    SEC EDGAR — Official Filings
+                  </h4>
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div className="bg-slate-900/50 rounded-lg p-3">
+                      <p className="text-xs text-slate-500">CIK Number</p>
+                      <p className="text-sm text-white font-mono">{research.edgarData.cik}</p>
+                    </div>
+                    {research.edgarData.ticker && (
+                      <div className="bg-slate-900/50 rounded-lg p-3">
+                        <p className="text-xs text-slate-500">Ticker</p>
+                        <p className="text-sm text-white font-mono">{research.edgarData.ticker}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <h5 className="text-sm font-medium text-slate-300 mb-2">SEC Filings Used</h5>
+                  <div className="space-y-2 mb-4">
+                    {research.edgarData.filings.map((f, i) => (
+                      <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-2">
+                        <div className="flex items-center gap-3">
+                          <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded text-xs font-mono font-medium">{f.form}</span>
+                          <div>
+                            <span className="text-sm text-white">Filed {f.filedDate}</span>
+                            <span className="text-xs text-slate-500 ml-2">Period ending {f.periodEnding}</span>
+                          </div>
+                        </div>
+                        <a href={f.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 transition-colors" data-testid={`link-filing-${i}`}>
+                          View on SEC.gov <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+
+                  {research.edgarData.financials && (
+                    <>
+                      <h5 className="text-sm font-medium text-slate-300 mb-2">XBRL Financial Data (Verified)</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        {research.edgarData.financials.revenue && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Revenue</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.revenue.value, research.edgarData.financials.revenue.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.revenue.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.netIncome && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Net Income</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.netIncome.value, research.edgarData.financials.netIncome.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.netIncome.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.totalAssets && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Total Assets</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.totalAssets.value, research.edgarData.financials.totalAssets.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.totalAssets.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.cash && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Cash & Equivalents</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.cash.value, research.edgarData.financials.cash.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.cash.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.equity && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Stockholders Equity</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.equity.value, research.edgarData.financials.equity.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.equity.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.longTermDebt && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Long-Term Debt</p>
+                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.longTermDebt.value, research.edgarData.financials.longTermDebt.unit)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.longTermDebt.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.eps && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">EPS (Basic)</p>
+                            <p className="text-sm text-white font-medium">{getCurrencySymbol((research.edgarData.financials.eps.unit || "USD").split("/")[0])}{research.edgarData.financials.eps.value?.toFixed(2)}</p>
+                            <p className="text-xs text-slate-600">{research.edgarData.financials.eps.period}</p>
+                          </div>
+                        )}
+                        {research.edgarData.financials.employees && (
+                          <div className="bg-slate-900/50 rounded-lg p-3">
+                            <p className="text-xs text-slate-500">Employees</p>
+                            <p className="text-sm text-white font-medium">{research.edgarData.financials.employees.toLocaleString()}</p>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div className="bg-slate-900/50 rounded-xl p-5">
+                <h4 className="font-semibold text-slate-300 flex items-center gap-2 mb-3">
+                  <FileText className="w-5 h-5" />
+                  All Data Sources
+                </h4>
+                <div className="space-y-2">
+                  {research.dataSources?.map((source, i) => (
+                    <div key={i} className="flex items-center gap-2 text-sm">
+                      {source.includes("SEC EDGAR") || source.includes("SEC Filing") ? (
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
+                      ) : (
+                        <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
+                      )}
+                      <span className="text-slate-300">{source}</span>
+                      {(source.includes("SEC EDGAR") || source.includes("SEC Filing")) && (
+                        <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[10px] font-medium">VERIFIED</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {!research.edgarData && (
+                <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
+                  <p className="text-sm text-amber-400 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    No SEC EDGAR data was found for this company. Financial figures are AI-estimated from public sources.
+                    This typically means the company is not publicly traded in the US, or files under a different name.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           {activeTab === "questions" && (
             <div className="space-y-4">
               <p className="text-sm text-slate-400 mb-4">
@@ -1273,6 +1431,25 @@ function Step4Review({
                   <span className="text-sm text-slate-400 capitalize">{key}</span>
                 </div>
               ))}
+            </div>
+          </ReviewSection>
+
+          <ReviewSection title="Data Sources" icon={FileText}>
+            <div className="space-y-2">
+              {research.edgarData ? (
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-sm text-emerald-400 font-medium">SEC EDGAR Verified</span>
+                  <span className="text-xs text-slate-500">CIK {research.edgarData.cik}{research.edgarData.ticker ? ` (${research.edgarData.ticker})` : ''}</span>
+                  <span className="text-xs text-slate-500">| {research.edgarData.filings?.length || 0} filings sourced</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-400" />
+                  <span className="text-sm text-blue-400">AI-estimated (no SEC filings found)</span>
+                </div>
+              )}
+              <p className="text-xs text-slate-500">{research.dataSources?.join(" | ")}</p>
             </div>
           </ReviewSection>
 
@@ -1444,6 +1621,17 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
       <p className="text-xs text-slate-400 mt-1">{label}</p>
     </div>
   );
+}
+
+function formatEdgarValue(value: number, unit?: string): string {
+  const currencyUnit = (unit || "USD").split("/")[0];
+  const sym = getCurrencySymbol(currencyUnit);
+  const abs = Math.abs(value);
+  if (abs >= 1e12) return `${sym}${(value / 1e12).toFixed(1)}T`;
+  if (abs >= 1e9) return `${sym}${(value / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `${sym}${(value / 1e6).toFixed(0)}M`;
+  if (abs >= 1e3) return `${sym}${(value / 1e3).toFixed(0)}K`;
+  return `${sym}${value}`;
 }
 
 function getCurrencySymbol(currency?: string): string {
