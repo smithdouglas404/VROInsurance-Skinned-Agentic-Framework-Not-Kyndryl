@@ -1077,40 +1077,110 @@ Include 3 KPIs, 1 OKR, and 1 risk per division. Use industry-specific KPIs from 
   // Merge divisions with their KPIs
   const rawDivisions = divisionsRaw?.divisions || [];
   const divisionDetails = q3_kpis?.divisionDetails || [];
+  const leadershipList = leadership?.leadershipInsights || [];
+
   const mergedDivisions: DivisionData[] = rawDivisions.map((div: any) => {
     const detail = divisionDetails.find((d: any) => d.divisionName === div.name) || {};
-    return {
-      ...div,
-      kpis: detail.kpis || [],
-      okrs: detail.okrs || [],
-      risks: detail.risks || [],
-    };
+    let head = div.head;
+    if (!head || head === "Not Specified" || head === "Unknown" || head === "") {
+      const divNameLower = (div.name || "").toLowerCase();
+      const matchedLeader = leadershipList.find((l: any) => {
+        const role = (l.role || "").toLowerCase();
+        if (divNameLower.includes("non-life") && (role.includes("non-life") || role.includes("motor") || role.includes("property"))) return true;
+        if (divNameLower.includes("life") && !divNameLower.includes("non-life") && (role.includes("life") || role.includes("bancassurance"))) return true;
+        if (divNameLower.includes("health") && (role.includes("health") || role.includes("unisalute"))) return true;
+        if (divNameLower.includes("bank") && role.includes("bank")) return true;
+        if (divNameLower.includes("real estate") && (role.includes("real estate") || role.includes("property"))) return true;
+        if (divNameLower.includes("hotel") && role.includes("hotel")) return true;
+        return false;
+      });
+      if (matchedLeader) head = matchedLeader.leader;
+    }
+    return { ...div, head, kpis: detail.kpis || [], okrs: detail.okrs || [], risks: detail.risks || [] };
   });
 
-  // Assemble the full facts object
+  // Q8: Final formatting — cross-reference and clean up all data for dashboard presentation
+  const assembledSummary = {
+    company: basics?.companyName || companyName,
+    ceo: basics?.ceo, cfo: basics?.cfo,
+    divisions: mergedDivisions.map((d: any) => ({ name: d.name, head: d.head, revenue: d.revenue })),
+    leaders: leadershipList.map((l: any) => ({ name: l.leader, role: l.role })),
+  };
+
+  const q8_crossref = await callFormatter(`You are given extracted company data. Some division heads are "Not Specified" or "Unknown". 
+Cross-reference the leaders list with divisions to assign the correct head to each division.
+Also fill in any missing CFO/CRO if a matching leader exists.
+
+Data: ${JSON.stringify(assembledSummary)}
+
+Return JSON:
+{"divisionHeads":[{"divisionName":"exact name","head":"Leader Name or Unknown"}],"cfo":"name or unknown","cro":"name or null"}
+Only return leaders you are confident about. Keep "Unknown" if no match.`, "crossref", 2000);
+
+  if (q8_crossref?.divisionHeads) {
+    for (const update of q8_crossref.divisionHeads) {
+      const div = mergedDivisions.find((d: any) => d.name === update.divisionName);
+      if (div && update.head && update.head !== "Unknown" && update.head !== "Not Specified") {
+        div.head = update.head;
+      }
+    }
+  }
+
+  const isRealName = (v: any) => {
+    if (!v || typeof v !== "string") return false;
+    const bad = ["unknown", "not specified", "not available", "n/a", "tbd", "none", ""];
+    if (bad.includes(v.toLowerCase().trim())) return false;
+    if (/unknown\s*(executive|leader|officer)/i.test(v)) return false;
+    return true;
+  };
+
+  const cleanValue = (v: any, fallback = "") => {
+    if (!isRealName(v)) return fallback;
+    return String(v).trim();
+  };
+
+  const divisionColorPalette = [
+    "#1A5276", "#2E7D32", "#C62828", "#F57C00", "#6A1B9A",
+    "#00838F", "#37474F", "#AD1457", "#1565C0", "#4E342E",
+  ];
+  const ceoName = cleanValue(basics?.ceo, "Unknown");
+
+  for (let i = 0; i < mergedDivisions.length; i++) {
+    const div = mergedDivisions[i];
+    if (!div.color || div.color === "#hex" || div.color === "" || div.color === "#000000") {
+      div.color = divisionColorPalette[i % divisionColorPalette.length];
+    }
+    div.description = cleanValue(div.description) || `${div.name} business unit`;
+    div.head = isRealName(div.head) ? div.head : (ceoName !== "Unknown" ? `${ceoName} (Group)` : "TBD");
+    div.revenue = cleanValue(div.revenue) || "TBD";
+    div.revenueLastYear = cleanValue(div.revenueLastYear) || "";
+    div.yoyChange = cleanValue(div.yoyChange) || "";
+  }
+
   const facts = {
-    companyName: basics?.companyName || companyName,
-    industry: basics?.industry || "Unknown",
+    companyName: cleanValue(basics?.companyName, companyName),
+    industry: cleanValue(basics?.industry, "Unknown"),
     ticker: basics?.ticker || null,
-    headquarters: basics?.headquarters || "",
-    ceo: basics?.ceo || "Unknown",
-    cfo: basics?.cfo || "Unknown",
-    cro: basics?.cro || null,
+    headquarters: cleanValue(basics?.headquarters),
+    ceo: isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown"),
+    cfo: isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown"),
+    cro: isRealName(q8_crossref?.cro) ? q8_crossref.cro : (isRealName(basics?.cro) ? basics.cro : null),
     employees: basics?.employees || 0,
-    revenue: basics?.revenue || "Unknown",
-    currency: basics?.currency || "EUR",
-    locale: basics?.locale || "en-US",
-    fiscalYear: basics?.fiscalYear || "2024-2025",
+    revenue: cleanValue(basics?.revenue, "Unknown"),
+    currency: cleanValue(basics?.currency, "EUR"),
+    locale: cleanValue(basics?.locale, "en-US"),
+    fiscalYear: cleanValue(basics?.fiscalYear, "2024-2025"),
     brandColors: basics?.brandColors || { primary: "#003366", secondary: "#0066cc", accent: "#ff6600" },
     divisions: mergedDivisions,
     strategicPlan: strategy?.strategicPlan || { name: "", period: "2025-2028", pillars: [], financialTargets: {} },
     sustainabilityData: sustainability?.sustainabilityData || {},
-    leadershipInsights: leadership?.leadershipInsights || [],
+    leadershipInsights: leadershipList.filter((l: any) => isRealName(l.leader)),
     questions: questions?.questions || [],
     confidence: basics?.confidence || 0.5,
   };
   const divs: DivisionData[] = facts.divisions || [];
-  console.log(`[Research] Extracted ${divs.length} divisions, now generating projects/SAFe/interventions programmatically...`);
+  console.log(`[Research] Extracted ${divs.length} divisions with ${divs.filter(d => d.head && d.head !== "TBD").length} identified heads`);
+  console.log(`[Research] Divisions: ${divs.map(d => `${d.name} (${d.head})`).join(", ")}`);
 
   const result: ResearchResult = {
     ...facts,
