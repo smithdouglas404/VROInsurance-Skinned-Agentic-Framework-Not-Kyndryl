@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'wouter';
+import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -280,7 +281,7 @@ export default function ProjectIngestionPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
-      <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
+      <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')}>
             <ChevronLeft className="h-4 w-4 mr-1" />
@@ -307,6 +308,7 @@ export default function ProjectIngestionPage() {
           </Badge>
         </div>
       </header>
+      <RouteBreadcrumb />
 
       <main className="container mx-auto py-8 px-4 max-w-6xl">
         <AnimatePresence mode="wait">

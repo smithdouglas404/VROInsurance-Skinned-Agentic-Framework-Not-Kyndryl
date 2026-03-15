@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, FileText, CheckCircle2, TrendingUp, Users, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { usePageContext } from "@/contexts/PageContext";
 import { useCompanyConfig } from "@/lib/company-config-context";
 
@@ -50,6 +51,7 @@ export default function ValueProposition() {
           </Button>
         </Link>
       </header>
+      <RouteBreadcrumb />
 
       <main className="container mx-auto px-8 py-12 max-w-4xl">
         <motion.div

@@ -18,6 +18,7 @@ import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { useLiveMetrics, useCrossAgentFeed } from "@/hooks/useAgentData";
 import { CurrencyProvider } from "@/lib/currency-context";
 import { CompanyConfigProvider } from "@/lib/company-config-context";
+import { SidebarProvider } from "@/hooks/useSidebar";
 import { motion, AnimatePresence } from "framer-motion";
 import { Activity, ChevronDown, ChevronUp, X } from "lucide-react";
 import NotFound from "@/pages/not-found";
@@ -247,12 +248,14 @@ function App() {
             <SimulationProvider>
               <EventSimulationProvider>
                 <PageContextProvider>
-                  <TooltipProvider>
-                    <SideNotificationPanel />
-                    <LiveEventDrawer />
-                    <ConditionalAskPMChat />
-                    <Router />
-                  </TooltipProvider>
+                  <SidebarProvider>
+                    <TooltipProvider>
+                      <SideNotificationPanel />
+                      <LiveEventDrawer />
+                      <ConditionalAskPMChat />
+                      <Router />
+                    </TooltipProvider>
+                  </SidebarProvider>
                 </PageContextProvider>
               </EventSimulationProvider>
             </SimulationProvider>

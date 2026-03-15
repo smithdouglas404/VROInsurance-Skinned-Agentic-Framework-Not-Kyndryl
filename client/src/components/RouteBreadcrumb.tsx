@@ -1,0 +1,108 @@
+import { Link, useLocation } from 'wouter';
+import {
+  Breadcrumb,
+  BreadcrumbList,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+
+const routeLabels: Record<string, string> = {
+  'dashboard': 'Dashboard',
+  'tmo': 'Transformation',
+  'finops': 'FinOps',
+  'okr': 'OKR Mapping',
+  'governance': 'Governance',
+  'planning': 'Planning',
+  'ocm': 'OCM',
+  'pmo': 'PMO',
+  'settings': 'Settings',
+  'white-label': 'White-Label Wizard',
+  'mcp-config': 'MCP Config',
+  'vro-framework': 'VRO Framework',
+  'ingestion': 'Project Ingestion',
+  'command-center': 'Agent Command Center',
+  'value-proposition': 'Value Proposition',
+  'sustainability': 'Sustainability',
+  'risk': 'Risk Center',
+  'segment': 'Segment',
+  'division': 'Division',
+  'project': 'Project',
+};
+
+interface ParentRoute {
+  label: string;
+  href: string;
+}
+
+const routeParents: Record<string, ParentRoute[]> = {
+  '/white-label': [
+    { label: 'Settings', href: '/settings' },
+  ],
+};
+
+interface RouteBreadcrumbProps {
+  activeTab?: string;
+}
+
+export function RouteBreadcrumb({ activeTab }: RouteBreadcrumbProps) {
+  const [location] = useLocation();
+
+  if (location === '/' || location === '/home') return null;
+
+  const segments = location.split('/').filter(Boolean);
+  if (segments.length === 0) return null;
+
+  const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/' }];
+
+  const parentOverride = routeParents[location];
+  if (parentOverride) {
+    parentOverride.forEach(p => crumbs.push(p));
+    const lastSeg = segments[segments.length - 1];
+    const label = routeLabels[lastSeg] || lastSeg.charAt(0).toUpperCase() + lastSeg.slice(1).replace(/-/g, ' ');
+    crumbs.push({ label, href: location });
+  } else {
+    let currentPath = '';
+    segments.forEach((seg) => {
+      currentPath += `/${seg}`;
+      const label = routeLabels[seg] || seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
+      crumbs.push({ label, href: currentPath });
+    });
+  }
+
+  if (activeTab && activeTab !== 'overview' && location === '/dashboard') {
+    const tabLabels: Record<string, string> = {
+      'portfolios': 'Portfolios',
+      'business-cases': 'Business Cases',
+      'kpi-tracking': 'KPIs',
+      'agent-command': 'Agent Command',
+      'ingestion': 'Project Ingestion',
+    };
+    crumbs.push({ label: tabLabels[activeTab] || activeTab, href: '#' });
+  }
+
+  return (
+    <div className="px-4 md:px-8 py-2 bg-gray-50 border-b border-gray-100" data-testid="route-breadcrumb">
+      <Breadcrumb>
+        <BreadcrumbList>
+          {crumbs.map((crumb, i) => {
+            const isLast = i === crumbs.length - 1;
+            return (
+              <BreadcrumbItem key={crumb.href + i}>
+                {i > 0 && <BreadcrumbSeparator />}
+                {isLast ? (
+                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link href={crumb.href}>{crumb.label}</Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            );
+          })}
+        </BreadcrumbList>
+      </Breadcrumb>
+    </div>
+  );
+}

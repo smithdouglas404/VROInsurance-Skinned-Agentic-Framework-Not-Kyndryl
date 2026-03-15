@@ -10,7 +10,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { AgentSidebar } from '@/components/AgentSidebar';
+import { AgentSidebar, MobileMenuButton } from '@/components/AgentSidebar';
+import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
@@ -30,8 +31,9 @@ import { UnipolLogo } from "@/components/UnipolLogo";
 
 function NavBar() {
   return (
-    <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
-      <div className="flex items-center gap-8">
+    <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
+      <div className="flex items-center gap-4 md:gap-8">
+        <MobileMenuButton />
         <Link href="/">
           <UnipolLogo size="md" className="cursor-pointer whitespace-nowrap" />
         </Link>
@@ -232,11 +234,12 @@ export default function FinOpsDashboard() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
+      <RouteBreadcrumb />
       
       <div className="flex">
         <AgentSidebar />
         
-        <main className="flex-1 px-8 py-8">
+        <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-20">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>

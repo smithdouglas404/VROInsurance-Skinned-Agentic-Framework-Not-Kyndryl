@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { usePageContext } from "@/contexts/PageContext";
 import { ArrowLeft, Leaf, TrendingDown, Target, AlertTriangle, Thermometer, Factory, Home, Building2, Globe2, Shield, Briefcase, Car } from "lucide-react";
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
@@ -83,6 +84,7 @@ export default function SustainabilityPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
+      <RouteBreadcrumb />
       <header className="bg-gradient-to-r from-green-800 to-green-600 text-white shadow-lg">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-4">

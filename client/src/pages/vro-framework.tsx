@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
+import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion } from 'framer-motion';
 import { 
@@ -477,6 +478,7 @@ export default function VROFramework() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <RouteBreadcrumb />
       <header className="bg-white border-b border-gray-200 px-8 py-4">
         <div className="flex items-center gap-4">
           <Link href="/dashboard">

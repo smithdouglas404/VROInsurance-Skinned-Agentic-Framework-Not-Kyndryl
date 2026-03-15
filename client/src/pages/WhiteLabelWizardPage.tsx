@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -289,6 +290,7 @@ export default function WhiteLabelWizardPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+      <RouteBreadcrumb />
       <header className="border-b border-white/10 px-6 py-4">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">

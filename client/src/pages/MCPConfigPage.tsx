@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'wouter';
+import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -644,7 +645,10 @@ export default function MCPConfigPage() {
         </Link>
       </header>
 
-      <div className="pt-20 px-8 pb-8">
+      <div className="pt-16">
+        <RouteBreadcrumb />
+      </div>
+      <div className="px-8 pb-8 pt-4">
         <MCPConnectionStatus />
         <div className="flex gap-6 mt-6">
           <div className="w-64 flex-shrink-0">

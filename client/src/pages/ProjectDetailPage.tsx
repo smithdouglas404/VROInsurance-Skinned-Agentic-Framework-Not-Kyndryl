@@ -1,4 +1,5 @@
 import { useParams, useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
@@ -331,6 +332,7 @@ export default function ProjectDetailPage() {
       onNavigate={handleDrilldownNavigate}
     />
     <div className="min-h-screen bg-gray-50">
+      <RouteBreadcrumb />
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">

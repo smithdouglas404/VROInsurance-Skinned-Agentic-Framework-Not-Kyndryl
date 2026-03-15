@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Input } from "@/components/ui/input";
 import { useDashboardWidgets, useUpdateDashboardWidget, useReorderDashboardWidgets } from "@/hooks/useDashboardWidgets";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
@@ -546,7 +547,9 @@ export default function SettingsPage() {
   const [, setLocation] = useLocation();
   
   return (
-    <div className="container mx-auto py-8 px-4 max-w-4xl">
+    <div>
+      <RouteBreadcrumb />
+      <div className="container mx-auto py-8 px-4 max-w-4xl">
       <div className="flex items-center gap-3 mb-6">
         <Button 
           variant="ghost" 
@@ -702,6 +705,7 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+    </div>
     </div>
   );
 }

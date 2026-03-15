@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -383,6 +384,7 @@ export default function SegmentPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
+      <RouteBreadcrumb />
       <header className="bg-white shadow-sm border-b-4" style={{ borderColor: division.color || '#666' }}>
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">

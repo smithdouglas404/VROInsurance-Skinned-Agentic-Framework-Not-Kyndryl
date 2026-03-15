@@ -55,6 +55,8 @@ import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { Globe, Radio } from "lucide-react";
+import { MobileMenuButton } from "@/components/AgentSidebar";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 
 // Design System Colors (Enterprise Transformation Team 2026)
 const NEE = {
@@ -388,8 +390,9 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
 
 function NavBar() {
   return (
-    <header className="h-16 border-b border-border bg-white flex items-center px-8 justify-between sticky top-0 z-50">
-      <div className="flex items-center gap-8">
+    <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
+      <div className="flex items-center gap-4 md:gap-8">
+        <MobileMenuButton />
         <Link href="/">
           <UnipolLogo size="md" className="cursor-pointer" data-testid="link-home" />
         </Link>
@@ -501,11 +504,12 @@ function DashboardContent() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
+      <RouteBreadcrumb activeTab={activeTab} />
 
       <div className="flex">
         <AgentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
         
-        <main className="flex-1 px-8 py-8 max-w-[1400px]">
+        <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
         {/* Title section - Only show on Overview tab */}
         {activeTab === "overview" && (
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
