@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useNotifications, useMarkNotificationRead, useMarkAllNotificationsRead, useDismissNotification, type Notification } from "@/hooks/useNotifications";
 import { useWebSocketContext } from "@/contexts/WebSocketContext";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: {
 }
 
 export function NotificationsDropdown() {
-  const { data: notifications = [], isLoading } = useNotifications(true);
+  const { data: notifications = [], isLoading, isError: isNotifError, refetch: refetchNotifs } = useNotifications(true);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
   const dismiss = useDismissNotification();
@@ -164,9 +165,23 @@ export function NotificationsDropdown() {
         </div>
         
         <ScrollArea className="max-h-96">
-          {isLoading ? (
-            <div className="p-8 text-center text-sm text-gray-500">
-              Loading...
+          {isNotifError ? (
+            <div className="p-4 text-center" data-testid="error-notifications">
+              <AlertCircle className="h-5 w-5 text-destructive mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground mb-2">Failed to load notifications</p>
+              <Button variant="outline" size="sm" onClick={() => refetchNotifs()}>Retry</Button>
+            </div>
+          ) : isLoading ? (
+            <div className="p-3 space-y-3" data-testid="loading-notifications">
+              {[1,2,3].map(i => (
+                <div key={i} className="flex items-start gap-3 p-2">
+                  <Skeleton className="h-4 w-4 rounded-full shrink-0 mt-0.5" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : notifications.length === 0 ? (
             <div className="p-8 text-center text-sm text-gray-500">

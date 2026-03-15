@@ -1,11 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
-import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText, AlertCircle, RefreshCw } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAIAlerts, useBenchmarks, useFullDivision } from "@/hooks/useUnipolData";
@@ -241,7 +243,7 @@ export default function SegmentPage() {
   const divisionId = segmentToDivisionId[segmentKey] || segmentToDivisionId[rawId] || rawId;
   
   // Fetch division from database API (needs div-* format)
-  const { data: fullDivisionData, isLoading: isLoadingDivision } = useFullDivision(divisionId);
+  const { data: fullDivisionData, isLoading: isLoadingDivision, isError: isDivisionError, error: divisionError } = useFullDivision(divisionId);
   const division = fullDivisionData?.division;
   const divisionKpis = fullDivisionData?.kpis || [];
   const divisionOkrs = fullDivisionData?.okrs || [];
@@ -304,16 +306,55 @@ export default function SegmentPage() {
   // Show loading state while fetching segment data
   if (isLoadingDivision) {
     return (
-      <div className="min-h-screen bg-[#F6F6F6] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" />
-          <p className="text-muted-foreground">Loading segment data...</p>
-        </div>
+      <div className="min-h-screen bg-[#F6F6F6]" data-testid="loading-segment">
+        <header className="bg-white shadow-sm border-b">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-10 w-10 rounded" />
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-7 w-48" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <div className="text-right space-y-2">
+                <Skeleton className="h-4 w-28 ml-auto" />
+                <Skeleton className="h-9 w-36 ml-auto" />
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="container mx-auto px-4 py-6 space-y-6">
+          <div className="flex gap-2">
+            {[1,2,3,4,5].map(i => <Skeleton key={i} className="h-9 w-24 rounded-md" />)}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2"><CardContent className="p-6 space-y-4"><Skeleton className="h-16 w-full" /><div className="grid grid-cols-4 gap-4">{[1,2,3,4].map(i => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}</div></CardContent></Card>
+            <Card><CardContent className="p-6"><Skeleton className="h-48 w-full" /></CardContent></Card>
+          </div>
+        </main>
       </div>
     );
   }
   
-  // Show not found only after loading completes with no data
+  if (isDivisionError) {
+    return (
+      <div className="min-h-screen bg-[#F6F6F6] flex items-center justify-center p-8" data-testid="error-segment">
+        <Alert variant="destructive" className="max-w-lg">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Failed to load segment</AlertTitle>
+          <AlertDescription className="mt-2">
+            {(divisionError as Error)?.message || "An unexpected error occurred while loading this segment."}
+            <Button variant="outline" size="sm" className="mt-3 flex items-center gap-2" onClick={() => window.location.reload()}>
+              <RefreshCw className="h-4 w-4" /> Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
   if (!division) {
     return (
       <div className="min-h-screen bg-[#F6F6F6] flex items-center justify-center">

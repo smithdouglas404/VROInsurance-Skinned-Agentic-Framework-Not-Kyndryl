@@ -5,7 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, Sparkles } from "lucide-react";
+import { Settings, Layout, Activity, Database, ArrowUp, ArrowDown, Eye, EyeOff, RefreshCw, Download, FileSpreadsheet, FileJson, Loader2, Key, CheckCircle, XCircle, Save, ArrowLeft, Sparkles, AlertCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Input } from "@/components/ui/input";
@@ -61,9 +63,15 @@ function WidgetConfiguration() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4" data-testid="loading-widgets">
         {[1, 2, 3, 4].map(i => (
-          <div key={i} className="h-16 bg-gray-100 rounded animate-pulse" />
+          <div key={i} className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-4">
+              <div className="flex flex-col gap-1"><Skeleton className="h-6 w-6" /><Skeleton className="h-6 w-6" /></div>
+              <div className="space-y-2"><Skeleton className="h-5 w-48" /><Skeleton className="h-4 w-64" /></div>
+            </div>
+            <Skeleton className="h-8 w-8 rounded" />
+          </div>
         ))}
       </div>
     );
@@ -330,7 +338,14 @@ function PortfolioStats() {
   const { data: metrics, isLoading, refetch } = usePortfolioMetrics();
 
   if (isLoading) {
-    return <div className="h-32 bg-gray-100 rounded animate-pulse" />;
+    return (
+      <div className="space-y-4" data-testid="loading-metrics">
+        <div className="flex justify-between items-center"><Skeleton className="h-4 w-48" /><Skeleton className="h-8 w-24 rounded" /></div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[1,2,3,4].map(i => <Card key={i}><CardContent className="p-4 space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-7 w-16" /></CardContent></Card>)}
+        </div>
+      </div>
+    );
   }
 
   return (

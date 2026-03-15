@@ -5,12 +5,14 @@ import {
   Target, TrendingUp, BarChart3, PieChart, CheckCircle2, 
   AlertCircle, Sparkles, ArrowRight, ChevronDown, ChevronUp,
   DollarSign, Users, Clock, Zap, FileText, BookOpen, Info,
-  AlertOctagon
+  AlertOctagon, RefreshCw
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import {
@@ -225,7 +227,7 @@ export function KPIAttributionPanel() {
   const [activeTab, setActiveTab] = useState('tracking');
   const queryClient = useQueryClient();
 
-  const { data: dbKpis = [], isLoading } = useQuery<DbKpi[]>({
+  const { data: dbKpis = [], isLoading, isError: isKpiError, error: kpiError, refetch: refetchKpis } = useQuery<DbKpi[]>({
     queryKey: ['kpis'],
     queryFn: async () => {
       const res = await fetch('/api/kpis');
@@ -381,9 +383,30 @@ export function KPIAttributionPanel() {
         </TabsList>
 
         <TabsContent value="tracking" className="mt-4 space-y-4">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12 text-muted-foreground">
-              Loading KPIs from database...
+          {isKpiError ? (
+            <Alert variant="destructive" data-testid="error-kpis">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Failed to load KPIs</AlertTitle>
+              <AlertDescription className="mt-2">
+                {(kpiError as Error)?.message || "An unexpected error occurred."}
+                <Button variant="outline" size="sm" className="mt-3 flex items-center gap-2" onClick={() => refetchKpis()}>
+                  <RefreshCw className="h-4 w-4" /> Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="loading-kpis">
+              {[1,2,3,4,5,6].map(i => (
+                <div key={i} className="rounded-lg border p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                  <Skeleton className="h-8 w-24" />
+                  <Skeleton className="h-2 w-full rounded-full" />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              ))}
             </div>
           ) : dbKpis.length === 0 ? (
             <div className="flex items-center justify-center py-12 text-muted-foreground">

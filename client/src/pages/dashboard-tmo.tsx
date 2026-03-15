@@ -5,11 +5,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Repeat, Users, TrendingUp, Target, CheckCircle2, 
   AlertTriangle, ChevronDown, ChevronRight, Bot,
-  Building2, Calendar, Shield, Brain
+  Building2, Calendar, Shield, Brain, AlertCircle, RefreshCw
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { AgentSidebar, MobileMenuButton } from '@/components/AgentSidebar';
 import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
@@ -320,11 +323,46 @@ export default function TMODashboard() {
     return (
       <div className="min-h-screen bg-background font-sans text-foreground">
         <NavBar />
-        <div className="flex items-center justify-center h-[60vh]">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500 mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading TMO data...</p>
-          </div>
+        <div className="flex">
+          <AgentSidebar />
+          <main className="flex-1 px-8 py-8 space-y-8" data-testid="loading-tmo">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-10 w-10 rounded-lg" />
+              <div className="space-y-2"><Skeleton className="h-7 w-64" /><Skeleton className="h-4 w-48" /></div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              {[1,2,3,4,5].map(i => (
+                <Card key={i}><CardContent className="p-4 space-y-3"><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-24" /><Skeleton className="h-1.5 w-full" /></CardContent></Card>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card><CardContent className="p-6 space-y-3">{[1,2,3,4].map(i => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}</CardContent></Card>
+              <Card><CardContent className="p-6 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}</CardContent></Card>
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background font-sans text-foreground">
+        <NavBar />
+        <div className="flex">
+          <AgentSidebar />
+          <main className="flex-1 px-8 py-8">
+            <Alert variant="destructive" data-testid="error-tmo">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Failed to load TMO data</AlertTitle>
+              <AlertDescription className="flex items-center justify-between">
+                <span>{error instanceof Error ? error.message : 'An unexpected error occurred.'}</span>
+                <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="ml-4 shrink-0">
+                  <RefreshCw className="h-4 w-4 mr-1" /> Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </main>
         </div>
       </div>
     );

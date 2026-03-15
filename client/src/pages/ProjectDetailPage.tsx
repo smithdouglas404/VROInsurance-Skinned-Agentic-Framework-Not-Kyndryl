@@ -28,7 +28,9 @@ import {
   Activity,
   ExternalLink,
   Loader2,
-  X
+  X,
+  AlertCircle,
+  RefreshCw
 } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
@@ -36,6 +38,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
@@ -83,7 +87,7 @@ export default function ProjectDetailPage() {
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
-  const { data: fullProject, isLoading: isLoadingProject } = useFullProject(params.id || '');
+  const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
   
   // Transform API data to SAFeProject format for rendering
   const project = useMemo(() => {
@@ -215,17 +219,52 @@ export default function ProjectDetailPage() {
   
   if (isLoadingProject) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Card className="p-8">
-          <div className="flex items-center gap-3">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-            <span className="text-gray-600">Loading project...</span>
+      <div className="min-h-screen bg-gray-50" data-testid="loading-project">
+        <header className="bg-white shadow-sm border-b">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-10 w-10 rounded" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <div className="text-right space-y-2">
+                <Skeleton className="h-4 w-24 ml-auto" />
+                <Skeleton className="h-8 w-32 ml-auto" />
+              </div>
+            </div>
           </div>
-        </Card>
+        </header>
+        <main className="container mx-auto px-4 py-6 space-y-6">
+          <div className="flex gap-2">
+            {[1,2,3,4,5].map(i => <Skeleton key={i} className="h-9 w-28 rounded-md" />)}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2"><CardContent className="p-6 space-y-4">{[1,2,3].map(i => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}</CardContent></Card>
+            <Card><CardContent className="p-6 space-y-4">{[1,2,3,4].map(i => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}</CardContent></Card>
+          </div>
+        </main>
       </div>
     );
   }
   
+  if (isProjectError) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8" data-testid="error-project">
+        <Alert variant="destructive" className="max-w-lg">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Failed to load project</AlertTitle>
+          <AlertDescription className="mt-2">
+            {projectError?.message || "An unexpected error occurred while loading the project."}
+            <Button variant="outline" size="sm" className="mt-3 flex items-center gap-2" onClick={() => window.location.reload()}>
+              <RefreshCw className="h-4 w-4" /> Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
   if (!project) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">

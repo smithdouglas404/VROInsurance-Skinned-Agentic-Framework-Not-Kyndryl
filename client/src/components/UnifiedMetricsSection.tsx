@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { TrendingUp, TrendingDown, BarChart3, Clock, Activity, Database, Loader2, AlertCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, BarChart3, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface DashboardMetric {
@@ -187,19 +190,44 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-500" data-testid="metrics-loading">
-        <Loader2 className="h-5 w-5 animate-spin mr-2" />
-        <span className="text-sm">Loading metrics from database...</span>
+      <div className="space-y-6" data-testid="metrics-loading">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2,3,4].map(i => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+            </div>
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <div className="grid grid-cols-2 gap-3">
+              {[1,2,3,4].map(i => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className="flex items-center justify-center py-8 px-4 bg-amber-50 border border-amber-200 rounded-lg" data-testid="metrics-error">
-        <Loader2 className="h-5 w-5 text-amber-500 mr-2 flex-shrink-0 animate-spin" />
-        <span className="text-sm text-amber-700">Connecting to metrics server... retrying automatically</span>
-      </div>
+      <Alert variant="destructive" data-testid="metrics-error">
+        <AlertCircle className="h-4 w-4" />
+        <AlertTitle>Failed to load metrics</AlertTitle>
+        <AlertDescription className="mt-2">
+          {(error as Error)?.message || "Unable to connect to metrics server."}
+          <Button variant="outline" size="sm" className="mt-3 flex items-center gap-2" onClick={() => refetch()}>
+            <RefreshCw className="h-4 w-4" /> Retry
+          </Button>
+        </AlertDescription>
+      </Alert>
     );
   }
 

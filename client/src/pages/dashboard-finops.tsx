@@ -5,11 +5,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Calculator, DollarSign, TrendingUp, PieChart,
   BarChart3, ChevronDown, ChevronRight, Building2, Bot,
-  ArrowUpRight, ArrowDownRight, Brain
+  ArrowUpRight, ArrowDownRight, Brain, AlertCircle, RefreshCw
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { AgentSidebar, MobileMenuButton } from '@/components/AgentSidebar';
 import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
@@ -241,10 +244,35 @@ export default function FinOpsDashboard() {
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
           {isLoading ? (
-            <div className="flex items-center justify-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
-              <span className="ml-3 text-muted-foreground">Loading FinOps data...</span>
+            <div className="space-y-8" data-testid="loading-finops">
+              <div className="flex items-center gap-3 mb-2">
+                <Skeleton className="h-10 w-10 rounded-lg" />
+                <div className="space-y-2">
+                  <Skeleton className="h-7 w-64" />
+                  <Skeleton className="h-4 w-48" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                {[1,2,3,4,5].map(i => (
+                  <Card key={i}><CardContent className="p-4 space-y-3"><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-24" /><Skeleton className="h-1.5 w-full" /></CardContent></Card>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card><CardContent className="p-6 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}</CardContent></Card>
+                <Card><CardContent className="p-6 space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}</CardContent></Card>
+              </div>
             </div>
+          ) : error ? (
+            <Alert variant="destructive" data-testid="error-finops">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Failed to load FinOps data</AlertTitle>
+              <AlertDescription className="flex items-center justify-between">
+                <span>{error instanceof Error ? error.message : 'An unexpected error occurred.'}</span>
+                <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="ml-4 shrink-0">
+                  <RefreshCw className="h-4 w-4 mr-1" /> Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
           ) : (<>
           <div className="mb-8">
             <div className="flex items-center justify-between">
