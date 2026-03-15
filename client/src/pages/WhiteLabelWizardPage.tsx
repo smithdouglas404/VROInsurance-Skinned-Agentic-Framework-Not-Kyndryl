@@ -44,7 +44,13 @@ interface ResearchResult {
   locale: string;
   fiscalYear: string;
   brandColors: { primary: string; secondary: string; accent: string };
-  divisions: Array<{ id: string; name: string; head: string; revenue: string; description: string; color: string }>;
+  divisions: Array<{
+    id: string; name: string; head: string; revenue: string; revenueLastYear?: string; yoyChange?: string; description: string; color: string;
+    kpis?: Array<{ name: string; value2023?: string; value2024: string; target2025?: string; unit: string; trend: string; status: string; source?: string }>;
+    okrs?: Array<{ objective: string; keyResults: string[]; owner: string; dueDate?: string; sourceQuote?: string }>;
+    risks?: Array<{ type: string; level: string; description: string; mitigation: string }>;
+  }>;
+  leadershipInsights?: Array<{ leader: string; role: string; quote: string; inferredOKR?: string; source?: string }>;
   strategicPlan: {
     name: string;
     period: string;
@@ -864,7 +870,7 @@ function Step3AIResearch({
   hasDocuments: boolean;
   onUploadDocs: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<"overview" | "divisions" | "projects" | "questions">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "divisions" | "leadership" | "projects" | "questions">("overview");
 
   return (
     <motion.div
@@ -895,8 +901,8 @@ function Step3AIResearch({
           )}
         </div>
 
-        <div className="flex gap-2 mb-6 border-b border-slate-700 pb-3">
-          {(["overview", "divisions", "projects", "questions"] as const).map(tab => (
+        <div className="flex gap-2 mb-6 border-b border-slate-700 pb-3 flex-wrap">
+          {(["overview", "divisions", "leadership", "projects", "questions"] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -907,6 +913,7 @@ function Step3AIResearch({
             >
               {tab === "overview" && "Company Overview"}
               {tab === "divisions" && `Divisions (${research.divisions?.length || 0})`}
+              {tab === "leadership" && `Leadership Insights (${research.leadershipInsights?.length || 0})`}
               {tab === "projects" && `Projects (${research.projects?.length || 0})`}
               {tab === "questions" && `AI Questions (${research.questions?.length || 0})`}
             </button>
@@ -980,20 +987,150 @@ function Step3AIResearch({
           )}
 
           {activeTab === "divisions" && (
-            <div className="space-y-3">
+            <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
               {research.divisions?.map((div, i) => (
-                <div key={i} className="bg-slate-900/50 rounded-xl p-4 flex items-start gap-4">
-                  <div className="w-3 h-3 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: div.color }} />
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-medium text-white" data-testid={`text-division-${i}`}>{div.name}</h4>
-                      <span className="text-sm text-slate-400">{div.revenue}</span>
+                <div key={i} className="bg-slate-900/50 rounded-xl p-5">
+                  <div className="flex items-start gap-4 mb-4">
+                    <div className="w-4 h-4 rounded-full mt-1 flex-shrink-0" style={{ backgroundColor: div.color }} />
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-semibold text-white text-lg" data-testid={`text-division-${i}`}>{div.name}</h4>
+                        <div className="text-right">
+                          <span className="text-sm text-white font-medium">{div.revenue}</span>
+                          {div.yoyChange && <span className={`ml-2 text-xs ${div.yoyChange.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>{div.yoyChange}</span>}
+                        </div>
+                      </div>
+                      <p className="text-sm text-slate-400 mt-0.5">Head: {div.head}</p>
+                      <p className="text-xs text-slate-500 mt-1">{div.description}</p>
                     </div>
-                    <p className="text-sm text-slate-500 mt-1">Head: {div.head}</p>
-                    <p className="text-xs text-slate-500 mt-1">{div.description}</p>
                   </div>
+
+                  {div.kpis && div.kpis.length > 0 && (
+                    <div className="mb-3">
+                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <BarChart3 className="w-3 h-3" /> KPIs ({div.kpis.length})
+                      </h5>
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                        {div.kpis.map((kpi, ki) => (
+                          <div key={ki} className="bg-slate-800/60 rounded-lg p-2.5">
+                            <p className="text-xs text-slate-400 truncate">{kpi.name}</p>
+                            <div className="flex items-baseline gap-2 mt-1">
+                              <span className="text-sm font-semibold text-white">{kpi.value2024}</span>
+                              {kpi.target2025 && <span className="text-xs text-blue-400">target: {kpi.target2025}</span>}
+                            </div>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className={`text-xs px-1.5 py-0.5 rounded ${
+                                kpi.status === 'on-track' ? 'bg-green-500/20 text-green-400' :
+                                kpi.status === 'at-risk' ? 'bg-yellow-500/20 text-yellow-400' :
+                                'bg-red-500/20 text-red-400'
+                              }`}>{kpi.status}</span>
+                              <span className="text-xs text-slate-500">{kpi.unit}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {div.okrs && div.okrs.length > 0 && (
+                    <div className="mb-3">
+                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <Target className="w-3 h-3" /> OKRs ({div.okrs.length})
+                      </h5>
+                      {div.okrs.map((okr, oi) => (
+                        <div key={oi} className="bg-slate-800/60 rounded-lg p-3 mb-2">
+                          <p className="text-sm font-medium text-white">{okr.objective}</p>
+                          <p className="text-xs text-slate-500 mt-1">Owner: {okr.owner}{okr.dueDate ? ` | Due: ${okr.dueDate}` : ''}</p>
+                          {okr.sourceQuote && (
+                            <p className="text-xs text-purple-400/80 italic mt-1.5 border-l-2 border-purple-500/30 pl-2">
+                              "{okr.sourceQuote}"
+                            </p>
+                          )}
+                          <ul className="mt-2 space-y-1">
+                            {okr.keyResults?.map((kr, kri) => (
+                              <li key={kri} className="text-xs text-slate-400 flex items-start gap-1.5">
+                                <CheckCircle2 className="w-3 h-3 text-blue-400 mt-0.5 flex-shrink-0" />
+                                {kr}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {div.risks && div.risks.length > 0 && (
+                    <div>
+                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <Shield className="w-3 h-3" /> Risks ({div.risks.length})
+                      </h5>
+                      <div className="space-y-1.5">
+                        {div.risks.map((risk, ri) => (
+                          <div key={ri} className="flex items-start gap-2 bg-slate-800/40 rounded-lg p-2.5">
+                            <span className={`text-xs px-1.5 py-0.5 rounded font-medium mt-0.5 ${
+                              risk.level === 'high' ? 'bg-red-500/20 text-red-400' :
+                              risk.level === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
+                              'bg-green-500/20 text-green-400'
+                            }`}>{risk.level}</span>
+                            <div className="flex-1">
+                              <p className="text-xs text-white"><span className="text-slate-500">{risk.type}:</span> {risk.description}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">Mitigation: {risk.mitigation}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {activeTab === "leadership" && (
+            <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
+              {research.leadershipInsights && research.leadershipInsights.length > 0 ? (
+                <>
+                  <p className="text-sm text-slate-400 mb-2">
+                    Strategic insights extracted from leadership statements, earnings calls, and annual reports.
+                    OKRs are inferred from the voice and priorities of each leader.
+                  </p>
+                  {research.leadershipInsights.map((insight, i) => (
+                    <div key={i} className="bg-slate-900/50 rounded-xl p-5">
+                      <div className="flex items-start gap-4">
+                        <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
+                          <Users className="w-5 h-5 text-purple-400" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-medium text-white">{insight.leader}</h4>
+                            <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded">{insight.role}</span>
+                          </div>
+                          {insight.source && (
+                            <p className="text-xs text-slate-500 mt-0.5">{insight.source}</p>
+                          )}
+                          <blockquote className="mt-3 text-sm text-slate-300 italic border-l-2 border-purple-500/40 pl-3 py-1">
+                            "{insight.quote}"
+                          </blockquote>
+                          {insight.inferredOKR && (
+                            <div className="mt-3 bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
+                              <p className="text-xs text-blue-400 font-medium flex items-center gap-1.5">
+                                <Target className="w-3 h-3" /> Inferred OKR
+                              </p>
+                              <p className="text-sm text-slate-300 mt-1">{insight.inferredOKR}</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <div className="text-center py-12">
+                  <Users className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+                  <p className="text-slate-400">No leadership insights available yet.</p>
+                  <p className="text-sm text-slate-500 mt-1">Upload annual reports or earnings presentations — the AI will extract CEO, CFO, and division leader statements and infer OKRs from their priorities.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -1143,6 +1280,18 @@ function Step4Review({
             <div className="grid grid-cols-3 gap-4">
               <StatBox label="Divisions" value={research.divisions?.length || 0} />
               <StatBox label="Projects" value={research.projects?.length || 0} />
+              <StatBox
+                label="KPIs"
+                value={research.divisions?.reduce((sum, d) => sum + (d.kpis?.length || 0), 0) || 0}
+              />
+              <StatBox
+                label="OKRs"
+                value={research.divisions?.reduce((sum, d) => sum + (d.okrs?.length || 0), 0) || 0}
+              />
+              <StatBox
+                label="Division Risks"
+                value={research.divisions?.reduce((sum, d) => sum + (d.risks?.length || 0), 0) || 0}
+              />
               <StatBox
                 label="Features"
                 value={research.projects?.reduce((sum, p) => sum + (p.features?.length || 0), 0) || 0}

@@ -11,6 +11,40 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const anthropic = new Anthropic();
 
+export interface DivisionData {
+  id: string;
+  name: string;
+  head: string;
+  revenue: string;
+  revenueLastYear?: string;
+  yoyChange?: string;
+  description: string;
+  color: string;
+  kpis: Array<{
+    name: string;
+    value2023?: string;
+    value2024: string;
+    target2025?: string;
+    unit: string;
+    trend: "up" | "down" | "stable";
+    status: "on-track" | "at-risk" | "delayed";
+    source?: string;
+  }>;
+  okrs: Array<{
+    objective: string;
+    keyResults: string[];
+    owner: string;
+    dueDate?: string;
+    sourceQuote?: string;
+  }>;
+  risks: Array<{
+    type: string;
+    level: "high" | "medium" | "low";
+    description: string;
+    mitigation: string;
+  }>;
+}
+
 export interface ResearchResult {
   companyName: string;
   industry: string;
@@ -29,14 +63,7 @@ export interface ResearchResult {
     secondary: string;
     accent: string;
   };
-  divisions: Array<{
-    id: string;
-    name: string;
-    head: string;
-    revenue: string;
-    description: string;
-    color: string;
-  }>;
+  divisions: DivisionData[];
   strategicPlan: {
     name: string;
     period: string;
@@ -48,6 +75,13 @@ export interface ResearchResult {
     carbonTargets?: string[];
     climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
   };
+  leadershipInsights?: Array<{
+    leader: string;
+    role: string;
+    quote: string;
+    inferredOKR?: string;
+    source?: string;
+  }>;
   projects: Array<{
     id: string;
     name: string;
@@ -77,8 +111,15 @@ export interface ResearchResult {
   confidence: number;
 }
 
-export async function researchCompany(companyName: string): Promise<ResearchResult> {
-  const prompt = `You are a corporate research analyst. Research the company "${companyName}" and provide comprehensive data for an enterprise transformation dashboard.
+const RESEARCH_PROMPT_TEMPLATE = `You are an elite corporate research analyst and strategic advisor. Research the company "{COMPANY}" comprehensively.
+
+Your task is to build the complete data model for an enterprise transformation dashboard. This requires deep analysis — not just surface facts but inferred strategic objectives (OKRs), performance indicators (KPIs), and risk assessments per business division.
+
+CRITICAL INSTRUCTIONS:
+- For each division/segment, you MUST generate 3-5 KPIs with actual or realistic values
+- For each division/segment, you MUST infer 1-2 OKRs from what the CEO, CFO, or division leaders would prioritize
+- For each division/segment, you MUST identify 1-2 key risks with mitigations
+- Think like a CEO reading their own annual report — what would they measure, what would they target, what keeps them up at night?
 
 Return a JSON object with this EXACT structure (no markdown, just raw JSON):
 {
@@ -91,7 +132,7 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
   "cro": "CRO or Chief Risk Officer name, or null",
   "employees": 50000,
   "revenue": "Revenue figure with currency symbol",
-  "currency": "USD/EUR/GBP etc",
+  "currency": "USD/EUR/GBP etc (ISO 4217)",
   "locale": "en-US or appropriate locale",
   "fiscalYear": "2024-2025",
   "brandColors": {
@@ -104,9 +145,44 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
       "id": "div-slug",
       "name": "Division Name",
       "head": "Division Head Name",
-      "revenue": "$Xbn",
+      "revenue": "$Xbn (current year)",
+      "revenueLastYear": "$Xbn (prior year)",
+      "yoyChange": "+X.X%",
       "description": "What this division does, key metrics, market position",
-      "color": "#hex"
+      "color": "#hex",
+      "kpis": [
+        {
+          "name": "KPI Name (e.g. Revenue Growth, Combined Ratio, Customer NPS, Operating Margin)",
+          "value2023": "prior year value",
+          "value2024": "current year value",
+          "target2025": "target value",
+          "unit": "% or $m or count etc",
+          "trend": "up|down|stable",
+          "status": "on-track|at-risk|delayed",
+          "source": "Annual Report 2024 or inferred from public data"
+        }
+      ],
+      "okrs": [
+        {
+          "objective": "A clear strategic objective inferred from leadership priorities (e.g. 'Achieve industry-leading profitability through operational excellence')",
+          "keyResults": [
+            "Measurable key result 1 (e.g. 'Reduce operating costs by 15% through automation')",
+            "Measurable key result 2 (e.g. 'Increase digital channel revenue to 40%')",
+            "Measurable key result 3"
+          ],
+          "owner": "Division head name",
+          "dueDate": "2025-12-31",
+          "sourceQuote": "Optional: actual or paraphrased leadership quote that inspired this OKR"
+        }
+      ],
+      "risks": [
+        {
+          "type": "Regulatory|Technology|Competitive|Climate|Integration|Operational|Market|Cyber",
+          "level": "high|medium|low",
+          "description": "Specific risk description relevant to this division",
+          "mitigation": "What the company is doing or should do to mitigate"
+        }
+      ]
     }
   ],
   "strategicPlan": {
@@ -132,14 +208,45 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
       { "name": "Scope 1 Emissions", "value": "X", "unit": "tCO2e", "target": "Y" }
     ]
   },
+  "leadershipInsights": [
+    {
+      "leader": "CEO Name",
+      "role": "CEO",
+      "quote": "An actual or realistic quote about strategic direction",
+      "inferredOKR": "The OKR this quote implies",
+      "source": "Annual Report 2024 CEO Letter"
+    }
+  ],
   "projects": [
-    ... generate at least 21 realistic transformation projects across the company's divisions with dependencies between them
+    {
+      "id": "proj-slug",
+      "name": "Project Name",
+      "description": "2-3 sentence description",
+      "divisionId": "div-slug (must match a division id)",
+      "status": "active|at-risk|delayed|completed",
+      "priority": "critical|high|medium|low",
+      "budgetTotal": "12.5",
+      "budgetUnit": "currency unit (e.g. $m, €m)",
+      "startDate": "2025-01-15",
+      "endDate": "2027-06-30",
+      "dependsOn": ["other-proj-id"],
+      "features": [
+        {
+          "name": "Feature name",
+          "description": "Feature description",
+          "storyPoints": "13",
+          "stories": [
+            { "name": "Story name", "description": "Story description", "storyPoints": "5" }
+          ]
+        }
+      ]
+    }
   ],
   "questions": [
     {
       "id": "q1",
-      "question": "What is your specific question?",
-      "context": "Why you're asking",
+      "question": "Smart clarifying question?",
+      "context": "Why you need this answered",
       "category": "strategic|financial|operational|technical"
     }
   ],
@@ -147,17 +254,22 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
   "confidence": 0.85
 }
 
-IMPORTANT RULES for generating the 21+ projects:
-1. Each project must have a unique id like "proj-[slug]"
-2. Each project must reference a valid divisionId from the divisions array
-3. Projects must have realistic dependsOn arrays referencing other project ids (at least 40% should have dependencies)
-4. Each project must have 2-4 features, each with 2-3 stories
-5. Projects should span: digital transformation, regulatory compliance, customer experience, operational efficiency, sustainability, data/AI, risk management
-6. Use realistic budget figures in the company's currency
-7. Mix statuses: 60% active, 20% at-risk, 10% delayed, 10% completed
-8. Generate 3-5 clarifying questions the AI needs answered about the company's specific transformation priorities
+RULES:
+1. Generate 4-8 realistic divisions reflecting {COMPANY}'s actual business structure
+2. Each division MUST have 3-5 KPIs with realistic values, units, and trends
+3. Each division MUST have 1-2 OKRs inferred from what leadership would prioritize
+4. Each division MUST have 1-2 risks with specific mitigations
+5. Generate at least 21 transformation projects across divisions with dependencies (40%+ should have dependsOn)
+6. Each project needs 2-4 features, each with 2-3 stories
+7. Use realistic budget figures in the company's actual currency
+8. Mix project statuses: 60% active, 20% at-risk, 10% delayed, 10% completed
+9. Generate 3-5 leadership insights with inferred OKRs
+10. Generate 3-5 clarifying questions about transformation priorities
+11. If this is a well-known company, use REAL division names, leaders, and financial data
+12. For OKRs, think "voice of the CEO" — what would the CEO say in an earnings call about each division's priorities?`;
 
-Generate divisions that reflect the ACTUAL business structure of ${companyName}. If this is a well-known company, use real division names. If not, generate plausible divisions based on the industry.`;
+export async function researchCompany(companyName: string): Promise<ResearchResult> {
+  const prompt = RESEARCH_PROMPT_TEMPLATE.replace(/\{COMPANY\}/g, companyName);
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-20250514",
@@ -175,40 +287,114 @@ Generate divisions that reflect the ACTUAL business structure of ${companyName}.
   return JSON.parse(jsonMatch[0]) as ResearchResult;
 }
 
+const DOCUMENT_ANALYSIS_SYSTEM = `You are an expert corporate analyst specializing in extracting strategic intelligence from annual reports, earnings presentations, and corporate filings.
+
+Your approach follows a structured extraction methodology:
+
+PHASE 1 — VOICE OF LEADERSHIP EXTRACTION
+Scan for direct quotes, paraphrased statements, and strategic language from:
+- CEO letter to shareholders / CEO message
+- CFO financial review / commentary
+- Division/segment heads' operational reviews
+- Chairman's statement
+- Strategy section / outlook
+
+For each leadership voice found:
+- Extract or paraphrase key strategic statements
+- Identify implied objectives and measurable targets
+- Map statements to specific divisions/segments
+- Note the confidence level (direct quote vs. inferred)
+
+PHASE 2 — KPI EXTRACTION & INFERENCE
+For each business division/segment, extract:
+- Revenue, profit, margin figures (current + prior year)
+- Operational KPIs (conversion rates, retention, NPS, efficiency metrics)
+- Industry-specific KPIs (Combined Ratio for insurance, Same-Store Sales for retail, ARPU for telecom, etc.)
+- Growth metrics (YoY changes, CAGR)
+- Quality/risk metrics (loss ratios, default rates, etc.)
+
+If exact KPIs aren't stated, INFER them from:
+- Financial tables and segment breakdowns
+- Management discussion sections
+- Competitor benchmarking data
+- Industry standard metrics
+
+PHASE 3 — OKR SYNTHESIS
+Convert leadership statements + KPI data into structured OKRs:
+- Each Objective should map to a leadership statement or strategic priority
+- Each Key Result should be measurable, with a specific target
+- Key Results should reference actual or inferred KPI improvements
+- Attribute OKRs to the most relevant division leader
+
+PHASE 4 — RISK IDENTIFICATION
+Per division, identify risks from:
+- Risk factors section
+- Management discussion of challenges
+- Regulatory compliance sections
+- Competition analysis
+- Macro-economic outlook statements`;
+
 export async function analyzeUploadedDocuments(
   companyName: string,
   existingResearch: ResearchResult,
   documentTexts: Array<{ filename: string; text: string }>
 ): Promise<{ updatedResearch: ResearchResult; newQuestions: Array<{ id: string; question: string; context: string; category: string }> }> {
   const docSummaries = documentTexts.map(d => 
-    `--- Document: ${d.filename} ---\n${d.text.substring(0, 8000)}\n`
+    `--- Document: ${d.filename} ---\n${d.text.substring(0, 12000)}\n`
   ).join("\n");
 
-  const prompt = `You previously researched "${companyName}" and generated initial data. The user has now uploaded additional documents. 
+  const existingDivisions = existingResearch.divisions?.map(d => 
+    `${d.name} (id: ${d.id}, head: ${d.head})`
+  ).join(", ") || "none yet";
 
-EXISTING RESEARCH (JSON):
-${JSON.stringify(existingResearch, null, 2).substring(0, 4000)}
+  const prompt = `${DOCUMENT_ANALYSIS_SYSTEM}
+
+---
+
+You previously researched "${companyName}" and generated initial data with these divisions: ${existingDivisions}
+
+EXISTING RESEARCH (abbreviated):
+- Company: ${existingResearch.companyName}
+- Industry: ${existingResearch.industry}
+- CEO: ${existingResearch.ceo}, CFO: ${existingResearch.cfo}
+- Revenue: ${existingResearch.revenue}
+- Currency: ${existingResearch.currency}, Locale: ${existingResearch.locale}
+- Divisions: ${existingResearch.divisions?.length || 0}
+- Projects: ${existingResearch.projects?.length || 0}
 
 UPLOADED DOCUMENTS:
 ${docSummaries}
 
-Based on the uploaded documents, update and enhance the research data. Focus on:
-1. Correcting any inaccurate information from the initial research
-2. Adding specific financial figures, KPIs, and metrics from the documents
-3. Updating division/segment data with actual figures
-4. Adding or refining strategic plan details
-5. Incorporating sustainability/ESG data
-6. Making project descriptions more specific to the company
+Now apply the 4-phase extraction methodology to these documents. Your output must be the COMPLETE updated research JSON — not a diff, but the full object with improvements.
+
+SPECIFIC INSTRUCTIONS:
+1. CORRECT any inaccurate figures from initial research using document data
+2. For EACH division, generate 3-5 KPIs extracted or inferred from the documents, with actual values where available
+3. For EACH division, synthesize 1-2 OKRs from leadership statements in the documents
+   - Include the "sourceQuote" field with the actual or paraphrased leadership statement that inspired the OKR
+4. For EACH division, identify 1-2 risks from the risk factors or management discussion sections
+5. Add "leadershipInsights" with quotes/paraphrases from CEO, CFO, and division leaders
+6. Update project descriptions to reflect specific terminology and priorities from the documents
+7. Improve sustainability/ESG data with any figures from the documents
 
 Return a JSON object with:
 {
-  "updatedResearch": { ... same structure as before but with updated/corrected data ... },
+  "updatedResearch": {
+    ... COMPLETE research object with same structure as before, but enhanced with document data ...
+    (Must include full divisions array with kpis, okrs, risks per division)
+    (Must include leadershipInsights array)
+  },
   "newQuestions": [
-    { "id": "q-doc-1", "question": "Based on the documents, we need clarity on...", "context": "...", "category": "..." }
+    {
+      "id": "q-doc-1",
+      "question": "Based on the documents, we'd like clarification on...",
+      "context": "We found X in the annual report but need more detail on...",
+      "category": "strategic|financial|operational|technical"
+    }
   ]
 }
 
-Return ONLY valid JSON, no markdown.`;
+Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and risks arrays populated.`;
 
   const message = await anthropic.messages.create({
     model: "claude-sonnet-4-20250514",
@@ -236,6 +422,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     throw new Error("Research data is incomplete. Required: companyName, divisions, and projects.");
   }
 
+  let kpiCount = 0;
+  let okrCount = 0;
+  let riskCount = 0;
+
   await db.transaction(async (tx) => {
     await tx.delete(dependencies);
     await tx.delete(tasks);
@@ -257,151 +447,196 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     await tx.delete(alerts);
     await tx.delete(benchmarks);
 
-  await tx.insert(companyOverview).values({
-    companyName: research.companyName,
-    employees: research.employees,
-    ceo: research.ceo,
-    cfo: research.cfo,
-    cro: research.cro || null,
-    source: `AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
-    sustainalyticsRating: research.sustainabilityData?.esgRating || null,
-  });
-
-  for (const div of research.divisions) {
-    await tx.insert(divisions).values({
-      id: div.id,
-      name: div.name,
-      ceo: div.head,
-      description: div.description,
-      color: div.color,
-    }).onConflictDoNothing();
-
-    await tx.insert(divisionKpis).values({
-      divisionId: div.id,
-      name: `${div.name} Revenue`,
-      value2024: div.revenue,
-      target2025: div.revenue,
-      unit: config.currency || "USD",
-      trend: "up",
-      status: "on-track",
+    await tx.insert(companyOverview).values({
+      companyName: research.companyName,
+      employees: research.employees,
+      ceo: research.ceo,
+      cfo: research.cfo,
+      cro: research.cro || null,
+      source: `AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
+      sustainalyticsRating: research.sustainabilityData?.esgRating || null,
     });
-  }
 
-  const projectIdMap: Record<string, string> = {};
-  
-  for (const proj of research.projects) {
-    const projectId = proj.id;
-    projectIdMap[proj.id] = projectId;
+    for (const div of research.divisions) {
+      await tx.insert(divisions).values({
+        id: div.id,
+        name: div.name,
+        ceo: div.head,
+        description: div.description,
+        color: div.color,
+      }).onConflictDoNothing();
+
+      if (div.kpis && div.kpis.length > 0) {
+        for (const kpi of div.kpis) {
+          await tx.insert(divisionKpis).values({
+            divisionId: div.id,
+            name: kpi.name,
+            value2023: kpi.value2023 || null,
+            value2024: kpi.value2024,
+            target2025: kpi.target2025 || null,
+            unit: kpi.unit,
+            trend: kpi.trend || "stable",
+            status: kpi.status || "on-track",
+            source: kpi.source || `AI Research for ${research.companyName}`,
+          });
+          kpiCount++;
+        }
+      } else {
+        await tx.insert(divisionKpis).values({
+          divisionId: div.id,
+          name: `${div.name} Revenue`,
+          value2024: div.revenue,
+          target2025: div.revenue,
+          unit: config.currency || "USD",
+          trend: "up",
+          status: "on-track",
+          source: `AI Research for ${research.companyName}`,
+        });
+        kpiCount++;
+      }
+
+      if (div.okrs && div.okrs.length > 0) {
+        for (const okr of div.okrs) {
+          await tx.insert(divisionOkrs).values({
+            divisionId: div.id,
+            objective: okr.objective,
+            keyResults: JSON.stringify(okr.keyResults),
+            owner: okr.owner || div.head,
+            dueDate: okr.dueDate || null,
+          });
+          okrCount++;
+        }
+      }
+
+      if (div.risks && div.risks.length > 0) {
+        for (const risk of div.risks) {
+          await tx.insert(divisionRisks).values({
+            divisionId: div.id,
+            type: risk.type,
+            level: risk.level || "medium",
+            description: risk.description,
+            mitigation: risk.mitigation,
+          });
+          riskCount++;
+        }
+      }
+    }
+
+    const projectIdMap: Record<string, string> = {};
     
-    await tx.insert(projectsTable).values({
-      id: projectId,
-      name: proj.name,
-      description: proj.description,
-      status: proj.status || "active",
-      divisionId: proj.divisionId,
-      priority: proj.priority || "medium",
-      budgetTotal: proj.budgetTotal,
-      budgetUnit: proj.budgetUnit || config.currency || "$m",
-      startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
-      endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-      aiInsight: `AI-generated project for ${research.companyName} transformation`,
-    }).onConflictDoNothing();
+    for (const proj of research.projects) {
+      const projectId = proj.id;
+      projectIdMap[proj.id] = projectId;
+      
+      await tx.insert(projectsTable).values({
+        id: projectId,
+        name: proj.name,
+        description: proj.description,
+        status: proj.status || "active",
+        divisionId: proj.divisionId,
+        priority: proj.priority || "medium",
+        budgetTotal: proj.budgetTotal,
+        budgetUnit: proj.budgetUnit || config.currency || "$m",
+        startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
+        endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        aiInsight: `AI-generated project for ${research.companyName} transformation`,
+      }).onConflictDoNothing();
 
-    if (proj.features) {
-      for (let fi = 0; fi < proj.features.length; fi++) {
-        const feat = proj.features[fi];
-        const featureId = `${projectId}-feat-${fi + 1}`;
-        
-        await tx.insert(features).values({
-          id: featureId,
-          projectId: projectId,
-          name: feat.name,
-          description: feat.description,
-          status: "in-progress",
-          storyPoints: feat.storyPoints || "13",
-          priority: "high",
-        }).onConflictDoNothing();
+      if (proj.features) {
+        for (let fi = 0; fi < proj.features.length; fi++) {
+          const feat = proj.features[fi];
+          const featureId = `${projectId}-feat-${fi + 1}`;
+          
+          await tx.insert(features).values({
+            id: featureId,
+            projectId: projectId,
+            name: feat.name,
+            description: feat.description,
+            status: "in-progress",
+            storyPoints: feat.storyPoints || "13",
+            priority: "high",
+          }).onConflictDoNothing();
 
-        if (feat.stories) {
-          for (let si = 0; si < feat.stories.length; si++) {
-            const story = feat.stories[si];
-            const storyId = `${featureId}-story-${si + 1}`;
-            
-            await tx.insert(stories).values({
-              id: storyId,
-              featureId: featureId,
-              projectId: projectId,
-              name: story.name,
-              description: story.description,
-              status: "in-progress",
-              storyPoints: story.storyPoints || "5",
+          if (feat.stories) {
+            for (let si = 0; si < feat.stories.length; si++) {
+              const story = feat.stories[si];
+              const storyId = `${featureId}-story-${si + 1}`;
+              
+              await tx.insert(stories).values({
+                id: storyId,
+                featureId: featureId,
+                projectId: projectId,
+                name: story.name,
+                description: story.description,
+                status: "in-progress",
+                storyPoints: story.storyPoints || "5",
+              }).onConflictDoNothing();
+            }
+          }
+        }
+      }
+    }
+
+    for (const proj of research.projects) {
+      if (proj.dependsOn && proj.dependsOn.length > 0) {
+        for (const depId of proj.dependsOn) {
+          if (projectIdMap[depId]) {
+            await tx.insert(dependencies).values({
+              projectId: proj.id,
+              name: `Depends on ${depId}`,
+              dependencyType: "blocks",
+              status: "green",
+              targetProjectId: projectIdMap[depId],
+              description: `${proj.name} depends on completion of ${depId}`,
             }).onConflictDoNothing();
           }
         }
       }
     }
-  }
 
-  for (const proj of research.projects) {
-    if (proj.dependsOn && proj.dependsOn.length > 0) {
-      for (const depId of proj.dependsOn) {
-        if (projectIdMap[depId]) {
-          await tx.insert(dependencies).values({
-            projectId: proj.id,
-            name: `Depends on ${depId}`,
-            dependencyType: "blocks",
-            status: "green",
-            targetProjectId: projectIdMap[depId],
-            description: `${proj.name} depends on completion of ${depId}`,
-          }).onConflictDoNothing();
-        }
+    if (research.sustainabilityData?.climateMetrics) {
+      for (const metric of research.sustainabilityData.climateMetrics) {
+        await tx.insert(climateMetrics).values({
+          category: "operational",
+          metricName: metric.name,
+          value: parseFloat(metric.value) || 0,
+          unit: metric.unit,
+          targetValue: metric.target ? parseFloat(metric.target) : null,
+          source: `${research.companyName} Sustainability Report`,
+        }).onConflictDoNothing();
       }
     }
-  }
 
-  if (research.sustainabilityData?.climateMetrics) {
-    for (const metric of research.sustainabilityData.climateMetrics) {
-      await tx.insert(climateMetrics).values({
-        category: "operational",
-        metricName: metric.name,
-        value: parseFloat(metric.value) || 0,
-        unit: metric.unit,
-        targetValue: metric.target ? parseFloat(metric.target) : null,
-        source: `${research.companyName} Sustainability Report`,
+    const riskCategories = [
+      { id: "rc-market", name: "Market Risk", subtitle: "Market volatility and competition", icon: "trending-up", color: "#C8102E" },
+      { id: "rc-operational", name: "Operational Risk", subtitle: "Process and systems", icon: "settings", color: "#E65100" },
+      { id: "rc-regulatory", name: "Regulatory Risk", subtitle: "Compliance and regulation", icon: "shield", color: "#183A56" },
+      { id: "rc-technology", name: "Technology Risk", subtitle: "IT and cyber", icon: "cpu", color: "#7C3AED" },
+      { id: "rc-climate", name: "Climate Risk", subtitle: "Environmental and transition", icon: "cloud", color: "#2E7D32" },
+    ];
+
+    for (const cat of riskCategories) {
+      await tx.insert(enterpriseRiskCategories).values(cat).onConflictDoNothing();
+      await tx.insert(enterpriseRisks).values({
+        categoryId: cat.id,
+        name: `${cat.name} - ${research.companyName}`,
+        description: `Enterprise ${cat.name.toLowerCase()} assessment for ${research.companyName}`,
+        severity: "medium",
+        trend: "stable",
       }).onConflictDoNothing();
     }
-  }
 
-  const riskCategories = [
-    { id: "rc-market", name: "Market Risk", subtitle: "Market volatility and competition", icon: "trending-up", color: "#C8102E" },
-    { id: "rc-operational", name: "Operational Risk", subtitle: "Process and systems", icon: "settings", color: "#E65100" },
-    { id: "rc-regulatory", name: "Regulatory Risk", subtitle: "Compliance and regulation", icon: "shield", color: "#183A56" },
-    { id: "rc-technology", name: "Technology Risk", subtitle: "IT and cyber", icon: "cpu", color: "#7C3AED" },
-    { id: "rc-climate", name: "Climate Risk", subtitle: "Environmental and transition", icon: "cloud", color: "#2E7D32" },
-  ];
-
-  for (const cat of riskCategories) {
-    await tx.insert(enterpriseRiskCategories).values(cat).onConflictDoNothing();
-    await tx.insert(enterpriseRisks).values({
-      categoryId: cat.id,
-      name: `${cat.name} - ${research.companyName}`,
-      description: `Enterprise ${cat.name.toLowerCase()} assessment for ${research.companyName}`,
-      severity: "medium",
-      trend: "stable",
-    }).onConflictDoNothing();
-  }
-
-  await tx.update(whiteLabelConfigs)
-    .set({ 
-      status: "applied", 
-      appliedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(whiteLabelConfigs.id, configId));
-  }); // end transaction
+    await tx.update(whiteLabelConfigs)
+      .set({ 
+        status: "applied", 
+        appliedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(whiteLabelConfigs.id, configId));
+  });
 
   return {
     success: true,
-    summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${research.projects.length} projects with features/stories, risk categories, and sustainability metrics.`,
+    summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories, enterprise risk categories, and sustainability metrics.`,
   };
 }
