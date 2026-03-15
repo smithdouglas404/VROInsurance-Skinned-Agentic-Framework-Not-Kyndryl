@@ -310,6 +310,75 @@ List as many real projects as you can find. Be specific — use actual project n
   };
 }
 
+export async function researchGovernanceOcmWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
+  const industryHint = industry ? `, ${industry} sector` : "";
+  const countryHint = country ? `, headquartered in ${country}` : "";
+  const cutoffDate = new Date();
+  cutoffDate.setMonth(cutoffDate.getMonth() - 18);
+  const dateLimit = cutoffDate.toISOString().split("T")[0];
+
+  const systemPrompt = `You are a corporate governance and organizational change analyst. Find REAL governance frameworks, compliance programs, strategic OKRs, and change management initiatives. Only report information from the last 18 months (after ${dateLimit}). Only report verifiable data from public sources.`;
+
+  const query = `Find GOVERNANCE, COMPLIANCE, OKR/STRATEGY EXECUTION, and ORGANIZATIONAL CHANGE MANAGEMENT data for ${companyName}${domainHint}${industryHint}${countryHint}.
+
+Only include information published or relevant after ${dateLimit}.
+
+**1. GOVERNANCE & COMPLIANCE**
+- Board structure and governance framework (board size, committees, independence ratio)
+- Regulatory compliance programs and certifications (ISO, SOX, DORA, Solvency II, GDPR, etc.)
+- Internal audit findings or governance ratings from external agencies
+- Compliance incidents, fines, or regulatory actions (last 18 months)
+- Risk management framework (ERM, three lines of defense, etc.)
+- Data privacy and cybersecurity governance programs
+
+**2. STRATEGIC OBJECTIVES & OKRs**
+- Published strategic objectives or goals for current/recent fiscal year
+- Key performance targets announced to investors (revenue growth, cost reduction, market share)
+- Strategic plan milestones and progress updates
+- Any published OKR or balanced scorecard frameworks
+- Innovation or R&D goals and investment commitments
+- Customer satisfaction or NPS targets
+
+**3. ORGANIZATIONAL CHANGE MANAGEMENT**
+- Major organizational restructuring programs (mergers, integrations, reorganizations)
+- Digital transformation adoption metrics or progress reports
+- Employee engagement scores, surveys, or culture initiatives
+- Training and upskilling programs (with scale: number of employees, budget)
+- Change communication campaigns or stakeholder engagement programs
+- Leadership development or succession planning initiatives
+- Workforce transformation (remote work, automation impact, reskilling)
+
+**4. AUDIT & ACCOUNTABILITY**
+- External auditor and audit opinion (unqualified/qualified)
+- Material weaknesses or significant deficiencies reported
+- Shareholder activism or proxy contest activity
+- ESG audit or third-party assurance providers
+- Whistleblower or ethics hotline statistics (if disclosed)
+
+For each item found, include the source (annual report page, press release, regulatory filing) and date.`;
+
+  console.log(`[Perplexity] Researching governance/OCM for ${companyName}...`);
+  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Governance/OCM research complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return {
+    content: result.content,
+    citations: result.citations,
+    sources: result.citations.length > 0
+      ? result.citations.map((url: string) => `Perplexity Governance Research: ${url}`)
+      : ["Perplexity Governance Research"],
+  };
+}
+
 export function buildPerplexityContext(result: PerplexityResearchResult): string {
   let context = result.content;
 

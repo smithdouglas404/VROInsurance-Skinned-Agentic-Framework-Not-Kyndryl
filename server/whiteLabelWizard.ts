@@ -5,9 +5,9 @@ import {
   climateMetrics, enterpriseRiskCategories, enterpriseRisks, benchmarks,
   strategicThemes, valueStreams, arts, teams, epics, alerts,
   projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
-  portfolios, interventions
+  portfolios, interventions, agentMemory
 } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -17,7 +17,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
+import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, researchGovernanceOcmWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -214,6 +214,65 @@ export interface ResearchResult {
     impact: string;
     confidence: string;
   }>;
+  companyOkrs?: Array<{
+    objective: string;
+    owner: string;
+    priority: string;
+    keyResults: Array<{
+      description: string;
+      metricName: string;
+      currentValue: string;
+      targetValue: string;
+      unit: string;
+      dataSource?: string;
+    }>;
+    fiscalYear?: string;
+    dataSource?: string;
+  }>;
+  governanceData?: {
+    boardSize?: number;
+    independentDirectors?: number;
+    committees?: string[];
+    complianceFrameworks?: string[];
+    externalAuditor?: string;
+    auditOpinion?: string;
+    riskFramework?: string;
+    complianceItems?: Array<{
+      name: string;
+      status: string;
+      description: string;
+      dueDate?: string;
+      agentOwner: string;
+    }>;
+  };
+  ocmData?: {
+    changeReadiness?: string;
+    employeeEngagement?: string;
+    trainingPrograms?: Array<{
+      name: string;
+      scale: string;
+      budget?: string;
+      status: string;
+    }>;
+    adoptionMetrics?: Array<{
+      name: string;
+      currentValue: string;
+      targetValue: string;
+      unit: string;
+    }>;
+    stakeholderGroups?: Array<{
+      name: string;
+      impact: string;
+      readiness: string;
+      strategy: string;
+    }>;
+    communicationPlan?: Array<{
+      audience: string;
+      channel: string;
+      frequency: string;
+      owner: string;
+    }>;
+  };
   researchMethod?: {
     edgarAvailable: boolean;
     websiteScraped: boolean;
@@ -959,16 +1018,19 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let perplexityFinancialContext = "";
   let perplexityProjectsData: PerplexityResearchResult | null = null;
   let perplexityProjectsContext = "";
+  let perplexityGovernanceData: PerplexityResearchResult | null = null;
+  let perplexityGovernanceContext = "";
 
   try {
-    console.log(`[Research] Step 1d: Running Perplexity web research (3 parallel calls) for "${companyName}"...`);
+    console.log(`[Research] Step 1d: Running Perplexity web research (4 parallel calls) for "${companyName}"...`);
     const fmpWebsite = fmpData?.profile?.website;
     const fmpIndustryStr = fmpData?.profile?.industry;
     const fmpCountryStr = fmpData?.profile?.country;
-    const [pxGeneral, pxFinancial, pxProjects] = await Promise.all([
+    const [pxGeneral, pxFinancial, pxProjects, pxGovernance] = await Promise.all([
       researchWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
       researchFinancialsWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
       researchProjectsWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
+      researchGovernanceOcmWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
     ]);
     if (pxGeneral) {
       perplexityData = pxGeneral;
@@ -985,14 +1047,19 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
       perplexityProjectsContext = buildPerplexityContext(pxProjects);
       console.log(`[Research] Perplexity projects data: ${pxProjects.citations.length} citations, ${pxProjects.content.length} chars`);
     }
-    if (!pxGeneral && !pxFinancial && !pxProjects) {
+    if (pxGovernance) {
+      perplexityGovernanceData = pxGovernance;
+      perplexityGovernanceContext = buildPerplexityContext(pxGovernance);
+      console.log(`[Research] Perplexity governance/OCM data: ${pxGovernance.citations.length} citations, ${pxGovernance.content.length} chars`);
+    }
+    if (!pxGeneral && !pxFinancial && !pxProjects && !pxGovernance) {
       console.log(`[Research] No Perplexity data available for "${companyName}"`);
     }
   } catch (err) {
     console.error("[Research] Perplexity lookup failed (non-fatal):", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext || !!perplexityFinancialContext || !!perplexityProjectsContext;
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext || !!perplexityFinancialContext || !!perplexityProjectsContext || !!perplexityGovernanceContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
@@ -1015,6 +1082,11 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   if (perplexityProjectsContext) {
     researchData += `\n--- PERPLEXITY PROJECTS RESEARCH (Real Transformation Projects & Initiatives) ---\n${perplexityProjectsContext}\n`;
     sourcesList.push("Perplexity Projects Research");
+  }
+
+  if (perplexityGovernanceContext) {
+    researchData += `\n--- PERPLEXITY GOVERNANCE & OCM RESEARCH (Compliance, OKRs, Change Management, Audit) ---\n${perplexityGovernanceContext}\n`;
+    sourcesList.push("Perplexity Governance & OCM Research");
   }
 
   if (edgarContext) {
@@ -1342,6 +1414,67 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
     console.log(`[Research] Q9 returned ${rawReportProjects.length} items but only ${validReportProjects.length} valid — falling back to industry templates`);
   }
 
+  // Q10 + Q11: Extract governance/OKR and OCM data in parallel
+  const [q10_govOkr, q11_ocm] = await Promise.all([
+    callFormatter(`${baseContext}
+
+Extract GOVERNANCE and COMPANY-LEVEL OKR data for ${facts.companyName}.
+
+Known divisions: ${divNamesForQ9}
+CEO: ${facts.ceo}, CFO: ${facts.cfo}
+Industry: ${facts.industry}
+${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
+
+**GOVERNANCE** — extract from Perplexity Governance Research and annual report data:
+- Board size and number of independent directors
+- Board committees (e.g., Audit, Risk, Remuneration, Nomination)
+- Compliance frameworks the company follows (e.g., DORA, Solvency II, SOX, ISO 27001, GDPR)
+- External auditor name and audit opinion type
+- Risk management framework name
+- 5-8 specific compliance/governance items that need ongoing monitoring
+
+**COMPANY OKRs** — extract from strategic plan, investor presentations, and targets:
+- 4-6 company-level objectives (not division-level — those already exist)
+- Each objective should have 2-3 measurable key results
+- Use REAL targets from investor presentations when available
+- Include current value and target value with units
+- Assign each OKR to the most relevant C-suite owner
+
+Return JSON:
+{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Digital Operational Resilience Act implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE by 2025","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Increase combined ratio efficiency","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report 2024"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "governance-okr", 8000),
+
+    callFormatter(`${baseContext}
+
+Extract ORGANIZATIONAL CHANGE MANAGEMENT (OCM) data for ${facts.companyName}.
+
+Company: ${facts.companyName} (${facts.industry}), ${facts.employees} employees
+Divisions: ${divNamesForQ9}
+
+Extract from Perplexity Governance Research, annual report, and any HR/people data:
+
+**1. CHANGE READINESS** — overall assessment: "high", "medium", or "low"
+**2. EMPLOYEE ENGAGEMENT** — score or rating if disclosed (e.g., "78%", "4.2/5")
+**3. TRAINING PROGRAMS** — 3-5 active or planned programs with name, scale, budget, status
+**4. ADOPTION METRICS** — 4-6 metrics tracking digital/transformation adoption
+**5. STAKEHOLDER GROUPS** — 4-6 key stakeholder groups with impact level, readiness, and engagement strategy
+**6. COMMUNICATION PLAN** — 4-5 communication channels/audiences with frequency and owner
+
+If specific data isn't in the research, INFER realistic values based on:
+- Company size (${facts.employees} employees)
+- Industry norms for ${facts.industry}
+- Typical transformation program change management needs
+Mark inferred values with source "inferred from industry benchmarks"
+
+Return JSON:
+{"changeReadiness":"medium","employeeEngagement":"76%","trainingPrograms":[{"name":"Digital Skills Academy","scale":"5000 employees","budget":"2.5","status":"active"}],"adoptionMetrics":[{"name":"Digital Channel Adoption","currentValue":"62","targetValue":"85","unit":"%"}],"stakeholderGroups":[{"name":"Senior Leadership","impact":"high","readiness":"high","strategy":"Executive briefings and steering committee"}],"communicationPlan":[{"audience":"All Employees","channel":"Town Hall + Intranet","frequency":"Monthly","owner":"CHRO"}]}`, "ocm-data", 8000),
+  ]);
+
+  // Validate Q10/Q11 outputs before use
+  const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
+  const safeOcm = q11_ocm && typeof q11_ocm === "object" ? q11_ocm : null;
+  console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
+  console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
+
   const result: ResearchResult = {
     ...facts,
     divisions: divs,
@@ -1352,6 +1485,9 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
     portfolios: generatePortfolios(divs, facts.ceo),
     safeHierarchy: generateSafeHierarchy(divs),
     interventions: generateInterventions(divs, facts.industry),
+    companyOkrs: Array.isArray(safeGovOkr?.okrs) ? safeGovOkr.okrs.filter((o: any) => o?.objective && typeof o.objective === "string") : [],
+    governanceData: safeGovOkr?.governance && typeof safeGovOkr.governance === "object" ? safeGovOkr.governance : undefined,
+    ocmData: safeOcm || undefined,
     dataSources: sourcesList,
   };
 
@@ -1469,6 +1605,14 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
     }
   }
 
+  if (perplexityGovernanceData) {
+    for (const src of perplexityGovernanceData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+  }
+
   result.researchMethod = {
     edgarAvailable: !!edgarData,
     websiteScraped: websiteSources.length > 0,
@@ -1479,7 +1623,7 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
     fmpExecutivesAvailable: (fmpData?.executives?.length || 0) > 0,
     dnbAvailable: !!dnbData,
     europeanDataAvailable: !!europeanData,
-    perplexityAvailable: !!perplexityData || !!perplexityFinancialData || !!perplexityProjectsData,
+    perplexityAvailable: !!perplexityData || !!perplexityFinancialData || !!perplexityProjectsData || !!perplexityGovernanceData,
   };
 
   return result;
@@ -1653,6 +1797,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   await db.transaction(async (tx) => {
     const cfgFilter = (table: any) => eq(table.configId, configId);
     await tx.delete(interventions).where(cfgFilter(interventions));
+    await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
+    await tx.delete(okrsTable).where(cfgFilter(okrsTable));
     await tx.delete(dependencies).where(cfgFilter(dependencies));
     await tx.delete(tasks).where(cfgFilter(tasks));
     await tx.delete(stories).where(cfgFilter(stories));
@@ -2081,6 +2227,434 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       }
     }
 
+    // T003: Strategic themes from strategic plan pillars
+    let strategicThemeCount = 0;
+    if (research.strategicPlan?.pillars && research.strategicPlan.pillars.length > 0) {
+      const firstPortfolioId = Object.values(portfolioIdMap)[0] || null;
+      for (let si = 0; si < research.strategicPlan.pillars.length; si++) {
+        const pillar = research.strategicPlan.pillars[si];
+        const themeId = `${configId}-theme-${si + 1}`;
+        await tx.insert(strategicThemes).values({
+          id: themeId,
+          portfolioId: firstPortfolioId,
+          name: pillar.name,
+          description: pillar.description + (pillar.targets?.length ? ` | Targets: ${pillar.targets.join("; ")}` : ""),
+          timeHorizon: research.strategicPlan.period?.includes("5") ? "5-year" : research.strategicPlan.period?.includes("1") ? "1-year" : "3-year",
+          budgetAllocation: String(Math.round(100 / research.strategicPlan.pillars.length)),
+          status: "active",
+          configId,
+        }).onConflictDoNothing();
+        strategicThemeCount++;
+      }
+      console.log(`[WhiteLabel] Inserted ${strategicThemeCount} strategic themes from "${research.strategicPlan.name}"`);
+    }
+
+    // T003: Leadership insights → alerts with leadership category
+    if (research.leadershipInsights && research.leadershipInsights.length > 0) {
+      for (const insight of research.leadershipInsights.slice(0, 8)) {
+        await tx.insert(alerts).values({
+          title: `${insight.role}: ${insight.leader}`,
+          message: `"${insight.quote}"${insight.inferredOKR ? ` → Inferred OKR: ${insight.inferredOKR}` : ""}`,
+          severity: "info",
+          category: "agent",
+          status: "active",
+          source: insight.source || "leadership-research",
+          metadata: JSON.stringify({ type: "leadership-insight", leader: insight.leader, role: insight.role }),
+          configId,
+        }).onConflictDoNothing();
+      }
+      console.log(`[WhiteLabel] Saved ${Math.min(research.leadershipInsights.length, 8)} leadership insights as alerts`);
+    }
+
+    // T003: Carbon targets → additional climate metrics
+    if (research.sustainabilityData?.carbonTargets && research.sustainabilityData.carbonTargets.length > 0) {
+      for (let ci = 0; ci < research.sustainabilityData.carbonTargets.length; ci++) {
+        const target = research.sustainabilityData.carbonTargets[ci];
+        await tx.insert(climateMetrics).values({
+          configId,
+          category: "target",
+          metricName: `Carbon Target ${ci + 1}`,
+          value: 0,
+          unit: "target",
+          targetValue: null,
+          source: `${research.companyName} - ${target}`,
+        }).onConflictDoNothing();
+      }
+      console.log(`[WhiteLabel] Inserted ${research.sustainabilityData.carbonTargets.length} carbon targets`);
+    }
+
+    // T003: Division revenueLastYear + yoyChange → extra KPIs
+    for (const div of research.divisions) {
+      const scopedDivId = `${configId}-${div.id}`;
+      if (div.revenueLastYear) {
+        await tx.insert(divisionKpis).values({
+          configId,
+          divisionId: scopedDivId,
+          name: `${div.name} Revenue (Prior Year)`,
+          value2023: div.revenueLastYear,
+          value2024: div.revenue,
+          target2025: null,
+          unit: research.currency || "EUR",
+          trend: div.yoyChange?.startsWith("+") ? "up" : div.yoyChange?.startsWith("-") ? "down" : "stable",
+          status: "on-track",
+          source: `AI Research for ${research.companyName}`,
+        });
+        kpiCount++;
+      }
+    }
+
+    // T003: Industry benchmarks from research data
+    let benchmarkCount = 0;
+    const industryLower = (research.industry || "general").toLowerCase();
+    const benchmarkDefs = [
+      { key: "project-success-rate", name: "Industry Project Success Rate", value: 72, unit: "%", category: "project" },
+      { key: "avg-spi", name: "Industry Avg Schedule Performance Index", value: 0.95, unit: "decimal", category: "project" },
+      { key: "avg-cpi", name: "Industry Avg Cost Performance Index", value: 0.92, unit: "decimal", category: "project" },
+      { key: "digital-adoption", name: "Industry Digital Adoption Rate", value: 65, unit: "%", category: "operational" },
+      { key: "employee-engagement", name: "Industry Employee Engagement", value: 72, unit: "%", category: "operational" },
+      { key: "change-success-rate", name: "Industry Change Program Success Rate", value: 34, unit: "%", category: "operational" },
+      { key: "it-budget-pct", name: "IT Budget as % of Revenue", value: industryLower.includes("insur") || industryLower.includes("financial") ? 7.2 : industryLower.includes("tech") ? 12.5 : 4.5, unit: "%", category: "financial" },
+      { key: "esg-compliance", name: "Industry ESG Compliance Score", value: 68, unit: "score", category: "operational" },
+    ];
+    for (const bm of benchmarkDefs) {
+      await tx.insert(benchmarks).values({
+        benchmarkKey: `${configId}-${bm.key}`,
+        name: bm.name,
+        value: bm.value,
+        unit: bm.unit,
+        category: bm.category,
+        industry: research.industry || "general",
+        source: `Industry benchmark for ${research.industry || "general"}`,
+        year: new Date().getFullYear(),
+        isActive: true,
+        configId,
+      }).onConflictDoNothing();
+      benchmarkCount++;
+    }
+    console.log(`[WhiteLabel] Inserted ${benchmarkCount} industry benchmarks`);
+
+    // T003: Alerts from research findings
+    let alertCount = 0;
+    const researchAlerts: Array<{ title: string; message: string; severity: string; category: string; source: string }> = [];
+
+    if (research.strategicPlan?.name) {
+      researchAlerts.push({
+        title: `Strategic Plan "${research.strategicPlan.name}" Active`,
+        message: `Company is executing strategic plan "${research.strategicPlan.name}" (${research.strategicPlan.period}). ${research.strategicPlan.pillars?.length || 0} strategic pillars identified. Dashboard data aligned to plan targets.`,
+        severity: "info",
+        category: "system",
+        source: "research-engine",
+      });
+    }
+
+    if (research.sustainabilityData?.esgRating) {
+      researchAlerts.push({
+        title: `ESG Rating: ${research.sustainabilityData.esgRating}`,
+        message: `Current ESG rating is ${research.sustainabilityData.esgRating}. ${research.sustainabilityData.carbonTargets?.length || 0} carbon targets tracked. Monitor progress against sustainability commitments.`,
+        severity: "medium",
+        category: "risk",
+        source: "sustainability-agent",
+      });
+    }
+
+    if (research.fmpData?.esgScore) {
+      const esgScore = research.fmpData.esgScore;
+      researchAlerts.push({
+        title: `FMP ESG Score: ${esgScore}`,
+        message: `Environmental: ${research.fmpData.environmentalScore || "N/A"}, Social: ${research.fmpData.socialScore || "N/A"}, Governance: ${research.fmpData.governanceScore || "N/A"}. Risk rating: ${research.fmpData.esgRiskRating || "N/A"}.`,
+        severity: esgScore < 30 ? "high" : esgScore < 50 ? "medium" : "low",
+        category: "risk",
+        source: "finops-agent",
+      });
+    }
+
+    researchAlerts.push({
+      title: "White-Label Onboarding Complete",
+      message: `Dashboard populated with ${research.divisions.length} divisions, ${research.projects.length} projects, and ${research.dataSources?.length || 0} verified data sources. Review and validate generated data before operational use.`,
+      severity: "info",
+      category: "system",
+      source: "research-engine",
+    });
+
+    for (const a of researchAlerts) {
+      await tx.insert(alerts).values({
+        title: a.title,
+        message: a.message,
+        severity: a.severity,
+        category: a.category,
+        status: "active",
+        source: a.source,
+        configId,
+      }).onConflictDoNothing();
+      alertCount++;
+    }
+    console.log(`[WhiteLabel] Inserted ${alertCount} alerts`);
+
+    // T003: Project metrics (SPI/CPI/adoption baselines) for each project
+    let projectMetricCount = 0;
+    for (const proj of research.projects) {
+      const scopedProjectId = projectIdMap[proj.id];
+      if (!scopedProjectId) continue;
+
+      const baseMetrics = [
+        { key: "spi", name: "Schedule Performance Index", value: (0.88 + Math.random() * 0.2).toFixed(2), threshold: "0.90", critical: "0.80", direction: "higher_is_better", unit: "decimal", agent: "planning" },
+        { key: "cpi", name: "Cost Performance Index", value: (0.85 + Math.random() * 0.2).toFixed(2), threshold: "0.90", critical: "0.80", direction: "higher_is_better", unit: "decimal", agent: "finops" },
+        { key: "change_adoption", name: "Change Adoption Rate", value: (55 + Math.random() * 30).toFixed(0), threshold: "60", critical: "40", direction: "higher_is_better", unit: "percentage", agent: "ocm" },
+        { key: "sprint_velocity", name: "Sprint Velocity", value: (25 + Math.random() * 20).toFixed(0), threshold: "20", critical: "15", direction: "higher_is_better", unit: "points", agent: "planning" },
+      ];
+
+      for (const m of baseMetrics) {
+        await tx.insert(projectMetricsTable).values({
+          projectId: scopedProjectId,
+          projectName: proj.name,
+          metricKey: m.key,
+          metricName: m.name,
+          currentValue: m.value,
+          threshold: m.threshold,
+          criticalThreshold: m.critical,
+          direction: m.direction,
+          unit: m.unit,
+          agentOwner: m.agent,
+          configId,
+        }).onConflictDoNothing();
+        projectMetricCount++;
+      }
+    }
+    console.log(`[WhiteLabel] Inserted ${projectMetricCount} project metrics`);
+
+    // T004: Company-level OKRs → okrs + keyResults tables
+    let companyOkrCount = 0;
+    let keyResultCount = 0;
+    if (research.companyOkrs && research.companyOkrs.length > 0) {
+      for (let oi = 0; oi < research.companyOkrs.length; oi++) {
+        const okr = research.companyOkrs[oi];
+        if (!okr?.objective || typeof okr.objective !== "string") continue;
+        const okrId = `${configId}-okr-${oi + 1}`;
+        await tx.insert(okrsTable).values({
+          id: okrId,
+          objective: String(okr.objective).substring(0, 500),
+          owner: okr.owner ? String(okr.owner).substring(0, 100) : null,
+          strategicPriority: ["critical", "high", "medium"].includes(okr.priority) ? okr.priority : "high",
+          overallProgress: "0",
+          status: "active",
+          dataSource: okr.dataSource ? String(okr.dataSource).substring(0, 200) : `AI Research for ${research.companyName}`,
+          fiscalYear: okr.fiscalYear || research.fiscalYear,
+          configId,
+        }).onConflictDoNothing();
+        companyOkrCount++;
+
+        if (Array.isArray(okr.keyResults)) {
+          for (let kri = 0; kri < okr.keyResults.length; kri++) {
+            const kr = okr.keyResults[kri];
+            if (!kr?.description || typeof kr.description !== "string") continue;
+            await tx.insert(keyResultsTable).values({
+              id: `${okrId}-kr-${kri + 1}`,
+              okrId: okrId,
+              description: String(kr.description).substring(0, 500),
+              metricName: kr.metricName ? String(kr.metricName).substring(0, 100) : null,
+              currentValue: kr.currentValue ? String(kr.currentValue) : null,
+              targetValue: kr.targetValue ? String(kr.targetValue) : null,
+              unit: kr.unit ? String(kr.unit) : "%",
+              progress: "0",
+              trend: "stable",
+              dataSource: kr.dataSource || okr.dataSource || `AI Research for ${research.companyName}`,
+              configId,
+            }).onConflictDoNothing();
+            keyResultCount++;
+          }
+        }
+      }
+      console.log(`[WhiteLabel] Inserted ${companyOkrCount} company OKRs with ${keyResultCount} key results`);
+    }
+
+    // T004: Governance data → alerts + project metrics
+    let govAlertCount = 0;
+    if (research.governanceData) {
+      const gov = research.governanceData;
+
+      if (gov.complianceFrameworks && gov.complianceFrameworks.length > 0) {
+        await tx.insert(alerts).values({
+          title: "Compliance Frameworks Active",
+          message: `${research.companyName} follows ${gov.complianceFrameworks.length} compliance frameworks: ${gov.complianceFrameworks.join(", ")}. External auditor: ${gov.externalAuditor || "Not disclosed"}. Audit opinion: ${gov.auditOpinion || "N/A"}.`,
+          severity: "info",
+          category: "risk",
+          status: "active",
+          source: "governance-agent",
+          configId,
+        }).onConflictDoNothing();
+        govAlertCount++;
+      }
+
+      if (gov.complianceItems && gov.complianceItems.length > 0) {
+        for (const item of gov.complianceItems) {
+          await tx.insert(alerts).values({
+            title: `Compliance: ${item.name}`,
+            message: item.description,
+            severity: item.status === "at-risk" ? "high" : item.status === "in-progress" ? "medium" : "low",
+            category: "risk",
+            status: "active",
+            source: `${item.agentOwner || "governance"}-agent`,
+            configId,
+          }).onConflictDoNothing();
+          govAlertCount++;
+        }
+      }
+
+      if (gov.boardSize) {
+        const firstProjectId = Object.values(projectIdMap)[0];
+        if (firstProjectId) {
+          await tx.insert(projectMetricsTable).values({
+            projectId: firstProjectId,
+            projectName: "Governance",
+            metricKey: "board_independence",
+            metricName: "Board Independence Ratio",
+            currentValue: gov.independentDirectors && gov.boardSize ? String((gov.independentDirectors / gov.boardSize * 100).toFixed(0)) : "0",
+            threshold: "50",
+            criticalThreshold: "33",
+            direction: "higher_is_better",
+            unit: "percentage",
+            agentOwner: "governance",
+            configId,
+          }).onConflictDoNothing();
+          projectMetricCount++;
+        }
+      }
+      // Store full governance payload as structured metadata
+      await tx.insert(alerts).values({
+        title: "Governance Data Snapshot",
+        message: `Full governance profile for ${research.companyName}. Board: ${gov.boardSize || "N/A"} members. Risk framework: ${gov.riskFramework || "N/A"}.`,
+        severity: "info",
+        category: "system",
+        status: "active",
+        source: "governance-agent",
+        metadata: JSON.stringify({
+          type: "governance-snapshot",
+          boardSize: gov.boardSize,
+          independentDirectors: gov.independentDirectors,
+          committees: gov.committees,
+          complianceFrameworks: gov.complianceFrameworks,
+          externalAuditor: gov.externalAuditor,
+          auditOpinion: gov.auditOpinion,
+          riskFramework: gov.riskFramework,
+        }),
+        configId,
+      }).onConflictDoNothing();
+      govAlertCount++;
+
+      console.log(`[WhiteLabel] Inserted ${govAlertCount} governance alerts`);
+    }
+
+    // Store full OCM payload as structured metadata
+    if (research.ocmData) {
+      await tx.insert(alerts).values({
+        title: "OCM Data Snapshot",
+        message: `Full OCM profile for ${research.companyName}. Change readiness: ${research.ocmData.changeReadiness || "N/A"}.`,
+        severity: "info",
+        category: "system",
+        status: "active",
+        source: "ocm-agent",
+        metadata: JSON.stringify({
+          type: "ocm-snapshot",
+          changeReadiness: research.ocmData.changeReadiness,
+          employeeEngagement: research.ocmData.employeeEngagement,
+          trainingPrograms: research.ocmData.trainingPrograms,
+          stakeholderGroups: research.ocmData.stakeholderGroups,
+          communicationPlan: research.ocmData.communicationPlan,
+        }),
+        configId,
+      }).onConflictDoNothing();
+    }
+
+    // T004: OCM data → project metrics for adoption tracking
+    if (research.ocmData) {
+      const ocm = research.ocmData;
+      const firstProjectId = Object.values(projectIdMap)[0];
+
+      if (firstProjectId && Array.isArray(ocm.adoptionMetrics)) {
+        for (const metric of ocm.adoptionMetrics) {
+          if (!metric?.name || typeof metric.name !== "string") continue;
+          const targetVal = parseFloat(String(metric.targetValue));
+          await tx.insert(projectMetricsTable).values({
+            projectId: firstProjectId,
+            projectName: "OCM Tracking",
+            metricKey: `ocm_${String(metric.name).toLowerCase().replace(/[^a-z0-9]+/g, "_").substring(0, 30)}`,
+            metricName: String(metric.name).substring(0, 100),
+            currentValue: metric.currentValue ? String(metric.currentValue) : "0",
+            threshold: String(isFinite(targetVal) ? Math.round(targetVal * 0.7) : 50),
+            criticalThreshold: String(isFinite(targetVal) ? Math.round(targetVal * 0.5) : 30),
+            direction: "higher_is_better",
+            unit: metric.unit ? String(metric.unit) : "percentage",
+            agentOwner: "ocm",
+            configId,
+          }).onConflictDoNothing();
+          projectMetricCount++;
+        }
+      }
+
+      if (ocm.changeReadiness) {
+        await tx.insert(alerts).values({
+          title: `Change Readiness: ${ocm.changeReadiness}`,
+          message: `Organization change readiness assessed as "${ocm.changeReadiness}". Employee engagement: ${ocm.employeeEngagement || "N/A"}. ${ocm.trainingPrograms?.length || 0} training programs active. ${ocm.stakeholderGroups?.length || 0} stakeholder groups identified.`,
+          severity: ocm.changeReadiness === "low" ? "high" : ocm.changeReadiness === "medium" ? "medium" : "low",
+          category: "agent",
+          status: "active",
+          source: "ocm-agent",
+          configId,
+        }).onConflictDoNothing();
+      }
+      console.log(`[WhiteLabel] Inserted OCM adoption metrics and readiness alert`);
+    }
+
+    // T004: Clean up prior agent memory entries for this config (scoped via metadata JSON)
+    await tx.delete(agentMemory).where(
+      sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + configId + '"%'}`
+    );
+
+    // T004: Agent memory entries for governance/OCM/OKR agents
+    const agentMemoryEntries = [
+      {
+        agentId: "governance",
+        memoryType: "insight",
+        targetType: "company",
+        targetName: research.companyName,
+        content: `Initial governance profile: ${research.governanceData?.complianceFrameworks?.join(", ") || "No frameworks identified"}. Board: ${research.governanceData?.boardSize || "N/A"} members (${research.governanceData?.independentDirectors || "N/A"} independent). External auditor: ${research.governanceData?.externalAuditor || "Not disclosed"}.`,
+        confidence: "0.80",
+        metadata: JSON.stringify({ source: "white-label-research", configId }),
+      },
+      {
+        agentId: "ocm",
+        memoryType: "insight",
+        targetType: "company",
+        targetName: research.companyName,
+        content: `Initial OCM baseline: Change readiness="${research.ocmData?.changeReadiness || "unknown"}". Employee engagement: ${research.ocmData?.employeeEngagement || "N/A"}. ${research.ocmData?.trainingPrograms?.length || 0} training programs, ${research.ocmData?.stakeholderGroups?.length || 0} stakeholder groups mapped.`,
+        confidence: "0.75",
+        metadata: JSON.stringify({ source: "white-label-research", configId }),
+      },
+      {
+        agentId: "okr",
+        memoryType: "insight",
+        targetType: "company",
+        targetName: research.companyName,
+        content: `Initial OKR set: ${research.companyOkrs?.length || 0} company-level objectives extracted. Strategic plan: "${research.strategicPlan?.name || "N/A"}" (${research.strategicPlan?.period || "N/A"}). ${research.strategicPlan?.pillars?.length || 0} strategic pillars mapped to themes.`,
+        confidence: "0.80",
+        metadata: JSON.stringify({ source: "white-label-research", configId }),
+      },
+      {
+        agentId: "finops",
+        memoryType: "insight",
+        targetType: "company",
+        targetName: research.companyName,
+        content: `Financial baseline: Revenue ${research.revenue} (${research.currency}). ${research.projects.length} projects with total budgets. ESG score: ${research.fmpData?.esgScore || "N/A"}. Industry: ${research.industry}.`,
+        confidence: "0.85",
+        metadata: JSON.stringify({ source: "white-label-research", configId }),
+      },
+    ];
+
+    for (const entry of agentMemoryEntries) {
+      await tx.insert(agentMemory).values(entry).onConflictDoNothing();
+    }
+    console.log(`[WhiteLabel] Inserted ${agentMemoryEntries.length} agent memory entries`);
+
     await tx.update(whiteLabelConfigs)
       .set({ 
         status: "applied", 
@@ -2103,6 +2677,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
 
   return {
     success: true,
-    summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, enterprise risk categories, and sustainability metrics.`,
+    summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, enterprise risk categories, benchmarks, alerts, and sustainability metrics.`,
   };
 }
