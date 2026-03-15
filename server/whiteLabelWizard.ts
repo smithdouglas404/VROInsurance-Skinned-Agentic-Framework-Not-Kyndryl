@@ -976,27 +976,20 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     console.log(`[Research] Formatting section: ${sectionName}...`);
     try {
       let text = "";
-      if (process.env.AI_INTEGRATIONS_GEMINI_API_KEY && process.env.AI_INTEGRATIONS_GEMINI_BASE_URL) {
-        const gemini = new GoogleGenAI({
-          apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
-          httpOptions: { apiVersion: "", baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL },
-        });
-        const response = await gemini.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: sectionPrompt + "\n\nRespond with ONLY valid JSON, no markdown or code fences.",
-          config: { maxOutputTokens: maxTokens, temperature: 0.2 },
-        });
-        text = response.text || "";
-      } else if (process.env.XAI_API_KEY) {
+      if (process.env.XAI_API_KEY) {
         const grok = new OpenAI({ baseURL: "https://api.x.ai/v1", apiKey: process.env.XAI_API_KEY });
         const completion = await grok.chat.completions.create({
-          model: "grok-3-mini",
-          messages: [{ role: "user", content: sectionPrompt }],
+          model: "grok-3",
+          messages: [
+            { role: "system", content: "You are a business analyst. Return ONLY valid JSON. Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions." },
+            { role: "user", content: sectionPrompt }
+          ],
           max_tokens: maxTokens,
-          temperature: 0.2,
+          temperature: 0.3,
           response_format: { type: "json_object" },
         });
         text = completion.choices[0]?.message?.content || "";
+        console.log(`[Research] Grok finish_reason: ${completion.choices[0]?.finish_reason}, total chars: ${text.length}`);
       } else {
         const message = await anthropic.messages.create({
           model: "claude-haiku-4-5",
@@ -1027,21 +1020,95 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     }
   }
 
-  console.log("[Research] Step 2: Formatting research into dashboard JSON (parallel sections)...");
+  console.log("[Research] Step 2: Extracting facts via focused questions (parallel calls)...");
 
-  const extractedFacts = await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}
+  // Q1: Company basics
+  const q1_basics = callFormatter(`${baseContext}
+Extract basic company facts. Return JSON:
+{"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"€17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
+Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
 
-Extract ALL facts from the research data and return JSON:
-{"companyName":"Full legal name","industry":"","ticker":"or null","headquarters":"City, Country","ceo":"","cfo":"","cro":"or null","employees":50000,"revenue":"with currency","currency":"ISO 4217","locale":"","fiscalYear":"","brandColors":{"primary":"#hex","secondary":"#hex","accent":"#hex"},
-"divisions":[{"id":"div-slug","name":"REAL division name","head":"","revenue":"","revenueLastYear":"","yoyChange":"","description":"","color":"#hex","kpis":[{"name":"INDUSTRY-SPECIFIC KPI","value2023":"","value2024":"","target2025":"","unit":"","trend":"up|down|stable","status":"on-track|at-risk|delayed","source":""}],"okrs":[{"objective":"","keyResults":["","",""],"owner":"","dueDate":"2025-12-31"}],"risks":[{"type":"","level":"high|medium|low","description":"","mitigation":""}]}],
-"strategicPlan":{"name":"","period":"2025-2028","pillars":[{"name":"","description":"","targets":[]}],"financialTargets":{"revenue":"","profit":"","margin":""}},
-"sustainabilityData":{"esgRating":"","carbonTargets":[],"climateMetrics":[{"name":"","value":"","unit":"","target":""}]},
-"leadershipInsights":[{"leader":"","role":"","quote":"","inferredOKR":"","source":""}],
-"questions":[{"id":"q1","question":"","context":"","category":"strategic|financial|operational|technical"}],
-"confidence":0.85}
-Generate 4-8 REAL divisions with 3-5 KPIs, 1-2 OKRs, 1-2 risks each. 3-5 leadership insights. 3-5 questions.`, "extract-facts", 8000);
+  // Q2: Divisions/business units
+  const q2_divisions = callFormatter(`${baseContext}
+What are the main business divisions/areas/brands of this company? Return JSON:
+{"divisions":[{"id":"div-slug","name":"Real division or brand name","head":"Leader full name","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","description":"Brief description under 50 chars","color":"#hex"}]}
+List ALL real divisions, business lines, and major brands (typically 4-8). Include the leader/head of each if known. Use real names from the research, not generic labels.`, "divisions", 4000);
 
-  const facts = extractedFacts || { companyName, industry: "Unknown", headquarters: "", ceo: "Unknown", cfo: "Unknown", employees: 0, revenue: "Unknown", currency: "EUR", locale: "en-US", fiscalYear: "2024-2025", brandColors: { primary: "#003366", secondary: "#0066cc", accent: "#ff6600" }, divisions: [], strategicPlan: { name: "", period: "2025-2028", pillars: [], financialTargets: {} }, sustainabilityData: {}, leadershipInsights: [], questions: [], confidence: 0.5 };
+  // Q3: KPIs per division (after we know the divisions)
+  // We'll do this after Q2 completes
+
+  // Q4: Strategic plan
+  const q4_strategy = callFormatter(`${baseContext}
+What is the company's strategic plan? Return JSON:
+{"strategicPlan":{"name":"Plan name","period":"2025-2028","pillars":[{"name":"Pillar name","description":"Brief","targets":["target1","target2"]}],"financialTargets":{"revenue":"€20B","profit":"€1.5B","margin":"15%"}}}
+Include real strategic pillars, targets, and financial goals from the research.`, "strategy", 3000);
+
+  // Q5: Sustainability/ESG
+  const q5_sustainability = callFormatter(`${baseContext}
+What are the company's ESG/sustainability metrics? Return JSON:
+{"sustainabilityData":{"esgRating":"AA","carbonTargets":["Net zero by 2040"],"climateMetrics":[{"name":"Carbon Emissions","value":"150K","unit":"tCO2e","target":"100K"}]}}
+Use real ESG data from the research where available.`, "sustainability", 2000);
+
+  // Q6: Leadership insights
+  const q6_leadership = callFormatter(`${baseContext}
+Who are the key leaders and what are their strategic priorities? Return JSON:
+{"leadershipInsights":[{"leader":"Full Name","role":"CEO","quote":"Strategic priority or public statement","inferredOKR":"Drive digital transformation","source":"annual report"}]}
+Include 3-5 real leaders with their actual roles and known strategic priorities.`, "leadership", 3000);
+
+  // Q7: Questions for the user
+  const q7_questions = callFormatter(`${baseContext}
+What information is missing or uncertain about this company that we should ask the user? Return JSON:
+{"questions":[{"id":"q1","question":"What is your target IT budget for 2025?","context":"We found €X revenue but no IT spend data","category":"financial"},{"id":"q2","question":"Which divisions are prioritized for digital transformation?","context":"Multiple business lines identified","category":"strategic"}]}
+Generate 3-5 smart questions about gaps in the research data.`, "questions", 2000);
+
+  // Run all in parallel
+  const [basics, divisionsRaw, strategy, sustainability, leadership, questions] = await Promise.all([
+    q1_basics, q2_divisions, q4_strategy, q5_sustainability, q6_leadership, q7_questions
+  ]);
+
+  // Now get KPIs for each division (separate call so we can reference division names)
+  const divNames = (divisionsRaw?.divisions || []).map((d: any) => d.name).join(", ");
+  const q3_kpis = divNames ? await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}
+For these divisions: ${divNames}
+Return KPIs, OKRs, and risks for each division. Return JSON:
+{"divisionDetails":[{"divisionName":"Exact division name","kpis":[{"name":"Industry KPI","value2023":"","value2024":"","target2025":"","unit":"%","trend":"up","status":"on-track","source":"annual report"}],"okrs":[{"objective":"","keyResults":["KR1","KR2","KR3"],"owner":"","dueDate":"2025-12-31"}],"risks":[{"type":"regulatory","level":"high","description":"Brief risk","mitigation":"Brief action"}]}]}
+Include 3 KPIs, 1 OKR, and 1 risk per division. Use industry-specific KPIs from the reference data.`, "division-kpis", 8000) : null;
+
+  // Merge divisions with their KPIs
+  const rawDivisions = divisionsRaw?.divisions || [];
+  const divisionDetails = q3_kpis?.divisionDetails || [];
+  const mergedDivisions: DivisionData[] = rawDivisions.map((div: any) => {
+    const detail = divisionDetails.find((d: any) => d.divisionName === div.name) || {};
+    return {
+      ...div,
+      kpis: detail.kpis || [],
+      okrs: detail.okrs || [],
+      risks: detail.risks || [],
+    };
+  });
+
+  // Assemble the full facts object
+  const facts = {
+    companyName: basics?.companyName || companyName,
+    industry: basics?.industry || "Unknown",
+    ticker: basics?.ticker || null,
+    headquarters: basics?.headquarters || "",
+    ceo: basics?.ceo || "Unknown",
+    cfo: basics?.cfo || "Unknown",
+    cro: basics?.cro || null,
+    employees: basics?.employees || 0,
+    revenue: basics?.revenue || "Unknown",
+    currency: basics?.currency || "EUR",
+    locale: basics?.locale || "en-US",
+    fiscalYear: basics?.fiscalYear || "2024-2025",
+    brandColors: basics?.brandColors || { primary: "#003366", secondary: "#0066cc", accent: "#ff6600" },
+    divisions: mergedDivisions,
+    strategicPlan: strategy?.strategicPlan || { name: "", period: "2025-2028", pillars: [], financialTargets: {} },
+    sustainabilityData: sustainability?.sustainabilityData || {},
+    leadershipInsights: leadership?.leadershipInsights || [],
+    questions: questions?.questions || [],
+    confidence: basics?.confidence || 0.5,
+  };
   const divs: DivisionData[] = facts.divisions || [];
   console.log(`[Research] Extracted ${divs.length} divisions, now generating projects/SAFe/interventions programmatically...`);
 
