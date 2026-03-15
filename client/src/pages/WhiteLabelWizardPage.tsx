@@ -166,7 +166,16 @@ export default function WhiteLabelWizardPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: name }),
       });
-      if (!res.ok) throw new Error("Research failed");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (res.status === 404) {
+          throw new Error(`Company "${name}" not found in SEC EDGAR or public databases — try checking the spelling, using the full legal name, or uploading documents directly.`);
+        }
+        if (res.status === 429) {
+          throw new Error("Too many requests — please wait a moment and try again.");
+        }
+        throw new Error(err.error || err.message || `Research failed for "${name}". Please check the company name spelling and try again, or upload documents directly in the next step.`);
+      }
       return res.json();
     },
     onSuccess: (data) => {
@@ -185,7 +194,10 @@ export default function WhiteLabelWizardPage() {
         method: "POST",
         body: formData,
       });
-      if (!res.ok) throw new Error("Upload failed");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || "Document upload failed — please check that the files are valid PDFs under 10MB and try again.");
+      }
       return res.json();
     },
     onSuccess: (data) => {
@@ -208,7 +220,10 @@ export default function WhiteLabelWizardPage() {
             logoUrl: logoPreview || null,
           }),
         });
-        if (!patchRes.ok) throw new Error("Failed to save configuration");
+        if (!patchRes.ok) {
+          const err = await patchRes.json().catch(() => ({}));
+          throw new Error(err.error || err.message || "Failed to save configuration — please check your inputs and try again.");
+        }
       }
 
       setApplyProgress(30);
@@ -223,7 +238,10 @@ export default function WhiteLabelWizardPage() {
       setApplyStatus("Generating projects with dependencies...");
 
       const res = await fetch(`/api/white-label/apply/${configId}`, { method: "POST" });
-      if (!res.ok) throw new Error("Apply failed");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || "Dashboard build failed — the configuration may be incomplete. Go back and verify the company details, then try again.");
+      }
 
       setApplyProgress(90);
       setApplyStatus("Finalizing branding and themes...");
@@ -286,25 +304,29 @@ export default function WhiteLabelWizardPage() {
     setStep(1);
   };
 
-  const visibleSteps = step === 0 ? STEPS.slice(0, 1) : STEPS;
+  const handleStepClick = (targetStep: number) => {
+    if (targetStep < step && targetStep < STEPS.length - 1) {
+      setStep(targetStep);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900">
       <RouteBreadcrumb />
-      <header className="border-b border-white/10 px-6 py-4">
+      <header className="border-b border-slate-200 bg-white px-6 py-4 shadow-sm">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold" data-testid="text-wizard-title">White-Label Setup Wizard</h1>
-              <p className="text-sm text-slate-400">Configure your enterprise dashboard for a new client</p>
+              <h1 className="text-xl font-bold text-slate-900" data-testid="text-wizard-title">White-Label Setup Wizard</h1>
+              <p className="text-sm text-slate-500">Configure your enterprise dashboard for a new client</p>
             </div>
           </div>
           <button
             onClick={() => setLocation("/settings")}
-            className="text-sm text-slate-400 hover:text-white transition-colors"
+            className="text-sm text-slate-500 hover:text-slate-900 transition-colors"
             data-testid="button-exit-wizard"
           >
             Exit Wizard
@@ -313,34 +335,34 @@ export default function WhiteLabelWizardPage() {
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-8">
-        {step > 0 && (
-          <div className="flex items-center justify-center mb-12">
-            {STEPS.filter(s => s.id > 0).map((s, i, arr) => (
-              <div key={s.id} className="flex items-center">
-                <div className="flex flex-col items-center">
-                  <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
-                      step > s.id
-                        ? "bg-green-500 text-white"
-                        : step === s.id
-                        ? "bg-blue-500 text-white ring-4 ring-blue-500/30"
-                        : "bg-slate-800 text-slate-500"
-                    }`}
-                    data-testid={`step-indicator-${s.id}`}
-                  >
-                    {step > s.id ? <Check className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
-                  </div>
-                  <span className={`text-xs mt-2 font-medium ${step >= s.id ? "text-white" : "text-slate-500"}`}>
-                    {s.label}
-                  </span>
-                </div>
-                {i < arr.length - 1 && (
-                  <div className={`w-24 h-0.5 mx-2 mt-[-20px] ${step > s.id ? "bg-green-500" : "bg-slate-700"}`} />
-                )}
+        <div className="flex items-center justify-center mb-12">
+          {STEPS.map((s, i, arr) => (
+            <div key={s.id} className="flex items-center">
+              <div className="flex flex-col items-center">
+                <button
+                  onClick={() => handleStepClick(s.id)}
+                  disabled={s.id >= step}
+                  className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${
+                    step > s.id
+                      ? "bg-green-500 text-white cursor-pointer hover:bg-green-600"
+                      : step === s.id
+                      ? "bg-blue-500 text-white ring-4 ring-blue-500/30 cursor-default"
+                      : "bg-slate-200 text-slate-400 cursor-default"
+                  }`}
+                  data-testid={`step-indicator-${s.id}`}
+                >
+                  {step > s.id ? <Check className="w-5 h-5" /> : <s.icon className="w-5 h-5" />}
+                </button>
+                <span className={`text-xs mt-2 font-medium ${step > s.id ? "text-green-600" : step === s.id ? "text-blue-600" : "text-slate-400"}`}>
+                  {s.label}
+                </span>
               </div>
-            ))}
-          </div>
-        )}
+              {i < arr.length - 1 && (
+                <div className={`w-16 h-0.5 mx-1.5 mt-[-20px] ${step > s.id ? "bg-green-500" : "bg-slate-200"}`} />
+              )}
+            </div>
+          ))}
+        </div>
 
         <AnimatePresence mode="wait">
           {step === 0 && (
@@ -447,30 +469,30 @@ function Step0SelectCompany({
       className="max-w-4xl mx-auto"
     >
       <div className="text-center mb-8">
-        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-600/20 flex items-center justify-center mx-auto mb-4">
-          <Building2 className="w-10 h-10 text-blue-400" />
+        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center mx-auto mb-4">
+          <Building2 className="w-10 h-10 text-blue-500" />
         </div>
-        <h2 className="text-3xl font-bold mb-3" data-testid="text-step0-title">Client Dashboard Manager</h2>
-        <p className="text-slate-400 max-w-lg mx-auto">
+        <h2 className="text-3xl font-bold mb-3 text-slate-900" data-testid="text-step0-title">Client Dashboard Manager</h2>
+        <p className="text-slate-500 max-w-lg mx-auto">
           Search for an existing company dashboard to continue your demo, or create a new skinned version for a client.
         </p>
       </div>
 
       <div className="flex items-center gap-3 mb-6">
         <div className="flex-1 relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search by company name, industry, or ticker..."
-            className="w-full pl-12 pr-4 py-3.5 bg-slate-800/50 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full pl-12 pr-4 py-3.5 bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm"
             data-testid="input-search-companies"
           />
         </div>
         <button
           onClick={onCreateNew}
-          className="flex items-center gap-2 px-6 py-3.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium whitespace-nowrap transition-all"
+          className="flex items-center gap-2 px-6 py-3.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium whitespace-nowrap transition-all text-white"
           data-testid="button-create-new"
         >
           <Plus className="w-5 h-5" />
@@ -479,7 +501,7 @@ function Step0SelectCompany({
       </div>
 
       {switchError && (
-        <div className="flex items-center gap-2 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4">
+        <div className="flex items-center gap-2 text-red-600 bg-red-50 border border-red-200 rounded-xl p-3 mb-4">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <span className="text-sm">{switchError}</span>
         </div>
@@ -487,21 +509,21 @@ function Step0SelectCompany({
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
-          <span className="ml-3 text-slate-400">Loading existing dashboards...</span>
+          <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+          <span className="ml-3 text-slate-500">Loading existing dashboards...</span>
         </div>
       ) : configs.length === 0 ? (
-        <div className="bg-slate-800/30 border border-slate-700/50 rounded-2xl p-12 text-center">
-          <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mx-auto mb-4">
-            <Building2 className="w-8 h-8 text-slate-500" />
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-slate-400" />
           </div>
-          <h3 className="text-xl font-semibold mb-2">No Client Dashboards Yet</h3>
-          <p className="text-slate-400 mb-6 max-w-md mx-auto">
+          <h3 className="text-xl font-semibold mb-2 text-slate-900">No Client Dashboards Yet</h3>
+          <p className="text-slate-500 mb-6 max-w-md mx-auto">
             Create your first client-specific dashboard by clicking "New Client" above. The AI will research the company and build a fully branded version.
           </p>
           <button
             onClick={onCreateNew}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium transition-all"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium transition-all text-white"
             data-testid="button-create-first"
           >
             <Sparkles className="w-5 h-5" />
@@ -512,8 +534,8 @@ function Step0SelectCompany({
         <div className="space-y-6">
           {appliedConfigs.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-green-400" />
+              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-500" />
                 Ready Dashboards ({appliedConfigs.length})
               </h3>
               <div className="grid gap-3">
@@ -532,8 +554,8 @@ function Step0SelectCompany({
 
           {draftConfigs.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <Brain className="w-4 h-4 text-purple-400" />
+              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <Brain className="w-4 h-4 text-purple-500" />
                 Researched / In Progress ({draftConfigs.length})
               </h3>
               <div className="grid gap-3">
@@ -551,12 +573,12 @@ function Step0SelectCompany({
           )}
 
           {filtered.length === 0 && searchQuery && (
-            <div className="bg-slate-800/30 border border-slate-700/50 rounded-xl p-8 text-center">
-              <Search className="w-8 h-8 text-slate-500 mx-auto mb-3" />
-              <p className="text-slate-400">No companies match "{searchQuery}"</p>
+            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center shadow-sm">
+              <Search className="w-8 h-8 text-slate-400 mx-auto mb-3" />
+              <p className="text-slate-500">No companies match "{searchQuery}"</p>
               <button
                 onClick={onCreateNew}
-                className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors"
+                className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
                 data-testid="button-create-from-search"
               >
                 <Plus className="w-4 h-4" />
@@ -582,19 +604,19 @@ function CompanyCard({
 
   return (
     <div
-      className={`bg-slate-800/50 border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-800/80 transition-all group ${
-        isActive ? "border-green-500/30 hover:border-green-500/50" : "border-slate-700 hover:border-blue-500/30"
+      className={`bg-white border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all group shadow-sm ${
+        isActive ? "border-green-300 hover:border-green-400" : "border-slate-200 hover:border-blue-300"
       }`}
       onClick={onSelect}
       data-testid={`card-company-${config.id}`}
     >
       <div className="flex-shrink-0">
         {config.logoUrl ? (
-          <div className="w-14 h-14 rounded-xl bg-white p-1.5 flex items-center justify-center">
+          <div className="w-14 h-14 rounded-xl bg-slate-50 p-1.5 flex items-center justify-center border border-slate-100">
             <img src={config.logoUrl} alt={config.companyName} className="max-w-full max-h-full object-contain" />
           </div>
         ) : (
-          <div className="w-14 h-14 rounded-xl flex items-center justify-center" style={{ backgroundColor: (config.primaryColor || "#183A56") + "20" }}>
+          <div className="w-14 h-14 rounded-xl flex items-center justify-center" style={{ backgroundColor: (config.primaryColor || "#183A56") + "15" }}>
             <Building2 className="w-7 h-7" style={{ color: config.primaryColor || "#183A56" }} />
           </div>
         )}
@@ -602,13 +624,13 @@ function CompanyCard({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <h4 className="font-semibold text-white truncate" data-testid={`text-company-name-${config.id}`}>{config.companyName}</h4>
-          {config.ticker && <span className="text-xs text-slate-500 font-mono">{config.ticker}</span>}
+          <h4 className="font-semibold text-slate-900 truncate" data-testid={`text-company-name-${config.id}`}>{config.companyName}</h4>
+          {config.ticker && <span className="text-xs text-slate-400 font-mono">{config.ticker}</span>}
           {isActive && (
-            <span className="px-2 py-0.5 bg-green-500/20 text-green-400 rounded text-xs font-medium">Ready</span>
+            <span className="px-2 py-0.5 bg-green-50 text-green-600 rounded text-xs font-medium">Ready</span>
           )}
         </div>
-        <div className="flex items-center gap-3 mt-1 text-sm text-slate-400">
+        <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
           {config.industry && <span>{config.industry}</span>}
           {config.headquarters && <span>{config.headquarters}</span>}
           {config.revenue && <span>{config.revenue}</span>}
@@ -616,16 +638,16 @@ function CompanyCard({
         <div className="flex items-center gap-3 mt-1.5">
           {config.primaryColor && (
             <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.primaryColor }} />
-              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.secondaryColor || "#ccc" }} />
-              <div className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: config.accentColor || "#ccc" }} />
+              <div className="w-3 h-3 rounded-full border border-slate-200" style={{ backgroundColor: config.primaryColor }} />
+              <div className="w-3 h-3 rounded-full border border-slate-200" style={{ backgroundColor: config.secondaryColor || "#ccc" }} />
+              <div className="w-3 h-3 rounded-full border border-slate-200" style={{ backgroundColor: config.accentColor || "#ccc" }} />
             </div>
           )}
           {config.currency && (
-            <span className="text-xs text-slate-500">{currencySymbol} {config.currency}</span>
+            <span className="text-xs text-slate-400">{currencySymbol} {config.currency}</span>
           )}
           {config.createdAt && (
-            <span className="text-xs text-slate-500 flex items-center gap-1">
+            <span className="text-xs text-slate-400 flex items-center gap-1">
               <Calendar className="w-3 h-3" />
               {new Date(config.createdAt).toLocaleDateString()}
             </span>
@@ -635,13 +657,13 @@ function CompanyCard({
 
       <div className="flex-shrink-0">
         {isSwitching ? (
-          <Loader2 className="w-5 h-5 text-blue-400 animate-spin" />
+          <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
         ) : (
           <button
             className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${
               isActive
-                ? "bg-green-500/20 text-green-400 hover:bg-green-500/30 group-hover:bg-green-500/30"
-                : "bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 group-hover:bg-blue-500/30"
+                ? "bg-green-50 text-green-600 hover:bg-green-100 group-hover:bg-green-100"
+                : "bg-blue-50 text-blue-600 hover:bg-blue-100 group-hover:bg-blue-100"
             }`}
             data-testid={`button-activate-${config.id}`}
           >
@@ -683,57 +705,57 @@ function Step1CompanyInput({
       exit={{ opacity: 0, x: -50 }}
       className="max-w-2xl mx-auto"
     >
-      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto mb-4">
-            <Building2 className="w-8 h-8 text-blue-400" />
+          <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center mx-auto mb-4">
+            <Building2 className="w-8 h-8 text-blue-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2" data-testid="text-step1-title">Tell us about the company</h2>
-          <p className="text-slate-400">Enter the company name and our AI will research everything needed to build your dashboard</p>
+          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step1-title">Tell us about the company</h2>
+          <p className="text-slate-500">Enter the company name and our AI will research everything needed to build your dashboard</p>
         </div>
 
         <div className="space-y-6">
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">Company Name</label>
+            <label className="block text-sm font-medium text-slate-700 mb-2">Company Name</label>
             <input
               type="text"
               value={companyName}
               onChange={e => setCompanyName(e.target.value)}
               placeholder="e.g. JPMorgan Chase, Allianz SE, Tesla Inc..."
-              className="w-full px-4 py-3 bg-slate-900/50 border border-slate-600 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               data-testid="input-company-name"
               onKeyDown={e => e.key === "Enter" && onNext()}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-2">
-              Corporate Logo <span className="text-slate-500">(approved version)</span>
+            <label className="block text-sm font-medium text-slate-700 mb-2">
+              Corporate Logo <span className="text-slate-400">(approved version)</span>
             </label>
             <div className="flex items-center gap-4">
               {logoPreview ? (
-                <div className="w-20 h-20 rounded-xl bg-white p-2 flex items-center justify-center">
+                <div className="w-20 h-20 rounded-xl bg-slate-50 p-2 flex items-center justify-center border border-slate-200">
                   <img src={logoPreview} alt="Logo preview" className="max-w-full max-h-full object-contain" data-testid="img-logo-preview" />
                 </div>
               ) : (
-                <div className="w-20 h-20 rounded-xl bg-slate-900/50 border-2 border-dashed border-slate-600 flex items-center justify-center">
-                  <Building2 className="w-8 h-8 text-slate-500" />
+                <div className="w-20 h-20 rounded-xl bg-slate-50 border-2 border-dashed border-slate-300 flex items-center justify-center">
+                  <Building2 className="w-8 h-8 text-slate-400" />
                 </div>
               )}
               <div>
-                <label className="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg cursor-pointer transition-colors">
+                <label className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer transition-colors text-slate-700">
                   <Upload className="w-4 h-4" />
                   <span className="text-sm">Upload Logo</span>
                   <input type="file" accept="image/*" onChange={onLogoUpload} className="hidden" data-testid="input-logo-upload" />
                 </label>
-                <p className="text-xs text-slate-500 mt-1">PNG, SVG, or JPG. Must be corporate approved.</p>
+                <p className="text-xs text-slate-400 mt-1">PNG, SVG, or JPG. Must be corporate approved.</p>
               </div>
             </div>
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
-              <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <div className="flex items-start gap-2 text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
               <span className="text-sm">{error}</span>
             </div>
           )}
@@ -741,7 +763,7 @@ function Step1CompanyInput({
           <div className="flex gap-3">
             <button
               onClick={onBack}
-              className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2"
+              className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2"
               data-testid="button-step1-back"
             >
               <ArrowLeft className="w-4 h-4" /> Back
@@ -749,7 +771,7 @@ function Step1CompanyInput({
             <button
               onClick={onNext}
               disabled={!companyName.trim() || isLoading}
-              className="flex-[2] py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all"
+              className="flex-[2] py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all text-white"
               data-testid="button-start-research"
             >
               {isLoading ? (
@@ -769,12 +791,12 @@ function Step1CompanyInput({
         </div>
       </div>
 
-      <div className="mt-6 bg-slate-800/30 border border-slate-700/50 rounded-xl p-6">
-        <h3 className="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-purple-400" />
+      <div className="mt-6 bg-slate-50 border border-slate-200 rounded-xl p-6">
+        <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-purple-500" />
           What the AI will research
         </h3>
-        <div className="grid grid-cols-2 gap-3 text-sm text-slate-400">
+        <div className="grid grid-cols-2 gap-3 text-sm text-slate-500">
           {[
             { icon: BarChart3, text: "Annual reports & 10-K filings" },
             { icon: Users, text: "Organization structure & leadership" },
@@ -786,7 +808,7 @@ function Step1CompanyInput({
             { icon: Globe, text: "Market position & competitors" },
           ].map(({ icon: Icon, text }) => (
             <div key={text} className="flex items-center gap-2">
-              <Icon className="w-4 h-4 text-slate-500" />
+              <Icon className="w-4 h-4 text-slate-400" />
               {text}
             </div>
           ))}
@@ -814,20 +836,20 @@ function Step2DocumentUpload({
       exit={{ opacity: 0, x: -50 }}
       className="max-w-2xl mx-auto"
     >
-      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-green-500/20 flex items-center justify-center mx-auto mb-4">
-            <Upload className="w-8 h-8 text-green-400" />
+          <div className="w-16 h-16 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-4">
+            <Upload className="w-8 h-8 text-green-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2" data-testid="text-step2-title">Upload Additional Documents</h2>
-          <p className="text-slate-400">Upload annual reports, 10-K filings, sustainability reports, or strategic plans to enhance AI analysis</p>
+          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step2-title">Upload Additional Documents</h2>
+          <p className="text-slate-500">Upload annual reports, 10-K filings, sustainability reports, or strategic plans to enhance AI analysis</p>
         </div>
 
         <div className="space-y-6">
-          <label className="block border-2 border-dashed border-slate-600 hover:border-blue-500 rounded-xl p-8 text-center cursor-pointer transition-colors">
-            <FileText className="w-12 h-12 text-slate-500 mx-auto mb-3" />
-            <p className="text-slate-300 font-medium">Drop files here or click to upload</p>
-            <p className="text-sm text-slate-500 mt-1">PDF files up to 10MB each</p>
+          <label className="block border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-blue-50/30">
+            <FileText className="w-12 h-12 text-slate-400 mx-auto mb-3" />
+            <p className="text-slate-700 font-medium">Drop files here or click to upload</p>
+            <p className="text-sm text-slate-400 mt-1">PDF files up to 10MB each</p>
             <input
               type="file"
               accept=".pdf"
@@ -840,17 +862,17 @@ function Step2DocumentUpload({
 
           {uploadedFiles.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-sm font-medium text-slate-300">Uploaded Files ({uploadedFiles.length})</h3>
+              <h3 className="text-sm font-medium text-slate-700">Uploaded Files ({uploadedFiles.length})</h3>
               {uploadedFiles.map((file, i) => (
-                <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-3">
+                <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <FileText className="w-5 h-5 text-blue-400" />
+                    <FileText className="w-5 h-5 text-blue-500" />
                     <div>
-                      <p className="text-sm text-white" data-testid={`text-file-name-${i}`}>{file.name}</p>
-                      <p className="text-xs text-slate-500">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+                      <p className="text-sm text-slate-900" data-testid={`text-file-name-${i}`}>{file.name}</p>
+                      <p className="text-xs text-slate-400">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
                     </div>
                   </div>
-                  <button onClick={() => onRemove(i)} className="text-slate-500 hover:text-red-400" data-testid={`button-remove-file-${i}`}>
+                  <button onClick={() => onRemove(i)} className="text-slate-400 hover:text-red-500" data-testid={`button-remove-file-${i}`}>
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -859,13 +881,13 @@ function Step2DocumentUpload({
           )}
 
           <div className="flex gap-3">
-            <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step2-back">
+            <button onClick={onBack} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step2-back">
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
             <button
               onClick={onNext}
               disabled={isUploading}
-              className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2"
+              className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white"
               data-testid="button-step2-next"
             >
               {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -876,8 +898,8 @@ function Step2DocumentUpload({
         </div>
       </div>
 
-      <div className="mt-6 bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
-        <p className="text-sm text-blue-300 flex items-center gap-2">
+      <div className="mt-6 bg-blue-50 border border-blue-200 rounded-xl p-4">
+        <p className="text-sm text-blue-700 flex items-center gap-2">
           <HelpCircle className="w-4 h-4 flex-shrink-0" />
           Uploading documents improves accuracy. The AI will extract financial data, org charts, strategic priorities, and sustainability commitments.
         </p>
@@ -907,39 +929,56 @@ function Step3AIResearch({
       exit={{ opacity: 0, x: -50 }}
       className="max-w-5xl mx-auto"
     >
-      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-2xl font-bold flex items-center gap-3" data-testid="text-step3-title">
-              <Brain className="w-7 h-7 text-purple-400" />
+            <h2 className="text-2xl font-bold flex items-center gap-3 text-slate-900" data-testid="text-step3-title">
+              <Brain className="w-7 h-7 text-purple-500" />
               AI Research Results
             </h2>
-            <p className="text-slate-400 mt-1">
-              Confidence: <span className="text-green-400 font-medium">{Math.round((research.confidence || 0.8) * 100)}%</span>
-              {" | "}Sources: {research.dataSources?.length || 0} analyzed
-              {research.edgarData && research.edgarData.filings?.length > 0 && (
-                <span className="ml-2 px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded text-xs font-medium" data-testid="badge-edgar-verified">
-                  SEC EDGAR Verified
-                </span>
-              )}
-              {" | "}Currency: <span className="text-blue-400 font-medium">{research.currency} ({getCurrencySymbol(research.currency)})</span>
+            <p className="text-slate-500 mt-1">
+              Review the AI findings below before proceeding
             </p>
           </div>
           {!hasDocuments && (
-            <button onClick={onUploadDocs} className="flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 rounded-lg hover:bg-blue-500/30 transition-colors" data-testid="button-upload-docs-prompt">
+            <button onClick={onUploadDocs} className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors" data-testid="button-upload-docs-prompt">
               <Upload className="w-4 h-4" />
               Upload Documents for Better Results
             </button>
           )}
         </div>
 
-        <div className="flex gap-2 mb-6 border-b border-slate-700 pb-3 flex-wrap">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-100 rounded-xl p-5" data-testid="summary-card">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-slate-900">{research.companyName}</p>
+            <p className="text-xs text-slate-500 mt-0.5">{research.industry}</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-green-600">{Math.round((research.confidence || 0.8) * 100)}%</p>
+            <p className="text-xs text-slate-500 mt-0.5">Confidence Score</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-slate-900">{research.divisions?.length || 0} / {research.projects?.length || 0}</p>
+            <p className="text-xs text-slate-500 mt-0.5">Divisions / Projects</p>
+          </div>
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+              {research.edgarData && <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded text-xs font-medium" data-testid="badge-edgar-verified">SEC</span>}
+              {research.fmpData && <span className="px-2 py-0.5 bg-violet-100 text-violet-700 rounded text-xs font-medium">FMP</span>}
+              {research.researchMethod?.websiteScraped && <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-medium">Web</span>}
+              {!research.edgarData && !research.fmpData && <span className="px-2 py-0.5 bg-amber-100 text-amber-700 rounded text-xs font-medium">AI-estimated</span>}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">Data Sources ({research.dataSources?.length || 0})</p>
+          </div>
+        </div>
+
+        <div className="flex gap-2 mb-6 border-b border-slate-200 pb-3 flex-wrap">
           {(["overview", "divisions", "leadership", "projects", "sources", "questions"] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                activeTab === tab ? "bg-blue-500 text-white" : "text-slate-400 hover:text-white hover:bg-slate-700"
+                activeTab === tab ? "bg-blue-500 text-white" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
               }`}
               data-testid={`button-tab-${tab}`}
             >
@@ -950,7 +989,7 @@ function Step3AIResearch({
               {tab === "sources" && (
                 <span className="flex items-center gap-1.5">
                   Data Sources
-                  {research.edgarData && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+                  {research.edgarData && <span className="w-2 h-2 rounded-full bg-emerald-500" />}
                 </span>
               )}
               {tab === "questions" && `AI Questions (${research.questions?.length || 0})`}
@@ -970,17 +1009,17 @@ function Step3AIResearch({
               <InfoCard label="Headquarters" value={research.headquarters} icon={Globe} />
               <InfoCard label="Currency / Locale" value={`${research.currency} (${getCurrencySymbol(research.currency)}) / ${research.locale}`} icon={Globe} />
               
-              <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
-                <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+              <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <h4 className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
                   <Palette className="w-4 h-4" /> Brand Colors (Detected)
                 </h4>
                 <div className="flex gap-4">
                   {Object.entries(research.brandColors || {}).map(([key, color]) => (
                     <div key={key} className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg border border-white/20" style={{ backgroundColor: color }} />
+                      <div className="w-8 h-8 rounded-lg border border-slate-200" style={{ backgroundColor: color }} />
                       <div>
-                        <p className="text-xs text-slate-400 capitalize">{key}</p>
-                        <p className="text-sm font-mono">{color}</p>
+                        <p className="text-xs text-slate-500 capitalize">{key}</p>
+                        <p className="text-sm font-mono text-slate-700">{color}</p>
                       </div>
                     </div>
                   ))}
@@ -988,16 +1027,16 @@ function Step3AIResearch({
               </div>
 
               {research.strategicPlan && (
-                <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
-                  <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+                <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                  <h4 className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
                     <Target className="w-4 h-4" /> Strategic Plan: {research.strategicPlan.name}
                   </h4>
                   <p className="text-xs text-slate-500 mb-3">Period: {research.strategicPlan.period}</p>
                   <div className="grid grid-cols-2 gap-3">
                     {research.strategicPlan.pillars?.map((pillar, i) => (
-                      <div key={i} className="bg-slate-800/50 rounded-lg p-3">
-                        <p className="text-sm font-medium text-white">{pillar.name}</p>
-                        <p className="text-xs text-slate-400 mt-1">{pillar.description}</p>
+                      <div key={i} className="bg-white border border-slate-200 rounded-lg p-3">
+                        <p className="text-sm font-medium text-slate-900">{pillar.name}</p>
+                        <p className="text-xs text-slate-500 mt-1">{pillar.description}</p>
                       </div>
                     ))}
                   </div>
@@ -1005,17 +1044,17 @@ function Step3AIResearch({
               )}
 
               {research.sustainabilityData && (
-                <div className="col-span-2 bg-slate-900/50 rounded-xl p-4">
-                  <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
-                    <Leaf className="w-4 h-4 text-green-400" /> Sustainability & ESG
+                <div className="col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                  <h4 className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
+                    <Leaf className="w-4 h-4 text-green-500" /> Sustainability & ESG
                   </h4>
                   {research.sustainabilityData.esgRating && (
-                    <p className="text-sm text-slate-400 mb-2">ESG Rating: <span className="text-green-400">{research.sustainabilityData.esgRating}</span></p>
+                    <p className="text-sm text-slate-500 mb-2">ESG Rating: <span className="text-green-600 font-medium">{research.sustainabilityData.esgRating}</span></p>
                   )}
                   {research.sustainabilityData.carbonTargets && (
                     <div className="flex flex-wrap gap-2">
                       {research.sustainabilityData.carbonTargets.map((t, i) => (
-                        <span key={i} className="px-2 py-1 bg-green-500/10 text-green-400 rounded text-xs">{t}</span>
+                        <span key={i} className="px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded text-xs">{t}</span>
                       ))}
                     </div>
                   )}
@@ -1027,33 +1066,33 @@ function Step3AIResearch({
           {activeTab === "divisions" && (
             <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
               {research.divisions?.map((div, i) => (
-                <div key={i} className="bg-slate-900/50 rounded-xl p-5">
+                <div key={i} className="bg-slate-50 border border-slate-200 rounded-xl p-5">
                   <div className="flex items-start gap-4 mb-4">
                     <div className="w-4 h-4 rounded-full mt-1 flex-shrink-0" style={{ backgroundColor: div.color }} />
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-white text-lg" data-testid={`text-division-${i}`}>{div.name}</h4>
+                        <h4 className="font-semibold text-slate-900 text-lg" data-testid={`text-division-${i}`}>{div.name}</h4>
                         <div className="text-right">
-                          <span className="text-sm text-white font-medium">{div.revenue}</span>
+                          <span className="text-sm text-slate-900 font-medium">{div.revenue}</span>
                           {div.yoyChange && <span className={`ml-2 text-xs ${div.yoyChange.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>{div.yoyChange}</span>}
                         </div>
                       </div>
-                      <p className="text-sm text-slate-400 mt-0.5">Head: {div.head}</p>
-                      <p className="text-xs text-slate-500 mt-1">{div.description}</p>
+                      <p className="text-sm text-slate-500 mt-0.5">Head: {div.head}</p>
+                      <p className="text-xs text-slate-400 mt-1">{div.description}</p>
                     </div>
                   </div>
 
                   {div.kpis && div.kpis.length > 0 && (
                     <div className="mb-3">
-                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                      <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <BarChart3 className="w-3 h-3" /> KPIs ({div.kpis.length})
                       </h5>
                       <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
                         {div.kpis.map((kpi, ki) => (
-                          <div key={ki} className="bg-slate-800/60 rounded-lg p-2.5">
-                            <p className="text-xs text-slate-400 truncate">{kpi.name}</p>
+                          <div key={ki} className="bg-white border border-slate-200 rounded-lg p-2.5">
+                            <p className="text-xs text-slate-500 truncate">{kpi.name}</p>
                             <div className="flex items-baseline gap-2 mt-1">
-                              <span className="text-sm font-semibold text-white">{kpi.value2024}</span>
+                              <span className="text-sm font-semibold text-slate-900">{kpi.value2024}</span>
                               {kpi.target2025 && <span className="text-xs text-blue-400">target: {kpi.target2025}</span>}
                             </div>
                             <div className="flex items-center gap-2 mt-1">
@@ -1075,22 +1114,22 @@ function Step3AIResearch({
 
                   {div.okrs && div.okrs.length > 0 && (
                     <div className="mb-3">
-                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                      <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <Target className="w-3 h-3" /> OKRs ({div.okrs.length})
                       </h5>
                       {div.okrs.map((okr, oi) => (
-                        <div key={oi} className="bg-slate-800/60 rounded-lg p-3 mb-2">
-                          <p className="text-sm font-medium text-white">{okr.objective}</p>
+                        <div key={oi} className="bg-white border border-slate-200 rounded-lg p-3 mb-2">
+                          <p className="text-sm font-medium text-slate-900">{okr.objective}</p>
                           <p className="text-xs text-slate-500 mt-1">Owner: {okr.owner}{okr.dueDate ? ` | Due: ${okr.dueDate}` : ''}</p>
                           {okr.sourceQuote && (
-                            <p className="text-xs text-purple-400/80 italic mt-1.5 border-l-2 border-purple-500/30 pl-2">
+                            <p className="text-xs text-purple-600/80 italic mt-1.5 border-l-2 border-purple-300 pl-2">
                               "{okr.sourceQuote}"
                             </p>
                           )}
                           <ul className="mt-2 space-y-1">
                             {okr.keyResults?.map((kr, kri) => (
-                              <li key={kri} className="text-xs text-slate-400 flex items-start gap-1.5">
-                                <CheckCircle2 className="w-3 h-3 text-blue-400 mt-0.5 flex-shrink-0" />
+                              <li key={kri} className="text-xs text-slate-500 flex items-start gap-1.5">
+                                <CheckCircle2 className="w-3 h-3 text-blue-500 mt-0.5 flex-shrink-0" />
                                 {kr}
                               </li>
                             ))}
@@ -1102,20 +1141,20 @@ function Step3AIResearch({
 
                   {div.risks && div.risks.length > 0 && (
                     <div>
-                      <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                      <h5 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                         <Shield className="w-3 h-3" /> Risks ({div.risks.length})
                       </h5>
                       <div className="space-y-1.5">
                         {div.risks.map((risk, ri) => (
-                          <div key={ri} className="flex items-start gap-2 bg-slate-800/40 rounded-lg p-2.5">
+                          <div key={ri} className="flex items-start gap-2 bg-white border border-slate-200 rounded-lg p-2.5">
                             <span className={`text-xs px-1.5 py-0.5 rounded font-medium mt-0.5 ${
                               risk.level === 'high' ? 'bg-red-500/20 text-red-400' :
                               risk.level === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
                               'bg-green-500/20 text-green-400'
                             }`}>{risk.level}</span>
                             <div className="flex-1">
-                              <p className="text-xs text-white"><span className="text-slate-500">{risk.type}:</span> {risk.description}</p>
-                              <p className="text-xs text-slate-500 mt-0.5">Mitigation: {risk.mitigation}</p>
+                              <p className="text-xs text-slate-800"><span className="text-slate-400">{risk.type}:</span> {risk.description}</p>
+                              <p className="text-xs text-slate-400 mt-0.5">Mitigation: {risk.mitigation}</p>
                             </div>
                           </div>
                         ))}
@@ -1131,33 +1170,33 @@ function Step3AIResearch({
             <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
               {research.leadershipInsights && research.leadershipInsights.length > 0 ? (
                 <>
-                  <p className="text-sm text-slate-400 mb-2">
+                  <p className="text-sm text-slate-500 mb-2">
                     Strategic insights extracted from leadership statements, earnings calls, and annual reports.
                     OKRs are inferred from the voice and priorities of each leader.
                   </p>
                   {research.leadershipInsights.map((insight, i) => (
-                    <div key={i} className="bg-slate-900/50 rounded-xl p-5">
+                    <div key={i} className="bg-slate-50 border border-slate-200 rounded-xl p-5">
                       <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
-                          <Users className="w-5 h-5 text-purple-400" />
+                        <div className="w-10 h-10 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
+                          <Users className="w-5 h-5 text-purple-500" />
                         </div>
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <h4 className="font-medium text-white">{insight.leader}</h4>
-                            <span className="text-xs px-2 py-0.5 bg-slate-700 text-slate-300 rounded">{insight.role}</span>
+                            <h4 className="font-medium text-slate-900">{insight.leader}</h4>
+                            <span className="text-xs px-2 py-0.5 bg-slate-100 text-slate-600 rounded">{insight.role}</span>
                           </div>
                           {insight.source && (
                             <p className="text-xs text-slate-500 mt-0.5">{insight.source}</p>
                           )}
-                          <blockquote className="mt-3 text-sm text-slate-300 italic border-l-2 border-purple-500/40 pl-3 py-1">
+                          <blockquote className="mt-3 text-sm text-slate-600 italic border-l-2 border-purple-300 pl-3 py-1">
                             "{insight.quote}"
                           </blockquote>
                           {insight.inferredOKR && (
-                            <div className="mt-3 bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-                              <p className="text-xs text-blue-400 font-medium flex items-center gap-1.5">
+                            <div className="mt-3 bg-blue-50 border border-blue-200 rounded-lg p-3">
+                              <p className="text-xs text-blue-600 font-medium flex items-center gap-1.5">
                                 <Target className="w-3 h-3" /> Inferred OKR
                               </p>
-                              <p className="text-sm text-slate-300 mt-1">{insight.inferredOKR}</p>
+                              <p className="text-sm text-slate-600 mt-1">{insight.inferredOKR}</p>
                             </div>
                           )}
                         </div>
@@ -1167,9 +1206,9 @@ function Step3AIResearch({
                 </>
               ) : (
                 <div className="text-center py-12">
-                  <Users className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                  <p className="text-slate-400">No leadership insights available yet.</p>
-                  <p className="text-sm text-slate-500 mt-1">Upload annual reports or earnings presentations — the AI will extract CEO, CFO, and division leader statements and infer OKRs from their priorities.</p>
+                  <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <p className="text-slate-500">No leadership insights available yet.</p>
+                  <p className="text-sm text-slate-400 mt-1">Upload annual reports or earnings presentations — the AI will extract CEO, CFO, and division leader statements and infer OKRs from their priorities.</p>
                 </div>
               )}
             </div>
@@ -1178,10 +1217,10 @@ function Step3AIResearch({
           {activeTab === "projects" && (
             <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
               {research.projects?.map((proj, i) => (
-                <div key={i} className="bg-slate-900/50 rounded-xl p-4">
+                <div key={i} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                   <div className="flex items-start justify-between">
                     <div>
-                      <h4 className="font-medium text-white" data-testid={`text-project-${i}`}>{proj.name}</h4>
+                      <h4 className="font-medium text-slate-900" data-testid={`text-project-${i}`}>{proj.name}</h4>
                       <p className="text-xs text-slate-500 mt-1">{proj.description?.substring(0, 120)}...</p>
                     </div>
                     <div className="flex gap-2">
@@ -1218,32 +1257,32 @@ function Step3AIResearch({
           {activeTab === "sources" && (
             <div className="space-y-6">
               {research.edgarData && (
-                <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-5">
-                  <h4 className="font-semibold text-emerald-400 flex items-center gap-2 mb-4" data-testid="text-edgar-section">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
+                  <h4 className="font-semibold text-emerald-700 flex items-center gap-2 mb-4" data-testid="text-edgar-section">
                     <Shield className="w-5 h-5" />
                     SEC EDGAR — Official Filings
                   </h4>
                   <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="bg-slate-900/50 rounded-lg p-3">
+                    <div className="bg-white border border-emerald-100 rounded-lg p-3">
                       <p className="text-xs text-slate-500">CIK Number</p>
-                      <p className="text-sm text-white font-mono">{research.edgarData.cik}</p>
+                      <p className="text-sm text-slate-900 font-mono">{research.edgarData.cik}</p>
                     </div>
                     {research.edgarData.ticker && (
-                      <div className="bg-slate-900/50 rounded-lg p-3">
+                      <div className="bg-white border border-emerald-100 rounded-lg p-3">
                         <p className="text-xs text-slate-500">Ticker</p>
-                        <p className="text-sm text-white font-mono">{research.edgarData.ticker}</p>
+                        <p className="text-sm text-slate-900 font-mono">{research.edgarData.ticker}</p>
                       </div>
                     )}
                   </div>
 
-                  <h5 className="text-sm font-medium text-slate-300 mb-2">SEC Filings Used</h5>
+                  <h5 className="text-sm font-medium text-slate-700 mb-2">SEC Filings Used</h5>
                   <div className="space-y-2 mb-4">
                     {research.edgarData.filings.map((f, i) => (
-                      <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-2">
+                      <div key={i} className="flex items-center justify-between bg-white border border-slate-100 rounded-lg px-4 py-2">
                         <div className="flex items-center gap-3">
-                          <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded text-xs font-mono font-medium">{f.form}</span>
+                          <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded text-xs font-mono font-medium">{f.form}</span>
                           <div>
-                            <span className="text-sm text-white">Filed {f.filedDate}</span>
+                            <span className="text-sm text-slate-900">Filed {f.filedDate}</span>
                             <span className="text-xs text-slate-500 ml-2">Period ending {f.periodEnding}</span>
                           </div>
                         </div>
@@ -1256,61 +1295,61 @@ function Step3AIResearch({
 
                   {research.edgarData.financials && (
                     <>
-                      <h5 className="text-sm font-medium text-slate-300 mb-2">XBRL Financial Data (Verified)</h5>
+                      <h5 className="text-sm font-medium text-slate-700 mb-2">XBRL Financial Data (Verified)</h5>
                       <div className="grid grid-cols-2 gap-2">
                         {research.edgarData.financials.revenue && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Revenue</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.revenue.value, research.edgarData.financials.revenue.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.revenue.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.revenue.value, research.edgarData.financials.revenue.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.revenue.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.netIncome && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Net Income</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.netIncome.value, research.edgarData.financials.netIncome.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.netIncome.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.netIncome.value, research.edgarData.financials.netIncome.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.netIncome.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.totalAssets && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Total Assets</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.totalAssets.value, research.edgarData.financials.totalAssets.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.totalAssets.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.totalAssets.value, research.edgarData.financials.totalAssets.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.totalAssets.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.cash && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Cash & Equivalents</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.cash.value, research.edgarData.financials.cash.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.cash.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.cash.value, research.edgarData.financials.cash.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.cash.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.equity && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Stockholders Equity</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.equity.value, research.edgarData.financials.equity.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.equity.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.equity.value, research.edgarData.financials.equity.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.equity.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.longTermDebt && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Long-Term Debt</p>
-                            <p className="text-sm text-white font-medium">{formatEdgarValue(research.edgarData.financials.longTermDebt.value, research.edgarData.financials.longTermDebt.unit)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.longTermDebt.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{formatEdgarValue(research.edgarData.financials.longTermDebt.value, research.edgarData.financials.longTermDebt.unit)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.longTermDebt.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.eps && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">EPS (Basic)</p>
-                            <p className="text-sm text-white font-medium">{getCurrencySymbol((research.edgarData.financials.eps.unit || "USD").split("/")[0])}{research.edgarData.financials.eps.value?.toFixed(2)}</p>
-                            <p className="text-xs text-slate-600">{research.edgarData.financials.eps.period}</p>
+                            <p className="text-sm text-slate-900 font-medium">{getCurrencySymbol((research.edgarData.financials.eps.unit || "USD").split("/")[0])}{research.edgarData.financials.eps.value?.toFixed(2)}</p>
+                            <p className="text-xs text-slate-400">{research.edgarData.financials.eps.period}</p>
                           </div>
                         )}
                         {research.edgarData.financials.employees && (
-                          <div className="bg-slate-900/50 rounded-lg p-3">
+                          <div className="bg-white border border-slate-100 rounded-lg p-3">
                             <p className="text-xs text-slate-500">Employees</p>
-                            <p className="text-sm text-white font-medium">{research.edgarData.financials.employees.toLocaleString()}</p>
+                            <p className="text-sm text-slate-900 font-medium">{research.edgarData.financials.employees.toLocaleString()}</p>
                           </div>
                         )}
                       </div>
@@ -1320,32 +1359,32 @@ function Step3AIResearch({
               )}
 
               {research.fmpData && (
-                <div className="bg-violet-500/5 border border-violet-500/20 rounded-xl p-5">
-                  <h4 className="font-semibold text-violet-400 flex items-center gap-2 mb-4" data-testid="text-fmp-section">
+                <div className="bg-violet-50 border border-violet-200 rounded-xl p-5">
+                  <h4 className="font-semibold text-violet-700 flex items-center gap-2 mb-4" data-testid="text-fmp-section">
                     <TrendingUp className="w-5 h-5" />
                     Financial Modeling Prep — Market Intelligence
                   </h4>
 
                   {research.fmpData.esgScore != null && (
                     <>
-                      <h5 className="text-sm font-medium text-slate-300 mb-2">ESG Risk Rating (Verified)</h5>
+                      <h5 className="text-sm font-medium text-slate-700 mb-2">ESG Risk Rating (Verified)</h5>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                        <div className="bg-white border border-violet-100 rounded-lg p-3 text-center">
                           <p className="text-xs text-slate-500">Overall ESG</p>
-                          <p className="text-lg text-white font-bold">{research.fmpData.esgScore}</p>
-                          <p className="text-[10px] text-violet-400">{research.fmpData.esgRiskRating}</p>
+                          <p className="text-lg text-slate-900 font-bold">{research.fmpData.esgScore}</p>
+                          <p className="text-[10px] text-violet-600">{research.fmpData.esgRiskRating}</p>
                         </div>
-                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                        <div className="bg-white border border-violet-100 rounded-lg p-3 text-center">
                           <p className="text-xs text-slate-500">Environmental</p>
-                          <p className="text-lg text-green-400 font-bold">{research.fmpData.environmentalScore}</p>
+                          <p className="text-lg text-green-600 font-bold">{research.fmpData.environmentalScore}</p>
                         </div>
-                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                        <div className="bg-white border border-violet-100 rounded-lg p-3 text-center">
                           <p className="text-xs text-slate-500">Social</p>
-                          <p className="text-lg text-blue-400 font-bold">{research.fmpData.socialScore}</p>
+                          <p className="text-lg text-blue-600 font-bold">{research.fmpData.socialScore}</p>
                         </div>
-                        <div className="bg-slate-900/50 rounded-lg p-3 text-center">
+                        <div className="bg-white border border-violet-100 rounded-lg p-3 text-center">
                           <p className="text-xs text-slate-500">Governance</p>
-                          <p className="text-lg text-amber-400 font-bold">{research.fmpData.governanceScore}</p>
+                          <p className="text-lg text-amber-600 font-bold">{research.fmpData.governanceScore}</p>
                         </div>
                       </div>
                       {research.fmpData.esgDate && (
@@ -1356,13 +1395,13 @@ function Step3AIResearch({
 
                   {research.fmpData.executives.length > 0 && (
                     <>
-                      <h5 className="text-sm font-medium text-slate-300 mb-2">Key Executives (Verified)</h5>
+                      <h5 className="text-sm font-medium text-slate-700 mb-2">Key Executives (Verified)</h5>
                       <div className="space-y-1 max-h-64 overflow-y-auto">
                         {research.fmpData.executives.map((exec, i) => (
-                          <div key={i} className="flex items-center justify-between bg-slate-900/50 rounded-lg px-4 py-2">
+                          <div key={i} className="flex items-center justify-between bg-white border border-slate-100 rounded-lg px-4 py-2">
                             <div className="flex items-center gap-3">
-                              <span className="px-2 py-0.5 bg-violet-500/20 text-violet-400 rounded text-xs font-medium">{(exec.title || "Executive").split(",")[0].split(" -")[0].substring(0, 30)}</span>
-                              <span className="text-sm text-white">{exec.name || "Unknown"}</span>
+                              <span className="px-2 py-0.5 bg-violet-100 text-violet-700 rounded text-xs font-medium">{(exec.title || "Executive").split(",")[0].split(" -")[0].substring(0, 30)}</span>
+                              <span className="text-sm text-slate-900">{exec.name || "Unknown"}</span>
                             </div>
                             <div className="flex items-center gap-3 text-xs text-slate-500">
                               {exec.pay != null && exec.pay > 0 && (
@@ -1378,8 +1417,8 @@ function Step3AIResearch({
                 </div>
               )}
 
-              <div className="bg-slate-900/50 rounded-xl p-5">
-                <h4 className="font-semibold text-slate-300 flex items-center gap-2 mb-3">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
+                <h4 className="font-semibold text-slate-700 flex items-center gap-2 mb-3">
                   <FileText className="w-5 h-5" />
                   All Data Sources
                 </h4>
@@ -1393,12 +1432,12 @@ function Step3AIResearch({
                       ) : (
                         <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
                       )}
-                      <span className="text-slate-300">{source}</span>
+                      <span className="text-slate-700">{source}</span>
                       {(source.includes("SEC EDGAR") || source.includes("SEC Filing")) && (
-                        <span className="px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 rounded text-[10px] font-medium">VERIFIED</span>
+                        <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-700 rounded text-[10px] font-medium">VERIFIED</span>
                       )}
                       {source.includes("FMP") && (
-                        <span className="px-1.5 py-0.5 bg-violet-500/10 text-violet-400 rounded text-[10px] font-medium">VERIFIED</span>
+                        <span className="px-1.5 py-0.5 bg-violet-100 text-violet-700 rounded text-[10px] font-medium">VERIFIED</span>
                       )}
                     </div>
                   ))}
@@ -1406,8 +1445,8 @@ function Step3AIResearch({
               </div>
 
               {!research.edgarData && !research.fmpData && (
-                <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
-                  <p className="text-sm text-amber-400 flex items-center gap-2">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <p className="text-sm text-amber-700 flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     No SEC EDGAR data was found for this company. Financial figures are AI-estimated from public sources.
                     This typically means the company is not publicly traded in the US, or files under a different name.
@@ -1419,22 +1458,22 @@ function Step3AIResearch({
 
           {activeTab === "questions" && (
             <div className="space-y-4">
-              <p className="text-sm text-slate-400 mb-4">
+              <p className="text-sm text-slate-500 mb-4">
                 The AI has some questions to improve the accuracy of your dashboard. Answering these is optional but recommended.
               </p>
               {research.questions?.map((q) => (
-                <div key={q.id} className="bg-slate-900/50 rounded-xl p-4">
+                <div key={q.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                   <div className="flex items-start gap-3">
-                    <MessageSquare className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
+                    <MessageSquare className="w-5 h-5 text-purple-500 flex-shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-white">{q.question}</p>
+                      <p className="text-sm font-medium text-slate-900">{q.question}</p>
                       <p className="text-xs text-slate-500 mt-1">{q.context}</p>
-                      <span className="inline-block px-2 py-0.5 bg-slate-800 text-xs text-slate-400 rounded mt-2">{q.category}</span>
+                      <span className="inline-block px-2 py-0.5 bg-slate-100 text-xs text-slate-500 rounded mt-2">{q.category}</span>
                       <textarea
                         value={userAnswers[q.id] || ""}
                         onChange={e => setUserAnswers({ ...userAnswers, [q.id]: e.target.value })}
                         placeholder="Your answer (optional)..."
-                        className="w-full mt-3 px-3 py-2 bg-slate-800/50 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-purple-500 resize-none"
+                        className="w-full mt-3 px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-purple-500 resize-none"
                         rows={2}
                         data-testid={`input-answer-${q.id}`}
                       />
@@ -1446,13 +1485,13 @@ function Step3AIResearch({
           )}
         </div>
 
-        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-700">
-          <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step3-back">
+        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-200">
+          <button onClick={onBack} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step3-back">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
           <button
             onClick={onNext}
-            className="flex-[2] py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2"
+            className="flex-[2] py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white"
             data-testid="button-step3-next"
           >
             Proceed to Review
@@ -1483,27 +1522,27 @@ function Step4Review({
       exit={{ opacity: 0, x: -50 }}
       className="max-w-3xl mx-auto"
     >
-      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-green-500/20 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-8 h-8 text-green-400" />
+          <div className="w-16 h-16 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 className="w-8 h-8 text-green-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2" data-testid="text-step4-title">Review & Approve</h2>
-          <p className="text-slate-400">Confirm the following changes before applying to your dashboard</p>
+          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step4-title">Review & Approve</h2>
+          <p className="text-slate-500">Confirm the following changes before applying to your dashboard</p>
         </div>
 
         <div className="space-y-4">
           <ReviewSection title="Company Identity" icon={Building2}>
             <div className="flex items-center gap-4">
               {logoPreview && (
-                <div className="w-16 h-16 rounded-xl bg-white p-2 flex items-center justify-center">
+                <div className="w-16 h-16 rounded-xl bg-slate-50 p-2 flex items-center justify-center border border-slate-200">
                   <img src={logoPreview} alt="Logo" className="max-w-full max-h-full object-contain" />
                 </div>
               )}
               <div>
-                <p className="text-white font-medium">{research.companyName}</p>
-                <p className="text-sm text-slate-400">{research.industry} | {research.headquarters}</p>
-                <p className="text-sm text-slate-400">Currency: {getCurrencySymbol(research.currency)} ({research.currency}) | Locale: {research.locale}</p>
+                <p className="text-slate-900 font-medium">{research.companyName}</p>
+                <p className="text-sm text-slate-500">{research.industry} | {research.headquarters}</p>
+                <p className="text-sm text-slate-500">Currency: {getCurrencySymbol(research.currency)} ({research.currency}) | Locale: {research.locale}</p>
               </div>
             </div>
           </ReviewSection>
@@ -1512,8 +1551,8 @@ function Step4Review({
             <div className="flex gap-4">
               {Object.entries(research.brandColors || {}).map(([key, color]) => (
                 <div key={key} className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded border border-white/20" style={{ backgroundColor: color }} />
-                  <span className="text-sm text-slate-400 capitalize">{key}</span>
+                  <div className="w-6 h-6 rounded border border-slate-200" style={{ backgroundColor: color }} />
+                  <span className="text-sm text-slate-500 capitalize">{key}</span>
                 </div>
               ))}
             </div>
@@ -1523,15 +1562,15 @@ function Step4Review({
             <div className="space-y-2">
               {research.edgarData ? (
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="text-sm text-emerald-400 font-medium">SEC EDGAR Verified</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="text-sm text-emerald-600 font-medium">SEC EDGAR Verified</span>
                   <span className="text-xs text-slate-500">CIK {research.edgarData.cik}{research.edgarData.ticker ? ` (${research.edgarData.ticker})` : ''}</span>
                   <span className="text-xs text-slate-500">| {research.edgarData.filings?.length || 0} filings sourced</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-blue-400" />
-                  <span className="text-sm text-blue-400">AI-estimated (no SEC filings found)</span>
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="text-sm text-blue-600">AI-estimated (no SEC filings found)</span>
                 </div>
               )}
               <p className="text-xs text-slate-500">{research.dataSources?.join(" | ")}</p>
@@ -1567,12 +1606,12 @@ function Step4Review({
             </div>
           </ReviewSection>
 
-          <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-amber-300">This will replace all existing data</p>
-                <p className="text-xs text-amber-400/70 mt-1">
+                <p className="text-sm font-medium text-amber-800">This will replace all existing data</p>
+                <p className="text-xs text-amber-600 mt-1">
                   All current projects, divisions, company data, and metrics will be replaced with the new {research.companyName} data.
                   The logo will be updated on all pages. Currency will switch to {getCurrencySymbol(research.currency)} ({research.currency}).
                 </p>
@@ -1581,13 +1620,13 @@ function Step4Review({
           </div>
         </div>
 
-        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-700">
-          <button onClick={onBack} className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step4-back">
+        <div className="flex gap-3 mt-8 pt-6 border-t border-slate-200">
+          <button onClick={onBack} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step4-back">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
           <button
             onClick={onApprove}
-            className="flex-[2] py-4 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 rounded-xl font-bold text-lg flex items-center justify-center gap-3"
+            className="flex-[2] py-4 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 rounded-xl font-bold text-lg flex items-center justify-center gap-3 text-white"
             data-testid="button-approve-apply"
           >
             <Rocket className="w-5 h-5" />
@@ -1617,14 +1656,15 @@ function Step5Apply({
       exit={{ opacity: 0, x: -50 }}
       className="max-w-2xl mx-auto"
     >
-      <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 text-center">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
         {error ? (
           <>
-            <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mx-auto mb-4">
-              <AlertCircle className="w-8 h-8 text-red-400" />
+            <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-8 h-8 text-red-500" />
             </div>
-            <h2 className="text-2xl font-bold mb-2">Something went wrong</h2>
-            <p className="text-red-400 text-sm">{error}</p>
+            <h2 className="text-2xl font-bold mb-2 text-slate-900">Something went wrong</h2>
+            <p className="text-red-600 text-sm mb-4">{error}</p>
+            <p className="text-xs text-slate-500">You can go back to review your settings, or try again. If the problem persists, try uploading documents directly instead of relying on automated research.</p>
           </>
         ) : isComplete ? (
           <>
@@ -1632,18 +1672,18 @@ function Step5Apply({
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 200, damping: 15 }}
-              className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-6"
+              className="w-20 h-20 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-6"
             >
-              <CheckCircle2 className="w-10 h-10 text-green-400" />
+              <CheckCircle2 className="w-10 h-10 text-green-500" />
             </motion.div>
-            <h2 className="text-2xl font-bold mb-2" data-testid="text-apply-complete">Dashboard Ready!</h2>
-            <p className="text-slate-400 mb-8">
+            <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-apply-complete">Dashboard Ready!</h2>
+            <p className="text-slate-500 mb-8">
               Your {companyName} enterprise transformation dashboard has been built successfully.
               All data, branding, and projects are in place.
             </p>
             <button
               onClick={onGoToDashboard}
-              className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 mx-auto"
+              className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 mx-auto text-white"
               data-testid="button-go-to-dashboard"
             >
               <Rocket className="w-5 h-5" />
@@ -1652,13 +1692,13 @@ function Step5Apply({
           </>
         ) : (
           <>
-            <div className="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center mx-auto mb-6">
-              <RefreshCw className="w-8 h-8 text-blue-400 animate-spin" />
+            <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-6">
+              <RefreshCw className="w-8 h-8 text-blue-500 animate-spin" />
             </div>
-            <h2 className="text-2xl font-bold mb-2">Building Your Dashboard</h2>
-            <p className="text-slate-400 mb-8">{status}</p>
+            <h2 className="text-2xl font-bold mb-2 text-slate-900">Building Your Dashboard</h2>
+            <p className="text-slate-500 mb-8">{status}</p>
             
-            <div className="w-full bg-slate-700 rounded-full h-3 mb-4">
+            <div className="w-full bg-slate-100 rounded-full h-3 mb-4">
               <motion.div
                 className="h-3 rounded-full bg-gradient-to-r from-blue-500 to-purple-600"
                 initial={{ width: 0 }}
@@ -1676,12 +1716,12 @@ function Step5Apply({
 
 function InfoCard({ label, value, icon: Icon }: { label: string; value?: string | number; icon: any }) {
   return (
-    <div className="bg-slate-900/50 rounded-xl p-4">
+    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
       <div className="flex items-center gap-2 mb-1">
-        <Icon className="w-4 h-4 text-slate-500" />
+        <Icon className="w-4 h-4 text-slate-400" />
         <span className="text-xs text-slate-500">{label}</span>
       </div>
-      <p className="text-white font-medium" data-testid={`text-info-${label.toLowerCase().replace(/\s/g, "-")}`}>
+      <p className="text-slate-900 font-medium" data-testid={`text-info-${label.toLowerCase().replace(/\s/g, "-")}`}>
         {value || "N/A"}
       </p>
     </div>
@@ -1690,8 +1730,8 @@ function InfoCard({ label, value, icon: Icon }: { label: string; value?: string 
 
 function ReviewSection({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
   return (
-    <div className="bg-slate-900/50 rounded-xl p-4">
-      <h4 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
+    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+      <h4 className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
         <Icon className="w-4 h-4" /> {title}
       </h4>
       {children}
@@ -1701,9 +1741,9 @@ function ReviewSection({ title, icon: Icon, children }: { title: string; icon: a
 
 function StatBox({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-slate-800/50 rounded-lg p-3 text-center">
-      <p className="text-2xl font-bold text-white">{value}</p>
-      <p className="text-xs text-slate-400 mt-1">{label}</p>
+    <div className="bg-white border border-slate-200 rounded-lg p-3 text-center">
+      <p className="text-2xl font-bold text-slate-900">{value}</p>
+      <p className="text-xs text-slate-500 mt-1">{label}</p>
     </div>
   );
 }
