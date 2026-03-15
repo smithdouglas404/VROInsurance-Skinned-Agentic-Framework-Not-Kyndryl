@@ -1,10 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-// Using claude-sonnet-4-20250514 as the latest model
-const DEFAULT_MODEL_STR = "claude-sonnet-4-20250514";
+const DEFAULT_MODEL_STR = "claude-sonnet-4-5";
 
 const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
 export async function parsePolicyDocument(policyText: string): Promise<string> {

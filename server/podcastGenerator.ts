@@ -1,7 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage";
 
-const anthropic = new Anthropic();
+const anthropic = new Anthropic({
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+});
 
 const ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1";
 
@@ -297,7 +300,7 @@ Output ONLY a JSON object. CRITICAL: Elise's lines MUST have "speaker": "host". 
 }`;
 
   const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-20250514",
+    model: "claude-sonnet-4-5",
     max_tokens: 6000,
     temperature: 1,
     system: systemPrompt,

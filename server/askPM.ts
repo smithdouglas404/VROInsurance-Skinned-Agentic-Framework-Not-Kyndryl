@@ -1,7 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage";
 
-const anthropic = new Anthropic();
+const anthropic = new Anthropic({
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+});
 
 // Build SAFe 6.0 hierarchy context from database
 async function buildSAFe6Context(): Promise<string> {
@@ -143,7 +146,7 @@ ${safeContext}${contextHint}`;
 
   try {
     const message = await anthropic.messages.create({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-5",
       max_tokens: 2048,
       messages: [
         {

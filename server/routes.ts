@@ -774,12 +774,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // API Key management endpoints
   app.get("/api/ai/check-key", async (_req, res) => {
     try {
-      const hasKey = !!process.env.ANTHROPIC_API_KEY;
+      const hasKey = !!(process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY);
       if (hasKey) {
         const Anthropic = (await import("@anthropic-ai/sdk")).default;
-        const client = new Anthropic();
+        const client = new Anthropic({
+          apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY,
+          baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+        });
         await client.messages.create({
-          model: "claude-sonnet-4-20250514",
+          model: "claude-sonnet-4-5",
           max_tokens: 10,
           messages: [{ role: "user", content: "test" }]
         });

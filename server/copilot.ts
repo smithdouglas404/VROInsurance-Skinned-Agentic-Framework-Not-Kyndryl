@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Express } from 'express';
 
 const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
 
 interface DrilldownContext {
@@ -62,7 +63,7 @@ IMPORTANT: Your analysis MUST be specifically about "${context.entityName}"${con
 Analyze these metrics for any issues (low confidence, at-risk items, budget overruns, missed targets) and provide your assessment as the ${context.agentId.toUpperCase()} Agent.`;
 
       const message = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-4-5',
         max_tokens: 1024,
         messages: [
           { role: 'user', content: userPrompt }
@@ -146,7 +147,7 @@ ${metricsStr}
 Analyze the overall state of this page. Identify any concerns (alerts, risks, at-risk items, budget issues) and provide recommendations. Be specific and actionable.`;
 
       const message = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-4-5',
         max_tokens: 1024,
         messages: [
           { role: 'user', content: userPrompt }
@@ -190,7 +191,7 @@ ${context?.metrics ? Object.entries(context.metrics).map(([k, v]) => `- ${k}: ${
 Respond conversationally but professionally. Be specific and actionable. Keep responses concise (2-4 paragraphs max).`;
 
       const message = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-sonnet-4-5',
         max_tokens: 1024,
         messages: [
           { role: 'user', content: question }

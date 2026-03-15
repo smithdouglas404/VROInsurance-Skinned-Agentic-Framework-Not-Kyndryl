@@ -16,7 +16,11 @@ import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClie
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 10 * 60 * 1000 });
+const anthropic = new Anthropic({
+  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+  timeout: 10 * 60 * 1000,
+});
 
 export interface DivisionData {
   id: string;
@@ -687,7 +691,7 @@ IMPORTANT: Still generate the COMPLETE data model including portfolios, SAFe hie
   }
 
   const message = await anthropic.messages.create({
-    model: "claude-sonnet-4-20250514",
+    model: "claude-sonnet-4-5",
     max_tokens: 32000,
     messages: [{ role: "user", content: prompt }],
   });
@@ -938,7 +942,7 @@ Return a JSON object with:
 Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and risks arrays populated.`;
 
   const docMessage = await anthropic.messages.create({
-    model: "claude-sonnet-4-20250514",
+    model: "claude-sonnet-4-5",
     max_tokens: 32000,
     messages: [{ role: "user", content: prompt }],
   });
