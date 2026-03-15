@@ -1,4 +1,4 @@
-const FMP_BASE = "https://financialmodelingprep.com/api";
+const FMP_BASE = "https://financialmodelingprep.com";
 const FMP_TIMEOUT_MS = 10000;
 
 function getApiKey(): string | null {
@@ -19,6 +19,7 @@ async function fmpFetch(path: string): Promise<any | null> {
       headers: { "Accept": "application/json" },
     });
     if (!res.ok) {
+      const text = await res.text().catch(() => "");
       if (res.status === 401 || res.status === 403) {
         console.warn(`[FMP] Authentication error (${res.status}) — check FMP_API_KEY`);
       } else if (res.status === 429) {
@@ -26,9 +27,17 @@ async function fmpFetch(path: string): Promise<any | null> {
       } else {
         console.warn(`[FMP] Request failed with status ${res.status}`);
       }
+      if (text.includes("Restricted Endpoint") || text.includes("Premium") || text.includes("Legacy")) {
+        console.warn(`[FMP] Endpoint not available on current plan: ${path.split("?")[0]}`);
+      }
       return null;
     }
-    return await res.json();
+    const data = await res.json();
+    if (typeof data === "string" && (data.includes("Restricted") || data.includes("Premium") || data.includes("Legacy"))) {
+      console.warn(`[FMP] Endpoint restricted: ${data.substring(0, 100)}`);
+      return null;
+    }
+    return data;
   } catch (err: any) {
     if (err?.name === "AbortError") {
       console.warn("[FMP] Request timed out");
@@ -54,6 +63,13 @@ export interface FmpProfile {
   image: string;
   fullTimeEmployees: string;
   mktCap: number;
+  marketCap?: number;
+  price?: number;
+  beta?: number;
+  lastDividend?: number;
+  exchange?: string;
+  exchangeFullName?: string;
+  isin?: string;
 }
 
 export interface FmpExecutive {
@@ -84,26 +100,95 @@ export interface FmpCompanyData {
   sources: string[];
 }
 
+const KNOWN_TICKERS: Record<string, string> = {
+  "unipol": "UNI.MI",
+  "unipol gruppo": "UNI.MI",
+  "unipol assicurazioni": "UNI.MI",
+  "unipolsai": "US.MI",
+  "generali": "G.MI",
+  "allianz": "ALV.DE",
+  "axa": "CS.PA",
+  "zurich": "ZURN.SW",
+  "munich re": "MUV2.DE",
+  "bnp paribas": "BNP.PA",
+  "intesa sanpaolo": "ISP.MI",
+  "unicredit": "UCG.MI",
+  "enel": "ENEL.MI",
+  "eni": "ENI.MI",
+  "leonardo": "LDO.MI",
+  "stellantis": "STLAM.MI",
+  "ferrari": "RACE.MI",
+  "siemens": "SIE.DE",
+  "sap": "SAP.DE",
+  "nestle": "NESN.SW",
+  "roche": "ROG.SW",
+  "novartis": "NOVN.SW",
+  "lvmh": "MC.PA",
+  "total": "TTE.PA",
+  "totalenergies": "TTE.PA",
+  "volkswagen": "VOW3.DE",
+  "bmw": "BMW.DE",
+  "daimler": "MBG.DE",
+  "mercedes": "MBG.DE",
+  "basf": "BAS.DE",
+  "bayer": "BAYN.DE",
+  "hsbc": "HSBA.L",
+  "barclays": "BARC.L",
+  "bp": "BP.L",
+  "shell": "SHEL.L",
+  "unilever": "ULVR.L",
+  "astrazeneca": "AZN.L",
+  "glaxosmithkline": "GSK.L",
+  "gsk": "GSK.L",
+};
+
+function lookupKnownTicker(companyName: string): string | null {
+  const normalized = companyName.toLowerCase()
+    .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|s\.?p\.?a\.?|ag|se|n\.?v\.?|s\.?a\.?|group|holdings?|gruppo)$/i, "")
+    .trim();
+  return KNOWN_TICKERS[normalized] || KNOWN_TICKERS[companyName.toLowerCase().trim()] || null;
+}
+
 export async function fetchFmpProfile(ticker: string): Promise<FmpProfile | null> {
-  const data = await fmpFetch(`/v3/profile/${encodeURIComponent(ticker)}`);
+  let data = await fmpFetch(`/stable/profile?symbol=${encodeURIComponent(ticker)}`);
+  if (!data) {
+    data = await fmpFetch(`/api/v3/profile/${encodeURIComponent(ticker)}`);
+  }
   if (!Array.isArray(data) || data.length === 0) return null;
-  return data[0] as FmpProfile;
+  const p = data[0];
+  if (!p.mktCap && p.marketCap) p.mktCap = p.marketCap;
+  return p as FmpProfile;
 }
 
 export async function fetchFmpExecutives(ticker: string): Promise<FmpExecutive[]> {
-  const data = await fmpFetch(`/v3/key-executives/${encodeURIComponent(ticker)}`);
+  let data = await fmpFetch(`/stable/key-executives?symbol=${encodeURIComponent(ticker)}`);
+  if (!data) {
+    data = await fmpFetch(`/api/v3/key-executives/${encodeURIComponent(ticker)}`);
+  }
   if (!Array.isArray(data)) return [];
   return data as FmpExecutive[];
 }
 
 export async function fetchFmpEsg(ticker: string): Promise<FmpEsgScore | null> {
-  const data = await fmpFetch(`/v4/esg-environmental-social-governance-data-ratings?symbol=${encodeURIComponent(ticker)}`);
+  let data = await fmpFetch(`/stable/esg-ratings?symbol=${encodeURIComponent(ticker)}`);
+  if (!data) {
+    data = await fmpFetch(`/api/v4/esg-environmental-social-governance-data-ratings?symbol=${encodeURIComponent(ticker)}`);
+  }
   if (!Array.isArray(data) || data.length === 0) return null;
   return data[0] as FmpEsgScore;
 }
 
 export async function searchFmpTicker(companyName: string): Promise<string | null> {
-  const data = await fmpFetch(`/v3/search?query=${encodeURIComponent(companyName)}&limit=5`);
+  const known = lookupKnownTicker(companyName);
+  if (known) {
+    console.log(`[FMP] Resolved ticker from known list: ${companyName} → ${known}`);
+    return known;
+  }
+
+  let data = await fmpFetch(`/stable/search?query=${encodeURIComponent(companyName)}&limit=5`);
+  if (!data || !Array.isArray(data) || data.length === 0) {
+    data = await fmpFetch(`/api/v3/search?query=${encodeURIComponent(companyName)}&limit=5`);
+  }
   if (!Array.isArray(data) || data.length === 0) return null;
   const match = data.find((d: any) =>
     d.name?.toLowerCase().includes(companyName.toLowerCase().split(" ")[0])
@@ -153,6 +238,8 @@ export function buildFmpContext(data: FmpCompanyData): string {
 
   if (data.profile) {
     const p = data.profile;
+    const cap = p.mktCap || p.marketCap || 0;
+    const capStr = cap >= 1e9 ? `${(cap / 1e9).toFixed(1)}B` : cap >= 1e6 ? `${(cap / 1e6).toFixed(0)}M` : `${cap}`;
     sections.push(`COMPANY PROFILE (Source: Financial Modeling Prep):
 - Full Name: ${p.companyName}
 - Ticker: ${p.symbol}
@@ -160,9 +247,10 @@ export function buildFmpContext(data: FmpCompanyData): string {
 - Sector: ${p.sector} / Industry: ${p.industry}
 - Headquarters: ${p.city}${p.state ? `, ${p.state}` : ""}, ${p.country}
 - Employees: ${p.fullTimeEmployees}
-- Market Cap: $${(p.mktCap / 1e9).toFixed(1)}B
+- Market Cap: ${p.currency || ""}${capStr}
 - Currency: ${p.currency}
 - Website: ${p.website}
+- Exchange: ${p.exchangeFullName || p.exchange || "N/A"}
 - Description: ${p.description?.substring(0, 500) || "N/A"}`);
   }
 

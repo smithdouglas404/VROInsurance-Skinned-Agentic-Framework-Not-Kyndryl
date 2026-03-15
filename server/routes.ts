@@ -5928,6 +5928,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.post("/api/internal/test-research", async (req, res) => {
+    try {
+      const { companyName } = req.body;
+      if (!companyName) return res.status(400).json({ error: "companyName is required" });
+      const research = await researchCompany(companyName);
+      res.json({ research });
+    } catch (err: any) {
+      console.error("[TestResearch] Failed:", err);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   app.post("/api/white-label/research", isAuthenticated, async (req, res) => {
     try {
       const { companyName } = req.body;
