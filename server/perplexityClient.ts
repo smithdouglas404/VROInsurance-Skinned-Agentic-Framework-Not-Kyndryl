@@ -154,6 +154,83 @@ Be thorough and specific. Include exact numbers wherever possible.`;
   };
 }
 
+export async function researchFinancialsWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+  knownDivisions?: string[],
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
+  const countryHint = country ? `, headquartered in ${country}` : "";
+  const industryHint = industry ? `, ${industry} sector` : "";
+  const divsHint = knownDivisions?.length ? `\nKnown business divisions: ${knownDivisions.join(", ")}` : "";
+
+  const systemPrompt = `You are a financial analyst specializing in annual report analysis. Extract precise financial figures, investment plans, and transformation budgets from the most recent annual report and investor presentations. Only report verified data with specific numbers. If you cannot find a figure, say "not disclosed" — never guess.`;
+
+  const query = `I need DETAILED FINANCIAL AND OPERATIONAL DATA from the latest annual report of ${companyName}${domainHint}${industryHint}${countryHint}.${divsHint}
+
+**1. SEGMENT/DIVISION FINANCIALS (for each business segment)**
+- Revenue with currency (current year AND prior year)
+- Operating profit/loss per segment
+- Combined ratio or operating margin per segment (if applicable)
+- Number of employees per segment (if disclosed)
+- Key operational KPIs per segment (e.g. policies in force, claims ratio, AUM, occupancy rate)
+
+**2. GROUP P&L HIGHLIGHTS**
+- Total revenue, gross written premiums, or equivalent top-line metric
+- Operating profit / EBIT
+- Net income / profit after tax
+- Total assets
+- Shareholders' equity / net asset value
+- Return on equity (ROE)
+- Solvency ratio (for insurers) or capital adequacy ratio (for banks)
+
+**3. INVESTMENT & CAPEX**
+- Total capital expenditure (capex) for the year
+- IT spend or technology investment budget (if disclosed)
+- Major investment projects mentioned (with amounts if available)
+- Digital transformation budget or technology roadmap spending
+- R&D expenditure
+
+**4. TRANSFORMATION INITIATIVES FROM THE REPORT**
+- Specific transformation or modernization projects mentioned by name
+- Budget allocated to each (if stated)
+- Timeline or milestones mentioned
+- Technology platforms being adopted (cloud, AI, automation, etc.)
+- Organizational changes or restructuring programs
+
+**5. WORKFORCE & OPERATIONS**
+- Total employees (group level)
+- Employee breakdown by division/geography
+- Training investment
+- Outsourcing or consulting spend (if mentioned)
+- Key operational efficiency metrics
+
+**6. OUTLOOK & TARGETS**
+- Forward-looking financial targets for next 1-3 years
+- Growth targets per segment
+- Cost reduction or efficiency targets
+- Strategic plan period and name
+
+Provide EXACT FIGURES with currency and year. Reference the annual report sections where you found each data point.`;
+
+  console.log(`[Perplexity] Researching financials for ${companyName}...`);
+  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Financial research complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return {
+    content: result.content,
+    citations: result.citations,
+    sources: result.citations.length > 0
+      ? result.citations.map((url: string) => `Perplexity Financial Research: ${url}`)
+      : ["Perplexity Financial Research"],
+  };
+}
+
 export function buildPerplexityContext(result: PerplexityResearchResult): string {
   let context = result.content;
 

@@ -17,7 +17,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { researchWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
+import { researchWithPerplexity, researchFinancialsWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -223,6 +223,7 @@ export interface ResearchResult {
     fmpExecutivesAvailable: boolean;
     dnbAvailable: boolean;
     europeanDataAvailable: boolean;
+    perplexityAvailable: boolean;
   };
   fmpData?: {
     ticker: string;
@@ -597,12 +598,63 @@ function slugify(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
-function generateProjects(divisions: DivisionData[], currency: string, industry: string): ResearchResult["projects"] {
-  const templates = PROJECT_TEMPLATES[industry] || PROJECT_TEMPLATES["default"];
+function matchIndustryTemplates(industry: string): Array<{name: string; desc: string; priority: string; features: string[]}> {
+  const lower = industry.toLowerCase();
+  for (const [key, templates] of Object.entries(PROJECT_TEMPLATES)) {
+    if (key === "default") continue;
+    if (lower.includes(key.toLowerCase())) return templates;
+  }
+  return PROJECT_TEMPLATES["default"];
+}
+
+function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]}>): ResearchResult["projects"] {
+  const templates = matchIndustryTemplates(industry);
   const currUnit = currency === "EUR" ? "€m" : currency === "GBP" ? "£m" : "$m";
   const statuses = ["active", "active", "active", "active", "active", "active", "at-risk", "at-risk", "delayed", "completed"];
   const priorities = ["critical", "high", "high", "medium"];
   const projects: ResearchResult["projects"] = [];
+
+  if (reportProjects && reportProjects.length > 0) {
+    console.log(`[Research] Using ${reportProjects.length} projects extracted from annual report data`);
+    for (let i = 0; i < reportProjects.length; i++) {
+      const rp = reportProjects[i];
+      const projId = slugify(rp.name);
+      const matchedDiv = rp.division
+        ? divisions.find(d => d.name.toLowerCase().includes(rp.division!.toLowerCase()) || rp.division!.toLowerCase().includes(d.name.toLowerCase()))
+        : null;
+      const div = matchedDiv || divisions[i % divisions.length];
+      const startOffset = Math.floor(Math.random() * 6);
+      const duration = 12 + Math.floor(Math.random() * 18);
+      const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
+      const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
+      const budget = rp.budget || (3 + Math.random() * 20).toFixed(1);
+      const feats = rp.features?.length ? rp.features : ["Phase 1 Implementation", "Integration & Testing"];
+
+      projects.push({
+        id: projId,
+        name: rp.name,
+        description: rp.description,
+        divisionId: div?.id || `div-${i}`,
+        status: statuses[i % statuses.length],
+        priority: rp.priority || priorities[i % priorities.length],
+        budgetTotal: String(budget).replace(/[€$£,]/g, ""),
+        budgetUnit: currUnit,
+        startDate: startDate.toISOString().split("T")[0],
+        endDate: endDate.toISOString().split("T")[0],
+        dependsOn: i > 0 && Math.random() > 0.6 ? [slugify(reportProjects[Math.floor(Math.random() * i)].name)] : [],
+        features: feats.map((fname) => ({
+          name: fname,
+          description: `${fname} for ${rp.name}`,
+          storyPoints: String(8 + Math.floor(Math.random() * 13)),
+          stories: [
+            { name: `${fname} - Design & Architecture`, description: `Technical design for ${fname}`, storyPoints: String(3 + Math.floor(Math.random() * 5)) },
+            { name: `${fname} - Implementation`, description: `Core development of ${fname}`, storyPoints: String(5 + Math.floor(Math.random() * 8)) },
+          ],
+        })),
+      });
+    }
+    return projects;
+  }
 
   for (let i = 0; i < Math.min(templates.length, 13); i++) {
     const t = templates[i];
@@ -631,7 +683,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
       startDate: startDate.toISOString().split("T")[0],
       endDate: endDate.toISOString().split("T")[0],
       dependsOn,
-      features: t.features.map((fname, fi) => ({
+      features: t.features.map((fname) => ({
         name: fname,
         description: `${fname} implementation for ${t.name}`,
         storyPoints: String(8 + Math.floor(Math.random() * 13)),
@@ -901,23 +953,36 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.error("[Research] Website scrape failed (non-fatal):", err);
   }
 
+  let perplexityFinancialData: PerplexityResearchResult | null = null;
+  let perplexityFinancialContext = "";
+
   try {
-    console.log(`[Research] Step 1d: Running Perplexity web research for "${companyName}"...`);
+    console.log(`[Research] Step 1d: Running Perplexity web research (2 parallel calls) for "${companyName}"...`);
     const fmpWebsite = fmpData?.profile?.website;
     const fmpIndustryStr = fmpData?.profile?.industry;
     const fmpCountryStr = fmpData?.profile?.country;
-    perplexityData = await researchWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr);
-    if (perplexityData) {
-      perplexityContext = buildPerplexityContext(perplexityData);
-      console.log(`[Research] Perplexity data found: ${perplexityData.citations.length} citations, ${perplexityData.content.length} chars`);
-    } else {
+    const [pxGeneral, pxFinancial] = await Promise.all([
+      researchWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
+      researchFinancialsWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
+    ]);
+    if (pxGeneral) {
+      perplexityData = pxGeneral;
+      perplexityContext = buildPerplexityContext(pxGeneral);
+      console.log(`[Research] Perplexity general data: ${pxGeneral.citations.length} citations, ${pxGeneral.content.length} chars`);
+    }
+    if (pxFinancial) {
+      perplexityFinancialData = pxFinancial;
+      perplexityFinancialContext = buildPerplexityContext(pxFinancial);
+      console.log(`[Research] Perplexity financial data: ${pxFinancial.citations.length} citations, ${pxFinancial.content.length} chars`);
+    }
+    if (!pxGeneral && !pxFinancial) {
       console.log(`[Research] No Perplexity data available for "${companyName}"`);
     }
   } catch (err) {
     console.error("[Research] Perplexity lookup failed (non-fatal):", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext;
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext || !!perplexityFinancialContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
@@ -930,6 +995,11 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   if (perplexityContext) {
     researchData += `\n--- PERPLEXITY WEB RESEARCH (Primary Source — real-time internet search with citations) ---\n${perplexityContext}\n`;
     sourcesList.push("Perplexity Web Research");
+  }
+
+  if (perplexityFinancialContext) {
+    researchData += `\n--- PERPLEXITY FINANCIAL DATA (Annual Report & Segment Financials) ---\n${perplexityFinancialContext}\n`;
+    sourcesList.push("Perplexity Financial Research");
   }
 
   if (edgarContext) {
@@ -1182,10 +1252,53 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
   console.log(`[Research] Extracted ${divs.length} divisions with ${divs.filter(d => d.head && d.head !== "TBD").length} identified heads`);
   console.log(`[Research] Divisions: ${divs.map(d => `${d.name} (${d.head})`).join(", ")}`);
 
+  // Q9: Extract transformation projects from annual report financial data
+  const divNamesForQ9 = divs.map(d => d.name).join(", ");
+  const q9_projects = await callFormatter(`${baseContext}
+Based on the research data, extract or infer specific TRANSFORMATION and INVESTMENT PROJECTS that this company is undertaking or should undertake.
+
+Known divisions: ${divNamesForQ9}
+
+From the annual report, investor presentations, and strategic plan data, identify:
+1. Named digital transformation initiatives
+2. Technology investment programs
+3. Operational improvement projects
+4. Regulatory compliance projects
+5. Customer experience programs
+6. Any capex or IT investment projects mentioned
+
+For each project, estimate a realistic budget based on the company's revenue (${facts.revenue}) and industry norms.
+
+Return JSON:
+{"projects":[{"name":"Specific Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","features":["Feature 1","Feature 2"],"source":"annual report section or inference basis"}]}
+
+Return 10-15 projects. Use REAL project names from the annual report when available.
+For projects not explicitly named, infer realistic ones based on the company's strategic priorities and industry.
+Budget should be in millions (just the number, no currency symbol).`, "report-projects", 6000);
+
+  const rawReportProjects = q9_projects?.projects || [];
+  const validReportProjects = rawReportProjects
+    .filter((p: any) => p?.name && typeof p.name === "string" && p.name.length > 3 && p?.description && typeof p.description === "string")
+    .map((p: any) => ({
+      name: String(p.name).trim().substring(0, 120),
+      description: String(p.description).trim().substring(0, 200),
+      budget: p.budget ? String(p.budget).replace(/[€$£,\s]/g, "") : undefined,
+      priority: ["critical", "high", "medium"].includes(p.priority) ? p.priority : undefined,
+      division: p.division ? String(p.division).trim() : undefined,
+      features: Array.isArray(p.features) ? p.features.filter((f: any) => typeof f === "string").slice(0, 5) : undefined,
+    }));
+
+  const reportProjects = validReportProjects.length >= 5 ? validReportProjects : undefined;
+  if (reportProjects) {
+    console.log(`[Research] Q9 extracted ${reportProjects.length} valid projects from annual report data`);
+  } else {
+    console.log(`[Research] Q9 returned ${rawReportProjects.length} items but only ${validReportProjects.length} valid — falling back to industry templates`);
+  }
+
   const result: ResearchResult = {
     ...facts,
     divisions: divs,
-    projects: generateProjects(divs, facts.currency || "EUR", facts.industry),
+    projects: generateProjects(divs, facts.currency || "EUR", facts.industry, reportProjects),
     projectFinancials: [],
     projectResources: [],
     projectMilestones: [],
@@ -1287,6 +1400,14 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
 
   if (perplexityData) {
     for (const src of perplexityData.sources) {
+      if (!result.dataSources.includes(src)) {
+        result.dataSources.push(src);
+      }
+    }
+  }
+
+  if (perplexityFinancialData) {
+    for (const src of perplexityFinancialData.sources) {
       if (!result.dataSources.includes(src)) {
         result.dataSources.push(src);
       }
