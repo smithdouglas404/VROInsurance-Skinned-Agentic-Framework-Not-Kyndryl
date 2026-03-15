@@ -417,11 +417,12 @@ export default function SegmentPage() {
     "Target": parseFloat(kpi.target2025 || '0') || 0
   }));
 
-  const profitTrend = [
+  const hasFinancials = !!(division.profit2024 || division.profit2023);
+  const profitTrend = hasFinancials ? [
     { year: "2023", profit: division.profit2023 ?? 0 },
     { year: "2024", profit: division.profit2024 ?? 0 },
     { year: "2025 (Proj)", profit: Math.round((division.profit2024 ?? 0) * (1 + ((division.changePercent ?? 0) > 0 ? 0.08 : 0.05))) }
-  ];
+  ] : [];
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
@@ -442,20 +443,22 @@ export default function SegmentPage() {
                 <h1 className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-division-name">
                   {division.name}
                 </h1>
-                <Badge 
-                  variant={(division.changePercent ?? 0) >= 0 ? "default" : "destructive"}
-                  className="text-sm"
-                  data-testid="badge-change-percent"
-                >
-                  {(division.changePercent ?? 0) >= 0 ? "+" : ""}{division.changePercent ?? 0}% YoY
-                </Badge>
+                {division.changePercent ? (
+                  <Badge 
+                    variant={division.changePercent >= 0 ? "default" : "destructive"}
+                    className="text-sm"
+                    data-testid="badge-change-percent"
+                  >
+                    {division.changePercent >= 0 ? "+" : ""}{division.changePercent}% YoY
+                  </Badge>
+                ) : null}
               </div>
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-500">Operating Profit 2024</p>
               <p className="text-3xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
-                {formatMoney(division.profit2024 ?? 0)}
+                {division.profit2024 ? formatMoney(division.profit2024) : "Data Pending"}
               </p>
             </div>
           </div>

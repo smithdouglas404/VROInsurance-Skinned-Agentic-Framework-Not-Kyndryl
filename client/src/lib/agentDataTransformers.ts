@@ -134,7 +134,7 @@ export function getCostCategoriesFromDivisions(mode: DataMode, data: AgentDashbo
     const divProjects = data.projects.filter(p => p.division === div.name);
     const totalBudget = divProjects.reduce((sum, p) => sum + p.budget.total, 0);
     const totalSpent = divProjects.reduce((sum, p) => sum + p.budget.spent, 0);
-    const budget = totalBudget > 0 ? Math.round(totalBudget) : Math.round(div.profit2024 * 0.12);
+    const budget = totalBudget > 0 ? Math.round(totalBudget) : Math.round((div.profit2024 || 500) * 0.12);
     const spent = totalSpent > 0 ? Math.round(totalSpent) : Math.round(budget * (0.75 + (i * 0.03)));
     const forecast = Math.round(budget * mult.forecastEfficiency);
     const variance = budget > 0 ? Math.round(((forecast - budget) / budget) * 100 * 10) / 10 : 0;
@@ -758,7 +758,7 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
       ...okr,
       division: d.name,
       ceo: d.ceo,
-      profit: d.profit2024,
+      profit: d.profit2024 || 0,
       projects: data.projects.filter(p => p.division === d.name)
     }))
   );
@@ -832,7 +832,7 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
 
 export function getCompanyMetrics(data: AgentDashboardData) {
   return {
-    totalProfit: data.divisions.reduce((sum, d) => sum + d.profit2024, 0),
+    totalProfit: data.divisions.reduce((sum, d) => sum + (d.profit2024 || 0), 0),
     totalEmployees: data.companyOverview.employees,
     aum: data.companyOverview.assetsUnderManagement,
     divisions: data.divisions.length,
