@@ -19,7 +19,7 @@ import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useUnipolData';
-import { formatMoney } from '@/lib/formatters';
+import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from '@/lib/formatters';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
@@ -430,16 +430,16 @@ export default function FinOpsDashboard() {
                       style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
                     >
                       <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                      <p className="text-2xl font-bold" style={{ color: segment.color }}>{segment.profit2024 ? formatMoney(segment.profit2024) : "N/A"}</p>
-                      {segment.changePercent ? (
+                      <p className="text-2xl font-bold" style={{ color: segment.color }}>{formatFinancial(segment.profit2024)}</p>
+                      {hasFinancialData(segment.changePercent) ? (
                         <div className="flex items-center gap-1 mt-1">
-                          {segment.changePercent >= 0 ? (
+                          {(segment.changePercent ?? 0) >= 0 ? (
                             <ArrowUpRight className="h-4 w-4 text-green-500" />
                           ) : (
                             <ArrowDownRight className="h-4 w-4 text-red-500" />
                           )}
-                          <span className={`text-sm font-medium ${segment.changePercent >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {segment.changePercent >= 0 ? '+' : ''}{segment.changePercent}%
+                          <span className={`text-sm font-medium ${(segment.changePercent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {formatPercent(segment.changePercent)}
                           </span>
                         </div>
                       ) : (

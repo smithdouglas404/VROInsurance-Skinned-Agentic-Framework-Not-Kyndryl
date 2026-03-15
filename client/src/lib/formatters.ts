@@ -14,18 +14,43 @@ function getSymbol(): string {
   return symbols[currency.toUpperCase()] || currency;
 }
 
-export function formatMoney(valueInMillions: number): string {
+export function formatMoney(valueInMillions: number | null | undefined): string {
+  if (valueInMillions === null || valueInMillions === undefined) {
+    return "N/A";
+  }
+  if (valueInMillions === 0) {
+    const sym = getSymbol();
+    return `${sym}0`;
+  }
   const sym = getSymbol();
-  if (valueInMillions >= 1000) {
+  if (Math.abs(valueInMillions) >= 1000) {
     return `${sym}${(valueInMillions / 1000).toFixed(1)}B`;
   }
-  if (valueInMillions >= 1) {
+  if (Math.abs(valueInMillions) >= 1) {
     return `${sym}${valueInMillions.toFixed(1)}M`;
   }
-  if (valueInMillions >= 0.001) {
+  if (Math.abs(valueInMillions) >= 0.001) {
     return `${sym}${(valueInMillions * 1000).toFixed(0)}K`;
   }
-  return `${sym}${valueInMillions.toFixed(2)}M`;
+  return `${sym}0`;
+}
+
+export function formatFinancial(valueInMillions: number | null | undefined, pendingLabel: string = "Data Pending"): string {
+  if (valueInMillions === null || valueInMillions === undefined || valueInMillions === 0) {
+    return pendingLabel;
+  }
+  return formatMoney(valueInMillions);
+}
+
+export function formatPercent(value: number | null | undefined, pendingLabel: string = "—"): string {
+  if (value === null || value === undefined) {
+    return pendingLabel;
+  }
+  return `${value >= 0 ? "+" : ""}${value}%`;
+}
+
+export function hasFinancialData(value: number | null | undefined): boolean {
+  return value !== null && value !== undefined && value !== 0;
 }
 
 export function formatValueInMillions(valueInMillions: number): string {
@@ -58,7 +83,7 @@ export function formatLargeNumber(value: number, unit: string = ''): string {
   return `${value}${unit}`;
 }
 
-export function formatPercent(value: number, decimals: number = 1): string {
+export function formatPercentSimple(value: number, decimals: number = 1): string {
   return `${value.toFixed(decimals)}%`;
 }
 

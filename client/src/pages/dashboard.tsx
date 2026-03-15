@@ -31,7 +31,7 @@ import { Scenario, scenarios, lgAnnualReportData } from "@/lib/scenarios";
 import { useDivisions } from "@/hooks/useUnipolData";
 import { useVroMetrics } from "@/hooks/useVroMetrics";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
-import { formatMoney } from "@/lib/formatters";
+import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
 import { colors } from "@/lib/designTokens";
 import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
@@ -735,10 +735,10 @@ function DashboardContent() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-gray-500">{segment.name}</p>
-                      <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{segment.profit2024 ? formatMoney(segment.profit2024) : "N/A"}</p>
-                      {segment.changePercent ? (
-                        <Badge variant={segment.changePercent >= 0 ? "default" : "destructive"} className="text-xs mt-1">
-                          {segment.changePercent >= 0 ? "+" : ""}{segment.changePercent}%
+                      <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                      {hasFinancialData(segment.changePercent) ? (
+                        <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                          {formatPercent(segment.changePercent)}
                         </Badge>
                       ) : (
                         <span className="text-xs text-slate-400 mt-1 inline-block">Data Pending</span>

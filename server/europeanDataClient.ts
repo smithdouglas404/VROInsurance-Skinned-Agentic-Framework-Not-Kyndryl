@@ -127,7 +127,7 @@ function inferIrPageUrls(companyName: string, websiteUrl?: string, fmpCountry?: 
   return uniqueUrls;
 }
 
-async function fetchPageHtml(url: string): Promise<string | null> {
+export async function fetchPageHtml(url: string): Promise<string | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), SCRAPE_TIMEOUT_MS);
 
@@ -156,7 +156,7 @@ async function fetchPageHtml(url: string): Promise<string | null> {
   }
 }
 
-function extractPdfLinksFromHtml(html: string, baseUrl: string): { annualReports: string[]; sfcrReports: string[] } {
+export function extractPdfLinksFromHtml(html: string, baseUrl: string): { annualReports: string[]; sfcrReports: string[] } {
   const annualReports: string[] = [];
   const sfcrReports: string[] = [];
 
@@ -270,7 +270,7 @@ function extractLeadershipFromHtml(html: string): string[] {
   return uniqueLeaders.slice(0, 10);
 }
 
-async function extractTextFromPdfUrl(url: string): Promise<string | null> {
+export async function extractTextFromPdfUrl(url: string): Promise<string | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000);
 

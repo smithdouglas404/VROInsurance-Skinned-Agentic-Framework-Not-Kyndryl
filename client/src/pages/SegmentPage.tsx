@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAIAlerts, useBenchmarks, useFullDivision } from "@/hooks/useUnipolData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
-import { formatMoney, formatValueWithUnit } from "@/lib/formatters";
+import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
@@ -443,13 +443,13 @@ export default function SegmentPage() {
                 <h1 className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-division-name">
                   {division.name}
                 </h1>
-                {division.changePercent ? (
+                {hasFinancialData(division.changePercent) ? (
                   <Badge 
-                    variant={division.changePercent >= 0 ? "default" : "destructive"}
+                    variant={(division.changePercent ?? 0) >= 0 ? "default" : "destructive"}
                     className="text-sm"
                     data-testid="badge-change-percent"
                   >
-                    {division.changePercent >= 0 ? "+" : ""}{division.changePercent}% YoY
+                    {formatPercent(division.changePercent)} YoY
                   </Badge>
                 ) : null}
               </div>
@@ -458,7 +458,7 @@ export default function SegmentPage() {
             <div className="text-right">
               <p className="text-sm text-gray-500">Operating Profit 2024</p>
               <p className="text-3xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
-                {division.profit2024 ? formatMoney(division.profit2024) : "Data Pending"}
+                {formatFinancial(division.profit2024)}
               </p>
             </div>
           </div>

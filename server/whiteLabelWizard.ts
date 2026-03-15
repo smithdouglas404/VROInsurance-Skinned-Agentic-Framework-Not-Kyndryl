@@ -17,7 +17,7 @@ import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./e
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
-import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
+import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, extractTextFromPdfUrl, extractPdfLinksFromHtml, fetchPageHtml, type EuropeanCompanyData } from "./europeanDataClient";
 import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, researchGovernanceOcmWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
@@ -1314,7 +1314,8 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
   const q2_divisions = callFormatter(`${baseContext}
 What are the main business divisions/areas/brands of this company? Return JSON:
 {"divisions":[{"id":"div-slug","name":"Real division or brand name","head":"Leader full name","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","description":"Brief description under 50 chars","color":"#hex"}]}
-List ALL real divisions, business lines, and major brands (typically 4-8). Include the leader/head of each if known. Use real names from the research, not generic labels.`, "divisions", 4000);
+List ALL real divisions, business lines, and major brands (typically 4-8). Include the leader/head of each if known. Use real names from the research, not generic labels.
+CRITICAL: revenue, revenueLastYear, and yoyChange MUST contain real financial figures from annual reports or research. Never return "0", "$0", or "€0" — if data is unavailable for a division, use null. Search the research context thoroughly for segment/divisional revenue breakdowns.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -1437,6 +1438,190 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
     div.revenue = cleanValue(div.revenue) || "TBD";
     div.revenueLastYear = cleanValue(div.revenueLastYear) || "";
     div.yoyChange = cleanValue(div.yoyChange) || "";
+  }
+
+  function isSafePublicUrl(urlStr: string): boolean {
+    try {
+      const parsed = new URL(urlStr);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+      const host = parsed.hostname.toLowerCase();
+      if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "[::1]") return false;
+      if (host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) return false;
+      if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
+      if (host.startsWith("169.254.")) return false;
+      return true;
+    } catch { return false; }
+  }
+
+  const divisionsNeedingFinancials = mergedDivisions.filter(d => {
+    const rev = (d.revenue || "").toString().toLowerCase().trim();
+    return !rev || rev === "tbd" || rev === "n/a" || rev === "0" || rev === "€0" || rev === "$0" || rev === "unknown";
+  });
+
+  if (divisionsNeedingFinancials.length > 0) {
+    console.log(`[Research] ⚠ ${divisionsNeedingFinancials.length}/${mergedDivisions.length} divisions missing revenue data — initiating Annual Report PDF fallback...`);
+
+    let annualReportPdfText: string | null = null;
+    const companyWebsite = fmpWebsite || "";
+    const divNamesForSearch = mergedDivisions.map(d => d.name);
+
+    try {
+      let pdfUrl: string | null = null;
+
+      if (europeanData?.annualReportText) {
+        annualReportPdfText = europeanData.annualReportText;
+        console.log(`[Research] Re-using already-extracted annual report PDF text (${annualReportPdfText.length} chars)`);
+      } else if (europeanData?.annualReportUrl) {
+        console.log(`[Research] Downloading annual report PDF from European IR: ${europeanData.annualReportUrl}`);
+        annualReportPdfText = await extractTextFromPdfUrl(europeanData.annualReportUrl);
+      }
+
+      if (!annualReportPdfText) {
+        console.log(`[Research] No cached annual report — searching for annual report PDF via Perplexity...`);
+        if (process.env.PERPLEXITY_API_KEY) {
+          try {
+            const pxController = new AbortController();
+            const pxTimeout = setTimeout(() => pxController.abort(), 15000);
+            const pxRes = await fetch("https://api.perplexity.ai/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${process.env.PERPLEXITY_API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              signal: pxController.signal,
+              body: JSON.stringify({
+                model: "sonar",
+                messages: [
+                  { role: "system", content: "You find direct PDF download URLs for annual reports. Return ONLY the URL, nothing else." },
+                  { role: "user", content: `Find the direct PDF download URL for the most recent annual report (2023 or 2024) of ${companyName}. Look on their investor relations page${companyWebsite ? ` at ${companyWebsite}` : ""}. I need a direct link ending in .pdf. Return ONLY the URL.` }
+                ],
+                max_tokens: 500,
+              }),
+            });
+            clearTimeout(pxTimeout);
+            if (pxRes.ok) {
+              const pxJson = await pxRes.json();
+              const pxText = pxJson?.choices?.[0]?.message?.content || "";
+              const urlMatch = pxText.match(/https?:\/\/[^\s"'<>]+\.pdf/i);
+              if (urlMatch && isSafePublicUrl(urlMatch[0])) {
+                pdfUrl = urlMatch[0];
+                console.log(`[Research] Perplexity found annual report PDF: ${pdfUrl}`);
+              } else if (urlMatch) {
+                console.warn(`[Research] Perplexity returned unsafe URL, skipping: ${urlMatch[0]}`);
+              }
+            }
+          } catch (err: any) {
+            console.warn(`[Research] Perplexity PDF URL search failed: ${err.message}`);
+          }
+        }
+
+        if (!pdfUrl) {
+          console.log(`[Research] Trying direct IR page scrape for PDF links...`);
+          const irPaths = [
+            "/investor-relations", "/investors", "/en/investor-relations",
+            "/investor-relations/annual-report", "/investors/annual-reports",
+            "/investors/financial-reports", "/en/investors",
+          ];
+          const baseUrls: string[] = [];
+          if (companyWebsite) baseUrls.push(companyWebsite.replace(/\/$/, ""));
+
+          const cleaned = companyName.toLowerCase()
+            .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|s\.?p\.?a\.?|ag|se|n\.?v\.?|s\.?a\.?|group|holdings?)$/i, "")
+            .trim();
+          const slug = cleaned.replace(/[^a-z0-9]+/g, "");
+          for (const tld of [".com", ".it", ".de", ".fr", ".group", ".eu", ".co.uk"]) {
+            baseUrls.push(`https://www.${slug}${tld}`);
+          }
+
+          for (const base of baseUrls) {
+            if (pdfUrl) break;
+            for (const path of irPaths) {
+              if (pdfUrl) break;
+              const irUrl = `${base}${path}`;
+              try {
+                const html = await fetchPageHtml(irUrl);
+                if (html && html.length > 500) {
+                  const { annualReports } = extractPdfLinksFromHtml(html, irUrl);
+                  const safeReports = annualReports.filter(u => isSafePublicUrl(u));
+                  if (safeReports.length > 0) {
+                    pdfUrl = safeReports[0];
+                    console.log(`[Research] Found annual report PDF link on ${irUrl}: ${pdfUrl}`);
+                  }
+                }
+              } catch {}
+            }
+          }
+        }
+
+        if (pdfUrl) {
+          console.log(`[Research] Downloading annual report PDF: ${pdfUrl}`);
+          annualReportPdfText = await extractTextFromPdfUrl(pdfUrl);
+          if (annualReportPdfText) {
+            console.log(`[Research] Extracted ${annualReportPdfText.length} chars from annual report PDF`);
+          } else {
+            console.log(`[Research] Failed to extract text from PDF: ${pdfUrl}`);
+          }
+        }
+      }
+
+      if (annualReportPdfText && annualReportPdfText.length > 200) {
+        console.log(`[Research] Extracting segment financials from annual report PDF text...`);
+        const segmentExtraction = await callFormatter(`You are given the text content of a company's annual report. Extract the revenue/premium figures for each business division/segment.
+
+ANNUAL REPORT TEXT (first 25000 chars):
+${annualReportPdfText.substring(0, 25000)}
+
+DIVISIONS TO FIND DATA FOR:
+${divNamesForSearch.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+
+Return JSON with the financial data for each division:
+{"segmentFinancials":[{"divisionName":"Exact division name from list above","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","source":"page X of annual report"}]}
+
+RULES:
+- Match each division to the closest segment in the annual report (e.g. "Non-Life Insurance" might be "P&C" or "Danni" in Italian reports)
+- Use the EXACT currency and format from the report (e.g. €9,612m = "€9.6B")
+- Convert millions to billions where appropriate for readability
+- If a segment cannot be found in the report, omit it from the array
+- Never return "0" or "€0" — only return real figures`, "segment-financials-from-pdf", 4000);
+
+        if (segmentExtraction?.segmentFinancials?.length > 0) {
+          let patched = 0;
+          for (const seg of segmentExtraction.segmentFinancials) {
+            const sName = (seg.divisionName || "").toLowerCase().trim();
+            if (!sName || sName.length < 3) continue;
+            const div = mergedDivisions.find(d => {
+              const dName = d.name.toLowerCase().trim();
+              if (!dName || dName.length < 3) return false;
+              if (dName === sName) return true;
+              const dTokens = dName.split(/[\s-]+/).filter(t => t.length > 2);
+              const sTokens = sName.split(/[\s-]+/).filter(t => t.length > 2);
+              const overlap = dTokens.filter(t => sTokens.some(s => s.includes(t) || t.includes(s)));
+              return overlap.length >= Math.min(dTokens.length, sTokens.length, 1) && overlap.length > 0;
+            });
+            if (div) {
+              const revLower = (div.revenue || "").toString().toLowerCase().trim();
+              const needsRevenue = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "€0" || revLower === "$0" || revLower === "unknown";
+              if (needsRevenue && seg.revenue) {
+                console.log(`[Research] 📊 Patching "${div.name}" revenue: ${div.revenue} → ${seg.revenue} (from annual report)`);
+                div.revenue = seg.revenue;
+                if (seg.revenueLastYear) div.revenueLastYear = seg.revenueLastYear;
+                if (seg.yoyChange) div.yoyChange = seg.yoyChange;
+                patched++;
+              }
+            }
+          }
+          console.log(`[Research] ✅ Patched ${patched}/${divisionsNeedingFinancials.length} divisions with annual report financial data`);
+        } else {
+          console.log(`[Research] Annual report PDF did not yield structured segment financials`);
+        }
+      } else {
+        console.log(`[Research] No annual report PDF text available — division financials remain as-is`);
+      }
+    } catch (err: any) {
+      console.error(`[Research] Annual report financial fallback failed (non-fatal): ${err.message}`);
+    }
+  } else {
+    console.log(`[Research] ✅ All ${mergedDivisions.length} divisions have revenue data — no annual report fallback needed`);
   }
 
   const facts = {
