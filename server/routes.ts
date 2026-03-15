@@ -10,7 +10,8 @@ import { invalidateConfigCache } from "./storage";
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
 import { generateExecutiveInsights, refreshInsights } from "./executiveInsights";
-import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { requireAdmin, requireRole } from "./roleMiddleware";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
@@ -121,7 +122,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/insights/executive/refresh", async (_req, res) => {
+  app.post("/api/insights/executive/refresh", isAuthenticated, async (_req, res) => {
     try {
       const insights = await refreshInsights();
       res.json(insights);
@@ -166,7 +167,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/chat/messages", async (req, res) => {
+  app.post("/api/chat/messages", isAuthenticated, async (req, res) => {
     try {
       const { sessionId, role, content, pageContext } = req.body;
       if (!sessionId || !role || !content) {
@@ -215,7 +216,7 @@ export async function registerRoutes(
   });
 
   // Podcast generation endpoints
-  app.post("/api/podcast/generate", async (req, res) => {
+  app.post("/api/podcast/generate", isAuthenticated, async (req, res) => {
     try {
       const bypassCode = req.body?.code;
       const todayCount = await storage.getTodayPodcastCount();
@@ -277,7 +278,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/podcast/:id", async (req, res) => {
+  app.delete("/api/podcast/:id", isAuthenticated, async (req, res) => {
     try {
       const deleted = await storage.deletePodcast(req.params.id);
       if (!deleted) {
@@ -300,7 +301,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/policies/upload-pdf", upload.single('pdf'), async (req, res) => {
+  app.post("/api/policies/upload-pdf", isAuthenticated, upload.single('pdf'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No PDF file uploaded" });
@@ -361,7 +362,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/policies/parse", async (req, res) => {
+  app.post("/api/policies/parse", isAuthenticated, async (req, res) => {
     try {
       const parsed = parsePolicyRequestSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -387,7 +388,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/policies/:id", async (req, res) => {
+  app.delete("/api/policies/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.deletePolicy(req.params.id);
       res.json({ success: true });
@@ -423,7 +424,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/policies/:id/business-units", async (req, res) => {
+  app.post("/api/policies/:id/business-units", isAuthenticated, async (req, res) => {
     try {
       const { businessUnitId } = req.body;
       if (!businessUnitId) {
@@ -439,7 +440,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/policies/:id/business-units/:buId", async (req, res) => {
+  app.delete("/api/policies/:id/business-units/:buId", isAuthenticated, async (req, res) => {
     try {
       await storage.unlinkPolicyFromBusinessUnit(req.params.id, req.params.buId);
       res.json({ success: true });
@@ -457,7 +458,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/policies/:id/projects", async (req, res) => {
+  app.post("/api/policies/:id/projects", isAuthenticated, async (req, res) => {
     try {
       const { projectId, impactLevel } = req.body;
       if (!projectId) {
@@ -474,7 +475,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/policies/:id/projects/:projId", async (req, res) => {
+  app.delete("/api/policies/:id/projects/:projId", isAuthenticated, async (req, res) => {
     try {
       await storage.unlinkPolicyFromProject(req.params.id, req.params.projId);
       res.json({ success: true });
@@ -552,7 +553,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/agents/memory", async (req, res) => {
+  app.post("/api/agents/memory", isAuthenticated, async (req, res) => {
     try {
       const parsed = agentMemorySchema.safeParse(req.body);
       if (!parsed.success) {
@@ -575,7 +576,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/agents/patterns", async (req, res) => {
+  app.post("/api/agents/patterns", isAuthenticated, async (req, res) => {
     try {
       const parsed = agentPatternSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -599,7 +600,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/agents/tasks", async (req, res) => {
+  app.post("/api/agents/tasks", isAuthenticated, async (req, res) => {
     try {
       const parsed = agentTaskSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -612,7 +613,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/agents/tasks/:taskId/status", async (req, res) => {
+  app.patch("/api/agents/tasks/:taskId/status", isAuthenticated, async (req, res) => {
     try {
       const statusSchema = z.object({ status: z.enum(['pending', 'in_progress', 'completed', 'cancelled']) });
       const parsed = statusSchema.safeParse(req.body);
@@ -626,7 +627,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/ai/lifecycle-insight", async (req, res) => {
+  app.post("/api/ai/lifecycle-insight", isAuthenticated, async (req, res) => {
     try {
       const { metrics, funnel, recentChanges } = req.body;
       const insight = await generateLifecycleInsight(metrics, funnel, recentChanges);
@@ -648,7 +649,7 @@ export async function registerRoutes(
     }).optional()
   });
 
-  app.post("/api/ai/ask-pm", async (req, res) => {
+  app.post("/api/ai/ask-pm", isAuthenticated, async (req, res) => {
     try {
       const parsed = askPMSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -740,7 +741,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/ai/executive-summary", async (req, res) => {
+  app.post("/api/ai/executive-summary", isAuthenticated, async (req, res) => {
     try {
       const { projectId, projectName, projectData } = req.body;
       if (!projectId) {
@@ -795,7 +796,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/admin/api-keys", async (req, res) => {
+  app.post("/api/admin/api-keys", requireAdmin(), async (req, res) => {
     try {
       const { key, value } = req.body;
       if (!key || !value) {
@@ -1045,7 +1046,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/projects/ingest", async (req, res) => {
+  app.post("/api/projects/ingest", isAuthenticated, async (req, res) => {
     try {
       const projectData = req.body;
       if (!projectData.name || !projectData.bu) {
@@ -1788,7 +1789,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/interventions", async (req, res) => {
+  app.post("/api/interventions", isAuthenticated, async (req, res) => {
     try {
       const intervention = await storage.createIntervention(req.body);
       
@@ -1810,7 +1811,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/interventions/approve", async (req, res) => {
+  app.post("/api/interventions/approve", isAuthenticated, async (req, res) => {
     try {
       const { interventionId, userId } = req.body;
       if (!interventionId) {
@@ -1829,7 +1830,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/interventions/dismiss", async (req, res) => {
+  app.post("/api/interventions/dismiss", isAuthenticated, async (req, res) => {
     try {
       const { interventionId, userId } = req.body;
       if (!interventionId) {
@@ -1849,7 +1850,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Audit Trail endpoints for traceability
-  app.post("/api/audit-trail", async (req, res) => {
+  app.post("/api/audit-trail", isAuthenticated, async (req, res) => {
     try {
       const entry = await storage.createAuditTrail(req.body);
       res.json({ success: true, confirmationCode: entry.confirmationCode, entry });
@@ -1906,8 +1907,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.status(500).json({ error: "Failed to create discussion" });
     }
   };
-  app.post("/api/discussions", createDiscussionHandler);
-  app.post("/api/agent-discussions", createDiscussionHandler);
+  app.post("/api/discussions", isAuthenticated, createDiscussionHandler);
+  app.post("/api/agent-discussions", isAuthenticated, createDiscussionHandler);
 
   const getMessagesHandler = async (req: any, res: any) => {
     try {
@@ -1933,11 +1934,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.status(500).json({ error: "Failed to add discussion message" });
     }
   };
-  app.post("/api/discussions/:discussionId/messages", addMessageHandler);
-  app.post("/api/agent-discussions/:discussionId/messages", addMessageHandler);
+  app.post("/api/discussions/:discussionId/messages", isAuthenticated, addMessageHandler);
+  app.post("/api/agent-discussions/:discussionId/messages", isAuthenticated, addMessageHandler);
 
   // Seed Command Center with sample data endpoint
-  app.post("/api/command-center/seed", async (_req, res) => {
+  app.post("/api/command-center/seed", requireAdmin(), async (_req, res) => {
     try {
       const sampleInterventions = [
         {
@@ -2057,7 +2058,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Reset demo data for presentations - clears EVERYTHING
-  app.post("/api/demo/reset", async (_req, res) => {
+  app.post("/api/demo/reset", requireAdmin(), async (_req, res) => {
     try {
       // Clear ALL interventions and activity logs
       await storage.clearInterventions();
@@ -2074,7 +2075,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Full reset - clears and reseeds divisions with correct IDs
-  app.post("/api/demo/reset-divisions", async (_req, res) => {
+  app.post("/api/demo/reset-divisions", requireAdmin(), async (_req, res) => {
     try {
       await storage.forceSeedDivisions();
       
@@ -2089,7 +2090,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed all projects from templates
-  app.post("/api/demo/seed-projects", async (_req, res) => {
+  app.post("/api/demo/seed-projects", requireAdmin(), async (_req, res) => {
     try {
       const existingProjects = await storage.getProjects();
       if (existingProjects.length > 5) {
@@ -2191,7 +2192,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed demo data with autonomy labels AND projects from templates
-  app.post("/api/demo/seed", async (_req, res) => {
+  app.post("/api/demo/seed", requireAdmin(), async (_req, res) => {
     try {
       console.log('[Seed] Starting full demo seed from snapshot...');
       
@@ -2210,7 +2211,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed agent discussions and task queue
-  app.post("/api/demo/seed-agent-data", async (_req, res) => {
+  app.post("/api/demo/seed-agent-data", requireAdmin(), async (_req, res) => {
     try {
       // @ts-ignore - using internal seed methods
       if (typeof storage.seedAgentDiscussions === 'function') {
@@ -2258,7 +2259,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/alerts", async (req, res) => {
+  app.post("/api/alerts", isAuthenticated, async (req, res) => {
     try {
       const alert = await storage.createAlert(req.body);
       res.json({ success: true, alert });
@@ -2268,7 +2269,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/alerts/:id/status", async (req, res) => {
+  app.patch("/api/alerts/:id/status", isAuthenticated, async (req, res) => {
     try {
       const { status, userId } = req.body;
       const alert = await storage.updateAlertStatus(req.params.id, status, userId);
@@ -2279,7 +2280,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/demo/seed-alerts", async (_req, res) => {
+  app.post("/api/demo/seed-alerts", requireAdmin(), async (_req, res) => {
     try {
       const demoAlerts = [
         {
@@ -2433,7 +2434,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/metrics/update", async (req, res) => {
+  app.post("/api/metrics/update", isAuthenticated, async (req, res) => {
     try {
       const { projectId, projectName, metricKey, value } = req.body;
       
@@ -2457,7 +2458,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/metrics/simulate", async (req, res) => {
+  app.post("/api/metrics/simulate", isAuthenticated, async (req, res) => {
     try {
       const { projectId, projectName, metricKey, targetValue, steps = 5 } = req.body;
       
@@ -2524,7 +2525,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/okrs", async (req, res) => {
+  app.post("/api/okrs", isAuthenticated, async (req, res) => {
     try {
       const { okr, keyResults: krs } = req.body;
       if (!okr || !okr.id || !okr.objective) {
@@ -2560,7 +2561,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/kpis", async (req, res) => {
+  app.post("/api/kpis", isAuthenticated, async (req, res) => {
     try {
       const kpi = req.body;
       if (!kpi || !kpi.id || !kpi.name) {
@@ -2574,7 +2575,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/kpis/:id", async (req, res) => {
+  app.patch("/api/kpis/:id", isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;
       const updates = req.body;
@@ -2590,7 +2591,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed OKRs and KPIs endpoint
-  app.post("/api/okrs-kpis/seed", async (req, res) => {
+  app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {
     try {
       const { okrs: okrData, kpis: kpiData } = req.body;
       const createdOkrs = [];
@@ -2646,7 +2647,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/strategic-themes", async (req, res) => {
+  app.post("/api/safe/strategic-themes", isAuthenticated, async (req, res) => {
     try {
       const { insertStrategicThemeSchema } = await import("@shared/schema");
       const validated = insertStrategicThemeSchema.parse(req.body);
@@ -2660,7 +2661,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/seed-themes", async (_req, res) => {
+  app.post("/api/safe/seed-themes", requireAdmin(), async (_req, res) => {
     try {
       const existingThemes = await storage.getStrategicThemes();
       if (existingThemes.length > 0) {
@@ -2730,7 +2731,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/portfolios", async (req, res) => {
+  app.post("/api/safe/portfolios", isAuthenticated, async (req, res) => {
     try {
       const portfolio = await storage.createPortfolio(req.body);
       res.json({ success: true, portfolio });
@@ -2750,7 +2751,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/value-streams", async (req, res) => {
+  app.post("/api/safe/value-streams", isAuthenticated, async (req, res) => {
     try {
       const vs = await storage.createValueStream(req.body);
       res.json({ success: true, valueStream: vs });
@@ -2770,7 +2771,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/arts", async (req, res) => {
+  app.post("/api/safe/arts", isAuthenticated, async (req, res) => {
     try {
       const art = await storage.createArt(req.body);
       res.json({ success: true, art });
@@ -2790,7 +2791,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/teams", async (req, res) => {
+  app.post("/api/safe/teams", isAuthenticated, async (req, res) => {
     try {
       const team = await storage.createTeam(req.body);
       res.json({ success: true, team });
@@ -2810,7 +2811,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/program-increments", async (req, res) => {
+  app.post("/api/safe/program-increments", isAuthenticated, async (req, res) => {
     try {
       const pi = await storage.createProgramIncrement(req.body);
       res.json({ success: true, programIncrement: pi });
@@ -2830,7 +2831,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/safe/epics", async (req, res) => {
+  app.post("/api/safe/epics", isAuthenticated, async (req, res) => {
     try {
       const epic = await storage.createEpic(req.body);
       res.json({ success: true, epic });
@@ -2875,7 +2876,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/source-systems", async (req, res) => {
+  app.post("/api/integrations/source-systems", isAuthenticated, async (req, res) => {
     try {
       const system = await storage.createSourceSystem(req.body);
       res.json({ success: true, sourceSystem: system });
@@ -2884,7 +2885,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/integrations/source-systems/:id/status", async (req, res) => {
+  app.patch("/api/integrations/source-systems/:id/status", isAuthenticated, async (req, res) => {
     try {
       const { status } = req.body;
       await storage.updateSourceSystemStatus(req.params.id, status);
@@ -2894,7 +2895,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/source-systems/:id/connect", async (req, res) => {
+  app.post("/api/integrations/source-systems/:id/connect", isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;
       const { credentials } = req.body;
@@ -2941,7 +2942,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/mcp-adapters", async (req, res) => {
+  app.post("/api/integrations/mcp-adapters", isAuthenticated, async (req, res) => {
     try {
       const adapter = await storage.createMcpAdapter(req.body);
       res.json({ success: true, mcpAdapter: adapter });
@@ -2961,7 +2962,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/field-mappings", async (req, res) => {
+  app.post("/api/integrations/field-mappings", isAuthenticated, async (req, res) => {
     try {
       const mapping = await storage.createFieldMapping(req.body);
       res.json({ success: true, fieldMapping: mapping });
@@ -2992,7 +2993,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/ingestion-jobs", async (req, res) => {
+  app.post("/api/integrations/ingestion-jobs", isAuthenticated, async (req, res) => {
     try {
       const job = await storage.createIngestionJob(req.body);
       res.json({ success: true, ingestionJob: job });
@@ -3007,7 +3008,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   
   const { syncEngine } = await import("./syncEngine");
 
-  app.post("/api/sync/start", async (req, res) => {
+  app.post("/api/sync/start", isAuthenticated, async (req, res) => {
     try {
       const { sourceSystemId, entityTypes, direction } = req.body;
       if (!sourceSystemId || !entityTypes) {
@@ -3021,7 +3022,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/sync/analyze", async (req, res) => {
+  app.post("/api/sync/analyze", isAuthenticated, async (req, res) => {
     try {
       const { sourceSystemId, sampleRecords, sourceEntityType } = req.body;
       if (!sourceSystemId || !sampleRecords || !sourceEntityType) {
@@ -3058,7 +3059,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // AI-Powered Data Analysis for MCP
-  app.post("/api/sync/ai-analyze", async (req, res) => {
+  app.post("/api/sync/ai-analyze", isAuthenticated, async (req, res) => {
     try {
       const { sampleData, sourceSystem, sourceEntityType } = req.body;
       if (!sampleData || !sourceSystem || !sourceEntityType) {
@@ -3089,7 +3090,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // QA Gate Approval Workflow
-  app.post("/api/sync/qa-gate", async (req, res) => {
+  app.post("/api/sync/qa-gate", isAuthenticated, async (req, res) => {
     try {
       const { dataAnalysis, userResponses } = req.body;
       if (!dataAnalysis) {
@@ -3118,7 +3119,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // OPENPROJECT INTEGRATION ENDPOINTS
   // ============================================================================
 
-  app.post("/api/integrations/openproject/test", async (req, res) => {
+  app.post("/api/integrations/openproject/test", isAuthenticated, async (req, res) => {
     try {
       const { baseUrl, apiKey } = req.body;
       if (!baseUrl || !apiKey) {
@@ -3133,7 +3134,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/openproject/projects", async (req, res) => {
+  app.post("/api/integrations/openproject/projects", isAuthenticated, async (req, res) => {
     try {
       const { baseUrl, apiKey } = req.body;
       if (!baseUrl || !apiKey) {
@@ -3148,7 +3149,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/openproject/sync", async (req, res) => {
+  app.post("/api/integrations/openproject/sync", isAuthenticated, async (req, res) => {
     try {
       const { baseUrl, apiKey, projectId } = req.body;
       if (!baseUrl || !apiKey || !projectId) {
@@ -3172,7 +3173,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/integrations/openproject/work-packages", async (req, res) => {
+  app.post("/api/integrations/openproject/work-packages", isAuthenticated, async (req, res) => {
     try {
       const { baseUrl, apiKey, projectId } = req.body;
       if (!baseUrl || !apiKey || !projectId) {
@@ -3264,7 +3265,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed SAFe Hierarchy Data - Unipol Assicurazioni specific
-  app.post("/api/safe/seed", async (_req, res) => {
+  app.post("/api/safe/seed", requireAdmin(), async (_req, res) => {
     try {
       // Check if already seeded
       const existingPortfolios = await storage.getPortfolios();
@@ -3883,7 +3884,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/mcp/sync-jobs", async (req, res) => {
+  app.post("/api/mcp/sync-jobs", isAuthenticated, async (req, res) => {
     try {
       const { insertSyncJobSchema } = await import("@shared/schema");
       const { reloadScheduledJobs } = await import("./syncScheduler");
@@ -3900,7 +3901,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/mcp/sync-jobs/:id", async (req, res) => {
+  app.patch("/api/mcp/sync-jobs/:id", isAuthenticated, async (req, res) => {
     try {
       const { reloadScheduledJobs } = await import("./syncScheduler");
       const updated = await storage.updateSyncJob(req.params.id, req.body);
@@ -3918,7 +3919,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/mcp/sync-jobs/:id", async (req, res) => {
+  app.delete("/api/mcp/sync-jobs/:id", isAuthenticated, async (req, res) => {
     try {
       const { reloadScheduledJobs } = await import("./syncScheduler");
       await storage.deleteSyncJob(req.params.id);
@@ -3934,7 +3935,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Trigger a sync job manually
-  app.post("/api/mcp/sync-jobs/:id/trigger", async (req, res) => {
+  app.post("/api/mcp/sync-jobs/:id/trigger", isAuthenticated, async (req, res) => {
     try {
       const job = await storage.getSyncJob(req.params.id);
       if (!job) {
@@ -4035,7 +4036,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/mcp/webhooks", async (req, res) => {
+  app.post("/api/mcp/webhooks", isAuthenticated, async (req, res) => {
     try {
       const { insertWebhookEndpointSchema } = await import("@shared/schema");
       const parsed = insertWebhookEndpointSchema.parse(req.body);
@@ -4047,7 +4048,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/mcp/webhooks/:id", async (req, res) => {
+  app.patch("/api/mcp/webhooks/:id", isAuthenticated, async (req, res) => {
     try {
       const updated = await storage.updateWebhookEndpoint(req.params.id, req.body);
       if (!updated) {
@@ -4060,7 +4061,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/mcp/webhooks/:id", async (req, res) => {
+  app.delete("/api/mcp/webhooks/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.deleteWebhookEndpoint(req.params.id);
       res.json({ success: true });
@@ -4157,7 +4158,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // MCP PPM ADAPTERS SEED - Pre-configured adapters for recommended PPM tools
   // ============================================================================
 
-  app.post("/api/mcp/seed-ppm-adapters", async (_req, res) => {
+  app.post("/api/mcp/seed-ppm-adapters", requireAdmin(), async (_req, res) => {
     try {
       // Check existing entities for idempotent seeding
       const existingAdapters = await storage.getMcpAdapters();
@@ -4471,7 +4472,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   const { analyzeDataForIngestion, generateClarifyingQuestions, runQaReview, suggestAdditionalTools, detectSourceOntology } = await import("./aiIngestion");
 
   // Create new ingestion session
-  app.post("/api/ingestion/sessions", async (req, res) => {
+  app.post("/api/ingestion/sessions", isAuthenticated, async (req, res) => {
     try {
       const { name, sourceSystemId, mcpAdapterId, sampleData, createdBy } = req.body;
       
@@ -4533,7 +4534,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Run AI analysis on session data
-  app.post("/api/ingestion/sessions/:id/analyze", async (req, res) => {
+  app.post("/api/ingestion/sessions/:id/analyze", isAuthenticated, async (req, res) => {
     try {
       const session = await storage.getIngestionSession(req.params.id);
       if (!session) {
@@ -4588,7 +4589,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Detect source ontology (for non-SAFe data)
-  app.post("/api/ingestion/detect-ontology", async (req, res) => {
+  app.post("/api/ingestion/detect-ontology", isAuthenticated, async (req, res) => {
     try {
       const { sampleData, sourceSystem } = req.body;
       
@@ -4605,7 +4606,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Generate clarifying questions
-  app.post("/api/ingestion/sessions/:id/questions", async (req, res) => {
+  app.post("/api/ingestion/sessions/:id/questions", isAuthenticated, async (req, res) => {
     try {
       const session = await storage.getIngestionSession(req.params.id);
       if (!session) {
@@ -4657,7 +4658,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Answer a clarifying question
-  app.post("/api/ingestion/questions/:id/answer", async (req, res) => {
+  app.post("/api/ingestion/questions/:id/answer", isAuthenticated, async (req, res) => {
     try {
       const { answer, answeredBy } = req.body;
       if (!answer) {
@@ -4694,7 +4695,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Run QA review
-  app.post("/api/ingestion/sessions/:id/qa-review", async (req, res) => {
+  app.post("/api/ingestion/sessions/:id/qa-review", isAuthenticated, async (req, res) => {
     try {
       const session = await storage.getIngestionSession(req.params.id);
       if (!session) {
@@ -4749,7 +4750,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Approve ingestion session
-  app.post("/api/ingestion/sessions/:id/approve", async (req, res) => {
+  app.post("/api/ingestion/sessions/:id/approve", isAuthenticated, async (req, res) => {
     try {
       const session = await storage.getIngestionSession(req.params.id);
       if (!session) {
@@ -4772,7 +4773,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Start ingestion after approval
-  app.post("/api/ingestion/sessions/:id/ingest", async (req, res) => {
+  app.post("/api/ingestion/sessions/:id/ingest", isAuthenticated, async (req, res) => {
     try {
       const session = await storage.getIngestionSession(req.params.id);
       if (!session) {
@@ -4822,7 +4823,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Suggest additional tools
-  app.post("/api/mcp/suggest-tools", async (req, res) => {
+  app.post("/api/mcp/suggest-tools", isAuthenticated, async (req, res) => {
     try {
       const { currentCapabilities, userContext } = req.body;
       const suggestions = await suggestAdditionalTools(
@@ -4897,7 +4898,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     isActive: z.boolean().optional(),
   });
 
-  app.put("/api/vro-metrics/:id", async (req, res) => {
+  app.put("/api/vro-metrics/:id", isAuthenticated, async (req, res) => {
     try {
       const parseResult = updateVroMetricSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -4963,7 +4964,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     category: z.string().optional(),
   });
 
-  app.put("/api/config/:key", async (req, res) => {
+  app.put("/api/config/:key", isAuthenticated, async (req, res) => {
     try {
       const parseResult = setAppConfigSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5095,7 +5096,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     config: z.string().optional(),
   });
 
-  app.post("/api/dashboard/widgets", async (req, res) => {
+  app.post("/api/dashboard/widgets", isAuthenticated, async (req, res) => {
     try {
       const parseResult = createWidgetSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5133,7 +5134,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     config: z.string().optional(),
   });
 
-  app.put("/api/dashboard/widgets/:id", async (req, res) => {
+  app.put("/api/dashboard/widgets/:id", isAuthenticated, async (req, res) => {
     try {
       const parseResult = updateWidgetSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5150,7 +5151,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/dashboard/widgets/:id", async (req, res) => {
+  app.delete("/api/dashboard/widgets/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.deleteDashboardWidget(req.params.id);
       res.json({ success: true });
@@ -5167,7 +5168,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     })),
   });
 
-  app.post("/api/dashboard/widgets/reorder", async (req, res) => {
+  app.post("/api/dashboard/widgets/reorder", isAuthenticated, async (req, res) => {
     try {
       const parseResult = reorderWidgetsSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5251,7 +5252,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     actionUrl: z.string().optional(),
   });
 
-  app.post("/api/notifications", async (req, res) => {
+  app.post("/api/notifications", isAuthenticated, async (req, res) => {
     try {
       const parseResult = createNotificationSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5265,7 +5266,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/notifications/:id/read", async (req, res) => {
+  app.post("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
     try {
       await storage.markNotificationRead(req.params.id);
       res.json({ success: true });
@@ -5275,7 +5276,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/notifications/read-all", async (req, res) => {
+  app.post("/api/notifications/read-all", isAuthenticated, async (req, res) => {
     try {
       const userId = req.query.userId as string | undefined;
       await storage.markAllNotificationsRead(userId);
@@ -5286,7 +5287,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/notifications/:id", async (req, res) => {
+  app.delete("/api/notifications/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.dismissNotification(req.params.id);
       res.json({ success: true });
@@ -5329,7 +5330,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     permissions: z.string().optional(),
   });
 
-  app.put("/api/user-roles/:userId", async (req, res) => {
+  app.put("/api/user-roles/:userId", requireAdmin(), async (req, res) => {
     try {
       const parseResult = upsertUserRoleSchema.safeParse({ ...req.body, userId: req.params.userId });
       if (!parseResult.success) {
@@ -5343,7 +5344,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/user-roles/:userId", async (req, res) => {
+  app.delete("/api/user-roles/:userId", requireAdmin(), async (req, res) => {
     try {
       await storage.deleteUserRole(req.params.userId);
       res.json({ success: true });
@@ -5391,7 +5392,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     createdBy: z.string().optional(),
   });
 
-  app.post("/api/scheduled-reports", async (req, res) => {
+  app.post("/api/scheduled-reports", isAuthenticated, async (req, res) => {
     try {
       const parseResult = createScheduledReportSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5405,7 +5406,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.put("/api/scheduled-reports/:id", async (req, res) => {
+  app.put("/api/scheduled-reports/:id", isAuthenticated, async (req, res) => {
     try {
       const parseResult = createScheduledReportSchema.partial().safeParse(req.body);
       if (!parseResult.success) {
@@ -5422,7 +5423,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/scheduled-reports/:id", async (req, res) => {
+  app.delete("/api/scheduled-reports/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.deleteScheduledReport(req.params.id);
       res.json({ success: true });
@@ -5467,7 +5468,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     requestedBy: z.string().optional(),
   });
 
-  app.post("/api/export-jobs", async (req, res) => {
+  app.post("/api/export-jobs", isAuthenticated, async (req, res) => {
     try {
       const parseResult = createExportJobSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5612,7 +5613,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/tutorials/start", async (req, res) => {
+  app.post("/api/tutorials/start", isAuthenticated, async (req, res) => {
     try {
       const parseResult = tutorialStartSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5642,7 +5643,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/tutorials/:tutorialId/complete", async (req, res) => {
+  app.post("/api/tutorials/:tutorialId/complete", isAuthenticated, async (req, res) => {
     try {
       const userId = getTutorialUserId(req);
       const { tutorialId } = req.params;
@@ -5662,7 +5663,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/tutorials/:tutorialId/skip", async (req, res) => {
+  app.post("/api/tutorials/:tutorialId/skip", isAuthenticated, async (req, res) => {
     try {
       const parseResult = tutorialSkipSchema.safeParse(req.body);
       
@@ -5678,7 +5679,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/tutorials/:tutorialId/reset", async (req, res) => {
+  app.post("/api/tutorials/:tutorialId/reset", isAuthenticated, async (req, res) => {
     try {
       const userId = getTutorialUserId(req);
       const { tutorialId } = req.params;
@@ -5695,7 +5696,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/tutorials/:tutorialId/step", async (req, res) => {
+  app.patch("/api/tutorials/:tutorialId/step", isAuthenticated, async (req, res) => {
     try {
       const parseResult = tutorialStepSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5733,7 +5734,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     projectKey: z.string().optional(),
   });
 
-  app.post("/api/jira/test-connection", async (req, res) => {
+  app.post("/api/jira/test-connection", isAuthenticated, async (req, res) => {
     try {
       const parseResult = jiraConfigSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5749,7 +5750,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/jira/projects", async (req, res) => {
+  app.post("/api/jira/projects", isAuthenticated, async (req, res) => {
     try {
       const parseResult = jiraConfigSchema.safeParse(req.body);
       if (!parseResult.success) {
@@ -5765,7 +5766,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/jira/issues", async (req, res) => {
+  app.post("/api/jira/issues", isAuthenticated, async (req, res) => {
     try {
       const schema = jiraConfigSchema.extend({
         projectKey: z.string().min(1),
@@ -5784,7 +5785,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/jira/sync", async (req, res) => {
+  app.post("/api/jira/sync", isAuthenticated, async (req, res) => {
     try {
       const schema = jiraConfigSchema.extend({
         projectKey: z.string().min(1),
@@ -5807,7 +5808,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/jira/sync-from-adapter/:adapterId", async (req, res) => {
+  app.post("/api/jira/sync-from-adapter/:adapterId", isAuthenticated, async (req, res) => {
     try {
       const client = await createJiraClientFromAdapter(req.params.adapterId);
       if (!client) {
@@ -5837,7 +5838,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/research", async (req, res) => {
+  app.post("/api/white-label/research", isAuthenticated, async (req, res) => {
     try {
       const { companyName } = req.body;
       if (!companyName) {
@@ -5878,7 +5879,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/upload-documents", upload.array("documents", 10), async (req, res) => {
+  app.post("/api/white-label/upload-documents", isAuthenticated, upload.array("documents", 10), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
@@ -5923,7 +5924,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.patch("/api/white-label/config/:id", async (req, res) => {
+  app.patch("/api/white-label/config/:id", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const { id } = req.params;
       const updates: any = { updatedAt: new Date() };
@@ -5940,7 +5941,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/apply/:id", async (req, res) => {
+  app.post("/api/white-label/apply/:id", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const result = await applyWhiteLabel(req.params.id);
       res.json(result);
@@ -5960,7 +5961,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/switch/:id", async (req, res) => {
+  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const { id } = req.params;
       if (id === "default") {
