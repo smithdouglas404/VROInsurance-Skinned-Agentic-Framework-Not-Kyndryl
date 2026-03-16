@@ -149,17 +149,38 @@ function inferIrPageUrls(companyName: string, websiteUrl?: string, fmpCountry?: 
     const countryTld = COUNTRY_TLD_MAP[fmpCountry.toLowerCase().trim()];
     if (countryTld) prioritizedTlds.push(countryTld);
   }
-  for (const tld of [".group", ".eu", ".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".com", ".com.pe", ".com.br", ".com.mx", ".com.co", ".cl", ".com.ar", ".co.jp", ".co.kr", ".com.au", ".ca", ".co.za", ".sg", ".in"]) {
+  const nameNorm = companyName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const isSpanish = /seguros|compania|aseguradora|s\.a\b/i.test(nameNorm);
+  const isPortuguese = /seguros|seguradora|previdencia|s\.a\b/i.test(nameNorm) && /brasil|brazil/i.test(nameNorm);
+  if (isSpanish && !prioritizedTlds.length) {
+    for (const tld of [".com.pe", ".com.mx", ".com.co", ".cl", ".com.ar", ".com", ".es"]) {
+      if (!prioritizedTlds.includes(tld)) prioritizedTlds.push(tld);
+    }
+  }
+  if (isPortuguese && !prioritizedTlds.length) {
+    for (const tld of [".com.br", ".com", ".pt"]) {
+      if (!prioritizedTlds.includes(tld)) prioritizedTlds.push(tld);
+    }
+  }
+  for (const tld of [".com", ".group", ".eu", ".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".com.pe", ".com.br", ".com.mx", ".com.co", ".cl", ".com.ar", ".co.jp", ".co.kr", ".com.au", ".ca", ".co.za", ".sg", ".in"]) {
     if (!prioritizedTlds.includes(tld)) prioritizedTlds.push(tld);
   }
 
-  for (const tld of prioritizedTlds) {
-    urls.push(
-      `https://www.${slug}${tld}/investor-relations`,
-      `https://www.${slug}${tld}/investors`,
-      `https://www.${slugDash}${tld}/investor-relations`,
-      `https://www.${slug}${tld}/en/investor-relations`,
-    );
+  const irPaths = isSpanish
+    ? ["/memoria-integrada", "/memoria-anual", "/informe-anual", "/relaciones-con-inversionistas",
+       "/inversionistas", "/investor-relations", "/investors", "/annual-report", "/ri"]
+    : isPortuguese
+    ? ["/relacoes-com-investidores", "/ri", "/relatorio-anual", "/investor-relations", "/investors", "/annual-report"]
+    : ["/investor-relations", "/investors", "/en/investor-relations", "/annual-report",
+       "/memoria-integrada", "/memoria-anual", "/informe-anual", "/relacoes-com-investidores", "/ri"];
+
+  for (const tld of prioritizedTlds.slice(0, 8)) {
+    for (const path of irPaths) {
+      urls.push(`https://www.${slug}${tld}${path}`);
+    }
+    if (slug !== slugDash) {
+      urls.push(`https://www.${slugDash}${tld}/investor-relations`);
+    }
   }
 
   const seen = new Set<string>();
@@ -384,7 +405,7 @@ export async function researchFromEuropeanSources(
   let irPageHtml: string | null = null;
   let irPageUrl: string | null = null;
 
-  for (const url of irUrls.slice(0, 30)) {
+  for (const url of irUrls.slice(0, 50)) {
     const html = await fetchPageHtml(url);
     if (html && html.length > 500) {
       const lowerHtml = html.toLowerCase();
