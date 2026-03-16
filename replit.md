@@ -25,7 +25,7 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
   - **Deterministic VRO Metrics**: Removed all `Math.random()` from VRO/PMO metric generation. Portfolio ROI computed from project status mix (completed×22 + active×12 + delayed×5). Cost Avoidance = budget × 10% × benefitRealization%. All metrics reproducible.
   - **Governance/OKR Prompt (Q10)**: Three focused questions — (1) governance data for dashboard widgets, (2) 4-6 company-level OKRs connected to projects, (3) business metrics with industry norms.
   - **Multi-Model Extraction**: `grok-3-mini` for JSON formatting, `claude-sonnet-4-5` for rich alerts, `claude-haiku-4-5` as Grok fallback (90s timeout).
-  - **Multi-Tenant Safety**: All `applyWhiteLabel` deletes use `eq(table.configId, cid)` — never global delete. Tables without configId: `vro_metrics`, `notifications`, `agent_task_queue`, `agent_activity_log`, `agent_memory`.
+  - **Multi-Tenant Safety**: Single `purgeConfigData(tx, configId)` function handles ALL data cleanup — used by both `applyWhiteLabel` (re-apply) and `deleteWhiteLabelConfig` (permanent delete). Covers all 33 config-scoped tables plus global tables: VRO metrics (via `dash-${configId}-*` key pattern), notifications (via `sourceId`), agent task queue (via project/portfolio ID subqueries, run BEFORE project deletion), agent activity log + agent memory (via JSON metadata matching). No duplicate delete lists.
   - **70/30 Rule**: Project generation enforces 70% business / 30% technology split.
   - **Dev Endpoints**: `POST /api/internal/rerun-research` and `POST /api/internal/reapply` — both require `NODE_ENV=development`.
 

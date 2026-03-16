@@ -6,9 +6,10 @@ import {
   strategicThemes, valueStreams, arts, teams, epics, alerts,
   projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
   portfolios, interventions, agentMemory,
-  programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog
+  programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
+  risks, capabilities, researchJobs,
 } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, like } from "drizzle-orm";
 import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -2546,6 +2547,59 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
   return JSON.parse(docJsonMatch[0]);
 }
 
+async function purgeConfigData(tx: any, configId: string): Promise<void> {
+  const cid = configId;
+  const cfgFilter = (table: any) => eq(table.configId, cid);
+
+  await tx.delete(agentTaskQueue).where(
+    sql`${agentTaskQueue.targetId}::text = ${cid}
+      OR ${agentTaskQueue.targetId}::text IN (SELECT id FROM projects WHERE config_id = ${cid})
+      OR ${agentTaskQueue.targetId}::text IN (SELECT id FROM portfolios WHERE config_id = ${cid})`
+  );
+  await tx.delete(vroMetrics).where(like(vroMetrics.metricKey, `dash-${cid}-%`));
+  await tx.delete(notifications).where(eq(notifications.sourceId, cid));
+  await tx.delete(agentActivityLog).where(
+    sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cid + '"%'}`
+  );
+  await tx.delete(agentMemory).where(
+    sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + cid + '"%'}`
+  );
+
+  await tx.delete(interventions).where(cfgFilter(interventions));
+  await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
+  await tx.delete(okrsTable).where(cfgFilter(okrsTable));
+  await tx.delete(dependencies).where(cfgFilter(dependencies));
+  await tx.delete(tasks).where(cfgFilter(tasks));
+  await tx.delete(stories).where(cfgFilter(stories));
+  await tx.delete(features).where(cfgFilter(features));
+  await tx.delete(milestones).where(cfgFilter(milestones));
+  await tx.delete(resources).where(cfgFilter(resources));
+  await tx.delete(projectFinancials).where(cfgFilter(projectFinancials));
+  await tx.delete(projectMetricsTable).where(cfgFilter(projectMetricsTable));
+  await tx.delete(projectsTable).where(cfgFilter(projectsTable));
+  await tx.delete(sprints).where(cfgFilter(sprints));
+  await tx.delete(programIncrements).where(cfgFilter(programIncrements));
+  await tx.delete(epics).where(cfgFilter(epics));
+  await tx.delete(teams).where(cfgFilter(teams));
+  await tx.delete(arts).where(cfgFilter(arts));
+  await tx.delete(valueStreams).where(cfgFilter(valueStreams));
+  await tx.delete(strategicThemes).where(cfgFilter(strategicThemes));
+  await tx.delete(portfolios).where(cfgFilter(portfolios));
+  await tx.delete(divisionKpis).where(cfgFilter(divisionKpis));
+  await tx.delete(divisionOkrs).where(cfgFilter(divisionOkrs));
+  await tx.delete(divisionRisks).where(cfgFilter(divisionRisks));
+  await tx.delete(divisions).where(cfgFilter(divisions));
+  await tx.delete(companyOverview).where(cfgFilter(companyOverview));
+  await tx.delete(climateMetrics).where(cfgFilter(climateMetrics));
+  await tx.delete(enterpriseRisks).where(cfgFilter(enterpriseRisks));
+  await tx.delete(enterpriseRiskCategories).where(cfgFilter(enterpriseRiskCategories));
+  await tx.delete(alerts).where(cfgFilter(alerts));
+  await tx.delete(benchmarks).where(cfgFilter(benchmarks));
+  await tx.delete(risks).where(cfgFilter(risks));
+  await tx.delete(capabilities).where(cfgFilter(capabilities));
+  await tx.delete(researchJobs).where(cfgFilter(researchJobs));
+}
+
 export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
@@ -2563,39 +2617,9 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   let taskCount = 0;
 
   await db.transaction(async (tx) => {
-    console.log(`[ApplyWhiteLabel] Clearing config-scoped data for "${research.companyName}" (${configId})...`);
-    const cid = configId;
-    await tx.delete(interventions).where(eq(interventions.configId, cid));
-    await tx.delete(keyResultsTable).where(eq(keyResultsTable.configId, cid));
-    await tx.delete(okrsTable).where(eq(okrsTable.configId, cid));
-    await tx.delete(dependencies).where(eq(dependencies.configId, cid));
-    await tx.delete(tasks).where(eq(tasks.configId, cid));
-    await tx.delete(stories).where(eq(stories.configId, cid));
-    await tx.delete(features).where(eq(features.configId, cid));
-    await tx.delete(milestones).where(eq(milestones.configId, cid));
-    await tx.delete(resources).where(eq(resources.configId, cid));
-    await tx.delete(projectFinancials).where(eq(projectFinancials.configId, cid));
-    await tx.delete(projectMetricsTable).where(eq(projectMetricsTable.configId, cid));
-    await tx.delete(projectsTable).where(eq(projectsTable.configId, cid));
-    await tx.delete(sprints).where(eq(sprints.configId, cid));
-    await tx.delete(programIncrements).where(eq(programIncrements.configId, cid));
-    await tx.delete(epics).where(eq(epics.configId, cid));
-    await tx.delete(teams).where(eq(teams.configId, cid));
-    await tx.delete(arts).where(eq(arts.configId, cid));
-    await tx.delete(valueStreams).where(eq(valueStreams.configId, cid));
-    await tx.delete(strategicThemes).where(eq(strategicThemes.configId, cid));
-    await tx.delete(portfolios).where(eq(portfolios.configId, cid));
-    await tx.delete(divisionKpis).where(eq(divisionKpis.configId, cid));
-    await tx.delete(divisionOkrs).where(eq(divisionOkrs.configId, cid));
-    await tx.delete(divisionRisks).where(eq(divisionRisks.configId, cid));
-    await tx.delete(divisions).where(eq(divisions.configId, cid));
-    await tx.delete(companyOverview).where(eq(companyOverview.configId, cid));
-    await tx.delete(climateMetrics).where(eq(climateMetrics.configId, cid));
-    await tx.delete(enterpriseRisks).where(eq(enterpriseRisks.configId, cid));
-    await tx.delete(enterpriseRiskCategories).where(eq(enterpriseRiskCategories.configId, cid));
-    await tx.delete(alerts).where(eq(alerts.configId, cid));
-    await tx.delete(benchmarks).where(eq(benchmarks.configId, cid));
-    console.log(`[ApplyWhiteLabel] Config data cleared. Inserting fresh data for "${research.companyName}"...`);
+    console.log(`[ApplyWhiteLabel] Purging ALL config-scoped data for "${research.companyName}" (${configId})...`);
+    await purgeConfigData(tx, configId);
+    console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);
 
     await tx.insert(companyOverview).values({
       configId,
@@ -3673,6 +3697,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         message: n.message,
         severity: n.severity,
         source: n.source,
+        sourceId: configId,
         isRead: false,
         isDismissed: false,
       }).onConflictDoNothing();
@@ -3829,40 +3854,7 @@ export async function deleteWhiteLabelConfig(configId: string): Promise<{ succes
   console.log(`[WhiteLabel] Deleting config "${companyName}" (${configId}) and all associated data...`);
 
   await db.transaction(async (tx) => {
-    const cfgFilter = (table: any) => eq(table.configId, configId);
-    await tx.delete(interventions).where(cfgFilter(interventions));
-    await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
-    await tx.delete(okrsTable).where(cfgFilter(okrsTable));
-    await tx.delete(dependencies).where(cfgFilter(dependencies));
-    await tx.delete(tasks).where(cfgFilter(tasks));
-    await tx.delete(stories).where(cfgFilter(stories));
-    await tx.delete(features).where(cfgFilter(features));
-    await tx.delete(milestones).where(cfgFilter(milestones));
-    await tx.delete(resources).where(cfgFilter(resources));
-    await tx.delete(projectFinancials).where(cfgFilter(projectFinancials));
-    await tx.delete(projectMetricsTable).where(cfgFilter(projectMetricsTable));
-    await tx.delete(projectsTable).where(cfgFilter(projectsTable));
-    await tx.delete(sprints).where(cfgFilter(sprints));
-    await tx.delete(programIncrements).where(cfgFilter(programIncrements));
-    await tx.delete(epics).where(cfgFilter(epics));
-    await tx.delete(teams).where(cfgFilter(teams));
-    await tx.delete(arts).where(cfgFilter(arts));
-    await tx.delete(valueStreams).where(cfgFilter(valueStreams));
-    await tx.delete(strategicThemes).where(cfgFilter(strategicThemes));
-    await tx.delete(portfolios).where(cfgFilter(portfolios));
-    await tx.delete(divisionKpis).where(cfgFilter(divisionKpis));
-    await tx.delete(divisionOkrs).where(cfgFilter(divisionOkrs));
-    await tx.delete(divisionRisks).where(cfgFilter(divisionRisks));
-    await tx.delete(divisions).where(cfgFilter(divisions));
-    await tx.delete(companyOverview).where(cfgFilter(companyOverview));
-    await tx.delete(climateMetrics).where(cfgFilter(climateMetrics));
-    await tx.delete(enterpriseRisks).where(cfgFilter(enterpriseRisks));
-    await tx.delete(enterpriseRiskCategories).where(cfgFilter(enterpriseRiskCategories));
-    await tx.delete(alerts).where(cfgFilter(alerts));
-    await tx.delete(benchmarks).where(cfgFilter(benchmarks));
-    await tx.delete(agentMemory).where(
-      sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + configId + '"%'}`
-    );
+    await purgeConfigData(tx, configId);
     await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   });
 
