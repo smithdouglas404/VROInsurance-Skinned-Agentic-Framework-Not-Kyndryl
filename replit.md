@@ -19,6 +19,16 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 
 ## Recent Changes (Mar 2026)
 
+- **Research Prompt Quality Overhaul (Mar 16 2026)**:
+  - **Direct Prompts**: All Perplexity questions simplified — one topic, one sentence, no over-qualification. Risk question (Q7) reduced from 6 paragraphs to 1 focused sentence.
+  - **Division/Segment Hierarchy**: Schema has `level` ("division"/"segment") and `parentId` columns. Dashboard renders hierarchy when segments exist, flat grid otherwise. Unipol: 5 divisions + 5 segments. Pacífico: 3 business segments.
+  - **Deterministic VRO Metrics**: Removed all `Math.random()` from VRO/PMO metric generation. Portfolio ROI computed from project status mix (completed×22 + active×12 + delayed×5). Cost Avoidance = budget × 10% × benefitRealization%. All metrics reproducible.
+  - **Governance/OKR Prompt (Q10)**: Three focused questions — (1) governance data for dashboard widgets, (2) 4-6 company-level OKRs connected to projects, (3) business metrics with industry norms.
+  - **Multi-Model Extraction**: `grok-3-mini` for JSON formatting, `claude-sonnet-4-5` for rich alerts, `claude-haiku-4-5` as Grok fallback (90s timeout).
+  - **Multi-Tenant Safety**: All `applyWhiteLabel` deletes use `eq(table.configId, cid)` — never global delete. Tables without configId: `vro_metrics`, `notifications`, `agent_task_queue`, `agent_activity_log`, `agent_memory`.
+  - **70/30 Rule**: Project generation enforces 70% business / 30% technology split.
+  - **Dev Endpoints**: `POST /api/internal/rerun-research` and `POST /api/internal/reapply` — both require `NODE_ENV=development`.
+
 - **White-Label Client Onboarding Wizard**: 6-step wizard at `/white-label` for re-skinning the entire dashboard for a new corporate client:
   - **Step 0 (NEW)**: Company search/selector — search existing skinned dashboards by name/industry/ticker; click to activate and jump straight to the dashboard; or click "New Client" to create one from scratch
   - Step 1: Enter company name + upload corporate-approved logo
