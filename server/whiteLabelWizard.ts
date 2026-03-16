@@ -1580,65 +1580,53 @@ Generate 3-5 smart questions about gaps in the research data.`, "questions", 200
     await finding("extraction", "ESG Rating", sustainability.sustainabilityData.esgRating, "🌱");
   }
 
-  await progress("Extracting division KPIs and cross-referencing...", 72);
-  // Now get KPIs for each division (separate call so we can reference division names)
-  const divNames = (divisionsRaw?.divisions || []).map((d: any) => d.name).join(", ");
-  const segmentOkrsBlock = segmentOkrsData?.content
-    ? `\n\nSEGMENT OKRs AND KPIs DATA FROM PERPLEXITY (USE THESE AS PRIMARY SOURCE):\n${segmentOkrsData.content}`
-    : "";
-  const q3_kpis = divNames ? await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}${segmentOkrsBlock}
-For these divisions: ${divNames}
-Return KPIs, OKRs, and risks for each division. Use the segment OKRs data above as primary source for real targets and metrics. Return JSON:
-{"divisionDetails":[{"divisionName":"Exact division name","kpis":[{"name":"Industry KPI","value2023":"","value2024":"","target2025":"","unit":"%","trend":"up","status":"on-track","source":"annual report"}],"okrs":[{"objective":"","keyResults":["KR1","KR2","KR3"],"owner":"","dueDate":"2025-12-31"}],"risks":[{"type":"regulatory","level":"high","description":"Brief risk","mitigation":"Brief action"}]}]}
-Include 3 KPIs, 1 OKR, and 1 risk per division. Use the real segment-level targets from the research data.`, "division-kpis", 8000) : null;
+  await progress("Extracting segment KPIs, OKRs, and cross-referencing...", 72);
 
-  // Merge divisions with their KPIs
   const rawDivisions = divisionsRaw?.divisions || [];
-  let divisionDetails = q3_kpis?.divisionDetails || [];
   const leadershipList = leadership?.leadershipInsights || [];
+  const segmentOkrsBlock = segmentOkrsData?.content
+    ? `\n\nSEGMENT DATA FROM PERPLEXITY (USE AS PRIMARY SOURCE):\n${segmentOkrsData.content}`
+    : "";
 
-  // ── VALIDATION + RETRY: Ensure every division has KPIs and OKRs ──
+  // ── PER-SEGMENT KPI + OKR EXTRACTION (1 call per segment — direct, not over-qualified) ──
+  let divisionDetails: any[] = [];
   if (rawDivisions.length > 0) {
-    const divsWithoutKpis = rawDivisions.filter((d: any) => {
-      const detail = divisionDetails.find((dd: any) => dd.divisionName === d.name);
-      return !detail || !detail.kpis || detail.kpis.length === 0;
-    });
-    const divsWithoutOkrs = rawDivisions.filter((d: any) => {
-      const detail = divisionDetails.find((dd: any) => dd.divisionName === d.name);
-      return !detail || !detail.okrs || detail.okrs.length === 0;
-    });
+    console.log(`[Research] Extracting KPIs and OKRs for ${rawDivisions.length} segments individually...`);
 
-    if (divsWithoutKpis.length > 0 || divsWithoutOkrs.length > 0) {
-      const gapNames = [...new Set([...divsWithoutKpis.map((d: any) => d.name), ...divsWithoutOkrs.map((d: any) => d.name)])];
-      console.log(`[Research] ⚠ ${gapNames.length} divisions missing KPIs/OKRs — running targeted retry: ${gapNames.join(", ")}`);
-      await progress?.(`Retrying KPI/OKR extraction for ${gapNames.length} divisions...`, 75);
+    const segmentCalls = rawDivisions.map((div: any) => {
+      return callFormatter(`${baseContext}\n${INDUSTRY_KPIS}${segmentOkrsBlock}
 
-      const retryResult = await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}${segmentOkrsBlock}
-These divisions are MISSING KPIs and OKRs — you MUST generate them: ${gapNames.join(", ")}
-For EACH division listed above, return:
-- Exactly 3 KPIs with realistic values for this industry. Use industry-standard metrics. If you cannot find real values, use realistic estimates based on company size and industry benchmarks.
-- Exactly 1 OKR with 3 measurable key results. Think "voice of the CEO" — what would the division head prioritize?
-- Exactly 1 risk relevant to this division.
+Segment: "${div.name}"
+${div.revenue ? `Revenue: ${div.revenue}` : ""}
+${div.head ? `Head: ${div.head}` : ""}
+${div.description ? `Description: ${div.description}` : ""}
+
+What are the KPIs for "${div.name}"? Give 3-5 industry-standard KPIs with real values from the research data. If exact values are not available, use realistic estimates for a ${facts.industry} company of this size.
+
+What is the strategic OKR for "${div.name}"? One objective with 3 measurable key results that the segment head would set.
+
+What is the main risk facing "${div.name}"?
 
 Return JSON:
-{"divisionDetails":[{"divisionName":"Exact division name","kpis":[{"name":"Industry KPI","value2023":"prior year","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"industry benchmark"}],"okrs":[{"objective":"Strategic objective","keyResults":["KR1 with number","KR2 with number","KR3 with number"],"owner":"Division Head","dueDate":"2025-12-31"}],"risks":[{"type":"operational","level":"medium","description":"Risk description","mitigation":"Mitigation action"}]}]}
-Do NOT return empty arrays. Every division MUST have at least 3 KPIs and 1 OKR.`, "division-kpis-retry", 8000);
+{"divisionName":"${div.name}","kpis":[{"name":"KPI name","value2023":"prior year value","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"data source"}],"okrs":[{"objective":"Strategic objective for this segment","keyResults":["KR1 with measurable target","KR2 with measurable target","KR3 with measurable target"],"owner":"${div.head || "Segment Head"}","dueDate":"2025-12-31"}],"risks":[{"type":"category","level":"high","description":"Risk description","mitigation":"Mitigation action"}]}`, `segment-${div.name.substring(0, 20)}`, 3000);
+    });
 
-      if (retryResult?.divisionDetails) {
-        for (const retryDiv of retryResult.divisionDetails) {
-          const existingIdx = divisionDetails.findIndex((d: any) => d.divisionName === retryDiv.divisionName);
-          if (existingIdx >= 0) {
-            const existing = divisionDetails[existingIdx];
-            if (!existing.kpis?.length && retryDiv.kpis?.length) existing.kpis = retryDiv.kpis;
-            if (!existing.okrs?.length && retryDiv.okrs?.length) existing.okrs = retryDiv.okrs;
-            if (!existing.risks?.length && retryDiv.risks?.length) existing.risks = retryDiv.risks;
-          } else {
-            divisionDetails.push(retryDiv);
-          }
-        }
-        console.log(`[Research] ✅ Retry filled KPIs/OKRs for ${retryResult.divisionDetails.length} divisions`);
+    const segmentResults = await Promise.all(segmentCalls);
+
+    for (let i = 0; i < segmentResults.length; i++) {
+      const result = segmentResults[i];
+      if (result) {
+        divisionDetails.push({
+          divisionName: result.divisionName || rawDivisions[i].name,
+          kpis: result.kpis || [],
+          okrs: result.okrs || [],
+          risks: result.risks || [],
+        });
       }
     }
+
+    const filled = divisionDetails.filter(d => d.kpis?.length > 0).length;
+    console.log(`[Research] ✅ KPI extraction: ${filled}/${rawDivisions.length} segments have KPIs`);
   }
 
   const mergedDivisions: DivisionData[] = rawDivisions.map((div: any) => {
@@ -2203,26 +2191,46 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
   const govResearchOnly = pxDeepResult?.governance ? `--- GOVERNANCE RESEARCH ---\n${pxDeepResult.governance.text}` : "";
   const finResearchOnly = pxDeepResult?.financials ? `--- FINANCIAL RESEARCH ---\n${pxDeepResult.financials.text}` : "";
 
-  // Q10: Governance + OKRs — two focused questions
-  console.log(`[Research] Step 3a: Q10 governance/OKR...`);
-  const q10_govOkr = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
-${companyFacts}
-Divisions: ${divNamesForQ9}
-Projects in system: ${projectSummary}
-${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
+  // Q10a: Governance — standalone call
+  console.log(`[Research] Step 3a: Q10a governance...`);
+  const q10a_governance = callFormatter(`${companyFacts}
 ${govResearchOnly}
 
-Question 1: What governance data do the dashboard widgets need? Extract board composition, committees, compliance frameworks, auditor, and 5-8 compliance items that connect to the projects above or to regulatory deadlines.
+What is the governance structure of this company? Return JSON:
+{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","governanceScore":78,"complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]}}
+Include real data from the research. 5-8 compliance items.`, "governance", 4000);
 
-Question 2: What are the 4-6 company-level OKRs? Each objective should connect to a project above with measurable key results (current/target values) and a C-suite owner.
+  // Q10b: Organization-level OKRs — standalone call, direct question
+  console.log(`[Research] Step 3a: Q10b org-level OKRs...`);
+  const q10b_orgOkrs = callFormatter(`${companyFacts}
+${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
+CEO: ${facts.ceo || "Unknown"}
+Projects: ${projectSummary}
 
-Question 3: What business metrics should this company track? Use the projects above plus industry norms for ${facts.industry}. Give current and target values where the research has them.
+What are this company's top 4-6 strategic objectives? Each one should have a C-suite owner, measurable key results with current and target values, and connect to a real strategic priority.
 
 Return JSON:
-{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","governanceScore":78,"complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE through portfolio optimization","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}],"businessMetrics":[{"name":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report"},{"name":"Digital Channel Adoption","currentValue":"45","targetValue":"70","unit":"%","category":"operational","source":"Strategic Plan"}]}`, "governance-okr", 8000);
-  const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
-  console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
-  if (safeGovOkr?.governance) {
+{"okrs":[{"objective":"Strategic objective statement","owner":"CEO or CxO name","priority":"critical","keyResults":[{"description":"Improve specific metric","metricName":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report 2024"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "org-okrs", 4000);
+
+  // Q10c: Business metrics — standalone call
+  console.log(`[Research] Step 3a: Q10c business metrics...`);
+  const q10c_metrics = callFormatter(`${companyFacts}
+
+What business metrics should a ${facts.industry} company track? Give 6-10 metrics with current and target values based on the research data. Mix financial, operational, and customer metrics.
+
+Return JSON:
+{"businessMetrics":[{"name":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report 2024"}]}`, "business-metrics", 3000);
+
+  // Run all three in parallel
+  const [govResult, orgOkrResult, metricsResult] = await Promise.all([q10a_governance, q10b_orgOkrs, q10c_metrics]);
+
+  const safeGovOkr = {
+    governance: govResult?.governance || null,
+    okrs: orgOkrResult?.okrs || [],
+    businessMetrics: metricsResult?.businessMetrics || [],
+  };
+  console.log(`[Research] Q10 results: governance=${safeGovOkr.governance ? "yes" : "no"}, okrs=${safeGovOkr.okrs.length}, metrics=${safeGovOkr.businessMetrics.length}`);
+  if (safeGovOkr.governance) {
     const gov = safeGovOkr.governance;
     const govDetails = [];
     if (gov.boardSize) govDetails.push(`Board: ${gov.boardSize} members`);
@@ -2230,8 +2238,8 @@ Return JSON:
     if (gov.externalAuditor) govDetails.push(`Auditor: ${gov.externalAuditor}`);
     await finding("extraction", "Governance", govDetails.join(" · ") || "Governance data extracted", "⚖️");
   }
-  if (safeGovOkr?.okrs?.length) {
-    await finding("extraction", "OKRs", `${safeGovOkr.okrs.length} company-level objectives identified`, "🎯");
+  if (safeGovOkr.okrs.length > 0) {
+    await finding("extraction", "Organization OKRs", `${safeGovOkr.okrs.length} company-level objectives identified`, "🎯");
   }
 
   // Q11: OCM data — use only governance research
