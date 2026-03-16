@@ -1945,14 +1945,17 @@ Company revenue: ${facts.revenue}
 
 Rules:
 - Every division must have at least 1 project assigned to it
+- **70% of projects must be BUSINESS projects** (product launches, market expansion, distribution, customer experience, regulatory compliance, operational efficiency, M&A integration, sustainability, workforce) — spread across the business segments
+- **30% of projects should be TECHNOLOGY projects** (IT modernization, AI/ML, cloud, digital platforms)
 - Budget should be proportional to company revenue (typically 0.05%-0.5% of revenue per project)
 - Include 2-3 specific features/workstreams per project
 - Each project MUST have a source field explaining where it came from
+- Each project MUST have a type field: "business" or "technology"
 
 Return JSON:
-{"projects":[{"name":"Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","features":["Feature 1","Feature 2"],"source":"press release / annual report / inferred from strategic plan / industry-typical"}]}
+{"projects":[{"name":"Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","type":"business|technology","features":["Feature 1","Feature 2"],"source":"press release / annual report / inferred from strategic plan / industry-typical"}]}
 
-Return exactly 12-15 projects. Budget in millions (number only, no currency symbol).`, "report-projects", 8000);
+Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Budget in millions (number only, no currency symbol).`, "report-projects", 8000);
 
   const rawReportProjects = q9_projects?.projects || [];
   if (rawReportProjects.length > 0) {

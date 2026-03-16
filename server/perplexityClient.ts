@@ -664,8 +664,8 @@ export async function getExecutivesByDivision(
 }
 
 // ============================================================
-// DIRECT: What transformation projects and technology initiatives?
-// Separate from strategic plan so Perplexity doesn't just list financial targets
+// DIRECT: What business and technology projects is the company running?
+// 70% business projects per segment, 30% technology/IT projects
 // ============================================================
 export async function getTransformationProjects(
   companyName: string,
@@ -677,13 +677,19 @@ export async function getTransformationProjects(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What technology and transformation projects is ${co} working on? What IT systems are they modernizing, what vendors are they using, and what digital initiatives have they launched?`;
+  const query = `What are the major business and technology projects that ${co} is working on across all its business segments and divisions?
 
-  console.log(`[Perplexity] Transformation projects query for ${companyName}...`);
-  const result = await callPerplexity(SYS, query, 4096, 30000);
+I need both kinds:
+- Business projects: new product launches, market expansion, distribution growth, customer experience programs, regulatory compliance, operational efficiency, M&A integrations, sustainability initiatives, workforce transformation — for each business segment or division.
+- Technology projects: IT modernization, system replacements, AI/ML, cloud migration, digital platforms — with vendor names.
+
+For each project give me: project name, which business segment it belongs to, what it does, budget if known, timeline, and current status.`;
+
+  console.log(`[Perplexity] Business & tech projects query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 8192, 60000);
   if (!result?.content) return null;
 
-  console.log(`[Perplexity] Transformation data received: ${result.content.length} chars, ${result.citations.length} citations`);
+  console.log(`[Perplexity] Projects data received: ${result.content.length} chars, ${result.citations.length} citations`);
   return { content: result.content, citations: result.citations };
 }
 
