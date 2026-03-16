@@ -105,44 +105,17 @@ export async function researchWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `I am building a detailed enterprise profile of ${co}. I need EXACT data, not summaries. Answer each question with specific numbers, names, and dates.
+  const query = `Tell me about ${co}. I need specific facts with numbers.
 
-1. CORPORATE IDENTITY: What is the full legal name? When founded? Where is the registered headquarters (exact city, country)? What is the parent company or holding group? What subsidiaries does it own? Is it publicly traded — if so, which exchange and ticker symbol? What is the current market cap?
+1. CORPORATE IDENTITY: Full legal name, founding year, headquarters city and country, parent/holding group, publicly traded (exchange, ticker, market cap)?
 
-2. EXECUTIVE LEADERSHIP — I need the FULL C-suite with exact names and titles:
-   - CEO: full name, title, year appointed
-   - CFO: full name, title  
-   - CRO (Chief Risk Officer): full name, title
-   - COO, CTO, CDO, Chief Underwriting Officer, Chief Investment Officer, Chief Actuary, Chief Digital Officer, Chief People Officer — every C-level executive you can find
-   - Board Chairman: full name
-   - How many board members? How many are independent? What board committees exist?
+2. EXECUTIVE LEADERSHIP: Who is the CEO, CFO, CRO, COO, CTO, CDO, Chief Underwriting Officer, Chief Investment Officer, Chief Actuary, Chief Digital Officer, Chief People Officer? Full names and titles. Board chairman? How many board members, how many independent?
 
-3. FINANCIAL OVERVIEW — I need EXACT figures with currency and fiscal year:
-   - Total revenue (or gross written premiums) for the LATEST fiscal year — exact number with currency
-   - Total revenue for the PRIOR fiscal year — exact number with currency
-   - Net income for both years
-   - Total assets
-   - Total employees as of latest count
-   
-4. REPORTABLE SEGMENTS — This is the most critical question. I need the EXACT business segments as the company reports them in their annual report or financial statements. Do NOT invent generic segments. Look at:
-   - The company's annual report table of contents or segment reporting notes (IFRS 8 or local GAAP)
-   - Investor presentations that show segment breakdown
-   - Regulatory filings (e.g., SBS filings for Peru, IVASS for Italy, BaFin for Germany, SEC for US)
-   - Earnings releases or quarterly reports that show segment results
-   
-   For EACH reportable segment, I need:
-   (a) The exact name the company uses for that segment
-   (b) Revenue or net earned premiums for the latest year WITH CURRENCY (e.g., "PEN 2,150M" or "€9.6B")
-   (c) Revenue for the prior year for comparison
-   (d) Operating profit or underwriting result for the segment
-   (e) Combined ratio (for insurance segments) or operating margin
-   (f) Number of employees in that segment if available
-   (g) Who leads that segment (VP, GM, or division head name)
-   
-   If the company reports by GEOGRAPHY instead of by product line, give me the geographic segments with the same detail.
-   If the company is a subsidiary and segment data appears in the PARENT company's report, search the parent's filings too.
+3. FINANCIALS: Total revenue or gross written premiums for the latest and prior fiscal year (with currency). Net income both years. Total assets. Total employees.
 
-5. BRAND & IDENTITY: What are the company's brand colors (hex codes)? What is their corporate tagline or slogan? Who are their top 5-8 direct competitors?`;
+4. BUSINESS UNITS: What are all the business segments, divisions, subsidiaries, and distribution channels? For each: name, revenue/premiums (latest and prior year with currency), operating profit, combined ratio or margin, who runs it.
+
+5. BRAND: Brand colors (hex codes), corporate tagline, top 5-8 competitors.`;
 
   console.log(`[Perplexity] Round 1: Company identity & segments for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -170,50 +143,21 @@ export async function researchFinancialsWithPerplexity(
   const co = companyCtx(companyName, websiteUrl, industry, country);
   const divsList = knownDivisions?.length
     ? `The company's known business segments are: ${knownDivisions.join(", ")}. For EACH of these segments, I need the data below.`
-    : `First identify the company's reportable business segments from their annual report, then provide the data below for EACH segment.`;
+    : `Identify the company's business segments and divisions, then provide the data below for each.`;
 
-  const query = `I am doing deep financial analysis of ${co}. I need SPECIFIC numbers with currency and year for everything. ${divsList}
+  const query = `Give me the detailed financials for ${co}. ${divsList}
 
-1. SEGMENT FINANCIALS — For EACH business segment:
-   - Gross written premiums or revenue for latest year AND prior year (with currency)
-   - Net earned premiums for latest year AND prior year
-   - Claims incurred or loss ratio
-   - Combined ratio (for insurance) or operating margin
-   - Operating profit or underwriting result
-   - Segment assets
-   Give me a clear table or breakdown. If the company reports segments differently than I listed, use THEIR segment names.
+1. SEGMENT FINANCIALS: For each business segment/division — revenue or premiums (latest and prior year with currency), loss ratio, combined ratio or margin, operating profit.
 
-2. INCOME STATEMENT DETAILS:
-   - Total investment income and its breakdown (fixed income, equities, real estate)
-   - Operating expenses breakdown — acquisition costs, administrative expenses, claims management costs
-   - Reinsurance costs (premiums ceded to reinsurers)
-   - Tax rate and tax expense
+2. INCOME STATEMENT: Investment income breakdown, operating expenses breakdown (acquisition, admin, claims costs), reinsurance costs, tax rate.
 
-3. BALANCE SHEET & SOLVENCY:
-   - Total assets, total liabilities, shareholders' equity — latest year
-   - Investment portfolio size and allocation (bonds %, equities %, real estate %, cash %)
-   - Technical reserves or policy liabilities
-   - Solvency ratio (SCR ratio for Solvency II, or RBC ratio, or local regulatory ratio) — latest available
-   - Solvency ratio from prior year for comparison
+3. BALANCE SHEET & SOLVENCY: Total assets, liabilities, equity. Investment portfolio allocation (bonds, equities, real estate, cash %). Solvency ratio (latest and prior year).
 
-4. PROFITABILITY RATIOS:
-   - Return on Equity (ROE) — latest 3 years
-   - Return on Assets (ROA)
-   - Operating margin, profit margin
-   - Expense ratio and loss ratio separately
-   - Combined ratio trend over 3 years
+4. PROFITABILITY: ROE (last 3 years), ROA, expense ratio, loss ratio, combined ratio trend.
 
-5. CREDIT RATINGS:
-   - Ratings from ALL agencies: S&P, Moody's, Fitch, AM Best — rating AND outlook (stable/positive/negative/watch)
-   - Insurer Financial Strength Rating (IFSR) vs. Issuer Credit Rating (ICR) — give both if available
-   - Any recent rating actions or changes
+5. CREDIT RATINGS: S&P, Moody's, Fitch, AM Best — rating and outlook for each. Any recent changes.
 
-6. CAPITAL & DIVIDENDS:
-   - Dividend per share for latest 2 years
-   - Dividend payout ratio
-   - Share buyback programs
-   - Earnings per share (EPS) — latest 2 years
-   - Price-to-book ratio, P/E ratio`;
+6. CAPITAL & DIVIDENDS: Dividend per share (2 years), payout ratio, EPS (2 years), P/E ratio, price-to-book.`;
 
   console.log(`[Perplexity] Round 2: Deep financials for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -242,45 +186,19 @@ export async function researchProjectsWithPerplexity(
   const co = companyCtx(companyName, websiteUrl, industry, country);
   const revHint = revenue ? ` The company has annual revenue of approximately ${revenue}.` : "";
 
-  const query = `I need to understand the strategic plan and transformation initiatives of ${co}.${revHint} Give me SPECIFIC project names, budgets, timelines, and vendor names — not vague descriptions.
+  const query = `What is the strategic plan and what transformation projects is ${co} working on?${revHint}
 
-1. STRATEGIC PLAN:
-   - What is the company's current multi-year strategic plan? What is it called? What period does it cover?
-   - What are the strategic pillars or themes? List each one with its name and key targets
-   - What are the specific FINANCIAL targets of the plan — revenue target, profit target, ROE target, combined ratio target, cost savings target? Give exact numbers with currency
-   - What capital allocation or investment commitments has the plan announced?
-   - Where was this plan announced — investor day, annual report, press release? What date?
+1. STRATEGIC PLAN: What is the current multi-year plan called, what period, what are the pillars, what are the financial targets (revenue, profit, ROE, combined ratio, cost savings — exact numbers with currency)?
 
-2. TECHNOLOGY & IT PROJECTS — For each, I need: project name, technology vendor, budget if known, timeline, current status:
-   - Core system replacement or modernization (policy admin, claims, billing, underwriting platforms)
-   - What specific vendors are they using — Guidewire, Duck Creek, Sapiens, Majesco, SAP, Salesforce, Oracle, etc.?
-   - Cloud migration — which cloud provider (AWS, Azure, GCP)? What workloads are being migrated?
-   - Data & analytics platforms — data lake, business intelligence, customer analytics
-   - AI and machine learning — what specific use cases? Fraud detection, automated underwriting, claims triage, pricing optimization, chatbots?
-   - Robotic process automation (RPA) — what vendor (UiPath, Automation Anywhere, Blue Prism)? How many bots deployed?
+2. TECHNOLOGY PROJECTS: What core systems are they modernizing (policy admin, claims, billing)? What vendors (Guidewire, Duck Creek, SAP, Salesforce, etc.)? Cloud migration — which provider? AI/ML use cases? RPA?
 
-3. DIGITAL TRANSFORMATION:
-   - Customer-facing digital channels — mobile app name, customer portal, digital onboarding, e-claims
-   - What percentage of policies are sold digitally? What is the digital adoption rate?
-   - Telematics or IoT programs for motor insurance
-   - Open insurance / API strategy
+3. DIGITAL: Mobile app, customer portal, digital sales %, telematics, API strategy?
 
-4. RECENT DEALS & PARTNERSHIPS (last 3 years):
-   - Acquisitions — what did they buy, price paid, when
-   - Mergers or integrations in progress
-   - Strategic partnerships or joint ventures — with whom, for what
-   - Major vendor contracts signed — technology, consulting, outsourcing
+4. RECENT DEALS (last 3 years): Acquisitions (what, price, when), mergers, partnerships, major vendor contracts.
 
-5. REGULATORY PROJECTS:
-   - IFRS 17 implementation status
-   - Solvency II / DORA / CSRD compliance projects
-   - Any local regulatory initiatives (e.g., mandatory insurance laws, open finance, data protection)
-   - What consulting firms are they working with (Deloitte, McKinsey, BCG, Accenture, etc.)?
+5. REGULATORY PROJECTS: IFRS 17 status, Solvency II/DORA/CSRD, consulting firms involved.
 
-6. INVESTMENT IN TECHNOLOGY:
-   - What is the total IT budget or technology spend? As a percentage of revenue?
-   - How many technology employees or contractors does the company have?
-   - What was the capex for the latest year?`;
+6. IT SPEND: Total IT budget (amount and % of revenue), technology headcount, capex.`;
 
   console.log(`[Perplexity] Round 3: Strategy & projects for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -306,41 +224,19 @@ export async function researchGovernanceOcmWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `I need detailed governance and compliance data for ${co}. Give specific names, dates, and facts.
+  const query = `Tell me about the governance and compliance setup of ${co}.
 
-1. BOARD OF DIRECTORS:
-   - List EVERY board member by full name, their role (chairman, independent director, executive director), and any committee memberships
-   - What board committees exist — audit, risk, remuneration, nomination, investment, sustainability? Who chairs each?
-   - What percentage of the board is independent? What is the board gender diversity ratio?
-   - How often does the board meet? What was attendance in the latest year?
+1. BOARD: List every board member (full name, role, committee memberships). What committees exist and who chairs each? % independent? Gender diversity?
 
-2. REGULATORY SUPERVISION:
-   - Which regulatory body supervises this company? (e.g., IVASS, BaFin, SBS, PRA, NAIC, APRA)
-   - What regulatory license or authorization does the company hold?
-   - Any recent regulatory inspections, findings, or enforcement actions?
-   - Any regulatory fines or sanctions in the last 3 years — amount and reason?
+2. REGULATOR: Which body supervises them? Any fines or sanctions in the last 3 years?
 
-3. COMPLIANCE CERTIFICATIONS:
-   - ISO 27001 (information security), ISO 9001 (quality), ISO 14001 (environmental)?
-   - SOX compliance? DORA compliance status?
-   - Data protection / GDPR compliance framework
-   - Anti-money laundering (AML) and sanctions compliance
+3. CERTIFICATIONS: ISO 27001, ISO 9001, ISO 14001, SOX, DORA, GDPR, AML compliance?
 
-4. RISK MANAGEMENT FRAMEWORK:
-   - Does the company use ERM, Three Lines of Defense, COSO, or another framework?
-   - What is the Own Risk and Solvency Assessment (ORSA) status?
-   - Who is the Chief Risk Officer and what is the risk function's reporting line?
-   - Key risk appetite metrics — what risk tolerances are published?
+4. RISK FRAMEWORK: ERM, Three Lines of Defense, COSO? Who is the CRO? Key risk appetite metrics?
 
-5. EXTERNAL AUDITOR:
-   - Who is the external auditor (Deloitte, PwC, EY, KPMG, other)?
-   - What was the latest audit opinion — unqualified, qualified, or adverse?
-   - When was the auditor last rotated?
-   - Audit fees for the latest year?
+5. EXTERNAL AUDITOR: Who (Deloitte, PwC, EY, KPMG)? Latest opinion? Audit fees?
 
-6. INTERNAL AUDIT:
-   - Does the company have an internal audit function? How many staff?
-   - What is the internal audit plan focus for the current year?`;
+6. INTERNAL AUDIT: How many staff? Current year focus?`;
 
   console.log(`[Perplexity] Round 4: Governance for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -365,48 +261,19 @@ export async function researchOkrsKpisWithPerplexity(
   const co = companyCtx(companyName, websiteUrl, industry, country);
   const divsList = knownDivisions?.length ? `Its business segments are: ${knownDivisions.join(", ")}.` : "";
 
-  const query = `I need the SPECIFIC, MEASURABLE strategic targets and KPIs for ${co}. ${divsList} I need exact numbers, not vague goals. Search annual reports, investor presentations, strategic plan documents, and earnings call transcripts.
+  const query = `What are the strategic targets and KPIs for ${co}? ${divsList} I need exact numbers.
 
-1. FINANCIAL TARGETS from the strategic plan — with EXACT numbers:
-   - Revenue or premium target for the plan period (e.g., "reach €18B by 2027")
-   - Profit target (e.g., "€3.8B cumulative net profit over 3 years")
-   - ROE target (e.g., "achieve 14% ROE by 2026")
-   - Combined ratio target by segment (e.g., "Non-Life CoR below 93%")
-   - Cost efficiency or expense ratio target
-   - Dividend targets (e.g., "€2.2B cumulative dividends, +10% DPS CAGR")
+1. FINANCIAL TARGETS: Revenue/premium target, profit target, ROE target, combined ratio target, cost savings, dividend targets — with exact numbers and timeframes.
 
-2. OPERATIONAL KPIs — latest actual values AND targets:
-   - Customer NPS or satisfaction score — actual vs target
-   - Policy retention rate or renewal rate
-   - Claims cycle time — average days to settle
-   - Loss ratio and combined ratio by line of business
-   - Digital policy sales as percentage of total
-   - Number of active policies or customers
-   
-3. GROWTH TARGETS per segment:
-   - For EACH business segment, what is the revenue or premium growth target?
-   - What are the profitability targets per segment?
-   - Any market share targets?
-   
-4. TECHNOLOGY & INNOVATION KPIs:
-   - IT spend as percentage of revenue — actual and target
-   - Number of technology employees — actual and hiring target
-   - Automation rate or straight-through processing rate
-   - Number of AI/ML models in production
-   - Digital channel adoption rate
-   
-5. PEOPLE & CULTURE KPIs:
-   - Employee engagement score — latest value
-   - Employee turnover rate
-   - Training hours per employee
-   - DEI metrics — percentage of women in management, in senior leadership
-   - Employee headcount targets
+2. OPERATIONAL KPIs: NPS, retention rate, claims cycle time, loss ratio and combined ratio by line, digital sales %, total policies/customers.
 
-6. ESG/SUSTAINABILITY KPIs with specific targets:
-   - Carbon emission reduction target (e.g., "-46% by 2030 vs 2019 baseline")  
-   - Renewable energy target
-   - Sustainable investment portfolio target
-   - Green product revenue target`;
+3. GROWTH TARGETS per segment: Revenue/premium growth target, profitability target, market share targets.
+
+4. TECHNOLOGY KPIs: IT spend % of revenue, tech headcount, automation rate, AI/ML models in production, digital adoption rate.
+
+5. PEOPLE KPIs: Engagement score, turnover rate, training hours per employee, women in management %, headcount targets.
+
+6. ESG KPIs: Carbon reduction target, renewable energy target, sustainable investment target, green product revenue.`;
 
   console.log(`[Perplexity] Round 5: KPIs & targets for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -429,47 +296,19 @@ export async function researchClimateEsgWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What is the DETAILED sustainability and ESG profile of ${co}? I need specific numbers, ratings, and targets — not general statements about commitment to sustainability.
+  const query = `What is the sustainability and ESG profile of ${co}? Give me specific numbers and ratings.
 
-1. ESG RATINGS — from every major provider:
-   - MSCI ESG rating (AAA to CCC scale) and when last updated
-   - Sustainalytics ESG Risk Rating (score and risk category)
-   - CDP Climate score (A to D-) 
-   - ISS ESG Quality Score
-   - S&P Global ESG Score (out of 100)
-   - Any industry-specific ratings (e.g., ClimateWise for insurers)
-   - DJSI inclusion? FTSE4Good inclusion?
+1. ESG RATINGS: MSCI rating, Sustainalytics score, CDP Climate score, S&P Global ESG score, ISS ESG score. DJSI or FTSE4Good inclusion?
 
-2. CARBON EMISSIONS — exact numbers in tonnes CO2e:
-   - Scope 1 emissions — latest year and prior year
-   - Scope 2 emissions — latest year and prior year (market-based and location-based)
-   - Scope 3 emissions or financed/insured emissions — if reported
-   - Total carbon footprint
-   - Carbon intensity metric (e.g., tCO2e per employee, per revenue)
-   - What baseline year for targets?
+2. CARBON EMISSIONS (tonnes CO2e): Scope 1, 2, 3 — latest and prior year. Carbon intensity metric. Baseline year.
 
-3. CLIMATE TARGETS:
-   - Net zero commitment — by what year?
-   - Science-based targets (SBTi approved?) — what is the specific reduction target and timeline?
-   - Interim targets (e.g., "-50% by 2030")
-   - Progress against targets — where are they now vs the goal?
+3. CLIMATE TARGETS: Net zero by when? SBTi approved? Interim targets? Progress so far?
 
-4. SUSTAINABILITY REPORTING:
-   - What frameworks used — GRI, SASB, TCFD, TNFD, CSRD?
-   - Integrated report or standalone sustainability report? URL?
-   - External assurance on sustainability data? By whom?
+4. REPORTING: What frameworks (GRI, SASB, TCFD, CSRD)? External assurance by whom?
 
-5. SUSTAINABLE FINANCE:
-   - ESG-integrated assets under management — how much?
-   - Green bonds or sustainability-linked bonds issued?
-   - Exclusion policies (coal, oil & gas, tobacco, weapons)?
-   - Sustainable insurance products offered — what percentage of total premiums?
+5. SUSTAINABLE FINANCE: ESG assets under management, green bonds issued, exclusion policies, sustainable product % of premiums.
 
-6. SOCIAL METRICS:
-   - Financial inclusion programs — number of people reached
-   - Community investment amount
-   - Workplace safety metrics (LTIFR, fatality rate)
-   - Supply chain sustainability assessment`;
+6. SOCIAL: Financial inclusion programs, community investment amount, workplace safety metrics.`;
 
   console.log(`[Perplexity] Round 6: ESG deep dive for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -492,42 +331,19 @@ export async function researchRisksWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What are the SPECIFIC enterprise risks facing ${co}? I need the actual risks they have DISCLOSED in their annual report, plus real market threats. Not generic risk categories — real risks with context.
+  const query = `What are the main enterprise risks facing ${co}?
 
-1. TOP RISKS FROM ANNUAL REPORT:
-   - List the top 5-10 risks exactly as the company discloses them in their risk section
-   - For each: risk description, likelihood assessment, potential impact, and mitigation measures
-   - Has any of these risks materialized in the last 2 years?
+1. TOP RISKS: What are the top 5-10 disclosed risks? For each: description, likelihood, impact, mitigation. Any that materialized recently?
 
-2. INSURANCE-SPECIFIC RISKS (if applicable):
-   - Natural catastrophe exposure — what regions, what probable maximum loss (PML)?
-   - Reserve adequacy — any prior year reserve development (favorable or adverse)?
-   - Concentration risk — largest single risk, largest client, reinsurance counterparty risk
-   - Underwriting cycle position — is the market hardening or softening?
-   - Climate change impact on claims experience — any quantified data?
+2. INSURANCE RISKS: Catastrophe exposure (regions, PML), reserve adequacy, concentration risk, underwriting cycle position, climate impact on claims.
 
-3. REGULATORY & LEGAL RISKS:
-   - Pending or recent litigation — any material lawsuits or class actions?
-   - Regulatory changes upcoming — what new regulations will affect them and by when?
-   - Tax risks — any disputes, transfer pricing challenges, or windfall tax exposure?
-   - Consumer protection actions or complaints data
+3. REGULATORY & LEGAL: Pending litigation, upcoming regulatory changes, tax disputes, consumer complaints.
 
-4. TECHNOLOGY & CYBER RISKS:
-   - Has the company experienced any cyber incidents or data breaches?
-   - What is their cyber maturity level?
-   - Legacy system risks — what percentage of systems are legacy?
-   - Third-party/vendor concentration risk
+4. CYBER & TECH RISKS: Any breaches or incidents? Legacy system %, vendor concentration.
 
-5. MARKET & COMPETITIVE RISKS:
-   - InsurTech disruption — which insurtechs are targeting their market?
-   - Market share trends — are they gaining or losing?
-   - Interest rate sensitivity of investment portfolio
-   - Currency exposure
+5. MARKET & COMPETITIVE: InsurTech disruption, market share trends, interest rate sensitivity, currency exposure.
 
-6. GEOPOLITICAL & MACRO RISKS:
-   - Country-specific risks (political stability, sovereign risk)
-   - Inflation impact on claims costs
-   - Any sanctions exposure?`;
+6. MACRO RISKS: Country risk, inflation impact on claims, sanctions exposure.`;
 
   console.log(`[Perplexity] Round 7: Risk analysis for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -550,49 +366,19 @@ export async function researchOcmPeopleWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What is the organizational structure, people strategy, and change management approach of ${co}? Give me specific numbers, program names, and results.
+  const query = `Tell me about the organizational structure and people strategy of ${co}.
 
-1. ORGANIZATIONAL STRUCTURE:
-   - How is the company organized — by geography, by product line, by function, or matrix?
-   - How many business units or divisions? What is the management structure below C-suite?
-   - Any recent reorganizations — what changed, when, why?
-   - What operating model do they use — centralized, decentralized, shared services?
+1. ORG STRUCTURE: How organized (geography, product, function, matrix)? How many business units? Recent reorganizations? Operating model?
 
-2. WORKFORCE DATA:
-   - Total employees — latest count and 2-year trend
-   - Employee breakdown by: geography, business segment, function (if available)
-   - Full-time vs contract/temporary
-   - Average age of workforce, average tenure
-   - Hiring plans — how many new hires planned? In what areas (tech, actuarial, sales)?
+2. WORKFORCE: Total employees (latest and 2-year trend), breakdown by geography/segment/function, full-time vs contract, average age/tenure, hiring plans.
 
-3. TALENT & DEVELOPMENT:
-   - Total training hours delivered — latest year
-   - Training investment per employee
-   - Specific upskilling programs — names, participation numbers
-   - Digital skills academy or data literacy programs?
-   - Leadership development pipeline
-   - Graduate or apprentice intake programs
+3. TALENT: Training hours and investment per employee, upskilling programs, digital skills academy, graduate programs.
 
-4. AGILE & TRANSFORMATION DELIVERY:
-   - Does the company use SAFe, Scrum, Kanban, or other agile frameworks?
-   - How many agile teams or squads?
-   - What is the delivery cadence — program increments, sprints?
-   - Any published agile maturity assessments?
+4. AGILE: Do they use SAFe, Scrum, Kanban? How many agile teams? Delivery cadence?
 
-5. EMPLOYEE ENGAGEMENT & CULTURE:
-   - Employee engagement survey score — latest value and trend
-   - Glassdoor/Indeed rating
-   - Great Place to Work certification?
-   - Employee value proposition or employer brand
-   - Major awards for workplace culture
+5. CULTURE: Engagement score, Glassdoor rating, Great Place to Work certified? Awards?
 
-6. DEI & WELLBEING:
-   - Women in management — percentage
-   - Women on the board — percentage
-   - Gender pay gap data if reported
-   - Disability inclusion metrics
-   - Mental health and wellbeing programs
-   - Employee turnover rate — latest year`;
+6. DEI: Women in management %, women on board %, gender pay gap, turnover rate, wellbeing programs.`;
 
   console.log(`[Perplexity] Round 8: People & organization for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -681,23 +467,16 @@ export async function deepResearchWithPerplexity(
   
   if (!hasSegmentRevenue && divNames.length > 0) {
     followUpQuestions.push(
-      `I could not find specific revenue figures for ${companyName}'s business segments. Please search harder. ` +
-      `Look at: (1) the segment reporting note in ${companyName}'s latest annual report (IFRS 8 segment disclosure), ` +
-      `(2) investor presentations or capital markets day slides, ` +
-      `(3) the parent company's (${companyName}'s group) annual report if this is a subsidiary, ` +
-      `(4) regulatory filings with ${country === 'Peru' ? 'SBS (Superintendencia de Banca y Seguros)' : country === 'Italy' ? 'IVASS' : country === 'Germany' ? 'BaFin' : 'the local regulator'}, ` +
-      `(5) earnings call transcripts or quarterly results presentations. ` +
-      `The segments I need revenue for are: ${divNames.join(", ")}. ` +
-      `For EACH segment give me: revenue/premiums in local currency for latest year AND prior year, and operating profit.`
+      `What is the revenue or premiums for each of ${companyName}'s business segments: ${divNames.join(", ")}? ` +
+      `For each one give me: revenue/premiums in local currency for latest year and prior year, and operating profit.`
     );
   }
 
   // Ask about any division heads we're missing
   if (divNames.length > 0) {
     followUpQuestions.push(
-      `Who leads each business segment of ${companyName}? For each of these segments: ${divNames.join(", ")} — ` +
-      `give me the name and title of the person who runs it (General Manager, VP, Managing Director, etc.). ` +
-      `Look in annual reports, LinkedIn, press releases, and organizational charts.`
+      `Who leads each business segment of ${companyName}? For each of these: ${divNames.join(", ")} — ` +
+      `give me the full name and title of the person who runs it.`
     );
   }
 
@@ -784,96 +563,40 @@ export async function deepResearchWithPerplexity(
   };
 }
 
-// Build Round 1 query inline (for parallel execution without creating PerplexityResearchResult wrapper)
 function buildRound1Query(companyName: string, websiteUrl?: string, industry?: string, country?: string): string {
   const co = companyCtx(companyName, websiteUrl, industry, country);
-  return `I am building a detailed enterprise profile of ${co}. I need EXACT data, not summaries. Answer each question with specific numbers, names, and dates.
+  return `Tell me about ${co}. I need specific facts with numbers.
 
-1. CORPORATE IDENTITY: What is the full legal name? When founded? Where is the registered headquarters (exact city, country)? What is the parent company or holding group? What subsidiaries does it own? Is it publicly traded — if so, which exchange and ticker symbol? What is the current market cap?
+1. CORPORATE IDENTITY: Full legal name, founding year, headquarters city and country, parent/holding group, publicly traded (exchange, ticker, market cap)?
 
-2. EXECUTIVE LEADERSHIP — I need the FULL C-suite with exact names and titles:
-   - CEO: full name, title, year appointed
-   - CFO: full name, title  
-   - CRO (Chief Risk Officer): full name, title
-   - COO, CTO, CDO, Chief Underwriting Officer, Chief Investment Officer, Chief Actuary, Chief Digital Officer, Chief People Officer — every C-level executive you can find
-   - Board Chairman: full name
-   - How many board members? How many are independent? What board committees exist?
+2. EXECUTIVE LEADERSHIP: Who is the CEO, CFO, CRO, COO, CTO, CDO, Chief Underwriting Officer, Chief Investment Officer, Chief Actuary, Chief Digital Officer, Chief People Officer? Full names and titles. Board chairman? How many board members, how many independent?
 
-3. FINANCIAL OVERVIEW — I need EXACT figures with currency and fiscal year:
-   - Total revenue (or gross written premiums) for the LATEST fiscal year — exact number with currency
-   - Total revenue for the PRIOR fiscal year — exact number with currency
-   - Net income for both years
-   - Total assets
-   - Total employees as of latest count
-   
-4. REPORTABLE SEGMENTS — This is the most critical question. I need the EXACT business segments as the company reports them in their annual report or financial statements. Do NOT invent generic segments. Look at:
-   - The company's annual report table of contents or segment reporting notes (IFRS 8 or local GAAP)
-   - Investor presentations that show segment breakdown
-   - Regulatory filings (e.g., SBS filings for Peru, IVASS for Italy, BaFin for Germany, SEC for US)
-   - Earnings releases or quarterly reports that show segment results
-   
-   For EACH reportable segment, I need:
-   (a) The exact name the company uses for that segment
-   (b) Revenue or net earned premiums for the latest year WITH CURRENCY (e.g., "PEN 2,150M" or "€9.6B")
-   (c) Revenue for the prior year for comparison
-   (d) Operating profit or underwriting result for the segment
-   (e) Combined ratio (for insurance segments) or operating margin
-   (f) Number of employees in that segment if available
-   (g) Who leads that segment (VP, GM, or division head name)
-   
-   If the company reports by GEOGRAPHY instead of by product line, give me the geographic segments with the same detail.
-   If the company is a subsidiary and segment data appears in the PARENT company's report, search the parent's filings too.
+3. FINANCIALS: Total revenue or gross written premiums for the latest and prior fiscal year (with currency). Net income both years. Total assets. Total employees.
 
-5. BRAND & IDENTITY: What are the company's brand colors (hex codes)? What is their corporate tagline or slogan? Who are their top 5-8 direct competitors?`;
+4. BUSINESS UNITS: What are all the business segments, divisions, subsidiaries, and distribution channels? For each: name, revenue/premiums (latest and prior year with currency), operating profit, combined ratio or margin, who runs it.
+
+5. BRAND: Brand colors (hex codes), corporate tagline, top 5-8 competitors.`;
 }
 
 function buildRound2Query(companyName: string, websiteUrl?: string, industry?: string, country?: string, knownDivisions?: string[]): string {
   const co = companyCtx(companyName, websiteUrl, industry, country);
   const divsList = knownDivisions?.length
     ? `The company's known business segments are: ${knownDivisions.join(", ")}. For EACH of these segments, I need the data below.`
-    : `First identify the company's reportable business segments from their annual report, then provide the data below for EACH segment.`;
+    : `Identify the company's business segments and divisions, then provide the data below for each.`;
 
-  return `I am doing deep financial analysis of ${co}. I need SPECIFIC numbers with currency and year for everything. ${divsList}
+  return `Give me the detailed financials for ${co}. ${divsList}
 
-1. SEGMENT FINANCIALS — For EACH business segment:
-   - Gross written premiums or revenue for latest year AND prior year (with currency)
-   - Net earned premiums for latest year AND prior year
-   - Claims incurred or loss ratio
-   - Combined ratio (for insurance) or operating margin
-   - Operating profit or underwriting result
-   - Segment assets
-   Give me a clear table or breakdown. If the company reports segments differently than I listed, use THEIR segment names.
+1. SEGMENT FINANCIALS: For each business segment/division — revenue or premiums (latest and prior year with currency), loss ratio, combined ratio or margin, operating profit.
 
-2. INCOME STATEMENT DETAILS:
-   - Total investment income and its breakdown (fixed income, equities, real estate)
-   - Operating expenses breakdown — acquisition costs, administrative expenses, claims management costs
-   - Reinsurance costs (premiums ceded to reinsurers)
-   - Tax rate and tax expense
+2. INCOME STATEMENT: Investment income breakdown, operating expenses breakdown (acquisition, admin, claims costs), reinsurance costs, tax rate.
 
-3. BALANCE SHEET & SOLVENCY:
-   - Total assets, total liabilities, shareholders' equity — latest year
-   - Investment portfolio size and allocation (bonds %, equities %, real estate %, cash %)
-   - Technical reserves or policy liabilities
-   - Solvency ratio (SCR ratio for Solvency II, or RBC ratio, or local regulatory ratio) — latest available
-   - Solvency ratio from prior year for comparison
+3. BALANCE SHEET & SOLVENCY: Total assets, liabilities, equity. Investment portfolio allocation (bonds, equities, real estate, cash %). Solvency ratio (latest and prior year).
 
-4. PROFITABILITY RATIOS:
-   - Return on Equity (ROE) — latest 3 years
-   - Return on Assets (ROA)
-   - Operating margin, profit margin
-   - Expense ratio and loss ratio separately
-   - Combined ratio trend over 3 years
+4. PROFITABILITY: ROE (last 3 years), ROA, expense ratio, loss ratio, combined ratio trend.
 
-5. CREDIT RATINGS:
-   - Ratings from ALL agencies: S&P, Moody's, Fitch, AM Best — rating AND outlook
-   - Insurer Financial Strength Rating (IFSR) vs. Issuer Credit Rating (ICR) — give both if available
-   - Any recent rating actions or changes
+5. CREDIT RATINGS: S&P, Moody's, Fitch, AM Best — rating and outlook for each. Any recent changes.
 
-6. CAPITAL & DIVIDENDS:
-   - Dividend per share for latest 2 years
-   - Dividend payout ratio
-   - Earnings per share (EPS) — latest 2 years
-   - Price-to-book ratio, P/E ratio`;
+6. CAPITAL & DIVIDENDS: Dividend per share (2 years), payout ratio, EPS (2 years), P/E ratio, price-to-book.`;
 }
 
 // ============================================================
@@ -884,7 +607,7 @@ export async function askPerplexityDirect(
   context?: string
 ): Promise<{ content: string; citations: string[] } | null> {
   if (!process.env.PERPLEXITY_API_KEY) return null;
-  const sys = context || "You are a financial research analyst. Answer with specific numbers, names, and facts. Never say 'I don't know' — search harder. If exact data isn't available, provide the closest available figure and state the source.";
+  const sys = context || "You are a financial research analyst. Answer with specific numbers, names, and facts. If exact data isn't available, provide the closest available figure and state the source.";
   const result = await callPerplexity(sys, question, 4096, 30000);
   if (!result?.content) return null;
   return { content: result.content, citations: result.citations };
@@ -955,18 +678,14 @@ export async function enrichDivisionGaps(
   if (divsNeedingRevenue.length > 0) {
     const segmentList = divsNeedingRevenue.map(d => `"${d.name}"`).join(", ");
     questions.push(
-      `I need the EXACT annual revenue, net earned premiums, or gross written premiums for these segments of ${companyName}: ${segmentList}. ` +
-      `For EACH segment give me a specific number with currency (e.g., "S/. 2,150M" or "€9.6B" or "PEN 1,500M") for the latest fiscal year AND the prior year. ` +
-      `Search in: (1) ${companyName}'s annual report segment notes (IFRS 8), (2) investor presentations, (3) earnings releases, ` +
-      `(4) regulatory filings with ${country === 'Peru' ? 'SBS' : country === 'Italy' ? 'IVASS' : country === 'Germany' ? 'BaFin' : 'the local insurance regulator'}, ` +
-      `(5) parent company (Credicorp, if applicable) segment reporting. ` +
-      `If the company uses DIFFERENT segment names than I listed, tell me what their actual segment names are and give revenue for those.`
+      `What is the revenue or premiums for these business segments of ${companyName}: ${segmentList}? ` +
+      `For each give me the number with currency for the latest year and prior year.`
     );
   }
 
   if (divsNeedingHeads.length > 0) {
     divsNeedingHeads.forEach(d => {
-      questions.push(`Who is the head, VP, General Manager, or Managing Director of ${companyName}'s "${d.name}" division? Give their full name and exact title. Search annual reports, LinkedIn, press releases, and corporate website.`);
+      questions.push(`Who runs ${companyName}'s "${d.name}" division? Full name and title.`);
     });
   }
 
