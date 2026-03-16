@@ -114,6 +114,7 @@ export interface ResearchResult {
     startDate: string;
     endDate: string;
     dependsOn: string[];
+    type?: string;
     source?: string;
     features: Array<{
       name: string;
@@ -680,35 +681,39 @@ RULES:
 18. Generate 15-25 interventions across these 7 agent types: governance (board/compliance), tmo (delivery/coordination), finops (budget/ROI), ocm (change management/adoption), okr-tracking (objectives tracking), value-realization (benefits delivery), risk (enterprise risk). Mix severities: 20% critical, 40% high, 40% medium
 19. IMPORTANT: All IDs (division, project, portfolio, value stream, ART, team) must use slug format and be consistent — projectFinancials.projectId, projectResources.projectId, projectMilestones.projectId must match a project id`;
 
-const PROJECT_TEMPLATES: Record<string, Array<{name: string; desc: string; priority: string; features: string[]}>> = {
+const PROJECT_TEMPLATES: Record<string, Array<{name: string; desc: string; priority: string; type: string; features: string[]}>> = {
   "Insurance": [
-    { name: "Claims Platform Modernization", desc: "End-to-end digital claims processing with AI triage", priority: "critical", features: ["AI Claims Triage", "Digital FNOL Portal"] },
-    { name: "Telematics & IoT Platform", desc: "Usage-based insurance with connected device data", priority: "high", features: ["Device Integration Hub", "Risk Scoring Engine"] },
-    { name: "Digital Underwriting Engine", desc: "Automated underwriting with real-time risk assessment", priority: "critical", features: ["Risk Model API", "Pricing Optimization"] },
-    { name: "Customer Portal Redesign", desc: "Unified self-service portal for policyholders", priority: "high", features: ["Policy Management", "Claims Tracking"] },
-    { name: "Regulatory Compliance Suite", desc: "Solvency II and IVASS reporting automation", priority: "critical", features: ["SCR Calculator", "Regulatory Reporting"] },
-    { name: "Bancassurance Integration", desc: "Cross-channel distribution through banking partnerships", priority: "high", features: ["Product Catalog API", "Channel Integration"] },
-    { name: "Health Insurance Portal", desc: "Digital health services and claims management", priority: "medium", features: ["Provider Network", "Health Claims"] },
-    { name: "Cybersecurity Enhancement", desc: "Enterprise security posture improvement program", priority: "high", features: ["Zero Trust Architecture", "SOC Modernization"] },
-    { name: "Data Analytics Platform", desc: "Enterprise data lake and advanced analytics capabilities", priority: "high", features: ["Data Lake Setup", "BI Dashboard Suite"] },
-    { name: "Legacy System Migration", desc: "Core insurance system modernization to cloud-native", priority: "critical", features: ["Cloud Migration", "API Gateway"] },
-    { name: "ESG Reporting Framework", desc: "Sustainability data collection and CSRD compliance", priority: "medium", features: ["Carbon Tracking", "ESG Dashboard"] },
-    { name: "Agent & Broker Portal", desc: "Digital tools for insurance intermediaries", priority: "medium", features: ["Quote Engine", "Commission Management"] },
-    { name: "Fraud Detection System", desc: "ML-powered fraud prevention across all lines", priority: "high", features: ["Pattern Detection", "Alert Management"] },
+    // BUSINESS PROJECTS (70%)
+    { name: "Market Expansion & Growth Program", desc: "Expand into new geographic markets and customer segments", priority: "critical", type: "business", features: ["Market Entry Strategy", "Partnership Development", "Regulatory Licensing"] },
+    { name: "Product Portfolio Innovation", desc: "Launch new insurance products across Life, Health, and P&C lines", priority: "critical", type: "business", features: ["Product Design & Pricing", "Market Testing & Launch", "Distribution Channel Alignment"] },
+    { name: "Distribution Network Optimization", desc: "Strengthen agency network, bancassurance, and direct channels", priority: "high", type: "business", features: ["Agency Performance Management", "Bancassurance Channel Growth", "Cross-Sell & Upsell Programs"] },
+    { name: "Customer Experience Transformation", desc: "Redesign end-to-end customer journey across all touchpoints", priority: "high", type: "business", features: ["Journey Mapping & Redesign", "NPS Improvement Program", "Omnichannel Service Model"] },
+    { name: "Claims Operations Excellence", desc: "Reduce claims cycle time and improve settlement accuracy", priority: "critical", type: "business", features: ["Claims Process Reengineering", "Supplier & Repair Network", "Customer Communication Workflow"] },
+    { name: "Regulatory & Solvency Compliance", desc: "Ensure compliance with Solvency II, IFRS 17, DORA, and CSRD", priority: "critical", type: "business", features: ["Solvency Reporting Framework", "IFRS 17 Transition", "DORA Operational Resilience"] },
+    { name: "Sustainability & ESG Program", desc: "Implement ESG targets across underwriting, investment, and operations", priority: "high", type: "business", features: ["Sustainable Underwriting Policy", "Green Investment Portfolio", "Carbon Reduction Roadmap"] },
+    { name: "Workforce Transformation & Talent", desc: "Upskill workforce, recruit digital talent, and reshape organization", priority: "high", type: "business", features: ["Digital Skills Academy", "Talent Acquisition Program", "Organizational Redesign"] },
+    { name: "M&A Integration Program", desc: "Integrate recently acquired entities into group operations", priority: "high", type: "business", features: ["Operating Model Harmonization", "Brand & Culture Integration", "Systems Consolidation"] },
+    // TECHNOLOGY PROJECTS (30%)
+    { name: "Core Insurance Platform Modernization", desc: "Replace legacy policy admin, billing, and claims systems", priority: "critical", type: "technology", features: ["Policy Administration System", "Claims Management Platform", "Billing & Collections Engine"] },
+    { name: "AI & Advanced Analytics Platform", desc: "Deploy AI/ML for underwriting, pricing, fraud detection, and customer insights", priority: "high", type: "technology", features: ["AI Underwriting Models", "Fraud Detection Engine", "Customer Analytics Suite"] },
+    { name: "Cloud & Infrastructure Transformation", desc: "Migrate to hybrid cloud and modernize IT infrastructure", priority: "high", type: "technology", features: ["Cloud Migration", "API Gateway & Integration", "Cybersecurity Enhancement"] },
+    { name: "Data Platform & Governance", desc: "Build enterprise data lake with governance and quality controls", priority: "medium", type: "technology", features: ["Data Lake & Warehouse", "Data Quality Framework", "BI & Reporting Modernization"] },
   ],
   "default": [
-    { name: "Digital Transformation Platform", desc: "Core digital capabilities modernization", priority: "critical", features: ["Cloud Migration", "API Platform"] },
-    { name: "Customer Experience Redesign", desc: "Unified omnichannel customer journey", priority: "high", features: ["Self-Service Portal", "Mobile App"] },
-    { name: "Data & Analytics Platform", desc: "Enterprise data lake and BI capabilities", priority: "high", features: ["Data Lake", "BI Dashboards"] },
-    { name: "Process Automation Suite", desc: "RPA and workflow automation across operations", priority: "medium", features: ["RPA Bots", "Workflow Engine"] },
-    { name: "Cybersecurity Program", desc: "Enterprise security enhancement", priority: "critical", features: ["Zero Trust", "SOC Upgrade"] },
-    { name: "ERP Modernization", desc: "Core enterprise systems upgrade", priority: "high", features: ["Cloud ERP", "Integration Layer"] },
-    { name: "AI/ML Operations", desc: "Machine learning platform for business insights", priority: "medium", features: ["ML Pipeline", "Model Serving"] },
-    { name: "Compliance & Reporting", desc: "Regulatory compliance automation", priority: "high", features: ["Compliance Engine", "Report Generator"] },
-    { name: "Supply Chain Optimization", desc: "End-to-end supply chain visibility", priority: "medium", features: ["Tracking System", "Vendor Portal"] },
-    { name: "HR & Talent Platform", desc: "Workforce management modernization", priority: "medium", features: ["Talent Management", "Learning Platform"] },
-    { name: "Sustainability Dashboard", desc: "ESG metrics tracking and reporting", priority: "medium", features: ["Carbon Tracking", "ESG Reports"] },
-    { name: "Innovation Lab", desc: "Rapid prototyping and experimentation", priority: "low", features: ["Prototype Toolkit", "A/B Testing"] },
+    // BUSINESS PROJECTS (70%)
+    { name: "Market Growth & Expansion", desc: "Enter new markets and expand customer base", priority: "critical", type: "business", features: ["Market Analysis", "Go-to-Market Strategy", "Partnership Development"] },
+    { name: "Product Innovation Program", desc: "Develop and launch new products and services", priority: "critical", type: "business", features: ["Product Design", "Pricing Strategy", "Launch Execution"] },
+    { name: "Customer Experience Redesign", desc: "Transform customer journey across all channels", priority: "high", type: "business", features: ["Journey Mapping", "Service Model Redesign", "Feedback Loop Implementation"] },
+    { name: "Operational Excellence", desc: "Streamline processes and reduce cost-to-serve", priority: "high", type: "business", features: ["Process Reengineering", "Lean Operations", "Quality Management"] },
+    { name: "Regulatory Compliance Program", desc: "Ensure compliance with evolving regulations", priority: "critical", type: "business", features: ["Compliance Framework", "Regulatory Reporting", "Audit Readiness"] },
+    { name: "Sustainability & ESG Initiative", desc: "Implement sustainability targets across the business", priority: "high", type: "business", features: ["Carbon Reduction Plan", "ESG Reporting", "Sustainable Supply Chain"] },
+    { name: "Workforce & Culture Transformation", desc: "Reshape workforce skills and organizational culture", priority: "high", type: "business", features: ["Upskilling Program", "Change Management", "DEI Initiative"] },
+    { name: "Strategic Partnerships & Alliances", desc: "Build ecosystem partnerships for growth", priority: "medium", type: "business", features: ["Partner Identification", "Joint Venture Setup", "Integration Planning"] },
+    // TECHNOLOGY PROJECTS (30%)
+    { name: "Digital Platform Modernization", desc: "Core systems upgrade to cloud-native architecture", priority: "critical", type: "technology", features: ["Cloud Migration", "API Platform", "Legacy Decommission"] },
+    { name: "Data & AI Platform", desc: "Enterprise data lake and AI/ML capabilities", priority: "high", type: "technology", features: ["Data Lake", "ML Pipeline", "BI Dashboards"] },
+    { name: "Cybersecurity & Resilience", desc: "Enterprise security posture improvement", priority: "high", type: "technology", features: ["Zero Trust Architecture", "Incident Response", "Security Operations Center"] },
+    { name: "Process Automation Suite", desc: "RPA and intelligent automation across operations", priority: "medium", type: "technology", features: ["RPA Deployment", "Workflow Automation", "Integration Hub"] },
   ],
 };
 
