@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, extractTextFromPdfUrl, extractPdfLinksFromHtml, fetchPageHtml, type EuropeanCompanyData } from "./europeanDataClient";
-import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, researchGovernanceOcmWithPerplexity, buildPerplexityContext, type PerplexityResearchResult } from "./perplexityClient";
+import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, researchGovernanceOcmWithPerplexity, buildPerplexityContext, enrichDivisionGaps, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1305,38 +1305,62 @@ Healthcare: HCAHPS, Readmission Rate, Operating Margin, Revenue/Bed, Average Len
 Manufacturing: OEE, Scrap Rate, On-Time Delivery, Inventory Days, Capacity Utilization
 Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix %`;
 
+  function parseJsonResponse(text: string, sectionName: string): any {
+    text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error(`No JSON in ${sectionName} response`);
+    let jsonStr = match[0];
+    try {
+      return JSON.parse(jsonStr);
+    } catch (parseErr: any) {
+      jsonStr = jsonStr.replace(/,\s*([}\]])/g, "$1");
+      let depth = 0;
+      for (const ch of jsonStr) { if (ch === '{' || ch === '[') depth++; if (ch === '}' || ch === ']') depth--; }
+      while (depth > 0) { jsonStr += jsonStr.lastIndexOf('[') > jsonStr.lastIndexOf('{') ? ']' : '}'; depth--; }
+      return JSON.parse(jsonStr);
+    }
+  }
+
   async function callFormatter(sectionPrompt: string, sectionName: string, maxTokens = 4000): Promise<any> {
     const start = Date.now();
     console.log(`[Research] Formatting section: ${sectionName}...`);
+    const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
+    const userContent = `${systemNote ? systemNote + "\n" : ""}You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
+
+    if (process.env.XAI_API_KEY) {
+      try {
+        const grokResponse = await xai.chat.completions.create({
+          model: "grok-3-mini",
+          max_tokens: maxTokens,
+          temperature: 0.3,
+          messages: [
+            { role: "system", content: "You are a data formatter. Return ONLY valid JSON. No markdown, no explanation, just the JSON object." },
+            { role: "user", content: userContent }
+          ],
+        });
+        const text = grokResponse.choices[0]?.message?.content || "";
+        const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+        console.log(`[Research] Section ${sectionName} complete via Grok (${elapsed}s, ${text.length} chars)`);
+        return parseJsonResponse(text, sectionName);
+      } catch (grokErr: any) {
+        console.warn(`[Research] Grok failed for ${sectionName}: ${grokErr.message} — falling back to Haiku`);
+      }
+    }
+
     try {
-      let text = "";
-      const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
       const haikuMsg = await anthropic.messages.create({
         model: "claude-haiku-4-5-20250315",
         max_tokens: maxTokens,
         messages: [
-          { role: "user", content: `${systemNote ? systemNote + "\n" : ""}You are a business analyst. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}` }
+          { role: "user", content: userContent }
         ],
       });
-      text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
-      text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-      const match = text.match(/\{[\s\S]*\}/);
-      if (!match) throw new Error(`No JSON in ${sectionName} response`);
-      let jsonStr = match[0];
+      const text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
       const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-      console.log(`[Research] Section ${sectionName} complete (${elapsed}s, ${text.length} chars)`);
-      try {
-        return JSON.parse(jsonStr);
-      } catch (parseErr: any) {
-        console.warn(`[Research] JSON parse failed for ${sectionName}, attempting repair: ${parseErr.message}`);
-        jsonStr = jsonStr.replace(/,\s*([}\]])/g, "$1");
-        let depth = 0;
-        for (const ch of jsonStr) { if (ch === '{' || ch === '[') depth++; if (ch === '}' || ch === ']') depth--; }
-        while (depth > 0) { jsonStr += jsonStr.lastIndexOf('[') > jsonStr.lastIndexOf('{') ? ']' : '}'; depth--; }
-        return JSON.parse(jsonStr);
-      }
+      console.log(`[Research] Section ${sectionName} complete via Haiku fallback (${elapsed}s, ${text.length} chars)`);
+      return parseJsonResponse(text, sectionName);
     } catch (err: any) {
-      console.error(`[Research] Section ${sectionName} failed: ${err.message}`);
+      console.error(`[Research] Section ${sectionName} failed (both Grok + Haiku): ${err.message}`);
       return null;
     }
   }
@@ -1722,6 +1746,240 @@ RULES:
   } else {
     console.log(`[Research] ✅ All ${mergedDivisions.length} divisions have revenue data — no annual report fallback needed`);
   }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PHASE 3: TARGETED PERPLEXITY ENRICHMENT — fill gaps with specific queries
+  // After Haiku extraction + PDF fallback, check what's still missing and
+  // ask Perplexity specifically about those gaps (division revenues, heads, CFO)
+  // ═══════════════════════════════════════════════════════════════════════
+  const currentCeo = isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown");
+  const currentCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+
+  try {
+    console.log("[Research] Phase 3: Targeted Perplexity enrichment for remaining gaps...");
+    await finding("source", "Targeted Enrichment", "Checking for data gaps to fill...", "🔍");
+
+    const enrichmentResult = await enrichDivisionGaps(
+      companyName,
+      mergedDivisions.map(d => ({ name: d.name, revenue: d.revenue, head: d.head })),
+      currentCfo,
+      fmpWebsite,
+      basics?.industry,
+      basics?.headquarters?.split(",").pop()?.trim()
+    );
+
+    if (enrichmentResult && (enrichmentResult as any).rawContent) {
+      const enrichmentText = (enrichmentResult as any).rawContent as string;
+      console.log(`[Research] Perplexity enrichment returned ${enrichmentText.length} chars — parsing with Haiku...`);
+      await finding("source", "Targeted Web Research", `${enrichmentText.length} chars of enrichment data`, "🎯");
+
+      const enrichParse = await callFormatter(`You are given targeted research about specific data gaps for ${companyName}.
+Parse the research text below and extract the structured data.
+
+RESEARCH TEXT:
+${enrichmentText.substring(0, 15000)}
+
+CURRENT DIVISIONS (extract data for these exact names):
+${mergedDivisions.map((d, i) => `${i + 1}. "${d.name}" — current revenue: "${d.revenue}", current head: "${d.head}"`).join("\n")}
+
+CURRENT CFO: "${currentCfo}"
+
+Return JSON with any data you can extract:
+{
+  "divisionUpdates": [
+    {"name": "Exact Division Name", "revenue": "S/. 500M or $200M etc", "head": "Full Name of leader", "headTitle": "VP / Director / GM"}
+  ],
+  "cfo": "Full name of CFO if found",
+  "cfoSource": "Where CFO was found"
+}
+
+RULES:
+- "name" must EXACTLY match one of the division names listed above
+- Only include revenue if a REAL figure was found (never "TBD", "N/A", "not found", "0")
+- Only include head if a REAL person name was found (never "Unknown", "TBD")
+- Include cfo only if a real name was found
+- If nothing useful was found for a division, omit it from the array`, "perplexity-enrichment-parse", 3000);
+
+      if (enrichParse?.divisionUpdates?.length > 0) {
+        let enrichedCount = 0;
+        for (const update of enrichParse.divisionUpdates) {
+          const div = mergedDivisions.find((d: any) => d.name === update.name);
+          if (!div) continue;
+
+          const revLower = (div.revenue || "").toLowerCase().trim();
+          const needsRevenue = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "unknown" || revLower === "data pending";
+          if (needsRevenue && update.revenue && isRealName(update.revenue)) {
+            console.log(`[Enrichment] 📊 Patching "${div.name}" revenue: "${div.revenue}" → "${update.revenue}" (Perplexity enrichment)`);
+            div.revenue = update.revenue;
+            enrichedCount++;
+          }
+
+          const headLower = (div.head || "").toLowerCase().trim();
+          const needsHead = !headLower || headLower === "tbd" || headLower === "unknown" || headLower.includes("(group)");
+          if (needsHead && update.head && isRealName(update.head)) {
+            console.log(`[Enrichment] 👤 Patching "${div.name}" head: "${div.head}" → "${update.head}" (Perplexity enrichment)`);
+            div.head = update.head;
+            if (update.headTitle) div.head = `${update.head}`;
+            enrichedCount++;
+          }
+        }
+        if (enrichedCount > 0) {
+          await finding("extraction", "Perplexity Enrichment", `${enrichedCount} data gaps filled`, "✅");
+        }
+        console.log(`[Enrichment] Perplexity enrichment patched ${enrichedCount} fields`);
+      }
+
+      if (enrichParse?.cfo && isRealName(enrichParse.cfo) && currentCfo === "Unknown") {
+        console.log(`[Enrichment] 👤 Found CFO: "${enrichParse.cfo}" (source: ${enrichParse.cfoSource || "Perplexity"})`);
+        if (q8_crossref) q8_crossref.cfo = enrichParse.cfo;
+        else if (basics) basics.cfo = enrichParse.cfo;
+        await finding("extraction", "CFO Identified", enrichParse.cfo, "👤");
+      }
+    }
+  } catch (err: any) {
+    console.error(`[Research] Perplexity enrichment failed (non-fatal): ${err.message}`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PHASE 4: SONNET VALIDATION — final deep-analysis pass for remaining gaps
+  // Only runs if significant gaps remain after both PDF fallback AND
+  // Perplexity enrichment. Uses Claude Sonnet for higher-quality analysis.
+  // ═══════════════════════════════════════════════════════════════════════
+  const stillNeedingRevenue = mergedDivisions.filter(d => {
+    const rev = (d.revenue || "").toLowerCase().trim();
+    return !rev || rev === "tbd" || rev === "n/a" || rev === "0" || rev === "unknown" || rev === "data pending";
+  });
+  const stillNeedingHeads = mergedDivisions.filter(d => {
+    const head = (d.head || "").toLowerCase().trim();
+    return !head || head === "tbd" || head === "unknown" || head.includes("(group)");
+  });
+  const finalCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+  const significantGaps = stillNeedingRevenue.length >= 2 || (stillNeedingHeads.length >= 3 && finalCfo === "Unknown");
+
+  if (significantGaps) {
+    try {
+      console.log(`[Research] Phase 4: Sonnet validation — ${stillNeedingRevenue.length} divisions still missing revenue, ${stillNeedingHeads.length} missing heads, CFO=${finalCfo}`);
+      await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
+
+      const sonnetResponse = await anthropic.messages.create({
+        model: "claude-sonnet-4-5-20250514",
+        max_tokens: 6000,
+        messages: [{
+          role: "user",
+          content: `You are an expert corporate analyst validating extracted data for "${companyName}".
+
+ALL RESEARCH DATA COLLECTED:
+${researchData.substring(0, 30000)}
+
+CURRENT EXTRACTED DATA (needs validation):
+- Company: ${companyName}
+- Industry: ${basics?.industry || "Unknown"}
+- CEO: ${currentCeo}
+- CFO: ${finalCfo}
+- Revenue: ${basics?.revenue || "Unknown"}
+- Divisions:
+${mergedDivisions.map((d, i) => `  ${i + 1}. "${d.name}" — Revenue: ${d.revenue || "TBD"}, Head: ${d.head || "TBD"}`).join("\n")}
+
+GAPS TO FILL:
+${stillNeedingRevenue.length > 0 ? `- ${stillNeedingRevenue.length} divisions missing revenue: ${stillNeedingRevenue.map(d => d.name).join(", ")}` : "- All divisions have revenue ✓"}
+${stillNeedingHeads.length > 0 ? `- ${stillNeedingHeads.length} divisions missing real heads: ${stillNeedingHeads.map(d => `${d.name} (${d.head})`).join(", ")}` : "- All division heads identified ✓"}
+${finalCfo === "Unknown" ? "- CFO not identified" : `- CFO identified: ${finalCfo} ✓`}
+
+TASK: Re-read ALL the research data above carefully. The data was already gathered from multiple sources (EDGAR, FMP, Perplexity, company website, annual reports). Look for:
+1. Revenue figures that were mentioned in the research but not properly extracted
+2. Executive names that appear in the research context but were missed during extraction
+3. The CFO name if mentioned anywhere in the data
+
+Return ONLY valid JSON:
+{
+  "divisionUpdates": [
+    {"name": "Exact Division Name from list above", "revenue": "Real figure with currency", "head": "Real person name"}
+  ],
+  "cfo": "CFO full name if found in the data",
+  "dataQualityNotes": ["Any observations about data quality or confidence"]
+}
+
+RULES:
+- "name" must EXACTLY match one of the division names listed
+- Only include fields where you found REAL data in the research text above
+- Never fabricate names or numbers — only extract what's actually in the research data
+- If you cannot find data for a gap, omit it from the response`
+        }],
+      });
+
+      const sonnetText = sonnetResponse.content[0]?.type === "text" ? sonnetResponse.content[0].text : "";
+      const jsonMatch = sonnetText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const sonnetParsed = JSON.parse(jsonMatch[0]);
+
+          if (sonnetParsed.divisionUpdates?.length > 0) {
+            let sonnetPatched = 0;
+            for (const update of sonnetParsed.divisionUpdates) {
+              const div = mergedDivisions.find((d: any) => d.name === update.name);
+              if (!div) continue;
+
+              const revLower = (div.revenue || "").toLowerCase().trim();
+              const needsRev = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "unknown";
+              if (needsRev && update.revenue && isRealName(update.revenue)) {
+                console.log(`[Sonnet] 📊 Patching "${div.name}" revenue: "${div.revenue}" → "${update.revenue}"`);
+                div.revenue = update.revenue;
+                sonnetPatched++;
+              }
+
+              const headLower = (div.head || "").toLowerCase().trim();
+              const needsHead = !headLower || headLower === "tbd" || headLower === "unknown" || headLower.includes("(group)");
+              if (needsHead && update.head && isRealName(update.head)) {
+                console.log(`[Sonnet] 👤 Patching "${div.name}" head: "${div.head}" → "${update.head}"`);
+                div.head = update.head;
+                sonnetPatched++;
+              }
+            }
+            if (sonnetPatched > 0) {
+              await finding("extraction", "Sonnet Deep Validation", `${sonnetPatched} additional gaps filled`, "🧠");
+            }
+            console.log(`[Sonnet] Validation patched ${sonnetPatched} fields`);
+          }
+
+          if (sonnetParsed.cfo && isRealName(sonnetParsed.cfo) && finalCfo === "Unknown") {
+            console.log(`[Sonnet] 👤 Found CFO: "${sonnetParsed.cfo}"`);
+            if (q8_crossref) q8_crossref.cfo = sonnetParsed.cfo;
+            else if (basics) basics.cfo = sonnetParsed.cfo;
+            await finding("extraction", "CFO Identified (Sonnet)", sonnetParsed.cfo, "👤");
+          }
+
+          if (sonnetParsed.dataQualityNotes?.length > 0) {
+            console.log(`[Sonnet] Data quality notes: ${sonnetParsed.dataQualityNotes.join("; ")}`);
+          }
+        } catch (parseErr: any) {
+          console.warn(`[Sonnet] Failed to parse validation response: ${parseErr.message}`);
+        }
+      }
+    } catch (err: any) {
+      console.error(`[Research] Sonnet validation failed (non-fatal): ${err.message}`);
+    }
+  } else {
+    console.log(`[Research] Phase 4: Sonnet validation skipped — gaps within acceptable threshold`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // DATA QUALITY SCORE — measure completeness before assembling facts
+  // ═══════════════════════════════════════════════════════════════════════
+  const totalFields = mergedDivisions.length * 3 + 3;
+  let filledFields = 0;
+  for (const d of mergedDivisions) {
+    if (isRealName(d.revenue) && d.revenue !== "TBD") filledFields++;
+    if (isRealName(d.head) && !d.head.includes("(Group)")) filledFields++;
+    if (isRealName(d.description)) filledFields++;
+  }
+  const postEnrichCeo = isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown");
+  const postEnrichCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+  if (postEnrichCeo !== "Unknown") filledFields++;
+  if (postEnrichCfo !== "Unknown") filledFields++;
+  if (isRealName(basics?.revenue)) filledFields++;
+  const dataQualityScore = Math.round((filledFields / totalFields) * 100);
+  console.log(`[Research] 📊 Data Quality Score: ${dataQualityScore}% (${filledFields}/${totalFields} fields populated)`);
+  await finding("extraction", "Data Quality Score", `${dataQualityScore}% complete (${filledFields}/${totalFields} fields)`, dataQualityScore >= 80 ? "✅" : dataQualityScore >= 50 ? "⚠️" : "❌");
 
   const facts = {
     companyName: cleanValue(basics?.companyName, companyName),

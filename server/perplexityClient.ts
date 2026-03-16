@@ -379,6 +379,91 @@ For each item found, include the source (annual report page, press release, regu
   };
 }
 
+export async function enrichDivisionGaps(
+  companyName: string,
+  divisions: Array<{ name: string; revenue?: string; head?: string }>,
+  cfo: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{
+  divisionRevenues: Record<string, string>;
+  divisionHeads: Record<string, string>;
+  cfo: string | null;
+  sources: string[];
+} | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const divsNeedingRevenue = divisions.filter(d => {
+    const rev = (d.revenue || "").toLowerCase().trim();
+    return !rev || rev === "tbd" || rev === "n/a" || rev === "0" || rev === "unknown" || rev === "data pending";
+  });
+  const divsNeedingHeads = divisions.filter(d => {
+    const head = (d.head || "").toLowerCase().trim();
+    return !head || head === "tbd" || head === "unknown" || head.includes("(group)");
+  });
+  const needsCfo = !cfo || cfo === "Unknown" || cfo.toLowerCase() === "tbd";
+
+  if (divsNeedingRevenue.length === 0 && divsNeedingHeads.length === 0 && !needsCfo) {
+    console.log("[Perplexity Enrichment] No gaps detected — skipping targeted enrichment");
+    return null;
+  }
+
+  console.log(`[Perplexity Enrichment] Gaps: ${divsNeedingRevenue.length} divisions need revenue, ${divsNeedingHeads.length} need heads, CFO ${needsCfo ? "needed" : "known"}`);
+
+  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
+  const countryHint = country ? `, headquartered in ${country}` : "";
+  const industryHint = industry ? `, ${industry} sector` : "";
+
+  const systemPrompt = `You are a corporate research analyst. Find SPECIFIC, VERIFIED data for the questions asked. Only report what you can confirm from public sources — annual reports, investor presentations, press releases, corporate websites. If you cannot find a specific data point, say "not found" — never guess.`;
+
+  let queryParts: string[] = [];
+
+  if (divsNeedingRevenue.length > 0) {
+    queryParts.push(`**DIVISION REVENUE DATA NEEDED:**
+Find the revenue/premium figures for each of these specific business divisions/segments of ${companyName}${domainHint}${industryHint}${countryHint}:
+${divsNeedingRevenue.map((d, i) => `${i + 1}. "${d.name}" — what is the annual revenue/premium income for this division?`).join("\n")}
+
+Look in the latest annual report, investor presentations, earnings releases, and analyst reports. Each division may be called by a different name in the reports (e.g. "Life Insurance" may be reported as "Vida" or "Life & Savings"). Map them accordingly.
+For each division, provide: Division Name → Revenue figure (with currency), Year, Source document.`);
+  }
+
+  if (divsNeedingHeads.length > 0) {
+    queryParts.push(`**DIVISION LEADERSHIP NEEDED:**
+Who leads each of these divisions at ${companyName}?
+${divsNeedingHeads.map((d, i) => `${i + 1}. "${d.name}" — who is the head/VP/director/general manager of this division?`).join("\n")}
+
+Search for: Chief Underwriting Officer, VP of [division], General Manager of [division], Division Director, Head of [division]. Check LinkedIn, press releases, and corporate governance pages.
+For each: Division Name → Leader full name, Title, Source.`);
+  }
+
+  if (needsCfo) {
+    queryParts.push(`**CFO IDENTIFICATION NEEDED:**
+Who is the current Chief Financial Officer (CFO) of ${companyName}? Provide the full name, appointment date if known, and source.`);
+  }
+
+  const query = queryParts.join("\n\n");
+
+  console.log(`[Perplexity Enrichment] Sending targeted enrichment query (${query.length} chars)...`);
+  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  if (!result?.content) {
+    console.log("[Perplexity Enrichment] No response from targeted enrichment");
+    return null;
+  }
+
+  console.log(`[Perplexity Enrichment] Received ${result.content.length} chars, ${result.citations.length} citations`);
+
+  return {
+    divisionRevenues: {},
+    divisionHeads: {},
+    cfo: null,
+    sources: result.citations.length > 0
+      ? result.citations.map((url: string) => `Perplexity Enrichment: ${url}`)
+      : ["Perplexity Targeted Enrichment"],
+    ...{ rawContent: result.content },
+  } as any;
+}
+
 export function buildPerplexityContext(result: PerplexityResearchResult): string {
   let context = result.content;
 
