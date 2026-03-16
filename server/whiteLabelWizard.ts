@@ -761,8 +761,7 @@ function matchIndustryTemplates(industry: string): Array<{name: string; desc: st
   return PROJECT_TEMPLATES["default"];
 }
 
-const TASK_TEMPLATES = [
-  { name: "Requirements analysis and specification", skills: "Business Analysis", effort: "16" },
+const TECH_TASK_TEMPLATES = [
   { name: "Technical architecture design", skills: "Solution Architecture", effort: "24" },
   { name: "API design and contract definition", skills: "Backend Development", effort: "12" },
   { name: "Database schema design and migration", skills: "Data Engineering", effort: "8" },
@@ -771,29 +770,54 @@ const TASK_TEMPLATES = [
   { name: "Unit test coverage", skills: "Development, Testing", effort: "12" },
   { name: "Security review and hardening", skills: "Security Engineering", effort: "8" },
   { name: "Performance optimization", skills: "Performance Engineering", effort: "12" },
-  { name: "Documentation and runbook creation", skills: "Technical Writing", effort: "8" },
   { name: "CI/CD pipeline configuration", skills: "DevOps", effort: "8" },
-  { name: "UAT support and defect resolution", skills: "QA, Development", effort: "16" },
   { name: "Data migration and validation", skills: "Data Engineering", effort: "20" },
   { name: "UI/UX implementation", skills: "Frontend Development", effort: "24" },
   { name: "Monitoring and alerting setup", skills: "SRE, DevOps", effort: "8" },
 ];
 
-function generateStoriesWithTasks(featureName: string, projectName: string, featureIndex: number): ResearchResult["projects"][0]["features"][0]["stories"] {
+const BIZ_TASK_TEMPLATES = [
+  { name: "Stakeholder interviews and requirements gathering", skills: "Business Analysis", effort: "20" },
+  { name: "Market research and competitive analysis", skills: "Strategy, Market Research", effort: "24" },
+  { name: "Business case development and ROI modeling", skills: "Financial Analysis", effort: "16" },
+  { name: "Regulatory impact assessment", skills: "Compliance, Legal", effort: "16" },
+  { name: "Process mapping and gap analysis", skills: "Process Engineering", effort: "12" },
+  { name: "Vendor evaluation and contract negotiation", skills: "Procurement", effort: "20" },
+  { name: "Change impact assessment", skills: "Change Management", effort: "12" },
+  { name: "Training curriculum design and delivery", skills: "L&D, Change Management", effort: "24" },
+  { name: "Customer journey mapping", skills: "CX Design, UX Research", effort: "16" },
+  { name: "Pilot program design and execution", skills: "Program Management", effort: "20" },
+  { name: "Partner onboarding and enablement", skills: "Partner Management", effort: "16" },
+  { name: "KPI framework and measurement setup", skills: "Business Intelligence", effort: "12" },
+  { name: "Communication plan and stakeholder alignment", skills: "Communications", effort: "8" },
+  { name: "Risk register and mitigation planning", skills: "Risk Management", effort: "12" },
+  { name: "Benefits realization tracking", skills: "PMO, Financial Analysis", effort: "10" },
+];
+
+function generateStoriesWithTasks(featureName: string, projectName: string, featureIndex: number, projectType?: string): ResearchResult["projects"][0]["features"][0]["stories"] {
   const baseSprint = 5 + featureIndex * 2;
-  const storyDefs = [
-    { suffix: "Design & Architecture", sp: 5, taskOffset: 0 },
-    { suffix: "Core Implementation", sp: 8, taskOffset: 3 },
-    { suffix: "Integration & Testing", sp: 5, taskOffset: 6 },
+  const isBusiness = projectType === "business";
+
+  const bizStoryDefs = [
+    { suffix: "Discovery & Analysis", sp: 5, taskOffset: 0 },
+    { suffix: "Design & Pilot", sp: 8, taskOffset: 4 },
+    { suffix: "Rollout & Measurement", sp: 5, taskOffset: 8 },
   ];
+  const techStoryDefs = [
+    { suffix: "Design & Architecture", sp: 5, taskOffset: 0 },
+    { suffix: "Build & Integrate", sp: 8, taskOffset: 4 },
+    { suffix: "Test & Harden", sp: 5, taskOffset: 8 },
+  ];
+  const storyDefs = isBusiness ? bizStoryDefs : techStoryDefs;
+  const taskPool = isBusiness ? BIZ_TASK_TEMPLATES : TECH_TASK_TEMPLATES;
 
   return storyDefs.map((sd, si) => {
     const sprint = baseSprint + si;
     const taskCount = 2 + Math.floor(Math.random() * 2);
-    const taskStartIdx = (sd.taskOffset + featureIndex * 3) % TASK_TEMPLATES.length;
+    const taskStartIdx = (sd.taskOffset + featureIndex * 3) % taskPool.length;
     const tasks: NonNullable<ResearchResult["projects"][0]["features"][0]["stories"][0]["tasks"]> = [];
     for (let ti = 0; ti < taskCount; ti++) {
-      const tmpl = TASK_TEMPLATES[(taskStartIdx + ti) % TASK_TEMPLATES.length];
+      const tmpl = taskPool[(taskStartIdx + ti) % taskPool.length];
       tasks.push({
         name: `${tmpl.name} — ${featureName}`,
         description: `${tmpl.name} for ${featureName} in ${projectName}`,
@@ -802,22 +826,30 @@ function generateStoriesWithTasks(featureName: string, projectName: string, feat
         priority: ti === 0 ? "high" : "medium",
       });
     }
+
+    const bizCriteria = [
+      `${sd.suffix} deliverables reviewed by business stakeholders`,
+      `Success metrics defined and baseline established`,
+      `Stakeholder sign-off obtained`,
+    ];
+    const techCriteria = [
+      `${sd.suffix} deliverables complete and peer-reviewed`,
+      `All acceptance tests passing`,
+      `Non-functional requirements validated`,
+    ];
+
     return {
-      name: `${featureName} - ${sd.suffix}`,
+      name: `${featureName} — ${sd.suffix}`,
       description: `${sd.suffix} for ${featureName} in ${projectName}`,
       storyPoints: String(sd.sp + Math.floor(Math.random() * 3)),
       sprint: String(sprint),
-      acceptanceCriteria: [
-        `${sd.suffix} deliverables complete and reviewed`,
-        `All acceptance tests passing`,
-        `Documentation updated`,
-      ],
+      acceptanceCriteria: isBusiness ? bizCriteria : techCriteria,
       tasks,
     };
   });
 }
 
-function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string}>): ResearchResult["projects"] {
+function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
   const templates = matchIndustryTemplates(industry);
   const currUnit = currency === "EUR" ? "€m" : currency === "GBP" ? "£m" : "$m";
   const statuses = ["active", "active", "active", "active", "active", "active", "at-risk", "at-risk", "delayed", "completed"];
@@ -852,6 +884,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         startDate: startDate.toISOString().split("T")[0],
         endDate: endDate.toISOString().split("T")[0],
         dependsOn: i > 0 && Math.random() > 0.6 ? [slugify(reportProjects[Math.floor(Math.random() * i)].name)] : [],
+        type: rp.type || "business",
         source: rp.source || "inferred",
         features: feats.map((fname, fi) => ({
           name: fname,
@@ -859,7 +892,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
           storyPoints: String(8 + Math.floor(Math.random() * 13)),
           wsjfScore: String(15 + Math.floor(Math.random() * 25)),
           targetPi: `PI ${25 + Math.floor(fi / 2)}.${(fi % 4) + 1}`,
-          stories: generateStoriesWithTasks(fname, rp.name, fi),
+          stories: generateStoriesWithTasks(fname, rp.name, fi, rp.type),
         })),
       });
     }
@@ -893,13 +926,14 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
       startDate: startDate.toISOString().split("T")[0],
       endDate: endDate.toISOString().split("T")[0],
       dependsOn,
+      type: (t as any).type || "business",
       features: t.features.map((fname, fi) => ({
         name: fname,
-        description: `${fname} implementation for ${t.name}`,
+        description: `${fname} for ${t.name}`,
         storyPoints: String(8 + Math.floor(Math.random() * 13)),
         wsjfScore: String(15 + Math.floor(Math.random() * 25)),
         targetPi: `PI ${25 + Math.floor(fi / 2)}.${(fi % 4) + 1}`,
-        stories: generateStoriesWithTasks(fname, t.name, fi),
+        stories: generateStoriesWithTasks(fname, t.name, fi, (t as any).type),
       })),
     });
   }
@@ -2018,6 +2052,7 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
         division: matchedDiv ? matchedDiv.name : (divs.length > 0 ? divs[0].name : divName),
         features: Array.isArray(p.features) ? p.features.filter((f: any) => typeof f === "string").slice(0, 5) : undefined,
         source: p.source ? String(p.source).trim().substring(0, 100) : "inferred",
+        type: p.type === "technology" ? "technology" : "business",
       };
     });
 
