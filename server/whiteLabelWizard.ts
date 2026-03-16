@@ -2700,11 +2700,23 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
 
       if (div.okrs && div.okrs.length > 0) {
         for (const okr of div.okrs) {
+          const normalizedKRs = (okr.keyResults || []).map((kr: any, idx: number) => {
+            if (typeof kr === 'string') {
+              return { id: `kr-${idx + 1}`, result: kr, progress: 0, target: '100', unit: '%' };
+            }
+            return {
+              id: kr.id || `kr-${idx + 1}`,
+              result: kr.result || kr.name || kr.description || String(kr),
+              progress: typeof kr.progress === 'number' ? kr.progress : 0,
+              target: kr.target || '100',
+              unit: kr.unit || '%',
+            };
+          });
           await tx.insert(divisionOkrs).values({
             configId,
             divisionId: scopedDivId,
             objective: okr.objective,
-            keyResults: JSON.stringify(okr.keyResults),
+            keyResults: JSON.stringify(normalizedKRs),
             owner: okr.owner || div.head,
             dueDate: okr.dueDate || null,
           });
@@ -2734,6 +2746,24 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       projectIdMap[proj.id] = projectId;
       const scopedDivisionId = proj.divisionId ? `${configId}-${proj.divisionId}` : null;
       
+      const parseBudget = (val: string): number => {
+        if (!val) return 10;
+        const cleaned = val.replace(/[€$,\s]/g, '');
+        const match = cleaned.match(/([0-9.]+)\s*(B|M|K|bn|m|k)?/i);
+        if (!match) return 10;
+        const num = parseFloat(match[1]);
+        if (isNaN(num)) return 10;
+        const suffix = (match[2] || '').toUpperCase();
+        if (suffix === 'B' || suffix === 'BN') return num * 1000;
+        if (suffix === 'K') return num / 1000;
+        return num;
+      };
+      const budgetNum = parseBudget(proj.budgetTotal);
+      const spentRatio = proj.status === 'completed' ? 0.95 :
+                         proj.status === 'at-risk' ? 0.85 :
+                         proj.status === 'delayed' ? 0.6 : 0.65;
+      const budgetSpent = String(Math.round(budgetNum * spentRatio * 10) / 10);
+
       await tx.insert(projectsTable).values({
         id: projectId,
         configId,
@@ -2743,6 +2773,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         divisionId: scopedDivisionId,
         priority: proj.priority || "medium",
         budgetTotal: proj.budgetTotal,
+        budgetSpent,
         budgetUnit: proj.budgetUnit || config.currency || "$m",
         startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
         endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),

@@ -729,33 +729,39 @@ function DashboardContent() {
                 const hasHierarchy = segments.length > 0;
 
                 if (!hasHierarchy) {
+                  const colClass = divisions.length <= 2
+                    ? "grid grid-cols-1 md:grid-cols-2 gap-4"
+                    : divisions.length <= 4
+                    ? "grid grid-cols-2 md:grid-cols-4 gap-4"
+                    : "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3";
                   return (
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                    <div className={colClass}>
                       {divisions.map((segment) => (
                         <div 
                           key={segment.id}
-                          className="p-3 rounded-lg border bg-white hover:shadow-md transition-all cursor-pointer group"
-                          style={{ borderLeftColor: segment.color || '#666', borderLeftWidth: '4px' }}
+                          className="p-4 rounded-xl border bg-white hover:shadow-lg transition-all cursor-pointer group"
+                          style={{ borderLeftColor: segment.color || '#3b82f6', borderLeftWidth: '4px' }}
                           data-testid={`card-segment-${segment.id}`}
                           onClick={() => handleDrillDown("segment", segment.id)}
                         >
                           <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-xs text-gray-500">{segment.name}</p>
+                            <div className="space-y-1">
+                              <p className="text-sm font-semibold text-gray-800">{segment.name}</p>
+                              {segment.ceo && <p className="text-xs text-gray-500">{segment.ceo}</p>}
                               {hasFinancialData(segment.profit2024) ? (
-                                <>
-                                  <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                                <div className="flex items-center gap-2 mt-2">
+                                  <p className="text-2xl font-bold" style={{ color: segment.color || '#1e40af' }}>{formatFinancial(segment.profit2024)}</p>
                                   {hasFinancialData(segment.changePercent) ? (
-                                    <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                                    <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs">
                                       {formatPercent(segment.changePercent)}
                                     </Badge>
                                   ) : null}
-                                </>
+                                </div>
                               ) : (
-                                <p className="text-sm font-medium mt-1" style={{ color: segment.color || '#333' }}>View Details</p>
+                                <p className="text-sm font-medium mt-2" style={{ color: segment.color || '#3b82f6' }}>View Details</p>
                               )}
                             </div>
-                            <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
+                            <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-gray-500 transition-colors" />
                           </div>
                         </div>
                       ))}
