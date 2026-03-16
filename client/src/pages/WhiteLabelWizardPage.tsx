@@ -897,8 +897,6 @@ function Step1CompanyInput({
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<CompanyCandidate | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [manualMode, setManualMode] = useState(false);
-
   const handleSearch = async () => {
     const q = searchQuery.trim();
     if (q.length < 2) return;
@@ -907,7 +905,6 @@ function Step1CompanyInput({
     setCandidates([]);
     setSelectedCandidate(null);
     setHasSearched(false);
-    setManualMode(false);
     setCompanyName("");
     try {
       const res = await fetch("/api/white-label/search-company", {
@@ -926,14 +923,11 @@ function Step1CompanyInput({
       setCandidates(results);
       setHasSearched(true);
       if (results.length === 0) {
-        setCompanyName(q);
-        setManualMode(true);
+        setCompanyName("");
       }
     } catch (err: any) {
       setSearchError(err.message || "Search failed");
       setHasSearched(true);
-      setCompanyName(q);
-      setManualMode(true);
     } finally {
       setIsSearching(false);
     }
@@ -942,19 +936,6 @@ function Step1CompanyInput({
   const handleSelectCandidate = (c: CompanyCandidate) => {
     setSelectedCandidate(c);
     setCompanyName(c.name);
-    setManualMode(false);
-  };
-
-  const handleUseCustomName = () => {
-    setSelectedCandidate(null);
-    setManualMode(true);
-    setCompanyName(searchQuery.trim());
-  };
-
-  const handleSwitchToManual = () => {
-    setManualMode(true);
-    setSelectedCandidate(null);
-    if (!companyName) setCompanyName(searchQuery.trim());
   };
 
   return (
@@ -999,18 +980,6 @@ function Step1CompanyInput({
             </div>
           </div>
 
-          {!manualMode && (
-            <div className="text-center">
-              <button
-                onClick={handleSwitchToManual}
-                className="text-sm text-blue-600 hover:text-blue-800 hover:underline transition-colors"
-                data-testid="button-switch-manual"
-              >
-                Or enter the company name manually
-              </button>
-            </div>
-          )}
-
           {searchError && (
             <div className="flex items-start gap-2 text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -1018,7 +987,7 @@ function Step1CompanyInput({
             </div>
           )}
 
-          {hasSearched && candidates.length > 0 && !manualMode && (
+          {hasSearched && candidates.length > 0 && (
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-2">
                 Select the right company ({candidates.length} found)
@@ -1056,45 +1025,16 @@ function Step1CompanyInput({
                   </button>
                 ))}
               </div>
-              <button
-                onClick={handleUseCustomName}
-                className="mt-2 w-full text-left px-4 py-3 rounded-lg bg-white border border-dashed border-slate-300 hover:bg-slate-50 hover:border-slate-400 transition-all text-sm text-slate-600 flex items-center gap-2"
-                data-testid="button-use-custom-name"
-              >
-                <Plus className="w-4 h-4" />
-                Not listed? Use "{searchQuery.trim()}" as entered
-              </button>
+              <p className="mt-2 text-xs text-slate-500 text-center">
+                Don't see your company? Try a different search term (e.g., parent company name or ticker symbol).
+              </p>
             </div>
           )}
 
-          {hasSearched && candidates.length === 0 && !searchError && !manualMode && (
+          {hasSearched && candidates.length === 0 && !searchError && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
               <p className="text-sm text-slate-600 mb-2">No matches found for "{searchQuery.trim()}"</p>
-              <p className="text-xs text-slate-500">You can still proceed — our AI will try to research this company using other sources.</p>
-            </div>
-          )}
-
-          {manualMode && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-2">Company Name (manual entry)</label>
-              <input
-                type="text"
-                value={companyName}
-                onChange={e => setCompanyName(e.target.value)}
-                placeholder="Type the full company name..."
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                data-testid="input-company-name-manual"
-                onKeyDown={e => e.key === "Enter" && companyName.trim() && onNext()}
-              />
-              {candidates.length > 0 && (
-                <button
-                  onClick={() => setManualMode(false)}
-                  className="mt-2 text-sm text-blue-600 hover:text-blue-800 hover:underline transition-colors"
-                  data-testid="button-back-to-results"
-                >
-                  Back to search results
-                </button>
-              )}
+              <p className="text-xs text-slate-500">Try a different spelling, the parent company name, or a stock ticker symbol.</p>
             </div>
           )}
 
@@ -1107,9 +1047,6 @@ function Step1CompanyInput({
                     <p className="text-xs text-blue-700 mt-0.5">
                       {selectedCandidate.ticker} · {selectedCandidate.exchange} · {selectedCandidate.source}
                     </p>
-                  )}
-                  {manualMode && !selectedCandidate && (
-                    <p className="text-xs text-blue-700 mt-0.5">Manual entry</p>
                   )}
                 </div>
                 <CheckCircle2 className="w-5 h-5 text-blue-500" />
@@ -1180,7 +1117,7 @@ function Step1CompanyInput({
             </button>
             <button
               onClick={onNext}
-              disabled={!companyName.trim() || isLoading}
+              disabled={!selectedCandidate || isLoading}
               className="flex-[2] py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all text-white"
               data-testid="button-start-research"
             >
