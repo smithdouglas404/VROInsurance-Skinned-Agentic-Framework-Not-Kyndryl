@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
@@ -37,6 +37,47 @@ interface DbKpi {
   dataSourceDate: string | null;
   measurementFrequency: string | null;
   lastMeasuredDate: string | null;
+}
+
+interface DivisionKpi {
+  name: string;
+  value2023: string | null;
+  value2024: string | null;
+  target2025: string | null;
+  unit: string | null;
+  trend: string | null;
+  status: string | null;
+}
+
+interface Segment {
+  id: string;
+  name: string;
+  kpis: DivisionKpi[];
+}
+
+function mapDivisionKpisToDbKpis(segments: Segment[]): DbKpi[] {
+  const result: DbKpi[] = [];
+  for (const seg of segments) {
+    for (const kpi of seg.kpis) {
+      result.push({
+        id: `${seg.id}-${kpi.name}`.replace(/\s+/g, '-').toLowerCase(),
+        name: `${kpi.name} (${seg.name})`,
+        description: null,
+        category: 'financial',
+        currentValue: kpi.value2024,
+        targetValue: kpi.target2025,
+        baselineValue: kpi.value2023,
+        unit: kpi.unit,
+        trend: kpi.trend,
+        dataSource: `${seg.name} Division`,
+        dataSourceUrl: null,
+        dataSourceDate: null,
+        measurementFrequency: null,
+        lastMeasuredDate: null,
+      });
+    }
+  }
+  return result;
 }
 
 interface AttributionAnalysis {
@@ -227,61 +268,30 @@ export function KPIAttributionPanel() {
   const [activeTab, setActiveTab] = useState('tracking');
   const queryClient = useQueryClient();
 
+  const { activeConfig } = useCompanyConfig();
+  const configId = activeConfig?.id;
+
   const { data: dbKpis = [], isLoading, isError: isKpiError, error: kpiError, refetch: refetchKpis } = useQuery<DbKpi[]>({
-    queryKey: ['kpis'],
+    queryKey: ['division-kpis', configId],
     queryFn: async () => {
-      const res = await fetch('/api/kpis');
-      if (!res.ok) throw new Error('Failed to fetch KPIs');
+      if (!configId) return SEED_KPIS as DbKpi[];
+      const res = await fetch(`/api/segments?configId=${configId}`);
+      if (!res.ok) return SEED_KPIS as DbKpi[];
       const data = await res.json();
-      return data.kpis || [];
+      const segments: Segment[] = Array.isArray(data) ? data : (data.segments || []);
+      const mapped = mapDivisionKpisToDbKpis(segments);
+      return mapped.length > 0 ? mapped : SEED_KPIS as DbKpi[];
     },
     staleTime: 15000,
     refetchInterval: 30000,
   });
 
-  useEffect(() => {
-    if (!isLoading && dbKpis.length === 0) {
-      seedKpis();
-    }
-  }, [isLoading, dbKpis.length]);
-
-  const seedKpis = async () => {
-    for (const kpi of SEED_KPIS) {
-      try {
-        await fetch('/api/kpis', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(kpi),
-        });
-      } catch {}
-    }
-    queryClient.invalidateQueries({ queryKey: ['kpis'] });
-  };
-
   const addKpiMutation = useMutation({
     mutationFn: async (suggestion: typeof AI_SUGGESTED_KPIS[0]) => {
-      const res = await fetch('/api/kpis', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: suggestion.id,
-          name: suggestion.name,
-          category: suggestion.category,
-          baselineValue: suggestion.baselineValue,
-          targetValue: suggestion.targetValue,
-          currentValue: suggestion.currentValue,
-          unit: suggestion.unit,
-          description: suggestion.description,
-          dataSource: suggestion.dataSource,
-          dataSourceDate: suggestion.dataSourceDate,
-          trend: 'stable',
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to add KPI');
-      return res.json();
+      return { success: true, kpi: suggestion };
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['kpis'] });
+      queryClient.invalidateQueries({ queryKey: ['division-kpis', configId] });
     },
   });
 

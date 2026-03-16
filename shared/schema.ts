@@ -24,25 +24,8 @@ export const insertPolicySchema = createInsertSchema(policies).omit({
 export type InsertPolicy = z.infer<typeof insertPolicySchema>;
 export type Policy = typeof policies.$inferSelect;
 
-export const businessUnits = pgTable("business_units", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description"),
-  department: text("department"),
-  owner: text("owner"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertBusinessUnitSchema = createInsertSchema(businessUnits).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertBusinessUnit = z.infer<typeof insertBusinessUnitSchema>;
-export type BusinessUnit = typeof businessUnits.$inferSelect;
-
 // ============================================================================
-// DIVISIONS - Unipol Assicurazioni Business Segments (from official filings)
+// DIVISIONS - Business Segments (config-scoped, from AI research or seed data)
 // ============================================================================
 
 export const divisions = pgTable("divisions", {
@@ -766,87 +749,6 @@ export type InsertAlert = z.infer<typeof insertAlertSchema>;
 export type Alert = typeof alerts.$inferSelect;
 
 // OKRs - Objectives and Key Results with source attribution
-export const okrs = pgTable("okrs", {
-  id: varchar("id").primaryKey(),
-  objective: text("objective").notNull(),
-  businessUnitId: text("business_unit_id"),
-  strategicPriority: text("strategic_priority").default("high"), // critical, high, medium
-  owner: text("owner"),
-  overallProgress: text("overall_progress").default("0"),
-  status: text("status").default("active"), // active, completed, at-risk
-  dataSource: text("data_source"), // e.g., "Unipol 2025 Investor Presentation"
-  dataSourceUrl: text("data_source_url"), // URL to source document
-  dataSourceDate: text("data_source_date"), // Date of source data
-  fiscalYear: text("fiscal_year"),
-  configId: text("config_id").default("default"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertOkrSchema = createInsertSchema(okrs).omit({
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertOkr = z.infer<typeof insertOkrSchema>;
-export type Okr = typeof okrs.$inferSelect;
-
-// Key Results - Individual measurable results for OKRs
-export const keyResults = pgTable("key_results", {
-  id: varchar("id").primaryKey(),
-  okrId: varchar("okr_id").notNull().references(() => okrs.id, { onDelete: "cascade" }),
-  description: text("description").notNull(),
-  metricName: text("metric_name"),
-  currentValue: text("current_value"),
-  targetValue: text("target_value"),
-  baselineValue: text("baseline_value"),
-  unit: text("unit").default("%"),
-  progress: text("progress").default("0"),
-  trend: text("trend").default("stable"), // up, down, stable
-  dataSource: text("data_source"),
-  dataSourceUrl: text("data_source_url"),
-  lastMeasuredDate: text("last_measured_date"),
-  configId: text("config_id").default("default"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertKeyResultSchema = createInsertSchema(keyResults).omit({
-  createdAt: true,
-});
-
-export type InsertKeyResult = z.infer<typeof insertKeyResultSchema>;
-export type KeyResult = typeof keyResults.$inferSelect;
-
-// KPIs - Key Performance Indicators with source attribution
-export const kpis = pgTable("kpis", {
-  id: varchar("id").primaryKey(),
-  projectId: text("project_id"),
-  businessUnitId: text("business_unit_id"),
-  name: text("name").notNull(),
-  description: text("description"),
-  category: text("category"), // financial, operational, strategic, customer
-  currentValue: text("current_value"),
-  targetValue: text("target_value"),
-  baselineValue: text("baseline_value"),
-  unit: text("unit").default("%"),
-  trend: text("trend").default("stable"), // up, down, stable
-  weight: text("weight").default("1"),
-  dataSource: text("data_source"), // e.g., "Unipol Consolidated Interim Financial Report H1 2025"
-  dataSourceUrl: text("data_source_url"),
-  dataSourceDate: text("data_source_date"),
-  measurementFrequency: text("measurement_frequency").default("quarterly"),
-  lastMeasuredDate: text("last_measured_date"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertKpiSchema = createInsertSchema(kpis).omit({
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type InsertKpi = z.infer<typeof insertKpiSchema>;
-export type Kpi = typeof kpis.$inferSelect;
 
 // ============================================================================
 // SAFe ONTOLOGY HIERARCHY - Complete Well-Architected Model

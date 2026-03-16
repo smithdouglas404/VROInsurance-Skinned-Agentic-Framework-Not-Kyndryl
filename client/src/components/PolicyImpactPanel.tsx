@@ -16,12 +16,11 @@ import {
 } from "@/components/ui/select";
 import { Separator } from '@/components/ui/separator';
 
-interface BusinessUnit {
+interface Division {
   id: string;
   name: string;
-  description: string | null;
-  department: string | null;
-  owner: string | null;
+  ceo: string | null;
+  color: string | null;
 }
 
 interface Project {
@@ -29,7 +28,7 @@ interface Project {
   name: string;
   description: string | null;
   status: string | null;
-  businessUnitId: string | null;
+  divisionId: string | null;
   impactLevel?: string;
 }
 
@@ -39,40 +38,28 @@ interface PolicyImpactPanelProps {
 }
 
 export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelProps) {
-  const [businessUnits, setBusinessUnits] = useState<BusinessUnit[]>([]);
-  const [allBusinessUnits, setAllBusinessUnits] = useState<BusinessUnit[]>([]);
+  const [divisions, setDivisions] = useState<Division[]>([]);
   const [linkedProjects, setLinkedProjects] = useState<Project[]>([]);
-  const [potentialImpact, setPotentialImpact] = useState<Project[]>([]);
   const [allProjects, setAllProjects] = useState<Project[]>([]);
-  const [selectedBU, setSelectedBU] = useState<string>('');
   const [selectedProject, setSelectedProject] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [buRes, allBuRes, projRes, allProjRes] = await Promise.all([
-        fetch(`/api/policies/${policyId}/business-units`),
-        fetch('/api/business-units'),
+      const [impactRes, projRes, allProjRes] = await Promise.all([
+        fetch(`/api/policies/${policyId}/impact-analysis`),
         fetch(`/api/policies/${policyId}/projects`),
         fetch('/api/projects'),
       ]);
       
-      const linkedBUs = await buRes.json();
-      const allBUs = await allBuRes.json();
+      const impactData = await impactRes.json();
       const linkedProjs = await projRes.json();
       const allProjs = await allProjRes.json();
       
-      setBusinessUnits(linkedBUs);
-      setAllBusinessUnits(allBUs);
+      setDivisions(impactData.divisions || []);
       setLinkedProjects(linkedProjs);
       setAllProjects(allProjs);
-      
-      const potentiallyImpacted = allProjs.filter((p: Project) => 
-        linkedBUs.some((bu: BusinessUnit) => bu.id === p.businessUnitId) &&
-        !linkedProjs.some((lp: Project) => lp.id === p.id)
-      );
-      setPotentialImpact(potentiallyImpacted);
     } catch (error) {
       console.error('Failed to fetch data:', error);
     }
@@ -84,32 +71,6 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
       fetchData();
     }
   }, [policyId]);
-
-  const linkBusinessUnit = async () => {
-    if (!selectedBU) return;
-    try {
-      await fetch(`/api/policies/${policyId}/business-units`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ businessUnitId: selectedBU }),
-      });
-      setSelectedBU('');
-      fetchData();
-    } catch (error) {
-      console.error('Failed to link business unit:', error);
-    }
-  };
-
-  const unlinkBusinessUnit = async (buId: string) => {
-    try {
-      await fetch(`/api/policies/${policyId}/business-units/${buId}`, {
-        method: 'DELETE',
-      });
-      fetchData();
-    } catch (error) {
-      console.error('Failed to unlink business unit:', error);
-    }
-  };
 
   const linkProject = async (projectId: string, impactLevel: string = 'medium') => {
     try {
@@ -135,10 +96,6 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
     }
   };
 
-  const unlinkedBusinessUnits = allBusinessUnits.filter(
-    bu => !businessUnits.some(linked => linked.id === bu.id)
-  );
-
   const unlinkedProjects = allProjects.filter(
     p => !linkedProjects.some(linked => linked.id === p.id)
   );
@@ -162,7 +119,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
           <h2 className="text-2xl font-bold">Policy Impact Analysis</h2>
         </div>
         <p className="text-white/80">
-          Link "{policyName}" to business units and see which projects could be affected by changes
+          Link "{policyName}" to projects and see which divisions could be affected by changes
         </p>
       </div>
 
@@ -171,67 +128,31 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Building2 className="text-indigo-600" />
-              Linked Business Units
+              Divisions
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {businessUnits.length === 0 ? (
+            {divisions.length === 0 ? (
               <div className="text-center py-4 text-gray-500">
                 <Building2 className="mx-auto mb-2 text-gray-300" size={32} />
-                <p>No business units linked yet</p>
-                <p className="text-sm">Link this policy to relevant business areas</p>
+                <p>No divisions found</p>
               </div>
             ) : (
               <div className="space-y-2">
-                {businessUnits.map(bu => (
+                {divisions.map(div => (
                   <div 
-                    key={bu.id} 
+                    key={div.id} 
                     className="flex items-center justify-between p-3 bg-indigo-50 rounded-lg border border-indigo-200"
-                    data-testid={`linked-bu-${bu.id}`}
+                    data-testid={`division-${div.id}`}
                   >
                     <div>
-                      <p className="font-medium text-gray-900">{bu.name}</p>
-                      <p className="text-sm text-gray-500">{bu.department}</p>
+                      <p className="font-medium text-gray-900">{div.name}</p>
+                      <p className="text-sm text-gray-500">{div.ceo}</p>
                     </div>
-                    <Button 
-                      variant="ghost" 
-                      size="sm"
-                      onClick={() => unlinkBusinessUnit(bu.id)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                      data-testid={`unlink-bu-${bu.id}`}
-                    >
-                      <X size={16} />
-                    </Button>
                   </div>
                 ))}
               </div>
             )}
-
-            <Separator />
-
-            <div className="flex gap-2">
-              <Select value={selectedBU} onValueChange={setSelectedBU}>
-                <SelectTrigger className="flex-1" data-testid="select-business-unit">
-                  <SelectValue placeholder="Select business unit..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {unlinkedBusinessUnits.map(bu => (
-                    <SelectItem key={bu.id} value={bu.id}>
-                      {bu.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button 
-                onClick={linkBusinessUnit}
-                disabled={!selectedBU}
-                className="bg-indigo-600 hover:bg-indigo-700"
-                data-testid="button-link-bu"
-              >
-                <Link2 size={16} className="mr-1" />
-                Link
-              </Button>
-            </div>
           </CardContent>
         </Card>
 
@@ -317,54 +238,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
         </Card>
       </div>
 
-      {potentialImpact.length > 0 && (
-        <Card className="border-2 border-amber-200 bg-amber-50/30">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-amber-800">
-              <AlertTriangle className="text-amber-600" />
-              Potential Project Impact
-              <Badge className="ml-2 bg-amber-100 text-amber-800">
-                {potentialImpact.length} projects may be affected
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-amber-700 mb-4">
-              These projects belong to linked business units and may need to be reviewed if this policy changes:
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {potentialImpact.map(proj => {
-                const bu = allBusinessUnits.find(b => b.id === proj.businessUnitId);
-                return (
-                  <div 
-                    key={proj.id}
-                    className="p-3 bg-white rounded-lg border border-amber-200 hover:border-amber-400 transition-colors"
-                    data-testid={`potential-impact-${proj.id}`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="font-medium text-gray-900">{proj.name}</p>
-                        <p className="text-xs text-gray-500">{bu?.name}</p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => linkProject(proj.id, 'medium')}
-                        className="text-amber-600 hover:bg-amber-100"
-                        data-testid={`add-impact-${proj.id}`}
-                      >
-                        <Plus size={14} />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {businessUnits.length > 0 && (
+      {divisions.length > 0 && (
         <Card className="bg-gradient-to-r from-gray-50 to-gray-100">
           <CardContent className="p-6">
             <div className="flex items-center gap-4">
@@ -375,22 +249,17 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
                 <p className="font-semibold text-gray-900 text-lg">Change Impact Summary</p>
                 <p className="text-gray-600">
                   If you modify this policy, {linkedProjects.length} project{linkedProjects.length !== 1 ? 's' : ''} will be 
-                  directly affected and {potentialImpact.length} additional project{potentialImpact.length !== 1 ? 's' : ''} in 
-                  linked business units should be reviewed.
+                  directly affected across {divisions.length} division{divisions.length !== 1 ? 's' : ''}.
                 </p>
               </div>
               <div className="flex gap-4 text-center">
                 <div className="px-4 py-2 bg-white rounded-lg shadow-sm">
-                  <p className="text-2xl font-bold text-indigo-600">{businessUnits.length}</p>
-                  <p className="text-xs text-gray-500">Business Units</p>
+                  <p className="text-2xl font-bold text-indigo-600">{divisions.length}</p>
+                  <p className="text-xs text-gray-500">Divisions</p>
                 </div>
                 <div className="px-4 py-2 bg-white rounded-lg shadow-sm">
                   <p className="text-2xl font-bold text-purple-600">{linkedProjects.length}</p>
                   <p className="text-xs text-gray-500">Direct Impact</p>
-                </div>
-                <div className="px-4 py-2 bg-white rounded-lg shadow-sm">
-                  <p className="text-2xl font-bold text-amber-600">{potentialImpact.length}</p>
-                  <p className="text-xs text-gray-500">Potential Impact</p>
                 </div>
               </div>
             </div>

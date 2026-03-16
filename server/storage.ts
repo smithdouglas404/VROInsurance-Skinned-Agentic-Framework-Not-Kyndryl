@@ -1,7 +1,6 @@
 import { 
   type User, type UpsertUser, 
   type Policy, type InsertPolicy,
-  type BusinessUnit, type InsertBusinessUnit,
   type Project, type InsertProject,
   type ProjectTemplate, type InsertProjectTemplate,
   type PolicyBusinessUnitLink, type InsertPolicyBusinessUnitLink,
@@ -23,9 +22,6 @@ import {
   type Dependency, type InsertDependency,
   type ProjectFinancials, type InsertProjectFinancials,
   type Risk, type InsertRisk,
-  type Okr, type InsertOkr,
-  type KeyResult, type InsertKeyResult,
-  type Kpi, type InsertKpi,
   type Portfolio, type InsertPortfolio,
   type ValueStream, type InsertValueStream,
   type Art, type InsertArt,
@@ -69,10 +65,9 @@ import {
   type ExecutiveInsightRecord, type InsertExecutiveInsight,
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
   type PodcastRecord, type InsertPodcast,
-  users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
+  users, policies, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
-  okrs, keyResults, kpis,
   portfolios, valueStreams, arts, teams, programIncrements, epics, capabilities, sprints, strategicThemes,
   sourceSystems, mcpAdapters, fieldMappings, ingestionJobs, mcpToolMappings,
   divisions, divisionKpis, divisionOkrs, divisionRisks,
@@ -124,18 +119,11 @@ export interface IStorage {
   getPolicy(id: string): Promise<Policy | undefined>;
   createPolicy(policy: InsertPolicy): Promise<Policy>;
   deletePolicy(id: string): Promise<void>;
-  getBusinessUnits(): Promise<BusinessUnit[]>;
-  getBusinessUnit(id: string): Promise<BusinessUnit | undefined>;
-  createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
   getProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | undefined>;
   createProject(project: InsertProject): Promise<Project>;
   deleteProject(id: string): Promise<void>;
   getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]>;
-  linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink>;
-  unlinkPolicyFromBusinessUnit(policyId: string, businessUnitId: string): Promise<void>;
-  getBusinessUnitsForPolicy(policyId: string): Promise<BusinessUnit[]>;
-  getPoliciesForBusinessUnit(businessUnitId: string): Promise<Policy[]>;
   linkPolicyToProject(link: InsertPolicyProjectLink): Promise<PolicyProjectLink>;
   unlinkPolicyFromProject(policyId: string, projectId: string): Promise<void>;
   getProjectsForPolicy(policyId: string): Promise<(Project & { impactLevel: string })[]>;
@@ -162,17 +150,6 @@ export interface IStorage {
   getProjectMetrics(projectId: string): Promise<ProjectMetric[]>;
   getAllProjectMetrics(): Promise<ProjectMetric[]>;
   upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric>;
-  
-  getOkrs(businessUnitId?: string): Promise<Okr[]>;
-  getOkr(id: string): Promise<Okr | undefined>;
-  createOkr(okr: InsertOkr): Promise<Okr>;
-  getKeyResults(okrId: string): Promise<KeyResult[]>;
-  createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
-  getOkrsWithKeyResults(): Promise<(Okr & { keyResults: KeyResult[] })[]>;
-  
-  getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]>;
-  createKpi(kpi: InsertKpi): Promise<Kpi>;
-  updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null>;
   
   getAgentActivityLog(limit?: number): Promise<AgentActivityLog[]>;
   createAgentActivityLog(activity: InsertAgentActivityLog): Promise<AgentActivityLog>;
@@ -454,20 +431,6 @@ export class DatabaseStorage implements IStorage {
     await db.delete(policies).where(eq(policies.id, id));
   }
 
-  async getBusinessUnits(): Promise<BusinessUnit[]> {
-    return await db.select().from(businessUnits);
-  }
-
-  async getBusinessUnit(id: string): Promise<BusinessUnit | undefined> {
-    const result = await db.select().from(businessUnits).where(eq(businessUnits.id, id)).limit(1);
-    return result[0];
-  }
-
-  async createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit> {
-    const result = await db.insert(businessUnits).values(bu).returning();
-    return result[0];
-  }
-
   async getProjects(): Promise<Project[]> {
     const cfgId = await getActiveConfigId();
     return await db.select().from(projects).where(eq(projects.configId, cfgId));
@@ -501,43 +464,6 @@ export class DatabaseStorage implements IStorage {
 
   async getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]> {
     return await db.select().from(projects).where(eq(projects.businessUnitId, businessUnitId));
-  }
-
-  async linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink> {
-    const existing = await db.select().from(policyBusinessUnitLinks)
-      .where(and(
-        eq(policyBusinessUnitLinks.policyId, link.policyId),
-        eq(policyBusinessUnitLinks.businessUnitId, link.businessUnitId)
-      )).limit(1);
-    if (existing[0]) return existing[0];
-    
-    const result = await db.insert(policyBusinessUnitLinks).values(link).returning();
-    return result[0];
-  }
-
-  async unlinkPolicyFromBusinessUnit(policyId: string, businessUnitId: string): Promise<void> {
-    await db.delete(policyBusinessUnitLinks).where(and(
-      eq(policyBusinessUnitLinks.policyId, policyId),
-      eq(policyBusinessUnitLinks.businessUnitId, businessUnitId)
-    ));
-  }
-
-  async getBusinessUnitsForPolicy(policyId: string): Promise<BusinessUnit[]> {
-    const links = await db.select().from(policyBusinessUnitLinks)
-      .where(eq(policyBusinessUnitLinks.policyId, policyId));
-    if (links.length === 0) return [];
-    
-    const buIds = links.map(l => l.businessUnitId);
-    return await db.select().from(businessUnits).where(inArray(businessUnits.id, buIds));
-  }
-
-  async getPoliciesForBusinessUnit(businessUnitId: string): Promise<Policy[]> {
-    const links = await db.select().from(policyBusinessUnitLinks)
-      .where(eq(policyBusinessUnitLinks.businessUnitId, businessUnitId));
-    if (links.length === 0) return [];
-    
-    const policyIds = links.map(l => l.policyId);
-    return await db.select().from(policies).where(inArray(policies.id, policyIds));
   }
 
   async linkPolicyToProject(link: InsertPolicyProjectLink): Promise<PolicyProjectLink> {
@@ -585,24 +511,8 @@ export class DatabaseStorage implements IStorage {
   async seedDemoData(): Promise<void> {
     const appliedCfg = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.status, "applied")).limit(1);
     if (appliedCfg.length > 0) return;
-    const existingBUs = await db.select().from(businessUnits).limit(1);
-    if (existingBUs.length > 0) return;
-
-    await db.insert(businessUnits).values([
-      { id: 'bu-motor', name: 'UnipolSai Motor Division', description: 'Motor insurance policies and claims management', department: 'Motor Insurance', owner: 'Matteo Laterza' },
-      { id: 'bu-nonmotor', name: 'UnipolSai Non-Motor Division', description: 'Property, liability, and specialty insurance lines', department: 'Non-Motor Insurance', owner: 'Enrico Zoboli' },
-      { id: 'bu-health', name: 'UnipolSai Health Division', description: 'Health and welfare insurance products', department: 'Health Insurance', owner: 'Carlo Cimbri' },
-    ]);
-
-    await db.insert(projects).values([
-      { id: 'proj-1', name: 'Claims Platform Modernization', description: 'Next-generation motor claims processing system', status: 'active', businessUnitId: 'bu-motor' },
-      { id: 'proj-2', name: 'Digital Underwriting Platform', description: 'AI-powered underwriting and risk assessment', status: 'active', businessUnitId: 'bu-nonmotor' },
-      { id: 'proj-3', name: 'Telematics Integration', description: 'IoT-based usage-based insurance platform', status: 'active', businessUnitId: 'bu-motor' },
-      { id: 'proj-4', name: 'Agency Portal Transformation', description: 'Digital tools for agent network management', status: 'active', businessUnitId: 'bu-nonmotor' },
-      { id: 'proj-5', name: 'Health Claims Automation', description: 'AI-driven health claims adjudication', status: 'active', businessUnitId: 'bu-health' },
-      { id: 'proj-6', name: 'Bancassurance Platform', description: 'Insurance distribution through banking channels', status: 'active', businessUnitId: 'bu-health' },
-    ]);
-    
+    const existingDivs = await db.select().from(divisions).limit(1);
+    if (existingDivs.length > 0) return;
     await this.seedPortfolioMetrics();
   }
   
@@ -1609,65 +1519,6 @@ export class DatabaseStorage implements IStorage {
       financials: projectFinancialsData,
       risks: projectRisks
     };
-  }
-
-  async getOkrs(businessUnitId?: string): Promise<Okr[]> {
-    const cfgId = await getActiveConfigId();
-    if (businessUnitId) {
-      return await db.select().from(okrs).where(and(eq(okrs.businessUnitId, businessUnitId), eq(okrs.configId, cfgId)));
-    }
-    return await db.select().from(okrs).where(eq(okrs.configId, cfgId));
-  }
-
-  async getOkr(id: string): Promise<Okr | undefined> {
-    const result = await db.select().from(okrs).where(eq(okrs.id, id)).limit(1);
-    return result[0];
-  }
-
-  async createOkr(okr: InsertOkr): Promise<Okr> {
-    const result = await db.insert(okrs).values(okr).returning();
-    return result[0];
-  }
-
-  async getKeyResults(okrId: string): Promise<KeyResult[]> {
-    return await db.select().from(keyResults).where(eq(keyResults.okrId, okrId));
-  }
-
-  async createKeyResult(kr: InsertKeyResult): Promise<KeyResult> {
-    const result = await db.insert(keyResults).values(kr).returning();
-    return result[0];
-  }
-
-  async getOkrsWithKeyResults(): Promise<(Okr & { keyResults: KeyResult[] })[]> {
-    const allOkrs = await this.getOkrs();
-    const result = await Promise.all(
-      allOkrs.map(async (okr) => ({
-        ...okr,
-        keyResults: await this.getKeyResults(okr.id)
-      }))
-    );
-    return result;
-  }
-
-  async getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]> {
-    const cfgId = await getActiveConfigId();
-    if (projectId) {
-      return await db.select().from(kpis).where(and(eq(kpis.projectId, projectId), eq(kpis.configId, cfgId)));
-    }
-    if (businessUnitId) {
-      return await db.select().from(kpis).where(and(eq(kpis.businessUnitId, businessUnitId), eq(kpis.configId, cfgId)));
-    }
-    return await db.select().from(kpis).where(eq(kpis.configId, cfgId));
-  }
-
-  async createKpi(kpi: InsertKpi): Promise<Kpi> {
-    const result = await db.insert(kpis).values(kpi).returning();
-    return result[0];
-  }
-
-  async updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null> {
-    const result = await db.update(kpis).set({ ...updates, updatedAt: new Date() }).where(eq(kpis.id, id)).returning();
-    return result[0] || null;
   }
 
   // SAFe Ontology Methods

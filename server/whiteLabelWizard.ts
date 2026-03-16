@@ -4,7 +4,7 @@ import {
   projects as projectsTable, features, stories, tasks, dependencies, milestones, resources,
   climateMetrics, enterpriseRiskCategories, enterpriseRisks, benchmarks,
   strategicThemes, valueStreams, arts, teams, epics, alerts,
-  projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
+  projectFinancials, projectMetrics as projectMetricsTable,
   portfolios, interventions, agentMemory,
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
   risks, capabilities, researchJobs,
@@ -2564,8 +2564,6 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   );
 
   await tx.delete(interventions).where(cfgFilter(interventions));
-  await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
-  await tx.delete(okrsTable).where(cfgFilter(okrsTable));
   await tx.delete(dependencies).where(cfgFilter(dependencies));
   await tx.delete(tasks).where(cfgFilter(tasks));
   await tx.delete(stories).where(cfgFilter(stories));
@@ -3270,51 +3268,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       }
     }
     console.log(`[WhiteLabel] Inserted ${projectMetricCount} project metrics`);
-
-    // T004: Company-level OKRs → okrs + keyResults tables
-    let companyOkrCount = 0;
-    let keyResultCount = 0;
-    if (research.companyOkrs && research.companyOkrs.length > 0) {
-      for (let oi = 0; oi < research.companyOkrs.length; oi++) {
-        const okr = research.companyOkrs[oi];
-        if (!okr?.objective || typeof okr.objective !== "string") continue;
-        const okrId = `${configId}-okr-${oi + 1}`;
-        await tx.insert(okrsTable).values({
-          id: okrId,
-          objective: String(okr.objective).substring(0, 500),
-          owner: okr.owner ? String(okr.owner).substring(0, 100) : null,
-          strategicPriority: ["critical", "high", "medium"].includes(okr.priority) ? okr.priority : "high",
-          overallProgress: "0",
-          status: "active",
-          dataSource: okr.dataSource ? String(okr.dataSource).substring(0, 200) : `AI Research for ${research.companyName}`,
-          fiscalYear: okr.fiscalYear || research.fiscalYear,
-          configId,
-        }).onConflictDoNothing();
-        companyOkrCount++;
-
-        if (Array.isArray(okr.keyResults)) {
-          for (let kri = 0; kri < okr.keyResults.length; kri++) {
-            const kr = okr.keyResults[kri];
-            if (!kr?.description || typeof kr.description !== "string") continue;
-            await tx.insert(keyResultsTable).values({
-              id: `${okrId}-kr-${kri + 1}`,
-              okrId: okrId,
-              description: String(kr.description).substring(0, 500),
-              metricName: kr.metricName ? String(kr.metricName).substring(0, 100) : null,
-              currentValue: kr.currentValue ? String(kr.currentValue) : null,
-              targetValue: kr.targetValue ? String(kr.targetValue) : null,
-              unit: kr.unit ? String(kr.unit) : "%",
-              progress: "0",
-              trend: "stable",
-              dataSource: kr.dataSource || okr.dataSource || `AI Research for ${research.companyName}`,
-              configId,
-            }).onConflictDoNothing();
-            keyResultCount++;
-          }
-        }
-      }
-      console.log(`[WhiteLabel] Inserted ${companyOkrCount} company OKRs with ${keyResultCount} key results`);
-    }
 
     // T004: Governance data → alerts + project metrics
     let govAlertCount = 0;
