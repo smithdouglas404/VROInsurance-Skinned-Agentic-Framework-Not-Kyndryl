@@ -417,10 +417,16 @@ DATA SOURCING PRIORITY (use the best available source):
 5. **Industry-based inference** — generate realistic data based on industry norms and company size
 
 CRITICAL INSTRUCTIONS:
-- For each division/segment, you MUST generate 3-5 KPIs with actual or realistic values
+- ONLY include OPERATING DIVISIONS that are real, active business units with measurable revenue/premiums. Do NOT include holding-company categories like "Other Businesses", "Corporate", "Real Estate" (unless real estate IS the core business), or vague catch-all segments.
+- Every division MUST have real financial data: revenue, prior year revenue, and YoY change. If you cannot find real numbers for a division, DO NOT include it.
+- For each division/segment, you MUST generate 3-5 KPIs with actual or realistic values as CLEAN NUMBERS (e.g., "9200" not "9.2 billion")
+- KPI units MUST be standardized: use "€M" for millions in EUR, "$M" for millions in USD, "%" for percentages. Never use "billion" or "million" in the value field.
 - For each division/segment, you MUST infer 1-2 OKRs from what the CEO, CFO, or division leaders would prioritize
 - For each division/segment, you MUST identify 1-2 key risks with mitigations
+- Each division MUST have a DIFFERENT division head (not the same CEO for all divisions). Research actual executives by name.
 - You MUST generate portfolios, SAFe hierarchy (value streams, ARTs, teams), project financials, resources, milestones, and interventions
+- Every project MUST have a realistic budgetTotal as a number in millions (e.g., "15" for €15M). Never leave it blank or zero.
+- Projects MUST be distributed across ALL divisions proportionally. No division should have zero projects.
 - Think like a CEO reading their own annual report — what would they measure, what would they target, what keeps them up at night?
 
 === INDUSTRY-SPECIFIC KPI RULES ===
@@ -481,11 +487,11 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
         {
           "objective": "A clear strategic objective inferred from leadership priorities",
           "keyResults": [
-            "Measurable key result 1",
-            "Measurable key result 2",
-            "Measurable key result 3"
+            { "id": "kr-1", "result": "Measurable key result 1", "progress": 35, "target": "100", "unit": "%" },
+            { "id": "kr-2", "result": "Measurable key result 2", "progress": 50, "target": "100", "unit": "%" },
+            { "id": "kr-3", "result": "Measurable key result 3", "progress": 20, "target": "100", "unit": "%" }
           ],
-          "owner": "Division head name",
+          "owner": "Division head name (MUST be different from CEO for at least some divisions)",
           "dueDate": "2025-12-31",
           "sourceQuote": "Optional: actual or paraphrased leadership quote that inspired this OKR"
         }
