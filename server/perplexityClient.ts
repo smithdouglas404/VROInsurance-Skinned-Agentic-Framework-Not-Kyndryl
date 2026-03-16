@@ -639,6 +639,30 @@ I want everything — segments, subsidiaries, distribution channels, functional 
   return { content: result.content, citations: result.citations };
 }
 
+// ============================================================
+// DIRECT: Who are the key executives over each segment/division?
+// Separate focused question — not buried in a multi-topic query
+// ============================================================
+export async function getExecutivesByDivision(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `Who are the key executives of ${co} and which segments or divisions do they each oversee?`;
+
+  console.log(`[Perplexity] Executive leadership query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 30000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Executive data received: ${result.content.length} chars, ${result.citations.length} citations`);
+  return { content: result.content, citations: result.citations };
+}
+
 export async function enrichDivisionGaps(
   companyName: string,
   divisions: Array<{ name: string; revenue?: string; head?: string }>,

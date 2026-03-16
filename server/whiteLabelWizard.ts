@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1149,12 +1149,13 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   // =====================================================
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
   let directSegmentData: { content: string; citations: string[] } | null = null;
+  let executiveData: { content: string; citations: string[] } | null = null;
 
   try {
     await progress("Running Perplexity deep research...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
-    const [deepResult, segmentResult] = await Promise.all([
+    const [deepResult, segmentResult, execResult] = await Promise.all([
       deepResearchWithPerplexity(
         companyName,
         fmpWebsite || undefined,
@@ -1170,16 +1171,30 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
         fmpData?.profile?.industry || undefined,
         fmpCountry || undefined,
       ),
+      getExecutivesByDivision(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+      ),
     ]);
 
     pxDeepResult = deepResult;
     directSegmentData = segmentResult;
+    executiveData = execResult;
 
     if (directSegmentData) {
       console.log(`[Research] ✅ DIRECT SEGMENT DATA: ${directSegmentData.content.length} chars, ${directSegmentData.citations.length} citations`);
       await finding("source", "Direct Segment Numbers", `${directSegmentData.content.length} chars of segment financials from Perplexity`, "💰");
     } else {
       console.log(`[Research] ⚠ No direct segment data returned`);
+    }
+
+    if (executiveData) {
+      console.log(`[Research] ✅ EXECUTIVE DATA: ${executiveData.content.length} chars, ${executiveData.citations.length} citations`);
+      await finding("source", "Executive Leadership", `${executiveData.content.length} chars of executive data from Perplexity`, "👔");
+    } else {
+      console.log(`[Research] ⚠ No executive data returned`);
     }
 
     if (pxDeepResult.combined.length > 0) {
@@ -1320,17 +1335,20 @@ Extract basic company facts. Return JSON:
 {"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"€17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
 Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
 
-  // Q2: Divisions — from direct Perplexity data
+  // Q2: Divisions — from direct Perplexity data + executive data
   const segmentDataBlock = directSegmentData?.content
     ? `\n\nDIRECT BUSINESS UNIT DATA FROM PERPLEXITY (PRIMARY SOURCE — USE THESE):\n${directSegmentData.content}`
     : "";
-  const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}
+  const execDataBlock = executiveData?.content
+    ? `\n\nEXECUTIVE LEADERSHIP BY DIVISION (USE FOR "head" FIELD):\n${executiveData.content}`
+    : "";
+  const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}${execDataBlock}
 
 Extract every business unit, division, segment, subsidiary, and distribution channel from the research data. Return JSON:
 {"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex"}]}
 
 Use the names, numbers, and leaders exactly as they appear in the data. Include everything — segments, subsidiaries, channels, functional units.
-If there's a revenue number in the data, use it. Never return null for revenue when the data has a number.`, "divisions", 4000);
+Match executives to divisions using the executive leadership data. If there's a revenue number in the data, use it. Never return null for revenue when the data has a number.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
