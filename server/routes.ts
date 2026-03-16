@@ -36,7 +36,7 @@ import { requireAdmin, requireRole } from "./roleMiddleware";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
-import { eq, sql, isNotNull } from "drizzle-orm";
+import { eq, sql, isNotNull, and } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
@@ -6296,6 +6296,85 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (error.message === "Config not found") {
         return res.status(404).json({ error: "Config not found" });
       }
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/audit/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { getDataQualityAudit } = await import("./whiteLabelWizard");
+      const audit = await getDataQualityAudit(req.params.id);
+      res.json(audit);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/audit/:id/resolve", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const { issueId, resolution, newValue } = req.body;
+      if (!issueId) return res.status(400).json({ error: "issueId is required" });
+
+      const configId = req.params.id;
+      const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+      if (configs.length === 0) return res.status(404).json({ error: "Config not found" });
+
+      const parts = issueId.split("-");
+      const category = parts[1];
+      const field = parts[parts.length - 1];
+
+      if (category === "leadership" || category === "company") {
+        const updateData: any = {};
+        if (field === "ceo" && newValue) updateData.ceo = newValue;
+        if (field === "cfo" && newValue) updateData.cfo = newValue;
+        if (field === "revenue" && newValue) updateData.revenue = newValue;
+        if (field === "employees" && newValue) updateData.employees = parseInt(newValue) || 0;
+        if (field === "headquarters" && newValue) updateData.headquarters = newValue;
+        if (field === "industry" && newValue) updateData.industry = newValue;
+        if (field === "ticker" && newValue) updateData.ticker = newValue;
+        if (Object.keys(updateData).length > 0) {
+          updateData.updatedAt = new Date();
+          await db.update(whiteLabelConfigs).set(updateData).where(eq(whiteLabelConfigs.id, configId));
+        }
+      }
+
+      if (category === "division" && req.body.entityId && newValue) {
+        const updateData: any = {};
+        if (field === "profit2024") updateData.profit2024 = parseInt(newValue) || 0;
+        if (field === "ceo") updateData.ceo = newValue;
+        if (field === "description") updateData.description = newValue;
+        if (field === "name") updateData.name = newValue;
+        if (Object.keys(updateData).length > 0) {
+          await db.update(divisionsTable).set(updateData)
+            .where(and(eq(divisionsTable.id, req.body.entityId), eq(divisionsTable.configId, configId)));
+        }
+      }
+
+      if (category === "project" && req.body.entityId && newValue) {
+        const updateData: any = {};
+        if (field === "budgetTotal") updateData.budgetTotal = newValue;
+        if (field === "description") updateData.description = newValue;
+        if (field === "name") updateData.name = newValue;
+        if (Object.keys(updateData).length > 0) {
+          await db.update(projectsTable).set(updateData)
+            .where(and(eq(projectsTable.id, req.body.entityId), eq(projectsTable.configId, configId)));
+        }
+      }
+
+      if (category === "financial" && req.body.entityId && newValue) {
+        const updateData: any = {};
+        if (field === "capitalex") updateData.capitalex = newValue;
+        if (field === "opex") updateData.opex = newValue;
+        if (field === "npv") updateData.npv = newValue;
+        if (Object.keys(updateData).length > 0) {
+          await db.update(projectFinancials).set(updateData)
+            .where(and(eq(projectFinancials.id, req.body.entityId), eq(projectFinancials.configId, configId)));
+        }
+      }
+
+      invalidateConfigCache();
+      res.json({ success: true, issueId, resolution: resolution || "manual_fix" });
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });

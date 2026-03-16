@@ -3833,10 +3833,19 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   const richAlertTotal = research.richAlerts?.length || 0;
   const compBenchTotal = research.competitorBenchmarks?.length || 0;
 
-  return {
+  const applyResult = {
     success: true,
     summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.`,
   };
+
+  try {
+    const audit = await runDataQualityAudit(configId);
+    console.log(`[WhiteLabel] Data quality audit: ${audit.issues.length} issues found (score: ${audit.score}%)`);
+  } catch (auditErr: any) {
+    console.error(`[WhiteLabel] Data quality audit failed (non-blocking): ${auditErr.message}`);
+  }
+
+  return applyResult;
 }
 
 export async function deleteWhiteLabelConfig(configId: string): Promise<{ success: boolean; message: string }> {
@@ -3858,4 +3867,224 @@ export async function deleteWhiteLabelConfig(configId: string): Promise<{ succes
     success: true,
     message: `Deleted "${companyName}" and all associated dashboard data`,
   };
+}
+
+export interface DataQualityIssue {
+  id: string;
+  category: "company" | "division" | "project" | "financial" | "leadership" | "kpi" | "strategic";
+  severity: "critical" | "warning" | "info";
+  field: string;
+  entityName: string;
+  entityId?: string;
+  currentValue: string;
+  description: string;
+  suggestedAction: string;
+}
+
+export interface DataQualityAudit {
+  configId: string;
+  companyName: string;
+  score: number;
+  totalChecks: number;
+  passedChecks: number;
+  issues: DataQualityIssue[];
+  auditedAt: string;
+}
+
+const GARBAGE_VALUES = [
+  "tbd", "t.b.d.", "n/a", "na", "not available", "not found", "unknown",
+  "pending", "to be determined", "to be confirmed", "placeholder",
+  "xxx", "tbc", "not disclosed", "undisclosed", "null", "none",
+  "not reported", "not specified", "data not available",
+];
+
+function isGarbageValue(val: any): boolean {
+  if (val === null || val === undefined || val === "") return true;
+  const s = String(val).trim().toLowerCase();
+  if (s.length === 0) return true;
+  if (GARBAGE_VALUES.includes(s)) return true;
+  if (/^(0|0\.0+|0+)$/.test(s)) return true;
+  if (/^\$?0(\.0+)?$/.test(s)) return true;
+  if (/^not\s+(found|available|disclosed|reported|specified)/i.test(s)) return true;
+  return false;
+}
+
+function isZeroRevenue(val: any): boolean {
+  if (val === null || val === undefined || val === "" || val === 0) return true;
+  const s = String(val).trim();
+  if (/^[\$€£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
+  return false;
+}
+
+function makeIssueId(cat: string, entity: string, field: string): string {
+  return `dq-${cat}-${entity.replace(/\s+/g, "-").toLowerCase().slice(0, 20)}-${field}`;
+}
+
+export async function runDataQualityAudit(configId: string): Promise<DataQualityAudit> {
+  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  if (configs.length === 0) throw new Error("Config not found");
+  const config = configs[0];
+  const companyName = config.companyName;
+
+  const issues: DataQualityIssue[] = [];
+  let totalChecks = 0;
+  let passedChecks = 0;
+
+  function check(category: DataQualityIssue["category"], severity: DataQualityIssue["severity"], field: string, entityName: string, value: any, description: string, suggestedAction: string, entityId?: string) {
+    totalChecks++;
+    if (isGarbageValue(value)) {
+      issues.push({
+        id: makeIssueId(category, entityName, field),
+        category, severity, field, entityName, entityId,
+        currentValue: value === null || value === undefined ? "(empty)" : String(value),
+        description, suggestedAction,
+      });
+    } else {
+      passedChecks++;
+    }
+  }
+
+  function checkRevenue(category: DataQualityIssue["category"], entityName: string, value: any, entityId?: string) {
+    totalChecks++;
+    if (isZeroRevenue(value) || isGarbageValue(value)) {
+      issues.push({
+        id: makeIssueId(category, entityName, "revenue"),
+        category, severity: "critical", field: "revenue", entityName, entityId,
+        currentValue: value === null || value === undefined ? "(empty)" : String(value),
+        description: `${entityName} has no revenue data or shows $0`,
+        suggestedAction: `Research the actual revenue for ${entityName} and update the value`,
+      });
+    } else {
+      passedChecks++;
+    }
+  }
+
+  check("leadership", "critical", "ceo", companyName, config.ceo, `CEO name is missing or placeholder`, `Research who is the current CEO of ${companyName}`);
+  check("leadership", "critical", "cfo", companyName, config.cfo, `CFO name is missing or placeholder`, `Research who is the current CFO of ${companyName}`);
+  check("company", "critical", "revenue", companyName, config.revenue, `Company revenue is missing`, `Research the total annual revenue of ${companyName}`);
+  check("company", "warning", "employees", companyName, config.employees, `Employee count is missing`, `Research the total number of employees at ${companyName}`);
+  check("company", "warning", "headquarters", companyName, config.headquarters, `Headquarters location is missing`, `Research headquarters of ${companyName}`);
+  check("company", "warning", "industry", companyName, config.industry, `Industry classification is missing`, `Confirm the industry for ${companyName}`);
+  check("company", "info", "ticker", companyName, config.ticker, `Stock ticker is not set`, `Research the stock ticker for ${companyName}, if publicly traded`);
+
+  const divRows = await db.select().from(divisions).where(eq(divisions.configId, configId));
+  for (const div of divRows) {
+    check("division", "critical", "name", div.name, div.name, `Division has no name`, `Provide a proper name for this division`, div.id);
+    totalChecks++;
+    if (div.profit2024 === null || div.profit2024 === undefined || div.profit2024 === 0) {
+      issues.push({
+        id: makeIssueId("division", div.name, "profit2024"),
+        category: "division", severity: "critical", field: "profit2024", entityName: div.name, entityId: div.id,
+        currentValue: div.profit2024 === null || div.profit2024 === undefined ? "(empty)" : String(div.profit2024),
+        description: `${div.name} has no revenue/profit data`,
+        suggestedAction: `Research the revenue or profit for the ${div.name} division (in $M)`,
+      });
+    } else { passedChecks++; }
+    check("division", "warning", "ceo", div.name, div.ceo, `${div.name} has no division head assigned`, `Research who leads the ${div.name} division`, div.id);
+    check("division", "warning", "description", div.name, div.description, `${div.name} has no description`, `Add a description for the ${div.name} division`, div.id);
+  }
+
+  if (divRows.length === 0) {
+    totalChecks++;
+    issues.push({
+      id: makeIssueId("division", companyName, "count"),
+      category: "division", severity: "critical", field: "divisionCount", entityName: companyName,
+      currentValue: "0",
+      description: `No divisions/segments were created`,
+      suggestedAction: `Research the business segments of ${companyName}`,
+    });
+  }
+
+  const projRows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+  for (const proj of projRows) {
+    check("project", "warning", "name", proj.name, proj.name, `Project has no name`, `Provide a proper name for this project`, proj.id);
+    check("project", "warning", "budgetTotal", proj.name, proj.budgetTotal, `${proj.name} has no budget`, `Estimate a budget for project "${proj.name}"`, proj.id);
+    check("project", "info", "description", proj.name, proj.description, `${proj.name} has no description`, `Add a description for "${proj.name}"`, proj.id);
+  }
+
+  if (projRows.length === 0) {
+    totalChecks++;
+    issues.push({
+      id: makeIssueId("project", companyName, "count"),
+      category: "project", severity: "critical", field: "projectCount", entityName: companyName,
+      currentValue: "0",
+      description: `No projects were created`,
+      suggestedAction: `Research the active transformation projects at ${companyName}`,
+    });
+  }
+
+  const finRows = await db.select().from(projectFinancials).where(eq(projectFinancials.configId, configId));
+  for (const fin of finRows) {
+    const projName = projRows.find(p => p.id === fin.projectId)?.name || fin.projectId;
+    check("financial", "warning", "capitalex", projName, fin.capitalex, `${projName} has no capital expenditure`, `Enter capex for "${projName}"`, fin.id);
+    check("financial", "warning", "opex", projName, fin.opex, `${projName} has no operating expenditure`, `Enter opex for "${projName}"`, fin.id);
+    check("financial", "info", "npv", projName, fin.npv, `${projName} has no NPV calculated`, `Calculate the NPV for "${projName}"`, fin.id);
+  }
+
+  const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
+  for (const kpi of kpiRows) {
+    check("kpi", "warning", "currentValue", kpi.name, kpi.currentValue, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString());
+    check("kpi", "warning", "targetValue", kpi.name, kpi.targetValue, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+  }
+
+  let strategicPlan: any = null;
+  try { strategicPlan = config.strategicPlan ? JSON.parse(config.strategicPlan as string) : null; } catch {}
+  if (strategicPlan) {
+    check("strategic", "warning", "planName", companyName, strategicPlan.name, `Strategic plan has no name`, `Name the strategic plan for ${companyName}`);
+    check("strategic", "warning", "planPeriod", companyName, strategicPlan.period, `Strategic plan has no time period`, `Specify the strategic plan period`);
+    if (!strategicPlan.pillars || strategicPlan.pillars.length === 0) {
+      totalChecks++;
+      issues.push({
+        id: makeIssueId("strategic", companyName, "pillars"),
+        category: "strategic", severity: "warning", field: "pillars", entityName: companyName,
+        currentValue: "0 pillars",
+        description: `Strategic plan has no pillars defined`,
+        suggestedAction: `Research the strategic pillars for ${companyName}'s transformation plan`,
+      });
+    } else {
+      totalChecks++;
+      passedChecks++;
+    }
+  }
+
+  const score = totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 0;
+
+  const audit: DataQualityAudit = {
+    configId,
+    companyName,
+    score,
+    totalChecks,
+    passedChecks,
+    issues,
+    auditedAt: new Date().toISOString(),
+  };
+
+  await db.update(whiteLabelConfigs).set({
+    updatedAt: new Date(),
+  }).where(eq(whiteLabelConfigs.id, configId));
+
+  const criticalCount = issues.filter(i => i.severity === "critical").length;
+  const warningCount = issues.filter(i => i.severity === "warning").length;
+
+  if (issues.length > 0) {
+    await db.insert(notifications).values({
+      type: criticalCount > 0 ? "error" : "warning",
+      title: `Data Quality: ${issues.length} issue${issues.length !== 1 ? "s" : ""} found`,
+      message: criticalCount > 0
+        ? `${criticalCount} critical and ${warningCount} warning issues need attention. Go to Admin → Data Quality Review to see details and fix them.`
+        : `${warningCount} items need review. Go to Admin → Data Quality Review for details.`,
+      severity: criticalCount > 0 ? "high" : "medium",
+      source: "data-quality-audit",
+      sourceId: configId,
+      actionUrl: "/white-label",
+      read: false,
+    });
+  }
+
+  console.log(`[DataQualityAudit] ${companyName}: Score ${score}% — ${issues.length} issues (${criticalCount} critical, ${warningCount} warnings)`);
+  return audit;
+}
+
+export async function getDataQualityAudit(configId: string): Promise<DataQualityAudit> {
+  return await runDataQualityAudit(configId);
 }

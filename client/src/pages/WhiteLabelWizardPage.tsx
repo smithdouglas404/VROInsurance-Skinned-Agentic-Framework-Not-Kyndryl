@@ -539,6 +539,7 @@ export default function WhiteLabelWizardPage() {
               isComplete={applyMutation.isSuccess}
               error={applyMutation.error?.message}
               companyName={research?.companyName || companyName}
+              configId={configId || undefined}
               onGoToDashboard={() => setLocation("/home")}
             />
           )}
@@ -2072,22 +2073,65 @@ function Step4Review({
 }
 
 function Step5Apply({
-  progress, status, isComplete, error, companyName, onGoToDashboard,
+  progress, status, isComplete, error, companyName, configId, onGoToDashboard,
 }: {
   progress: number;
   status: string;
   isComplete: boolean;
   error?: string;
   companyName: string;
+  configId?: string;
   onGoToDashboard: () => void;
 }) {
+  const [audit, setAudit] = useState<any>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [resolving, setResolving] = useState<string | null>(null);
+  const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (isComplete && configId) {
+      setAuditLoading(true);
+      fetch(`/api/white-label/audit/${configId}`)
+        .then(r => r.json())
+        .then(data => setAudit(data))
+        .catch(() => {})
+        .finally(() => setAuditLoading(false));
+    }
+  }, [isComplete, configId]);
+
+  async function handleResolve(issue: any) {
+    if (!configId) return;
+    const val = editValues[issue.id];
+    if (!val?.trim()) return;
+    setResolving(issue.id);
+    try {
+      const res = await fetch(`/api/white-label/audit/${configId}/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ issueId: issue.id, newValue: val.trim(), entityId: issue.entityId }),
+      });
+      if (res.ok) {
+        setResolvedIds(prev => new Set([...prev, issue.id]));
+        setEditValues(prev => { const copy = {...prev}; delete copy[issue.id]; return copy; });
+      }
+    } catch {}
+    setResolving(null);
+  }
+
+  const severityColors: Record<string, { bg: string; text: string; border: string; badge: string }> = {
+    critical: { bg: "bg-red-50", text: "text-red-700", border: "border-red-200", badge: "bg-red-100 text-red-700" },
+    warning: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", badge: "bg-amber-100 text-amber-700" },
+    info: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200", badge: "bg-blue-100 text-blue-700" },
+  };
+
   return (
     <motion.div
       key="step5"
       initial={{ opacity: 0, x: 50 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -50 }}
-      className="max-w-2xl mx-auto"
+      className="max-w-3xl mx-auto"
     >
       <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
         {error ? (
@@ -2110,10 +2154,100 @@ function Step5Apply({
               <CheckCircle2 className="w-10 h-10 text-green-500" />
             </motion.div>
             <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-apply-complete">Dashboard Ready!</h2>
-            <p className="text-slate-500 mb-8">
+            <p className="text-slate-500 mb-4">
               Your {companyName} enterprise transformation dashboard has been built successfully.
-              All data, branding, and projects are in place.
             </p>
+
+            {auditLoading && (
+              <div className="flex items-center justify-center gap-2 text-slate-500 text-sm mb-4" data-testid="audit-loading">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                Running data quality audit...
+              </div>
+            )}
+
+            {audit && audit.issues?.length > 0 && (
+              <div className="mt-4 mb-6 text-left" data-testid="data-quality-panel">
+                <div className={`rounded-xl border p-4 mb-4 ${audit.score >= 80 ? "bg-green-50 border-green-200" : audit.score >= 50 ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-semibold text-slate-900 flex items-center gap-2">
+                      <Shield className="w-5 h-5" />
+                      Data Quality Score: {audit.score}%
+                    </h3>
+                    <span className="text-sm text-slate-500">{audit.passedChecks}/{audit.totalChecks} checks passed</span>
+                  </div>
+                  <div className="w-full bg-white/50 rounded-full h-2.5">
+                    <div
+                      className={`h-2.5 rounded-full ${audit.score >= 80 ? "bg-green-500" : audit.score >= 50 ? "bg-amber-500" : "bg-red-500"}`}
+                      style={{ width: `${audit.score}%` }}
+                    />
+                  </div>
+                </div>
+
+                <p className="text-sm text-slate-600 mb-3">
+                  {audit.issues.length - resolvedIds.size} item{audit.issues.length - resolvedIds.size !== 1 ? "s" : ""} need review. Fix the values below or go to the dashboard and update later.
+                </p>
+
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {audit.issues.filter((i: any) => !resolvedIds.has(i.id)).map((issue: any) => {
+                    const colors = severityColors[issue.severity] || severityColors.info;
+                    return (
+                      <div key={issue.id} className={`${colors.bg} ${colors.border} border rounded-lg p-3`} data-testid={`issue-${issue.id}`}>
+                        <div className="flex items-start gap-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className={`px-2 py-0.5 rounded text-xs font-medium ${colors.badge}`}>
+                                {issue.severity}
+                              </span>
+                              <span className="text-xs text-slate-500 capitalize">{issue.category}</span>
+                            </div>
+                            <p className={`text-sm font-medium ${colors.text}`}>{issue.description}</p>
+                            <p className="text-xs text-slate-500 mt-1">
+                              Current: <code className="bg-white/60 px-1 rounded">{issue.currentValue}</code>
+                              {" · "}{issue.suggestedAction}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <input
+                                type="text"
+                                placeholder="Enter correct value..."
+                                value={editValues[issue.id] || ""}
+                                onChange={(e) => setEditValues(prev => ({ ...prev, [issue.id]: e.target.value }))}
+                                className="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                                data-testid={`input-fix-${issue.id}`}
+                              />
+                              <button
+                                onClick={() => handleResolve(issue)}
+                                disabled={!editValues[issue.id]?.trim() || resolving === issue.id}
+                                className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white rounded-lg font-medium transition-colors"
+                                data-testid={`button-fix-${issue.id}`}
+                              >
+                                {resolving === issue.id ? "Saving..." : "Fix"}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {resolvedIds.size > 0 && (
+                  <p className="text-sm text-green-600 mt-3 flex items-center gap-1">
+                    <CheckCircle2 className="w-4 h-4" />
+                    {resolvedIds.size} issue{resolvedIds.size !== 1 ? "s" : ""} resolved
+                  </p>
+                )}
+              </div>
+            )}
+
+            {audit && audit.issues?.length === 0 && (
+              <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 text-left" data-testid="audit-passed">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-green-600" />
+                  <p className="text-sm font-medium text-green-700">All data quality checks passed ({audit.totalChecks} checks)</p>
+                </div>
+              </div>
+            )}
+
             <button
               onClick={onGoToDashboard}
               className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 mx-auto text-white"
