@@ -33,6 +33,23 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
   try {
     await updateJobProgress(jobId, "Checking for existing configs...", 5);
 
+    const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+      .from(whiteLabelConfigs)
+      .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
+    if (existingConfig.length > 0) {
+      const msg = `"${existingConfig[0].companyName}" already has a config (${existingConfig[0].id.slice(0,8)}). Skipping duplicate research.`;
+      console.log(`[JobQueue] ${msg}`);
+      await db.update(researchJobs).set({
+        status: "completed",
+        progress: msg,
+        progressPercent: 100,
+        configId: existingConfig[0].id,
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      }).where(eq(researchJobs.id, jobId));
+      return;
+    }
+
     await updateJobProgress(jobId, "Researching company data sources...", 10);
 
     const findingsList: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }> = [];
@@ -149,10 +166,12 @@ async function recoverStalledJobs() {
 }
 
 export async function enqueueResearchJob(companyName: string): Promise<{ jobId: string; status: string }> {
+  const trimmed = companyName.trim();
+
   const existingPending = await db.select({ id: researchJobs.id, status: researchJobs.status })
     .from(researchJobs)
     .where(and(
-      sql`LOWER(${researchJobs.companyName}) = LOWER(${companyName.trim()})`,
+      sql`LOWER(${researchJobs.companyName}) = LOWER(${trimmed})`,
       or(eq(researchJobs.status, "pending"), eq(researchJobs.status, "processing"))
     ));
 
@@ -160,15 +179,23 @@ export async function enqueueResearchJob(companyName: string): Promise<{ jobId: 
     return { jobId: existingPending[0].id, status: existingPending[0].status! };
   }
 
+  const existingConfig = await db.select({ id: whiteLabelConfigs.id })
+    .from(whiteLabelConfigs)
+    .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${trimmed})`);
+
+  if (existingConfig.length > 0) {
+    throw new Error(`Company "${trimmed}" already has a dashboard configuration. Delete it first to re-research.`);
+  }
+
   const [job] = await db.insert(researchJobs).values({
-    companyName: companyName.trim(),
+    companyName: trimmed,
     status: "pending",
     progress: "Queued — waiting to start...",
     progressPercent: 0,
     maxAttempts: 3,
   }).returning();
 
-  console.log(`[JobQueue] Enqueued job ${job.id} for "${companyName}"`);
+  console.log(`[JobQueue] Enqueued job ${job.id} for "${trimmed}"`);
   return { jobId: job.id, status: "pending" };
 }
 
