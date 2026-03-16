@@ -47,7 +47,7 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
     - Downloads the PDF, parses it with `pdf-parse`, and feeds the text to Claude to extract per-segment revenue, prior-year revenue, and YoY change
     - Patches only divisions that are missing data; leaves existing data intact
     - All PDF URLs are validated against SSRF (blocks localhost, private IPs, internal hostnames)
-    - Segment matching uses token overlap to handle naming differences (e.g., "Danni" vs "Non-Life Insurance")
+    - Score-based segment matching (`scoreDivisionMatch()`) handles naming differences: exact=100, stripped parentheses=95, prefix=80, token overlap=0-70; divisions needing revenue get +15 bonus. Unusable revenue values ("N/A", "not disclosed", "0", etc.) filtered before patching
     - `researchMethod.europeanDataAvailable` field tracks whether European sources contributed data
   - **FMP Integration (Optional)**: Financial Modeling Prep provides ESG risk scores, company profile, and executive intelligence. Runs in parallel with EDGAR — needs `FMP_API_KEY` env var (free tier: 250 req/day). Key File: `server/fmpClient.ts`
     - ESG Risk Rating: composite score + Environmental, Social, Governance sub-scores

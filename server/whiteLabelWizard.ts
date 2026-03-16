@@ -1464,6 +1464,7 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
     let annualReportPdfText: string | null = null;
     const companyWebsite = fmpWebsite || "";
     const divNamesForSearch = mergedDivisions.map(d => d.name);
+    const divNamesNeedingRevenue = divisionsNeedingFinancials.map(d => d.name);
 
     try {
       let pdfUrl: string | null = null;
@@ -1571,43 +1572,85 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
 ANNUAL REPORT TEXT (first 25000 chars):
 ${annualReportPdfText.substring(0, 25000)}
 
-DIVISIONS TO FIND DATA FOR:
-${divNamesForSearch.map((n, i) => `${i + 1}. ${n}`).join("\n")}
+ALL COMPANY DIVISIONS (for context):
+${divNamesForSearch.map((n, i) => `${i + 1}. ${n}${divNamesNeedingRevenue.includes(n) ? " ⚠️ NEEDS REVENUE DATA" : ""}`).join("\n")}
 
-Return JSON with the financial data for each division:
+PRIORITY: Find revenue data especially for these divisions that are MISSING financial data:
+${divNamesNeedingRevenue.map((n, i) => `- ${n}`).join("\n")}
+
+Return JSON with the financial data. Use the EXACT division name from the list above as "divisionName":
 {"segmentFinancials":[{"divisionName":"Exact division name from list above","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","source":"page X of annual report"}]}
 
 RULES:
 - Match each division to the closest segment in the annual report (e.g. "Non-Life Insurance" might be "P&C" or "Danni" in Italian reports)
+- IMPORTANT: "divisionName" must be the EXACT name from the division list above, not the name from the annual report
 - Use the EXACT currency and format from the report (e.g. €9,612m = "€9.6B")
 - Convert millions to billions where appropriate for readability
 - If a segment cannot be found in the report, omit it from the array
-- Never return "0" or "€0" — only return real figures`, "segment-financials-from-pdf", 4000);
+- Never return "0" or "€0" — only return real figures
+- Include ALL divisions you can find data for, but especially prioritize those marked ⚠️`, "segment-financials-from-pdf", 4000);
 
         if (segmentExtraction?.segmentFinancials?.length > 0) {
+          console.log(`[Research] Segment extraction returned ${segmentExtraction.segmentFinancials.length} segments: ${segmentExtraction.segmentFinancials.map((s: any) => `"${s.divisionName}" (${s.revenue || "no rev"})`).join(", ")}`);
+          console.log(`[Research] Divisions needing financials: ${divisionsNeedingFinancials.map(d => `"${d.name}"`).join(", ")}`);
           let patched = 0;
+
+          const stripParens = (s: string) => s.replace(/\s*\(.*?\)\s*/g, " ").trim().toLowerCase();
+          const tokenize = (s: string) => s.toLowerCase().split(/[\s\-()&,]+/).filter(t => t.length > 2);
+
+          function scoreDivisionMatch(segName: string, divName: string): number {
+            const sLower = segName.toLowerCase().trim();
+            const dLower = divName.toLowerCase().trim();
+            if (dLower === sLower) return 100;
+            const dStripped = stripParens(divName);
+            const sStripped = stripParens(segName);
+            if (dStripped === sStripped) return 95;
+            if (dStripped.startsWith(sStripped) || sStripped.startsWith(dStripped)) return 80;
+            const sTokens = tokenize(segName);
+            const dTokens = tokenize(divName);
+            const overlap = sTokens.filter(st => dTokens.some(dt => dt.includes(st) || st.includes(dt)));
+            if (overlap.length === 0) return 0;
+            const ratio = overlap.length / Math.max(sTokens.length, 1);
+            return Math.round(ratio * 70);
+          }
+
           for (const seg of segmentExtraction.segmentFinancials) {
-            const sName = (seg.divisionName || "").toLowerCase().trim();
+            const sName = (seg.divisionName || "").trim();
             if (!sName || sName.length < 3) continue;
-            const div = mergedDivisions.find(d => {
-              const dName = d.name.toLowerCase().trim();
-              if (!dName || dName.length < 3) return false;
-              if (dName === sName) return true;
-              const dTokens = dName.split(/[\s-]+/).filter(t => t.length > 2);
-              const sTokens = sName.split(/[\s-]+/).filter(t => t.length > 2);
-              const overlap = dTokens.filter(t => sTokens.some(s => s.includes(t) || t.includes(s)));
-              return overlap.length >= Math.min(dTokens.length, sTokens.length, 1) && overlap.length > 0;
-            });
-            if (div) {
-              const revLower = (div.revenue || "").toString().toLowerCase().trim();
-              const needsRevenue = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "€0" || revLower === "$0" || revLower === "unknown";
+            const segRevStr = (seg.revenue || "").toString().toLowerCase().trim();
+            const badRevValues = ["data not available in provided text", "n/a", "tbd", "not available", "not disclosed", "not reported", "unknown", "0", "€0", "$0", "null", "none", "pending", "data pending", "not specified"];
+            if (!segRevStr || badRevValues.some(bad => segRevStr.includes(bad))) {
+              console.log(`[Research] Skipping segment "${sName}" — no usable revenue: "${seg.revenue}"`);
+              continue;
+            }
+
+            let bestDiv: typeof mergedDivisions[0] | null = null;
+            let bestScore = 0;
+            for (const d of mergedDivisions) {
+              let score = scoreDivisionMatch(sName, d.name);
+              const dRevLower = (d.revenue || "").toString().toLowerCase().trim();
+              const dNeedsRev = !dRevLower || dRevLower === "tbd" || dRevLower === "n/a" || dRevLower === "0" || dRevLower === "€0" || dRevLower === "$0" || dRevLower === "unknown" || dRevLower === "null";
+              if (dNeedsRev && score >= 30) score += 15;
+              if (score > bestScore) {
+                bestScore = score;
+                bestDiv = d;
+              }
+            }
+
+            if (bestDiv && bestScore >= 30) {
+              const revLower = (bestDiv.revenue || "").toString().toLowerCase().trim();
+              const needsRevenue = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "€0" || revLower === "$0" || revLower === "unknown"
+                || revLower === "null" || revLower === "pending" || revLower === "data pending";
+              console.log(`[Research] Segment "${sName}" best-matched div "${bestDiv.name}" (score=${bestScore}) — revenue="${bestDiv.revenue}" needsRevenue=${needsRevenue} segRevenue="${seg.revenue}"`);
               if (needsRevenue && seg.revenue) {
-                console.log(`[Research] 📊 Patching "${div.name}" revenue: ${div.revenue} → ${seg.revenue} (from annual report)`);
-                div.revenue = seg.revenue;
-                if (seg.revenueLastYear) div.revenueLastYear = seg.revenueLastYear;
-                if (seg.yoyChange) div.yoyChange = seg.yoyChange;
+                console.log(`[Research] 📊 Patching "${bestDiv.name}" revenue: ${bestDiv.revenue} → ${seg.revenue} (from annual report)`);
+                bestDiv.revenue = seg.revenue;
+                if (seg.revenueLastYear) bestDiv.revenueLastYear = seg.revenueLastYear;
+                if (seg.yoyChange) bestDiv.yoyChange = seg.yoyChange;
                 patched++;
               }
+            } else {
+              console.log(`[Research] ⚠ Segment "${sName}" did NOT match any division (best score=${bestScore})`);
             }
           }
           console.log(`[Research] ✅ Patched ${patched}/${divisionsNeedingFinancials.length} divisions with annual report financial data`);
