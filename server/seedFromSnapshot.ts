@@ -1,23 +1,25 @@
 import { db } from "./db";
 import { divisions, portfolios, divisionKpis, divisionOkrs, divisionRisks, projects, features, stories, tasks, resources, milestones, dependencies, interventions } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export async function seedFromSnapshot() {
-  console.log("🌱 Seeding database from snapshot...");
+  const cfgId = "default";
+  console.log("🌱 Seeding database from snapshot (config: default)...");
 
-  await db.delete(interventions);
-  await db.delete(dependencies);
-  await db.delete(milestones);
-  await db.delete(resources);
-  await db.delete(tasks);
-  await db.delete(stories);
-  await db.delete(features);
-  await db.delete(projects);
-  await db.delete(divisionRisks);
-  await db.delete(divisionOkrs);
-  await db.delete(divisionKpis);
-  await db.delete(portfolios);
-  await db.delete(divisions);
-  console.log("✅ Cleared all existing data");
+  await db.delete(interventions).where(eq(interventions.configId, cfgId));
+  await db.delete(dependencies).where(eq(dependencies.configId, cfgId));
+  await db.delete(milestones).where(eq(milestones.configId, cfgId));
+  await db.delete(resources).where(eq(resources.configId, cfgId));
+  await db.delete(tasks).where(eq(tasks.configId, cfgId));
+  await db.delete(stories).where(eq(stories.configId, cfgId));
+  await db.delete(features).where(eq(features.configId, cfgId));
+  await db.delete(projects).where(eq(projects.configId, cfgId));
+  await db.delete(divisionRisks).where(eq(divisionRisks.configId, cfgId));
+  await db.delete(divisionOkrs).where(eq(divisionOkrs.configId, cfgId));
+  await db.delete(divisionKpis).where(eq(divisionKpis.configId, cfgId));
+  await db.delete(portfolios).where(eq(portfolios.configId, cfgId));
+  await db.delete(divisions).where(eq(divisions.configId, cfgId));
+  console.log("✅ Cleared default config data");
 
   const divisionsData = [
     { id: `div-motor`, name: `Motor Insurance`, ceo: `Enrico San Pietro`, profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: `Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Unipol 9M25 Results.`, color: `#1E40AF`, portfolioId: `portfolio-motor`, createdAt: new Date("2026-02-11 22:47:07.479389"), updatedAt: new Date("2026-02-11 22:47:07.479389") },

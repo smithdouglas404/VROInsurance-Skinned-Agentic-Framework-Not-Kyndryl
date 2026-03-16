@@ -3765,11 +3765,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     }
     console.log(`[WhiteLabel] Inserted ${activityEntries.length} agent activity log entries`);
 
-    // T004: Clean up prior agent memory entries for this config (scoped via metadata JSON)
-    await tx.delete(agentMemory).where(
-      sql`${agentMemory.metadata}::text LIKE ${'%"configId":"' + configId + '"%'}`
-    );
-
     // T004: Agent memory entries for governance/OCM/OKR agents
     const agentMemoryEntries = [
       {

@@ -85,7 +85,7 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, and, inArray, gte, isNotNull } from "drizzle-orm";
+import { eq, desc, and, inArray, gte, isNotNull, sql } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
 
@@ -484,7 +484,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProject(id: string): Promise<void> {
-    // Cascade delete all related records
     await db.delete(tasks).where(eq(tasks.projectId, id));
     await db.delete(stories).where(eq(stories.projectId, id));
     await db.delete(features).where(eq(features.projectId, id));
@@ -495,6 +494,8 @@ export class DatabaseStorage implements IStorage {
     await db.delete(alerts).where(eq(alerts.sourceEntityId, id));
     await db.delete(interventions).where(eq(interventions.projectId, id));
     await db.delete(policyProjectLinks).where(eq(policyProjectLinks.projectId, id));
+    await db.delete(projectFinancials).where(eq(projectFinancials.projectId, id));
+    await db.delete(projectMetrics).where(eq(projectMetrics.projectId, id));
     await db.delete(projects).where(eq(projects.id, id));
   }
 
@@ -810,7 +811,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentActivityLog(limit?: number): Promise<AgentActivityLog[]> {
-    const query = db.select().from(agentActivityLog).orderBy(desc(agentActivityLog.createdAt));
+    const cfgId = await getActiveConfigId();
+    const query = db.select().from(agentActivityLog)
+      .where(sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cfgId + '"%'}`)
+      .orderBy(desc(agentActivityLog.createdAt));
     if (limit) {
       return await query.limit(limit);
     }
@@ -823,7 +827,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async clearAgentActivityLog(): Promise<void> {
-    await db.delete(agentActivityLog);
+    const cfgId = await getActiveConfigId();
+    await db.delete(agentActivityLog).where(
+      sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cfgId + '"%'}`
+    );
   }
 
   async getAlerts(status?: string, category?: string): Promise<Alert[]> {
@@ -867,16 +874,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async clearInterventions(): Promise<void> {
-    await db.delete(interventions);
+    const cfgId = await getActiveConfigId();
+    await db.delete(interventions).where(eq(interventions.configId, cfgId));
   }
 
   async clearDivisions(): Promise<void> {
-    // Clear in order due to foreign key constraints
-    await db.delete(divisionRisks);
-    await db.delete(divisionOkrs);
-    await db.delete(divisionKpis);
-    await db.delete(divisions);
-    console.log("[Storage] Cleared all division data");
+    const cfgId = await getActiveConfigId();
+    await db.delete(divisionRisks).where(eq(divisionRisks.configId, cfgId));
+    await db.delete(divisionOkrs).where(eq(divisionOkrs.configId, cfgId));
+    await db.delete(divisionKpis).where(eq(divisionKpis.configId, cfgId));
+    await db.delete(divisions).where(eq(divisions.configId, cfgId));
+    console.log(`[Storage] Cleared division data for config ${cfgId}`);
   }
 
   async forceSeedDivisions(): Promise<void> {
@@ -2705,23 +2713,25 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
 
   async getNotifications(userId?: string, includeRead = false): Promise<Notification[]> {
+    const cfgId = await getActiveConfigId();
+    const cfgScope = sql`(${notifications.sourceId} IS NULL OR ${notifications.sourceId} = ${cfgId})`;
     if (userId) {
       if (includeRead) {
         return await db.select().from(notifications)
-          .where(and(eq(notifications.userId, userId), eq(notifications.isDismissed, false)))
+          .where(and(eq(notifications.userId, userId), eq(notifications.isDismissed, false), cfgScope))
           .orderBy(desc(notifications.createdAt));
       }
       return await db.select().from(notifications)
-        .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false), eq(notifications.isDismissed, false)))
+        .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false), eq(notifications.isDismissed, false), cfgScope))
         .orderBy(desc(notifications.createdAt));
     }
     if (includeRead) {
       return await db.select().from(notifications)
-        .where(eq(notifications.isDismissed, false))
+        .where(and(eq(notifications.isDismissed, false), cfgScope))
         .orderBy(desc(notifications.createdAt));
     }
     return await db.select().from(notifications)
-      .where(and(eq(notifications.isRead, false), eq(notifications.isDismissed, false)))
+      .where(and(eq(notifications.isRead, false), eq(notifications.isDismissed, false), cfgScope))
       .orderBy(desc(notifications.createdAt));
   }
 
