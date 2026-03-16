@@ -1320,25 +1320,17 @@ Extract basic company facts. Return JSON:
 {"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"€17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
 Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
 
-  // Q2: Divisions — USE DIRECT SEGMENT NUMBERS FROM PERPLEXITY as primary source
+  // Q2: Divisions — from direct Perplexity data
   const segmentDataBlock = directSegmentData?.content
-    ? `\n\nDIRECT SEGMENT FINANCIALS FROM PERPLEXITY (USE THESE — THIS IS THE REAL DATA):\n${directSegmentData.content}`
+    ? `\n\nDIRECT BUSINESS UNIT DATA FROM PERPLEXITY (PRIMARY SOURCE — USE THESE):\n${directSegmentData.content}`
     : "";
   const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}
 
-Extract the business segments and their financial numbers. The research data above contains DIRECT SEGMENT FINANCIALS from Perplexity — use those numbers.
+Extract every business unit, division, segment, subsidiary, and distribution channel from the research data. Return JSON:
+{"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex"}]}
 
-Return JSON:
-{"divisions":[{"id":"div-slug","name":"Segment name","head":"Leader name or null","revenue":"PEN 2,050M","revenueLastYear":"PEN 1,870M","yoyChange":"+9.5%","description":"Brief description","color":"#hex"}]}
-
-RULES:
-1. Use the segment names and numbers EXACTLY as they appear in the DIRECT SEGMENT FINANCIALS section.
-2. If Perplexity gave you "Life" with GWP 2,050 and "P&C Total" with 1,820, use those exact names and numbers.
-3. Include sub-segments too (Vehicle, Health, Home, etc.) if the data has them — they become separate divisions.
-4. Revenue MUST have a real number with currency. The data is right there in the research — just copy it.
-5. YoY growth — if the data shows "+9.5%", use that.
-6. If the direct segment data is missing, fall back to any segment data in the broader research.
-7. NEVER return null or empty for revenue if there's a number in the research data.`, "divisions", 4000);
+Use the names, numbers, and leaders exactly as they appear in the data. Include everything — segments, subsidiaries, channels, functional units.
+If there's a revenue number in the data, use it. Never return null for revenue when the data has a number.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes

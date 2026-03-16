@@ -902,23 +902,11 @@ export async function getSegmentNumbersDirect(
   const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)"
     : country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
 
-  const query = `I want the numbers for ${co}'s business segments.
+  const query = `What are ALL the business units, divisions, segments, subsidiaries, and distribution channels of ${co}?
 
-Give me a TABLE with these columns for EACH segment and sub-segment:
-- Segment name (use the company's own segment names from their annual report)
-- GWP or Revenue (in local currency, millions)
-- % of Total
-- Loss Ratio
-- Number of Policies (thousands)  
-- Growth YoY %
+For each one give me: name, revenue or premiums (current year and previous year, in local currency millions), YoY growth %, who runs it (full name and title), what it does, and how many customers or policies it has.
 
-Include BOTH the top-level segments (like "Life" and "P&C Total") AND the sub-segments under each.
-For example if the company has Life and P&C, show P&C broken into Vehicle, Health, Home, Accident etc.
-Also show the TOTAL row at the bottom.
-
-Search: annual reports, ${regulator} filings, investor presentations, earnings releases, parent company (if subsidiary) SEC filings.
-For the latest fiscal year available (2024 or 2023).
-Give SPECIFIC numbers — not ranges, not "approximately". Real figures from filings.`;
+I want everything — segments, subsidiaries, distribution channels, functional units, sub-segments. Not just the top-level reporting segments.`;
 
   console.log(`[Perplexity] Direct segment numbers query for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
