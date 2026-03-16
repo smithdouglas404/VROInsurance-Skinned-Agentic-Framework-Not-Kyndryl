@@ -1268,7 +1268,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
 
     if (process.env.XAI_API_KEY) {
       try {
-        const grokResponse = await xai.chat.completions.create({
+        const grokPromise = xai.chat.completions.create({
           model: "grok-3-mini",
           max_tokens: maxTokens,
           temperature: 0.3,
@@ -1277,6 +1277,10 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
             { role: "user", content: userContent }
           ],
         });
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`Grok timeout after 90s for ${sectionName}`)), 90000)
+        );
+        const grokResponse = await Promise.race([grokPromise, timeoutPromise]);
         const text = grokResponse.choices[0]?.message?.content || "";
         const elapsed = ((Date.now() - start) / 1000).toFixed(1);
         console.log(`[Research] Section ${sectionName} complete via Grok (${elapsed}s, ${text.length} chars)`);
@@ -1287,13 +1291,17 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     }
 
     try {
-      const haikuMsg = await anthropic.messages.create({
+      const haikuPromise = anthropic.messages.create({
         model: "claude-haiku-4-5",
         max_tokens: maxTokens,
         messages: [
           { role: "user", content: userContent }
         ],
       });
+      const haikuTimeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Haiku timeout after 90s for ${sectionName}`)), 90000)
+      );
+      const haikuMsg = await Promise.race([haikuPromise, haikuTimeout]);
       const text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
       const elapsed = ((Date.now() - start) / 1000).toFixed(1);
       console.log(`[Research] Section ${sectionName} complete via Haiku fallback (${elapsed}s, ${text.length} chars)`);
@@ -1990,9 +1998,11 @@ Return JSON:
   const safeOcm = q11_ocm && typeof q11_ocm === "object" ? q11_ocm : null;
   console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
 
-  // Q12: Rich alerts — use financial research + company facts
-  console.log(`[Research] Step 3c: Q12 rich alerts...`);
-  const q12_richAlerts = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
+  // Q12: Rich alerts — use Sonnet directly (not Grok — too complex for mini)
+  console.log(`[Research] Step 3c: Q12 rich alerts (Sonnet)...`);
+  let q12_richAlerts: any = null;
+  try {
+    const richAlertPrompt = `You are a data formatter. Return ONLY valid JSON.
 ${companyFacts}
 Divisions: ${divNamesForQ9}
 Projects: ${projectSummary}
@@ -2002,7 +2012,22 @@ Generate 6-8 executive-level AI alerts. Each: title, message (2-3 sentences with
 Mix: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold. Severities: 2 high, 2-3 medium, 2-3 low/info.
 
 Return JSON:
-{"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`, "rich-alerts", 8000);
+{"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`;
+    const sonnetPromise = anthropic.messages.create({
+      model: "claude-sonnet-4-5",
+      max_tokens: 8000,
+      messages: [{ role: "user", content: richAlertPrompt }],
+    });
+    const sonnetTimeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Sonnet timeout after 120s for rich-alerts")), 120000)
+    );
+    const sonnetMsg = await Promise.race([sonnetPromise, sonnetTimeout]);
+    const text = sonnetMsg.content[0]?.type === "text" ? sonnetMsg.content[0].text : "";
+    console.log(`[Research] Section rich-alerts complete via Sonnet (${text.length} chars)`);
+    q12_richAlerts = parseJsonResponse(text, "rich-alerts");
+  } catch (err: any) {
+    console.error(`[Research] Rich alerts Sonnet failed: ${err.message}`);
+  }
   const safeRichAlerts = q12_richAlerts?.alerts && Array.isArray(q12_richAlerts.alerts) ? q12_richAlerts.alerts : [];
   console.log(`[Research] Q12 rich alerts: ${safeRichAlerts.length}`);
   if (safeRichAlerts.length > 0) {

@@ -33,14 +33,6 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
   try {
     await updateJobProgress(jobId, "Checking for existing configs...", 5);
 
-    const existing = await db.select({ id: whiteLabelConfigs.id })
-      .from(whiteLabelConfigs)
-      .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
-    for (const e of existing) {
-      console.log(`[JobQueue] Deleting old config: ${e.id}`);
-      await deleteWhiteLabelConfig(e.id);
-    }
-
     await updateJobProgress(jobId, "Researching company data sources...", 10);
 
     const findingsList: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }> = [];
