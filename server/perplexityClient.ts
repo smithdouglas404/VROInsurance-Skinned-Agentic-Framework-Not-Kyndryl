@@ -663,6 +663,53 @@ export async function getExecutivesByDivision(
   return { content: result.content, citations: result.citations };
 }
 
+// ============================================================
+// DIRECT: What transformation projects and technology initiatives?
+// Separate from strategic plan so Perplexity doesn't just list financial targets
+// ============================================================
+export async function getTransformationProjects(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What technology and transformation projects is ${co} working on? What IT systems are they modernizing, what vendors are they using, and what digital initiatives have they launched?`;
+
+  console.log(`[Perplexity] Transformation projects query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 30000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Transformation data received: ${result.content.length} chars, ${result.citations.length} citations`);
+  return { content: result.content, citations: result.citations };
+}
+
+// ============================================================
+// DIRECT: What recent acquisitions, partnerships, and deals?
+// ============================================================
+export async function getRecentDeals(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What acquisitions, mergers, partnerships, and major deals has ${co} done in the last 3 years?`;
+
+  console.log(`[Perplexity] Recent deals query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 30000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Deals data received: ${result.content.length} chars, ${result.citations.length} citations`);
+  return { content: result.content, citations: result.citations };
+}
+
 export async function enrichDivisionGaps(
   companyName: string,
   divisions: Array<{ name: string; revenue?: string; head?: string }>,

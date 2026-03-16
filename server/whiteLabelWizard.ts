@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getRecentDeals, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1150,12 +1150,14 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
   let directSegmentData: { content: string; citations: string[] } | null = null;
   let executiveData: { content: string; citations: string[] } | null = null;
+  let transformationData: { content: string; citations: string[] } | null = null;
+  let dealsData: { content: string; citations: string[] } | null = null;
 
   try {
     await progress("Running Perplexity deep research...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
-    const [deepResult, segmentResult, execResult] = await Promise.all([
+    const [deepResult, segmentResult, execResult, transformResult, dealsResult] = await Promise.all([
       deepResearchWithPerplexity(
         companyName,
         fmpWebsite || undefined,
@@ -1177,11 +1179,25 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
         fmpData?.profile?.industry || undefined,
         fmpCountry || undefined,
       ),
+      getTransformationProjects(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+      ),
+      getRecentDeals(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+      ),
     ]);
 
     pxDeepResult = deepResult;
     directSegmentData = segmentResult;
     executiveData = execResult;
+    transformationData = transformResult;
+    dealsData = dealsResult;
 
     if (directSegmentData) {
       console.log(`[Research] ✅ DIRECT SEGMENT DATA: ${directSegmentData.content.length} chars, ${directSegmentData.citations.length} citations`);
@@ -1195,6 +1211,20 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       await finding("source", "Executive Leadership", `${executiveData.content.length} chars of executive data from Perplexity`, "👔");
     } else {
       console.log(`[Research] ⚠ No executive data returned`);
+    }
+
+    if (transformationData) {
+      console.log(`[Research] ✅ TRANSFORMATION DATA: ${transformationData.content.length} chars, ${transformationData.citations.length} citations`);
+      await finding("source", "Transformation Projects", `${transformationData.content.length} chars of project data from Perplexity`, "🔧");
+    } else {
+      console.log(`[Research] ⚠ No transformation data returned`);
+    }
+
+    if (dealsData) {
+      console.log(`[Research] ✅ DEALS DATA: ${dealsData.content.length} chars, ${dealsData.citations.length} citations`);
+      await finding("source", "Recent Deals & Partnerships", `${dealsData.content.length} chars of deal data from Perplexity`, "🤝");
+    } else {
+      console.log(`[Research] ⚠ No deals data returned`);
     }
 
     if (pxDeepResult.combined.length > 0) {
@@ -1878,15 +1908,22 @@ RULES:
   const strategicPlanName = facts.strategicPlan?.name || "";
   const strategicPillars = facts.strategicPlan?.pillars?.map((p: any) => p.name).join(", ") || "";
 
-  const q9_projects = await callFormatter(`${baseContext}
+  const transformBlock = transformationData?.content
+    ? `\n\nTRANSFORMATION PROJECTS DATA FROM PERPLEXITY (USE THESE AS TIER 1):\n${transformationData.content}`
+    : "";
+  const dealsBlock = dealsData?.content
+    ? `\n\nRECENT DEALS & PARTNERSHIPS DATA FROM PERPLEXITY:\n${dealsData.content}`
+    : "";
+
+  const q9_projects = await callFormatter(`${baseContext}${transformBlock}${dealsBlock}
 
 You must generate 12-15 transformation projects for ${facts.companyName}.
 
 Use this priority order to find or create projects:
 
 **TIER 1 — REAL PROJECTS (highest priority)**
-${hasProjectsResearch
-  ? "The PERPLEXITY PROJECTS RESEARCH section lists REAL projects found from public sources. Use their EXACT names and details."
+${hasProjectsResearch || transformationData
+  ? "The research data lists REAL projects found from public sources. Use their EXACT names and details."
   : "No dedicated project research available — skip to Tier 2."}
 
 **TIER 2 — INFERRED FROM REPORT DATA (fill gaps)**
