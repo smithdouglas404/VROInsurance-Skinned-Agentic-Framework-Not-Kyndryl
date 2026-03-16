@@ -6175,14 +6175,25 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const allConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, appliedAt: whiteLabelConfigs.appliedAt })
           .from(whiteLabelConfigs)
           .orderBy(desc(whiteLabelConfigs.appliedAt));
-        if (allConfigs.length <= 1) return res.json({ message: "Nothing to clean up", remaining: allConfigs.length });
-        const keepId = allConfigs.find(c => c.appliedAt)?.id || allConfigs[0].id;
-        const toDelete = allConfigs.filter(c => c.id !== keepId);
-        for (const stale of toDelete) {
-          console.log(`[Cleanup] Deleting stale config: ${stale.id} (${stale.companyName})`);
-          await deleteWhiteLabelConfig(stale.id);
+        const byCompany: Record<string, typeof allConfigs> = {};
+        for (const c of allConfigs) {
+          const prefix = (c.companyName || "").substring(0, 15).toLowerCase();
+          if (!byCompany[prefix]) byCompany[prefix] = [];
+          byCompany[prefix].push(c);
         }
-        res.json({ message: `Cleaned up ${toDelete.length} stale configs`, kept: keepId, deleted: toDelete.map(c => c.id) });
+        const toDelete: string[] = [];
+        for (const [prefix, configs] of Object.entries(byCompany)) {
+          if (configs.length <= 1) continue;
+          const keepId = configs.find(c => c.appliedAt)?.id || configs[0].id;
+          for (const c of configs) {
+            if (c.id !== keepId) {
+              console.log(`[Cleanup] Deleting stale config: ${c.id} (${c.companyName})`);
+              await deleteWhiteLabelConfig(c.id);
+              toDelete.push(c.id);
+            }
+          }
+        }
+        res.json({ message: `Cleaned up ${toDelete.length} stale duplicate configs`, deleted: toDelete, remaining: allConfigs.length - toDelete.length });
       } catch (err: any) {
         res.status(500).json({ error: err.message });
       }

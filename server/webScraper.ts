@@ -1,4 +1,4 @@
-const SCRAPE_TIMEOUT_MS = 15000;
+const SCRAPE_TIMEOUT_MS = 8000;
 const MAX_TEXT_LENGTH = 30000;
 
 interface WebScrapResult {
@@ -168,7 +168,8 @@ export async function scrapeCompanyWebsite(companyName: string, knownWebsiteUrl?
   }
 
   if (successfulPages.length === 0) {
-    for (const url of urls.slice(4)) {
+    const fallbackUrls = urls.slice(4, 20);
+    for (const url of fallbackUrls) {
       const result = await fetchPage(url);
       results.push(result);
 
@@ -177,7 +178,7 @@ export async function scrapeCompanyWebsite(companyName: string, knownWebsiteUrl?
         console.log(`[WebScraper] Successfully scraped fallback: ${url} (${result.text.length} chars)`);
         break;
       }
-      await new Promise(r => setTimeout(r, 500));
+      await new Promise(r => setTimeout(r, 300));
     }
   }
 

@@ -782,7 +782,7 @@ export async function enrichDivisionGaps(
   const query = `I have specific gap-fill questions about ${co}. These are critical gaps — please search thoroughly:\n\n${questions.map((q, i) => `${i + 1}. ${q}`).join("\n\n")}`;
 
   console.log(`[Perplexity Enrichment] Sending ${questions.length} targeted gap-fill questions...`);
-  const result = await callPerplexity(SYS, query, 8192, 60000);
+  const result = await callPerplexity(SYS, query, 8192, 35000);
   if (!result?.content) {
     console.log("[Perplexity Enrichment] No response from targeted enrichment");
     return null;

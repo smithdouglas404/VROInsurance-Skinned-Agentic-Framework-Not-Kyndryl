@@ -1776,14 +1776,23 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
     console.log("[Research] Phase 3: Targeted Perplexity enrichment for remaining gaps...");
     await finding("source", "Targeted Enrichment", "Checking for data gaps to fill...", "🔍");
 
-    const enrichmentResult = await enrichDivisionGaps(
-      companyName,
-      mergedDivisions.map(d => ({ name: d.name, revenue: d.revenue, head: d.head })),
-      currentCfo,
-      fmpWebsite,
-      basics?.industry,
-      basics?.headquarters?.split(",").pop()?.trim()
-    );
+    let enrichTimer: ReturnType<typeof setTimeout>;
+    const enrichmentResult = await Promise.race([
+      enrichDivisionGaps(
+        companyName,
+        mergedDivisions.map(d => ({ name: d.name, revenue: d.revenue, head: d.head })),
+        currentCfo,
+        fmpWebsite,
+        basics?.industry,
+        basics?.headquarters?.split(",").pop()?.trim()
+      ).finally(() => clearTimeout(enrichTimer)),
+      new Promise<null>((resolve) => {
+        enrichTimer = setTimeout(() => {
+          console.warn("[Research] Perplexity enrichment hard timeout (45s) — skipping");
+          resolve(null);
+        }, 45000);
+      }),
+    ]);
 
     if (enrichmentResult && (enrichmentResult as any).rawContent) {
       const enrichmentText = (enrichmentResult as any).rawContent as string;
@@ -2736,9 +2745,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   let riskCount = 0;
   let taskCount = 0;
 
+  const companyPrefix = config.companyName!.substring(0, Math.min(config.companyName!.length, 15)).toLowerCase();
   const staleConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
     .from(whiteLabelConfigs)
-    .where(sql`${whiteLabelConfigs.id} != ${configId}`);
+    .where(sql`${whiteLabelConfigs.id} != ${configId} AND LOWER(${whiteLabelConfigs.companyName}) LIKE ${companyPrefix + '%'}`);
 
   await db.transaction(async (tx) => {
     for (const stale of staleConfigs) {

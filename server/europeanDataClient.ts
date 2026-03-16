@@ -1,6 +1,6 @@
 import { PDFParse } from "pdf-parse";
 
-const SCRAPE_TIMEOUT_MS = 15000;
+const SCRAPE_TIMEOUT_MS = 6000;
 const MAX_PDF_TEXT_LENGTH = 50000;
 const USER_AGENT = "Mozilla/5.0 (compatible; CorporateDashboard/1.0; corporate-research)";
 
@@ -405,7 +405,7 @@ export async function researchFromEuropeanSources(
   let irPageHtml: string | null = null;
   let irPageUrl: string | null = null;
 
-  for (const url of irUrls.slice(0, 50)) {
+  for (const url of irUrls.slice(0, 20)) {
     const html = await fetchPageHtml(url);
     if (html && html.length > 500) {
       const lowerHtml = html.toLowerCase();
