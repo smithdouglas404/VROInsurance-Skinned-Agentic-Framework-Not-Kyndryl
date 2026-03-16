@@ -1349,7 +1349,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
 
     try {
       const haikuMsg = await anthropic.messages.create({
-        model: "claude-haiku-4-5-20250315",
+        model: "claude-haiku-4-5",
         max_tokens: maxTokens,
         messages: [
           { role: "user", content: userContent }
@@ -1862,7 +1862,7 @@ RULES:
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
       const sonnetResponse = await anthropic.messages.create({
-        model: "claude-sonnet-4-5-20250514",
+        model: "claude-sonnet-4-5",
         max_tokens: 6000,
         messages: [{
           role: "user",
