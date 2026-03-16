@@ -121,6 +121,13 @@ app.use((req, res, next) => {
       startSyncScheduler().catch(err => {
         console.error("Failed to start sync scheduler:", err);
       });
+
+      // Start research job queue processor
+      import("./researchJobProcessor").then(({ startJobProcessor }) => {
+        startJobProcessor();
+      }).catch(err => {
+        console.error("Failed to start research job processor:", err);
+      });
     },
   );
 })();

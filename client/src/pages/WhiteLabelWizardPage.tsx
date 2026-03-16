@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -159,32 +159,63 @@ export default function WhiteLabelWizardPage() {
     },
   });
 
+  const [researchJobId, setResearchJobId] = useState<string | null>(null);
+  const [researchProgress, setResearchProgress] = useState<string>("Queued...");
+  const [researchPercent, setResearchPercent] = useState(0);
+  const [researchPolling, setResearchPolling] = useState(false);
+
+  useEffect(() => {
+    if (!researchJobId || !researchPolling) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/white-label/research-jobs/${researchJobId}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        setResearchProgress(job.progress || "Working...");
+        setResearchPercent(job.progressPercent || 0);
+        if (job.status === "completed") {
+          setResearchPolling(false);
+          clearInterval(interval);
+          setConfigId(job.configId);
+          if (job.configId) {
+            const cfgRes = await fetch(`/api/white-label/config/${job.configId}`);
+            if (cfgRes.ok) {
+              const cfg = await cfgRes.json();
+              if (cfg.aiResearchData) {
+                try { setResearch(JSON.parse(cfg.aiResearchData)); } catch {}
+              }
+            }
+          }
+          setStep(3);
+        } else if (job.status === "failed") {
+          setResearchPolling(false);
+          clearInterval(interval);
+          setResearchJobId(null);
+        }
+      } catch {}
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [researchJobId, researchPolling]);
+
   const researchMutation = useMutation({
     mutationFn: async (name: string) => {
-      const res = await fetch("/api/white-label/research", {
+      const res = await fetch("/api/white-label/research-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: name }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (res.status === 409) {
-          throw new Error(err.error || `"${name}" already exists. Select it from the dashboard list or delete it first.`);
-        }
-        if (res.status === 404) {
-          throw new Error(`Company "${name}" not found in SEC EDGAR or public databases — try checking the spelling, using the full legal name, or uploading documents directly.`);
-        }
-        if (res.status === 429) {
-          throw new Error("Too many requests — please wait a moment and try again.");
-        }
-        throw new Error(err.error || err.message || `Research failed for "${name}". Please check the company name spelling and try again, or upload documents directly in the next step.`);
+        throw new Error(err.error || `Failed to start research for "${name}"`);
       }
       return res.json();
     },
     onSuccess: (data) => {
-      setResearch(data.research);
-      setConfigId(data.configId);
-      setStep(3);
+      setResearchJobId(data.jobId);
+      setResearchProgress("Queued — waiting to start...");
+      setResearchPercent(0);
+      setResearchPolling(true);
+      setStep(2);
     },
   });
 
@@ -434,6 +465,9 @@ export default function WhiteLabelWizardPage() {
               onNext={handleUploadAndContinue}
               onBack={() => setStep(1)}
               isUploading={uploadMutation.isPending}
+              researchPolling={researchPolling}
+              researchProgress={researchProgress}
+              researchPercent={researchPercent}
             />
           )}
           {step === 3 && research && (
@@ -1148,6 +1182,7 @@ function Step1CompanyInput({
 
 function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
+  researchPolling, researchProgress, researchPercent,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1155,6 +1190,9 @@ function Step2DocumentUpload({
   onNext: () => void;
   onBack: () => void;
   isUploading: boolean;
+  researchPolling?: boolean;
+  researchProgress?: string;
+  researchPercent?: number;
 }) {
   return (
     <motion.div
@@ -1208,19 +1246,37 @@ function Step2DocumentUpload({
             </div>
           )}
 
+          {researchPolling && (
+            <div className="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-xl p-6" data-testid="research-progress-panel">
+              <div className="flex items-center gap-3 mb-3">
+                <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+                <h3 className="font-semibold text-blue-900">AI Research in Progress</h3>
+              </div>
+              <p className="text-sm text-blue-700 mb-3" data-testid="text-research-progress">{researchProgress}</p>
+              <div className="w-full bg-blue-100 rounded-full h-2.5">
+                <div
+                  className="bg-gradient-to-r from-blue-500 to-purple-600 h-2.5 rounded-full transition-all duration-500"
+                  style={{ width: `${researchPercent || 0}%` }}
+                  data-testid="progress-research-bar"
+                />
+              </div>
+              <p className="text-xs text-blue-500 mt-2">{researchPercent || 0}% complete — you can upload documents while research runs</p>
+            </div>
+          )}
+
           <div className="flex gap-3">
-            <button onClick={onBack} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2" data-testid="button-step2-back">
+            <button onClick={onBack} disabled={researchPolling} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" data-testid="button-step2-back">
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
             <button
               onClick={onNext}
-              disabled={isUploading}
-              className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white"
+              disabled={isUploading || researchPolling}
+              className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white disabled:opacity-50"
               data-testid="button-step2-next"
             >
               {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {uploadedFiles.length > 0 ? "Upload & Continue" : "Skip & Continue"}
-              <ArrowRight className="w-4 h-4" />
+              {researchPolling ? "Waiting for research..." : (uploadedFiles.length > 0 ? "Upload & Continue" : "Skip & Continue")}
+              {!researchPolling && <ArrowRight className="w-4 h-4" />}
             </button>
           </div>
         </div>

@@ -6067,6 +6067,32 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.post("/api/white-label/research-jobs", isAuthenticated, async (req, res) => {
+    const { companyName } = req.body;
+    if (!companyName || typeof companyName !== "string" || companyName.trim().length < 2) {
+      return res.status(400).json({ error: "companyName is required (min 2 chars)" });
+    }
+    try {
+      const { enqueueResearchJob } = await import("./researchJobProcessor");
+      const result = await enqueueResearchJob(companyName.trim());
+      res.json(result);
+    } catch (err: any) {
+      console.error("[Route] Failed to enqueue research job:", err.message);
+      res.status(500).json({ error: "Failed to enqueue research job" });
+    }
+  });
+
+  app.get("/api/white-label/research-jobs/:jobId", isAuthenticated, async (req, res) => {
+    try {
+      const { getJobStatus } = await import("./researchJobProcessor");
+      const job = await getJobStatus(req.params.jobId);
+      if (!job) return res.status(404).json({ error: "Job not found" });
+      res.json(job);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to get job status" });
+    }
+  });
+
   app.post("/api/white-label/upload-documents", isAuthenticated, upload.array("documents", 10), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
@@ -6172,6 +6198,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (error.message === "Config not found") {
         return res.status(404).json({ error: "Config not found" });
       }
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/config/:id", isAuthenticated, async (req, res) => {
+    try {
+      const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, req.params.id));
+      if (configs.length === 0) return res.status(404).json({ error: "Config not found" });
+      res.json(configs[0]);
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });

@@ -2035,3 +2035,22 @@ export const insertWhiteLabelConfigSchema = createInsertSchema(whiteLabelConfigs
 
 export type InsertWhiteLabelConfig = z.infer<typeof insertWhiteLabelConfigSchema>;
 export type WhiteLabelConfig = typeof whiteLabelConfigs.$inferSelect;
+
+export const researchJobs = pgTable("research_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyName: text("company_name").notNull(),
+  status: text("status").notNull().default("pending"),
+  progress: text("progress").default("Queued"),
+  progressPercent: integer("progress_percent").default(0),
+  configId: varchar("config_id"),
+  attempt: integer("attempt").default(0),
+  maxAttempts: integer("max_attempts").default(3),
+  errorMessage: text("error_message"),
+  resultSummary: text("result_summary"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type ResearchJob = typeof researchJobs.$inferSelect;

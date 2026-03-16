@@ -26,6 +26,11 @@ const anthropic = new Anthropic({
   timeout: 10 * 60 * 1000,
 });
 
+const xai = new OpenAI({
+  apiKey: process.env.XAI_API_KEY,
+  baseURL: "https://api.x.ai/v1",
+});
+
 export interface DivisionData {
   id: string;
   name: string;
@@ -1061,7 +1066,7 @@ function generateInterventions(divisions: DivisionData[], industry: string): Non
   return interventions;
 }
 
-export async function researchCompany(companyName: string): Promise<ResearchResult> {
+export async function researchCompany(companyName: string, onProgress?: (step: string, percent: number) => Promise<void>): Promise<ResearchResult> {
   let edgarContext = "";
   let edgarData: EdgarCompanyData | null = null;
   let websiteContext = "";
@@ -1075,7 +1080,12 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let perplexityData: PerplexityResearchResult | null = null;
   let perplexityContext = "";
 
+  const progress = async (step: string, percent: number) => {
+    if (onProgress) await onProgress(step, percent).catch(() => {});
+  };
+
   try {
+    await progress("Checking SEC EDGAR filings...", 10);
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
     edgarData = await researchFromEdgar(companyName);
     if (edgarData) {
@@ -1089,6 +1099,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   }
 
   try {
+    await progress("Checking D&B business data...", 18);
     console.log(`[Research] Step 1a: Checking D&B for company profile, financials & risk...`);
     dnbData = await researchFromDnb(companyName);
     if (dnbData) {
@@ -1102,6 +1113,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   }
 
   try {
+    await progress("Checking FMP financial data...", 25);
     console.log(`[Research] Step 1b: Checking FMP for ESG scores, profile & executives...`);
     const edgarTicker = edgarData?.ticker || undefined;
     fmpData = await researchFromFmp(companyName, edgarTicker);
@@ -1125,6 +1137,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
 
   if (isEuropean) {
     try {
+      await progress("Checking European IR data...", 32);
       console.log(`[Research] Step 1b2: European company detected — checking European data sources for "${companyName}"...`);
       europeanData = await researchFromEuropeanSources(companyName, fmpWebsite, fmpCountry, isInsurance);
       if (europeanData) {
@@ -1139,6 +1152,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   }
 
   try {
+    await progress("Scraping company website...", 38);
     console.log(`[Research] Step 1c: Scraping company website for "${companyName}"...`);
     const scrapedData = await scrapeCompanyWebsite(companyName);
     if (scrapedData) {
@@ -1160,6 +1174,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
   let perplexityGovernanceContext = "";
 
   try {
+    await progress("Running Perplexity web research (4 calls)...", 45);
     console.log(`[Research] Step 1d: Running Perplexity web research (4 parallel calls) for "${companyName}"...`);
     const fmpWebsite = fmpData?.profile?.website;
     const fmpIndustryStr = fmpData?.profile?.industry;
@@ -1202,6 +1217,7 @@ export async function researchCompany(companyName: string): Promise<ResearchResu
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
 
+  await progress("Extracting company data with AI (14 questions)...", 55);
   console.log(`[Research] Step 2: Formatting research into dashboard JSON for "${companyName}"...`);
 
   let researchData = `=== COLLECTED RESEARCH DATA FOR "${companyName}" ===\n`;
@@ -1272,14 +1288,16 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     try {
       let text = "";
       const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
-      const haikuMsg = await anthropic.messages.create({
-        model: "claude-haiku-4-5",
+      const grokMsg = await xai.chat.completions.create({
+        model: "grok-3-mini-fast",
         max_tokens: maxTokens,
+        reasoning_effort: "low" as any,
         messages: [
-          { role: "user", content: `You are a business analyst. Return ONLY valid JSON.\n${systemNote}${sectionPrompt}` }
+          { role: "system", content: `You are a business analyst. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.${systemNote ? "\n" + systemNote : ""}` },
+          { role: "user", content: sectionPrompt }
         ],
       });
-      text = haikuMsg.content[0].type === "text" ? haikuMsg.content[0].text : "";
+      text = grokMsg.choices[0]?.message?.content || "";
       text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error(`No JSON in ${sectionName} response`);
@@ -1349,6 +1367,7 @@ Generate 3-5 smart questions about gaps in the research data.`, "questions", 200
     q1_basics, q2_divisions, q4_strategy, q5_sustainability, q6_leadership, q7_questions
   ]);
 
+  await progress("Extracting division KPIs and cross-referencing...", 72);
   // Now get KPIs for each division (separate call so we can reference division names)
   const divNames = (divisionsRaw?.divisions || []).map((d: any) => d.name).join(", ");
   const q3_kpis = divNames ? await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}
