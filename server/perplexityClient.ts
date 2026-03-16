@@ -331,13 +331,7 @@ export async function researchRisksWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What are the biggest risks facing ${co} right now?
-
-For each risk give: what the risk is, how likely it is, how severe the impact would be, and what they are doing about it.
-
-Include: top disclosed enterprise risks, insurance-specific risks (catastrophe exposure, reserve adequacy, climate claims), regulatory and legal risks (pending litigation, upcoming regulation changes), cyber and technology risks, competitive threats, and macroeconomic risks (inflation, interest rates, currency).
-
-I need specific numbers — loss amounts, solvency ratios, exposure percentages, fine amounts, reserve figures.`;
+  const query = `What are the top enterprise risks disclosed by ${co} in their latest annual report or risk disclosures? For each risk: name, likelihood, severity, and what mitigation is in place. Include specific numbers (loss amounts, solvency ratios, exposure figures, reserve adequacy, fine amounts).`;
 
   console.log(`[Perplexity] Round 7: Risk analysis for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);
@@ -619,11 +613,9 @@ export async function getSegmentNumbersDirect(
   const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)"
     : country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
 
-  const query = `What are ALL the business units, divisions, segments, subsidiaries, and distribution channels of ${co}?
+  const query = `What are the business divisions and segments of ${co}?
 
-For each one give me: name, revenue or premiums (current year and previous year, in local currency millions), YoY growth %, who runs it (full name and title), what it does, and how many customers or policies it has.
-
-I want everything — segments, subsidiaries, distribution channels, functional units, sub-segments. Not just the top-level reporting segments.`;
+For each one give me: name, whether it is a division or a segment, which division a segment belongs to, revenue or premiums (current year and previous year, in local currency millions), YoY growth %, who runs it (full name and title), and what it does.`;
 
   console.log(`[Perplexity] Direct segment numbers query for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);

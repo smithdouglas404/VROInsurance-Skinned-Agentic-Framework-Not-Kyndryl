@@ -18,3 +18,9 @@ id = "xv-fva1lu48YcRnLGDplc"
 uri = "file://docs/research-pipeline-reference.md"
 type = "text"
 title = "Research Pipeline Reference — All 15 Prompts & Response Formats"
+
+[[outputs]]
+id = "9B6S51UD1CGMVP-BHLuk9"
+uri = "file:///tmp/comparison_table.md"
+type = "text"
+title = "Research Re-Run Comparison: Old vs New"

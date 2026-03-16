@@ -1526,11 +1526,10 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
     : "";
   const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}${execDataBlock}
 
-Extract every business unit, division, segment, subsidiary, and distribution channel from the research data. Return JSON:
-{"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex"}]}
+What are the company's business divisions and segments? Return JSON:
+{"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex","level":"division or segment","parentId":"parent-div-slug or null"}]}
 
-Use the names, numbers, and leaders exactly as they appear in the data. Include everything — segments, subsidiaries, channels, functional units.
-Match executives to divisions using the executive leadership data. If there's a revenue number in the data, use it. Never return null for revenue when the data has a number.`, "divisions", 4000);
+A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -2170,16 +2169,11 @@ Projects in system: ${projectSummary}
 ${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
 ${govResearchOnly}
 
-Answer these two questions:
+Question 1: What governance data do the dashboard widgets need? Extract board composition, committees, compliance frameworks, auditor, and 5-8 compliance items that connect to the projects above or to regulatory deadlines.
 
-1. What governance, strategic planning, and OKR data exists for this company — both from internal projects in the system AND from external organizational disclosures (board structure, compliance frameworks, strategic plan targets)?
+Question 2: What are the 4-6 company-level OKRs? Each objective should connect to a project above with measurable key results (current/target values) and a C-suite owner.
 
-2. What are the key organization-level and business metrics this company should track to measure transformation success?
-
-From the answers, extract:
-**GOVERNANCE**: Board size, independent directors, committees, compliance frameworks, external auditor, risk framework, 5-8 compliance monitoring items tied to actual projects or regulatory requirements.
-**OKRs**: 4-6 company-level objectives with 2-3 measurable key results each. These should connect to the projects in the system — not generic goals. Include current/target values and C-suite owners.
-**BUSINESS METRICS**: 4-6 organization-level metrics (e.g., combined ratio, customer retention, digital adoption, claims cycle time, portfolio ROI) with current values where known.
+Question 3: What business metrics should this company track? Use the projects above plus industry norms for ${facts.industry}. Give current and target values where the research has them.
 
 Return JSON:
 {"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","governanceScore":78,"complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE through portfolio optimization","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}],"businessMetrics":[{"name":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report"},{"name":"Digital Channel Adoption","currentValue":"45","targetValue":"70","unit":"%","category":"operational","source":"Strategic Plan"}]}`, "governance-okr", 8000);
@@ -2638,6 +2632,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         return match ? parseFloat(match[1]) : null;
       };
 
+      const parentSlug = div.parentId ? `${configId.substring(0, 8)}-${div.parentId}` : null;
       await tx.insert(divisions).values({
         id: scopedDivId,
         configId,
@@ -2648,6 +2643,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         changePercent: parseChangePercent(div.yoyChange),
         description: div.description,
         color: div.color,
+        level: div.level || "division",
+        parentId: parentSlug,
       }).onConflictDoNothing();
 
       if (div.kpis && div.kpis.length > 0) {
@@ -3605,29 +3602,31 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     const totalBudget = research.projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal) || 0), 0);
     const activeProjects = research.projects.filter(p => p.status === "active" || p.status === "at-risk");
     const completedProjects = research.projects.filter(p => p.status === "completed");
+    const delayedProjects = research.projects.filter(p => p.status === "delayed");
     const totalStoryPoints = research.projects.reduce((sum, p) => sum + p.features.reduce((fsum, f) => fsum + (parseInt(f.storyPoints) || 0), 0), 0);
     const totalFeatures = research.projects.reduce((sum, p) => sum + p.features.length, 0);
 
     const benefitRealization = projCount > 0 ? Math.round(((completedProjects.length * 100 + activeProjects.length * 55) / projCount)) : 72;
-    const portfolioROI = totalBudget > 0 ? ((totalBudget * (0.15 + Math.random() * 0.1)) / totalBudget * 100).toFixed(1) : "14.2";
+    const portfolioROI = totalBudget > 0 ? ((completedProjects.length * 22 + activeProjects.length * 12 + delayedProjects.length * 5) / projCount).toFixed(1) : "14.2";
     const avgVelocity = totalStoryPoints > 0 ? Math.round(totalStoryPoints / Math.max(1, research.safeHierarchy?.arts?.length || 1)) : 85;
     const resourceUtil = projCount > 0 ? Math.min(95, Math.round(70 + (activeProjects.length / projCount) * 25)) : 82;
+    const costAvoidance = totalBudget > 0 ? (totalBudget * 0.10 * (benefitRealization / 100)).toFixed(1) : "2.0";
 
     const currSymbol = research.currency === "EUR" ? "€" : research.currency === "GBP" ? "£" : "$";
 
-    const vroMetricDefs = [
+    const vroMetricDefs: Array<{key: string; label: string; value: string; unit: string; color: string; category: string; sortOrder: number}> = [
       { key: `dash-${configId}-portfolio-roi`, label: "Portfolio ROI", value: portfolioROI, unit: "%", color: "text-emerald-500", category: "vro", sortOrder: 1 },
       { key: `dash-${configId}-total-portfolio-value`, label: "Total Portfolio Investment", value: totalBudget.toFixed(1), unit: `${currSymbol}M`, color: "text-blue-500", category: "vro", sortOrder: 2 },
       { key: `dash-${configId}-benefit-realization`, label: "Benefit Realization", value: String(benefitRealization), unit: "%", color: "text-green-500", category: "vro", sortOrder: 3 },
       { key: `dash-${configId}-value-leakage`, label: "Value Leakage", value: (100 - benefitRealization > 0 ? (100 - benefitRealization) * 0.3 : 2).toFixed(1), unit: "%", color: "text-red-500", category: "vro", sortOrder: 4 },
       { key: `dash-${configId}-biz-project-delivery`, label: "Business Project Delivery", value: String(bizProjects.filter(p => p.status !== "delayed").length) + "/" + String(bizProjects.length), unit: "on-track", color: "text-teal-500", category: "vro", sortOrder: 5 },
-      { key: `dash-${configId}-cost-avoidance`, label: "Cost Avoidance", value: (totalBudget * (0.08 + Math.random() * 0.07)).toFixed(1), unit: `${currSymbol}M`, color: "text-purple-500", category: "vro", sortOrder: 6 },
+      { key: `dash-${configId}-cost-avoidance`, label: "Cost Avoidance", value: costAvoidance, unit: `${currSymbol}M`, color: "text-purple-500", category: "vro", sortOrder: 6 },
       { key: `dash-${configId}-portfolio-velocity`, label: "Portfolio Velocity", value: String(avgVelocity), unit: "pts/PI", color: "text-indigo-500", category: "pmo", sortOrder: 7 },
       { key: `dash-${configId}-resource-utilization`, label: "Resource Utilization", value: String(resourceUtil), unit: "%", color: "text-cyan-500", category: "pmo", sortOrder: 8 },
       { key: `dash-${configId}-active-projects`, label: "Active Projects", value: String(activeProjects.length), unit: `of ${projCount}`, color: "text-blue-600", category: "pmo", sortOrder: 9 },
       { key: `dash-${configId}-features-in-flight`, label: "Features In-Flight", value: String(totalFeatures), unit: "features", color: "text-amber-500", category: "pmo", sortOrder: 10 },
       { key: `dash-${configId}-tech-biz-split`, label: "Business/Tech Split", value: `${bizProjects.length}/${techProjects.length}`, unit: "projects", color: "text-violet-500", category: "pmo", sortOrder: 11 },
-      { key: `dash-${configId}-dependency-health`, label: "Dependency Health", value: String(Math.round(100 - (research.projects.filter(p => p.status === "delayed" && p.dependsOn?.length > 0).length / Math.max(1, projCount)) * 100)), unit: "%", color: "text-emerald-600", category: "pmo", sortOrder: 12 },
+      { key: `dash-${configId}-dependency-health`, label: "Dependency Health", value: String(Math.round(100 - (delayedProjects.filter(p => p.dependsOn?.length > 0).length / Math.max(1, projCount)) * 100)), unit: "%", color: "text-emerald-600", category: "pmo", sortOrder: 12 },
     ];
     const bizMetricColors = ["text-sky-500", "text-rose-500", "text-lime-500", "text-fuchsia-500", "text-orange-500", "text-cyan-600"];
     if (research.businessMetrics?.length) {

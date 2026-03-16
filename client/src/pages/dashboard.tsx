@@ -713,45 +713,119 @@ function DashboardContent() {
               <div>
                 <h2 className="text-xl font-bold flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-purple-600" />
-                  Reportable Segments & Corporate Functions
+                  Business Divisions & Segments
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Click any segment to view detailed projects and metrics
+                  Click any division or segment to view detailed projects and metrics
                 </p>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-                {divisionsLoading ? (
-                  <div className="col-span-3 flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
-                  </div>
-                ) : divisions.map((segment) => (
-                <div 
-                  key={segment.id}
-                  className="p-3 rounded-lg border bg-white hover:shadow-md transition-all cursor-pointer group"
-                  style={{ borderLeftColor: segment.color || '#666', borderLeftWidth: '4px' }}
-                  data-testid={`card-segment-${segment.id}`}
-                  onClick={() => handleDrillDown("segment", segment.id)}
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">{segment.name}</p>
-                      {hasFinancialData(segment.profit2024) ? (
-                        <>
-                          <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
-                          {hasFinancialData(segment.changePercent) ? (
-                            <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
-                              {formatPercent(segment.changePercent)}
-                            </Badge>
-                          ) : null}
-                        </>
-                      ) : (
-                        <p className="text-sm font-medium mt-1" style={{ color: segment.color || '#333' }}>View Details</p>
-                      )}
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
-                  </div>
+              {divisionsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
                 </div>
-              ))}
+              ) : (() => {
+                const topLevel = divisions.filter((d: any) => !d.parentId || d.level === 'division');
+                const segments = divisions.filter((d: any) => d.parentId && d.level === 'segment');
+                const hasHierarchy = segments.length > 0;
+
+                if (!hasHierarchy) {
+                  return (
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                      {divisions.map((segment) => (
+                        <div 
+                          key={segment.id}
+                          className="p-3 rounded-lg border bg-white hover:shadow-md transition-all cursor-pointer group"
+                          style={{ borderLeftColor: segment.color || '#666', borderLeftWidth: '4px' }}
+                          data-testid={`card-segment-${segment.id}`}
+                          onClick={() => handleDrillDown("segment", segment.id)}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-xs text-gray-500">{segment.name}</p>
+                              {hasFinancialData(segment.profit2024) ? (
+                                <>
+                                  <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                                  {hasFinancialData(segment.changePercent) ? (
+                                    <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                                      {formatPercent(segment.changePercent)}
+                                    </Badge>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <p className="text-sm font-medium mt-1" style={{ color: segment.color || '#333' }}>View Details</p>
+                              )}
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-4">
+                    {topLevel.map((div: any) => {
+                      const childSegments = segments.filter((s: any) => s.parentId === div.id);
+                      return (
+                        <div key={div.id} className="rounded-lg border bg-white overflow-hidden" data-testid={`division-group-${div.id}`}>
+                          <div 
+                            className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
+                            style={{ borderLeftColor: div.color || '#666', borderLeftWidth: '4px' }}
+                            onClick={() => handleDrillDown("segment", div.id)}
+                            data-testid={`card-division-${div.id}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div>
+                                  <p className="font-semibold text-sm">{div.name}</p>
+                                  {div.ceo && <p className="text-xs text-muted-foreground">{div.ceo}</p>}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                {hasFinancialData(div.profit2024) && (
+                                  <div className="text-right">
+                                    <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(div.profit2024)}</p>
+                                    {hasFinancialData(div.changePercent) && (
+                                      <Badge variant={(div.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs">
+                                        {formatPercent(div.changePercent)}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                )}
+                                <ChevronRight className="h-4 w-4 text-gray-400" />
+                              </div>
+                            </div>
+                            {div.description && <p className="text-xs text-muted-foreground mt-1">{div.description}</p>}
+                          </div>
+                          {childSegments.length > 0 && (
+                            <div className="border-t bg-gray-50/50 p-3">
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                                {childSegments.map((seg: any) => (
+                                  <div
+                                    key={seg.id}
+                                    className="p-2 rounded border bg-white hover:shadow-sm transition-all cursor-pointer"
+                                    style={{ borderLeftColor: seg.color || div.color || '#666', borderLeftWidth: '3px' }}
+                                    data-testid={`card-segment-${seg.id}`}
+                                    onClick={() => handleDrillDown("segment", seg.id)}
+                                  >
+                                    <p className="text-xs font-medium">{seg.name}</p>
+                                    {hasFinancialData(seg.profit2024) ? (
+                                      <p className="text-sm font-bold mt-0.5" style={{ color: seg.color || div.color || '#333' }}>{formatFinancial(seg.profit2024)}</p>
+                                    ) : (
+                                      <p className="text-xs text-muted-foreground mt-0.5">View</p>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
               
               <div 
                 className="p-3 rounded-lg border border-green-200 bg-green-50 hover:shadow-md transition-all cursor-pointer group" 
@@ -787,7 +861,6 @@ function DashboardContent() {
                   </div>
                   <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-slate-600 transition-colors" />
                 </div>
-              </div>
               </div>
             </div>
 

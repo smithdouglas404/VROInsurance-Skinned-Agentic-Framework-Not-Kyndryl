@@ -54,6 +54,8 @@ export const divisions = pgTable("divisions", {
   changePercent: real("change_percent"),
   description: text("description"),
   color: text("color"), // Brand color hex
+  level: text("level").default("division"), // "division" or "segment"
+  parentId: varchar("parent_id"), // parent division id for segments
   portfolioId: varchar("portfolio_id"), // Link to SAFe portfolio
   configId: text("config_id").default("default"),
   createdAt: timestamp("created_at").defaultNow(),
