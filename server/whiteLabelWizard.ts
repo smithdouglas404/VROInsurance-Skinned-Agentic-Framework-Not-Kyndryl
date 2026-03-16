@@ -1716,7 +1716,7 @@ RULES:
 
   // Q9: Extract/infer transformation projects — 3-tier: real (Perplexity) → inferred (report) → templates
   const divNamesForQ9 = divs.map(d => d.name).join(", ");
-  const hasProjectsResearch = !!perplexityProjectsContext;
+  const hasProjectsResearch = !!pxDeepResult?.projects;
   const strategicPlanName = facts.strategicPlan?.name || "";
   const strategicPillars = facts.strategicPlan?.pillars?.map((p: any) => p.name).join(", ") || "";
 
@@ -1804,8 +1804,8 @@ Return exactly 12-15 projects. Budget in millions (number only, no currency symb
   const hasSustainability = !!(facts.sustainabilityData?.esgRating || facts.sustainabilityData?.carbonTargets?.length || facts.sustainabilityData?.climateMetrics?.length);
 
   const companyFacts = `Company: ${facts.companyName}, Industry: ${facts.industry}, Revenue: ${facts.revenue}, Employees: ${facts.employees}, CEO: ${facts.ceo}, CFO: ${facts.cfo}, HQ: ${facts.headquarters}, Currency: ${facts.currency}`;
-  const govResearchOnly = perplexityGovernanceContext ? `--- GOVERNANCE RESEARCH ---\n${perplexityGovernanceContext}` : "";
-  const finResearchOnly = perplexityFinancialContext ? `--- FINANCIAL RESEARCH ---\n${perplexityFinancialContext}` : "";
+  const govResearchOnly = pxDeepResult?.governance ? `--- GOVERNANCE RESEARCH ---\n${pxDeepResult.governance.text}` : "";
+  const finResearchOnly = pxDeepResult?.financials ? `--- FINANCIAL RESEARCH ---\n${pxDeepResult.financials.text}` : "";
 
   // Q10: Governance + OKRs — use only governance research, not full context
   console.log(`[Research] Step 3a: Q10 governance/OKR...`);
