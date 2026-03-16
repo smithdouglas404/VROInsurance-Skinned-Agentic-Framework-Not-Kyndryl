@@ -443,7 +443,7 @@ export default function FinOpsDashboard() {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400 mt-1 inline-block">Data Pending</span>
+                        <span className="text-xs text-slate-400 mt-1 inline-block">—</span>
                       )}
                       <p className="text-xs text-gray-400 mt-1">{segment.ceo}</p>
                     </div>

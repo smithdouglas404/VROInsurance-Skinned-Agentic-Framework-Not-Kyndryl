@@ -35,7 +35,7 @@ export function formatMoney(valueInMillions: number | null | undefined): string 
   return `${sym}0`;
 }
 
-export function formatFinancial(valueInMillions: number | null | undefined, pendingLabel: string = "Data Pending"): string {
+export function formatFinancial(valueInMillions: number | null | undefined, pendingLabel: string = "—"): string {
   if (valueInMillions === null || valueInMillions === undefined || valueInMillions === 0) {
     return pendingLabel;
   }

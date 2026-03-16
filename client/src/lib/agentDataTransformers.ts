@@ -682,7 +682,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
           name: kr.result,
           contribution: mode === 'VRO' ? 20 + j * 10 + k * 5 : 5 + j * 2 + k
         })),
-        valueImpact: mode === 'VRO' ? `+${formatValueInMillions(Math.round(roiValue * 0.3))} value` : 'TBD'
+        valueImpact: mode === 'VRO' ? `+${formatValueInMillions(Math.round(roiValue * 0.3))} value` : '—'
       })),
       collaboratingAgents: mode === 'VRO'
         ? agents.slice(0, 3 + (i % 3)).map((a, j) => ({
@@ -694,7 +694,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
       milestones: projectMilestones.length > 0
         ? projectMilestones.map(m => ({
             name: m.name,
-            date: m.targetDate ? new Date(m.targetDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'TBD',
+            date: m.targetDate ? new Date(m.targetDate).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '—',
             status: (m.status === 'completed' || m.status === 'complete' ? 'complete' : m.status === 'in-progress' ? 'in-progress' : 'pending') as 'complete' | 'in-progress' | 'pending'
           }))
         : [

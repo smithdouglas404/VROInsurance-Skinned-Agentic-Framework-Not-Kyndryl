@@ -879,6 +879,55 @@ function buildRound2Query(companyName: string, websiteUrl?: string, industry?: s
 // ============================================================
 // ENRICHMENT: Targeted gap-fill for divisions missing revenue
 // ============================================================
+export async function askPerplexityDirect(
+  question: string,
+  context?: string
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+  const sys = context || "You are a financial research analyst. Answer with specific numbers, names, and facts. Never say 'I don't know' — search harder. If exact data isn't available, provide the closest available figure and state the source.";
+  const result = await callPerplexity(sys, question, 4096, 30000);
+  if (!result?.content) return null;
+  return { content: result.content, citations: result.citations };
+}
+
+export async function getSegmentNumbersDirect(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)"
+    : country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
+
+  const query = `I want the numbers for ${co}'s business segments.
+
+Give me a TABLE with these columns for EACH segment and sub-segment:
+- Segment name (use the company's own segment names from their annual report)
+- GWP or Revenue (in local currency, millions)
+- % of Total
+- Loss Ratio
+- Number of Policies (thousands)  
+- Growth YoY %
+
+Include BOTH the top-level segments (like "Life" and "P&C Total") AND the sub-segments under each.
+For example if the company has Life and P&C, show P&C broken into Vehicle, Health, Home, Accident etc.
+Also show the TOTAL row at the bottom.
+
+Search: annual reports, ${regulator} filings, investor presentations, earnings releases, parent company (if subsidiary) SEC filings.
+For the latest fiscal year available (2024 or 2023).
+Give SPECIFIC numbers — not ranges, not "approximately". Real figures from filings.`;
+
+  console.log(`[Perplexity] Direct segment numbers query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 8192, 60000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Segment numbers received: ${result.content.length} chars, ${result.citations.length} citations`);
+  return { content: result.content, citations: result.citations };
+}
+
 export async function enrichDivisionGaps(
   companyName: string,
   divisions: Array<{ name: string; revenue?: string; head?: string }>,

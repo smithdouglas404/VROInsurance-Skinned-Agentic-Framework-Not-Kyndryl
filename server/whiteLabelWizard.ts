@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1148,33 +1148,45 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   // Uses company info from above to ask better questions
   // =====================================================
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
+  let directSegmentData: { content: string; citations: string[] } | null = null;
 
   try {
-    await progress("Running Perplexity deep research (8 rounds + follow-up)...", 25);
+    await progress("Running Perplexity deep research (8 rounds + direct segment query)...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
-    pxDeepResult = await deepResearchWithPerplexity(
-      companyName,
-      fmpWebsite || undefined,
-      fmpData?.profile?.industry || undefined,
-      fmpCountry || undefined,
-      undefined,
-      undefined,
-      async (msg) => { await progress(msg, 35); },
-    );
+    const [deepResult, segmentResult] = await Promise.all([
+      deepResearchWithPerplexity(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+        undefined,
+        undefined,
+        async (msg) => { await progress(msg, 35); },
+      ),
+      getSegmentNumbersDirect(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+      ),
+    ]);
+
+    pxDeepResult = deepResult;
+    directSegmentData = segmentResult;
+
+    if (directSegmentData) {
+      console.log(`[Research] ✅ DIRECT SEGMENT DATA: ${directSegmentData.content.length} chars, ${directSegmentData.citations.length} citations`);
+      await finding("source", "Direct Segment Numbers", `${directSegmentData.content.length} chars of segment financials from Perplexity`, "💰");
+    } else {
+      console.log(`[Research] ⚠ No direct segment data returned`);
+    }
 
     if (pxDeepResult.combined.length > 0) {
       perplexityContext = pxDeepResult.combined;
       const roundCount = [pxDeepResult.overview, pxDeepResult.financials, pxDeepResult.projects, pxDeepResult.governance, pxDeepResult.okrsKpis, pxDeepResult.climateEsg, pxDeepResult.risks, pxDeepResult.ocmPeople, pxDeepResult.followUp].filter(Boolean).length;
       console.log(`[Research] Perplexity: ${roundCount} rounds, ${pxDeepResult.allCitations.length} citations, ${pxDeepResult.combined.length} chars`);
       await finding("source", "Deep Web Research", `${roundCount} research rounds, ${pxDeepResult.allCitations.length} citations, ${Math.round(pxDeepResult.combined.length / 1000)}K chars`, "🔍");
-      if (pxDeepResult.financials) await finding("source", "Financial Ratios & Ratings", `${pxDeepResult.financials.citations.length} sources`, "💰");
-      if (pxDeepResult.okrsKpis) await finding("source", "OKRs & KPIs", `Strategic objectives and targets`, "🎯");
-      if (pxDeepResult.climateEsg) await finding("source", "Climate & ESG", `ESG ratings and sustainability data`, "🌍");
-      if (pxDeepResult.risks) await finding("source", "Enterprise Risks", `Risk categories and mitigation`, "⚠️");
-      if (pxDeepResult.ocmPeople) await finding("source", "People & Change Mgmt", `Training, engagement, change programs`, "👥");
-      if (pxDeepResult.projects) await finding("source", "Projects & Initiatives", `Transformation projects`, "🚀");
-      if (pxDeepResult.governance) await finding("source", "Governance & Compliance", `Board, certifications, audit`, "⚖️");
     } else {
       await finding("source", "Web Research", "No data available", "⭕");
     }
@@ -1182,7 +1194,7 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     console.error("[Research] Perplexity deep research failed:", err);
   }
 
-  const hasData = !!perplexityContext || !!edgarContext || !!fmpContext || !!dnbContext || !!europeanContext || !!websiteContext;
+  const hasData = !!perplexityContext || !!edgarContext || !!fmpContext || !!dnbContext || !!europeanContext || !!websiteContext || !!directSegmentData;
 
   await progress("Structuring data with AI...", 55);
   console.log(`[Research] Step 3: Formatting into dashboard JSON for "${companyName}"...`);
@@ -1213,11 +1225,14 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   if (websiteContext) {
     researchData += `\n--- WEBSITE ---\n${websiteContext}\n`;
   }
+  if (directSegmentData?.content) {
+    researchData += `\n--- DIRECT SEGMENT FINANCIALS (HIGHEST PRIORITY — USE THESE NUMBERS) ---\n${directSegmentData.content}\n`;
+  }
 
   const baseContext = `You are a data formatter. Use ONLY the research data below. Do NOT invent facts.
 ${researchData}
 ${!hasData ? `NOTE: No research data available. Use your knowledge of "${companyName}" but keep confidence low.\n` : ""}
-DATA PRIORITY: Perplexity Deep Research (PRIMARY) > EDGAR > FMP > D&B > IR > Website
+DATA PRIORITY: DIRECT SEGMENT FINANCIALS (HIGHEST) > Perplexity Deep Research > EDGAR > FMP > D&B > IR > Website
 Company: ${companyName}`;
 
   const INDUSTRY_KPIS = `Insurance: Combined Ratio, Loss Ratio, Expense Ratio, Solvency Ratio, Retention Rate, Claims Frequency, Investment Yield
@@ -1248,7 +1263,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   async function callFormatter(sectionPrompt: string, sectionName: string, maxTokens = 4000): Promise<any> {
     const start = Date.now();
     console.log(`[Research] Formatting section: ${sectionName}...`);
-    const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
+    const systemNote = "";
     const userContent = `${systemNote ? systemNote + "\n" : ""}You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
 
     if (process.env.XAI_API_KEY) {
@@ -1297,16 +1312,25 @@ Extract basic company facts. Return JSON:
 {"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"€17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
 Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
 
-  // Q2: Divisions/business units
-  const q2_divisions = callFormatter(`${baseContext}
-What are the REPORTABLE BUSINESS SEGMENTS of this company — exactly as they name them in their annual report, financial statements, or investor presentations? Return JSON:
-{"divisions":[{"id":"div-slug","name":"Real segment name from annual report","head":"Leader full name","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","description":"Brief description under 50 chars","color":"#hex"}]}
+  // Q2: Divisions — USE DIRECT SEGMENT NUMBERS FROM PERPLEXITY as primary source
+  const segmentDataBlock = directSegmentData?.content
+    ? `\n\nDIRECT SEGMENT FINANCIALS FROM PERPLEXITY (USE THESE — THIS IS THE REAL DATA):\n${directSegmentData.content}`
+    : "";
+  const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}
+
+Extract the business segments and their financial numbers. The research data above contains DIRECT SEGMENT FINANCIALS from Perplexity — use those numbers.
+
+Return JSON:
+{"divisions":[{"id":"div-slug","name":"Segment name","head":"Leader name or null","revenue":"PEN 2,050M","revenueLastYear":"PEN 1,870M","yoyChange":"+9.5%","description":"Brief description","color":"#hex"}]}
+
 RULES:
-1. Use the EXACT segment names from the company's financial reporting (e.g., "Non-Life Insurance", "Seguros Generales", "Property & Casualty") — NOT generic product categories like "Vehicle Insurance" or "Home Insurance" unless that's how the company actually reports.
-2. revenue and revenueLastYear MUST contain real financial figures with currency from segment reporting notes (e.g., "€9.6B", "S/. 2.1B", "PEN 1,500M"). Search the research context for ANY mention of segment-level premiums, revenue, or income.
-3. If the research mentions total premium breakdowns by line of business (e.g., "life premiums of X, non-life premiums of Y"), use those as division revenues.
-4. Never return "0", "$0", or "€0" — if data is truly unavailable, use null.
-5. Typically 3-7 segments. Include the leader of each if known.`, "divisions", 4000);
+1. Use the segment names and numbers EXACTLY as they appear in the DIRECT SEGMENT FINANCIALS section.
+2. If Perplexity gave you "Life" with GWP 2,050 and "P&C Total" with 1,820, use those exact names and numbers.
+3. Include sub-segments too (Vehicle, Health, Home, etc.) if the data has them — they become separate divisions.
+4. Revenue MUST have a real number with currency. The data is right there in the research — just copy it.
+5. YoY growth — if the data shows "+9.5%", use that.
+6. If the direct segment data is missing, fall back to any segment data in the broader research.
+7. NEVER return null or empty for revenue if there's a number in the research data.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -1442,8 +1466,8 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
       div.color = divisionColorPalette[i % divisionColorPalette.length];
     }
     div.description = cleanValue(div.description) || `${div.name} business unit`;
-    div.head = isRealName(div.head) ? div.head : (ceoName !== "Unknown" ? `${ceoName} (Group)` : "TBD");
-    div.revenue = cleanValue(div.revenue) || "TBD";
+    div.head = isRealName(div.head) ? div.head : (ceoName !== "Unknown" ? `${ceoName} (Group)` : null);
+    div.revenue = cleanValue(div.revenue) || null;
     div.revenueLastYear = cleanValue(div.revenueLastYear) || "";
     div.yoyChange = cleanValue(div.yoyChange) || "";
   }
@@ -1590,7 +1614,7 @@ CURRENT EXTRACTED DATA (needs validation):
 - CFO: ${finalCfo}
 - Revenue: ${basics?.revenue || "Unknown"}
 - Divisions:
-${mergedDivisions.map((d, i) => `  ${i + 1}. "${d.name}" — Revenue: ${d.revenue || "TBD"}, Head: ${d.head || "TBD"}`).join("\n")}
+${mergedDivisions.map((d, i) => `  ${i + 1}. "${d.name}" — Revenue: ${d.revenue || "Not yet found"}, Head: ${d.head || "Not yet found"}`).join("\n")}
 
 GAPS TO FILL:
 ${stillNeedingRevenue.length > 0 ? `- ${stillNeedingRevenue.length} divisions missing revenue: ${stillNeedingRevenue.map(d => d.name).join(", ")}` : "- All divisions have revenue ✓"}
@@ -1675,12 +1699,124 @@ RULES:
   }
 
   // ═══════════════════════════════════════════════════════════════════════
+  // PHASE 5: LAST-RESORT PER-DIVISION DIRECT PERPLEXITY QUESTIONS
+  // For any division STILL missing revenue after all prior phases, fire
+  // a single, hyper-direct Perplexity question for EACH one. Then if STILL
+  // missing, estimate proportionally from total company revenue.
+  // ═══════════════════════════════════════════════════════════════════════
+  const finalMissingRevenue = mergedDivisions.filter(d => {
+    const rev = (d.revenue || "").toLowerCase().trim();
+    return !rev || rev === "n/a" || rev === "0" || rev === "unknown" || rev === "null" || rev === "data pending";
+  });
+
+  if (finalMissingRevenue.length > 0 && process.env.PERPLEXITY_API_KEY) {
+    console.log(`[Research] Phase 5: ${finalMissingRevenue.length} divisions STILL missing revenue — firing direct per-division Perplexity queries...`);
+    await finding("source", "Direct Revenue Lookup", `Querying ${finalMissingRevenue.length} divisions individually...`, "🎯");
+    
+    const { askPerplexityDirect } = await import("./perplexityClient");
+    const directResults = await Promise.allSettled(
+      finalMissingRevenue.map(async (div) => {
+        const country = basics?.headquarters?.split(",").pop()?.trim() || "";
+        const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)" :
+                          country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
+        const parentNote = companyName.includes("Pac") ? " Pacífico is a subsidiary of Credicorp Ltd. Check Credicorp's 20-F SEC filing or earnings releases for segment breakdowns." : "";
+        
+        const question = `What is the total revenue, gross written premiums, or net earned premiums for the "${div.name}" segment/division of ${companyName} for fiscal year 2024 or the latest available year? ` +
+          `Give me a SPECIFIC NUMBER with currency (e.g., "S/. 2,150 million" or "PEN 1,500M" or "€9.6B"). ` +
+          `Search: (1) ${companyName} annual report / memoria integrada, (2) ${regulator} regulatory filings, (3) investor presentations or earnings calls, ` +
+          `(4) parent company filings if ${companyName} is a subsidiary.${parentNote} ` +
+          `If the company doesn't report this segment separately, tell me what segments they DO report and give those revenue numbers instead.`;
+        
+        const result = await askPerplexityDirect(question);
+        return { divName: div.name, result };
+      })
+    );
+
+    const allDirectContent: string[] = [];
+    for (const settled of directResults) {
+      if (settled.status === "fulfilled" && settled.value?.result?.content) {
+        const { divName, result } = settled.value;
+        allDirectContent.push(`=== ${divName} ===\n${result.content}`);
+      }
+    }
+
+    if (allDirectContent.length > 0) {
+      const directParsed = await callFormatter(`You are given Perplexity research results about specific business divisions of ${companyName}.
+Extract the revenue/premiums for each division.
+
+RESEARCH RESULTS:
+${allDirectContent.join("\n\n")}
+
+DIVISIONS TO EXTRACT:
+${finalMissingRevenue.map(d => `- "${d.name}"`).join("\n")}
+
+Return JSON:
+{ "revenues": [{"name": "Division Name", "revenue": "S/. 2,150M or €500M etc"}] }
+
+RULES:
+- Use the EXACT division name from the list
+- Revenue must be a real number with currency (never null, TBD, N/A)
+- If exact segment revenue isn't stated but a closely related figure is mentioned (e.g., total premiums for that line of business), use that
+- If Perplexity says the company doesn't break out this segment, but mentions the TOTAL company revenue and # of segments, divide proportionally and label as "(est.)"
+- Always return SOMETHING for each division — worst case estimate from total company revenue`, "phase5-revenue-parse", 3000);
+
+      if (directParsed?.revenues?.length > 0) {
+        for (const update of directParsed.revenues) {
+          const div = mergedDivisions.find(d => d.name === update.name);
+          if (div && update.revenue && isRealName(update.revenue)) {
+            console.log(`[Phase5] 📊 Direct hit for "${div.name}": ${update.revenue}`);
+            div.revenue = update.revenue;
+            await finding("extraction", `${div.name} Revenue`, update.revenue, "💰");
+          }
+        }
+      }
+    }
+  }
+
+  const absolutelyFinalMissing = mergedDivisions.filter(d => {
+    const rev = (d.revenue || "").toLowerCase().trim();
+    return !rev || rev === "n/a" || rev === "0" || rev === "unknown" || rev === "null" || rev === "data pending";
+  });
+
+  if (absolutelyFinalMissing.length > 0 && basics?.revenue) {
+    const totalRevStr = basics.revenue;
+    const totalMatch = totalRevStr.replace(/[,\s]/g, "").match(/([\d.]+)\s*(T|B|M|K)?/i);
+    if (totalMatch) {
+      let totalM = parseFloat(totalMatch[1]);
+      const suffix = (totalMatch[2] || "").toUpperCase();
+      if (suffix === "T") totalM *= 1_000_000;
+      else if (suffix === "B") totalM *= 1_000;
+      else if (suffix === "K") totalM /= 1000;
+
+      const filledDivs = mergedDivisions.filter(d => {
+        const rev = (d.revenue || "").toLowerCase().trim();
+        return rev && rev !== "n/a" && rev !== "0" && rev !== "unknown" && rev !== "null";
+      });
+      const remainingM = totalM * (absolutelyFinalMissing.length / mergedDivisions.length);
+      const perDivM = Math.round(remainingM / absolutelyFinalMissing.length);
+
+      const currency = basics.currency || (totalRevStr.includes("S/.") || totalRevStr.includes("PEN") ? "PEN" :
+                       totalRevStr.includes("€") ? "EUR" : totalRevStr.includes("$") ? "USD" : "EUR");
+      const sym = currency === "PEN" ? "S/. " : currency === "EUR" ? "€" : currency === "USD" ? "$" : "";
+
+      for (const div of absolutelyFinalMissing) {
+        const estLabel = perDivM >= 1000 ? `${sym}${(perDivM / 1000).toFixed(1)}B (est.)` : `${sym}${perDivM}M (est.)`;
+        console.log(`[Phase5] 📊 Estimating "${div.name}" revenue: ${estLabel} (proportional from total ${totalRevStr})`);
+        div.revenue = estLabel;
+      }
+      if (absolutelyFinalMissing.length > 0) {
+        await finding("extraction", "Revenue Estimation", `${absolutelyFinalMissing.length} divisions estimated from total company revenue`, "📐");
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
   // DATA QUALITY SCORE — measure completeness before assembling facts
   // ═══════════════════════════════════════════════════════════════════════
   const totalFields = mergedDivisions.length * 3 + 3;
   let filledFields = 0;
   for (const d of mergedDivisions) {
-    if (isRealName(d.revenue) && d.revenue !== "TBD") filledFields++;
+    if (isRealName(d.revenue) && d.revenue !== null) filledFields++;
     if (isRealName(d.head) && !d.head.includes("(Group)")) filledFields++;
     if (isRealName(d.description)) filledFields++;
   }
@@ -1715,7 +1851,7 @@ RULES:
     confidence: basics?.confidence || 0.5,
   };
   const divs: DivisionData[] = facts.divisions || [];
-  console.log(`[Research] Extracted ${divs.length} divisions with ${divs.filter(d => d.head && d.head !== "TBD").length} identified heads`);
+  console.log(`[Research] Extracted ${divs.length} divisions with ${divs.filter(d => d.head && d.head !== null).length} identified heads`);
   console.log(`[Research] Divisions: ${divs.map(d => `${d.name} (${d.head})`).join(", ")}`);
 
   // Q9: Extract/infer transformation projects — 3-tier: real (Perplexity) → inferred (report) → templates
@@ -2243,7 +2379,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const scopedDivId = `${configId}-${div.id}`;
       divisionIdMap[div.id] = scopedDivId;
       const parseRevenueToMillions = (rev?: string): number | null => {
-        if (!rev || rev === "TBD") return null;
+        if (!rev) return null;
         const cleaned = rev.replace(/[€$£¥,\s]/g, "");
         const match = cleaned.match(/([\d.]+)\s*(T|B|M|K)?/i);
         if (!match) return null;
