@@ -331,19 +331,13 @@ export async function researchRisksWithPerplexity(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const query = `What are the main enterprise risks facing ${co}?
+  const query = `What are the biggest risks facing ${co} right now?
 
-1. TOP RISKS: What are the top 5-10 disclosed risks? For each: description, likelihood, impact, mitigation. Any that materialized recently?
+For each risk give: what the risk is, how likely it is, how severe the impact would be, and what they are doing about it.
 
-2. INSURANCE RISKS: Catastrophe exposure (regions, PML), reserve adequacy, concentration risk, underwriting cycle position, climate impact on claims.
+Include: top disclosed enterprise risks, insurance-specific risks (catastrophe exposure, reserve adequacy, climate claims), regulatory and legal risks (pending litigation, upcoming regulation changes), cyber and technology risks, competitive threats, and macroeconomic risks (inflation, interest rates, currency).
 
-3. REGULATORY & LEGAL: Pending litigation, upcoming regulatory changes, tax disputes, consumer complaints.
-
-4. CYBER & TECH RISKS: Any breaches or incidents? Legacy system %, vendor concentration.
-
-5. MARKET & COMPETITIVE: InsurTech disruption, market share trends, interest rate sensitivity, currency exposure.
-
-6. MACRO RISKS: Country risk, inflation impact on claims, sanctions exposure.`;
+I need specific numbers — loss amounts, solvency ratios, exposure percentages, fine amounts, reserve figures.`;
 
   console.log(`[Perplexity] Round 7: Risk analysis for ${companyName}...`);
   const result = await callPerplexity(SYS, query, 8192, 60000);

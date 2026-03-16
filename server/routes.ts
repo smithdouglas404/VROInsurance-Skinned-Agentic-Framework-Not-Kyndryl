@@ -6115,6 +6115,42 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  if (process.env.NODE_ENV === "development") {
+    app.post("/api/internal/rerun-research", async (req, res) => {
+      const { companyName, deleteExisting } = req.body;
+      if (!companyName) return res.status(400).json({ error: "companyName required" });
+      try {
+        if (deleteExisting) {
+          const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+            .from(whiteLabelConfigs)
+            .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE LOWER(${'%' + companyName.substring(0, 12) + '%'})`);
+          for (const e of existing) {
+            console.log(`[Internal] Deleting existing config: ${e.id} (${e.companyName})`);
+            await deleteWhiteLabelConfig(e.id);
+          }
+        }
+        const { enqueueResearchJob } = await import("./researchJobProcessor");
+        const result = await enqueueResearchJob(companyName.trim());
+        res.json(result);
+      } catch (err: any) {
+        console.error("[Internal] Rerun failed:", err.message);
+        res.status(500).json({ error: err.message });
+      }
+    });
+
+    app.post("/api/internal/reapply", async (req, res) => {
+      const { configId } = req.body;
+      if (!configId) return res.status(400).json({ error: "configId required" });
+      try {
+        const result = await applyWhiteLabel(configId);
+        res.json(result);
+      } catch (err: any) {
+        console.error("[Internal] Reapply failed:", err.message);
+        res.status(500).json({ error: err.message });
+      }
+    });
+  }
+
   app.get("/api/white-label/research-jobs/:jobId", isAuthenticated, async (req, res) => {
     try {
       const { getJobStatus } = await import("./researchJobProcessor");

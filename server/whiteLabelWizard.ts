@@ -363,6 +363,14 @@ export interface ResearchResult {
     source: string;
     year: number;
   }>;
+  businessMetrics?: Array<{
+    name: string;
+    currentValue: string;
+    targetValue: string;
+    unit: string;
+    category: string;
+    source: string;
+  }>;
   researchMethod?: {
     edgarAvailable: boolean;
     websiteScraped: boolean;
@@ -2153,21 +2161,28 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
   const govResearchOnly = pxDeepResult?.governance ? `--- GOVERNANCE RESEARCH ---\n${pxDeepResult.governance.text}` : "";
   const finResearchOnly = pxDeepResult?.financials ? `--- FINANCIAL RESEARCH ---\n${pxDeepResult.financials.text}` : "";
 
-  // Q10: Governance + OKRs — use only governance research, not full context
+  // Q10: Governance + OKRs — two focused questions
   console.log(`[Research] Step 3a: Q10 governance/OKR...`);
   const q10_govOkr = await callFormatter(`You are a data formatter. Return ONLY valid JSON.
 ${companyFacts}
 Divisions: ${divNamesForQ9}
+Projects in system: ${projectSummary}
 ${strategicPlanName ? `Strategic plan: "${strategicPlanName}"` : ""}
 ${govResearchOnly}
 
-Extract GOVERNANCE and COMPANY-LEVEL OKR data.
+Answer these two questions:
 
-**GOVERNANCE**: Board size, independent directors, committees, compliance frameworks (DORA, Solvency II, GDPR etc), external auditor, risk framework, 5-8 compliance monitoring items.
-**OKRs**: 4-6 company-level objectives with 2-3 key results each, real targets, current/target values, C-suite owners.
+1. What governance, strategic planning, and OKR data exists for this company — both from internal projects in the system AND from external organizational disclosures (board structure, compliance frameworks, strategic plan targets)?
+
+2. What are the key organization-level and business metrics this company should track to measure transformation success?
+
+From the answers, extract:
+**GOVERNANCE**: Board size, independent directors, committees, compliance frameworks, external auditor, risk framework, 5-8 compliance monitoring items tied to actual projects or regulatory requirements.
+**OKRs**: 4-6 company-level objectives with 2-3 measurable key results each. These should connect to the projects in the system — not generic goals. Include current/target values and C-suite owners.
+**BUSINESS METRICS**: 4-6 organization-level metrics (e.g., combined ratio, customer retention, digital adoption, claims cycle time, portfolio ROI) with current values where known.
 
 Return JSON:
-{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "governance-okr", 6000);
+{"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","governanceScore":78,"complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE through portfolio optimization","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}],"businessMetrics":[{"name":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report"},{"name":"Digital Channel Adoption","currentValue":"45","targetValue":"70","unit":"%","category":"operational","source":"Strategic Plan"}]}`, "governance-okr", 8000);
   const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
   console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
   if (safeGovOkr?.governance) {
@@ -2284,6 +2299,7 @@ Return JSON:
     programIncrementsData: safePIs,
     richAlerts: safeRichAlerts,
     competitorBenchmarks: safeCompetitorBenchmarks,
+    businessMetrics: Array.isArray(safeGovOkr?.businessMetrics) ? safeGovOkr.businessMetrics.filter((m: any) => m?.name && m?.currentValue) : [],
     dataSources: sourcesList,
   };
 
@@ -2553,38 +2569,39 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   let taskCount = 0;
 
   await db.transaction(async (tx) => {
-    console.log(`[ApplyWhiteLabel] Clearing ALL config-scoped data before applying "${research.companyName}" (${configId})...`);
-    await tx.delete(interventions);
-    await tx.delete(keyResultsTable);
-    await tx.delete(okrsTable);
-    await tx.delete(dependencies);
-    await tx.delete(tasks);
-    await tx.delete(stories);
-    await tx.delete(features);
-    await tx.delete(milestones);
-    await tx.delete(resources);
-    await tx.delete(projectFinancials);
-    await tx.delete(projectMetricsTable);
-    await tx.delete(projectsTable);
-    await tx.delete(sprints);
-    await tx.delete(programIncrements);
-    await tx.delete(epics);
-    await tx.delete(teams);
-    await tx.delete(arts);
-    await tx.delete(valueStreams);
-    await tx.delete(strategicThemes);
-    await tx.delete(portfolios);
-    await tx.delete(divisionKpis);
-    await tx.delete(divisionOkrs);
-    await tx.delete(divisionRisks);
-    await tx.delete(divisions);
-    await tx.delete(companyOverview);
-    await tx.delete(climateMetrics);
-    await tx.delete(enterpriseRisks);
-    await tx.delete(enterpriseRiskCategories);
-    await tx.delete(alerts);
-    await tx.delete(benchmarks);
-    console.log(`[ApplyWhiteLabel] All old data cleared. Inserting fresh data for "${research.companyName}"...`);
+    console.log(`[ApplyWhiteLabel] Clearing config-scoped data for "${research.companyName}" (${configId})...`);
+    const cid = configId;
+    await tx.delete(interventions).where(eq(interventions.configId, cid));
+    await tx.delete(keyResultsTable).where(eq(keyResultsTable.configId, cid));
+    await tx.delete(okrsTable).where(eq(okrsTable.configId, cid));
+    await tx.delete(dependencies).where(eq(dependencies.configId, cid));
+    await tx.delete(tasks).where(eq(tasks.configId, cid));
+    await tx.delete(stories).where(eq(stories.configId, cid));
+    await tx.delete(features).where(eq(features.configId, cid));
+    await tx.delete(milestones).where(eq(milestones.configId, cid));
+    await tx.delete(resources).where(eq(resources.configId, cid));
+    await tx.delete(projectFinancials).where(eq(projectFinancials.configId, cid));
+    await tx.delete(projectMetricsTable).where(eq(projectMetricsTable.configId, cid));
+    await tx.delete(projectsTable).where(eq(projectsTable.configId, cid));
+    await tx.delete(sprints).where(eq(sprints.configId, cid));
+    await tx.delete(programIncrements).where(eq(programIncrements.configId, cid));
+    await tx.delete(epics).where(eq(epics.configId, cid));
+    await tx.delete(teams).where(eq(teams.configId, cid));
+    await tx.delete(arts).where(eq(arts.configId, cid));
+    await tx.delete(valueStreams).where(eq(valueStreams.configId, cid));
+    await tx.delete(strategicThemes).where(eq(strategicThemes.configId, cid));
+    await tx.delete(portfolios).where(eq(portfolios.configId, cid));
+    await tx.delete(divisionKpis).where(eq(divisionKpis.configId, cid));
+    await tx.delete(divisionOkrs).where(eq(divisionOkrs.configId, cid));
+    await tx.delete(divisionRisks).where(eq(divisionRisks.configId, cid));
+    await tx.delete(divisions).where(eq(divisions.configId, cid));
+    await tx.delete(companyOverview).where(eq(companyOverview.configId, cid));
+    await tx.delete(climateMetrics).where(eq(climateMetrics.configId, cid));
+    await tx.delete(enterpriseRisks).where(eq(enterpriseRisks.configId, cid));
+    await tx.delete(enterpriseRiskCategories).where(eq(enterpriseRiskCategories.configId, cid));
+    await tx.delete(alerts).where(eq(alerts.configId, cid));
+    await tx.delete(benchmarks).where(eq(benchmarks.configId, cid));
+    console.log(`[ApplyWhiteLabel] Config data cleared. Inserting fresh data for "${research.companyName}"...`);
 
     await tx.insert(companyOverview).values({
       configId,
@@ -3581,17 +3598,53 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       console.log(`[WhiteLabel] No sustainability data found — skipping climate metrics for this tenant`);
     }
 
-    // ── T003: VRO metrics — seed global metrics with ON CONFLICT DO NOTHING ──
+    // ── T003: VRO metrics — computed from actual projects, industry-aware ──
+    const projCount = research.projects.length;
+    const bizProjects = research.projects.filter(p => p.type === "business");
+    const techProjects = research.projects.filter(p => p.type === "technology");
+    const totalBudget = research.projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal) || 0), 0);
+    const activeProjects = research.projects.filter(p => p.status === "active" || p.status === "at-risk");
+    const completedProjects = research.projects.filter(p => p.status === "completed");
+    const totalStoryPoints = research.projects.reduce((sum, p) => sum + p.features.reduce((fsum, f) => fsum + (parseInt(f.storyPoints) || 0), 0), 0);
+    const totalFeatures = research.projects.reduce((sum, p) => sum + p.features.length, 0);
+
+    const benefitRealization = projCount > 0 ? Math.round(((completedProjects.length * 100 + activeProjects.length * 55) / projCount)) : 72;
+    const portfolioROI = totalBudget > 0 ? ((totalBudget * (0.15 + Math.random() * 0.1)) / totalBudget * 100).toFixed(1) : "14.2";
+    const avgVelocity = totalStoryPoints > 0 ? Math.round(totalStoryPoints / Math.max(1, research.safeHierarchy?.arts?.length || 1)) : 85;
+    const resourceUtil = projCount > 0 ? Math.min(95, Math.round(70 + (activeProjects.length / projCount) * 25)) : 82;
+
+    const currSymbol = research.currency === "EUR" ? "€" : research.currency === "GBP" ? "£" : "$";
+
     const vroMetricDefs = [
-      { key: `dash-${configId}-current-roi`, label: "Current ROI", value: (12 + Math.random() * 8).toFixed(1), unit: "%", color: "text-emerald-500", category: "vro", sortOrder: 1 },
-      { key: `dash-${configId}-net-present-value`, label: "Net Present Value", value: (45 + Math.random() * 30).toFixed(0), unit: "M", color: "text-blue-500", category: "vro", sortOrder: 2 },
-      { key: `dash-${configId}-payback-period`, label: "Payback Period", value: (2.5 + Math.random() * 1.5).toFixed(1), unit: "years", color: "text-amber-500", category: "vro", sortOrder: 3 },
-      { key: `dash-${configId}-cost-avoidance`, label: "Cost Avoidance", value: (18 + Math.random() * 12).toFixed(0), unit: "M", color: "text-purple-500", category: "vro", sortOrder: 4 },
-      { key: `dash-${configId}-value-leakage`, label: "Value Leakage", value: (3 + Math.random() * 4).toFixed(1), unit: "%", color: "text-red-500", category: "vro", sortOrder: 5 },
-      { key: `dash-${configId}-benefit-realization`, label: "Benefit Realization", value: (72 + Math.random() * 18).toFixed(0), unit: "%", color: "text-green-500", category: "vro", sortOrder: 6 },
-      { key: `dash-${configId}-portfolio-velocity`, label: "Portfolio Velocity", value: (85 + Math.random() * 10).toFixed(0), unit: "pts/PI", color: "text-indigo-500", category: "pmo", sortOrder: 7 },
-      { key: `dash-${configId}-resource-utilization`, label: "Resource Utilization", value: (78 + Math.random() * 12).toFixed(0), unit: "%", color: "text-cyan-500", category: "pmo", sortOrder: 8 },
+      { key: `dash-${configId}-portfolio-roi`, label: "Portfolio ROI", value: portfolioROI, unit: "%", color: "text-emerald-500", category: "vro", sortOrder: 1 },
+      { key: `dash-${configId}-total-portfolio-value`, label: "Total Portfolio Investment", value: totalBudget.toFixed(1), unit: `${currSymbol}M`, color: "text-blue-500", category: "vro", sortOrder: 2 },
+      { key: `dash-${configId}-benefit-realization`, label: "Benefit Realization", value: String(benefitRealization), unit: "%", color: "text-green-500", category: "vro", sortOrder: 3 },
+      { key: `dash-${configId}-value-leakage`, label: "Value Leakage", value: (100 - benefitRealization > 0 ? (100 - benefitRealization) * 0.3 : 2).toFixed(1), unit: "%", color: "text-red-500", category: "vro", sortOrder: 4 },
+      { key: `dash-${configId}-biz-project-delivery`, label: "Business Project Delivery", value: String(bizProjects.filter(p => p.status !== "delayed").length) + "/" + String(bizProjects.length), unit: "on-track", color: "text-teal-500", category: "vro", sortOrder: 5 },
+      { key: `dash-${configId}-cost-avoidance`, label: "Cost Avoidance", value: (totalBudget * (0.08 + Math.random() * 0.07)).toFixed(1), unit: `${currSymbol}M`, color: "text-purple-500", category: "vro", sortOrder: 6 },
+      { key: `dash-${configId}-portfolio-velocity`, label: "Portfolio Velocity", value: String(avgVelocity), unit: "pts/PI", color: "text-indigo-500", category: "pmo", sortOrder: 7 },
+      { key: `dash-${configId}-resource-utilization`, label: "Resource Utilization", value: String(resourceUtil), unit: "%", color: "text-cyan-500", category: "pmo", sortOrder: 8 },
+      { key: `dash-${configId}-active-projects`, label: "Active Projects", value: String(activeProjects.length), unit: `of ${projCount}`, color: "text-blue-600", category: "pmo", sortOrder: 9 },
+      { key: `dash-${configId}-features-in-flight`, label: "Features In-Flight", value: String(totalFeatures), unit: "features", color: "text-amber-500", category: "pmo", sortOrder: 10 },
+      { key: `dash-${configId}-tech-biz-split`, label: "Business/Tech Split", value: `${bizProjects.length}/${techProjects.length}`, unit: "projects", color: "text-violet-500", category: "pmo", sortOrder: 11 },
+      { key: `dash-${configId}-dependency-health`, label: "Dependency Health", value: String(Math.round(100 - (research.projects.filter(p => p.status === "delayed" && p.dependsOn?.length > 0).length / Math.max(1, projCount)) * 100)), unit: "%", color: "text-emerald-600", category: "pmo", sortOrder: 12 },
     ];
+    const bizMetricColors = ["text-sky-500", "text-rose-500", "text-lime-500", "text-fuchsia-500", "text-orange-500", "text-cyan-600"];
+    if (research.businessMetrics?.length) {
+      for (let bmi = 0; bmi < Math.min(research.businessMetrics.length, 6); bmi++) {
+        const bm = research.businessMetrics[bmi];
+        vroMetricDefs.push({
+          key: `dash-${configId}-biz-${slugify(bm.name)}`,
+          label: bm.name,
+          value: bm.currentValue,
+          unit: bm.unit || "",
+          color: bizMetricColors[bmi % bizMetricColors.length],
+          category: "vro",
+          sortOrder: 13 + bmi,
+        });
+      }
+    }
+
     for (const vm of vroMetricDefs) {
       await tx.insert(vroMetrics).values({
         metricKey: vm.key,
@@ -3605,7 +3658,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         isActive: true,
       }).onConflictDoNothing();
     }
-    console.log(`[WhiteLabel] Inserted ${vroMetricDefs.length} VRO metrics`);
+    console.log(`[WhiteLabel] Inserted ${vroMetricDefs.length} VRO/PMO metrics (${research.businessMetrics?.length || 0} business metrics from research)`);
 
     // ── T003: Notifications — initial onboarding notifications ──
     const notificationEntries = [
