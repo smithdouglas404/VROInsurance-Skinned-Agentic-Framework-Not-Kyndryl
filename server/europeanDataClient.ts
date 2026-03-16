@@ -70,6 +70,34 @@ const COUNTRY_TLD_MAP: Record<string, string> = {
   be: ".be", at: ".at", ch: ".ch", se: ".se", no: ".no",
   dk: ".dk", fi: ".fi", pt: ".pt", ie: ".ie", gr: ".gr",
   pl: ".pl", cz: ".cz", hu: ".hu", ro: ".ro", lu: ".lu",
+  peru: ".com.pe", pe: ".com.pe",
+  brazil: ".com.br", br: ".com.br",
+  mexico: ".com.mx", mx: ".com.mx",
+  colombia: ".com.co", co: ".com.co",
+  chile: ".cl", cl: ".cl",
+  argentina: ".com.ar", ar: ".com.ar",
+  "united states": ".com", us: ".com",
+  canada: ".ca", ca: ".ca",
+  japan: ".co.jp", jp: ".co.jp",
+  "south korea": ".co.kr", kr: ".co.kr",
+  china: ".cn", cn: ".cn",
+  india: ".in", "in": ".in",
+  australia: ".com.au", au: ".com.au",
+  "new zealand": ".co.nz", nz: ".co.nz",
+  singapore: ".sg", sg: ".sg",
+  "hong kong": ".hk", hk: ".hk",
+  "south africa": ".co.za", za: ".co.za",
+  israel: ".co.il", il: ".co.il",
+  "united arab emirates": ".ae", ae: ".ae",
+  turkey: ".com.tr", tr: ".com.tr",
+  indonesia: ".co.id", id: ".co.id",
+  malaysia: ".com.my", my: ".com.my",
+  thailand: ".co.th", th: ".co.th",
+  philippines: ".com.ph", ph: ".com.ph",
+  taiwan: ".com.tw", tw: ".com.tw",
+  nigeria: ".com.ng", ng: ".com.ng",
+  kenya: ".co.ke", ke: ".co.ke",
+  egypt: ".com.eg", eg: ".com.eg",
 };
 
 function inferIrPageUrls(companyName: string, websiteUrl?: string, fmpCountry?: string): string[] {
@@ -88,14 +116,32 @@ function inferIrPageUrls(companyName: string, websiteUrl?: string, fmpCountry?: 
       `${base}/en/investor-relations/annual-reports`,
       `${base}/annual-report`,
       `${base}/en/annual-report`,
+      `${base}/relaciones-con-inversionistas`,
+      `${base}/inversionistas`,
+      `${base}/memoria-integrada`,
+      `${base}/memoria-anual`,
+      `${base}/informe-anual`,
+      `${base}/estados-financieros`,
+      `${base}/relacoes-com-investidores`,
+      `${base}/relatorio-anual`,
+      `${base}/ri`,
     );
   }
 
-  const cleaned = companyName
+  let cleaned = companyName
     .toLowerCase()
-    .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|s\.?p\.?a\.?|ag|se|n\.?v\.?|s\.?a\.?|group|holdings?)$/i, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s*[-–—,]?\s*compan[iy]a\s+de\s+seguros.*$/i, "")
+    .replace(/\s*[-–—,]?\s*company\s+of\s+.*$/i, "")
+    .replace(/\s+s\.?p\.?a\.?\s*$/i, "").replace(/\s+s\.?a\.?\s*$/i, "").replace(/\s+n\.?v\.?\s*$/i, "")
+    .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|ag|se|gmbh|group|holdings?)$/i, "")
+    .replace(/\s+(assicurazioni|insurance|seguros|versicherung|verzekeringen|forsakring|financial\s+services)$/i, "")
+    .replace(/^(el|la|los|las|the|le|les|der|die|das)\s+/i, "")
     .trim();
-  const slug = cleaned.replace(/[^a-z0-9]+/g, "");
+  let slug = cleaned.replace(/[^a-z0-9]+/g, "");
+  if (slug.length < 3) {
+    slug = companyName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+  }
   const slugDash = cleaned.replace(/[^a-z0-9]+/g, "-");
 
   const prioritizedTlds: string[] = [];
@@ -103,7 +149,7 @@ function inferIrPageUrls(companyName: string, websiteUrl?: string, fmpCountry?: 
     const countryTld = COUNTRY_TLD_MAP[fmpCountry.toLowerCase().trim()];
     if (countryTld) prioritizedTlds.push(countryTld);
   }
-  for (const tld of [".group", ".eu", ".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".com"]) {
+  for (const tld of [".group", ".eu", ".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".com", ".com.pe", ".com.br", ".com.mx", ".com.co", ".cl", ".com.ar", ".co.jp", ".co.kr", ".com.au", ".ca", ".co.za", ".sg", ".in"]) {
     if (!prioritizedTlds.includes(tld)) prioritizedTlds.push(tld);
   }
 
@@ -190,7 +236,11 @@ export function extractPdfLinksFromHtml(html: string, baseUrl: string): { annual
                combined.includes("rapport annuel") || combined.includes("geschäftsbericht") ||
                combined.includes("jahresbericht") || combined.includes("integrated report") ||
                combined.includes("bilancio") || combined.includes("full year") ||
-               combined.includes("yearly report")) {
+               combined.includes("yearly report") ||
+               combined.includes("memoria integrada") || combined.includes("memoria anual") ||
+               combined.includes("informe anual") || combined.includes("estados financieros") ||
+               combined.includes("relatório anual") || combined.includes("relatório integrado") ||
+               combined.includes("demonstrações financeiras") || combined.includes("annual review")) {
       annualReports.push(fullUrl);
     }
   }
@@ -209,12 +259,12 @@ function extractFinancialHighlightsFromHtml(html: string): string[] {
     .replace(/\s+/g, " ");
 
   const financialPatterns = [
-    /(?:revenue|ricavi|chiffre d'affaires|umsatz|turnover)[:\s]+[€$£]?\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn)?/gi,
-    /(?:net income|net profit|utile netto|résultat net|nettogewinn|reingewinn)[:\s]+[€$£]?\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn)?/gi,
-    /(?:total assets|attivo totale|total actif|bilanzsumme)[:\s]+[€$£]?\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn)?/gi,
-    /(?:combined ratio|solvency ratio|roe|roa)[:\s]+[\d,\.]+\s*%/gi,
-    /(?:gross written premiums?|gwp|premi lordi|primes brutes)[:\s]+[€$£]?\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn)?/gi,
-    /(?:employees|dipendenti|collaborateurs|mitarbeiter)[:\s]+[\d,\.]+/gi,
+    /(?:revenue|ricavi|chiffre d'affaires|umsatz|turnover|ingresos|receita|ventas netas|facturación)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
+    /(?:net income|net profit|utile netto|résultat net|nettogewinn|reingewinn|utilidad neta|lucro líquido|ganancia neta)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
+    /(?:total assets|attivo totale|total actif|bilanzsumme|activos totales|ativos totais)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
+    /(?:combined ratio|solvency ratio|roe|roa|ratio combinado|índice combinado)[:\s]+[\d,\.]+\s*%/gi,
+    /(?:gross written premiums?|gwp|premi lordi|primes brutes|primas brutas|primas emitidas|prêmios emitidos)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
+    /(?:employees|dipendenti|collaborateurs|mitarbeiter|empleados|colaboradores|funcionários)[:\s]+[\d,\.]+/gi,
   ];
 
   for (const pattern of financialPatterns) {
@@ -242,9 +292,9 @@ function extractLeadershipFromHtml(html: string): string[] {
     .replace(/\s+/g, " ");
 
   const leadershipPatterns = [
-    /(?:CEO|Chief Executive Officer|Amministratore Delegato|Directeur Général|Vorstandsvorsitzender)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,3})/g,
-    /(?:CFO|Chief Financial Officer|Direttore Finanziario)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,3})/g,
-    /(?:Chairman|Presidente|Président)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,3})/g,
+    /(?:CEO|Chief Executive Officer|Amministratore Delegato|Directeur Général|Vorstandsvorsitzender|Gerente General|Director General|Diretor Geral|Presidente Ejecutivo)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+(?:de\s+|del\s+|la\s+|los\s+)?[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,4})/g,
+    /(?:CFO|Chief Financial Officer|Direttore Finanziario|Director Financiero|Diretor Financeiro|Vicepresidente de Finanzas)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+(?:de\s+|del\s+|la\s+|los\s+)?[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,4})/g,
+    /(?:Chairman|Presidente|Président|Presidente del Directorio|Presidente del Consejo)[:\s,–-]+([A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+(?:\s+(?:de\s+|del\s+|la\s+|los\s+)?[A-Z][a-záàâäéèêëíìîïóòôöúùûüñç]+){1,4})/g,
   ];
 
   for (const pattern of leadershipPatterns) {
@@ -291,7 +341,7 @@ export async function extractTextFromPdfUrl(url: string): Promise<string | null>
 
     const contentLength = parseInt(res.headers.get("content-length") || "0", 10);
     if (contentLength > 20 * 1024 * 1024) {
-      console.log(`[EuropeanData] PDF too large (${(contentLength / 1024 / 1024).toFixed(1)}MB), skipping: ${url}`);
+      console.log(`[IRData] PDF too large (${(contentLength / 1024 / 1024).toFixed(1)}MB), skipping: ${url}`);
       return null;
     }
 
@@ -307,7 +357,7 @@ export async function extractTextFromPdfUrl(url: string): Promise<string | null>
     return text.substring(0, MAX_PDF_TEXT_LENGTH);
   } catch (err: any) {
     clearTimeout(timeoutId);
-    console.warn(`[EuropeanData] PDF extraction failed for ${url}: ${err?.message || "unknown error"}`);
+    console.warn(`[IRData] PDF extraction failed for ${url}: ${err?.message || "unknown error"}`);
     return null;
   }
 }
@@ -318,7 +368,7 @@ export async function researchFromEuropeanSources(
   fmpCountry?: string,
   isInsurance?: boolean,
 ): Promise<EuropeanCompanyData | null> {
-  console.log(`[EuropeanData] Starting European data collection for "${companyName}"...`);
+  console.log(`[IRData] Starting investor relations data collection for "${companyName}" (country: ${fmpCountry || 'unknown'}, website: ${fmpWebsite || 'unknown'})...`);
 
   const result: EuropeanCompanyData = {
     companyName,
@@ -329,22 +379,29 @@ export async function researchFromEuropeanSources(
   };
 
   const irUrls = inferIrPageUrls(companyName, fmpWebsite, fmpCountry);
-  console.log(`[EuropeanData] Checking ${irUrls.length} potential IR page URLs...`);
+  console.log(`[IRData] Checking ${irUrls.length} potential IR page URLs...`);
 
   let irPageHtml: string | null = null;
   let irPageUrl: string | null = null;
 
-  for (const url of irUrls.slice(0, 20)) {
+  for (const url of irUrls.slice(0, 30)) {
     const html = await fetchPageHtml(url);
     if (html && html.length > 500) {
       const lowerHtml = html.toLowerCase();
       if (lowerHtml.includes("investor") || lowerHtml.includes("annual report") ||
           lowerHtml.includes("financial") || lowerHtml.includes("shareholders") ||
           lowerHtml.includes("relazione") || lowerHtml.includes("bilancio") ||
-          lowerHtml.includes("rapport") || lowerHtml.includes("geschäftsbericht")) {
+          lowerHtml.includes("rapport") || lowerHtml.includes("geschäftsbericht") ||
+          lowerHtml.includes("memoria integrada") || lowerHtml.includes("memoria anual") ||
+          lowerHtml.includes("informe anual") || lowerHtml.includes("estados financieros") ||
+          lowerHtml.includes("relaciones con inversionistas") || lowerHtml.includes("inversionistas") ||
+          lowerHtml.includes("relatório anual") || lowerHtml.includes("demonstrações financeiras") ||
+          lowerHtml.includes("relações com investidores") || lowerHtml.includes("annual review") ||
+          lowerHtml.includes("yearly results") || lowerHtml.includes("quarterly results") ||
+          lowerHtml.includes("earnings") || lowerHtml.includes("10-k") || lowerHtml.includes("20-f")) {
         irPageHtml = html;
         irPageUrl = url;
-        console.log(`[EuropeanData] Found IR page: ${url}`);
+        console.log(`[IRData] Found IR page: ${url}`);
         break;
       }
     }
@@ -352,7 +409,7 @@ export async function researchFromEuropeanSources(
   }
 
   if (!irPageHtml || !irPageUrl) {
-    console.log(`[EuropeanData] No IR page found for "${companyName}"`);
+    console.log(`[IRData] No IR page found for "${companyName}"`);
     return result.sources.length > 0 ? result : null;
   }
 
@@ -362,28 +419,28 @@ export async function researchFromEuropeanSources(
   const highlights = extractFinancialHighlightsFromHtml(irPageHtml);
   if (highlights.length > 0) {
     result.financialHighlights = highlights;
-    console.log(`[EuropeanData] Found ${highlights.length} financial highlights`);
+    console.log(`[IRData] Found ${highlights.length} financial highlights`);
   }
 
   const leaders = extractLeadershipFromHtml(irPageHtml);
   if (leaders.length > 0) {
     result.leadershipInfo = leaders;
-    console.log(`[EuropeanData] Found ${leaders.length} leadership entries`);
+    console.log(`[IRData] Found ${leaders.length} leadership entries`);
   }
 
   const { annualReports, sfcrReports } = extractPdfLinksFromHtml(irPageHtml, irPageUrl);
-  console.log(`[EuropeanData] Found ${annualReports.length} annual report PDFs, ${sfcrReports.length} SFCR report PDFs`);
+  console.log(`[IRData] Found ${annualReports.length} annual report PDFs, ${sfcrReports.length} SFCR report PDFs`);
 
   if (annualReports.length > 0) {
     const reportUrl = annualReports[0];
     result.annualReportUrl = reportUrl;
     result.sources.push(`Company Annual Report: ${reportUrl}`);
 
-    console.log(`[EuropeanData] Extracting text from annual report PDF: ${reportUrl}`);
+    console.log(`[IRData] Extracting text from annual report PDF: ${reportUrl}`);
     const pdfText = await extractTextFromPdfUrl(reportUrl);
     if (pdfText) {
       result.annualReportText = pdfText;
-      console.log(`[EuropeanData] Extracted ${pdfText.length} chars from annual report PDF`);
+      console.log(`[IRData] Extracted ${pdfText.length} chars from annual report PDF`);
     }
   }
 
@@ -392,11 +449,11 @@ export async function researchFromEuropeanSources(
     result.sfcrReportUrl = sfcrUrl;
     result.sources.push(`Solvency II SFCR Report: ${sfcrUrl}`);
 
-    console.log(`[EuropeanData] Extracting text from SFCR report PDF: ${sfcrUrl}`);
+    console.log(`[IRData] Extracting text from SFCR report PDF: ${sfcrUrl}`);
     const pdfText = await extractTextFromPdfUrl(sfcrUrl);
     if (pdfText) {
       result.sfcrReportText = pdfText;
-      console.log(`[EuropeanData] Extracted ${pdfText.length} chars from SFCR report PDF`);
+      console.log(`[IRData] Extracted ${pdfText.length} chars from SFCR report PDF`);
     }
   }
 
@@ -404,18 +461,18 @@ export async function researchFromEuropeanSources(
     result.financialHighlights.length > 0 || result.leadershipInfo.length > 0;
 
   if (!hasData) {
-    console.log(`[EuropeanData] No meaningful data extracted for "${companyName}"`);
+    console.log(`[IRData] No meaningful data extracted for "${companyName}"`);
     return null;
   }
 
-  console.log(`[EuropeanData] European data collection complete: ${result.sources.length} sources`);
+  console.log(`[IRData] European data collection complete: ${result.sources.length} sources`);
   return result;
 }
 
 export function buildEuropeanContext(data: EuropeanCompanyData): string {
   const lines: string[] = [];
 
-  lines.push(`\n=== EUROPEAN COMPANY DATA FOR ${data.companyName.toUpperCase()} ===`);
+  lines.push(`\n=== INVESTOR RELATIONS DATA FOR ${data.companyName.toUpperCase()} ===`);
   if (data.country) lines.push(`Country: ${data.country}`);
   lines.push("");
 

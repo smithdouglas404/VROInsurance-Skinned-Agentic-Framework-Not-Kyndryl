@@ -32,14 +32,15 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
     - Filing document retrieval for extracting leadership quotes and risk factors from actual 10-K text
     - UI shows "SEC EDGAR Verified" badge, links to SEC.gov filings, and tags EDGAR-sourced KPIs
     - Key File: `server/edgarClient.ts`
-  - **European Data Sources**: When EDGAR returns no results and the company is detected as European (via FMP country, company name suffix like S.p.A./AG/SE, or website TLD), the system activates European-specific data collection. Key File: `server/europeanDataClient.ts`
-    - Auto-detects European companies via FMP profile country, corporate suffixes (S.p.A., AG, SE, N.V., etc.), and European website TLDs
-    - Scrapes investor relations pages using country-prioritized URL inference (e.g., `.it` for Italian companies)
+  - **Global IR Data Sources**: IR lookup runs for ALL companies (not just European). Key File: `server/europeanDataClient.ts`
+    - Scrapes investor relations pages using country-prioritized URL inference with 40+ country TLD map
+    - Company name cleaning: strips legal suffixes (S.p.A., S.A., AG, SE, N.V., GmbH), business-type words (Assicurazioni, Insurance, Seguros, Versicherung), articles (El, La, The, Le, Der), and complex descriptors ("Compañía de Seguros y Reaseguros"). Unicode accents normalized via NFD decomposition
+    - FMP website URL passed as `knownWebsiteUrl` — tried first before slug inference
     - Locates and downloads annual report PDFs from IR pages, extracts text via `pdf-parse` for AI analysis
-    - For insurance companies, also searches for Solvency II SFCR report PDFs
+    - For insurance companies (detected via "insurance", "assicura", "seguros"), also searches for Solvency II SFCR report PDFs
     - Extracts financial highlights and leadership information from IR page HTML
-    - Supports multilingual patterns (Italian, French, German financial terms)
-    - Research chain is: EDGAR → FMP → European Sources (if EU detected) → Website Scrape → Perplexity (4 parallel calls) → AI extraction
+    - Supports multilingual patterns (Italian, French, German, Spanish, Portuguese financial terms)
+    - Research chain is: EDGAR → FMP → IR Sources (all companies) → Website Scrape → Perplexity (4 parallel calls) → AI extraction
   - **Annual Report PDF Financial Fallback**: After AI extracts division data, if any divisions have zero/missing/TBD revenue, the system automatically tries to find and download the company's annual report PDF to extract segment-level financials:
     - First checks if the European IR step already downloaded the PDF text
     - Then uses Perplexity to search for the direct PDF download URL

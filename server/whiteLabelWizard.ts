@@ -1146,31 +1146,28 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   const fmpIndustry = fmpData?.profile?.industry?.toLowerCase() || "";
   const isInsurance = fmpIndustry.includes("insurance") ||
     companyName.toLowerCase().includes("insurance") ||
-    companyName.toLowerCase().includes("assicura");
-  const isEuropean = !edgarData && isEuropeanCompany(fmpCountry, companyName, fmpWebsite);
-
-  if (isEuropean) {
-    try {
-      await progress("Checking European IR data...", 32);
-      console.log(`[Research] Step 1b2: European company detected — checking European data sources for "${companyName}"...`);
-      europeanData = await researchFromEuropeanSources(companyName, fmpWebsite, fmpCountry, isInsurance);
-      if (europeanData) {
-        europeanContext = buildEuropeanContext(europeanData);
-        console.log(`[Research] European data found: ${europeanData.sources.length} sources`);
-        await finding("source", "European IR Data", `${europeanData.sources.length} investor relations sources`, "🇪🇺");
-      } else {
-        console.log(`[Research] No European data found for "${companyName}"`);
-        await finding("source", "European IR Data", "No IR pages found", "⭕");
-      }
-    } catch (err) {
-      console.error("[Research] European data lookup failed (non-fatal):", err);
+    companyName.toLowerCase().includes("assicura") ||
+    companyName.toLowerCase().includes("seguros");
+  try {
+    await progress("Checking investor relations data...", 32);
+    console.log(`[Research] Step 1b2: Checking IR data sources for "${companyName}" (country: ${fmpCountry || 'unknown'}, website: ${fmpWebsite || 'unknown'})...`);
+    europeanData = await researchFromEuropeanSources(companyName, fmpWebsite, fmpCountry, isInsurance);
+    if (europeanData) {
+      europeanContext = buildEuropeanContext(europeanData);
+      console.log(`[Research] IR data found: ${europeanData.sources.length} sources`);
+      await finding("source", "Investor Relations Data", `${europeanData.sources.length} investor relations sources`, "🏢");
+    } else {
+      console.log(`[Research] No IR data found for "${companyName}"`);
+      await finding("source", "Investor Relations Data", "No IR pages found", "⭕");
     }
+  } catch (err) {
+    console.error("[Research] IR data lookup failed (non-fatal):", err);
   }
 
   try {
     await progress("Scraping company website...", 38);
-    console.log(`[Research] Step 1c: Scraping company website for "${companyName}"...`);
-    const scrapedData = await scrapeCompanyWebsite(companyName);
+    console.log(`[Research] Step 1c: Scraping company website for "${companyName}" (known URL: ${fmpWebsite || 'none'})...`);
+    const scrapedData = await scrapeCompanyWebsite(companyName, fmpWebsite || undefined);
     if (scrapedData) {
       websiteContext = buildWebsiteContext(scrapedData);
       websiteSources = scrapedData.sources;

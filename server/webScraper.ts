@@ -10,12 +10,21 @@ interface WebScrapResult {
 }
 
 function inferCompanyUrl(companyName: string): string[] {
-  const cleaned = companyName
+  let cleaned = companyName
     .toLowerCase()
-    .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|s\.?p\.?a\.?|ag|se|n\.?v\.?|s\.?a\.?|group|holdings?)$/i, "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s*[-–—,]?\s*compan[iy]a\s+de\s+seguros.*$/i, "")
+    .replace(/\s*[-–—,]?\s*company\s+of\s+.*$/i, "")
+    .replace(/\s+s\.?p\.?a\.?\s*$/i, "").replace(/\s+s\.?a\.?\s*$/i, "").replace(/\s+n\.?v\.?\s*$/i, "")
+    .replace(/\s+(inc\.?|corp\.?|corporation|company|co\.?|ltd\.?|limited|plc|ag|se|gmbh|group|holdings?)$/i, "")
+    .replace(/\s+(assicurazioni|insurance|seguros|versicherung|verzekeringen|forsakring|financial\s+services)$/i, "")
+    .replace(/^(el|la|los|las|the|le|les|der|die|das)\s+/i, "")
     .trim();
 
-  const slug = cleaned.replace(/[^a-z0-9]+/g, "");
+  let slug = cleaned.replace(/[^a-z0-9]+/g, "");
+  if (slug.length < 3) {
+    slug = companyName.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "");
+  }
   const slugDash = cleaned.replace(/[^a-z0-9]+/g, "-");
 
   const urls = [
@@ -29,8 +38,10 @@ function inferCompanyUrl(companyName: string): string[] {
     `https://www.${slug}.com/annual-report`,
   ];
 
-  const europeanTlds = [".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".group", ".eu"];
-  for (const tld of europeanTlds) {
+  const globalTlds = [".it", ".de", ".fr", ".es", ".nl", ".co.uk", ".group", ".eu",
+    ".com.pe", ".com.br", ".com.mx", ".com.co", ".cl", ".com.ar",
+    ".co.jp", ".co.kr", ".com.au", ".ca", ".co.za", ".sg", ".in"];
+  for (const tld of globalTlds) {
     urls.push(`https://www.${slug}${tld}`);
     urls.push(`https://www.${slug}${tld}/investor-relations`);
     urls.push(`https://www.${slug}${tld}/en/investor-relations`);
@@ -109,13 +120,33 @@ async function fetchPage(url: string): Promise<WebScrapResult> {
   }
 }
 
-export async function scrapeCompanyWebsite(companyName: string): Promise<{
+export async function scrapeCompanyWebsite(companyName: string, knownWebsiteUrl?: string): Promise<{
   pages: WebScrapResult[];
   combinedText: string;
   sources: string[];
 } | null> {
-  const urls = inferCompanyUrl(companyName);
-  console.log(`[WebScraper] Attempting to scrape ${urls.length} URLs for "${companyName}"...`);
+  const inferredUrls = inferCompanyUrl(companyName);
+
+  const urls: string[] = [];
+  if (knownWebsiteUrl) {
+    const base = knownWebsiteUrl.replace(/\/$/, "");
+    urls.push(base);
+    urls.push(`${base}/about`);
+    urls.push(`${base}/about-us`);
+    urls.push(`${base}/en`);
+    urls.push(`${base}/en/about`);
+    urls.push(`${base}/investor-relations`);
+    urls.push(`${base}/investors`);
+    urls.push(`${base}/en/investor-relations`);
+    urls.push(`${base}/en/investors`);
+    urls.push(`${base}/annual-report`);
+    urls.push(`${base}/en/annual-report`);
+  }
+  for (const u of inferredUrls) {
+    if (!urls.includes(u)) urls.push(u);
+  }
+
+  console.log(`[WebScraper] Attempting to scrape ${urls.length} URLs for "${companyName}"${knownWebsiteUrl ? ` (known: ${knownWebsiteUrl})` : ''}...`);
 
   const results: WebScrapResult[] = [];
   const successfulPages: WebScrapResult[] = [];
