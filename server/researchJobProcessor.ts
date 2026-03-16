@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { researchJobs, whiteLabelConfigs } from "@shared/schema";
 import { eq, sql, and, or } from "drizzle-orm";
-import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
+import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateResearchDataPreApply } from "./whiteLabelWizard";
 
 let isProcessing = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -19,6 +19,8 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
   const jobId = job.id;
   const companyName = job.companyName;
   const attempt = (job.attempt || 0) + 1;
+  // 7-minute timeout — pipeline typically completes in 3-4 min; callFormatter has 65s hard timeout per call
+  const JOB_TIMEOUT_MS = 7 * 60 * 1000;
 
   console.log(`[JobQueue] Processing job ${jobId}: "${companyName}" (attempt ${attempt}/${job.maxAttempts || 3})`);
 
@@ -30,7 +32,10 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
     updatedAt: new Date(),
   }).where(eq(researchJobs.id, jobId));
 
-  try {
+  const jobTimeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error(`Job timed out after ${JOB_TIMEOUT_MS / 1000}s`)), JOB_TIMEOUT_MS)
+  );
+  const doWork = (async () => {
     await updateJobProgress(jobId, "Checking for existing configs...", 5);
 
     const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
@@ -62,6 +67,12 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
     });
 
     console.log(`[JobQueue] Research complete for "${companyName}". Divisions: ${(research.divisions || []).length}, Projects: ${(research.projects || []).length}`);
+
+    // Pre-apply validation — check for critical missing data
+    await updateJobProgress(jobId, "Validating research data quality...", 86);
+    const validation = validateResearchDataPreApply(research);
+    console.log(`[JobQueue] Pre-apply validation: canApply=${validation.canApply}, score=${validation.score}%, criticalIssues=${validation.criticalIssues.length}`);
+
     await updateJobProgress(jobId, "Saving configuration...", 88);
 
     const [config] = await db.insert(whiteLabelConfigs).values({
@@ -86,15 +97,27 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
       strategicPlan: JSON.stringify(research.strategicPlan),
       sustainabilityData: JSON.stringify(research.sustainabilityData),
       aiQuestions: JSON.stringify(research.questions),
-      status: "researched",
+      status: validation.canApply ? "researched" : "needs-review",
     }).returning();
 
-    console.log(`[JobQueue] Config saved: ${config.id}. Applying...`);
-    await updateJobProgress(jobId, "Applying data to dashboard...", 92);
+    console.log(`[JobQueue] Config saved: ${config.id}. Status: ${validation.canApply ? "researched" : "needs-review"}`);
 
-    const result = await applyWhiteLabel(config.id);
-
-    console.log(`[JobQueue] DONE for "${companyName}": ${JSON.stringify(result)}`);
+    let result: { success: boolean; summary: string };
+    if (validation.canApply) {
+      await updateJobProgress(jobId, "Applying data to dashboard...", 92);
+      result = await applyWhiteLabel(config.id);
+      console.log(`[JobQueue] DONE for "${companyName}": ${JSON.stringify(result)}`);
+    } else {
+      // Data has critical issues — save but don't apply yet
+      result = {
+        success: false,
+        summary: `Research saved but needs review: ${validation.criticalIssues.length} critical issue(s). ${validation.summary}`,
+      };
+      console.log(`[JobQueue] "${companyName}" saved but NOT applied — ${validation.criticalIssues.length} critical issues need review`);
+      for (const issue of validation.criticalIssues) {
+        console.log(`  → [CRITICAL] ${issue.field}: ${issue.reason} (current: "${issue.currentValue}")`);
+      }
+    }
 
     await db.update(researchJobs).set({
       status: "completed",
@@ -106,6 +129,10 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
       updatedAt: new Date(),
     }).where(eq(researchJobs.id, jobId));
 
+  })();
+
+  try {
+    await Promise.race([doWork, jobTimeout]);
   } catch (err: any) {
     console.error(`[JobQueue] Job ${jobId} failed (attempt ${attempt}):`, err.message);
 

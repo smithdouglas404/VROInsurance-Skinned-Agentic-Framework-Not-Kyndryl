@@ -6383,6 +6383,28 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  // Pre-apply validation endpoint — check if config has critical data quality issues
+  app.get("/api/white-label/validate/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { validateConfigBeforeApply } = await import("./whiteLabelWizard");
+      const validation = await validateConfigBeforeApply(req.params.id);
+      res.json(validation);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Human review queue endpoint — get items that need admin attention
+  app.get("/api/white-label/review-queue/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { getReviewQueue } = await import("./whiteLabelWizard");
+      const queue = await getReviewQueue(req.params.id);
+      res.json(queue);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/white-label/config/:id", isAuthenticated, async (req, res) => {
     try {
       const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, req.params.id));

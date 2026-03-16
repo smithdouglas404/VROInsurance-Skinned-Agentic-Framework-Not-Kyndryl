@@ -1296,7 +1296,8 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     await progress("Running Perplexity deep research...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
-    const [deepResult, segmentResult, execResult, transformResult, okrsResult, dealsResult] = await Promise.all([
+    // Use allSettled so one failing Perplexity query doesn't crash the entire research
+    const perplexitySettled = await Promise.allSettled([
       deepResearchWithPerplexity(
         companyName,
         fmpWebsite || undefined,
@@ -1337,6 +1338,16 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
         fmpCountry || undefined,
       ),
     ]);
+    const extractPerplexity = (i: number) => perplexitySettled[i].status === "fulfilled" ? (perplexitySettled[i] as any).value : null;
+    const [deepResult, segmentResult, execResult, transformResult, okrsResult, dealsResult] = [
+      extractPerplexity(0), extractPerplexity(1), extractPerplexity(2), extractPerplexity(3), extractPerplexity(4), extractPerplexity(5)
+    ];
+    const perplexityNames = ["deepResearch", "segments", "executives", "transformation", "segmentOkrs", "deals"];
+    for (let i = 0; i < perplexitySettled.length; i++) {
+      if (perplexitySettled[i].status === "rejected") {
+        console.warn(`[Research] ⚠ Perplexity "${perplexityNames[i]}" failed: ${(perplexitySettled[i] as any).reason?.message || "unknown"}`);
+      }
+    }
 
     pxDeepResult = deepResult;
     directSegmentData = segmentResult;
@@ -1461,50 +1472,66 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   async function callFormatter(sectionPrompt: string, sectionName: string, maxTokens = 4000): Promise<any> {
     const start = Date.now();
     console.log(`[Research] Formatting section: ${sectionName}...`);
-    const systemNote = "";
-    const userContent = `${systemNote ? systemNote + "\n" : ""}You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
+    const userContent = `You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
+    const TIMEOUT_MS = 60000;
+
+    const hardTimeout = <T>(promise: Promise<T>, label: string): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error(`${label} hard timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS + 5000)
+        ),
+      ]);
 
     if (process.env.XAI_API_KEY) {
+      const grokAbort = new AbortController();
+      const grokTimer = setTimeout(() => grokAbort.abort(), TIMEOUT_MS);
       try {
-        const grokPromise = xai.chat.completions.create({
-          model: "grok-3-mini",
-          max_tokens: maxTokens,
-          temperature: 0.3,
-          messages: [
-            { role: "system", content: "You are a data formatter. Return ONLY valid JSON. No markdown, no explanation, just the JSON object." },
-            { role: "user", content: userContent }
-          ],
-        });
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`Grok timeout after 90s for ${sectionName}`)), 90000)
+        const grokResponse = await hardTimeout(
+          xai.chat.completions.create({
+            model: "grok-3-mini",
+            max_tokens: maxTokens,
+            temperature: 0.3,
+            messages: [
+              { role: "system", content: "You are a data formatter. Return ONLY valid JSON. No markdown, no explanation, just the JSON object." },
+              { role: "user", content: userContent }
+            ],
+          }, { signal: grokAbort.signal }),
+          `Grok/${sectionName}`
         );
-        const grokResponse = await Promise.race([grokPromise, timeoutPromise]);
+        clearTimeout(grokTimer);
         const text = grokResponse.choices[0]?.message?.content || "";
         const elapsed = ((Date.now() - start) / 1000).toFixed(1);
         console.log(`[Research] Section ${sectionName} complete via Grok (${elapsed}s, ${text.length} chars)`);
         return parseJsonResponse(text, sectionName);
       } catch (grokErr: any) {
+        clearTimeout(grokTimer);
+        grokAbort.abort();
         console.warn(`[Research] Grok failed for ${sectionName}: ${grokErr.message} — falling back to Haiku`);
       }
     }
 
+    const haikuAbort = new AbortController();
+    const haikuTimer = setTimeout(() => haikuAbort.abort(), TIMEOUT_MS);
     try {
-      const haikuPromise = anthropic.messages.create({
-        model: "claude-haiku-4-5",
-        max_tokens: maxTokens,
-        messages: [
-          { role: "user", content: userContent }
-        ],
-      });
-      const haikuTimeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`Haiku timeout after 90s for ${sectionName}`)), 90000)
+      const haikuMsg = await hardTimeout(
+        anthropic.messages.create({
+          model: "claude-haiku-4-5",
+          max_tokens: maxTokens,
+          messages: [
+            { role: "user", content: userContent }
+          ],
+        }, { signal: haikuAbort.signal }),
+        `Haiku/${sectionName}`
       );
-      const haikuMsg = await Promise.race([haikuPromise, haikuTimeout]);
+      clearTimeout(haikuTimer);
       const text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
       const elapsed = ((Date.now() - start) / 1000).toFixed(1);
       console.log(`[Research] Section ${sectionName} complete via Haiku fallback (${elapsed}s, ${text.length} chars)`);
       return parseJsonResponse(text, sectionName);
     } catch (err: any) {
+      clearTimeout(haikuTimer);
+      haikuAbort.abort();
       console.error(`[Research] Section ${sectionName} failed (both Grok + Haiku): ${err.message}`);
       return null;
     }
@@ -1559,10 +1586,20 @@ What information is missing or uncertain about this company that we should ask t
 {"questions":[{"id":"q1","question":"What is your target IT budget for 2025?","context":"We found €X revenue but no IT spend data","category":"financial"},{"id":"q2","question":"Which divisions are prioritized for digital transformation?","context":"Multiple business lines identified","category":"strategic"}]}
 Generate 3-5 smart questions about gaps in the research data.`, "questions", 2000);
 
-  // Run all in parallel
-  const [basics, divisionsRaw, strategy, sustainability, leadership, questions] = await Promise.all([
+  // Run all in parallel — allSettled so one failure doesn't kill the whole batch
+  const baseSettled = await Promise.allSettled([
     q1_basics, q2_divisions, q4_strategy, q5_sustainability, q6_leadership, q7_questions
   ]);
+  const extractSettled = (i: number) => baseSettled[i].status === "fulfilled" ? (baseSettled[i] as any).value : null;
+  const [basics, divisionsRaw, strategy, sustainability, leadership, questions] = [
+    extractSettled(0), extractSettled(1), extractSettled(2), extractSettled(3), extractSettled(4), extractSettled(5)
+  ];
+  for (let i = 0; i < baseSettled.length; i++) {
+    if (baseSettled[i].status === "rejected") {
+      const names = ["basics", "divisions", "strategy", "sustainability", "leadership", "questions"];
+      console.warn(`[Research] ⚠ Section "${names[i]}" failed: ${(baseSettled[i] as any).reason?.message || "unknown"}`);
+    }
+  }
 
   if (basics) {
     await finding("extraction", "Company Profile", `${basics.companyName || companyName} · ${basics.industry || "Unknown"} · ${basics.headquarters || "Unknown"}`, "🏢");
@@ -1601,7 +1638,7 @@ ${div.revenue ? `Revenue: ${div.revenue}` : ""}
 ${div.head ? `Head: ${div.head}` : ""}
 ${div.description ? `Description: ${div.description}` : ""}
 
-What are the KPIs for "${div.name}"? Give 3-5 industry-standard KPIs with real values from the research data. If exact values are not available, use realistic estimates for a ${facts.industry} company of this size.
+What are the KPIs for "${div.name}"? Give 3-5 industry-standard KPIs with real values from the research data. If exact values are not available, use realistic estimates for a ${basics?.industry || "insurance"} company of this size.
 
 What is the strategic OKR for "${div.name}"? One objective with 3 measurable key results that the segment head would set.
 
@@ -1611,18 +1648,20 @@ Return JSON:
 {"divisionName":"${div.name}","kpis":[{"name":"KPI name","value2023":"prior year value","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"data source"}],"okrs":[{"objective":"Strategic objective for this segment","keyResults":["KR1 with measurable target","KR2 with measurable target","KR3 with measurable target"],"owner":"${div.head || "Segment Head"}","dueDate":"2025-12-31"}],"risks":[{"type":"category","level":"high","description":"Risk description","mitigation":"Mitigation action"}]}`, `segment-${div.name.substring(0, 20)}`, 3000);
     });
 
-    const segmentResults = await Promise.all(segmentCalls);
+    const segmentResults = await Promise.allSettled(segmentCalls);
 
     for (let i = 0; i < segmentResults.length; i++) {
-      const result = segmentResults[i];
-      if (result) {
-        divisionDetails.push({
-          divisionName: result.divisionName || rawDivisions[i].name,
-          kpis: result.kpis || [],
-          okrs: result.okrs || [],
-          risks: result.risks || [],
-        });
+      const settled = segmentResults[i];
+      const result = settled.status === "fulfilled" ? settled.value : null;
+      if (settled.status === "rejected") {
+        console.warn(`[Research] ⚠ Segment "${rawDivisions[i].name}" formatter failed: ${settled.reason?.message || "unknown"}`);
       }
+      divisionDetails.push({
+        divisionName: result?.divisionName || rawDivisions[i].name,
+        kpis: result?.kpis || [],
+        okrs: result?.okrs || [],
+        risks: result?.risks || [],
+      });
     }
 
     const filled = divisionDetails.filter(d => d.kpis?.length > 0).length;
@@ -1832,6 +1871,9 @@ RULES:
       console.log(`[Research] Phase 4: Sonnet validation — ${stillNeedingRevenue.length} divisions still missing revenue, ${stillNeedingHeads.length} missing heads, CFO=${finalCfo}`);
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
+      // Single AbortController with 65s timeout to match callFormatter behavior
+      const p4Abort = new AbortController();
+      const p4Timer = setTimeout(() => p4Abort.abort(), 65000);
       const sonnetResponse = await anthropic.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 6000,
@@ -1876,7 +1918,8 @@ RULES:
 - Never fabricate names or numbers — only extract what's actually in the research data
 - If you cannot find data for a gap, omit it from the response`
         }],
-      });
+      }, { signal: p4Abort.signal });
+      clearTimeout(p4Timer);
 
       const sonnetText = sonnetResponse.content[0]?.type === "text" ? sonnetResponse.content[0].text : "";
       const jsonMatch = sonnetText.match(/\{[\s\S]*\}/);
@@ -2221,8 +2264,14 @@ What business metrics should a ${facts.industry} company track? Give 6-10 metric
 Return JSON:
 {"businessMetrics":[{"name":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report 2024"}]}`, "business-metrics", 3000);
 
-  // Run all three in parallel
-  const [govResult, orgOkrResult, metricsResult] = await Promise.all([q10a_governance, q10b_orgOkrs, q10c_metrics]);
+  // Run all three in parallel — allSettled so one failure doesn't kill the rest
+  const [govSettled, okrSettled, metricsSettled] = await Promise.allSettled([q10a_governance, q10b_orgOkrs, q10c_metrics]);
+  const govResult = govSettled.status === "fulfilled" ? govSettled.value : null;
+  const orgOkrResult = okrSettled.status === "fulfilled" ? okrSettled.value : null;
+  const metricsResult = metricsSettled.status === "fulfilled" ? metricsSettled.value : null;
+  if (govSettled.status === "rejected") console.warn(`[Research] Q10a governance failed: ${govSettled.reason?.message}`);
+  if (okrSettled.status === "rejected") console.warn(`[Research] Q10b org-OKRs failed: ${okrSettled.reason?.message}`);
+  if (metricsSettled.status === "rejected") console.warn(`[Research] Q10c metrics failed: ${metricsSettled.reason?.message}`);
 
   const safeGovOkr = {
     governance: govResult?.governance || null,
@@ -2257,8 +2306,11 @@ Return JSON:
   console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
 
   // Q12: Rich alerts — use Sonnet directly (not Grok — too complex for mini)
+  // Single AbortController with 65s timeout to match callFormatter behavior
   console.log(`[Research] Step 3c: Q12 rich alerts (Sonnet)...`);
   let q12_richAlerts: any = null;
+  const q12Abort = new AbortController();
+  const q12Timer = setTimeout(() => q12Abort.abort(), 65000);
   try {
     const richAlertPrompt = `You are a data formatter. Return ONLY valid JSON.
 ${companyFacts}
@@ -2271,19 +2323,18 @@ Mix: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold. Severities: 2 hig
 
 Return JSON:
 {"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`;
-    const sonnetPromise = anthropic.messages.create({
+    const sonnetMsg = await anthropic.messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 8000,
       messages: [{ role: "user", content: richAlertPrompt }],
-    });
-    const sonnetTimeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Sonnet timeout after 120s for rich-alerts")), 120000)
-    );
-    const sonnetMsg = await Promise.race([sonnetPromise, sonnetTimeout]);
+    }, { signal: q12Abort.signal });
+    clearTimeout(q12Timer);
     const text = sonnetMsg.content[0]?.type === "text" ? sonnetMsg.content[0].text : "";
     console.log(`[Research] Section rich-alerts complete via Sonnet (${text.length} chars)`);
     q12_richAlerts = parseJsonResponse(text, "rich-alerts");
   } catch (err: any) {
+    clearTimeout(q12Timer);
+    q12Abort.abort();
     console.error(`[Research] Rich alerts Sonnet failed: ${err.message}`);
   }
   const safeRichAlerts = q12_richAlerts?.alerts && Array.isArray(q12_richAlerts.alerts) ? q12_richAlerts.alerts : [];
@@ -2582,19 +2633,30 @@ Return a JSON object with:
 
 Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and risks arrays populated.`;
 
-  const docMessage = await anthropic.messages.create({
-    model: "claude-sonnet-4-5",
-    max_tokens: 32000,
-    messages: [{ role: "user", content: prompt }],
-  });
+  // Document analysis can take longer due to 32k max tokens - use 120s timeout
+  const docAbort = new AbortController();
+  const docTimer = setTimeout(() => docAbort.abort(), 120000);
 
-  const docResponseText = docMessage.content[0].type === "text" ? docMessage.content[0].text : "";
-  const docJsonMatch = docResponseText.match(/\{[\s\S]*\}/);
-  if (!docJsonMatch) {
-    throw new Error("Failed to parse document analysis response");
+  try {
+    const docMessage = await anthropic.messages.create({
+      model: "claude-sonnet-4-5",
+      max_tokens: 32000,
+      messages: [{ role: "user", content: prompt }],
+    }, { signal: docAbort.signal });
+    clearTimeout(docTimer);
+
+    const docResponseText = docMessage.content[0].type === "text" ? docMessage.content[0].text : "";
+    const docJsonMatch = docResponseText.match(/\{[\s\S]*\}/);
+    if (!docJsonMatch) {
+      throw new Error("Failed to parse document analysis response");
+    }
+
+    return JSON.parse(docJsonMatch[0]);
+  } catch (err: any) {
+    clearTimeout(docTimer);
+    docAbort.abort();
+    throw new Error(`Document analysis failed: ${err.message}`);
   }
-  
-  return JSON.parse(docJsonMatch[0]);
 }
 
 async function purgeConfigData(tx: any, configId: string): Promise<void> {
@@ -4280,4 +4342,354 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
 
 export async function getDataQualityAudit(configId: string): Promise<DataQualityAudit> {
   return await runDataQualityAudit(configId);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// PRE-APPLY VALIDATION — Block apply if critical fields have garbage/missing data
+// This runs BEFORE applyWhiteLabel to prevent bad data from going to dashboard
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export interface PreApplyValidationResult {
+  canApply: boolean;
+  score: number;
+  criticalIssues: Array<{
+    field: string;
+    entity: string;
+    currentValue: string;
+    reason: string;
+  }>;
+  warnings: Array<{
+    field: string;
+    entity: string;
+    currentValue: string;
+    reason: string;
+  }>;
+  summary: string;
+}
+
+const GARBAGE_PATTERNS = [
+  /^(tbd|t\.b\.d\.|n\/a|na|not available|not found|unknown|pending|to be determined|placeholder)$/i,
+  /^(xxx|tbc|not disclosed|undisclosed|null|none|not reported|not specified|data not available)$/i,
+  /^(0|0\.0+|0+|\$?0(\.0+)?|€0|£0)$/,
+  /^not\s+(found|available|disclosed|reported|specified)/i,
+  /^\s*$/,
+];
+
+function isGarbageOrEmpty(val: any): boolean {
+  if (val === null || val === undefined) return true;
+  const s = String(val).trim();
+  if (s.length === 0) return true;
+  return GARBAGE_PATTERNS.some(p => p.test(s));
+}
+
+function isZeroOrGarbageRevenue(val: any): boolean {
+  if (isGarbageOrEmpty(val)) return true;
+  const s = String(val).trim().toLowerCase();
+  // Check for explicit zero revenue
+  if (/^[\$€£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
+  return false;
+}
+
+export function validateResearchDataPreApply(research: ResearchResult): PreApplyValidationResult {
+  const criticalIssues: PreApplyValidationResult["criticalIssues"] = [];
+  const warnings: PreApplyValidationResult["warnings"] = [];
+
+  // ── CRITICAL CHECKS — Block apply if these fail ──
+
+  // Company-level critical fields
+  if (isGarbageOrEmpty(research.ceo)) {
+    criticalIssues.push({
+      field: "ceo",
+      entity: research.companyName,
+      currentValue: String(research.ceo || "(empty)"),
+      reason: "CEO name is missing or placeholder — executive leadership data required",
+    });
+  }
+
+  if (isZeroOrGarbageRevenue(research.revenue)) {
+    criticalIssues.push({
+      field: "revenue",
+      entity: research.companyName,
+      currentValue: String(research.revenue || "(empty)"),
+      reason: "Company revenue is missing or zero — financial data required",
+    });
+  }
+
+  // Division checks
+  if (!research.divisions || research.divisions.length === 0) {
+    criticalIssues.push({
+      field: "divisions",
+      entity: research.companyName,
+      currentValue: "0",
+      reason: "No business divisions/segments found — at least 1 required",
+    });
+  } else {
+    let divisionsWithRevenue = 0;
+    let divisionsWithKpis = 0;
+    let divisionsWithOkrs = 0;
+
+    for (const div of research.divisions) {
+      if (isGarbageOrEmpty(div.name)) {
+        criticalIssues.push({
+          field: "division.name",
+          entity: "Division",
+          currentValue: "(empty)",
+          reason: "Division has no name",
+        });
+      }
+
+      if (!isZeroOrGarbageRevenue(div.revenue)) {
+        divisionsWithRevenue++;
+      }
+
+      if (div.kpis && div.kpis.length > 0) {
+        divisionsWithKpis++;
+        // Check KPI values
+        for (const kpi of div.kpis) {
+          if (isGarbageOrEmpty(kpi.value2024) && isGarbageOrEmpty(kpi.value2023)) {
+            warnings.push({
+              field: "kpi.value",
+              entity: `${div.name} → ${kpi.name}`,
+              currentValue: "(empty)",
+              reason: "KPI has no current or prior year value",
+            });
+          }
+        }
+      }
+
+      if (div.okrs && div.okrs.length > 0) {
+        divisionsWithOkrs++;
+        // Check OKR key results for TBD values
+        for (const okr of div.okrs) {
+          if (okr.keyResults) {
+            for (const kr of okr.keyResults) {
+              if (/tbd|target tbd|n\/a/i.test(kr)) {
+                warnings.push({
+                  field: "okr.keyResult",
+                  entity: `${div.name} → ${okr.objective?.substring(0, 40)}...`,
+                  currentValue: kr,
+                  reason: "Key result has placeholder target",
+                });
+              }
+            }
+          }
+        }
+      }
+
+      if (isGarbageOrEmpty(div.head)) {
+        warnings.push({
+          field: "division.head",
+          entity: div.name,
+          currentValue: String(div.head || "(empty)"),
+          reason: "Division has no assigned leader",
+        });
+      }
+    }
+
+    // Check that at least 50% of divisions have revenue data
+    const revenuePercentage = (divisionsWithRevenue / research.divisions.length) * 100;
+    if (revenuePercentage < 50) {
+      criticalIssues.push({
+        field: "division.revenue",
+        entity: research.companyName,
+        currentValue: `${divisionsWithRevenue}/${research.divisions.length} divisions`,
+        reason: `Only ${Math.round(revenuePercentage)}% of divisions have revenue data — at least 50% required`,
+      });
+    }
+
+    // Check that divisions have KPIs
+    if (divisionsWithKpis === 0) {
+      criticalIssues.push({
+        field: "division.kpis",
+        entity: research.companyName,
+        currentValue: "0 divisions with KPIs",
+        reason: "No divisions have KPIs — operational metrics required for dashboards",
+      });
+    } else if (divisionsWithKpis < research.divisions.length) {
+      warnings.push({
+        field: "division.kpis",
+        entity: research.companyName,
+        currentValue: `${divisionsWithKpis}/${research.divisions.length}`,
+        reason: `Only ${divisionsWithKpis} of ${research.divisions.length} divisions have KPIs`,
+      });
+    }
+
+    // Check that divisions have OKRs
+    if (divisionsWithOkrs === 0) {
+      warnings.push({
+        field: "division.okrs",
+        entity: research.companyName,
+        currentValue: "0 divisions with OKRs",
+        reason: "No divisions have OKRs — strategic objectives recommended",
+      });
+    }
+  }
+
+  // Project checks
+  if (!research.projects || research.projects.length < 3) {
+    warnings.push({
+      field: "projects",
+      entity: research.companyName,
+      currentValue: String(research.projects?.length || 0),
+      reason: `Only ${research.projects?.length || 0} projects found — recommend at least 3 for meaningful dashboard`,
+    });
+  }
+
+  // CFO check (warning, not critical)
+  if (isGarbageOrEmpty(research.cfo)) {
+    warnings.push({
+      field: "cfo",
+      entity: research.companyName,
+      currentValue: String(research.cfo || "(empty)"),
+      reason: "CFO name is missing — financial leadership data recommended",
+    });
+  }
+
+  // Calculate score
+  const totalChecks = 10; // Approximate number of checks
+  const failedCritical = criticalIssues.length;
+  const failedWarnings = warnings.length;
+  const score = Math.max(0, Math.round(((totalChecks - failedCritical - (failedWarnings * 0.3)) / totalChecks) * 100));
+
+  const canApply = criticalIssues.length === 0;
+
+  let summary: string;
+  if (canApply && warnings.length === 0) {
+    summary = `All validation checks passed (score: ${score}%)`;
+  } else if (canApply) {
+    summary = `Validation passed with ${warnings.length} warning(s). Data can be applied but review recommended.`;
+  } else {
+    summary = `Validation failed: ${criticalIssues.length} critical issue(s) must be resolved before applying. Upload documents or manually fix data.`;
+  }
+
+  return { canApply, score, criticalIssues, warnings, summary };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// HUMAN REVIEW QUEUE — Flag items that need admin attention
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export interface ReviewQueueItem {
+  id: string;
+  configId: string;
+  companyName: string;
+  type: "critical" | "warning" | "info";
+  category: "ceo" | "cfo" | "revenue" | "division" | "kpi" | "okr" | "project" | "other";
+  field: string;
+  entity: string;
+  currentValue: string;
+  suggestedValue?: string;
+  reason: string;
+  status: "pending" | "resolved" | "ignored";
+  createdAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export async function getReviewQueue(configId: string): Promise<ReviewQueueItem[]> {
+  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  if (configs.length === 0) return [];
+
+  const config = configs[0];
+  const queue: ReviewQueueItem[] = [];
+
+  // Parse the research data
+  let research: ResearchResult | null = null;
+  try {
+    research = config.aiResearchData ? JSON.parse(config.aiResearchData as string) : null;
+  } catch {}
+
+  if (!research) return queue;
+
+  // Validate and add items to queue
+  const validation = validateResearchDataPreApply(research);
+
+  for (const issue of validation.criticalIssues) {
+    queue.push({
+      id: `review-${configId}-${issue.field}-${issue.entity.substring(0, 20)}`,
+      configId,
+      companyName: config.companyName,
+      type: "critical",
+      category: getCategoryFromField(issue.field),
+      field: issue.field,
+      entity: issue.entity,
+      currentValue: issue.currentValue,
+      reason: issue.reason,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  for (const warn of validation.warnings) {
+    queue.push({
+      id: `review-${configId}-${warn.field}-${warn.entity.substring(0, 20)}`,
+      configId,
+      companyName: config.companyName,
+      type: "warning",
+      category: getCategoryFromField(warn.field),
+      field: warn.field,
+      entity: warn.entity,
+      currentValue: warn.currentValue,
+      reason: warn.reason,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  return queue;
+}
+
+function getCategoryFromField(field: string): ReviewQueueItem["category"] {
+  if (field.includes("ceo")) return "ceo";
+  if (field.includes("cfo")) return "cfo";
+  if (field.includes("revenue")) return "revenue";
+  if (field.includes("division")) return "division";
+  if (field.includes("kpi")) return "kpi";
+  if (field.includes("okr")) return "okr";
+  if (field.includes("project")) return "project";
+  return "other";
+}
+
+export async function validateConfigBeforeApply(configId: string): Promise<PreApplyValidationResult> {
+  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  if (configs.length === 0) {
+    return {
+      canApply: false,
+      score: 0,
+      criticalIssues: [{ field: "config", entity: configId, currentValue: "not found", reason: "Config does not exist" }],
+      warnings: [],
+      summary: "Configuration not found",
+    };
+  }
+
+  const config = configs[0];
+  let research: ResearchResult | null = null;
+  try {
+    research = config.aiResearchData ? JSON.parse(config.aiResearchData as string) : null;
+  } catch {
+    return {
+      canApply: false,
+      score: 0,
+      criticalIssues: [{ field: "aiResearchData", entity: config.companyName, currentValue: "invalid JSON", reason: "Research data is corrupted" }],
+      warnings: [],
+      summary: "Research data could not be parsed",
+    };
+  }
+
+  if (!research) {
+    return {
+      canApply: false,
+      score: 0,
+      criticalIssues: [{ field: "aiResearchData", entity: config.companyName, currentValue: "(empty)", reason: "No research data found" }],
+      warnings: [],
+      summary: "No research data available — run research first",
+    };
+  }
+
+  const result = validateResearchDataPreApply(research);
+
+  // Log validation result
+  console.log(`[PreApplyValidation] ${config.companyName}: canApply=${result.canApply}, score=${result.score}%, criticalIssues=${result.criticalIssues.length}, warnings=${result.warnings.length}`);
+
+  return result;
 }
