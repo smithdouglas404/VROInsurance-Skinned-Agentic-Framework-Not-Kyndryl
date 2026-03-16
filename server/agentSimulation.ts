@@ -338,6 +338,7 @@ async function maybeCreatePendingAlert(): Promise<void> {
   const agent = pickRandom(AGENTS);
   const project = pickRandom(PROJECTS);
   const alertTemplate = pickRandom(PENDING_ALERTS);
+  const cfgId = await getActiveConfigId();
   
   const intervention: InsertIntervention = {
     type: alertTemplate.type,
@@ -354,6 +355,7 @@ async function maybeCreatePendingAlert(): Promise<void> {
     isAutonomous: 'true',
     selfApproved: 'false',
     triggerSource: 'metric_breach',
+    configId: cfgId,
   };
   
   try {
@@ -374,6 +376,7 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   const actionTemplate = pickRandom(SELF_APPROVED_ACTIONS);
   const interventionType = pickRandom(INTERVENTION_TYPES);
   
+  const cfgId2 = await getActiveConfigId();
   const intervention: InsertIntervention = {
     type: interventionType,
     severity: 'low',
@@ -389,7 +392,8 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
     isAutonomous: 'true',
     selfApproved: 'true',
     triggerSource: 'agent_detection',
-    approvedBy: `${agent.name} (Autonomous)`
+    approvedBy: `${agent.name} (Autonomous)`,
+    configId: cfgId2,
   };
   
   try {

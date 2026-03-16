@@ -1,4 +1,4 @@
-import { storage } from "./storage";
+import { storage, getActiveConfigId } from "./storage";
 import type { InsertIntervention, InsertProjectMetric, ProjectMetric } from "@shared/schema";
 
 interface ThresholdConfig {
@@ -133,6 +133,7 @@ export async function updateMetricAndCheck(
   
   const previousValue = existingMetric?.currentValue || String(newValue);
   
+  const metricCfgId = await getActiveConfigId();
   const metricData: InsertProjectMetric = {
     projectId,
     projectName,
@@ -144,7 +145,8 @@ export async function updateMetricAndCheck(
     criticalThreshold: String(config.criticalThreshold),
     direction: config.direction,
     unit: 'decimal',
-    agentOwner: config.agentOwner
+    agentOwner: config.agentOwner,
+    configId: metricCfgId,
   };
 
   const savedMetric = await storage.upsertProjectMetric(metricData);
@@ -172,7 +174,8 @@ export async function updateMetricAndCheck(
     status: 'pending',
     agentSource: config.agentName,
     isAutonomous: 'true',
-    triggerSource: 'metric_breach'
+    triggerSource: 'metric_breach',
+    configId: await getActiveConfigId(),
   };
 
   const intervention = await storage.createIntervention(interventionData);
@@ -204,7 +207,8 @@ export async function updateMetricAndCheck(
       status: 'approved',
       agentSource: config.agentName,
       isAutonomous: 'true',
-      triggerSource: 'metric_breach'
+      triggerSource: 'metric_breach',
+      configId: await getActiveConfigId(),
     };
     
     autonomousActionResult = await storage.createIntervention(actionIntervention);

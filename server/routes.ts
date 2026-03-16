@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, getActiveConfigId } from "./storage";
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
@@ -709,6 +709,7 @@ export async function registerRoutes(
                                  questionLower.includes('resource') ? 'resource' : 'quality';
         
         try {
+          const chatCfgId = await getActiveConfigId();
           const intervention = await storage.createIntervention({
             type: interventionType,
             severity: 'medium',
@@ -720,7 +721,8 @@ export async function registerRoutes(
             suggestedAction: `Review and approve the requested change for ${pageContext.entityName}.`,
             impact: 'Impact analysis pending - review recommended.',
             status: 'pending',
-            agentSource: 'PM Chat Assistant'
+            agentSource: 'PM Chat Assistant',
+            configId: chatCfgId,
           });
           
           // Also create a discussion about this action
@@ -1820,7 +1822,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const intervention = await storage.createIntervention(parsed.data);
+      const postCfgId = await getActiveConfigId();
+      const intervention = await storage.createIntervention({ ...parsed.data, configId: postCfgId });
       
       if (intervention.severity === 'critical' || intervention.severity === 'high') {
         broadcastCriticalAlert({
@@ -2039,9 +2042,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
       ];
 
+      const seedCfgId = await getActiveConfigId();
       const createdInterventions = [];
       for (const intervention of sampleInterventions) {
-        const created = await storage.createIntervention(intervention as any);
+        const created = await storage.createIntervention({ ...intervention, configId: seedCfgId } as any);
         createdInterventions.push(created);
       }
 

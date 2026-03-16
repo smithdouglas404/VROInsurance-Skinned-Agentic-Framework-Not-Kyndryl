@@ -500,7 +500,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]> {
-    return await db.select().from(projects).where(eq(projects.businessUnitId, businessUnitId));
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(projects).where(and(eq(projects.businessUnitId, businessUnitId), eq(projects.configId, cfgId)));
   }
 
   async linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink> {
@@ -719,12 +720,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getInterventions(status?: string): Promise<Intervention[]> {
+    const cfgId = await getActiveConfigId();
+    const cfgFilter = eq(interventions.configId, cfgId);
     if (status) {
       return await db.select().from(interventions)
-        .where(eq(interventions.status, status))
+        .where(and(eq(interventions.status, status), cfgFilter))
         .orderBy(desc(interventions.createdAt));
     }
     return await db.select().from(interventions)
+      .where(cfgFilter)
       .orderBy(desc(interventions.createdAt));
   }
 
@@ -782,15 +786,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllProjectMetrics(): Promise<ProjectMetric[]> {
+    const cfgId = await getActiveConfigId();
     return await db.select().from(projectMetrics)
+      .where(eq(projectMetrics.configId, cfgId))
       .orderBy(desc(projectMetrics.lastUpdated));
   }
 
   async upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric> {
+    const cfgId = await getActiveConfigId();
     const existing = await db.select().from(projectMetrics)
       .where(and(
         eq(projectMetrics.projectId, metric.projectId),
-        eq(projectMetrics.metricKey, metric.metricKey)
+        eq(projectMetrics.metricKey, metric.metricKey),
+        eq(projectMetrics.configId, cfgId)
       ))
       .limit(1);
     
@@ -1541,7 +1549,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllDependencies(): Promise<Dependency[]> {
-    return await db.select().from(dependencies);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(dependencies).where(eq(dependencies.configId, cfgId));
   }
 
   async createDependency(dependency: InsertDependency): Promise<Dependency> {
@@ -1565,7 +1574,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRisks(projectId: string): Promise<Risk[]> {
-    return await db.select().from(risks).where(eq(risks.projectId, projectId));
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(risks).where(and(eq(risks.projectId, projectId), eq(risks.configId, cfgId)));
   }
 
   async createRisk(risk: InsertRisk): Promise<Risk> {
