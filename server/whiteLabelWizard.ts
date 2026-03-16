@@ -1077,7 +1077,6 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   let dnbContext = "";
   let europeanData: EuropeanCompanyData | null = null;
   let europeanContext = "";
-  let perplexityData: PerplexityResearchResult | null = null;
   let perplexityContext = "";
 
   const progress = async (step: string, percent: number) => {
@@ -1088,58 +1087,33 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     if (onFinding) await onFinding({ category, label, value, icon }).catch(() => {});
   };
 
+  // Step 1: Quick lookups to identify company (name, ticker, website, country)
   try {
-    await progress("Checking SEC EDGAR filings...", 10);
-    console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
+    await progress("Checking SEC EDGAR filings...", 5);
     edgarData = await researchFromEdgar(companyName);
     if (edgarData) {
       edgarContext = buildEdgarContext(edgarData);
-      console.log(`[Research] EDGAR data found: ${edgarData.filings.length} filings, CIK ${edgarData.cik}`);
-      await finding("source", "SEC EDGAR", `${edgarData.filings.length} filings found (CIK: ${edgarData.cik})`, "🏛️");
-    } else {
-      console.log(`[Research] No EDGAR data found for "${companyName}"`);
-      await finding("source", "SEC EDGAR", "No US filings — not a US-listed company", "⭕");
+      await finding("source", "SEC EDGAR", `${edgarData.filings.length} filings found`, "🏛️");
     }
-  } catch (err) {
-    console.error("[Research] EDGAR lookup failed (non-fatal):", err);
-  }
+  } catch (err) { console.error("[Research] EDGAR failed:", err); }
 
   try {
-    await progress("Checking D&B business data...", 18);
-    console.log(`[Research] Step 1a: Checking D&B for company profile, financials & risk...`);
+    await progress("Checking D&B business data...", 8);
     dnbData = await researchFromDnb(companyName);
     if (dnbData) {
       dnbContext = buildDnbContext(dnbData);
-      console.log(`[Research] D&B data found: ${dnbData.sources.join(", ")}`);
-      await finding("source", "D&B Business Data", `Profile found — ${dnbData.sources.length} data sources`, "🏢");
-    } else {
-      console.log(`[Research] No D&B data available for "${companyName}"`);
-      await finding("source", "D&B Business Data", "No match in D&B directory", "⭕");
+      await finding("source", "D&B Business Data", `Profile found`, "🏢");
     }
-  } catch (err) {
-    console.error("[Research] D&B lookup failed (non-fatal):", err);
-  }
+  } catch (err) { console.error("[Research] D&B failed:", err); }
 
   try {
-    await progress("Checking FMP financial data...", 25);
-    console.log(`[Research] Step 1b: Checking FMP for ESG scores, profile & executives...`);
-    const edgarTicker = edgarData?.ticker || undefined;
-    fmpData = await researchFromFmp(companyName, edgarTicker);
+    await progress("Checking FMP financial data...", 12);
+    fmpData = await researchFromFmp(companyName, edgarData?.ticker || undefined);
     if (fmpData) {
       fmpContext = buildFmpContext(fmpData);
-      console.log(`[Research] FMP data found: ${fmpData.sources.join(", ")}`);
-      const fmpDetails = [];
-      if (fmpData.profile) fmpDetails.push(fmpData.profile.industry || "profile");
-      if (fmpData.executives?.length) fmpDetails.push(`${fmpData.executives.length} executives`);
-      if (fmpData.esgScore) fmpDetails.push(`ESG: ${fmpData.esgScore.totalEsg || "scored"}`);
-      await finding("source", "Financial Data (FMP)", fmpDetails.join(" · ") || "Data retrieved", "💹");
-    } else {
-      console.log(`[Research] No FMP data available for "${companyName}"`);
-      await finding("source", "Financial Data (FMP)", "No ticker match found", "⭕");
+      await finding("source", "Financial Data (FMP)", `Ticker: ${fmpData.profile?.symbol || "found"}`, "💹");
     }
-  } catch (err) {
-    console.error("[Research] FMP lookup failed (non-fatal):", err);
-  }
+  } catch (err) { console.error("[Research] FMP failed:", err); }
 
   const fmpCountry = fmpData?.profile?.country;
   const fmpWebsite = fmpData?.profile?.website;
@@ -1148,123 +1122,102 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     companyName.toLowerCase().includes("insurance") ||
     companyName.toLowerCase().includes("assicura") ||
     companyName.toLowerCase().includes("seguros");
+
   try {
-    await progress("Checking investor relations data...", 32);
-    console.log(`[Research] Step 1b2: Checking IR data sources for "${companyName}" (country: ${fmpCountry || 'unknown'}, website: ${fmpWebsite || 'unknown'})...`);
+    await progress("Checking investor relations data...", 16);
     europeanData = await researchFromEuropeanSources(companyName, fmpWebsite, fmpCountry, isInsurance);
     if (europeanData) {
       europeanContext = buildEuropeanContext(europeanData);
-      console.log(`[Research] IR data found: ${europeanData.sources.length} sources`);
-      await finding("source", "Investor Relations Data", `${europeanData.sources.length} investor relations sources`, "🏢");
-    } else {
-      console.log(`[Research] No IR data found for "${companyName}"`);
-      await finding("source", "Investor Relations Data", "No IR pages found", "⭕");
+      await finding("source", "Investor Relations", `${europeanData.sources.length} sources`, "🏢");
     }
-  } catch (err) {
-    console.error("[Research] IR data lookup failed (non-fatal):", err);
-  }
+  } catch (err) { console.error("[Research] IR failed:", err); }
 
   try {
-    await progress("Scraping company website...", 38);
-    console.log(`[Research] Step 1c: Scraping company website for "${companyName}" (known URL: ${fmpWebsite || 'none'})...`);
+    await progress("Scraping company website...", 20);
     const scrapedData = await scrapeCompanyWebsite(companyName, fmpWebsite || undefined);
     if (scrapedData) {
       websiteContext = buildWebsiteContext(scrapedData);
       websiteSources = scrapedData.sources;
-      console.log(`[Research] Website data found: ${scrapedData.pages.length} pages, ${scrapedData.combinedText.length} chars`);
-      await finding("source", "Company Website", `${scrapedData.pages.length} pages scraped (${Math.round(scrapedData.combinedText.length / 1000)}K chars)`, "🌐");
-    } else {
-      console.log(`[Research] No website data could be scraped for "${companyName}"`);
-      await finding("source", "Company Website", "Could not access website", "⭕");
+      await finding("source", "Company Website", `${scrapedData.pages.length} pages scraped`, "🌐");
     }
-  } catch (err) {
-    console.error("[Research] Website scrape failed (non-fatal):", err);
-  }
+  } catch (err) { console.error("[Research] Website failed:", err); }
 
+  // =====================================================
+  // Step 2: PERPLEXITY DEEP RESEARCH — PRIMARY DATA SOURCE
+  // 8 parallel rounds of targeted questions + follow-up
+  // Uses company info from above to ask better questions
+  // =====================================================
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
 
   try {
-    await progress("Running Perplexity deep research (8 rounds + follow-up)...", 40);
-    console.log(`[Research] Step 1d: Running Perplexity DEEP RESEARCH (8 parallel rounds + follow-up) for "${companyName}"...`);
-    const fmpWebsite = fmpData?.profile?.website;
-    const fmpIndustryStr = fmpData?.profile?.industry;
-    const fmpCountryStr = fmpData?.profile?.country;
+    await progress("Running Perplexity deep research (8 rounds + follow-up)...", 25);
+    console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
     pxDeepResult = await deepResearchWithPerplexity(
       companyName,
-      fmpWebsite,
-      fmpIndustryStr,
-      fmpCountryStr,
+      fmpWebsite || undefined,
+      fmpData?.profile?.industry || undefined,
+      fmpCountry || undefined,
       undefined,
       undefined,
-      async (msg) => { await progress(msg, 45); },
+      async (msg) => { await progress(msg, 35); },
     );
 
     if (pxDeepResult.combined.length > 0) {
-      perplexityData = pxDeepResult.overview;
       perplexityContext = pxDeepResult.combined;
       const roundCount = [pxDeepResult.overview, pxDeepResult.financials, pxDeepResult.projects, pxDeepResult.governance, pxDeepResult.okrsKpis, pxDeepResult.climateEsg, pxDeepResult.risks, pxDeepResult.ocmPeople, pxDeepResult.followUp].filter(Boolean).length;
-      console.log(`[Research] Perplexity deep research: ${roundCount} rounds, ${pxDeepResult.allCitations.length} citations, ${pxDeepResult.combined.length} chars total`);
-      await finding("source", "Deep Web Research", `${roundCount} research rounds completed, ${pxDeepResult.allCitations.length} citations, ${Math.round(pxDeepResult.combined.length / 1000)}K chars`, "🔍");
-      if (pxDeepResult.financials) await finding("source", "Financial Ratios & Ratings", `${pxDeepResult.financials.citations.length} sources with ratios, credit ratings, segment data`, "💰");
-      if (pxDeepResult.okrsKpis) await finding("source", "OKRs & KPIs", `Strategic objectives, key results, and performance targets`, "🎯");
-      if (pxDeepResult.climateEsg) await finding("source", "Climate & ESG", `ESG ratings, emissions data, sustainability commitments`, "🌍");
-      if (pxDeepResult.risks) await finding("source", "Enterprise Risks", `Risk categories, mitigation strategies`, "⚠️");
-      if (pxDeepResult.ocmPeople) await finding("source", "People & Change Mgmt", `Training programs, engagement scores, change initiatives`, "👥");
-      if (pxDeepResult.projects) await finding("source", "Projects & Initiatives", `Transformation projects, tech investments`, "🚀");
-      if (pxDeepResult.governance) await finding("source", "Governance & Compliance", `Board structure, certifications, audit data`, "⚖️");
+      console.log(`[Research] Perplexity: ${roundCount} rounds, ${pxDeepResult.allCitations.length} citations, ${pxDeepResult.combined.length} chars`);
+      await finding("source", "Deep Web Research", `${roundCount} research rounds, ${pxDeepResult.allCitations.length} citations, ${Math.round(pxDeepResult.combined.length / 1000)}K chars`, "🔍");
+      if (pxDeepResult.financials) await finding("source", "Financial Ratios & Ratings", `${pxDeepResult.financials.citations.length} sources`, "💰");
+      if (pxDeepResult.okrsKpis) await finding("source", "OKRs & KPIs", `Strategic objectives and targets`, "🎯");
+      if (pxDeepResult.climateEsg) await finding("source", "Climate & ESG", `ESG ratings and sustainability data`, "🌍");
+      if (pxDeepResult.risks) await finding("source", "Enterprise Risks", `Risk categories and mitigation`, "⚠️");
+      if (pxDeepResult.ocmPeople) await finding("source", "People & Change Mgmt", `Training, engagement, change programs`, "👥");
+      if (pxDeepResult.projects) await finding("source", "Projects & Initiatives", `Transformation projects`, "🚀");
+      if (pxDeepResult.governance) await finding("source", "Governance & Compliance", `Board, certifications, audit`, "⚖️");
     } else {
-      console.log(`[Research] No Perplexity data available for "${companyName}"`);
-      await finding("source", "Web Research", "No web research data available", "⭕");
+      await finding("source", "Web Research", "No data available", "⭕");
     }
   } catch (err) {
-    console.error("[Research] Perplexity deep research failed (non-fatal):", err);
+    console.error("[Research] Perplexity deep research failed:", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext;
-  if (!hasExternalData) {
-    console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
-  }
+  const hasData = !!perplexityContext || !!edgarContext || !!fmpContext || !!dnbContext || !!europeanContext || !!websiteContext;
 
-  await progress("Extracting company data with AI...", 55);
-  console.log(`[Research] Step 2: Formatting research into dashboard JSON for "${companyName}"...`);
+  await progress("Structuring data with AI...", 55);
+  console.log(`[Research] Step 3: Formatting into dashboard JSON for "${companyName}"...`);
 
-  let researchData = `=== COLLECTED RESEARCH DATA FOR "${companyName}" ===\n`;
+  let researchData = `=== RESEARCH DATA FOR "${companyName}" ===\n`;
   const sourcesList: string[] = [];
 
   if (perplexityContext) {
     researchData += `\n${perplexityContext}\n`;
     sourcesList.push(...(pxDeepResult?.allSources || ["Perplexity Deep Research"]));
   }
-
   if (edgarContext) {
-    researchData += `\n--- SEC EDGAR (Verified US Securities Filings) ---\n${edgarContext}\n`;
+    researchData += `\n--- SEC EDGAR ---\n${edgarContext}\n`;
     sourcesList.push(`SEC EDGAR (CIK ${edgarData!.cik})`);
   }
-
   if (fmpContext) {
-    researchData += `\n--- FINANCIAL MODELING PREP (Verified Financial Data) ---\n${fmpContext}\n`;
+    researchData += `\n--- FMP ---\n${fmpContext}\n`;
     sourcesList.push("FMP");
   }
-
   if (dnbContext) {
-    researchData += `\n--- DUN & BRADSTREET (Verified Business Data) ---\n${dnbContext}\n`;
-    sourcesList.push("D&B Direct+");
+    researchData += `\n--- D&B ---\n${dnbContext}\n`;
+    sourcesList.push("D&B");
   }
-
   if (europeanContext) {
-    researchData += `\n--- EUROPEAN DATA (Investor Relations & Annual Reports) ---\n${europeanContext}\n`;
-    sourcesList.push("European IR Data");
+    researchData += `\n--- IR DATA ---\n${europeanContext}\n`;
+    sourcesList.push("IR Data");
   }
-
   if (websiteContext) {
-    researchData += `\n--- COMPANY WEBSITE ---\n${websiteContext}\n`;
+    researchData += `\n--- WEBSITE ---\n${websiteContext}\n`;
   }
 
   const baseContext = `You are a data formatter. Use ONLY the research data below. Do NOT invent facts.
 ${researchData}
-${!hasExternalData ? `NOTE: No external data available. Use your knowledge of "${companyName}" but keep confidence low.\n` : ""}
-DATA PRIORITY: Perplexity Deep Research (PRIMARY — 8 rounds of targeted questions) > EDGAR > FMP > D&B > European IR > Website
+${!hasData ? `NOTE: No research data available. Use your knowledge of "${companyName}" but keep confidence low.\n` : ""}
+DATA PRIORITY: Perplexity Deep Research (PRIMARY) > EDGAR > FMP > D&B > IR > Website
 Company: ${companyName}`;
 
   const INDUSTRY_KPIS = `Insurance: Combined Ratio, Loss Ratio, Expense Ratio, Solvency Ratio, Retention Rate, Claims Frequency, Investment Yield
@@ -2234,30 +2187,22 @@ Return JSON:
       })),
       financials: edgarData.financials,
     };
-
     if (!result.dataSources.includes(`SEC EDGAR (CIK ${edgarData.cik})`)) {
       result.dataSources.unshift(`SEC EDGAR (CIK ${edgarData.cik})`);
     }
     for (const src of edgarData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
+      if (!result.dataSources.includes(src)) result.dataSources.push(src);
     }
   }
 
   for (const src of websiteSources) {
-    if (!result.dataSources.includes(src)) {
-      result.dataSources.push(src);
-    }
+    if (!result.dataSources.includes(src)) result.dataSources.push(src);
   }
 
   if (fmpData) {
     for (const src of fmpData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
+      if (!result.dataSources.includes(src)) result.dataSources.push(src);
     }
-
     const fmpTicker = fmpData.profile?.symbol || edgarData?.ticker || "";
     result.fmpData = {
       ticker: fmpTicker,
@@ -2280,11 +2225,8 @@ Return JSON:
 
   if (dnbData) {
     for (const src of dnbData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
+      if (!result.dataSources.includes(src)) result.dataSources.push(src);
     }
-
     result.dnbData = {
       duns: dnbData.profile?.duns || "",
       employees: dnbData.profile?.employees,
@@ -2298,41 +2240,13 @@ Return JSON:
 
   if (europeanData) {
     for (const src of europeanData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
+      if (!result.dataSources.includes(src)) result.dataSources.push(src);
     }
   }
 
-  if (perplexityData) {
-    for (const src of perplexityData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
-    }
-  }
-
-  if (perplexityFinancialData) {
-    for (const src of perplexityFinancialData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
-    }
-  }
-
-  if (perplexityProjectsData) {
-    for (const src of perplexityProjectsData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
-    }
-  }
-
-  if (perplexityGovernanceData) {
-    for (const src of perplexityGovernanceData.sources) {
-      if (!result.dataSources.includes(src)) {
-        result.dataSources.push(src);
-      }
+  if (pxDeepResult) {
+    for (const src of pxDeepResult.allSources) {
+      if (!result.dataSources.includes(src)) result.dataSources.push(src);
     }
   }
 
@@ -2340,13 +2254,13 @@ Return JSON:
     edgarAvailable: !!edgarData,
     websiteScraped: websiteSources.length > 0,
     documentsUploaded: false,
-    needsUpload: !hasExternalData,
+    needsUpload: !hasData,
     fmpAvailable: !!fmpData,
     fmpEsgAvailable: !!fmpData?.esg,
     fmpExecutivesAvailable: (fmpData?.executives?.length || 0) > 0,
     dnbAvailable: !!dnbData,
     europeanDataAvailable: !!europeanData,
-    perplexityAvailable: !!perplexityData || !!perplexityFinancialData || !!perplexityProjectsData || !!perplexityGovernanceData,
+    perplexityAvailable: !!pxDeepResult,
   };
 
   return result;
