@@ -1066,7 +1066,7 @@ function generateInterventions(divisions: DivisionData[], industry: string): Non
   return interventions;
 }
 
-export async function researchCompany(companyName: string, onProgress?: (step: string, percent: number) => Promise<void>): Promise<ResearchResult> {
+export async function researchCompany(companyName: string, onProgress?: (step: string, percent: number) => Promise<void>, onFinding?: (finding: { category: string; label: string; value: string; icon: string }) => Promise<void>): Promise<ResearchResult> {
   let edgarContext = "";
   let edgarData: EdgarCompanyData | null = null;
   let websiteContext = "";
@@ -1084,6 +1084,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     if (onProgress) await onProgress(step, percent).catch(() => {});
   };
 
+  const finding = async (category: string, label: string, value: string, icon: string = "📊") => {
+    if (onFinding) await onFinding({ category, label, value, icon }).catch(() => {});
+  };
+
   try {
     await progress("Checking SEC EDGAR filings...", 10);
     console.log(`[Research] Step 1: Checking SEC EDGAR for "${companyName}"...`);
@@ -1091,8 +1095,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     if (edgarData) {
       edgarContext = buildEdgarContext(edgarData);
       console.log(`[Research] EDGAR data found: ${edgarData.filings.length} filings, CIK ${edgarData.cik}`);
+      await finding("source", "SEC EDGAR", `${edgarData.filings.length} filings found (CIK: ${edgarData.cik})`, "🏛️");
     } else {
       console.log(`[Research] No EDGAR data found for "${companyName}"`);
+      await finding("source", "SEC EDGAR", "No US filings — not a US-listed company", "⭕");
     }
   } catch (err) {
     console.error("[Research] EDGAR lookup failed (non-fatal):", err);
@@ -1105,8 +1111,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     if (dnbData) {
       dnbContext = buildDnbContext(dnbData);
       console.log(`[Research] D&B data found: ${dnbData.sources.join(", ")}`);
+      await finding("source", "D&B Business Data", `Profile found — ${dnbData.sources.length} data sources`, "🏢");
     } else {
       console.log(`[Research] No D&B data available for "${companyName}"`);
+      await finding("source", "D&B Business Data", "No match in D&B directory", "⭕");
     }
   } catch (err) {
     console.error("[Research] D&B lookup failed (non-fatal):", err);
@@ -1120,8 +1128,14 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     if (fmpData) {
       fmpContext = buildFmpContext(fmpData);
       console.log(`[Research] FMP data found: ${fmpData.sources.join(", ")}`);
+      const fmpDetails = [];
+      if (fmpData.profile) fmpDetails.push(fmpData.profile.industry || "profile");
+      if (fmpData.executives?.length) fmpDetails.push(`${fmpData.executives.length} executives`);
+      if (fmpData.esgScore) fmpDetails.push(`ESG: ${fmpData.esgScore.totalEsg || "scored"}`);
+      await finding("source", "Financial Data (FMP)", fmpDetails.join(" · ") || "Data retrieved", "💹");
     } else {
       console.log(`[Research] No FMP data available for "${companyName}"`);
+      await finding("source", "Financial Data (FMP)", "No ticker match found", "⭕");
     }
   } catch (err) {
     console.error("[Research] FMP lookup failed (non-fatal):", err);
@@ -1143,8 +1157,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       if (europeanData) {
         europeanContext = buildEuropeanContext(europeanData);
         console.log(`[Research] European data found: ${europeanData.sources.length} sources`);
+        await finding("source", "European IR Data", `${europeanData.sources.length} investor relations sources`, "🇪🇺");
       } else {
         console.log(`[Research] No European data found for "${companyName}"`);
+        await finding("source", "European IR Data", "No IR pages found", "⭕");
       }
     } catch (err) {
       console.error("[Research] European data lookup failed (non-fatal):", err);
@@ -1159,8 +1175,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       websiteContext = buildWebsiteContext(scrapedData);
       websiteSources = scrapedData.sources;
       console.log(`[Research] Website data found: ${scrapedData.pages.length} pages, ${scrapedData.combinedText.length} chars`);
+      await finding("source", "Company Website", `${scrapedData.pages.length} pages scraped (${Math.round(scrapedData.combinedText.length / 1000)}K chars)`, "🌐");
     } else {
       console.log(`[Research] No website data could be scraped for "${companyName}"`);
+      await finding("source", "Company Website", "Could not access website", "⭕");
     }
   } catch (err) {
     console.error("[Research] Website scrape failed (non-fatal):", err);
@@ -1189,24 +1207,29 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       perplexityData = pxGeneral;
       perplexityContext = buildPerplexityContext(pxGeneral);
       console.log(`[Research] Perplexity general data: ${pxGeneral.citations.length} citations, ${pxGeneral.content.length} chars`);
+      await finding("source", "Web Research (General)", `${pxGeneral.citations.length} citations, ${Math.round(pxGeneral.content.length / 1000)}K chars`, "🔍");
     }
     if (pxFinancial) {
       perplexityFinancialData = pxFinancial;
       perplexityFinancialContext = buildPerplexityContext(pxFinancial);
       console.log(`[Research] Perplexity financial data: ${pxFinancial.citations.length} citations, ${pxFinancial.content.length} chars`);
+      await finding("source", "Web Research (Financials)", `${pxFinancial.citations.length} citations found`, "💰");
     }
     if (pxProjects) {
       perplexityProjectsData = pxProjects;
       perplexityProjectsContext = buildPerplexityContext(pxProjects);
       console.log(`[Research] Perplexity projects data: ${pxProjects.citations.length} citations, ${pxProjects.content.length} chars`);
+      await finding("source", "Web Research (Projects)", `${pxProjects.citations.length} citations found`, "🚀");
     }
     if (pxGovernance) {
       perplexityGovernanceData = pxGovernance;
       perplexityGovernanceContext = buildPerplexityContext(pxGovernance);
       console.log(`[Research] Perplexity governance/OCM data: ${pxGovernance.citations.length} citations, ${pxGovernance.content.length} chars`);
+      await finding("source", "Web Research (Governance)", `${pxGovernance.citations.length} citations found`, "⚖️");
     }
     if (!pxGeneral && !pxFinancial && !pxProjects && !pxGovernance) {
       console.log(`[Research] No Perplexity data available for "${companyName}"`);
+      await finding("source", "Web Research", "No web research data available", "⭕");
     }
   } catch (err) {
     console.error("[Research] Perplexity lookup failed (non-fatal):", err);
@@ -1364,6 +1387,22 @@ Generate 3-5 smart questions about gaps in the research data.`, "questions", 200
   const [basics, divisionsRaw, strategy, sustainability, leadership, questions] = await Promise.all([
     q1_basics, q2_divisions, q4_strategy, q5_sustainability, q6_leadership, q7_questions
   ]);
+
+  if (basics) {
+    await finding("extraction", "Company Profile", `${basics.companyName || companyName} · ${basics.industry || "Unknown"} · ${basics.headquarters || "Unknown"}`, "🏢");
+    if (basics.ceo) await finding("extraction", "CEO", basics.ceo, "👤");
+    if (basics.revenue) await finding("extraction", "Revenue", `${basics.revenue} ${basics.currency || ""}`, "💰");
+    if (basics.employees) await finding("extraction", "Employees", String(basics.employees).toLocaleString(), "👥");
+  }
+  if (divisionsRaw?.divisions?.length) {
+    await finding("extraction", "Business Divisions", `${divisionsRaw.divisions.length} divisions identified: ${divisionsRaw.divisions.map((d: any) => d.name).join(", ")}`, "🏗️");
+  }
+  if (strategy?.strategicPlan?.name) {
+    await finding("extraction", "Strategic Plan", `${strategy.strategicPlan.name} (${strategy.strategicPlan.period || ""})`, "🎯");
+  }
+  if (sustainability?.sustainabilityData?.esgRating) {
+    await finding("extraction", "ESG Rating", sustainability.sustainabilityData.esgRating, "🌱");
+  }
 
   await progress("Extracting division KPIs and cross-referencing...", 72);
   // Now get KPIs for each division (separate call so we can reference division names)
@@ -1755,6 +1794,9 @@ Return JSON:
 Return exactly 12-15 projects. Budget in millions (number only, no currency symbol).`, "report-projects", 8000);
 
   const rawReportProjects = q9_projects?.projects || [];
+  if (rawReportProjects.length > 0) {
+    await finding("extraction", "Transformation Projects", `${rawReportProjects.length} projects identified`, "📋");
+  }
   const validReportProjects = rawReportProjects
     .filter((p: any) => p?.name && typeof p.name === "string" && p.name.length > 3 && p?.description && typeof p.description === "string")
     .map((p: any) => {
@@ -1816,6 +1858,17 @@ Return JSON:
 {"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]},"okrs":[{"objective":"Achieve 15% ROE","owner":"CEO Name","priority":"critical","keyResults":[{"description":"Improve combined ratio","metricName":"Combined Ratio","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "governance-okr", 6000);
   const safeGovOkr = q10_govOkr && typeof q10_govOkr === "object" ? q10_govOkr : null;
   console.log(`[Research] Q10 governance/OKR: ${safeGovOkr ? "extracted" : "failed"}`);
+  if (safeGovOkr?.governance) {
+    const gov = safeGovOkr.governance;
+    const govDetails = [];
+    if (gov.boardSize) govDetails.push(`Board: ${gov.boardSize} members`);
+    if (gov.complianceFrameworks?.length) govDetails.push(gov.complianceFrameworks.join(", "));
+    if (gov.externalAuditor) govDetails.push(`Auditor: ${gov.externalAuditor}`);
+    await finding("extraction", "Governance", govDetails.join(" · ") || "Governance data extracted", "⚖️");
+  }
+  if (safeGovOkr?.okrs?.length) {
+    await finding("extraction", "OKRs", `${safeGovOkr.okrs.length} company-level objectives identified`, "🎯");
+  }
 
   // Q11: OCM data — use only governance research
   console.log(`[Research] Step 3b: Q11 OCM...`);
@@ -1846,6 +1899,9 @@ Return JSON:
 {"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`, "rich-alerts", 8000);
   const safeRichAlerts = q12_richAlerts?.alerts && Array.isArray(q12_richAlerts.alerts) ? q12_richAlerts.alerts : [];
   console.log(`[Research] Q12 rich alerts: ${safeRichAlerts.length}`);
+  if (safeRichAlerts.length > 0) {
+    await finding("extraction", "AI Alerts", `${safeRichAlerts.length} executive alerts generated`, "🔔");
+  }
 
   // Q13: Competitor benchmarks — use financial + general research
   console.log(`[Research] Step 3d: Q13 competitor benchmarks...`);
@@ -1860,6 +1916,9 @@ Return JSON:
 {"benchmarks":[{"benchmarkKey":"competitor-slug-metric","name":"Competitor - Metric","value":22.5,"unit":"%","category":"financial","industry":"${facts.industry}","source":"Annual Reports 2024","year":2024}]}`, "competitor-benchmarks", 6000);
   const safeCompetitorBenchmarks = q13_benchmarks?.benchmarks && Array.isArray(q13_benchmarks.benchmarks) ? q13_benchmarks.benchmarks : [];
   console.log(`[Research] Q13 competitor benchmarks: ${safeCompetitorBenchmarks.length}`);
+  if (safeCompetitorBenchmarks.length > 0) {
+    await finding("extraction", "Competitor Benchmarks", `${safeCompetitorBenchmarks.length} benchmark data points`, "📊");
+  }
 
   // Q14: Epics + PIs — use project summary + SAFe hierarchy only
   console.log(`[Research] Step 3e: Q14 epics + PIs...`);

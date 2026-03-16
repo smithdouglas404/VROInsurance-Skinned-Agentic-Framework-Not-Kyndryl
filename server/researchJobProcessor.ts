@@ -6,9 +6,12 @@ import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig } from "./whit
 let isProcessing = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-function updateJobProgress(jobId: string, progress: string, progressPercent: number) {
+function updateJobProgress(jobId: string, progress: string, progressPercent: number, findings?: string) {
+  const updates: any = { progress, updatedAt: new Date() };
+  if (progressPercent >= 0) updates.progressPercent = progressPercent;
+  if (findings !== undefined) updates.findings = findings;
   return db.update(researchJobs)
-    .set({ progress, progressPercent, updatedAt: new Date() })
+    .set(updates)
     .where(eq(researchJobs.id, jobId));
 }
 
@@ -40,8 +43,13 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
 
     await updateJobProgress(jobId, "Researching company data sources...", 10);
 
+    const findingsList: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }> = [];
+
     const research = await researchCompany(companyName, async (step: string, percent: number) => {
-      await updateJobProgress(jobId, step, Math.min(percent, 85));
+      await updateJobProgress(jobId, step, Math.min(percent, 85), JSON.stringify(findingsList));
+    }, async (f: { category: string; label: string; value: string; icon: string }) => {
+      findingsList.push({ ...f, timestamp: Date.now() });
+      await updateJobProgress(jobId, `Found: ${f.label}`, -1, JSON.stringify(findingsList));
     });
 
     console.log(`[JobQueue] Research complete for "${companyName}". Divisions: ${(research.divisions || []).length}, Projects: ${(research.projects || []).length}`);

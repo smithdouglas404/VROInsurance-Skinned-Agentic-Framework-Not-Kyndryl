@@ -163,6 +163,7 @@ export default function WhiteLabelWizardPage() {
   const [researchProgress, setResearchProgress] = useState<string>("Queued...");
   const [researchPercent, setResearchPercent] = useState(0);
   const [researchPolling, setResearchPolling] = useState(false);
+  const [researchFindings, setResearchFindings] = useState<Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>>([]);
 
   useEffect(() => {
     if (!researchJobId || !researchPolling) return;
@@ -173,6 +174,9 @@ export default function WhiteLabelWizardPage() {
         const job = await res.json();
         setResearchProgress(job.progress || "Working...");
         setResearchPercent(job.progressPercent || 0);
+        if (job.findings) {
+          try { setResearchFindings(JSON.parse(job.findings)); } catch {}
+        }
         if (job.status === "completed") {
           setResearchPolling(false);
           clearInterval(interval);
@@ -214,6 +218,7 @@ export default function WhiteLabelWizardPage() {
       setResearchJobId(data.jobId);
       setResearchProgress("Queued — waiting to start...");
       setResearchPercent(0);
+      setResearchFindings([]);
       setResearchPolling(true);
       setStep(2);
     },
@@ -468,6 +473,7 @@ export default function WhiteLabelWizardPage() {
               researchPolling={researchPolling}
               researchProgress={researchProgress}
               researchPercent={researchPercent}
+              researchFindings={researchFindings}
             />
           )}
           {step === 3 && research && (
@@ -1182,7 +1188,7 @@ function Step1CompanyInput({
 
 function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
-  researchPolling, researchProgress, researchPercent,
+  researchPolling, researchProgress, researchPercent, researchFindings,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1193,6 +1199,7 @@ function Step2DocumentUpload({
   researchPolling?: boolean;
   researchProgress?: string;
   researchPercent?: number;
+  researchFindings?: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>;
 }) {
   return (
     <motion.div
@@ -1253,14 +1260,59 @@ function Step2DocumentUpload({
                 <h3 className="font-semibold text-blue-900">AI Research in Progress</h3>
               </div>
               <p className="text-sm text-blue-700 mb-3" data-testid="text-research-progress">{researchProgress}</p>
-              <div className="w-full bg-blue-100 rounded-full h-2.5">
+              <div className="w-full bg-blue-100 rounded-full h-2.5 mb-1">
                 <div
                   className="bg-gradient-to-r from-blue-500 to-purple-600 h-2.5 rounded-full transition-all duration-500"
                   style={{ width: `${researchPercent || 0}%` }}
                   data-testid="progress-research-bar"
                 />
               </div>
-              <p className="text-xs text-blue-500 mt-2">{researchPercent || 0}% complete — you can upload documents while research runs</p>
+              <p className="text-xs text-blue-500 mb-4">{researchPercent || 0}% complete — you can upload documents while research runs</p>
+
+              {researchFindings && researchFindings.length > 0 && (
+                <div className="space-y-3" data-testid="research-findings-panel">
+                  {(() => {
+                    const sources = researchFindings.filter(f => f.category === "source");
+                    const extractions = researchFindings.filter(f => f.category === "extraction");
+                    return (
+                      <>
+                        {sources.length > 0 && (
+                          <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Data Sources Checked</p>
+                            <div className="grid grid-cols-1 gap-1.5">
+                              {sources.map((f, i) => (
+                                <div key={`s-${i}`} className="flex items-start gap-2 text-xs bg-white/60 rounded-lg px-3 py-2 border border-blue-100" data-testid={`finding-source-${i}`}>
+                                  <span className="flex-shrink-0 text-base leading-none mt-0.5">{f.icon}</span>
+                                  <div className="min-w-0">
+                                    <span className="font-medium text-slate-800">{f.label}</span>
+                                    <span className="text-slate-500 ml-1.5">{f.value}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {extractions.length > 0 && (
+                          <div>
+                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Key Findings</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {extractions.map((f, i) => (
+                                <div key={`e-${i}`} className="flex items-start gap-2 text-xs bg-white/60 rounded-lg px-3 py-2 border border-purple-100" data-testid={`finding-extraction-${i}`}>
+                                  <span className="flex-shrink-0 text-base leading-none mt-0.5">{f.icon}</span>
+                                  <div className="min-w-0">
+                                    <span className="font-medium text-slate-800">{f.label}:</span>
+                                    <span className="text-slate-600 ml-1">{f.value}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
           )}
 

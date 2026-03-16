@@ -2047,6 +2047,7 @@ export const researchJobs = pgTable("research_jobs", {
   maxAttempts: integer("max_attempts").default(3),
   errorMessage: text("error_message"),
   resultSummary: text("result_summary"),
+  findings: text("findings"),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow(),
