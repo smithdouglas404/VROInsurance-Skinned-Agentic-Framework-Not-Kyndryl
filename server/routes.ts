@@ -6208,7 +6208,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), async (req, res) => {
+  app.post("/api/white-label/switch/:id", async (req, res) => {
     try {
       const { id } = req.params;
       if (id === "default") {
