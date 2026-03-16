@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { db } from "./db";
-import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, challenges as challengesTable } from "@shared/schema";
+import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
@@ -418,12 +418,55 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/business-units", async (_req, res) => {
+    try {
+      const units = await storage.getBusinessUnits();
+      res.json(units);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch business units" });
+    }
+  });
+
   app.get("/api/projects", async (_req, res) => {
     try {
       const projects = await storage.getProjects();
       res.json(projects);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  app.get("/api/policies/:id/business-units", async (req, res) => {
+    try {
+      const units = await storage.getBusinessUnitsForPolicy(req.params.id);
+      res.json(units);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch linked business units" });
+    }
+  });
+
+  app.post("/api/policies/:id/business-units", isAuthenticated, async (req, res) => {
+    try {
+      const { businessUnitId } = req.body;
+      if (!businessUnitId) {
+        return res.status(400).json({ error: "businessUnitId is required" });
+      }
+      const link = await storage.linkPolicyToBusinessUnit({
+        policyId: req.params.id,
+        businessUnitId,
+      });
+      res.json(link);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to link policy to business unit" });
+    }
+  });
+
+  app.delete("/api/policies/:id/business-units/:buId", isAuthenticated, async (req, res) => {
+    try {
+      await storage.unlinkPolicyFromBusinessUnit(req.params.id, req.params.buId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to unlink policy from business unit" });
     }
   });
 
@@ -469,14 +512,20 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Policy not found" });
       }
       
+      const businessUnits = await storage.getBusinessUnitsForPolicy(req.params.id);
       const linkedProjects = await storage.getProjectsForPolicy(req.params.id);
-      const allDivisions = await storage.getDivisions();
+      
+      const allProjects = await storage.getProjects();
+      const potentialImpact = allProjects.filter(p => 
+        businessUnits.some(bu => bu.id === p.businessUnitId) &&
+        !linkedProjects.some(lp => lp.id === p.id)
+      );
 
       res.json({
         policy: { id: policy.id, name: policy.name },
-        divisions: allDivisions,
+        businessUnits,
         linkedProjects,
-        potentialImpact: [],
+        potentialImpact,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to perform impact analysis" });
@@ -1303,6 +1352,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         allFinancials,
         companyOverviewRow,
         allProjectMetrics,
+        allOkrsWithKr,
       ] = await Promise.all([
         storage.getDivisions(),
         storage.getProjects(),
@@ -1316,6 +1366,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }),
         storage.getCompanyOverview(),
         storage.getAllProjectMetrics(),
+        storage.getOkrsWithKeyResults(),
       ]);
 
       const divisionMap = new Map(allDivisions.map(d => [d.id, d]));
@@ -1469,12 +1520,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         unit: m.unit ?? '',
       }));
 
-      const okrsFormatted = divisionsWithDetails.flatMap(d => d.okrs.map(o => ({
+      const okrsFormatted = allOkrsWithKr.map(o => ({
         id: o.id,
         name: o.objective,
-        description: '',
-        keyResults: o.keyResults,
-      })));
+        description: o.strategicPriority ?? '',
+        keyResults: o.keyResults.map(kr => ({
+          id: kr.id,
+          name: kr.description,
+          currentValue: parseFloat(kr.currentValue ?? '0'),
+          targetValue: parseFloat(kr.targetValue ?? '0'),
+          unit: kr.unit ?? '',
+          status: kr.trend ?? 'stable',
+        })),
+      }));
 
       res.json({
         divisions: divisionsWithDetails,
@@ -2495,6 +2553,140 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // OKR endpoints
+  app.get("/api/okrs", async (req, res) => {
+    try {
+      const { businessUnitId } = req.query;
+      const allOkrs = await storage.getOkrsWithKeyResults();
+      if (businessUnitId) {
+        const filtered = allOkrs.filter(o => o.businessUnitId === businessUnitId);
+        return res.json({ okrs: filtered });
+      }
+      res.json({ okrs: allOkrs });
+    } catch (error: any) {
+      console.error("Get OKRs error:", error);
+      res.status(500).json({ error: "Failed to get OKRs" });
+    }
+  });
+
+  app.get("/api/okrs/:id", async (req, res) => {
+    try {
+      const okr = await storage.getOkr(req.params.id);
+      if (!okr) {
+        return res.status(404).json({ error: "OKR not found" });
+      }
+      const keyResultsList = await storage.getKeyResults(req.params.id);
+      res.json({ okr: { ...okr, keyResults: keyResultsList } });
+    } catch (error: any) {
+      console.error("Get OKR error:", error);
+      res.status(500).json({ error: "Failed to get OKR" });
+    }
+  });
+
+  app.post("/api/okrs", isAuthenticated, async (req, res) => {
+    try {
+      const { okr, keyResults: krs } = req.body;
+      if (!okr || !okr.id || !okr.objective) {
+        return res.status(400).json({ error: "OKR id and objective are required" });
+      }
+      const createdOkr = await storage.createOkr(okr);
+      const createdKrs = [];
+      if (krs && Array.isArray(krs)) {
+        for (const kr of krs) {
+          const created = await storage.createKeyResult({ ...kr, okrId: createdOkr.id });
+          createdKrs.push(created);
+        }
+      }
+      res.json({ success: true, okr: { ...createdOkr, keyResults: createdKrs } });
+    } catch (error: any) {
+      console.error("Create OKR error:", error);
+      res.status(500).json({ error: "Failed to create OKR" });
+    }
+  });
+
+  // KPI endpoints
+  app.get("/api/kpis", async (req, res) => {
+    try {
+      const { projectId, businessUnitId } = req.query;
+      const allKpis = await storage.getKpis(
+        projectId as string | undefined, 
+        businessUnitId as string | undefined
+      );
+      res.json({ kpis: allKpis });
+    } catch (error: any) {
+      console.error("Get KPIs error:", error);
+      res.status(500).json({ error: "Failed to get KPIs" });
+    }
+  });
+
+  app.post("/api/kpis", isAuthenticated, async (req, res) => {
+    try {
+      const kpi = req.body;
+      if (!kpi || !kpi.id || !kpi.name) {
+        return res.status(400).json({ error: "KPI id and name are required" });
+      }
+      const created = await storage.createKpi(kpi);
+      res.json({ success: true, kpi: created });
+    } catch (error: any) {
+      console.error("Create KPI error:", error);
+      res.status(500).json({ error: "Failed to create KPI" });
+    }
+  });
+
+  app.patch("/api/kpis/:id", isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const updated = await storage.updateKpi(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "KPI not found" });
+      }
+      res.json({ success: true, kpi: updated });
+    } catch (error: any) {
+      console.error("Update KPI error:", error);
+      res.status(500).json({ error: "Failed to update KPI" });
+    }
+  });
+
+  // Seed OKRs and KPIs endpoint
+  app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {
+    try {
+      const { okrs: okrData, kpis: kpiData } = req.body;
+      const createdOkrs = [];
+      const createdKpis = [];
+      
+      if (okrData && Array.isArray(okrData)) {
+        for (const item of okrData) {
+          const { keyResults: krs, ...okr } = item;
+          const createdOkr = await storage.createOkr(okr);
+          const createdKrs = [];
+          if (krs && Array.isArray(krs)) {
+            for (const kr of krs) {
+              const created = await storage.createKeyResult({ ...kr, okrId: createdOkr.id });
+              createdKrs.push(created);
+            }
+          }
+          createdOkrs.push({ ...createdOkr, keyResults: createdKrs });
+        }
+      }
+      
+      if (kpiData && Array.isArray(kpiData)) {
+        for (const kpi of kpiData) {
+          const created = await storage.createKpi(kpi);
+          createdKpis.push(created);
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        message: `Seeded ${createdOkrs.length} OKRs and ${createdKpis.length} KPIs`,
+        okrs: createdOkrs,
+        kpis: createdKpis
+      });
+    } catch (error: any) {
+      console.error("Seed OKRs/KPIs error:", error);
+      res.status(500).json({ error: "Failed to seed OKRs/KPIs" });
+    }
+  });
 
   // ============================================================================
   // SAFe ONTOLOGY API ENDPOINTS
@@ -3342,7 +3534,6 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               status: k.status,
             })),
             okrs: okrs.map(o => ({
-              id: o.id,
               objective: o.objective,
               keyResults: typeof o.keyResults === 'string' ? JSON.parse(o.keyResults) : o.keyResults,
               owner: o.owner,
@@ -6208,7 +6399,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/switch/:id", async (req, res) => {
+  app.post("/api/white-label/switch/:id", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const { id } = req.params;
       if (id === "default") {

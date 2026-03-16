@@ -19,15 +19,6 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 
 ## Recent Changes (Mar 2026)
 
-- **Legacy Table Removal (Mar 16 2026)**:
-  - Removed old tables: `kpis`, `okrs`, `key_results`, `business_units` — all replaced by config-scoped division tables (`division_kpis`, `division_okrs`, `division_risks`)
-  - Removed old API routes: `GET/POST/PATCH /api/kpis`, `GET/POST /api/okrs`, `GET /api/okrs/:id`, `POST /api/okrs-kpis/seed`, `GET /api/business-units`, `GET/POST/DELETE /api/policies/:id/business-units`
-  - Updated frontend components: `KPIAttributionPanel.tsx` and `VROMetricCard.tsx` now fetch from `/api/segments` instead of old endpoints
-  - `PolicyImpactPanel.tsx` refactored to use divisions instead of business units
-  - `whiteLabelWizard.ts` cleaned — company-level OKR insertion via old tables removed (division OKRs already handled separately)
-  - Agent dashboard data endpoint (`/api/agent-dashboard-data`) now derives OKRs from division data instead of old tables
-  - `policyBusinessUnitLinks` junction table retained (no foreign keys, harmless) for delete cascades
-
 - **Research Prompt Quality Overhaul (Mar 16 2026)**:
   - **Direct Prompts**: All Perplexity questions simplified — one topic, one sentence, no over-qualification. Risk question (Q7) reduced from 6 paragraphs to 1 focused sentence.
   - **Division/Segment Hierarchy**: Schema has `level` ("division"/"segment") and `parentId` columns. Dashboard renders hierarchy when segments exist, flat grid otherwise. Unipol: 5 divisions + 5 segments. Pacífico: 3 business segments.

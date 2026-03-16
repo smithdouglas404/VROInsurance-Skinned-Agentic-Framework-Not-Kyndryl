@@ -5,7 +5,6 @@ import { TrendingUp, TrendingDown, Info, ChevronDown, ChevronUp, Calculator, Tar
 import { cn } from '@/lib/utils';
 import { useSimulation } from '@/lib/liveSimulationEngine';
 import { usePortfolioData } from '@/hooks/usePortfolioData';
-import { useCompanyConfig } from '@/lib/company-config-context';
 
 interface TraceableMetricBreakdown {
   level: 'okr' | 'kr' | 'kpi' | 'project';
@@ -50,44 +49,13 @@ interface APIOKR {
 }
 
 function useOKRsFromAPI() {
-  const { activeConfig } = useCompanyConfig();
-  const configId = activeConfig?.id;
   return useQuery<APIOKR[]>({
-    queryKey: ['division-okrs', configId],
+    queryKey: ['/api/okrs'],
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    queryFn: async () => {
-      if (!configId) return [];
-      const res = await fetch(`/api/segments?configId=${configId}`);
-      if (!res.ok) return [];
-      const data = await res.json();
-      const segments = Array.isArray(data) ? data : (data.segments || []);
-      const okrs: APIOKR[] = [];
-      for (const seg of segments) {
-        for (const okr of (seg.okrs || [])) {
-          let krs: APIKeyResult[] = [];
-          if (okr.keyResults) {
-            try {
-              const parsed = typeof okr.keyResults === 'string' ? JSON.parse(okr.keyResults) : okr.keyResults;
-              krs = Array.isArray(parsed) ? parsed.map((kr: any) => ({
-                id: kr.id ?? '',
-                name: kr.result ?? kr.name ?? '',
-                currentValue: Number(kr.progress ?? 0),
-                targetValue: 100,
-                unit: kr.unit ?? '%',
-                status: kr.progress >= 80 ? 'on-track' : kr.progress >= 50 ? 'at-risk' : 'behind',
-              })) : [];
-            } catch {}
-          }
-          okrs.push({
-            id: okr.id,
-            name: okr.objective,
-            description: `${seg.name} division OKR`,
-            keyResults: krs,
-          });
-        }
-      }
-      return okrs;
+    select: (data: any) => {
+      const okrs = data?.okrs ?? data ?? [];
+      return okrs as APIOKR[];
     },
   });
 }

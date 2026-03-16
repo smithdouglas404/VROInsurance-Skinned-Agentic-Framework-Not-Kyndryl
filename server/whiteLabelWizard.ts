@@ -4,7 +4,7 @@ import {
   projects as projectsTable, features, stories, tasks, dependencies, milestones, resources,
   climateMetrics, enterpriseRiskCategories, enterpriseRisks, benchmarks,
   strategicThemes, valueStreams, arts, teams, epics, alerts,
-  projectFinancials, projectMetrics as projectMetricsTable,
+  projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
   portfolios, interventions, agentMemory,
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
   risks, capabilities, researchJobs,
@@ -417,16 +417,10 @@ DATA SOURCING PRIORITY (use the best available source):
 5. **Industry-based inference** — generate realistic data based on industry norms and company size
 
 CRITICAL INSTRUCTIONS:
-- ONLY include OPERATING DIVISIONS that are real, active business units with measurable revenue/premiums. Do NOT include holding-company categories like "Other Businesses", "Corporate", "Real Estate" (unless real estate IS the core business), or vague catch-all segments.
-- Every division MUST have real financial data: revenue, prior year revenue, and YoY change. If you cannot find real numbers for a division, DO NOT include it.
-- For each division/segment, you MUST generate 3-5 KPIs with actual or realistic values as CLEAN NUMBERS (e.g., "9200" not "9.2 billion")
-- KPI units MUST be standardized: use "€M" for millions in EUR, "$M" for millions in USD, "%" for percentages. Never use "billion" or "million" in the value field.
+- For each division/segment, you MUST generate 3-5 KPIs with actual or realistic values
 - For each division/segment, you MUST infer 1-2 OKRs from what the CEO, CFO, or division leaders would prioritize
 - For each division/segment, you MUST identify 1-2 key risks with mitigations
-- Each division MUST have a DIFFERENT division head (not the same CEO for all divisions). Research actual executives by name.
 - You MUST generate portfolios, SAFe hierarchy (value streams, ARTs, teams), project financials, resources, milestones, and interventions
-- Every project MUST have a realistic budgetTotal as a number in millions (e.g., "15" for €15M). Never leave it blank or zero.
-- Projects MUST be distributed across ALL divisions proportionally. No division should have zero projects.
 - Think like a CEO reading their own annual report — what would they measure, what would they target, what keeps them up at night?
 
 === INDUSTRY-SPECIFIC KPI RULES ===
@@ -487,11 +481,11 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
         {
           "objective": "A clear strategic objective inferred from leadership priorities",
           "keyResults": [
-            { "id": "kr-1", "result": "Measurable key result 1", "progress": 35, "target": "100", "unit": "%" },
-            { "id": "kr-2", "result": "Measurable key result 2", "progress": 50, "target": "100", "unit": "%" },
-            { "id": "kr-3", "result": "Measurable key result 3", "progress": 20, "target": "100", "unit": "%" }
+            "Measurable key result 1",
+            "Measurable key result 2",
+            "Measurable key result 3"
           ],
-          "owner": "Division head name (MUST be different from CEO for at least some divisions)",
+          "owner": "Division head name",
           "dueDate": "2025-12-31",
           "sourceQuote": "Optional: actual or paraphrased leadership quote that inspired this OKR"
         }
@@ -2570,6 +2564,8 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   );
 
   await tx.delete(interventions).where(cfgFilter(interventions));
+  await tx.delete(keyResultsTable).where(cfgFilter(keyResultsTable));
+  await tx.delete(okrsTable).where(cfgFilter(okrsTable));
   await tx.delete(dependencies).where(cfgFilter(dependencies));
   await tx.delete(tasks).where(cfgFilter(tasks));
   await tx.delete(stories).where(cfgFilter(stories));
@@ -2706,23 +2702,11 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
 
       if (div.okrs && div.okrs.length > 0) {
         for (const okr of div.okrs) {
-          const normalizedKRs = (okr.keyResults || []).map((kr: any, idx: number) => {
-            if (typeof kr === 'string') {
-              return { id: `kr-${idx + 1}`, result: kr, progress: 0, target: '100', unit: '%' };
-            }
-            return {
-              id: kr.id || `kr-${idx + 1}`,
-              result: kr.result || kr.name || kr.description || String(kr),
-              progress: typeof kr.progress === 'number' ? kr.progress : 0,
-              target: kr.target || '100',
-              unit: kr.unit || '%',
-            };
-          });
           await tx.insert(divisionOkrs).values({
             configId,
             divisionId: scopedDivId,
             objective: okr.objective,
-            keyResults: JSON.stringify(normalizedKRs),
+            keyResults: JSON.stringify(okr.keyResults),
             owner: okr.owner || div.head,
             dueDate: okr.dueDate || null,
           });
@@ -2752,24 +2736,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       projectIdMap[proj.id] = projectId;
       const scopedDivisionId = proj.divisionId ? `${configId}-${proj.divisionId}` : null;
       
-      const parseBudget = (val: string): number => {
-        if (!val) return 10;
-        const cleaned = val.replace(/[€$,\s]/g, '');
-        const match = cleaned.match(/([0-9.]+)\s*(B|M|K|bn|m|k)?/i);
-        if (!match) return 10;
-        const num = parseFloat(match[1]);
-        if (isNaN(num)) return 10;
-        const suffix = (match[2] || '').toUpperCase();
-        if (suffix === 'B' || suffix === 'BN') return num * 1000;
-        if (suffix === 'K') return num / 1000;
-        return num;
-      };
-      const budgetNum = parseBudget(proj.budgetTotal);
-      const spentRatio = proj.status === 'completed' ? 0.95 :
-                         proj.status === 'at-risk' ? 0.85 :
-                         proj.status === 'delayed' ? 0.6 : 0.65;
-      const budgetSpent = String(Math.round(budgetNum * spentRatio * 10) / 10);
-
       await tx.insert(projectsTable).values({
         id: projectId,
         configId,
@@ -2779,7 +2745,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         divisionId: scopedDivisionId,
         priority: proj.priority || "medium",
         budgetTotal: proj.budgetTotal,
-        budgetSpent,
         budgetUnit: proj.budgetUnit || config.currency || "$m",
         startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
         endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
@@ -3305,6 +3270,51 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       }
     }
     console.log(`[WhiteLabel] Inserted ${projectMetricCount} project metrics`);
+
+    // T004: Company-level OKRs → okrs + keyResults tables
+    let companyOkrCount = 0;
+    let keyResultCount = 0;
+    if (research.companyOkrs && research.companyOkrs.length > 0) {
+      for (let oi = 0; oi < research.companyOkrs.length; oi++) {
+        const okr = research.companyOkrs[oi];
+        if (!okr?.objective || typeof okr.objective !== "string") continue;
+        const okrId = `${configId}-okr-${oi + 1}`;
+        await tx.insert(okrsTable).values({
+          id: okrId,
+          objective: String(okr.objective).substring(0, 500),
+          owner: okr.owner ? String(okr.owner).substring(0, 100) : null,
+          strategicPriority: ["critical", "high", "medium"].includes(okr.priority) ? okr.priority : "high",
+          overallProgress: "0",
+          status: "active",
+          dataSource: okr.dataSource ? String(okr.dataSource).substring(0, 200) : `AI Research for ${research.companyName}`,
+          fiscalYear: okr.fiscalYear || research.fiscalYear,
+          configId,
+        }).onConflictDoNothing();
+        companyOkrCount++;
+
+        if (Array.isArray(okr.keyResults)) {
+          for (let kri = 0; kri < okr.keyResults.length; kri++) {
+            const kr = okr.keyResults[kri];
+            if (!kr?.description || typeof kr.description !== "string") continue;
+            await tx.insert(keyResultsTable).values({
+              id: `${okrId}-kr-${kri + 1}`,
+              okrId: okrId,
+              description: String(kr.description).substring(0, 500),
+              metricName: kr.metricName ? String(kr.metricName).substring(0, 100) : null,
+              currentValue: kr.currentValue ? String(kr.currentValue) : null,
+              targetValue: kr.targetValue ? String(kr.targetValue) : null,
+              unit: kr.unit ? String(kr.unit) : "%",
+              progress: "0",
+              trend: "stable",
+              dataSource: kr.dataSource || okr.dataSource || `AI Research for ${research.companyName}`,
+              configId,
+            }).onConflictDoNothing();
+            keyResultCount++;
+          }
+        }
+      }
+      console.log(`[WhiteLabel] Inserted ${companyOkrCount} company OKRs with ${keyResultCount} key results`);
+    }
 
     // T004: Governance data → alerts + project metrics
     let govAlertCount = 0;

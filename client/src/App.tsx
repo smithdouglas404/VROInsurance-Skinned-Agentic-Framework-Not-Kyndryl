@@ -45,7 +45,7 @@ import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
+      <Route path="/" component={WhiteLabelWizardPage} />
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/white-label/new" component={WhiteLabelWizardPage} />
