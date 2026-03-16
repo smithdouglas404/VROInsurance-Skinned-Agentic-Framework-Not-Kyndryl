@@ -117,7 +117,7 @@ export async function researchWithPerplexity(
 4. Who is the CEO of ${companyName} and since when? Who is the CFO? Who is the CRO (Chief Risk Officer)? List all other C-suite executives with their full names and titles (CTO, COO, CDO, Chief Underwriting Officer, etc.).
 5. Who is the board chairperson?
 6. What was ${companyName}'s total revenue (or gross written premiums) for the most recent fiscal year? And the year before that? What was net income for both years?
-7. What are ${companyName}'s main business divisions or segments? For each one, what is its revenue or premium income, and who leads that division?
+7. What are ${companyName}'s REPORTABLE BUSINESS SEGMENTS as they appear in their annual report or financial statements? List each segment exactly as the company names them. For EACH segment, provide: (a) the segment's revenue or net earned premiums with currency and year, (b) the prior year revenue for comparison, (c) the operating profit or underwriting result, (d) who leads that segment. This is critical — search annual reports, investor presentations, and financial statements for segment breakdowns.
 8. What is ${companyName}'s parent company or group, if any? What subsidiaries does it have?
 9. What are ${companyName}'s brand colors (hex codes if available) and corporate tagline or slogan?
 10. Who are ${companyName}'s top 5-8 direct competitors in its market?`;
@@ -154,7 +154,7 @@ export async function researchFinancialsWithPerplexity(
 5. What is the free cash flow margin?
 6. What is ${companyName}'s total assets, total liabilities, and shareholders' equity?
 7. What is the solvency ratio (for insurers) or capital adequacy ratio (for banks)?
-8. What are the revenue/premium figures for each of these business segments: ${divsList}? Give current year AND prior year numbers with currency.
+8. THIS IS THE MOST IMPORTANT QUESTION: What are the revenue or net earned premium figures for EACH reportable business segment of ${divsList}? I need SPECIFIC NUMBERS with currency for BOTH the current and prior fiscal year. Look in: annual reports, segment reporting notes, investor presentations, earnings releases. For insurance companies, check for segment breakdowns by: line of business (e.g., property, casualty, life, health), or by geography, or by subsidiary. Even if the parent group reports consolidated, check subsidiary annual reports for breakdowns.
 9. What credit ratings does ${companyName} have from Fitch, AM Best, S&P, Moody's, or any other rating agency? Include the outlook (stable/positive/negative).
 10. What is ${companyName}'s combined ratio (for insurance) or cost-to-income ratio (for banking)?
 11. How many employees work in each business segment?`;
@@ -443,7 +443,7 @@ export async function deepResearchWithPerplexity(
   // Division-specific deep dive
   if (divNames.length > 0) {
     divNames.forEach(div => {
-      followUpQuestions.push(`What is the revenue, operating profit, combined ratio, number of employees, and head/leader of ${companyName}'s "${div}" division for the latest fiscal year?`);
+      followUpQuestions.push(`What is the EXACT revenue (or net earned premiums) in local currency for ${companyName}'s "${div}" segment/division for the latest fiscal year AND the prior year? Also: operating profit, combined ratio, number of employees, and who leads this division? Search annual reports, investor presentations, segment reporting notes, and regulatory filings.`);
     });
   }
 
@@ -539,7 +539,7 @@ export async function enrichDivisionGaps(
 
   if (divsNeedingRevenue.length > 0) {
     divsNeedingRevenue.forEach(d => {
-      questions.push(`What is the annual revenue or premium income for ${companyName}'s "${d.name}" division/segment? Give the amount with currency and year.`);
+      questions.push(`What is the EXACT annual revenue, net earned premiums, or gross written premiums for ${companyName}'s "${d.name}" segment for the most recent fiscal year? I need a specific number with currency (e.g., "S/. 2.1B" or "€9.6B"). Check the company's annual report segment notes, investor presentation, earnings release, or regulatory filings (e.g., SBS filings for Peru, IVASS for Italy, BaFin for Germany).`);
     });
   }
 

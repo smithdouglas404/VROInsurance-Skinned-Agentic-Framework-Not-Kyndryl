@@ -1299,10 +1299,14 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
 
   // Q2: Divisions/business units
   const q2_divisions = callFormatter(`${baseContext}
-What are the main business divisions/areas/brands of this company? Return JSON:
-{"divisions":[{"id":"div-slug","name":"Real division or brand name","head":"Leader full name","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","description":"Brief description under 50 chars","color":"#hex"}]}
-List ALL real divisions, business lines, and major brands (typically 4-8). Include the leader/head of each if known. Use real names from the research, not generic labels.
-CRITICAL: revenue, revenueLastYear, and yoyChange MUST contain real financial figures from annual reports or research. Never return "0", "$0", or "€0" — if data is unavailable for a division, use null. Search the research context thoroughly for segment/divisional revenue breakdowns.`, "divisions", 4000);
+What are the REPORTABLE BUSINESS SEGMENTS of this company — exactly as they name them in their annual report, financial statements, or investor presentations? Return JSON:
+{"divisions":[{"id":"div-slug","name":"Real segment name from annual report","head":"Leader full name","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","description":"Brief description under 50 chars","color":"#hex"}]}
+RULES:
+1. Use the EXACT segment names from the company's financial reporting (e.g., "Non-Life Insurance", "Seguros Generales", "Property & Casualty") — NOT generic product categories like "Vehicle Insurance" or "Home Insurance" unless that's how the company actually reports.
+2. revenue and revenueLastYear MUST contain real financial figures with currency from segment reporting notes (e.g., "€9.6B", "S/. 2.1B", "PEN 1,500M"). Search the research context for ANY mention of segment-level premiums, revenue, or income.
+3. If the research mentions total premium breakdowns by line of business (e.g., "life premiums of X, non-life premiums of Y"), use those as division revenues.
+4. Never return "0", "$0", or "€0" — if data is truly unavailable, use null.
+5. Typically 3-7 segments. Include the leader of each if known.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
