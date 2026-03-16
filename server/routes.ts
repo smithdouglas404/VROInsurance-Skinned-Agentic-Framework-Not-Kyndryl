@@ -6007,6 +6007,39 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         console.log(`[CompanySearch] EDGAR search failed (non-fatal):`, e);
       }
 
+      try {
+        const { askPerplexityDirect } = await import("./perplexityClient");
+        const pxResult = await askPerplexityDirect(
+          `I'm looking for a company called "${searchQuery}". Give me up to 5 possible matches with their full legal name and headquarters location (city, country). Format each as: "Full Legal Name — City, Country". One per line. Nothing else.`
+        );
+        if (pxResult?.content) {
+          const lines = pxResult.content.split("\n")
+            .map(l => l.replace(/^\d+[\.\)]\s*/, "").replace(/[*"]/g, "").replace(/\[\d+\]/g, "").trim())
+            .filter(l => l.length > 3 && l.includes("—") || l.includes("-"));
+          for (const line of lines) {
+            const sep = line.includes("—") ? "—" : " - ";
+            const parts = line.split(sep).map(p => p.trim());
+            if (parts.length >= 2 && parts[0].length > 2) {
+              const name = parts[0];
+              const location = parts.slice(1).join(", ");
+              const key = name.toLowerCase();
+              if (!seen.has(key)) {
+                seen.add(key);
+                candidates.push({
+                  name,
+                  ticker: undefined,
+                  exchange: location,
+                  currency: undefined,
+                  source: "Perplexity" as const,
+                });
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.log(`[CompanySearch] Perplexity search failed (non-fatal):`, e);
+      }
+
       console.log(`[CompanySearch] Found ${candidates.length} candidates for "${searchQuery}"`);
       res.json({ candidates });
     } catch (err: any) {

@@ -1024,7 +1024,7 @@ function Step1CompanyInput({
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${
-                        c.source === "EDGAR" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"
+                        c.source === "EDGAR" ? "bg-green-100 text-green-700" : c.source === "Perplexity" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
                       }`}>
                         {c.source}
                       </span>

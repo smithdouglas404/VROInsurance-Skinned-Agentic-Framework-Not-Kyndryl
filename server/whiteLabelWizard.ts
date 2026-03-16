@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1144,14 +1144,14 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
 
   // =====================================================
   // Step 2: PERPLEXITY DEEP RESEARCH — PRIMARY DATA SOURCE
-  // 8 parallel rounds of targeted questions + follow-up
+  // 8 parallel questions + follow-up + direct segment query
   // Uses company info from above to ask better questions
   // =====================================================
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
   let directSegmentData: { content: string; citations: string[] } | null = null;
 
   try {
-    await progress("Running Perplexity deep research (8 rounds + direct segment query)...", 25);
+    await progress("Running Perplexity deep research...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
     const [deepResult, segmentResult] = await Promise.all([
