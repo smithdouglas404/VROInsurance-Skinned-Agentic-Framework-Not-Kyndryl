@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getRecentDeals, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1151,13 +1151,14 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   let directSegmentData: { content: string; citations: string[] } | null = null;
   let executiveData: { content: string; citations: string[] } | null = null;
   let transformationData: { content: string; citations: string[] } | null = null;
+  let segmentOkrsData: { content: string; citations: string[] } | null = null;
   let dealsData: { content: string; citations: string[] } | null = null;
 
   try {
     await progress("Running Perplexity deep research...", 25);
     console.log(`[Research] Step 2: Perplexity DEEP RESEARCH for "${companyName}"...`);
 
-    const [deepResult, segmentResult, execResult, transformResult, dealsResult] = await Promise.all([
+    const [deepResult, segmentResult, execResult, transformResult, okrsResult, dealsResult] = await Promise.all([
       deepResearchWithPerplexity(
         companyName,
         fmpWebsite || undefined,
@@ -1185,6 +1186,12 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
         fmpData?.profile?.industry || undefined,
         fmpCountry || undefined,
       ),
+      getSegmentOkrsKpis(
+        companyName,
+        fmpWebsite || undefined,
+        fmpData?.profile?.industry || undefined,
+        fmpCountry || undefined,
+      ),
       getRecentDeals(
         companyName,
         fmpWebsite || undefined,
@@ -1197,6 +1204,7 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     directSegmentData = segmentResult;
     executiveData = execResult;
     transformationData = transformResult;
+    segmentOkrsData = okrsResult;
     dealsData = dealsResult;
 
     if (directSegmentData) {
@@ -1218,6 +1226,13 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       await finding("source", "Transformation Projects", `${transformationData.content.length} chars of project data from Perplexity`, "🔧");
     } else {
       console.log(`[Research] ⚠ No transformation data returned`);
+    }
+
+    if (segmentOkrsData) {
+      console.log(`[Research] ✅ SEGMENT OKRs DATA: ${segmentOkrsData.content.length} chars, ${segmentOkrsData.citations.length} citations`);
+      await finding("source", "Segment OKRs & KPIs", `${segmentOkrsData.content.length} chars of segment OKRs from Perplexity`, "🎯");
+    } else {
+      console.log(`[Research] ⚠ No segment OKRs data returned`);
     }
 
     if (dealsData) {
@@ -1431,11 +1446,14 @@ Generate 3-5 smart questions about gaps in the research data.`, "questions", 200
   await progress("Extracting division KPIs and cross-referencing...", 72);
   // Now get KPIs for each division (separate call so we can reference division names)
   const divNames = (divisionsRaw?.divisions || []).map((d: any) => d.name).join(", ");
-  const q3_kpis = divNames ? await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}
+  const segmentOkrsBlock = segmentOkrsData?.content
+    ? `\n\nSEGMENT OKRs AND KPIs DATA FROM PERPLEXITY (USE THESE AS PRIMARY SOURCE):\n${segmentOkrsData.content}`
+    : "";
+  const q3_kpis = divNames ? await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}${segmentOkrsBlock}
 For these divisions: ${divNames}
-Return KPIs, OKRs, and risks for each division. Return JSON:
+Return KPIs, OKRs, and risks for each division. Use the segment OKRs data above as primary source for real targets and metrics. Return JSON:
 {"divisionDetails":[{"divisionName":"Exact division name","kpis":[{"name":"Industry KPI","value2023":"","value2024":"","target2025":"","unit":"%","trend":"up","status":"on-track","source":"annual report"}],"okrs":[{"objective":"","keyResults":["KR1","KR2","KR3"],"owner":"","dueDate":"2025-12-31"}],"risks":[{"type":"regulatory","level":"high","description":"Brief risk","mitigation":"Brief action"}]}]}
-Include 3 KPIs, 1 OKR, and 1 risk per division. Use industry-specific KPIs from the reference data.`, "division-kpis", 8000) : null;
+Include 3 KPIs, 1 OKR, and 1 risk per division. Use the real segment-level targets from the research data.`, "division-kpis", 8000) : null;
 
   // Merge divisions with their KPIs
   const rawDivisions = divisionsRaw?.divisions || [];

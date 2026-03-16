@@ -694,6 +694,29 @@ For each project give me: project name, which business segment it belongs to, wh
 }
 
 // ============================================================
+// DIRECT: What are the OKRs and KPIs for each business segment?
+// ============================================================
+export async function getSegmentOkrsKpis(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<{ content: string; citations: string[] } | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What are the OKRs and KPIs for each business segment or division of ${co}? For each segment give me the specific targets, metrics, and how they are performing against them.`;
+
+  console.log(`[Perplexity] Segment OKRs/KPIs query for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 8192, 60000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Segment OKRs data received: ${result.content.length} chars, ${result.citations.length} citations`);
+  return { content: result.content, citations: result.citations };
+}
+
+// ============================================================
 // DIRECT: What recent acquisitions, partnerships, and deals?
 // ============================================================
 export async function getRecentDeals(
