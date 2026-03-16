@@ -8,6 +8,26 @@ import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhite
 import { searchFmpCompanies } from "./fmpClient";
 import { whiteLabelConfigs } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
+
+const applyingConfigs = new Set<string>();
+async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; error?: string }> {
+  if (applyingConfigs.has(configId)) {
+    console.log(`[WhiteLabel] Config ${configId} apply already in progress — skipping concurrent reapply`);
+    return { reapplied: false, error: "Apply already in progress" };
+  }
+  applyingConfigs.add(configId);
+  try {
+    console.log(`[WhiteLabel] Auto-reapplying config ${configId} with updated research data...`);
+    await applyWhiteLabel(configId);
+    console.log(`[WhiteLabel] Auto-reapply complete for ${configId}`);
+    return { reapplied: true };
+  } catch (err: any) {
+    console.error(`[WhiteLabel] Auto-reapply failed for ${configId}:`, err.message);
+    return { reapplied: false, error: err.message };
+  } finally {
+    applyingConfigs.delete(configId);
+  }
+}
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
 import { generateExecutiveInsights, refreshInsights } from "./executiveInsights";
@@ -6081,7 +6101,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             })
             .where(eq(whiteLabelConfigs.id, configId));
 
-          return res.json({ updatedResearch: result.updatedResearch, newQuestions: result.newQuestions });
+          let reapplyResult;
+          if (configs[0].appliedAt) {
+            reapplyResult = await safeAutoReapply(configId);
+          }
+
+          return res.json({ updatedResearch: result.updatedResearch, newQuestions: result.newQuestions, reapplyResult });
         }
       }
 
@@ -6102,7 +6127,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
 
       await db.update(whiteLabelConfigs).set(updates).where(eq(whiteLabelConfigs.id, id));
-      res.json({ success: true });
+
+      let reapplyResult;
+      if (req.body.aiResearchData) {
+        const configs = await db.select({ appliedAt: whiteLabelConfigs.appliedAt })
+          .from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, id));
+        if (configs.length > 0 && configs[0].appliedAt) {
+          reapplyResult = await safeAutoReapply(id);
+        }
+      }
+
+      res.json({ success: true, reapplyResult });
     } catch (error: any) {
       console.error("Config update error:", error);
       res.status(500).json({ error: error.message });
@@ -6111,8 +6146,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/white-label/apply/:id", requireRole('admin', 'editor'), async (req, res) => {
     try {
-      const result = await applyWhiteLabel(req.params.id);
-      res.json(result);
+      const configId = req.params.id;
+      if (applyingConfigs.has(configId)) {
+        return res.status(409).json({ error: "Apply already in progress for this config. Please wait." });
+      }
+      applyingConfigs.add(configId);
+      try {
+        const result = await applyWhiteLabel(configId);
+        res.json(result);
+      } finally {
+        applyingConfigs.delete(configId);
+      }
     } catch (error: any) {
       console.error("White-label apply error:", error);
       res.status(500).json({ error: error.message });
