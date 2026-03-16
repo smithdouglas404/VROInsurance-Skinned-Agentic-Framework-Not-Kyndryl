@@ -849,6 +849,66 @@ function generateStoriesWithTasks(featureName: string, projectName: string, feat
   });
 }
 
+function computeDependencies(projects: Array<{id: string; divisionId: string; type: string; name: string; priority: string}>): Map<string, string[]> {
+  const deps = new Map<string, string[]>();
+  const byDiv = new Map<string, typeof projects>();
+  for (const p of projects) {
+    const arr = byDiv.get(p.divisionId) || [];
+    arr.push(p);
+    byDiv.set(p.divisionId, arr);
+  }
+
+  const techKeywords = ["platform", "system", "migration", "infrastructure", "data", "cloud", "api", "integration", "legacy", "core"];
+  const isEnablingTech = (name: string) => techKeywords.some(kw => name.toLowerCase().includes(kw));
+
+  for (const [divId, divProjects] of byDiv) {
+    const techProjects = divProjects.filter(p => p.type === "technology");
+    const bizProjects = divProjects.filter(p => p.type === "business");
+
+    const enablingTech = techProjects.filter(p => isEnablingTech(p.name));
+    const appTech = techProjects.filter(p => !isEnablingTech(p.name));
+
+    for (const app of appTech) {
+      if (enablingTech.length > 0) {
+        deps.set(app.id, [enablingTech[0].id]);
+      }
+    }
+
+    for (const biz of bizProjects) {
+      const sameDivTech = techProjects.find(t =>
+        biz.name.toLowerCase().split(" ").some(w => w.length > 3 && t.name.toLowerCase().includes(w)) ||
+        t.name.toLowerCase().split(" ").some(w => w.length > 3 && biz.name.toLowerCase().includes(w))
+      );
+      if (sameDivTech) {
+        deps.set(biz.id, [sameDivTech.id]);
+      } else if (enablingTech.length > 0 && Math.random() > 0.5) {
+        deps.set(biz.id, [enablingTech[0].id]);
+      }
+    }
+  }
+
+  const allTech = projects.filter(p => p.type === "technology" && isEnablingTech(p.name));
+  const crossDivPlatform = allTech.find(p => ["platform", "core", "infrastructure", "data"].some(kw => p.name.toLowerCase().includes(kw)));
+  if (crossDivPlatform) {
+    for (const p of projects) {
+      if (p.id !== crossDivPlatform.id && p.type === "technology" && !isEnablingTech(p.name) && !deps.has(p.id)) {
+        if (Math.random() > 0.6) {
+          deps.set(p.id, [crossDivPlatform.id]);
+        }
+      }
+    }
+  }
+
+  const regProjects = projects.filter(p => p.name.toLowerCase().includes("regulat") || p.name.toLowerCase().includes("compliance"));
+  for (let ri = 1; ri < regProjects.length; ri++) {
+    if (!deps.has(regProjects[ri].id)) {
+      deps.set(regProjects[ri].id, [regProjects[ri - 1].id]);
+    }
+  }
+
+  return deps;
+}
+
 function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
   const templates = matchIndustryTemplates(industry);
   const currUnit = currency === "EUR" ? "€m" : currency === "GBP" ? "£m" : "$m";
@@ -858,6 +918,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
 
   if (reportProjects && reportProjects.length > 0) {
     console.log(`[Research] Using ${reportProjects.length} projects extracted from annual report data`);
+    const projMeta: Array<{id: string; divisionId: string; type: string; name: string; priority: string}> = [];
     for (let i = 0; i < reportProjects.length; i++) {
       const rp = reportProjects[i];
       const projId = slugify(rp.name);
@@ -865,26 +926,35 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         ? divisions.find(d => d.name.toLowerCase().includes(rp.division!.toLowerCase()) || rp.division!.toLowerCase().includes(d.name.toLowerCase()))
         : null;
       const div = matchedDiv || divisions[i % divisions.length];
+      const pType = rp.type || "business";
+      projMeta.push({ id: projId, divisionId: div?.id || `div-${i}`, type: pType, name: rp.name, priority: rp.priority || priorities[i % priorities.length] });
+    }
+    const depMap = computeDependencies(projMeta);
+
+    for (let i = 0; i < reportProjects.length; i++) {
+      const rp = reportProjects[i];
+      const meta = projMeta[i];
+      const div = divisions.find(d => d.id === meta.divisionId) || divisions[i % divisions.length];
       const startOffset = Math.floor(Math.random() * 6);
       const duration = 12 + Math.floor(Math.random() * 18);
       const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
       const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
       const budget = rp.budget || (3 + Math.random() * 20).toFixed(1);
-      const feats = rp.features?.length ? rp.features : ["Phase 1 Implementation", "Integration & Testing"];
+      const feats = rp.features?.length ? rp.features : (meta.type === "business" ? ["Business Requirements", "Pilot & Validation"] : ["Phase 1 Implementation", "Integration & Testing"]);
 
       projects.push({
-        id: projId,
+        id: meta.id,
         name: rp.name,
         description: rp.description,
-        divisionId: div?.id || `div-${i}`,
+        divisionId: meta.divisionId,
         status: statuses[i % statuses.length],
-        priority: rp.priority || priorities[i % priorities.length],
+        priority: meta.priority,
         budgetTotal: String(budget).replace(/[€$£,]/g, ""),
         budgetUnit: currUnit,
         startDate: startDate.toISOString().split("T")[0],
         endDate: endDate.toISOString().split("T")[0],
-        dependsOn: i > 0 && Math.random() > 0.6 ? [slugify(reportProjects[Math.floor(Math.random() * i)].name)] : [],
-        type: rp.type || "business",
+        dependsOn: depMap.get(meta.id) || [],
+        type: meta.type,
         source: rp.source || "inferred",
         features: feats.map((fname, fi) => ({
           name: fname,
@@ -899,34 +969,36 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
     return projects;
   }
 
+  const projMeta: Array<{id: string; divisionId: string; type: string; name: string; priority: string}> = [];
   for (let i = 0; i < Math.min(templates.length, 13); i++) {
     const t = templates[i];
     const div = divisions[i % divisions.length];
-    const projId = slugify(t.name);
+    projMeta.push({ id: slugify(t.name), divisionId: div?.id || `div-${i}`, type: (t as any).type || "business", name: t.name, priority: t.priority || priorities[i % priorities.length] });
+  }
+  const depMap = computeDependencies(projMeta);
+
+  for (let i = 0; i < Math.min(templates.length, 13); i++) {
+    const t = templates[i];
+    const meta = projMeta[i];
     const startOffset = Math.floor(Math.random() * 12);
     const duration = 12 + Math.floor(Math.random() * 18);
     const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
     const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
     const budget = (3 + Math.random() * 20).toFixed(1);
 
-    const dependsOn: string[] = [];
-    if (i > 0 && Math.random() > 0.5) {
-      dependsOn.push(slugify(templates[Math.floor(Math.random() * i)].name));
-    }
-
     projects.push({
-      id: projId,
+      id: meta.id,
       name: t.name,
       description: t.desc,
-      divisionId: div?.id || `div-${i}`,
+      divisionId: meta.divisionId,
       status: statuses[i % statuses.length],
-      priority: t.priority || priorities[i % priorities.length],
+      priority: meta.priority,
       budgetTotal: budget,
       budgetUnit: currUnit,
       startDate: startDate.toISOString().split("T")[0],
       endDate: endDate.toISOString().split("T")[0],
-      dependsOn,
-      type: (t as any).type || "business",
+      dependsOn: depMap.get(meta.id) || [],
+      type: meta.type,
       features: t.features.map((fname, fi) => ({
         name: fname,
         description: `${fname} for ${t.name}`,
