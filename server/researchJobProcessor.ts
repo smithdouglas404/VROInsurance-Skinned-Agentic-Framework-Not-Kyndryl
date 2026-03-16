@@ -176,7 +176,7 @@ export async function enqueueResearchJob(companyName: string): Promise<{ jobId: 
     ));
 
   if (existingPending.length > 0) {
-    return { jobId: existingPending[0].id, status: existingPending[0].status! };
+    return { jobId: existingPending[0].id, status: existingPending[0].status!, alreadyInProgress: true };
   }
 
   const existingConfig = await db.select({ id: whiteLabelConfigs.id })
@@ -184,7 +184,11 @@ export async function enqueueResearchJob(companyName: string): Promise<{ jobId: 
     .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${trimmed})`);
 
   if (existingConfig.length > 0) {
-    throw new Error(`Company "${trimmed}" already has a dashboard configuration. Delete it first to re-research.`);
+    const err: any = new Error(`Company "${trimmed}" already has a dashboard configuration. Delete it first to re-research.`);
+    err.existingConfigId = existingConfig[0].id;
+    err.existingName = trimmed;
+    err.isDuplicate = true;
+    throw err;
   }
 
   const [job] = await db.insert(researchJobs).values({

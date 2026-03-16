@@ -6101,32 +6101,30 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   app.post("/api/white-label/research-jobs", isAuthenticated, async (req, res) => {
-    const { companyName, forceNew } = req.body;
+    const { companyName } = req.body;
     if (!companyName || typeof companyName !== "string" || companyName.trim().length < 2) {
       return res.status(400).json({ error: "companyName is required (min 2 chars)" });
     }
     try {
       const trimmed = companyName.trim();
-      if (!forceNew) {
-        const searchTerm = trimmed.substring(0, Math.min(trimmed.length, 20)).toLowerCase();
-        const existingConfigs = await db.select({
-          id: whiteLabelConfigs.id,
-          companyName: whiteLabelConfigs.companyName,
-          status: whiteLabelConfigs.status,
-        })
-          .from(whiteLabelConfigs)
-          .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE ${'%' + searchTerm + '%'}`);
+      const searchTerm = trimmed.substring(0, Math.min(trimmed.length, 20)).toLowerCase();
+      const existingConfigs = await db.select({
+        id: whiteLabelConfigs.id,
+        companyName: whiteLabelConfigs.companyName,
+        status: whiteLabelConfigs.status,
+      })
+        .from(whiteLabelConfigs)
+        .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE ${'%' + searchTerm + '%'}`);
 
-        const match = existingConfigs.find(c => c.status === "applied" || c.status === "draft");
-        if (match) {
-          return res.status(409).json({
-            error: "exists",
-            existingConfigId: match.id,
-            existingName: match.companyName,
-            existingStatus: match.status,
-            message: `"${match.companyName}" already exists. Switch to its dashboard or delete it first.`,
-          });
-        }
+      const match = existingConfigs.find(c => c.status === "applied" || c.status === "draft" || c.status === "researched");
+      if (match) {
+        return res.status(409).json({
+          error: "exists",
+          existingConfigId: match.id,
+          existingName: match.companyName,
+          existingStatus: match.status,
+          message: `"${match.companyName}" already exists. Switch to its dashboard or delete it first.`,
+        });
       }
 
       const { enqueueResearchJob } = await import("./researchJobProcessor");
@@ -6134,7 +6132,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json(result);
     } catch (err: any) {
       console.error("[Route] Failed to enqueue research job:", err.message);
-      res.status(500).json({ error: "Failed to enqueue research job" });
+      if (err.isDuplicate) {
+        return res.status(409).json({
+          error: "exists",
+          existingConfigId: err.existingConfigId,
+          existingName: err.existingName,
+          message: err.message,
+        });
+      }
+      res.status(500).json({ error: err.message || "Failed to enqueue research job" });
     }
   });
 

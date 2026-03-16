@@ -180,6 +180,15 @@ export default function WhiteLabelWizardPage() {
         if (job.status === "completed") {
           setResearchPolling(false);
           clearInterval(interval);
+          const isDuplicateSkip = (job.progress || "").includes("Skipping duplicate");
+          if (isDuplicateSkip && job.configId) {
+            setExistingMatch({ id: job.configId, name: companyName, status: "applied" });
+            setResearchJobId(null);
+            setResearchProgress(null);
+            setResearchPercent(0);
+            setStep(1);
+            return;
+          }
           setConfigId(job.configId);
           if (job.configId) {
             const cfgRes = await fetch(`/api/white-label/config/${job.configId}`);
@@ -195,6 +204,11 @@ export default function WhiteLabelWizardPage() {
           setResearchPolling(false);
           clearInterval(interval);
           setResearchJobId(null);
+          setResearchProgress(null);
+          setResearchPercent(0);
+          const failMsg = job.errorMessage || job.progress || "Research failed — please try again.";
+          setJobFailureMessage(failMsg);
+          setStep(1);
         }
       } catch {}
     }, 2000);
@@ -202,10 +216,12 @@ export default function WhiteLabelWizardPage() {
   }, [researchJobId, researchPolling]);
 
   const [existingMatch, setExistingMatch] = useState<{ id: string; name: string; status: string } | null>(null);
+  const [jobFailureMessage, setJobFailureMessage] = useState<string | null>(null);
 
   const researchMutation = useMutation({
     mutationFn: async (name: string) => {
       setExistingMatch(null);
+      setJobFailureMessage(null);
       const res = await fetch("/api/white-label/research-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -226,7 +242,9 @@ export default function WhiteLabelWizardPage() {
     },
     onSuccess: (data) => {
       setResearchJobId(data.jobId);
-      setResearchProgress("Queued — waiting to start...");
+      setResearchProgress(data.alreadyInProgress 
+        ? "Research already in progress — reconnecting..." 
+        : "Queued — waiting to start...");
       setResearchPercent(0);
       setResearchFindings([]);
       setResearchPolling(true);
@@ -469,7 +487,7 @@ export default function WhiteLabelWizardPage() {
               onNext={handleStartResearch}
               onBack={() => setStep(0)}
               isLoading={researchMutation.isPending}
-              error={researchMutation.error?.message === "already_exists" ? undefined : researchMutation.error?.message}
+              error={jobFailureMessage || (researchMutation.error?.message === "already_exists" ? undefined : researchMutation.error?.message)}
               existingMatch={existingMatch}
               onSwitchToExisting={(configId) => {
                 if (configId === activeConfigId) {
