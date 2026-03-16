@@ -1473,15 +1473,17 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     const start = Date.now();
     console.log(`[Research] Formatting section: ${sectionName}...`);
     const userContent = `You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
-    const TIMEOUT_MS = 60000;
+    const TIMEOUT_MS = 35000;
 
-    const hardTimeout = <T>(promise: Promise<T>, label: string): Promise<T> =>
-      Promise.race([
-        promise,
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`${label} hard timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS + 5000)
-        ),
+    const hardTimeout = <T>(promise: Promise<T>, label: string): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout>;
+      return Promise.race([
+        promise.finally(() => clearTimeout(timer)),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} hard timeout after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS + 5000);
+        }),
       ]);
+    };
 
     if (process.env.XAI_API_KEY) {
       const grokAbort = new AbortController();
@@ -1554,10 +1556,15 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
     : "";
   const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}${execDataBlock}
 
-What are the company's business divisions and segments? Return JSON:
+What are the company's PRIMARY REPORTABLE business divisions/segments? Return JSON:
 {"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex","level":"division or segment","parentId":"parent-div-slug or null"}]}
 
-A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", 4000);
+RULES:
+- Extract ONLY 3-6 top-level reportable segments that THIS company reports in its annual financials
+- For INSURANCE companies: segments are typically Non-Life/P&C, Life, Health, Reinsurance, Bancassurance — NOT parent group side businesses (hotels, real estate, wine, healthcare clinics)
+- If the research mentions a parent group with diversified businesses, ONLY include the segments relevant to THIS company's core industry
+- Do NOT include subsidiaries, sub-brands, or ancillary businesses as top-level divisions
+- A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -1871,9 +1878,8 @@ RULES:
       console.log(`[Research] Phase 4: Sonnet validation — ${stillNeedingRevenue.length} divisions still missing revenue, ${stillNeedingHeads.length} missing heads, CFO=${finalCfo}`);
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
-      // Single AbortController with 65s timeout to match callFormatter behavior
       const p4Abort = new AbortController();
-      const p4Timer = setTimeout(() => p4Abort.abort(), 65000);
+      const p4Timer = setTimeout(() => p4Abort.abort(), 45000);
       const sonnetResponse = await anthropic.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 6000,
@@ -1970,6 +1976,8 @@ RULES:
         }
       }
     } catch (err: any) {
+      clearTimeout(p4Timer);
+      p4Abort.abort();
       console.error(`[Research] Sonnet validation failed (non-fatal): ${err.message}`);
     }
   } else {
@@ -2306,11 +2314,11 @@ Return JSON:
   console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
 
   // Q12: Rich alerts — use Sonnet directly (not Grok — too complex for mini)
-  // Single AbortController with 65s timeout to match callFormatter behavior
+  // AbortController with 45s timeout
   console.log(`[Research] Step 3c: Q12 rich alerts (Sonnet)...`);
   let q12_richAlerts: any = null;
   const q12Abort = new AbortController();
-  const q12Timer = setTimeout(() => q12Abort.abort(), 65000);
+  const q12Timer = setTimeout(() => q12Abort.abort(), 45000);
   try {
     const richAlertPrompt = `You are a data formatter. Return ONLY valid JSON.
 ${companyFacts}
