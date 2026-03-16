@@ -6191,7 +6191,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/upload-documents", isAuthenticated, upload.array("documents", 10), async (req, res) => {
+  app.post("/api/white-label/upload-documents", requireRole('admin', 'editor'), upload.array("documents", 10), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {

@@ -2088,17 +2088,68 @@ function Step5Apply({
   const [resolving, setResolving] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
+  const [docUploading, setDocUploading] = useState(false);
+  const [docUploadStatus, setDocUploadStatus] = useState<string | null>(null);
+  const [auditRefreshKey, setAuditRefreshKey] = useState(0);
+
+  function refreshAudit() {
+    if (!configId) return;
+    setAuditLoading(true);
+    setResolvedIds(new Set());
+    fetch(`/api/white-label/audit/${configId}`)
+      .then(r => {
+        if (!r.ok) throw new Error("Failed to load audit");
+        return r.json();
+      })
+      .then(data => setAudit(data))
+      .catch(() => setAudit(null))
+      .finally(() => setAuditLoading(false));
+  }
 
   useEffect(() => {
     if (isComplete && configId) {
-      setAuditLoading(true);
-      fetch(`/api/white-label/audit/${configId}`)
-        .then(r => r.json())
-        .then(data => setAudit(data))
-        .catch(() => {})
-        .finally(() => setAuditLoading(false));
+      refreshAudit();
     }
   }, [isComplete, configId]);
+
+  async function handleDocUpload(files: FileList) {
+    if (!configId || files.length === 0) return;
+    setDocUploading(true);
+    setDocUploadStatus(`Uploading ${files.length} document${files.length > 1 ? "s" : ""}...`);
+    try {
+      const formData = new FormData();
+      Array.from(files).forEach(f => formData.append("documents", f));
+      formData.append("configId", configId);
+
+      setDocUploadStatus("Analyzing documents with AI — this may take a minute...");
+      const res = await fetch("/api/white-label/upload-documents", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Upload failed");
+      }
+
+      const data = await res.json();
+      const reapplied = data.reapplyResult?.reapplied;
+      setDocUploadStatus(
+        reapplied
+          ? "Documents analyzed and dashboard updated. Re-running quality check..."
+          : "Documents analyzed and research data updated. Re-running quality check..."
+      );
+
+      setTimeout(() => {
+        refreshAudit();
+        setDocUploadStatus(null);
+      }, 2000);
+    } catch (err: any) {
+      setDocUploadStatus(`Upload failed: ${err.message}`);
+      setTimeout(() => setDocUploadStatus(null), 5000);
+    }
+    setDocUploading(false);
+  }
 
   async function handleResolve(issue: any) {
     if (!configId) return;
@@ -2231,10 +2282,21 @@ function Step5Apply({
                 </div>
 
                 {resolvedIds.size > 0 && (
-                  <p className="text-sm text-green-600 mt-3 flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" />
-                    {resolvedIds.size} issue{resolvedIds.size !== 1 ? "s" : ""} resolved
-                  </p>
+                  <div className="flex items-center justify-between mt-3">
+                    <p className="text-sm text-green-600 flex items-center gap-1">
+                      <CheckCircle2 className="w-4 h-4" />
+                      {resolvedIds.size} issue{resolvedIds.size !== 1 ? "s" : ""} resolved
+                    </p>
+                    <button
+                      onClick={refreshAudit}
+                      disabled={auditLoading}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 font-medium flex items-center gap-1"
+                      data-testid="button-recheck-quality"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${auditLoading ? "animate-spin" : ""}`} />
+                      Re-check Quality
+                    </button>
+                  </div>
                 )}
               </div>
             )}
@@ -2245,6 +2307,59 @@ function Step5Apply({
                   <CheckCircle2 className="w-5 h-5 text-green-600" />
                   <p className="text-sm font-medium text-green-700">All data quality checks passed ({audit.totalChecks} checks)</p>
                 </div>
+              </div>
+            )}
+
+            {audit && audit.issues?.length > 0 && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6 text-left" data-testid="doc-upload-panel">
+                <div className="flex items-center gap-2 mb-2">
+                  <Upload className="w-5 h-5 text-blue-600" />
+                  <h4 className="font-semibold text-slate-800">Upload Documents to Fill Gaps</h4>
+                </div>
+                <p className="text-sm text-slate-500 mb-3">
+                  Upload annual reports, 10-K filings, investor presentations, or other documents. The AI will extract data to fix the issues above and rebuild the dashboard automatically.
+                </p>
+                <div className="flex items-center gap-3">
+                  <label
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg cursor-pointer font-medium text-sm transition-all ${
+                      docUploading
+                        ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                        : "bg-blue-600 hover:bg-blue-700 text-white"
+                    }`}
+                    data-testid="button-upload-docs-step5"
+                  >
+                    <FileText className="w-4 h-4" />
+                    {docUploading ? "Processing..." : "Choose PDFs"}
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      multiple
+                      className="hidden"
+                      disabled={docUploading}
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files.length > 0) {
+                          handleDocUpload(e.target.files);
+                          e.target.value = "";
+                        }
+                      }}
+                      data-testid="input-upload-docs-step5"
+                    />
+                  </label>
+                  <span className="text-xs text-slate-400">Up to 10 PDFs, max 10MB each</span>
+                </div>
+                {docUploadStatus && (
+                  <div className={`mt-3 flex items-center gap-2 text-sm ${
+                    docUploadStatus.startsWith("Upload failed") ? "text-red-600" : "text-blue-600"
+                  }`}>
+                    {!docUploadStatus.startsWith("Upload failed") && !docUploadStatus.includes("Re-running") && (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    {docUploadStatus.includes("Re-running") && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                    )}
+                    {docUploadStatus}
+                  </div>
+                )}
               </div>
             )}
 
