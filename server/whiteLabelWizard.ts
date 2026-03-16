@@ -991,57 +991,75 @@ function generatePortfolios(divisions: DivisionData[], owner: string): NonNullab
   }));
 }
 
-function generateSafeHierarchy(divisions: DivisionData[]): NonNullable<ResearchResult["safeHierarchy"]> {
+function generateSafeHierarchy(divisions: DivisionData[], portfolios: Array<{id: string; name: string}>, projects: ResearchResult["projects"]): NonNullable<ResearchResult["safeHierarchy"]> {
   const valueStreams: NonNullable<ResearchResult["safeHierarchy"]>["valueStreams"] = [];
   const arts: NonNullable<ResearchResult["safeHierarchy"]>["arts"] = [];
   const teams: NonNullable<ResearchResult["safeHierarchy"]>["teams"] = [];
-  const portfolioId = "digital-transformation";
-  const types: Array<"operational" | "development"> = ["operational", "development"];
   const teamTypes: Array<"feature" | "platform" | "enabler" | "shared-services"> = ["feature", "platform", "enabler", "shared-services"];
 
-  for (let di = 0; di < Math.min(divisions.length, 6); di++) {
+  for (let di = 0; di < Math.min(divisions.length, 8); di++) {
     const div = divisions[di];
     const vsId = `vs-${div.id}`;
+    const matchingPortfolio = portfolios.find(p =>
+      p.name.toLowerCase().includes(div.name.toLowerCase().split(" ")[0]) ||
+      div.name.toLowerCase().includes(p.name.toLowerCase().split(" ")[0])
+    );
+    const portfolioId = matchingPortfolio?.id || portfolios[di % portfolios.length]?.id || "portfolio-enterprise";
+
+    const divProjects = projects.filter(p => p.divisionId === div.id);
+    const hasBizProjects = divProjects.some(p => p.type === "business");
+    const hasTechProjects = divProjects.some(p => p.type === "technology");
+
+    const vsType: "operational" | "development" = hasBizProjects && !hasTechProjects ? "operational" : hasTechProjects && !hasBizProjects ? "development" : di % 2 === 0 ? "operational" : "development";
+
     valueStreams.push({
       id: vsId,
       portfolioId,
-      name: `${div.name} Value Stream`,
-      description: `End-to-end value delivery for ${div.name}`,
-      type: types[di % 2],
-      owner: div.head || `VS Owner ${di + 1}`,
+      name: `${div.name}`,
+      description: `End-to-end value delivery for ${div.name} — ${div.description || "business operations and transformation"}`,
+      type: vsType,
+      owner: div.head || `VP ${div.name}`,
     });
 
-    const artId = `art-${div.id}`;
-    const velocity = 200 + Math.floor(Math.random() * 200);
-    arts.push({
-      id: artId,
-      valueStreamId: vsId,
-      portfolioId,
-      name: `${div.name} ART`,
-      description: `Agile Release Train for ${div.name} transformation`,
-      releaseTrainEngineer: `RTE-${div.name.split(" ")[0]}`,
-      productManager: `PM-${div.name.split(" ")[0]}`,
-      systemArchitect: `SA-${div.name.split(" ")[0]}`,
-      teamCount: String(3 + Math.floor(Math.random() * 4)),
-      velocity: String(velocity),
-      predictability: `${75 + Math.floor(Math.random() * 20)}%`,
-    });
+    const artCount = divProjects.length >= 4 ? 2 : 1;
+    for (let ai = 0; ai < artCount; ai++) {
+      const artProjects = artCount === 1 ? divProjects : (ai === 0 ? divProjects.filter(p => p.type === "business") : divProjects.filter(p => p.type === "technology"));
+      const artSuffix = artCount === 1 ? "" : (ai === 0 ? " Business" : " Technology");
+      const artId = artCount === 1 ? `art-${div.id}` : `art-${div.id}-${ai === 0 ? "biz" : "tech"}`;
+      const velocity = 180 + Math.floor(Math.random() * 220);
+      const teamCount = Math.max(2, Math.min(5, artProjects.length));
 
-    const teamCount = 2 + Math.floor(Math.random() * 3);
-    for (let ti = 0; ti < teamCount; ti++) {
-      teams.push({
-        id: `team-${div.id}-${ti + 1}`,
-        artId,
-        name: `${div.name.split(" ")[0]} Team ${ti + 1}`,
-        description: `${teamTypes[ti % teamTypes.length]} team for ${div.name}`,
-        type: teamTypes[ti % teamTypes.length],
-        scrumMaster: `SM-${div.name.split(" ")[0]}-${ti + 1}`,
-        productOwner: `PO-${div.name.split(" ")[0]}-${ti + 1}`,
-        techLead: `TL-${div.name.split(" ")[0]}-${ti + 1}`,
-        memberCount: String(6 + Math.floor(Math.random() * 5)),
-        capacity: String(30 + Math.floor(Math.random() * 15)),
-        velocity: String(25 + Math.floor(Math.random() * 20)),
+      arts.push({
+        id: artId,
+        valueStreamId: vsId,
+        portfolioId,
+        name: `${div.name}${artSuffix} ART`,
+        description: `Agile Release Train delivering ${artProjects.map(p => p.name).slice(0, 3).join(", ")}${artProjects.length > 3 ? ` and ${artProjects.length - 3} more` : ""}`,
+        releaseTrainEngineer: div.head ? `RTE reporting to ${div.head}` : `RTE ${div.name}`,
+        productManager: `PM ${div.name}${artSuffix}`,
+        systemArchitect: `SA ${div.name}${artSuffix}`,
+        teamCount: String(teamCount),
+        velocity: String(velocity),
+        predictability: `${78 + Math.floor(Math.random() * 17)}%`,
       });
+
+      for (let ti = 0; ti < teamCount; ti++) {
+        const projForTeam = artProjects[ti % artProjects.length];
+        const teamName = projForTeam ? projForTeam.name.split(" ").slice(0, 3).join(" ") : `${div.name} ${teamTypes[ti % teamTypes.length]}`;
+        teams.push({
+          id: `team-${div.id}-${ai}-${ti + 1}`,
+          artId,
+          name: `${teamName} Team`,
+          description: projForTeam ? `Delivering ${projForTeam.name}` : `${teamTypes[ti % teamTypes.length]} team for ${div.name}`,
+          type: teamTypes[ti % teamTypes.length],
+          scrumMaster: `SM ${teamName}`,
+          productOwner: `PO ${teamName}`,
+          techLead: `TL ${teamName}`,
+          memberCount: String(6 + Math.floor(Math.random() * 5)),
+          capacity: String(30 + Math.floor(Math.random() * 15)),
+          velocity: String(25 + Math.floor(Math.random() * 20)),
+        });
+      }
     }
   }
 
@@ -2016,11 +2034,11 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
   // Generate projects now so we can reference them in Q12/Q13/Q14
   const generatedProjects = generateProjects(divs, facts.currency || "EUR", facts.industry, reportProjects);
   const generatedPortfolios = generatePortfolios(divs, facts.ceo);
-  const generatedSafe = generateSafeHierarchy(divs);
+  const generatedSafe = generateSafeHierarchy(divs, generatedPortfolios, generatedProjects);
 
-  const projectSummary = generatedProjects.slice(0, 10).map(p => `${p.name} (${p.divisionId}, budget: ${p.budgetTotal}${p.budgetUnit})`).join("; ");
-  const artSummary = generatedSafe.arts.map(a => `${a.name} (id: ${a.id}, vsId: ${a.valueStreamId})`).join("; ");
-  const vsSummary = generatedSafe.valueStreams.map(vs => `${vs.name} (id: ${vs.id}, portfolioId: ${vs.portfolioId})`).join("; ");
+  const projectSummary = generatedProjects.slice(0, 10).map(p => `${p.name} (${p.divisionId}, type: ${p.type || "business"}, budget: ${p.budgetTotal}${p.budgetUnit})`).join("; ");
+  const artSummary = generatedSafe.arts.map(a => `${a.name} (id: ${a.id}, vsId: ${a.valueStreamId}, delivering: ${a.description})`).join("; ");
+  const vsSummary = generatedSafe.valueStreams.map(vs => `${vs.name} (id: ${vs.id}, type: ${vs.type}, portfolioId: ${vs.portfolioId}, owner: ${vs.owner})`).join("; ");
   const portfolioSummary = generatedPortfolios.map(p => `${p.name} (id: ${p.id})`).join("; ");
   const hasSustainability = !!(facts.sustainabilityData?.esgRating || facts.sustainabilityData?.carbonTargets?.length || facts.sustainabilityData?.climateMetrics?.length);
 
