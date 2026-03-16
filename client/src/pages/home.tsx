@@ -132,50 +132,47 @@ export default function Home() {
         </motion.div>
       </section>
 
-      <section className="py-24 bg-background">
-        <div className="container mx-auto px-6">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl font-bold mb-4" style={{ color: primaryColor }} data-testid="text-plan-period">
-              {planPeriod ? `${planPeriod} Strategic Plan` : "Strategic Plan"}
-            </h2>
-            <p className="text-2xl font-semibold mb-2" style={{ color: accentColor }} data-testid="text-plan-name">
-              {planName}
-            </p>
-            {financialSummary && (
-              <p className="text-muted-foreground text-lg" data-testid="text-financial-targets">
-                {financialSummary}
+      {pillars.length > 0 && planName && !planName.includes("Not found") && (
+        <section className="py-24 bg-background">
+          <div className="container mx-auto px-6">
+            <div className="text-center max-w-3xl mx-auto mb-16">
+              <h2 className="text-3xl font-bold mb-4" style={{ color: primaryColor }} data-testid="text-plan-period">
+                {planPeriod ? `${planPeriod} Strategic Plan` : "Strategic Plan"}
+              </h2>
+              <p className="text-2xl font-semibold mb-2" style={{ color: accentColor }} data-testid="text-plan-name">
+                {planName}
               </p>
-            )}
-          </div>
+              {financialSummary && !financialSummary.includes("Not found") && (
+                <p className="text-muted-foreground text-lg" data-testid="text-financial-targets">
+                  {financialSummary}
+                </p>
+              )}
+            </div>
 
-          <div className={`grid md:grid-cols-2 ${pillars.length >= 4 ? 'lg:grid-cols-4' : pillars.length === 3 ? 'lg:grid-cols-3' : ''} gap-6`}>
-            {(pillars.length > 0 ? pillars : [
-              { name: "Strategic Pillar 1", description: "Core strategic initiative", targets: [] },
-              { name: "Strategic Pillar 2", description: "Growth and innovation", targets: [] },
-              { name: "Strategic Pillar 3", description: "Operational excellence", targets: [] },
-              { name: "Strategic Pillar 4", description: "Technology and talent", targets: [] },
-            ]).map((pillar, i) => {
-              const Icon = pillarIcons[i % pillarIcons.length];
-              const tag = pillar.name.split(" ")[0]?.toUpperCase() || `PILLAR ${i + 1}`;
-              return (
-                <div key={i} className="bg-white p-6 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300" data-testid={`card-pillar-${i}`}>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${primaryColor}1a`, color: primaryColor }}>
-                      <Icon size={20} />
+            <div className={`grid md:grid-cols-2 ${pillars.length >= 4 ? 'lg:grid-cols-4' : pillars.length === 3 ? 'lg:grid-cols-3' : ''} gap-6`}>
+              {pillars.map((pillar, i) => {
+                const Icon = pillarIcons[i % pillarIcons.length];
+                const tag = pillar.name.split(" ")[0]?.toUpperCase() || `PILLAR ${i + 1}`;
+                return (
+                  <div key={i} className="bg-white p-6 rounded-lg border border-border hover:shadow-lg transition-shadow duration-300" data-testid={`card-pillar-${i}`}>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${primaryColor}1a`, color: primaryColor }}>
+                        <Icon size={20} />
+                      </div>
+                      <span className="text-xs font-bold tracking-widest uppercase" style={{ color: accentColor }}>{tag}</span>
                     </div>
-                    <span className="text-xs font-bold tracking-widest uppercase" style={{ color: accentColor }}>{tag}</span>
+                    <h3 className="text-lg font-bold mb-2">{pillar.name}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {pillar.description}
+                      {pillar.targets && pillar.targets.length > 0 && ` — ${pillar.targets[0]}`}
+                    </p>
                   </div>
-                  <h3 className="text-lg font-bold mb-2">{pillar.name}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {pillar.description}
-                    {pillar.targets && pillar.targets.length > 0 && ` — ${pillar.targets[0]}`}
-                  </p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
