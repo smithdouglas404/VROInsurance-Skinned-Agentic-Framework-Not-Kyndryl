@@ -1594,8 +1594,52 @@ Include 3 KPIs, 1 OKR, and 1 risk per division. Use the real segment-level targe
 
   // Merge divisions with their KPIs
   const rawDivisions = divisionsRaw?.divisions || [];
-  const divisionDetails = q3_kpis?.divisionDetails || [];
+  let divisionDetails = q3_kpis?.divisionDetails || [];
   const leadershipList = leadership?.leadershipInsights || [];
+
+  // ── VALIDATION + RETRY: Ensure every division has KPIs and OKRs ──
+  if (rawDivisions.length > 0) {
+    const divsWithoutKpis = rawDivisions.filter((d: any) => {
+      const detail = divisionDetails.find((dd: any) => dd.divisionName === d.name);
+      return !detail || !detail.kpis || detail.kpis.length === 0;
+    });
+    const divsWithoutOkrs = rawDivisions.filter((d: any) => {
+      const detail = divisionDetails.find((dd: any) => dd.divisionName === d.name);
+      return !detail || !detail.okrs || detail.okrs.length === 0;
+    });
+
+    if (divsWithoutKpis.length > 0 || divsWithoutOkrs.length > 0) {
+      const gapNames = [...new Set([...divsWithoutKpis.map((d: any) => d.name), ...divsWithoutOkrs.map((d: any) => d.name)])];
+      console.log(`[Research] ⚠ ${gapNames.length} divisions missing KPIs/OKRs — running targeted retry: ${gapNames.join(", ")}`);
+      await progress?.(`Retrying KPI/OKR extraction for ${gapNames.length} divisions...`, 75);
+
+      const retryResult = await callFormatter(`${baseContext}\n${INDUSTRY_KPIS}${segmentOkrsBlock}
+These divisions are MISSING KPIs and OKRs — you MUST generate them: ${gapNames.join(", ")}
+For EACH division listed above, return:
+- Exactly 3 KPIs with realistic values for this industry. Use industry-standard metrics. If you cannot find real values, use realistic estimates based on company size and industry benchmarks.
+- Exactly 1 OKR with 3 measurable key results. Think "voice of the CEO" — what would the division head prioritize?
+- Exactly 1 risk relevant to this division.
+
+Return JSON:
+{"divisionDetails":[{"divisionName":"Exact division name","kpis":[{"name":"Industry KPI","value2023":"prior year","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"industry benchmark"}],"okrs":[{"objective":"Strategic objective","keyResults":["KR1 with number","KR2 with number","KR3 with number"],"owner":"Division Head","dueDate":"2025-12-31"}],"risks":[{"type":"operational","level":"medium","description":"Risk description","mitigation":"Mitigation action"}]}]}
+Do NOT return empty arrays. Every division MUST have at least 3 KPIs and 1 OKR.`, "division-kpis-retry", 8000);
+
+      if (retryResult?.divisionDetails) {
+        for (const retryDiv of retryResult.divisionDetails) {
+          const existingIdx = divisionDetails.findIndex((d: any) => d.divisionName === retryDiv.divisionName);
+          if (existingIdx >= 0) {
+            const existing = divisionDetails[existingIdx];
+            if (!existing.kpis?.length && retryDiv.kpis?.length) existing.kpis = retryDiv.kpis;
+            if (!existing.okrs?.length && retryDiv.okrs?.length) existing.okrs = retryDiv.okrs;
+            if (!existing.risks?.length && retryDiv.risks?.length) existing.risks = retryDiv.risks;
+          } else {
+            divisionDetails.push(retryDiv);
+          }
+        }
+        console.log(`[Research] ✅ Retry filled KPIs/OKRs for ${retryResult.divisionDetails.length} divisions`);
+      }
+    }
+  }
 
   const mergedDivisions: DivisionData[] = rawDivisions.map((div: any) => {
     const detail = divisionDetails.find((d: any) => d.divisionName === div.name) || {};
@@ -2686,18 +2730,25 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           kpiCount++;
         }
       } else {
-        await tx.insert(divisionKpis).values({
-          configId,
-          divisionId: scopedDivId,
-          name: `${div.name} Revenue`,
-          value2024: div.revenue,
-          target2025: div.revenue,
-          unit: config.currency || "USD",
-          trend: "up",
-          status: "on-track",
-          source: `AI Research for ${research.companyName}`,
-        });
-        kpiCount++;
+        const fallbackKpis = [
+          { name: `${div.name} Revenue Growth`, value2024: div.revenue || "N/A", target2025: "TBD", unit: config.currency || "USD", trend: "up", status: "needs-review" },
+          { name: `${div.name} Operating Margin`, value2024: "N/A", target2025: "TBD", unit: "%", trend: "stable", status: "needs-review" },
+          { name: `${div.name} Customer Retention`, value2024: "N/A", target2025: "TBD", unit: "%", trend: "stable", status: "needs-review" },
+        ];
+        for (const kpi of fallbackKpis) {
+          await tx.insert(divisionKpis).values({
+            configId,
+            divisionId: scopedDivId,
+            name: kpi.name,
+            value2024: kpi.value2024,
+            target2025: kpi.target2025,
+            unit: kpi.unit,
+            trend: kpi.trend,
+            status: kpi.status,
+            source: `Fallback — needs real data for ${research.companyName}`,
+          });
+          kpiCount++;
+        }
       }
 
       if (div.okrs && div.okrs.length > 0) {
@@ -2712,6 +2763,20 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           });
           okrCount++;
         }
+      } else {
+        await tx.insert(divisionOkrs).values({
+          configId,
+          divisionId: scopedDivId,
+          objective: `Accelerate ${div.name} transformation and operational excellence`,
+          keyResults: JSON.stringify([
+            `Improve ${div.name} operating margin by target TBD`,
+            `Achieve ${div.name} digital adoption rate of target TBD`,
+            `Reduce ${div.name} operational risk incidents by target TBD`,
+          ]),
+          owner: div.head || "Division Head",
+          dueDate: "2025-12-31",
+        });
+        okrCount++;
       }
 
       if (div.risks && div.risks.length > 0) {
@@ -4083,9 +4148,68 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   }
 
   const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
+  if (kpiRows.length === 0) {
+    totalChecks++;
+    issues.push({
+      id: makeIssueId("kpi", companyName, "count"),
+      category: "kpi", severity: "critical", field: "kpiCount", entityName: companyName,
+      currentValue: "0",
+      description: `No KPIs were created for any division`,
+      suggestedAction: `Research industry KPIs for ${companyName} and add them to each division`,
+    });
+  }
   for (const kpi of kpiRows) {
-    check("kpi", "warning", "currentValue", kpi.name, kpi.currentValue, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString());
-    check("kpi", "warning", "targetValue", kpi.name, kpi.targetValue, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+    check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString());
+    check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+    if (kpi.source?.startsWith("Fallback")) {
+      totalChecks++;
+      issues.push({
+        id: makeIssueId("kpi", kpi.name, "fallback"),
+        category: "kpi", severity: "warning", field: "source", entityName: kpi.name,
+        currentValue: kpi.source,
+        description: `KPI "${kpi.name}" was auto-generated — needs real data`,
+        suggestedAction: `Research the actual value for "${kpi.name}"`,
+        entityId: kpi.id.toString(),
+      });
+    }
+  }
+
+  const okrRows = await db.select().from(divisionOkrs).where(eq(divisionOkrs.configId, configId));
+  if (okrRows.length === 0) {
+    totalChecks++;
+    issues.push({
+      id: makeIssueId("okr", companyName, "count"),
+      category: "okr", severity: "critical", field: "okrCount", entityName: companyName,
+      currentValue: "0",
+      description: `No OKRs were created for any division`,
+      suggestedAction: `Research strategic objectives for ${companyName} and add OKRs to each division`,
+    });
+  }
+  for (const okr of okrRows) {
+    check("okr", "warning", "objective", okr.objective || "", okr.objective, `OKR has no objective text`, `Write a strategic objective for this division`, okr.id.toString());
+    const krText = okr.keyResults || "[]";
+    let krs: any[];
+    try {
+      krs = typeof krText === "string" ? JSON.parse(krText) : (Array.isArray(krText) ? krText : []);
+    } catch { krs = []; }
+    if (Array.isArray(krs)) {
+      for (const kr of krs) {
+        if (typeof kr === "string" && /target TBD|TBD|N\/A/i.test(kr)) {
+          totalChecks++;
+          issues.push({
+            id: makeIssueId("okr", okr.objective || "", kr),
+            category: "okr", severity: "warning", field: "keyResult", entityName: okr.objective || "Unknown OKR",
+            currentValue: kr,
+            description: `Key result has placeholder target: "${kr}"`,
+            suggestedAction: `Set a specific measurable target for this key result`,
+            entityId: okr.id.toString(),
+          });
+        } else {
+          totalChecks++;
+          passedChecks++;
+        }
+      }
+    }
   }
 
   let strategicPlan: any = null;
