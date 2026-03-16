@@ -2735,21 +2735,82 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const projectId = `${configId}-${proj.id}`;
       projectIdMap[proj.id] = projectId;
       const scopedDivisionId = proj.divisionId ? `${configId}-${proj.divisionId}` : null;
+      const projStatus = proj.status || "active";
+
+      const featureCount = proj.features?.length || 2;
+      const totalSP = proj.features?.reduce((sum: number, f: any) => {
+        const fsp = parseInt(f.storyPoints) || 13;
+        return sum + fsp + (f.stories || []).reduce((s: number, st: any) => s + (parseInt(st.storyPoints) || 5), 0);
+      }, 0) || (featureCount * 18);
+
+      const statusProgressMap: Record<string, { pctLow: number; pctHigh: number; budgetPct: number; velFactor: number }> = {
+        "completed": { pctLow: 95, pctHigh: 100, budgetPct: 95, velFactor: 1.0 },
+        "active": { pctLow: 30, pctHigh: 65, budgetPct: 45, velFactor: 0.85 },
+        "at-risk": { pctLow: 20, pctHigh: 45, budgetPct: 55, velFactor: 0.6 },
+        "delayed": { pctLow: 10, pctHigh: 30, budgetPct: 35, velFactor: 0.5 },
+        "planning": { pctLow: 0, pctHigh: 10, budgetPct: 5, velFactor: 0.3 },
+      };
+      const sp = statusProgressMap[projStatus] || statusProgressMap["active"];
+
+      const nameHash = proj.name.split('').reduce((h: number, c: string) => ((h << 5) - h + c.charCodeAt(0)) | 0, 0);
+      const hashNorm = ((nameHash % 1000) + 1000) % 1000 / 1000;
+      const progressPct = Math.round(sp.pctLow + hashNorm * (sp.pctHigh - sp.pctLow));
+      const scopeTotal = featureCount * 5 + Math.round(hashNorm * 10);
+      const scopeDelivered = Math.round(scopeTotal * progressPct / 100);
+      const delivTotal = featureCount * 3 + Math.round(hashNorm * 5);
+      const delivDone = Math.round(delivTotal * progressPct / 100);
+      const budgetNum = parseFloat(proj.budgetTotal) || 10;
+      const budgetSpent = (budgetNum * sp.budgetPct / 100 + budgetNum * hashNorm * 0.1).toFixed(1);
+      const velocity = Math.round(8 + hashNorm * 12);
+      const okrProg = Math.round(progressPct * (0.8 + hashNorm * 0.2));
+      const epicProg = Math.round(progressPct * (0.85 + hashNorm * 0.15));
       
-      await tx.insert(projectsTable).values({
+      const projectValues = {
         id: projectId,
         configId,
         name: proj.name,
         description: proj.description,
-        status: proj.status || "active",
+        status: projStatus,
         divisionId: scopedDivisionId,
         priority: proj.priority || "medium",
         budgetTotal: proj.budgetTotal,
         budgetUnit: proj.budgetUnit || config.currency || "$m",
+        budgetSpent: budgetSpent,
         startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
         endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
         aiInsight: `AI-generated project for ${research.companyName} transformation`,
-      }).onConflictDoNothing();
+        scopeDelivered: String(scopeDelivered),
+        scopeTotal: String(scopeTotal),
+        scopeUnit: "features",
+        deliverablesDone: String(delivDone),
+        deliverablesTotal: String(delivTotal),
+        okrProgress: String(okrProg),
+        velocity: String(velocity),
+        epicProgress: String(epicProg),
+      };
+      await tx.insert(projectsTable).values(projectValues)
+        .onConflictDoUpdate({
+          target: projectsTable.id,
+          set: {
+            name: projectValues.name,
+            description: projectValues.description,
+            status: projectValues.status,
+            divisionId: projectValues.divisionId,
+            priority: projectValues.priority,
+            budgetTotal: projectValues.budgetTotal,
+            budgetUnit: projectValues.budgetUnit,
+            budgetSpent: projectValues.budgetSpent,
+            aiInsight: projectValues.aiInsight,
+            scopeDelivered: projectValues.scopeDelivered,
+            scopeTotal: projectValues.scopeTotal,
+            scopeUnit: projectValues.scopeUnit,
+            deliverablesDone: projectValues.deliverablesDone,
+            deliverablesTotal: projectValues.deliverablesTotal,
+            okrProgress: projectValues.okrProgress,
+            velocity: projectValues.velocity,
+            epicProgress: projectValues.epicProgress,
+          },
+        });
 
       if (proj.features) {
         for (let fi = 0; fi < proj.features.length; fi++) {
