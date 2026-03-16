@@ -2736,7 +2736,20 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   let riskCount = 0;
   let taskCount = 0;
 
+  const staleConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+    .from(whiteLabelConfigs)
+    .where(sql`${whiteLabelConfigs.id} != ${configId}`);
+
   await db.transaction(async (tx) => {
+    for (const stale of staleConfigs) {
+      console.log(`[ApplyWhiteLabel] Removing stale config: ${stale.id} (${stale.companyName})`);
+      await purgeConfigData(tx, stale.id);
+      await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, stale.id));
+    }
+    if (staleConfigs.length > 0) {
+      console.log(`[ApplyWhiteLabel] Cleaned up ${staleConfigs.length} stale config(s)`);
+    }
+
     console.log(`[ApplyWhiteLabel] Purging ALL config-scoped data for "${research.companyName}" (${configId})...`);
     await purgeConfigData(tx, configId);
     console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);

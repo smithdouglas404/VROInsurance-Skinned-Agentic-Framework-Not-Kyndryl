@@ -195,25 +195,27 @@ async function recoverStalledJobs() {
 export async function enqueueResearchJob(companyName: string): Promise<{ jobId: string; status: string }> {
   const trimmed = companyName.trim();
 
+  const namePrefix = trimmed.substring(0, Math.min(trimmed.length, 15)).toLowerCase();
+
   const existingPending = await db.select({ id: researchJobs.id, status: researchJobs.status })
     .from(researchJobs)
     .where(and(
-      sql`LOWER(${researchJobs.companyName}) = LOWER(${trimmed})`,
+      sql`LOWER(${researchJobs.companyName}) LIKE ${namePrefix + '%'}`,
       or(eq(researchJobs.status, "pending"), eq(researchJobs.status, "processing"))
     ));
 
   if (existingPending.length > 0) {
-    return { jobId: existingPending[0].id, status: existingPending[0].status!, alreadyInProgress: true };
+    return { jobId: existingPending[0].id, status: existingPending[0].status!, alreadyInProgress: true } as any;
   }
 
-  const existingConfig = await db.select({ id: whiteLabelConfigs.id })
+  const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
     .from(whiteLabelConfigs)
-    .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${trimmed})`);
+    .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE ${namePrefix + '%'}`);
 
   if (existingConfig.length > 0) {
-    const err: any = new Error(`Company "${trimmed}" already has a dashboard configuration. Delete it first to re-research.`);
+    const err: any = new Error(`Company "${existingConfig[0].companyName}" already has a dashboard configuration. Delete it first to re-research.`);
     err.existingConfigId = existingConfig[0].id;
-    err.existingName = trimmed;
+    err.existingName = existingConfig[0].companyName;
     err.isDuplicate = true;
     throw err;
   }

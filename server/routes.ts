@@ -36,7 +36,7 @@ import { requireAdmin, requireRole } from "./roleMiddleware";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
-import { eq, sql, isNotNull, and } from "drizzle-orm";
+import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { PDFParse } from "pdf-parse";
@@ -6150,23 +6150,40 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   if (process.env.NODE_ENV === "development") {
     app.post("/api/internal/rerun-research", async (req, res) => {
-      const { companyName, deleteExisting } = req.body;
+      const { companyName } = req.body;
       if (!companyName) return res.status(400).json({ error: "companyName required" });
       try {
-        if (deleteExisting) {
-          const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
-            .from(whiteLabelConfigs)
-            .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE LOWER(${'%' + companyName.substring(0, 12) + '%'})`);
-          for (const e of existing) {
-            console.log(`[Internal] Deleting existing config: ${e.id} (${e.companyName})`);
-            await deleteWhiteLabelConfig(e.id);
-          }
+        const namePrefix = companyName.substring(0, Math.min(companyName.length, 15));
+        const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+          .from(whiteLabelConfigs)
+          .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE LOWER(${namePrefix + '%'})`);
+        for (const e of existing) {
+          console.log(`[Internal] Deleting existing config: ${e.id} (${e.companyName})`);
+          await deleteWhiteLabelConfig(e.id);
         }
         const { enqueueResearchJob } = await import("./researchJobProcessor");
         const result = await enqueueResearchJob(companyName.trim());
         res.json(result);
       } catch (err: any) {
         console.error("[Internal] Rerun failed:", err.message);
+        res.status(500).json({ error: err.message });
+      }
+    });
+
+    app.post("/api/internal/cleanup-stale-configs", async (req, res) => {
+      try {
+        const allConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, appliedAt: whiteLabelConfigs.appliedAt })
+          .from(whiteLabelConfigs)
+          .orderBy(desc(whiteLabelConfigs.appliedAt));
+        if (allConfigs.length <= 1) return res.json({ message: "Nothing to clean up", remaining: allConfigs.length });
+        const keepId = allConfigs.find(c => c.appliedAt)?.id || allConfigs[0].id;
+        const toDelete = allConfigs.filter(c => c.id !== keepId);
+        for (const stale of toDelete) {
+          console.log(`[Cleanup] Deleting stale config: ${stale.id} (${stale.companyName})`);
+          await deleteWhiteLabelConfig(stale.id);
+        }
+        res.json({ message: `Cleaned up ${toDelete.length} stale configs`, kept: keepId, deleted: toDelete.map(c => c.id) });
+      } catch (err: any) {
         res.status(500).json({ error: err.message });
       }
     });
