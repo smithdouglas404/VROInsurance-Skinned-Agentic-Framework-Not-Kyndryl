@@ -1922,12 +1922,10 @@ RULES:
         const country = basics?.headquarters?.split(",").pop()?.trim() || "";
         const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)" :
                           country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
-        const parentNote = companyName.includes("Pac") ? " Pacífico is a subsidiary of Credicorp Ltd. Check Credicorp's 20-F SEC filing or earnings releases for segment breakdowns." : "";
-        
         const question = `What is the total revenue, gross written premiums, or net earned premiums for the "${div.name}" segment/division of ${companyName} for fiscal year 2024 or the latest available year? ` +
           `Give me a SPECIFIC NUMBER with currency (e.g., "S/. 2,150 million" or "PEN 1,500M" or "€9.6B"). ` +
-          `Search: (1) ${companyName} annual report / memoria integrada, (2) ${regulator} regulatory filings, (3) investor presentations or earnings calls, ` +
-          `(4) parent company filings if ${companyName} is a subsidiary.${parentNote} ` +
+          `Search: (1) ${companyName} annual report, (2) ${regulator} regulatory filings, (3) investor presentations or earnings calls, ` +
+          `(4) parent company filings if ${companyName} is a subsidiary. ` +
           `If the company doesn't report this segment separately, tell me what segments they DO report and give those revenue numbers instead.`;
         
         const result = await askPerplexityDirect(question);

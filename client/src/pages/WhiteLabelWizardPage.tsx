@@ -201,13 +201,23 @@ export default function WhiteLabelWizardPage() {
     return () => clearInterval(interval);
   }, [researchJobId, researchPolling]);
 
+  const [existingMatch, setExistingMatch] = useState<{ id: string; name: string; status: string } | null>(null);
+
   const researchMutation = useMutation({
     mutationFn: async (name: string) => {
+      setExistingMatch(null);
       const res = await fetch("/api/white-label/research-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: name }),
       });
+      if (res.status === 409) {
+        const data = await res.json().catch(() => ({}));
+        if (data.error === "exists") {
+          setExistingMatch({ id: data.existingConfigId, name: data.existingName, status: data.existingStatus });
+          throw new Error(`already_exists`);
+        }
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || `Failed to start research for "${name}"`);
@@ -459,7 +469,15 @@ export default function WhiteLabelWizardPage() {
               onNext={handleStartResearch}
               onBack={() => setStep(0)}
               isLoading={researchMutation.isPending}
-              error={researchMutation.error?.message}
+              error={researchMutation.error?.message === "already_exists" ? undefined : researchMutation.error?.message}
+              existingMatch={existingMatch}
+              onSwitchToExisting={(configId) => {
+                if (configId === activeConfigId) {
+                  setLocation("/home");
+                } else {
+                  switchMutation.mutate(configId);
+                }
+              }}
             />
           )}
           {step === 2 && (
@@ -808,7 +826,7 @@ function CompanyCard({
       <div className="flex-shrink-0 flex items-center gap-2">
         <button
           onClick={onDelete}
-          className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
+          className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
           title={`Delete ${config.companyName}`}
           data-testid={`button-delete-${config.id}`}
         >
@@ -860,6 +878,7 @@ interface CompanyCandidate {
 
 function Step1CompanyInput({
   companyName, setCompanyName, logoPreview, onLogoUpload, onNext, onBack, isLoading, error,
+  existingMatch, onSwitchToExisting,
 }: {
   companyName: string;
   setCompanyName: (v: string) => void;
@@ -869,6 +888,8 @@ function Step1CompanyInput({
   onBack: () => void;
   isLoading: boolean;
   error?: string;
+  existingMatch?: { id: string; name: string; status: string } | null;
+  onSwitchToExisting?: (configId: string) => void;
 }) {
   const [searchQuery, setSearchQuery] = useState(companyName || "");
   const [candidates, setCandidates] = useState<CompanyCandidate[]>([]);
@@ -1120,6 +1141,27 @@ function Step1CompanyInput({
               </div>
             </div>
           </div>
+
+          {existingMatch && (
+            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4" data-testid="existing-match-banner">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5 text-amber-600" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-amber-800">
+                  "{existingMatch.name}" already has a dashboard
+                </p>
+                <p className="text-xs text-amber-600 mt-1">
+                  This company was already researched. You can switch to its existing dashboard or delete it from the company list first.
+                </p>
+                <button
+                  onClick={() => onSwitchToExisting?.(existingMatch.id)}
+                  className="mt-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm rounded-lg font-medium transition-colors"
+                  data-testid="button-switch-existing"
+                >
+                  Go to {existingMatch.name} Dashboard
+                </button>
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="flex items-start gap-2 text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
