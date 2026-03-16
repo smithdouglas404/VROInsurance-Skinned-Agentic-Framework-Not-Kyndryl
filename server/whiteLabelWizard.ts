@@ -1288,16 +1288,14 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     try {
       let text = "";
       const systemNote = sectionName === "divisions" ? "Your JSON must include EXACTLY 5 divisions in the divisions array. Never return fewer than 5 divisions.\n\n" : "";
-      const grokMsg = await xai.chat.completions.create({
-        model: "grok-3-mini-fast",
+      const haikuMsg = await anthropic.messages.create({
+        model: "claude-haiku-4-5-20250315",
         max_tokens: maxTokens,
-        reasoning_effort: "low" as any,
         messages: [
-          { role: "system", content: `You are a business analyst. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.${systemNote ? "\n" + systemNote : ""}` },
-          { role: "user", content: sectionPrompt }
+          { role: "user", content: `${systemNote ? systemNote + "\n" : ""}You are a business analyst. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}` }
         ],
       });
-      text = grokMsg.choices[0]?.message?.content || "";
+      text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
       text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error(`No JSON in ${sectionName} response`);
