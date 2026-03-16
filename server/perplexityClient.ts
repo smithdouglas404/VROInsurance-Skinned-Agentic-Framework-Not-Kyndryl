@@ -62,6 +62,40 @@ async function callPerplexity(
   }
 }
 
+function wrapResult(result: { content: string; citations: string[] }, label: string): PerplexityResearchResult {
+  return {
+    content: result.content,
+    citations: result.citations,
+    sources: result.citations.length > 0
+      ? result.citations.map((url: string) => `${label}: ${url}`)
+      : [label],
+  };
+}
+
+function mergeResults(results: (PerplexityResearchResult | null)[], label: string): PerplexityResearchResult | null {
+  const valid = results.filter((r): r is PerplexityResearchResult => r !== null);
+  if (valid.length === 0) return null;
+  return {
+    content: valid.map(r => r.content).join("\n\n---\n\n"),
+    citations: [...new Set(valid.flatMap(r => r.citations))],
+    sources: [...new Set(valid.flatMap(r => r.sources))],
+  };
+}
+
+function companyCtx(companyName: string, websiteUrl?: string, industry?: string, country?: string): string {
+  const parts = [
+    websiteUrl ? `website: ${websiteUrl}` : "",
+    industry ? `industry: ${industry}` : "",
+    country ? `country: ${country}` : "",
+  ].filter(Boolean).join(", ");
+  return parts ? `${companyName} (${parts})` : companyName;
+}
+
+const SYS = `You are a research assistant. Answer questions with specific facts, numbers, names, and dates. If you don't know something, say "not found" rather than guessing.`;
+
+// ============================================================
+// ROUND 1: Company overview, leadership, basic financials
+// ============================================================
 export async function researchWithPerplexity(
   companyName: string,
   websiteUrl?: string,
@@ -73,87 +107,32 @@ export async function researchWithPerplexity(
     return null;
   }
 
-  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
-  const industryHint = industry ? `, industry: ${industry}` : "";
-  const countryHint = country ? `, country: ${country}` : "";
-  const companyDesc = `"${companyName}"${domainHint}${industryHint}${countryHint}`;
+  const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const systemPrompt = `You are a corporate research analyst specializing in deep company analysis. Provide precise, factual information with specific numbers, names, dates, and figures. Do not speculate — only report what you can verify from public sources. Structure your findings clearly with headers.`;
+  const query = `I have questions about ${co}:
 
-  const query = `Research the company ${companyDesc} in depth. I need comprehensive data for building an enterprise transformation dashboard. Cover ALL of these areas with as much detail and specific data as possible:
+1. What is the full legal name of ${companyName}, when was it founded, and where is it headquartered (city and country)?
+2. Is ${companyName} publicly traded? If so, what stock exchange and ticker symbol? What is the current market capitalization?
+3. How many employees does ${companyName} have as of the latest available data?
+4. Who is the CEO of ${companyName} and since when? Who is the CFO? Who is the CRO (Chief Risk Officer)? List all other C-suite executives with their full names and titles (CTO, COO, CDO, Chief Underwriting Officer, etc.).
+5. Who is the board chairperson?
+6. What was ${companyName}'s total revenue (or gross written premiums) for the most recent fiscal year? And the year before that? What was net income for both years?
+7. What are ${companyName}'s main business divisions or segments? For each one, what is its revenue or premium income, and who leads that division?
+8. What is ${companyName}'s parent company or group, if any? What subsidiaries does it have?
+9. What are ${companyName}'s brand colors (hex codes if available) and corporate tagline or slogan?
+10. Who are ${companyName}'s top 5-8 direct competitors in its market?`;
 
-**1. COMPANY OVERVIEW**
-- Full legal name, founding year, headquarters city & country
-- Stock ticker and exchange (if public), current market cap
-- Total employees (latest figure)
-- Brief company description and market position
+  console.log(`[Perplexity] Round 1: Company overview for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
+  if (!result?.content) return null;
 
-**2. LEADERSHIP TEAM**
-- CEO: full name and since when
-- CFO: full name
-- CRO/Chief Risk Officer: full name (if applicable)
-- Other C-suite executives (CTO, COO, CDO, etc.) with full names and titles
-- Board chairperson
-
-**3. FINANCIAL DATA (latest fiscal year)**
-- Total revenue with currency and year
-- Prior year revenue (for growth calculation)
-- Net income / profit
-- Total assets
-- Key financial ratios relevant to their industry
-
-**4. BUSINESS DIVISIONS / SEGMENTS**
-- List each major business division/segment
-- Division head/leader name if known
-- Revenue per division (or % of total)
-- Year-over-year revenue change per division
-- Brief description of what each division does
-
-**5. STRATEGIC PLAN & INITIATIVES**
-- Current strategic plan name and period (if any)
-- Key strategic pillars or priorities
-- Major ongoing transformation projects or digital initiatives
-- Recent acquisitions, partnerships, or joint ventures (last 2-3 years)
-- Financial targets (revenue goals, margin targets, etc.)
-
-**6. ESG & SUSTAINABILITY**
-- ESG rating (from MSCI, Sustainalytics, or other providers)
-- Carbon/emissions targets and progress
-- Key sustainability initiatives
-- Climate-related commitments
-
-**7. REGULATORY & RISK**
-- Key regulatory frameworks they operate under
-- Major risks facing the company
-- Compliance requirements specific to their industry and region
-
-**8. COMPETITORS**
-- Top 5-8 direct competitors with brief comparison
-
-**9. BRAND**
-- Primary brand colors (hex codes if findable, or describe)
-- Brand positioning / tagline
-
-Be thorough and specific. Include exact numbers wherever possible.`;
-
-  console.log(`[Perplexity] Researching ${companyDesc}...`);
-
-  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
-  if (!result || !result.content) {
-    return null;
-  }
-
-  console.log(`[Perplexity] Research complete: ${result.content.length} chars, ${result.citations.length} citations`);
-
-  return {
-    content: result.content,
-    citations: result.citations,
-    sources: result.citations.length > 0
-      ? result.citations.map((url: string) => `Perplexity Web Research: ${url}`)
-      : ["Perplexity AI Web Research"],
-  };
+  console.log(`[Perplexity] Round 1 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Web Research");
 }
 
+// ============================================================
+// ROUND 2: Deep financial data, ratios, ratings
+// ============================================================
 export async function researchFinancialsWithPerplexity(
   companyName: string,
   websiteUrl?: string,
@@ -163,74 +142,34 @@ export async function researchFinancialsWithPerplexity(
 ): Promise<PerplexityResearchResult | null> {
   if (!process.env.PERPLEXITY_API_KEY) return null;
 
-  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
-  const countryHint = country ? `, headquartered in ${country}` : "";
-  const industryHint = industry ? `, ${industry} sector` : "";
-  const divsHint = knownDivisions?.length ? `\nKnown business divisions: ${knownDivisions.join(", ")}` : "";
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  const divsList = knownDivisions?.length ? knownDivisions.join(", ") : "each of its business segments";
 
-  const systemPrompt = `You are a financial analyst specializing in annual report analysis. Extract precise financial figures, investment plans, and transformation budgets from the most recent annual report and investor presentations. Only report verified data with specific numbers. If you cannot find a figure, say "not disclosed" — never guess.`;
+  const query = `What are the key financial ratios and financial health metrics for ${co}?
 
-  const query = `I need DETAILED FINANCIAL AND OPERATIONAL DATA from the latest annual report of ${companyName}${domainHint}${industryHint}${countryHint}.${divsHint}
+1. What is ${companyName}'s operating margin, profit margin, and EBITDA margin for the latest year? And the prior year?
+2. What is ${companyName}'s return on equity (ROE) trend over the last 3-5 years?
+3. What is the debt-to-equity ratio and interest coverage ratio?
+4. What is the P/E ratio, EPS (earnings per share), EPS growth rate, and dividend yield?
+5. What is the free cash flow margin?
+6. What is ${companyName}'s total assets, total liabilities, and shareholders' equity?
+7. What is the solvency ratio (for insurers) or capital adequacy ratio (for banks)?
+8. What are the revenue/premium figures for each of these business segments: ${divsList}? Give current year AND prior year numbers with currency.
+9. What credit ratings does ${companyName} have from Fitch, AM Best, S&P, Moody's, or any other rating agency? Include the outlook (stable/positive/negative).
+10. What is ${companyName}'s combined ratio (for insurance) or cost-to-income ratio (for banking)?
+11. How many employees work in each business segment?`;
 
-**1. SEGMENT/DIVISION FINANCIALS (for each business segment)**
-- Revenue with currency (current year AND prior year)
-- Operating profit/loss per segment
-- Combined ratio or operating margin per segment (if applicable)
-- Number of employees per segment (if disclosed)
-- Key operational KPIs per segment (e.g. policies in force, claims ratio, AUM, occupancy rate)
-
-**2. GROUP P&L HIGHLIGHTS**
-- Total revenue, gross written premiums, or equivalent top-line metric
-- Operating profit / EBIT
-- Net income / profit after tax
-- Total assets
-- Shareholders' equity / net asset value
-- Return on equity (ROE)
-- Solvency ratio (for insurers) or capital adequacy ratio (for banks)
-
-**3. INVESTMENT & CAPEX**
-- Total capital expenditure (capex) for the year
-- IT spend or technology investment budget (if disclosed)
-- Major investment projects mentioned (with amounts if available)
-- Digital transformation budget or technology roadmap spending
-- R&D expenditure
-
-**4. TRANSFORMATION INITIATIVES FROM THE REPORT**
-- Specific transformation or modernization projects mentioned by name
-- Budget allocated to each (if stated)
-- Timeline or milestones mentioned
-- Technology platforms being adopted (cloud, AI, automation, etc.)
-- Organizational changes or restructuring programs
-
-**5. WORKFORCE & OPERATIONS**
-- Total employees (group level)
-- Employee breakdown by division/geography
-- Training investment
-- Outsourcing or consulting spend (if mentioned)
-- Key operational efficiency metrics
-
-**6. OUTLOOK & TARGETS**
-- Forward-looking financial targets for next 1-3 years
-- Growth targets per segment
-- Cost reduction or efficiency targets
-- Strategic plan period and name
-
-Provide EXACT FIGURES with currency and year. Reference the annual report sections where you found each data point.`;
-
-  console.log(`[Perplexity] Researching financials for ${companyName}...`);
-  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  console.log(`[Perplexity] Round 2: Financial ratios for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
   if (!result?.content) return null;
 
-  console.log(`[Perplexity] Financial research complete: ${result.content.length} chars, ${result.citations.length} citations`);
-  return {
-    content: result.content,
-    citations: result.citations,
-    sources: result.citations.length > 0
-      ? result.citations.map((url: string) => `Perplexity Financial Research: ${url}`)
-      : ["Perplexity Financial Research"],
-  };
+  console.log(`[Perplexity] Round 2 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Financial Research");
 }
 
+// ============================================================
+// ROUND 3: Projects, transformation, technology initiatives
+// ============================================================
 export async function researchProjectsWithPerplexity(
   companyName: string,
   websiteUrl?: string,
@@ -241,75 +180,32 @@ export async function researchProjectsWithPerplexity(
 ): Promise<PerplexityResearchResult | null> {
   if (!process.env.PERPLEXITY_API_KEY) return null;
 
-  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
-  const countryHint = country ? `, headquartered in ${country}` : "";
-  const industryHint = industry ? `, ${industry} sector` : "";
-  const divsHint = knownDivisions?.length ? `\nBusiness divisions: ${knownDivisions.join(", ")}` : "";
-  const revHint = revenue ? `\nAnnual revenue: ${revenue}` : "";
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  const revHint = revenue ? ` The company has annual revenue of approximately ${revenue}.` : "";
 
-  const systemPrompt = `You are a corporate strategy researcher. Find REAL, publicly announced projects, programs, and initiatives that this company is currently undertaking or has recently announced. Search press releases, investor presentations, annual reports, news articles, and corporate blogs. Only report projects you can verify from public sources.`;
+  const query = `What transformation projects and strategic initiatives is ${co} currently working on or has recently announced?${revHint}
 
-  const query = `Find ALL current and recently announced TRANSFORMATION PROJECTS, TECHNOLOGY INITIATIVES, and STRATEGIC PROGRAMS for ${companyName}${domainHint}${industryHint}${countryHint}.${divsHint}${revHint}
+1. What cloud migration, core system replacement, or IT modernization projects is ${companyName} doing? What technology vendors are involved (AWS, Azure, Salesforce, SAP, Guidewire, Duck Creek, etc.)?
+2. What AI, machine learning, or data analytics initiatives has ${companyName} announced or implemented?
+3. What major acquisitions, mergers, or strategic partnerships has ${companyName} completed or announced in the last 3 years?
+4. What regulatory compliance projects is ${companyName} working on (DORA, Solvency II, IFRS 17, CSRD, GDPR, etc.)?
+5. What customer experience or digital channel projects has ${companyName} launched — mobile apps, customer portals, chatbots, online claims, self-service tools?
+6. What process automation or RPA projects is ${companyName} running?
+7. What cost optimization, operational efficiency, or restructuring programs are underway?
+8. For each project, what is the budget or investment amount, timeline, and current status?
+9. What technology partnerships or vendor contracts has ${companyName} recently signed?`;
 
-Search for:
-
-**1. DIGITAL TRANSFORMATION & IT PROJECTS**
-- Cloud migration or modernization programs
-- Core system replacements (ERP, CRM, policy admin, claims systems)
-- Data analytics / AI / machine learning initiatives
-- Cybersecurity enhancement programs
-- Mobile app or customer portal projects
-
-**2. STRATEGIC BUSINESS PROGRAMS**
-- M&A integration projects (recent mergers or acquisitions)
-- New market entry or expansion programs
-- Product line launches or redesigns
-- Partnership or distribution channel programs
-- Cost optimization or restructuring initiatives
-
-**3. REGULATORY & COMPLIANCE PROJECTS**
-- Regulatory compliance programs (Solvency II, DORA, ESG reporting, CSRD, Basel III, etc.)
-- Risk management system upgrades
-- Reporting automation initiatives
-
-**4. CUSTOMER & OPERATIONAL INITIATIVES**
-- Customer experience transformation programs
-- Process automation (RPA, workflow) projects
-- Supply chain or distribution modernization
-- Employee experience / HR transformation
-
-**5. SUSTAINABILITY & ESG PROGRAMS**
-- Carbon reduction or net-zero programs
-- Sustainable investment initiatives
-- ESG reporting and measurement projects
-
-For EACH project found, provide:
-- The exact project name (as announced publicly)
-- Brief description (what it does)
-- Budget or investment amount (if disclosed)
-- Timeline (start/end dates or period)
-- Which business division it relates to
-- Source (press release, annual report, news article)
-- Current status (announced, in progress, completed)
-
-Also include any technology vendor partnerships mentioned (e.g., "partnered with Salesforce for CRM", "selected AWS for cloud migration").
-
-List as many real projects as you can find. Be specific — use actual project names, not generic descriptions.`;
-
-  console.log(`[Perplexity] Researching projects/initiatives for ${companyName}...`);
-  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  console.log(`[Perplexity] Round 3: Projects/initiatives for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
   if (!result?.content) return null;
 
-  console.log(`[Perplexity] Projects research complete: ${result.content.length} chars, ${result.citations.length} citations`);
-  return {
-    content: result.content,
-    citations: result.citations,
-    sources: result.citations.length > 0
-      ? result.citations.map((url: string) => `Perplexity Projects Research: ${url}`)
-      : ["Perplexity Projects Research"],
-  };
+  console.log(`[Perplexity] Round 3 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Projects Research");
 }
 
+// ============================================================
+// ROUND 4: Governance, compliance, audit
+// ============================================================
 export async function researchGovernanceOcmWithPerplexity(
   companyName: string,
   websiteUrl?: string,
@@ -318,67 +214,294 @@ export async function researchGovernanceOcmWithPerplexity(
 ): Promise<PerplexityResearchResult | null> {
   if (!process.env.PERPLEXITY_API_KEY) return null;
 
-  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
-  const industryHint = industry ? `, ${industry} sector` : "";
-  const countryHint = country ? `, headquartered in ${country}` : "";
-  const cutoffDate = new Date();
-  cutoffDate.setMonth(cutoffDate.getMonth() - 18);
-  const dateLimit = cutoffDate.toISOString().split("T")[0];
+  const co = companyCtx(companyName, websiteUrl, industry, country);
 
-  const systemPrompt = `You are a corporate governance and organizational change analyst. Find REAL governance frameworks, compliance programs, strategic OKRs, and change management initiatives. Only report information from the last 18 months (after ${dateLimit}). Only report verifiable data from public sources.`;
+  const query = `I have questions about the governance and compliance of ${co}:
 
-  const query = `Find GOVERNANCE, COMPLIANCE, OKR/STRATEGY EXECUTION, and ORGANIZATIONAL CHANGE MANAGEMENT data for ${companyName}${domainHint}${industryHint}${countryHint}.
+1. What is ${companyName}'s board structure? How many board members are there, what committees exist (audit, risk, compensation, nomination, etc.), and what percentage are independent?
+2. What regulatory compliance certifications does ${companyName} hold — ISO 27001, ISO 9001, SOX, DORA compliance, Solvency II, GDPR, etc.?
+3. Has ${companyName} received any regulatory fines, sanctions, or compliance incidents in the last 2 years?
+4. Who is ${companyName}'s external auditor and what was the most recent audit opinion (unqualified/qualified)?
+5. What risk management framework does ${companyName} use — ERM, three lines of defense, COSO, etc.?
+6. What data privacy and cybersecurity governance programs does ${companyName} have in place?
+7. What shareholder activism or proxy contests has ${companyName} faced recently?
+8. What regulatory body or bodies supervise ${companyName}?`;
 
-Only include information published or relevant after ${dateLimit}.
-
-**1. GOVERNANCE & COMPLIANCE**
-- Board structure and governance framework (board size, committees, independence ratio)
-- Regulatory compliance programs and certifications (ISO, SOX, DORA, Solvency II, GDPR, etc.)
-- Internal audit findings or governance ratings from external agencies
-- Compliance incidents, fines, or regulatory actions (last 18 months)
-- Risk management framework (ERM, three lines of defense, etc.)
-- Data privacy and cybersecurity governance programs
-
-**2. STRATEGIC OBJECTIVES & OKRs**
-- Published strategic objectives or goals for current/recent fiscal year
-- Key performance targets announced to investors (revenue growth, cost reduction, market share)
-- Strategic plan milestones and progress updates
-- Any published OKR or balanced scorecard frameworks
-- Innovation or R&D goals and investment commitments
-- Customer satisfaction or NPS targets
-
-**3. ORGANIZATIONAL CHANGE MANAGEMENT**
-- Major organizational restructuring programs (mergers, integrations, reorganizations)
-- Digital transformation adoption metrics or progress reports
-- Employee engagement scores, surveys, or culture initiatives
-- Training and upskilling programs (with scale: number of employees, budget)
-- Change communication campaigns or stakeholder engagement programs
-- Leadership development or succession planning initiatives
-- Workforce transformation (remote work, automation impact, reskilling)
-
-**4. AUDIT & ACCOUNTABILITY**
-- External auditor and audit opinion (unqualified/qualified)
-- Material weaknesses or significant deficiencies reported
-- Shareholder activism or proxy contest activity
-- ESG audit or third-party assurance providers
-- Whistleblower or ethics hotline statistics (if disclosed)
-
-For each item found, include the source (annual report page, press release, regulatory filing) and date.`;
-
-  console.log(`[Perplexity] Researching governance/OCM for ${companyName}...`);
-  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  console.log(`[Perplexity] Round 4: Governance/compliance for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
   if (!result?.content) return null;
 
-  console.log(`[Perplexity] Governance/OCM research complete: ${result.content.length} chars, ${result.citations.length} citations`);
-  return {
-    content: result.content,
-    citations: result.citations,
-    sources: result.citations.length > 0
-      ? result.citations.map((url: string) => `Perplexity Governance Research: ${url}`)
-      : ["Perplexity Governance Research"],
-  };
+  console.log(`[Perplexity] Round 4 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Governance Research");
 }
 
+// ============================================================
+// ROUND 5: OKRs, KPIs, strategic targets
+// ============================================================
+export async function researchOkrsKpisWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+  knownDivisions?: string[],
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  const divsList = knownDivisions?.length ? `Its business divisions are: ${knownDivisions.join(", ")}.` : "";
+
+  const query = `What are the OKRs (Objectives and Key Results) and KPIs for ${co}? ${divsList}
+
+1. What are ${companyName}'s published strategic objectives or OKRs for the current period? What key results or targets are associated with each objective?
+2. What revenue growth targets has ${companyName} announced for the next 1-3 years?
+3. What profitability targets does ${companyName} have — ROE targets, combined ratio targets, operating margin goals?
+4. What cost reduction or operational efficiency targets has ${companyName} set?
+5. What customer-facing KPIs does ${companyName} track — NPS scores, customer satisfaction, policy retention rates, digital adoption rates?
+6. What claims processing KPIs does ${companyName} report — average claims cycle time, claims ratio, loss ratio by segment?
+7. What digital transformation KPIs does ${companyName} measure — percentage of digital policies, online claims, app adoption, automation rates?
+8. What employee or workforce KPIs does ${companyName} track — employee engagement scores, training hours, turnover rate, diversity metrics?
+9. What solvency or capital adequacy targets does ${companyName} maintain?
+10. What market share targets or competitive positioning goals does ${companyName} have?`;
+
+  console.log(`[Perplexity] Round 5: OKRs/KPIs for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Round 5 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity OKRs & KPIs Research");
+}
+
+// ============================================================
+// ROUND 6: Climate, ESG, sustainability deep dive
+// ============================================================
+export async function researchClimateEsgWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What is the climate, ESG, and sustainability profile of ${co}?
+
+1. What ESG ratings does ${companyName} have from MSCI, Sustainalytics, CDP, ISS, or any other provider? What percentile or score?
+2. What are ${companyName}'s greenhouse gas emissions — Scope 1, Scope 2, and Scope 3 (or financed emissions)? Give the most recent figures in tonnes CO2e.
+3. Does ${companyName} have a net-zero target or carbon reduction commitment? By what year? What is the baseline year and progress so far?
+4. Does ${companyName} follow TCFD (Task Force on Climate-related Financial Disclosures)? What climate risks has it identified?
+5. What sustainability reporting standards does ${companyName} use — GRI, SASB, CSRD, integrated reporting?
+6. What renewable energy or clean energy investments has ${companyName} made?
+7. What social impact programs does ${companyName} run — financial inclusion, community programs, education initiatives?
+8. What responsible investment or sustainable finance policies does ${companyName} have?
+9. What water, biodiversity, or nature-related commitments has ${companyName} made?
+10. What is ${companyName}'s sustainability governance structure — does it have a sustainability committee, chief sustainability officer, or ESG board oversight?
+11. How many years of sustainability reporting history does ${companyName} have?`;
+
+  console.log(`[Perplexity] Round 6: Climate/ESG for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Round 6 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Climate & ESG Research");
+}
+
+// ============================================================
+// ROUND 7: Risks — enterprise, operational, regulatory, market
+// ============================================================
+export async function researchRisksWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What are the major risks facing ${co}?
+
+1. What are the top enterprise risks ${companyName} has disclosed in its annual report or risk disclosures?
+2. What market or competitive risks does ${companyName} face — new entrants, insurtechs, market disruption?
+3. What regulatory risks affect ${companyName} — upcoming regulation changes, compliance deadlines, supervisory pressure?
+4. What operational risks has ${companyName} identified — IT failures, cyber attacks, business continuity, concentration risk?
+5. What financial risks does ${companyName} face — interest rate risk, credit risk, liquidity risk, investment portfolio risk?
+6. What climate or catastrophe risks affect ${companyName} — natural disasters, extreme weather, climate change impact on claims?
+7. What geopolitical or macroeconomic risks does ${companyName} face — inflation, currency volatility, political instability?
+8. What talent or workforce risks has ${companyName} identified — skills gaps, talent retention, succession planning?
+9. What reputation or conduct risks does ${companyName} face?
+10. For each major risk, what mitigation strategies has ${companyName} put in place?`;
+
+  console.log(`[Perplexity] Round 7: Enterprise risks for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Round 7 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity Risk Research");
+}
+
+// ============================================================
+// ROUND 8: OCM — people, culture, change management, training
+// ============================================================
+export async function researchOcmPeopleWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+): Promise<PerplexityResearchResult | null> {
+  if (!process.env.PERPLEXITY_API_KEY) return null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+
+  const query = `What organizational change management, people, and culture programs does ${co} have?
+
+1. What major organizational restructuring or transformation programs has ${companyName} undertaken in the last 2-3 years?
+2. Does ${companyName} use agile, SAFe, or OKR frameworks for execution? How widely adopted are they?
+3. What employee training and upskilling programs does ${companyName} run? How many employees have been trained? What is the training budget?
+4. What digital skills or reskilling programs exist — data literacy, AI skills, cloud certification?
+5. What is ${companyName}'s employee engagement score or satisfaction index? How has it trended?
+6. What leadership development or succession planning programs does ${companyName} have?
+7. What diversity, equity, and inclusion (DEI) programs and metrics does ${companyName} report?
+8. What change communication or stakeholder engagement campaigns has ${companyName} run for its transformation programs?
+9. What is ${companyName}'s employee turnover rate? How does it compare to industry benchmarks?
+10. What workplace culture initiatives does ${companyName} promote — remote/hybrid work, wellness programs, innovation labs?
+11. What internal innovation or intrapreneurship programs does ${companyName} run?`;
+
+  console.log(`[Perplexity] Round 8: OCM/People for ${companyName}...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
+  if (!result?.content) return null;
+
+  console.log(`[Perplexity] Round 8 complete: ${result.content.length} chars, ${result.citations.length} citations`);
+  return wrapResult(result, "Perplexity OCM & People Research");
+}
+
+// ============================================================
+// DEEP DIVE: Run all 8 rounds in parallel, then do follow-up
+// rounds for any gaps found
+// ============================================================
+export async function deepResearchWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+  knownDivisions?: string[],
+  revenue?: string,
+  progressFn?: (msg: string) => void,
+): Promise<{
+  overview: PerplexityResearchResult | null;
+  financials: PerplexityResearchResult | null;
+  projects: PerplexityResearchResult | null;
+  governance: PerplexityResearchResult | null;
+  okrsKpis: PerplexityResearchResult | null;
+  climateEsg: PerplexityResearchResult | null;
+  risks: PerplexityResearchResult | null;
+  ocmPeople: PerplexityResearchResult | null;
+  followUp: PerplexityResearchResult | null;
+  combined: string;
+  allCitations: string[];
+  allSources: string[];
+}> {
+  if (!process.env.PERPLEXITY_API_KEY) {
+    console.log("[Perplexity] No API key — skipping all research");
+    return { overview: null, financials: null, projects: null, governance: null, okrsKpis: null, climateEsg: null, risks: null, ocmPeople: null, followUp: null, combined: "", allCitations: [], allSources: [] };
+  }
+
+  progressFn?.("Running 8 parallel Perplexity research rounds...");
+  console.log(`[Perplexity] Starting deep research for ${companyName} — 8 parallel rounds...`);
+
+  const [overview, financials, projects, governance, okrsKpis, climateEsg, risks, ocmPeople] = await Promise.all([
+    researchWithPerplexity(companyName, websiteUrl, industry, country),
+    researchFinancialsWithPerplexity(companyName, websiteUrl, industry, country, knownDivisions),
+    researchProjectsWithPerplexity(companyName, websiteUrl, industry, country, knownDivisions, revenue),
+    researchGovernanceOcmWithPerplexity(companyName, websiteUrl, industry, country),
+    researchOkrsKpisWithPerplexity(companyName, websiteUrl, industry, country, knownDivisions),
+    researchClimateEsgWithPerplexity(companyName, websiteUrl, industry, country),
+    researchRisksWithPerplexity(companyName, websiteUrl, industry, country),
+    researchOcmPeopleWithPerplexity(companyName, websiteUrl, industry, country),
+  ]);
+
+  const roundResults = { overview, financials, projects, governance, okrsKpis, climateEsg, risks, ocmPeople };
+  const completedRounds = Object.values(roundResults).filter(r => r !== null).length;
+  console.log(`[Perplexity] ${completedRounds}/8 rounds returned data`);
+
+  // Determine divisions from overview if not provided
+  let divNames = knownDivisions || [];
+  if (divNames.length === 0 && overview?.content) {
+    const divMatch = overview.content.match(/(?:divisions?|segments?|lines?\s+of\s+business)[:\s]*([^\n]+)/i);
+    if (divMatch) {
+      divNames = divMatch[1].split(/[,;]/).map(s => s.trim()).filter(s => s.length > 2 && s.length < 60);
+    }
+  }
+
+  // FOLLOW-UP ROUND: Ask deeper questions based on what we got
+  progressFn?.("Running follow-up deep dive questions...");
+  let followUp: PerplexityResearchResult | null = null;
+
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  const followUpQuestions: string[] = [];
+
+  // Division-specific deep dive
+  if (divNames.length > 0) {
+    divNames.forEach(div => {
+      followUpQuestions.push(`What is the revenue, operating profit, combined ratio, number of employees, and head/leader of ${companyName}'s "${div}" division for the latest fiscal year?`);
+    });
+  }
+
+  // Specific follow-ups for gaps
+  followUpQuestions.push(`What is ${companyName}'s annual IT or technology spend as a percentage of revenue?`);
+  followUpQuestions.push(`What is ${companyName}'s total capital expenditure (capex) and R&D expenditure?`);
+  followUpQuestions.push(`What sustainability goals has ${companyName} set for 2030? What measurable targets with specific numbers?`);
+  followUpQuestions.push(`What is ${companyName}'s latest annual report URL or integrated report PDF download link?`);
+
+  if (followUpQuestions.length > 0) {
+    const fQuery = `I have follow-up questions about ${co}:\n\n${followUpQuestions.map((q, i) => `${i + 1}. ${q}`).join("\n")}`;
+    console.log(`[Perplexity] Follow-up round: ${followUpQuestions.length} questions...`);
+    const fResult = await callPerplexity(SYS, fQuery, 4096, 45000);
+    if (fResult?.content) {
+      followUp = wrapResult(fResult, "Perplexity Follow-Up Research");
+      console.log(`[Perplexity] Follow-up complete: ${fResult.content.length} chars, ${fResult.citations.length} citations`);
+    }
+  }
+
+  // Combine all content
+  const allResults = [overview, financials, projects, governance, okrsKpis, climateEsg, risks, ocmPeople, followUp];
+  const allCitations = [...new Set(allResults.filter(Boolean).flatMap(r => r!.citations))];
+  const allSources = [...new Set(allResults.filter(Boolean).flatMap(r => r!.sources))];
+
+  let combined = "";
+  const sections = [
+    { label: "COMPANY OVERVIEW, LEADERSHIP & DIVISIONS", data: overview },
+    { label: "FINANCIAL RATIOS, RATINGS & SEGMENT DATA", data: financials },
+    { label: "TRANSFORMATION PROJECTS & TECHNOLOGY INITIATIVES", data: projects },
+    { label: "GOVERNANCE, COMPLIANCE & AUDIT", data: governance },
+    { label: "OKRs, KPIs & STRATEGIC TARGETS", data: okrsKpis },
+    { label: "CLIMATE, ESG & SUSTAINABILITY", data: climateEsg },
+    { label: "ENTERPRISE RISKS & MITIGATION", data: risks },
+    { label: "ORGANIZATIONAL CHANGE, PEOPLE & CULTURE", data: ocmPeople },
+    { label: "FOLLOW-UP DEEP DIVE (Division Details, Capex, IT Spend)", data: followUp },
+  ];
+
+  for (const section of sections) {
+    if (section.data) {
+      combined += `\n--- PERPLEXITY: ${section.label} ---\n${section.data.content}\n`;
+    }
+  }
+
+  if (allCitations.length > 0) {
+    combined += "\n--- WEB SOURCES CITED ---\n";
+    allCitations.forEach((url, i) => {
+      combined += `[${i + 1}] ${url}\n`;
+    });
+  }
+
+  console.log(`[Perplexity] Deep research complete: ${combined.length} total chars, ${allCitations.length} unique citations across ${completedRounds + (followUp ? 1 : 0)} rounds`);
+
+  return { overview, financials, projects, governance, okrsKpis, climateEsg, risks, ocmPeople, followUp, combined, allCitations, allSources };
+}
+
+// ============================================================
+// TARGETED GAP FILL: Ask specific questions about missing data
+// ============================================================
 export async function enrichDivisionGaps(
   companyName: string,
   divisions: Array<{ name: string; revenue?: string; head?: string }>,
@@ -411,41 +534,29 @@ export async function enrichDivisionGaps(
 
   console.log(`[Perplexity Enrichment] Gaps: ${divsNeedingRevenue.length} divisions need revenue, ${divsNeedingHeads.length} need heads, CFO ${needsCfo ? "needed" : "known"}`);
 
-  const domainHint = websiteUrl ? ` (website: ${websiteUrl})` : "";
-  const countryHint = country ? `, headquartered in ${country}` : "";
-  const industryHint = industry ? `, ${industry} sector` : "";
-
-  const systemPrompt = `You are a corporate research analyst. Find SPECIFIC, VERIFIED data for the questions asked. Only report what you can confirm from public sources — annual reports, investor presentations, press releases, corporate websites. If you cannot find a specific data point, say "not found" — never guess.`;
-
-  let queryParts: string[] = [];
+  const co = companyCtx(companyName, websiteUrl, industry, country);
+  let questions: string[] = [];
 
   if (divsNeedingRevenue.length > 0) {
-    queryParts.push(`**DIVISION REVENUE DATA NEEDED:**
-Find the revenue/premium figures for each of these specific business divisions/segments of ${companyName}${domainHint}${industryHint}${countryHint}:
-${divsNeedingRevenue.map((d, i) => `${i + 1}. "${d.name}" — what is the annual revenue/premium income for this division?`).join("\n")}
-
-Look in the latest annual report, investor presentations, earnings releases, and analyst reports. Each division may be called by a different name in the reports (e.g. "Life Insurance" may be reported as "Vida" or "Life & Savings"). Map them accordingly.
-For each division, provide: Division Name → Revenue figure (with currency), Year, Source document.`);
+    divsNeedingRevenue.forEach(d => {
+      questions.push(`What is the annual revenue or premium income for ${companyName}'s "${d.name}" division/segment? Give the amount with currency and year.`);
+    });
   }
 
   if (divsNeedingHeads.length > 0) {
-    queryParts.push(`**DIVISION LEADERSHIP NEEDED:**
-Who leads each of these divisions at ${companyName}?
-${divsNeedingHeads.map((d, i) => `${i + 1}. "${d.name}" — who is the head/VP/director/general manager of this division?`).join("\n")}
-
-Search for: Chief Underwriting Officer, VP of [division], General Manager of [division], Division Director, Head of [division]. Check LinkedIn, press releases, and corporate governance pages.
-For each: Division Name → Leader full name, Title, Source.`);
+    divsNeedingHeads.forEach(d => {
+      questions.push(`Who is the head, VP, or general manager of ${companyName}'s "${d.name}" division? Give their full name and title.`);
+    });
   }
 
   if (needsCfo) {
-    queryParts.push(`**CFO IDENTIFICATION NEEDED:**
-Who is the current Chief Financial Officer (CFO) of ${companyName}? Provide the full name, appointment date if known, and source.`);
+    questions.push(`Who is the current CFO (Chief Financial Officer) of ${companyName}? Give their full name.`);
   }
 
-  const query = queryParts.join("\n\n");
+  const query = `I have specific questions about ${co}:\n\n${questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}`;
 
-  console.log(`[Perplexity Enrichment] Sending targeted enrichment query (${query.length} chars)...`);
-  const result = await callPerplexity(systemPrompt, query, 4096, 45000);
+  console.log(`[Perplexity Enrichment] Sending ${questions.length} targeted questions...`);
+  const result = await callPerplexity(SYS, query, 4096, 45000);
   if (!result?.content) {
     console.log("[Perplexity Enrichment] No response from targeted enrichment");
     return null;
@@ -464,6 +575,9 @@ Who is the current Chief Financial Officer (CFO) of ${companyName}? Provide the 
   } as any;
 }
 
+// ============================================================
+// UTILITY: Build context string from a single result
+// ============================================================
 export function buildPerplexityContext(result: PerplexityResearchResult): string {
   let context = result.content;
 

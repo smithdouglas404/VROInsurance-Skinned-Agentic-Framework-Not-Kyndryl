@@ -1,0 +1,49 @@
+Pacífico Seguros does not publicly publish a fixed list of OKRs, but you can infer reasonable OKRs from its strategy: profitable growth, operational efficiency, digital/experience, and solvency/capital strength. Below are examples of plausible OKRs you could use if you are designing OKRs for a Pacífico‑like insurer in Peru.
+
+Profitable growth
+Objective: Grow profitably in core lines while protecting technical margins.
+
+KR1: Increase gross written premiums by 8–10% year‑on‑year in motor, health and SME segments.
+
+KR2: Maintain combined ratio below 95% in non‑life and medical lines.
+
+KR3: Keep ROE above 20% and net income growth above inflation.
+
+Operational excellence and loss ratio
+Objective: Improve operational efficiency and loss performance.
+
+KR1: Reduce average claims cycle time by 20% for auto and health.
+
+KR2: Cut operating expense ratio by 1–2 percentage points via process automation.
+
+KR3: Reduce loss ratio in targeted portfolios by 3–5 percentage points through pricing and underwriting actions.
+
+Digital transformation and customer experience
+Objective: Accelerate digital adoption and enhance customer experience.
+
+KR1: Achieve 60–70% of policies issued or serviced through digital channels (web, app, brokers’ portals).
+
+KR2: Improve NPS by 10 points in motor and health.
+
+KR3: Launch at least three new digital journeys (online claims FNOL, self‑service endorsements, SME quote/bind).
+
+Capital, solvency, and risk
+Objective: Maintain strong capitalization and risk profile aligned with rating agencies.
+
+KR1: Keep regulatory solvency ratio above internal target (e.g., 1.3–1.5x minimum).
+
+KR2: Maintain ratings at current levels (Fitch BBB+/A‑ local, AM Best A‑ equivalent) with Stable outlook.
+
+KR3: Limit exposure to high‑risk assets to under a specified percentage of the investment portfolio.
+
+People and agile / OKR culture
+Objective: Embed agile and OKR‑driven execution across the organization.
+
+KR1: 100% of strategic squads and business units define and track quarterly OKRs aligned to corporate goals.
+
+KR2: Train at least 80% of leaders in OKR and agile practices; achieve >90% completion of OKR check‑ins each quarter.
+​
+
+KR3: Improve internal engagement scores by 5 points in teams under the new model.
+
+If you tell me which area you care about (e.g., claims, sales, digital, risk), I can rewrite these OKRs to be more concrete and closer to your context.

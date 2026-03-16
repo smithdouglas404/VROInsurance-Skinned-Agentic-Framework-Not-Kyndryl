@@ -227,7 +227,7 @@ export function extractPdfLinksFromHtml(html: string, baseUrl: string): { annual
   const annualReports: string[] = [];
   const sfcrReports: string[] = [];
 
-  const linkRegex = /<a[^>]+href=["']([^"']+\.pdf)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const linkRegex = /<a[^>]+href=["']([^"']+\.pdf[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
   let match;
 
   while ((match = linkRegex.exec(html)) !== null) {

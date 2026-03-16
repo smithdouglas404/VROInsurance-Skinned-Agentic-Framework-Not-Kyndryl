@@ -18,7 +18,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, extractTextFromPdfUrl, extractPdfLinksFromHtml, fetchPageHtml, type EuropeanCompanyData } from "./europeanDataClient";
-import { researchWithPerplexity, researchFinancialsWithPerplexity, researchProjectsWithPerplexity, researchGovernanceOcmWithPerplexity, buildPerplexityContext, enrichDivisionGaps, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1181,86 +1181,60 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     console.error("[Research] Website scrape failed (non-fatal):", err);
   }
 
-  let perplexityFinancialData: PerplexityResearchResult | null = null;
-  let perplexityFinancialContext = "";
-  let perplexityProjectsData: PerplexityResearchResult | null = null;
-  let perplexityProjectsContext = "";
-  let perplexityGovernanceData: PerplexityResearchResult | null = null;
-  let perplexityGovernanceContext = "";
+  let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
 
   try {
-    await progress("Running Perplexity web research (4 calls)...", 45);
-    console.log(`[Research] Step 1d: Running Perplexity web research (4 parallel calls) for "${companyName}"...`);
+    await progress("Running Perplexity deep research (8 rounds + follow-up)...", 40);
+    console.log(`[Research] Step 1d: Running Perplexity DEEP RESEARCH (8 parallel rounds + follow-up) for "${companyName}"...`);
     const fmpWebsite = fmpData?.profile?.website;
     const fmpIndustryStr = fmpData?.profile?.industry;
     const fmpCountryStr = fmpData?.profile?.country;
-    const [pxGeneral, pxFinancial, pxProjects, pxGovernance] = await Promise.all([
-      researchWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
-      researchFinancialsWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
-      researchProjectsWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
-      researchGovernanceOcmWithPerplexity(companyName, fmpWebsite, fmpIndustryStr, fmpCountryStr),
-    ]);
-    if (pxGeneral) {
-      perplexityData = pxGeneral;
-      perplexityContext = buildPerplexityContext(pxGeneral);
-      console.log(`[Research] Perplexity general data: ${pxGeneral.citations.length} citations, ${pxGeneral.content.length} chars`);
-      await finding("source", "Web Research (General)", `${pxGeneral.citations.length} citations, ${Math.round(pxGeneral.content.length / 1000)}K chars`, "🔍");
-    }
-    if (pxFinancial) {
-      perplexityFinancialData = pxFinancial;
-      perplexityFinancialContext = buildPerplexityContext(pxFinancial);
-      console.log(`[Research] Perplexity financial data: ${pxFinancial.citations.length} citations, ${pxFinancial.content.length} chars`);
-      await finding("source", "Web Research (Financials)", `${pxFinancial.citations.length} citations found`, "💰");
-    }
-    if (pxProjects) {
-      perplexityProjectsData = pxProjects;
-      perplexityProjectsContext = buildPerplexityContext(pxProjects);
-      console.log(`[Research] Perplexity projects data: ${pxProjects.citations.length} citations, ${pxProjects.content.length} chars`);
-      await finding("source", "Web Research (Projects)", `${pxProjects.citations.length} citations found`, "🚀");
-    }
-    if (pxGovernance) {
-      perplexityGovernanceData = pxGovernance;
-      perplexityGovernanceContext = buildPerplexityContext(pxGovernance);
-      console.log(`[Research] Perplexity governance/OCM data: ${pxGovernance.citations.length} citations, ${pxGovernance.content.length} chars`);
-      await finding("source", "Web Research (Governance)", `${pxGovernance.citations.length} citations found`, "⚖️");
-    }
-    if (!pxGeneral && !pxFinancial && !pxProjects && !pxGovernance) {
+
+    pxDeepResult = await deepResearchWithPerplexity(
+      companyName,
+      fmpWebsite,
+      fmpIndustryStr,
+      fmpCountryStr,
+      undefined,
+      undefined,
+      async (msg) => { await progress(msg, 45); },
+    );
+
+    if (pxDeepResult.combined.length > 0) {
+      perplexityData = pxDeepResult.overview;
+      perplexityContext = pxDeepResult.combined;
+      const roundCount = [pxDeepResult.overview, pxDeepResult.financials, pxDeepResult.projects, pxDeepResult.governance, pxDeepResult.okrsKpis, pxDeepResult.climateEsg, pxDeepResult.risks, pxDeepResult.ocmPeople, pxDeepResult.followUp].filter(Boolean).length;
+      console.log(`[Research] Perplexity deep research: ${roundCount} rounds, ${pxDeepResult.allCitations.length} citations, ${pxDeepResult.combined.length} chars total`);
+      await finding("source", "Deep Web Research", `${roundCount} research rounds completed, ${pxDeepResult.allCitations.length} citations, ${Math.round(pxDeepResult.combined.length / 1000)}K chars`, "🔍");
+      if (pxDeepResult.financials) await finding("source", "Financial Ratios & Ratings", `${pxDeepResult.financials.citations.length} sources with ratios, credit ratings, segment data`, "💰");
+      if (pxDeepResult.okrsKpis) await finding("source", "OKRs & KPIs", `Strategic objectives, key results, and performance targets`, "🎯");
+      if (pxDeepResult.climateEsg) await finding("source", "Climate & ESG", `ESG ratings, emissions data, sustainability commitments`, "🌍");
+      if (pxDeepResult.risks) await finding("source", "Enterprise Risks", `Risk categories, mitigation strategies`, "⚠️");
+      if (pxDeepResult.ocmPeople) await finding("source", "People & Change Mgmt", `Training programs, engagement scores, change initiatives`, "👥");
+      if (pxDeepResult.projects) await finding("source", "Projects & Initiatives", `Transformation projects, tech investments`, "🚀");
+      if (pxDeepResult.governance) await finding("source", "Governance & Compliance", `Board structure, certifications, audit data`, "⚖️");
+    } else {
       console.log(`[Research] No Perplexity data available for "${companyName}"`);
       await finding("source", "Web Research", "No web research data available", "⭕");
     }
   } catch (err) {
-    console.error("[Research] Perplexity lookup failed (non-fatal):", err);
+    console.error("[Research] Perplexity deep research failed (non-fatal):", err);
   }
 
-  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext || !!perplexityFinancialContext || !!perplexityProjectsContext || !!perplexityGovernanceContext;
+  const hasExternalData = !!edgarContext || !!websiteContext || !!fmpContext || !!dnbContext || !!europeanContext || !!perplexityContext;
   if (!hasExternalData) {
     console.log(`[Research] No external data found — AI will rely on training data. Consider uploading documents for better results.`);
   }
 
-  await progress("Extracting company data with AI (14 questions)...", 55);
+  await progress("Extracting company data with AI...", 55);
   console.log(`[Research] Step 2: Formatting research into dashboard JSON for "${companyName}"...`);
 
   let researchData = `=== COLLECTED RESEARCH DATA FOR "${companyName}" ===\n`;
   const sourcesList: string[] = [];
 
   if (perplexityContext) {
-    researchData += `\n--- PERPLEXITY WEB RESEARCH (Primary Source — real-time internet search with citations) ---\n${perplexityContext}\n`;
-    sourcesList.push("Perplexity Web Research");
-  }
-
-  if (perplexityFinancialContext) {
-    researchData += `\n--- PERPLEXITY FINANCIAL DATA (Annual Report & Segment Financials) ---\n${perplexityFinancialContext}\n`;
-    sourcesList.push("Perplexity Financial Research");
-  }
-
-  if (perplexityProjectsContext) {
-    researchData += `\n--- PERPLEXITY PROJECTS RESEARCH (Real Transformation Projects & Initiatives) ---\n${perplexityProjectsContext}\n`;
-    sourcesList.push("Perplexity Projects Research");
-  }
-
-  if (perplexityGovernanceContext) {
-    researchData += `\n--- PERPLEXITY GOVERNANCE & OCM RESEARCH (Compliance, OKRs, Change Management, Audit) ---\n${perplexityGovernanceContext}\n`;
-    sourcesList.push("Perplexity Governance & OCM Research");
+    researchData += `\n${perplexityContext}\n`;
+    sourcesList.push(...(pxDeepResult?.allSources || ["Perplexity Deep Research"]));
   }
 
   if (edgarContext) {
@@ -1290,7 +1264,7 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   const baseContext = `You are a data formatter. Use ONLY the research data below. Do NOT invent facts.
 ${researchData}
 ${!hasExternalData ? `NOTE: No external data available. Use your knowledge of "${companyName}" but keep confidence low.\n` : ""}
-DATA PRIORITY: EDGAR > FMP > D&B > European IR > Perplexity > Website
+DATA PRIORITY: Perplexity Deep Research (PRIMARY — 8 rounds of targeted questions) > EDGAR > FMP > D&B > European IR > Website
 Company: ${companyName}`;
 
   const INDUSTRY_KPIS = `Insurance: Combined Ratio, Loss Ratio, Expense Ratio, Solvency Ratio, Retention Rate, Claims Frequency, Investment Yield
@@ -1643,11 +1617,11 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
       }
 
       if (annualReportPdfText && annualReportPdfText.length > 200) {
-        console.log(`[Research] Extracting segment financials from annual report PDF text...`);
-        const segmentExtraction = await callFormatter(`You are given the text content of a company's annual report. Extract the revenue/premium figures for each business division/segment.
+        console.log(`[Research] Extracting segment financials from annual report PDF text via Sonnet...`);
+        const pdfPrompt = `You are given the text content of a company's annual report. Extract the revenue/premium figures for each business division/segment.
 
-ANNUAL REPORT TEXT (first 25000 chars):
-${annualReportPdfText.substring(0, 25000)}
+ANNUAL REPORT TEXT (first 30000 chars):
+${annualReportPdfText.substring(0, 30000)}
 
 ALL COMPANY DIVISIONS (for context):
 ${divNamesForSearch.map((n, i) => `${i + 1}. ${n}${divNamesNeedingRevenue.includes(n) ? " ⚠️ NEEDS REVENUE DATA" : ""}`).join("\n")}
@@ -1659,13 +1633,40 @@ Return JSON with the financial data. Use the EXACT division name from the list a
 {"segmentFinancials":[{"divisionName":"Exact division name from list above","revenue":"€9.6B","revenueLastYear":"€8.9B","yoyChange":"+7.8%","source":"page X of annual report"}]}
 
 RULES:
-- Match each division to the closest segment in the annual report (e.g. "Non-Life Insurance" might be "P&C" or "Danni" in Italian reports)
+- The annual report may be in ANY language (Italian, Spanish, Portuguese, French, German, etc.). You MUST read and understand the content regardless of language.
+- Match each division to the closest segment in the annual report:
+  * Italian: "Danni" = Non-Life, "Vita" = Life, "Premi" = Premiums, "Ricavi" = Revenue
+  * Spanish: "Seguros de Vida" = Life Insurance, "Seguros Generales" = General/Non-Life, "Primas" = Premiums, "Primas netas" = Net premiums, "Ingresos" = Revenue, "Ramos" = Lines of business, "Siniestros" = Claims, "Resultado técnico" = Technical result
+  * Portuguese: "Seguros de Vida" = Life, "Prêmios" = Premiums, "Receita" = Revenue
+  * French: "Assurance Vie" = Life, "Primes" = Premiums, "Chiffre d'affaires" = Revenue
+  * German: "Lebensversicherung" = Life, "Beiträge" = Premiums, "Umsatz" = Revenue
 - IMPORTANT: "divisionName" must be the EXACT name from the division list above, not the name from the annual report
-- Use the EXACT currency and format from the report (e.g. €9,612m = "€9.6B")
+- Use the EXACT currency and format from the report (e.g. €9,612m = "€9.6B", S/1,234M = "S/1.2B")
+- For Peruvian Soles use "S/" prefix. For other currencies, use the symbol from the report
 - Convert millions to billions where appropriate for readability
+- Look for tables with "primas netas" (net premiums), "primas brutas" (gross premiums), segment breakdowns, or notes to the financial statements
 - If a segment cannot be found in the report, omit it from the array
 - Never return "0" or "€0" — only return real figures
-- Include ALL divisions you can find data for, but especially prioritize those marked ⚠️`, "segment-financials-from-pdf", 4000);
+- Include ALL divisions you can find data for, but especially prioritize those marked ⚠️`;
+
+        let segmentExtraction: any = null;
+        const pdfStart = Date.now();
+        try {
+          const sonnetMsg = await anthropic.messages.create({
+            model: "claude-sonnet-4-5",
+            max_tokens: 4000,
+            messages: [
+              { role: "user", content: `You are a data formatter. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${pdfPrompt}` }
+            ],
+          });
+          const text = sonnetMsg.content[0]?.type === "text" ? sonnetMsg.content[0].text : "";
+          const elapsed = ((Date.now() - pdfStart) / 1000).toFixed(1);
+          console.log(`[Research] Section segment-financials-from-pdf complete via Sonnet (${elapsed}s, ${text.length} chars)`);
+          segmentExtraction = parseJsonResponse(text, "segment-financials-from-pdf");
+        } catch (sonnetErr: any) {
+          console.warn(`[Research] Sonnet failed for PDF extraction: ${sonnetErr.message} — falling back to Grok`);
+          segmentExtraction = await callFormatter(pdfPrompt, "segment-financials-from-pdf", 4000);
+        }
 
         if (segmentExtraction?.segmentFinancials?.length > 0) {
           console.log(`[Research] Segment extraction returned ${segmentExtraction.segmentFinancials.length} segments: ${segmentExtraction.segmentFinancials.map((s: any) => `"${s.divisionName}" (${s.revenue || "no rev"})`).join(", ")}`);
