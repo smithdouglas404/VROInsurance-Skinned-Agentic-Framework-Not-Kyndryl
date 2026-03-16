@@ -582,6 +582,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async seedDemoData(): Promise<void> {
+    const appliedCfg = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.status, "applied")).limit(1);
+    if (appliedCfg.length > 0) return;
     const existingBUs = await db.select().from(businessUnits).limit(1);
     if (existingBUs.length > 0) return;
 
@@ -1986,6 +1988,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async seedDivisions(): Promise<void> {
+    const appliedCfg = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.status, "applied")).limit(1);
+    if (appliedCfg.length > 0) return;
     const existing = await db.select().from(divisions).limit(1);
     if (existing.length > 0) return;
 
@@ -2193,6 +2197,8 @@ export class DatabaseStorage implements IStorage {
   // ============================================================================
   
   async seedCompanyData(): Promise<void> {
+    const appliedCfg = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.status, "applied")).limit(1);
+    if (appliedCfg.length > 0) return;
     const existing = await db.select().from(companyOverview).where(eq(companyOverview.configId, "default")).limit(1);
     if (existing.length > 0) {
       console.log("[Seed] Company data already exists, skipping...");

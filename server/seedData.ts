@@ -3,12 +3,21 @@ import {
   divisions, divisionKpis, divisionOkrs, divisionRisks,
   companyOverview, alerts, climateMetrics,
   enterpriseRiskCategories, enterpriseRisks, benchmarks,
-  strategicThemes, valueStreams, arts, teams, epics, programIncrements, sprints, risks, projectFinancials
+  strategicThemes, valueStreams, arts, teams, epics, programIncrements, sprints, risks, projectFinancials,
+  whiteLabelConfigs
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
 export async function seedAllData() {
   try {
+    const appliedConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+      .from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.status, "applied"))
+      .limit(1);
+    if (appliedConfigs.length > 0) {
+      console.log(`[seedAllData] Skipping seed — applied config exists: "${appliedConfigs[0].companyName}" (${appliedConfigs[0].id}). Dashboard data is managed by applyWhiteLabel().`);
+      return;
+    }
     await seedDivisions();
     await seedCompanyOverview();
     await seedAlerts();
