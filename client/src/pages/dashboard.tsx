@@ -735,13 +735,17 @@ function DashboardContent() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-xs text-gray-500">{segment.name}</p>
-                      <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
-                      {hasFinancialData(segment.changePercent) ? (
-                        <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
-                          {formatPercent(segment.changePercent)}
-                        </Badge>
+                      {hasFinancialData(segment.profit2024) ? (
+                        <>
+                          <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                          {hasFinancialData(segment.changePercent) ? (
+                            <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                              {formatPercent(segment.changePercent)}
+                            </Badge>
+                          ) : null}
+                        </>
                       ) : (
-                        <span className="text-xs text-slate-400 mt-1 inline-block">Data Pending</span>
+                        <p className="text-sm font-medium mt-1" style={{ color: segment.color || '#333' }}>View Details</p>
                       )}
                     </div>
                     <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
