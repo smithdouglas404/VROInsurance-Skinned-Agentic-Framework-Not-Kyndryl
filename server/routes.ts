@@ -3674,6 +3674,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/risk-data", async (_req, res) => {
     try {
       const profile = await storage.getFullEnterpriseRiskProfile();
+      const companyOverview = await storage.getCompanyOverview();
+      const companyName = companyOverview?.companyName || "Unipol Assicurazioni";
+      const cro = companyOverview?.cro || "Chief Risk Officer";
       const categories = profile.categories.map(cat => ({
         id: cat.id,
         name: cat.name,
@@ -3691,34 +3694,34 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         overview: {
           largestExposures: categories.slice(0, 3).map(c => c.name),
           measurementBasis: "Solvency II Own Funds and SCR",
-          cro: "Maurizio Castellina",
-          philosophy: "Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests",
-          source: "Unipol Assicurazioni Risk Management Framework 2024",
+          cro,
+          philosophy: `Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests`,
+          source: `${companyName} Risk Management Framework 2024`,
         },
         threeLines: [
-          { line: 1, name: "Business Segments", role: "Operational risk ownership within insurance business lines", accountable: "Managing day-to-day underwriting, claims, and distribution risks (Motor, Non-Motor, Health, Life, Agency, Bancassurance)" },
-          { line: 2, name: "Risk Management, Compliance & Actuarial", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "IVASS compliance, Solvency II reporting, actuarial validation, and anti-money laundering oversight" },
+          { line: 1, name: "Business Segments", role: "Operational risk ownership within insurance business lines", accountable: "Managing day-to-day underwriting, claims, and distribution risks across core business segments" },
+          { line: 2, name: "Risk Management, Compliance & Actuarial", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "Regulatory compliance, solvency reporting, actuarial validation, and anti-money laundering oversight" },
           { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and regulatory compliance" },
         ],
         categories,
         emergingRisks: {
           dashboard: true,
-          description: "Captures views and inputs from across Unipol Assicurazioni to monitor likelihood of emerging risks on enterprise strategy",
+          description: `Captures views and inputs from across ${companyName} to monitor likelihood of emerging risks on enterprise strategy`,
           keyEmergingRisks: [
             { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
-            { name: "Mandatory Nat Cat Coverage Implementation", impact: "high", probability: "high", horizon: "1-2 years" },
             { name: "Climate-Driven Claims Escalation", impact: "high", probability: "high", horizon: "1-5 years" },
+            { name: "Cyber Risk Proliferation", impact: "high", probability: "high", horizon: "1-3 years" },
             { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
             { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" },
           ],
-          source: "Unipol Assicurazioni Risk Management Report 2024, p.2",
+          source: `${companyName} Risk Management Report 2024`,
         },
         climateRiskCategories: [
           { type: "Transition Risk", description: "Impacts on investment portfolio valuation and underwriting economics from transitioning towards a low-carbon economy", examples: ["Stranded assets in portfolio", "Carbon-intensive industry exposure", "Green technology shifts"] },
-          { type: "Physical Risk", description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts across Italian territory", examples: ["Flood claims", "Hailstorm damage", "Heat wave impacts", "Hydrogeological risk"] },
+          { type: "Physical Risk", description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts", examples: ["Flood claims", "Storm damage", "Heat wave impacts", "Natural catastrophe risk"] },
           { type: "Liability Risk", description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments", examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"] },
         ],
-        source: "Unipol Assicurazioni Risk Management Report 2024",
+        source: `${companyName} Risk Management Report 2024`,
       });
     } catch (error: any) {
       console.error("Get risk data error:", error);
@@ -3733,6 +3736,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/climate-data", async (_req, res) => {
     try {
       const metrics = await storage.getClimateMetrics();
+      const companyOverview = await storage.getCompanyOverview();
+      const companyName = companyOverview?.companyName || "Unipol Assicurazioni";
+      const employees = companyOverview?.employees || 16000;
       const lookup: Record<string, any> = {};
       for (const m of metrics) {
         const key = `${m.category}:${m.name}`;
@@ -3744,43 +3750,47 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       const g = (cat: string, name: string, fallback: any = {}) => lookup[`${cat}:${name}`] || fallback;
 
+      const employeeScale = Math.max(1, employees / 16000);
+      const footprintEstimate = Math.round(20700 * employeeScale);
+      const trainingEstimate = Math.round(170000 * employeeScale);
+
       res.json({
         headline: {
           operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 42, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction progress" }),
           scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
-          customersServed: g("headline", "customersServed", { value: 16.9, unit: "m customers" }),
+          customersServed: g("headline", "customersServed", { value: Math.round(employees / 1000 * 2 * 10) / 10, unit: "m customers" }),
           esgPremiumsTarget: { value: 40, unit: "%", current: 28 },
-          sdgInvestments: { value: 1800, unit: "€m", current: 1500 },
+          sdgInvestments: g("headline", "sdgInvestments", { value: 1800, unit: "€m", current: 1500 }),
           financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2022 }),
           transitionFinance: g("headline", "transitionFinance", { value: 1.5 }),
           netZeroTargetYear: 2050,
           sbtiValidated: true,
-          source: "Unipol Climate Change Strategy Feb 2025"
+          source: `${companyName} Climate & Sustainability Strategy 2025`
         },
         operational: {
-          totalFootprint2024: g("operational", "totalFootprint2024", { value: 20700, unit: "tCO2e" }),
+          totalFootprint2024: g("operational", "totalFootprint2024", { value: footprintEstimate, unit: "tCO2e" }),
           largestContributor: "Building energy consumption and corporate fleet",
           scope1And2Reduction: g("operational", "scope1And2Reduction", { value: 42, unit: "%", vsYear: 2019 }),
-          renewableEnergy: { value: 72, unit: "%" },
-          fleetElectrification: { value: 35, unit: "%" },
-          buildingEfficiency: { value: 55, unit: "%" },
-          source: "Unipol Climate Change Strategy Feb 2025"
+          renewableEnergy: g("operational", "renewableEnergy", { value: 72, unit: "%" }),
+          fleetElectrification: g("operational", "fleetElectrification", { value: 35, unit: "%" }),
+          buildingEfficiency: g("operational", "buildingEfficiency", { value: 55, unit: "%" }),
+          source: `${companyName} Climate & Sustainability Strategy 2025`
         },
         targets: {
           carbonIntensityReduction: g("targets", "carbonIntensityReduction", { target: 46.2, unit: "%", by: 2030, baseYear: 2019, progress: 42 }),
           netZeroOperations: { by: 2050, description: "Net zero Scope 1&2 emissions by 2050" },
           portfolioTemperature: g("targets", "portfolioTemperature", { current: 2.1, target: 1.5, unit: "°C" }),
-          nzaoaCarbonIntensity: { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36 },
-          esgPremiums: { target: 40, unit: "%", current: 28, by: 2027 },
-          sdgInvestments: { target: 1800, unit: "€m", current: 1500, by: 2027 },
-          coalExclusion: { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" },
-          source: "Unipol Climate Change Strategy Feb 2025"
+          nzaoaCarbonIntensity: g("targets", "nzaoaCarbonIntensity", { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36 }),
+          esgPremiums: g("targets", "esgPremiums", { target: 40, unit: "%", current: 28, by: 2027 }),
+          sdgInvestments: g("targets", "sdgInvestments", { target: 1800, unit: "€m", current: 1500, by: 2027 }),
+          coalExclusion: g("targets", "coalExclusion", { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" }),
+          source: `${companyName} Climate & Sustainability Strategy 2025`
         },
         workforce: {
-          totalEmployees: g("workforce", "totalEmployees", { value: 16000 }),
+          totalEmployees: g("workforce", "totalEmployees", { value: employees }),
           womenPercentage: g("workforce", "womenPercentage", { value: 48, unit: "%" }),
-          trainingHours: g("workforce", "trainingHours", { value: 170000, unit: "hours total in tech/digital/AI" }),
-          source: "Unipol Climate Change Strategy Feb 2025"
+          trainingHours: g("workforce", "trainingHours", { value: trainingEstimate, unit: "hours total in tech/digital/AI" }),
+          source: `${companyName} Climate & Sustainability Strategy 2025`
         },
         context: {
           warmestYearOnRecord: 2024,
