@@ -6246,7 +6246,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/white-label/research-queue", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/research-queue", async (req, res) => {
     try {
       const { getAllJobs } = await import("./researchJobProcessor");
       const jobs = await getAllJobs();
