@@ -19,7 +19,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, QuotaExhaustedError, type PerplexityResearchResult } from "./perplexityClient";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -1343,10 +1343,16 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       extractPerplexity(0), extractPerplexity(1), extractPerplexity(2), extractPerplexity(3), extractPerplexity(4), extractPerplexity(5)
     ];
     const perplexityNames = ["deepResearch", "segments", "executives", "transformation", "segmentOkrs", "deals"];
+    let quotaHit = false;
     for (let i = 0; i < perplexitySettled.length; i++) {
       if (perplexitySettled[i].status === "rejected") {
-        console.warn(`[Research] ⚠ Perplexity "${perplexityNames[i]}" failed: ${(perplexitySettled[i] as any).reason?.message || "unknown"}`);
+        const reason = (perplexitySettled[i] as any).reason;
+        console.warn(`[Research] ⚠ Perplexity "${perplexityNames[i]}" failed: ${reason?.message || "unknown"}`);
+        if (reason instanceof QuotaExhaustedError) quotaHit = true;
       }
+    }
+    if (quotaHit) {
+      throw new QuotaExhaustedError("Perplexity API quota exhausted during deep research");
     }
 
     pxDeepResult = deepResult;
@@ -1400,6 +1406,10 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       await finding("source", "Web Research", "No data available", "⭕");
     }
   } catch (err) {
+    if (err instanceof QuotaExhaustedError) {
+      console.error("[Research] ❌ Perplexity quota exhausted — pausing for retry");
+      throw err;
+    }
     console.error("[Research] Perplexity deep research failed:", err);
   }
 

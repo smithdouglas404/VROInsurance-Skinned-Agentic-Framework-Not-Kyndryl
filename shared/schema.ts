@@ -2052,6 +2052,8 @@ export const researchJobs = pgTable("research_jobs", {
   findings: text("findings"),
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
+  quotaRetryAt: timestamp("quota_retry_at"),
+  quotaCheckCount: integer("quota_check_count").default(0),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

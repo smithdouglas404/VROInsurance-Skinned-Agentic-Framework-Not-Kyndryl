@@ -4,6 +4,69 @@ export interface PerplexityResearchResult {
   sources: string[];
 }
 
+export class QuotaExhaustedError extends Error {
+  constructor(message = "Perplexity API quota exhausted") {
+    super(message);
+    this.name = "QuotaExhaustedError";
+  }
+}
+
+let quotaExhausted = false;
+let quotaExhaustedAt: number | null = null;
+
+export function isQuotaExhausted(): boolean {
+  return quotaExhausted;
+}
+
+export function getQuotaExhaustedAt(): number | null {
+  return quotaExhaustedAt;
+}
+
+export function resetQuotaFlag(): void {
+  quotaExhausted = false;
+  quotaExhaustedAt = null;
+}
+
+export async function checkQuotaAvailability(): Promise<boolean> {
+  const apiKey = process.env.PERPLEXITY_API_KEY;
+  if (!apiKey) return false;
+
+  try {
+    const response = await fetch(PERPLEXITY_API_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "sonar",
+        messages: [
+          { role: "user", content: "ping" },
+        ],
+        max_tokens: 5,
+        temperature: 0,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (response.status === 401) {
+      const text = await response.text().catch(() => "");
+      if (text.includes("insufficient_quota") || text.includes("exceeded")) {
+        return false;
+      }
+    }
+
+    if (response.ok) {
+      console.log("[Perplexity] Quota check: API available again");
+      resetQuotaFlag();
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 const PERPLEXITY_API_URL = "https://api.perplexity.ai/chat/completions";
 const MODEL = "sonar-pro";
 
@@ -40,6 +103,11 @@ async function callPerplexity(
     if (!response.ok) {
       const errorText = await response.text().catch(() => "");
       console.error(`[Perplexity] API error ${response.status}: ${errorText}`);
+      if (response.status === 401 && (errorText.includes("insufficient_quota") || errorText.includes("exceeded"))) {
+        quotaExhausted = true;
+        quotaExhaustedAt = Date.now();
+        throw new QuotaExhaustedError();
+      }
       return null;
     }
 
@@ -58,6 +126,9 @@ async function callPerplexity(
       relatedQuestions: data.related_questions || [],
     };
   } catch (err: any) {
+    if (err instanceof QuotaExhaustedError || err.name === "QuotaExhaustedError") {
+      throw err;
+    }
     if (err.name === "TimeoutError" || err.name === "AbortError") {
       console.error(`[Perplexity] Request timed out after ${timeoutMs / 1000}s`);
     } else {

@@ -6223,6 +6223,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get("/api/white-label/research-queue", isAuthenticated, async (req, res) => {
+    try {
+      const { getAllJobs } = await import("./researchJobProcessor");
+      const jobs = await getAllJobs();
+      res.json(jobs);
+    } catch (err: any) {
+      res.status(500).json({ error: "Failed to get job queue" });
+    }
+  });
+
   app.post("/api/white-label/upload-documents", requireRole('admin', 'editor'), upload.array("documents", 10), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];

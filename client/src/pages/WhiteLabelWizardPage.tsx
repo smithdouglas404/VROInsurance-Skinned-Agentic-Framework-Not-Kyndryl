@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Building2, Upload, Brain, CheckCircle2, Rocket, ArrowRight, ArrowLeft,
   Loader2, FileText, X, AlertCircle, Palette, Users, BarChart3,
-  Globe, Briefcase, Target, Shield, Leaf, Check,
+  Globe, Briefcase, Target, Shield, Leaf, Check, Clock,
   MessageSquare, HelpCircle, Sparkles, RefreshCw, Search, Plus,
   Calendar, ExternalLink, Trash2, TrendingUp
 } from "lucide-react";
@@ -165,6 +165,27 @@ export default function WhiteLabelWizardPage() {
   const [researchPolling, setResearchPolling] = useState(false);
   const [researchFindings, setResearchFindings] = useState<Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>>([]);
 
+  const [quotaRetryAt, setQuotaRetryAt] = useState<string | null>(null);
+  const [quotaCheckCount, setQuotaCheckCount] = useState(0);
+  const [quotaCountdown, setQuotaCountdown] = useState("");
+
+  useEffect(() => {
+    if (!quotaRetryAt) return;
+    const tick = () => {
+      const diff = new Date(quotaRetryAt).getTime() - Date.now();
+      if (diff <= 0) {
+        setQuotaCountdown("Checking now...");
+        return;
+      }
+      const mins = Math.floor(diff / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      setQuotaCountdown(`${mins}m ${secs.toString().padStart(2, "0")}s`);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [quotaRetryAt]);
+
   useEffect(() => {
     if (!researchJobId || !researchPolling) return;
     const interval = setInterval(async () => {
@@ -177,8 +198,16 @@ export default function WhiteLabelWizardPage() {
         if (job.findings) {
           try { setResearchFindings(JSON.parse(job.findings)); } catch {}
         }
+        if (job.quotaRetryAt) {
+          setQuotaRetryAt(job.quotaRetryAt);
+          setQuotaCheckCount(job.quotaCheckCount || 0);
+        } else {
+          setQuotaRetryAt(null);
+          setQuotaCheckCount(0);
+        }
         if (job.status === "completed") {
           setResearchPolling(false);
+          setQuotaRetryAt(null);
           clearInterval(interval);
           const isDuplicateSkip = (job.progress || "").includes("Skipping duplicate");
           if (isDuplicateSkip && job.configId) {
@@ -202,6 +231,7 @@ export default function WhiteLabelWizardPage() {
           setStep(3);
         } else if (job.status === "failed") {
           setResearchPolling(false);
+          setQuotaRetryAt(null);
           clearInterval(interval);
           setResearchJobId(null);
           setResearchProgress(null);
@@ -510,6 +540,9 @@ export default function WhiteLabelWizardPage() {
               researchProgress={researchProgress}
               researchPercent={researchPercent}
               researchFindings={researchFindings}
+              quotaRetryAt={quotaRetryAt}
+              quotaCountdown={quotaCountdown}
+              quotaCheckCount={quotaCheckCount}
             />
           )}
           {step === 3 && research && (
@@ -1187,6 +1220,7 @@ function Step1CompanyInput({
 function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
   researchPolling, researchProgress, researchPercent, researchFindings,
+  quotaRetryAt, quotaCountdown, quotaCheckCount,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1198,6 +1232,9 @@ function Step2DocumentUpload({
   researchProgress?: string;
   researchPercent?: number;
   researchFindings?: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>;
+  quotaRetryAt?: string | null;
+  quotaCountdown?: string;
+  quotaCheckCount?: number;
 }) {
   return (
     <motion.div
@@ -1252,20 +1289,51 @@ function Step2DocumentUpload({
           )}
 
           {researchPolling && (
-            <div className="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-xl p-6" data-testid="research-progress-panel">
-              <div className="flex items-center gap-3 mb-3">
-                <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
-                <h3 className="font-semibold text-blue-900">AI Research in Progress</h3>
-              </div>
-              <p className="text-sm text-blue-700 mb-3" data-testid="text-research-progress">{researchProgress}</p>
-              <div className="w-full bg-blue-100 rounded-full h-2.5 mb-1">
-                <div
-                  className="bg-gradient-to-r from-blue-500 to-purple-600 h-2.5 rounded-full transition-all duration-500"
-                  style={{ width: `${researchPercent || 0}%` }}
-                  data-testid="progress-research-bar"
-                />
-              </div>
-              <p className="text-xs text-blue-500 mb-4">{researchPercent || 0}% complete — you can upload documents while research runs</p>
+            <div className={`border rounded-xl p-6 ${quotaRetryAt ? "bg-gradient-to-r from-amber-50 to-orange-50 border-amber-300" : "bg-gradient-to-r from-blue-50 to-purple-50 border-blue-200"}`} data-testid="research-progress-panel">
+              {quotaRetryAt ? (
+                <>
+                  <div className="flex items-center gap-3 mb-3">
+                    <Clock className="w-5 h-5 text-amber-600" />
+                    <h3 className="font-semibold text-amber-900">Research Paused — API Quota Limit</h3>
+                  </div>
+                  <p className="text-sm text-amber-700 mb-3" data-testid="text-research-progress">{researchProgress}</p>
+                  <div className="bg-amber-100 border border-amber-200 rounded-lg p-4 mb-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-semibold text-amber-800 uppercase tracking-wider">Next Retry In</p>
+                        <p className="text-2xl font-bold text-amber-900 tabular-nums" data-testid="text-quota-countdown">{quotaCountdown}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-amber-600">Check {quotaCheckCount}/60</p>
+                        <p className="text-xs text-amber-500">Auto-resume when available</p>
+                      </div>
+                    </div>
+                    <div className="w-full bg-amber-200 rounded-full h-1.5 mt-3">
+                      <div
+                        className="bg-amber-500 h-1.5 rounded-full transition-all duration-1000"
+                        style={{ width: `${Math.max(2, ((new Date(quotaRetryAt).getTime() - Date.now()) / (5 * 60 * 1000)) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-amber-500">The research API has a usage limit. Research will automatically resume once the quota resets. You can leave this page open.</p>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 mb-3">
+                    <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+                    <h3 className="font-semibold text-blue-900">AI Research in Progress</h3>
+                  </div>
+                  <p className="text-sm text-blue-700 mb-3" data-testid="text-research-progress">{researchProgress}</p>
+                  <div className="w-full bg-blue-100 rounded-full h-2.5 mb-1">
+                    <div
+                      className="bg-gradient-to-r from-blue-500 to-purple-600 h-2.5 rounded-full transition-all duration-500"
+                      style={{ width: `${researchPercent || 0}%` }}
+                      data-testid="progress-research-bar"
+                    />
+                  </div>
+                  <p className="text-xs text-blue-500 mb-4">{researchPercent || 0}% complete — you can upload documents while research runs</p>
+                </>
+              )}
 
               {researchFindings && researchFindings.length > 0 && (
                 <div className="space-y-3" data-testid="research-findings-panel">

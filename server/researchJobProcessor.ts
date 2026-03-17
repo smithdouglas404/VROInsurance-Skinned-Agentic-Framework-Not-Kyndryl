@@ -1,10 +1,16 @@
 import { db } from "./db";
 import { researchJobs, whiteLabelConfigs } from "@shared/schema";
-import { eq, sql, and, or } from "drizzle-orm";
+import { eq, sql, and, or, lte } from "drizzle-orm";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateResearchDataPreApply } from "./whiteLabelWizard";
+import { QuotaExhaustedError, checkQuotaAvailability, resetQuotaFlag } from "./perplexityClient";
 
 let isProcessing = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let quotaCheckTimer: ReturnType<typeof setInterval> | null = null;
+
+const QUOTA_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+const QUOTA_CHECK_POLL_MS = 60 * 1000;
+const MAX_QUOTA_CHECKS = 60;
 
 function updateJobProgress(jobId: string, progress: string, progressPercent: number, findings?: string) {
   const updates: any = { progress, updatedAt: new Date() };
@@ -19,7 +25,6 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
   const jobId = job.id;
   const companyName = job.companyName;
   const attempt = (job.attempt || 0) + 1;
-  // 7-minute timeout — pipeline typically completes in 3-4 min; callFormatter has 65s hard timeout per call
   const JOB_TIMEOUT_MS = 7 * 60 * 1000;
 
   console.log(`[JobQueue] Processing job ${jobId}: "${companyName}" (attempt ${attempt}/${job.maxAttempts || 3})`);
@@ -29,6 +34,8 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
     attempt,
     startedAt: new Date(),
     errorMessage: null,
+    quotaRetryAt: null,
+    quotaCheckCount: 0,
     updatedAt: new Date(),
   }).where(eq(researchJobs.id, jobId));
 
@@ -68,7 +75,6 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
 
     console.log(`[JobQueue] Research complete for "${companyName}". Divisions: ${(research.divisions || []).length}, Projects: ${(research.projects || []).length}`);
 
-    // Pre-apply validation — check for critical missing data
     await updateJobProgress(jobId, "Validating research data quality...", 86);
     const validation = validateResearchDataPreApply(research);
     console.log(`[JobQueue] Pre-apply validation: canApply=${validation.canApply}, score=${validation.score}%, criticalIssues=${validation.criticalIssues.length}`);
@@ -108,7 +114,6 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
       result = await applyWhiteLabel(config.id);
       console.log(`[JobQueue] DONE for "${companyName}": ${JSON.stringify(result)}`);
     } else {
-      // Data has critical issues — save but don't apply yet
       result = {
         success: false,
         summary: `Research saved but needs review: ${validation.criticalIssues.length} critical issue(s). ${validation.summary}`,
@@ -134,8 +139,23 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
   try {
     await Promise.race([doWork, jobTimeout]);
   } catch (err: any) {
-    console.error(`[JobQueue] Job ${jobId} failed (attempt ${attempt}):`, err.message);
+    if (err instanceof QuotaExhaustedError || err.name === "QuotaExhaustedError") {
+      const retryAt = new Date(Date.now() + QUOTA_RETRY_INTERVAL_MS);
+      console.log(`[JobQueue] ⏸ Job ${jobId} paused — Perplexity quota exhausted. Will retry at ${retryAt.toISOString()}`);
+      await db.update(researchJobs).set({
+        status: "quota-wait",
+        progress: `API quota exhausted — waiting for reset. Auto-retry at ${retryAt.toLocaleTimeString()}.`,
+        progressPercent: 0,
+        errorMessage: "Perplexity API quota exhausted — auto-retry scheduled",
+        quotaRetryAt: retryAt,
+        quotaCheckCount: 0,
+        updatedAt: new Date(),
+      }).where(eq(researchJobs.id, jobId));
+      ensureQuotaCheckRunning();
+      return;
+    }
 
+    console.error(`[JobQueue] Job ${jobId} failed (attempt ${attempt}):`, err.message);
     const maxAttempts = job.maxAttempts || 3;
     const shouldRetry = attempt < maxAttempts;
 
@@ -152,6 +172,101 @@ async function processJob(job: typeof researchJobs.$inferSelect) {
     } else {
       console.error(`[JobQueue] Job ${jobId} permanently failed after ${maxAttempts} attempts`);
     }
+  }
+}
+
+async function checkQuotaAndResumeJobs() {
+  try {
+    const waitingJobs = await db.select()
+      .from(researchJobs)
+      .where(eq(researchJobs.status, "quota-wait"));
+
+    if (waitingJobs.length === 0) {
+      stopQuotaCheck();
+      return;
+    }
+
+    const readyJobs = waitingJobs.filter(j => j.quotaRetryAt && new Date(j.quotaRetryAt) <= new Date());
+
+    if (readyJobs.length === 0) {
+      const next = waitingJobs.reduce((min, j) => {
+        const t = j.quotaRetryAt ? new Date(j.quotaRetryAt).getTime() : Infinity;
+        return t < min ? t : min;
+      }, Infinity);
+      const secsLeft = Math.max(0, Math.ceil((next - Date.now()) / 1000));
+      if (secsLeft > 0 && secsLeft % 30 === 0) {
+        console.log(`[JobQueue] Quota wait: ${waitingJobs.length} job(s) waiting, next check in ${secsLeft}s`);
+      }
+      return;
+    }
+
+    console.log(`[JobQueue] Quota retry time reached for ${readyJobs.length} job(s) — checking API availability...`);
+    const available = await checkQuotaAvailability();
+
+    if (available) {
+      console.log(`[JobQueue] ✅ Perplexity quota restored — resuming all ${waitingJobs.length} waiting job(s)`);
+      resetQuotaFlag();
+      for (const job of waitingJobs) {
+        const existingConfig = await db.select({ id: whiteLabelConfigs.id })
+          .from(whiteLabelConfigs)
+          .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${job.companyName.trim()})`);
+        if (existingConfig.length > 0) {
+          console.log(`[JobQueue] Deleting stale config before re-research: ${existingConfig[0].id}`);
+          await deleteWhiteLabelConfig(existingConfig[0].id);
+        }
+        await db.update(researchJobs).set({
+          status: "pending",
+          progress: "API quota restored — resuming research...",
+          progressPercent: 0,
+          attempt: 0,
+          errorMessage: null,
+          quotaRetryAt: null,
+          quotaCheckCount: 0,
+          updatedAt: new Date(),
+        }).where(eq(researchJobs.id, job.id));
+        console.log(`[JobQueue] ▶ Job ${job.id} ("${job.companyName}") re-queued for processing`);
+      }
+      stopQuotaCheck();
+    } else {
+      for (const job of readyJobs) {
+        const checkCount = (job.quotaCheckCount || 0) + 1;
+        if (checkCount >= MAX_QUOTA_CHECKS) {
+          console.log(`[JobQueue] ❌ Job ${job.id} ("${job.companyName}") exceeded max quota checks (${MAX_QUOTA_CHECKS}). Marking failed.`);
+          await db.update(researchJobs).set({
+            status: "failed",
+            progress: "Failed — API quota not restored after maximum wait time",
+            errorMessage: "Perplexity API quota not restored after extended wait",
+            quotaRetryAt: null,
+            updatedAt: new Date(),
+          }).where(eq(researchJobs.id, job.id));
+        } else {
+          const nextRetry = new Date(Date.now() + QUOTA_RETRY_INTERVAL_MS);
+          await db.update(researchJobs).set({
+            progress: `API quota still exhausted — check ${checkCount}/${MAX_QUOTA_CHECKS}. Next check at ${nextRetry.toLocaleTimeString()}.`,
+            quotaRetryAt: nextRetry,
+            quotaCheckCount: checkCount,
+            updatedAt: new Date(),
+          }).where(eq(researchJobs.id, job.id));
+          console.log(`[JobQueue] ⏸ Quota still exhausted for "${job.companyName}". Check ${checkCount}/${MAX_QUOTA_CHECKS}. Next retry at ${nextRetry.toISOString()}`);
+        }
+      }
+    }
+  } catch (err: any) {
+    console.error("[JobQueue] Quota check error:", err.message);
+  }
+}
+
+function ensureQuotaCheckRunning() {
+  if (quotaCheckTimer) return;
+  console.log(`[JobQueue] Starting quota availability monitor (checking every ${QUOTA_CHECK_POLL_MS / 1000}s)`);
+  quotaCheckTimer = setInterval(checkQuotaAndResumeJobs, QUOTA_CHECK_POLL_MS);
+}
+
+function stopQuotaCheck() {
+  if (quotaCheckTimer) {
+    clearInterval(quotaCheckTimer);
+    quotaCheckTimer = null;
+    console.log("[JobQueue] Quota monitor stopped — no more waiting jobs");
   }
 }
 
@@ -190,22 +305,34 @@ async function recoverStalledJobs() {
   if (stalled.length > 0) {
     console.log(`[JobQueue] Recovered ${stalled.length} stalled job(s): ${stalled.map(j => j.companyName).join(", ")}`);
   }
+
+  const quotaWaiting = await db.select()
+    .from(researchJobs)
+    .where(eq(researchJobs.status, "quota-wait"));
+
+  if (quotaWaiting.length > 0) {
+    console.log(`[JobQueue] Found ${quotaWaiting.length} job(s) waiting for quota: ${quotaWaiting.map(j => j.companyName).join(", ")}`);
+    ensureQuotaCheckRunning();
+  }
 }
 
-export async function enqueueResearchJob(companyName: string): Promise<{ jobId: string; status: string }> {
+export async function enqueueResearchJob(companyName: string): Promise<{ jobId: string; status: string; alreadyInProgress?: boolean }> {
   const trimmed = companyName.trim();
-
   const namePrefix = trimmed.substring(0, Math.min(trimmed.length, 15)).toLowerCase();
 
-  const existingPending = await db.select({ id: researchJobs.id, status: researchJobs.status })
+  const existingActive = await db.select({ id: researchJobs.id, status: researchJobs.status })
     .from(researchJobs)
     .where(and(
       sql`LOWER(${researchJobs.companyName}) LIKE ${namePrefix + '%'}`,
-      or(eq(researchJobs.status, "pending"), eq(researchJobs.status, "processing"))
+      or(
+        eq(researchJobs.status, "pending"),
+        eq(researchJobs.status, "processing"),
+        eq(researchJobs.status, "quota-wait")
+      )
     ));
 
-  if (existingPending.length > 0) {
-    return { jobId: existingPending[0].id, status: existingPending[0].status!, alreadyInProgress: true } as any;
+  if (existingActive.length > 0) {
+    return { jobId: existingActive[0].id, status: existingActive[0].status!, alreadyInProgress: true };
   }
 
   const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
@@ -237,6 +364,10 @@ export async function getJobStatus(jobId: string) {
   return jobs[0] || null;
 }
 
+export async function getAllJobs() {
+  return db.select().from(researchJobs).orderBy(researchJobs.createdAt);
+}
+
 export function startJobProcessor() {
   console.log("[JobQueue] Starting research job processor (poll every 5s)");
   recoverStalledJobs().then(() => {
@@ -249,6 +380,7 @@ export function stopJobProcessor() {
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
-    console.log("[JobQueue] Job processor stopped");
   }
+  stopQuotaCheck();
+  console.log("[JobQueue] Job processor stopped");
 }
