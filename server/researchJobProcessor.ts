@@ -1,16 +1,20 @@
+import { Queue, Worker, Job, QueueEvents } from "bullmq";
+import { getRedisConnection } from "./redis";
 import { db } from "./db";
 import { researchJobs, whiteLabelConfigs } from "@shared/schema";
-import { eq, sql, and, or, lte } from "drizzle-orm";
+import { eq, sql, and, or } from "drizzle-orm";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateResearchDataPreApply } from "./whiteLabelWizard";
 import { QuotaExhaustedError, checkQuotaAvailability, resetQuotaFlag } from "./perplexityClient";
 
-let isProcessing = false;
-let pollTimer: ReturnType<typeof setInterval> | null = null;
-let quotaCheckTimer: ReturnType<typeof setInterval> | null = null;
-
-const QUOTA_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+const QUEUE_NAME = "research-jobs";
+const JOB_TIMEOUT_MS = 7 * 60 * 1000;
 const QUOTA_CHECK_POLL_MS = 60 * 1000;
 const MAX_QUOTA_CHECKS = 60;
+
+let researchQueue: Queue | null = null;
+let researchWorker: Worker | null = null;
+let queueEvents: QueueEvents | null = null;
+let quotaCheckTimer: ReturnType<typeof setInterval> | null = null;
 
 function updateJobProgress(jobId: string, progress: string, progressPercent: number, findings?: string) {
   const updates: any = { progress, updatedAt: new Date() };
@@ -21,158 +25,110 @@ function updateJobProgress(jobId: string, progress: string, progressPercent: num
     .where(eq(researchJobs.id, jobId));
 }
 
-async function processJob(job: typeof researchJobs.$inferSelect) {
-  const jobId = job.id;
-  const companyName = job.companyName;
-  const attempt = (job.attempt || 0) + 1;
-  const JOB_TIMEOUT_MS = 7 * 60 * 1000;
+async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: string }>) {
+  const { dbJobId, companyName } = bullJob.data;
+  const attemptsMade = bullJob.attemptsMade + 1;
+  const maxAttempts = 3;
 
-  console.log(`[JobQueue] Processing job ${jobId}: "${companyName}" (attempt ${attempt}/${job.maxAttempts || 3})`);
+  console.log(`[Redis Queue] Processing "${companyName}" (attempt ${attemptsMade}/${maxAttempts}), Bull job ${bullJob.id}`);
 
   await db.update(researchJobs).set({
     status: "processing",
-    attempt,
+    attempt: attemptsMade,
     startedAt: new Date(),
     errorMessage: null,
     quotaRetryAt: null,
     quotaCheckCount: 0,
     updatedAt: new Date(),
-  }).where(eq(researchJobs.id, jobId));
+  }).where(eq(researchJobs.id, dbJobId));
 
-  const jobTimeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error(`Job timed out after ${JOB_TIMEOUT_MS / 1000}s`)), JOB_TIMEOUT_MS)
-  );
-  const doWork = (async () => {
-    await updateJobProgress(jobId, "Checking for existing configs...", 5);
+  const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+    .from(whiteLabelConfigs)
+    .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
 
-    const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
-      .from(whiteLabelConfigs)
-      .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
-    if (existingConfig.length > 0) {
-      const msg = `"${existingConfig[0].companyName}" already has a config (${existingConfig[0].id.slice(0,8)}). Skipping duplicate research.`;
-      console.log(`[JobQueue] ${msg}`);
-      await db.update(researchJobs).set({
-        status: "completed",
-        progress: msg,
-        progressPercent: 100,
-        configId: existingConfig[0].id,
-        completedAt: new Date(),
-        updatedAt: new Date(),
-      }).where(eq(researchJobs.id, jobId));
-      return;
-    }
-
-    await updateJobProgress(jobId, "Researching company data sources...", 10);
-
-    const findingsList: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }> = [];
-
-    const research = await researchCompany(companyName, async (step: string, percent: number) => {
-      await updateJobProgress(jobId, step, Math.min(percent, 85), JSON.stringify(findingsList));
-    }, async (f: { category: string; label: string; value: string; icon: string }) => {
-      findingsList.push({ ...f, timestamp: Date.now() });
-      await updateJobProgress(jobId, `Found: ${f.label}`, -1, JSON.stringify(findingsList));
-    });
-
-    console.log(`[JobQueue] Research complete for "${companyName}". Divisions: ${(research.divisions || []).length}, Projects: ${(research.projects || []).length}`);
-
-    await updateJobProgress(jobId, "Validating research data quality...", 86);
-    const validation = validateResearchDataPreApply(research);
-    console.log(`[JobQueue] Pre-apply validation: canApply=${validation.canApply}, score=${validation.score}%, criticalIssues=${validation.criticalIssues.length}`);
-
-    await updateJobProgress(jobId, "Saving configuration...", 88);
-
-    const [config] = await db.insert(whiteLabelConfigs).values({
-      companyName: research.companyName,
-      industry: research.industry,
-      ticker: research.ticker || null,
-      primaryColor: research.brandColors?.primary || "#183A56",
-      secondaryColor: research.brandColors?.secondary || "#2E7D32",
-      accentColor: research.brandColors?.accent || "#C8102E",
-      ceo: research.ceo,
-      cfo: research.cfo,
-      cro: research.cro || null,
-      employees: research.employees,
-      revenue: research.revenue,
-      currency: research.currency || "USD",
-      locale: research.locale || "en-US",
-      headquarters: research.headquarters,
-      fiscalYear: research.fiscalYear,
-      aiResearchData: JSON.stringify(research),
-      divisionsData: JSON.stringify(research.divisions),
-      projectsData: JSON.stringify(research.projects),
-      strategicPlan: JSON.stringify(research.strategicPlan),
-      sustainabilityData: JSON.stringify(research.sustainabilityData),
-      aiQuestions: JSON.stringify(research.questions),
-      status: validation.canApply ? "researched" : "needs-review",
-    }).returning();
-
-    console.log(`[JobQueue] Config saved: ${config.id}. Status: ${validation.canApply ? "researched" : "needs-review"}`);
-
-    let result: { success: boolean; summary: string };
-    if (validation.canApply) {
-      await updateJobProgress(jobId, "Applying data to dashboard...", 92);
-      result = await applyWhiteLabel(config.id);
-      console.log(`[JobQueue] DONE for "${companyName}": ${JSON.stringify(result)}`);
-    } else {
-      result = {
-        success: false,
-        summary: `Research saved but needs review: ${validation.criticalIssues.length} critical issue(s). ${validation.summary}`,
-      };
-      console.log(`[JobQueue] "${companyName}" saved but NOT applied — ${validation.criticalIssues.length} critical issues need review`);
-      for (const issue of validation.criticalIssues) {
-        console.log(`  → [CRITICAL] ${issue.field}: ${issue.reason} (current: "${issue.currentValue}")`);
-      }
-    }
-
+  if (existingConfig.length > 0) {
+    const msg = `"${existingConfig[0].companyName}" already has a config (${existingConfig[0].id.slice(0, 8)}). Skipping duplicate research.`;
+    console.log(`[Redis Queue] ${msg}`);
     await db.update(researchJobs).set({
       status: "completed",
-      progress: "Complete!",
+      progress: msg,
       progressPercent: 100,
-      configId: config.id,
-      resultSummary: result.summary,
+      configId: existingConfig[0].id,
       completedAt: new Date(),
       updatedAt: new Date(),
-    }).where(eq(researchJobs.id, jobId));
-
-  })();
-
-  try {
-    await Promise.race([doWork, jobTimeout]);
-  } catch (err: any) {
-    if (err instanceof QuotaExhaustedError || err.name === "QuotaExhaustedError") {
-      const retryAt = new Date(Date.now() + QUOTA_RETRY_INTERVAL_MS);
-      console.log(`[JobQueue] ⏸ Job ${jobId} paused — Perplexity quota exhausted. Will retry at ${retryAt.toISOString()}`);
-      await db.update(researchJobs).set({
-        status: "quota-wait",
-        progress: `API quota exhausted — waiting for reset. Auto-retry at ${retryAt.toLocaleTimeString()}.`,
-        progressPercent: 0,
-        errorMessage: "Perplexity API quota exhausted — auto-retry scheduled",
-        quotaRetryAt: retryAt,
-        quotaCheckCount: 0,
-        updatedAt: new Date(),
-      }).where(eq(researchJobs.id, jobId));
-      ensureQuotaCheckRunning();
-      return;
-    }
-
-    console.error(`[JobQueue] Job ${jobId} failed (attempt ${attempt}):`, err.message);
-    const maxAttempts = job.maxAttempts || 3;
-    const shouldRetry = attempt < maxAttempts;
-
-    await db.update(researchJobs).set({
-      status: shouldRetry ? "pending" : "failed",
-      progress: shouldRetry ? `Retrying (attempt ${attempt + 1}/${maxAttempts})...` : "Failed after all retries",
-      progressPercent: 0,
-      errorMessage: err.message,
-      updatedAt: new Date(),
-    }).where(eq(researchJobs.id, jobId));
-
-    if (shouldRetry) {
-      console.log(`[JobQueue] Job ${jobId} will retry (attempt ${attempt + 1}/${maxAttempts})`);
-    } else {
-      console.error(`[JobQueue] Job ${jobId} permanently failed after ${maxAttempts} attempts`);
-    }
+    }).where(eq(researchJobs.id, dbJobId));
+    return;
   }
+
+  await updateJobProgress(dbJobId, "Researching company data sources...", 10);
+
+  const findingsList: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }> = [];
+
+  const research = await researchCompany(companyName, async (step: string, percent: number) => {
+    await updateJobProgress(dbJobId, step, Math.min(percent, 85), JSON.stringify(findingsList));
+    await bullJob.updateProgress(Math.min(percent, 85));
+  }, async (f: { category: string; label: string; value: string; icon: string }) => {
+    findingsList.push({ ...f, timestamp: Date.now() });
+    await updateJobProgress(dbJobId, `Found: ${f.label}`, -1, JSON.stringify(findingsList));
+  });
+
+  console.log(`[Redis Queue] Research complete for "${companyName}". Divisions: ${(research.divisions || []).length}, Projects: ${(research.projects || []).length}`);
+
+  await updateJobProgress(dbJobId, "Validating research data quality...", 86);
+  const validation = validateResearchDataPreApply(research);
+  console.log(`[Redis Queue] Pre-apply validation: canApply=${validation.canApply}, score=${validation.score}%, criticalIssues=${validation.criticalIssues.length}`);
+
+  await updateJobProgress(dbJobId, "Saving configuration...", 88);
+
+  const [config] = await db.insert(whiteLabelConfigs).values({
+    companyName: research.companyName,
+    industry: research.industry,
+    ticker: research.ticker || null,
+    primaryColor: research.brandColors?.primary || "#183A56",
+    secondaryColor: research.brandColors?.secondary || "#2E7D32",
+    accentColor: research.brandColors?.accent || "#C8102E",
+    ceo: research.ceo,
+    cfo: research.cfo,
+    cro: research.cro || null,
+    employees: research.employees,
+    revenue: research.revenue,
+    currency: research.currency || "USD",
+    locale: research.locale || "en-US",
+    headquarters: research.headquarters,
+    fiscalYear: research.fiscalYear,
+    aiResearchData: JSON.stringify(research),
+    divisionsData: JSON.stringify(research.divisions),
+    projectsData: JSON.stringify(research.projects),
+    strategicPlan: JSON.stringify(research.strategicPlan),
+    sustainabilityData: JSON.stringify(research.sustainabilityData),
+    aiQuestions: JSON.stringify(research.questions),
+    status: validation.canApply ? "researched" : "needs-review",
+  }).returning();
+
+  console.log(`[Redis Queue] Config saved: ${config.id}. Status: ${validation.canApply ? "researched" : "needs-review"}`);
+
+  let result: { success: boolean; summary: string };
+  if (validation.canApply) {
+    await updateJobProgress(dbJobId, "Applying data to dashboard...", 92);
+    result = await applyWhiteLabel(config.id);
+    console.log(`[Redis Queue] DONE for "${companyName}": ${JSON.stringify(result)}`);
+  } else {
+    result = {
+      success: false,
+      summary: `Research saved but needs review: ${validation.criticalIssues.length} critical issue(s). ${validation.summary}`,
+    };
+    console.log(`[Redis Queue] "${companyName}" saved but NOT applied — ${validation.criticalIssues.length} critical issues need review`);
+  }
+
+  await db.update(researchJobs).set({
+    status: "completed",
+    progress: "Complete!",
+    progressPercent: 100,
+    configId: config.id,
+    resultSummary: result.summary,
+    completedAt: new Date(),
+    updatedAt: new Date(),
+  }).where(eq(researchJobs.id, dbJobId));
 }
 
 async function checkQuotaAndResumeJobs() {
@@ -187,31 +143,20 @@ async function checkQuotaAndResumeJobs() {
     }
 
     const readyJobs = waitingJobs.filter(j => j.quotaRetryAt && new Date(j.quotaRetryAt) <= new Date());
+    if (readyJobs.length === 0) return;
 
-    if (readyJobs.length === 0) {
-      const next = waitingJobs.reduce((min, j) => {
-        const t = j.quotaRetryAt ? new Date(j.quotaRetryAt).getTime() : Infinity;
-        return t < min ? t : min;
-      }, Infinity);
-      const secsLeft = Math.max(0, Math.ceil((next - Date.now()) / 1000));
-      if (secsLeft > 0 && secsLeft % 30 === 0) {
-        console.log(`[JobQueue] Quota wait: ${waitingJobs.length} job(s) waiting, next check in ${secsLeft}s`);
-      }
-      return;
-    }
-
-    console.log(`[JobQueue] Quota retry time reached for ${readyJobs.length} job(s) — checking API availability...`);
+    console.log(`[Redis Queue] Quota retry time reached for ${readyJobs.length} job(s) — checking API availability...`);
     const available = await checkQuotaAvailability();
 
     if (available) {
-      console.log(`[JobQueue] ✅ Perplexity quota restored — resuming all ${waitingJobs.length} waiting job(s)`);
+      console.log(`[Redis Queue] Perplexity quota restored — resuming all ${waitingJobs.length} waiting job(s)`);
       resetQuotaFlag();
       for (const job of waitingJobs) {
         const existingConfig = await db.select({ id: whiteLabelConfigs.id })
           .from(whiteLabelConfigs)
           .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${job.companyName.trim()})`);
         if (existingConfig.length > 0) {
-          console.log(`[JobQueue] Deleting stale config before re-research: ${existingConfig[0].id}`);
+          console.log(`[Redis Queue] Deleting stale config before re-research: ${existingConfig[0].id}`);
           await deleteWhiteLabelConfig(existingConfig[0].id);
         }
         await db.update(researchJobs).set({
@@ -224,14 +169,16 @@ async function checkQuotaAndResumeJobs() {
           quotaCheckCount: 0,
           updatedAt: new Date(),
         }).where(eq(researchJobs.id, job.id));
-        console.log(`[JobQueue] ▶ Job ${job.id} ("${job.companyName}") re-queued for processing`);
+
+        await addToRedisQueue(job.id, job.companyName);
+        console.log(`[Redis Queue] Job ${job.id} ("${job.companyName}") re-queued via Redis`);
       }
       stopQuotaCheck();
     } else {
       for (const job of readyJobs) {
         const checkCount = (job.quotaCheckCount || 0) + 1;
         if (checkCount >= MAX_QUOTA_CHECKS) {
-          console.log(`[JobQueue] ❌ Job ${job.id} ("${job.companyName}") exceeded max quota checks (${MAX_QUOTA_CHECKS}). Marking failed.`);
+          console.log(`[Redis Queue] Job ${job.id} ("${job.companyName}") exceeded max quota checks (${MAX_QUOTA_CHECKS}). Marking failed.`);
           await db.update(researchJobs).set({
             status: "failed",
             progress: "Failed — API quota not restored after maximum wait time",
@@ -240,25 +187,24 @@ async function checkQuotaAndResumeJobs() {
             updatedAt: new Date(),
           }).where(eq(researchJobs.id, job.id));
         } else {
-          const nextRetry = new Date(Date.now() + QUOTA_RETRY_INTERVAL_MS);
+          const nextRetry = new Date(Date.now() + 5 * 60 * 1000);
           await db.update(researchJobs).set({
             progress: `API quota still exhausted — check ${checkCount}/${MAX_QUOTA_CHECKS}. Next check at ${nextRetry.toLocaleTimeString()}.`,
             quotaRetryAt: nextRetry,
             quotaCheckCount: checkCount,
             updatedAt: new Date(),
           }).where(eq(researchJobs.id, job.id));
-          console.log(`[JobQueue] ⏸ Quota still exhausted for "${job.companyName}". Check ${checkCount}/${MAX_QUOTA_CHECKS}. Next retry at ${nextRetry.toISOString()}`);
         }
       }
     }
   } catch (err: any) {
-    console.error("[JobQueue] Quota check error:", err.message);
+    console.error("[Redis Queue] Quota check error:", err.message);
   }
 }
 
 function ensureQuotaCheckRunning() {
   if (quotaCheckTimer) return;
-  console.log(`[JobQueue] Starting quota availability monitor (checking every ${QUOTA_CHECK_POLL_MS / 1000}s)`);
+  console.log(`[Redis Queue] Starting quota availability monitor (every ${QUOTA_CHECK_POLL_MS / 1000}s)`);
   quotaCheckTimer = setInterval(checkQuotaAndResumeJobs, QUOTA_CHECK_POLL_MS);
 }
 
@@ -266,44 +212,51 @@ function stopQuotaCheck() {
   if (quotaCheckTimer) {
     clearInterval(quotaCheckTimer);
     quotaCheckTimer = null;
-    console.log("[JobQueue] Quota monitor stopped — no more waiting jobs");
+    console.log("[Redis Queue] Quota monitor stopped");
   }
 }
 
-async function pollForJobs() {
-  if (isProcessing) return;
-  isProcessing = true;
-
-  try {
-    const pendingJobs = await db.select()
-      .from(researchJobs)
-      .where(eq(researchJobs.status, "pending"))
-      .orderBy(researchJobs.createdAt)
-      .limit(1);
-
-    if (pendingJobs.length > 0) {
-      await processJob(pendingJobs[0]);
-    }
-  } catch (err: any) {
-    console.error("[JobQueue] Poll error:", err.message);
-  } finally {
-    isProcessing = false;
-  }
+async function addToRedisQueue(dbJobId: string, companyName: string) {
+  if (!researchQueue) throw new Error("Research queue not initialized");
+  await researchQueue.add("research", { dbJobId, companyName }, {
+    jobId: `research-${dbJobId}`,
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 10000,
+    },
+    removeOnComplete: { count: 50 },
+    removeOnFail: { count: 50 },
+  });
 }
 
 async function recoverStalledJobs() {
-  const stalled = await db.update(researchJobs)
-    .set({
-      status: "pending",
-      progress: "Recovering from interruption...",
-      progressPercent: 0,
-      updatedAt: new Date(),
-    })
-    .where(eq(researchJobs.status, "processing"))
-    .returning();
+  const stalled = await db.select()
+    .from(researchJobs)
+    .where(eq(researchJobs.status, "processing"));
 
   if (stalled.length > 0) {
-    console.log(`[JobQueue] Recovered ${stalled.length} stalled job(s): ${stalled.map(j => j.companyName).join(", ")}`);
+    console.log(`[Redis Queue] Recovering ${stalled.length} stalled job(s): ${stalled.map(j => j.companyName).join(", ")}`);
+    for (const job of stalled) {
+      await db.update(researchJobs).set({
+        status: "pending",
+        progress: "Recovering from interruption...",
+        progressPercent: 0,
+        updatedAt: new Date(),
+      }).where(eq(researchJobs.id, job.id));
+      await addToRedisQueue(job.id, job.companyName);
+    }
+  }
+
+  const pending = await db.select()
+    .from(researchJobs)
+    .where(eq(researchJobs.status, "pending"));
+
+  if (pending.length > 0) {
+    console.log(`[Redis Queue] Re-queuing ${pending.length} pending job(s) to Redis: ${pending.map(j => j.companyName).join(", ")}`);
+    for (const job of pending) {
+      await addToRedisQueue(job.id, job.companyName);
+    }
   }
 
   const quotaWaiting = await db.select()
@@ -311,7 +264,7 @@ async function recoverStalledJobs() {
     .where(eq(researchJobs.status, "quota-wait"));
 
   if (quotaWaiting.length > 0) {
-    console.log(`[JobQueue] Found ${quotaWaiting.length} job(s) waiting for quota: ${quotaWaiting.map(j => j.companyName).join(", ")}`);
+    console.log(`[Redis Queue] Found ${quotaWaiting.length} job(s) waiting for quota: ${quotaWaiting.map(j => j.companyName).join(", ")}`);
     ensureQuotaCheckRunning();
   }
 }
@@ -355,7 +308,8 @@ export async function enqueueResearchJob(companyName: string): Promise<{ jobId: 
     maxAttempts: 3,
   }).returning();
 
-  console.log(`[JobQueue] Enqueued job ${job.id} for "${trimmed}"`);
+  await addToRedisQueue(job.id, trimmed);
+  console.log(`[Redis Queue] Enqueued job ${job.id} for "${trimmed}" — added to Redis queue`);
   return { jobId: job.id, status: "pending" };
 }
 
@@ -369,18 +323,94 @@ export async function getAllJobs() {
 }
 
 export function startJobProcessor() {
-  console.log("[JobQueue] Starting research job processor (poll every 5s)");
-  recoverStalledJobs().then(() => {
-    pollForJobs();
-    pollTimer = setInterval(pollForJobs, 5000);
+  const redis = getRedisConnection();
+
+  researchQueue = new Queue(QUEUE_NAME, { connection: redis });
+
+  researchWorker = new Worker(QUEUE_NAME, async (job) => {
+    try {
+      await processResearchJob(job);
+    } catch (err: any) {
+      const { dbJobId, companyName } = job.data;
+
+      if (err instanceof QuotaExhaustedError || err.name === "QuotaExhaustedError") {
+        const retryAt = new Date(Date.now() + 5 * 60 * 1000);
+        console.log(`[Redis Queue] Job ${dbJobId} paused — Perplexity quota exhausted. Will retry at ${retryAt.toISOString()}`);
+        await db.update(researchJobs).set({
+          status: "quota-wait",
+          progress: `API quota exhausted — waiting for reset. Auto-retry at ${retryAt.toLocaleTimeString()}.`,
+          progressPercent: 0,
+          errorMessage: "Perplexity API quota exhausted — auto-retry scheduled",
+          quotaRetryAt: retryAt,
+          quotaCheckCount: 0,
+          updatedAt: new Date(),
+        }).where(eq(researchJobs.id, dbJobId));
+        ensureQuotaCheckRunning();
+        return;
+      }
+
+      const attempt = job.attemptsMade + 1;
+      const maxAttempts = 3;
+      const shouldRetry = attempt < maxAttempts;
+
+      console.error(`[Redis Queue] Job ${dbJobId} failed (attempt ${attempt}/${maxAttempts}):`, err.message);
+
+      await db.update(researchJobs).set({
+        status: shouldRetry ? "pending" : "failed",
+        progress: shouldRetry ? `Retrying (attempt ${attempt + 1}/${maxAttempts})...` : "Failed after all retries",
+        progressPercent: 0,
+        errorMessage: err.message,
+        updatedAt: new Date(),
+      }).where(eq(researchJobs.id, dbJobId));
+
+      if (shouldRetry) {
+        throw err;
+      }
+    }
+  }, {
+    connection: redis,
+    concurrency: 1,
+    lockDuration: JOB_TIMEOUT_MS + 30000,
+    stalledInterval: 60000,
+    maxStalledCount: 2,
+  });
+
+  researchWorker.on("completed", (job) => {
+    console.log(`[Redis Queue] Bull job ${job?.id} completed successfully`);
+  });
+
+  researchWorker.on("failed", (job, err) => {
+    console.error(`[Redis Queue] Bull job ${job?.id} failed:`, err.message);
+  });
+
+  researchWorker.on("stalled", (jobId) => {
+    console.warn(`[Redis Queue] Bull job ${jobId} stalled — worker will retry`);
+  });
+
+  researchWorker.on("error", (err) => {
+    console.error("[Redis Queue] Worker error:", err.message);
+  });
+
+  console.log("[Redis Queue] BullMQ worker started — processing research jobs via Redis");
+
+  recoverStalledJobs().catch(err => {
+    console.error("[Redis Queue] Recovery error:", err.message);
   });
 }
 
 export function stopJobProcessor() {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
+  if (researchWorker) {
+    researchWorker.close();
+    researchWorker = null;
+  }
+  if (researchQueue) {
+    researchQueue.close();
+    researchQueue = null;
+  }
+  if (queueEvents) {
+    queueEvents.close();
+    queueEvents = null;
   }
   stopQuotaCheck();
-  console.log("[JobQueue] Job processor stopped");
+  console.log("[Redis Queue] Job processor stopped");
 }
