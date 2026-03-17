@@ -220,15 +220,17 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
   const highRiskCount = data.risks.filter(r => r.severity === 'high' || r.severity === 'critical').length;
   const totalRisks = data.risks.length;
 
+  const companyName = co.companyName || 'the company';
+
   const uniqueItemData = [
     {
-      title: 'IVASS Solvency II Annual Attestation',
+      title: 'Regulatory Solvency Attestation',
       type: 'compliance' as const,
       owner: co.cro || 'CRO',
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -5 : 10,
-      aiStatusVRO: `AI validated Solvency II ratio at 220% (Group consolidated, 9M25) against 150% threshold. Own Funds €9.4bn confirmed. ${totalRisks} risks monitored across portfolio.`,
-      aiStatusPMO: `Manual compilation of QRTs from ${data.divisions.length} legal entities. Spreadsheet-based Solvency II ratio calculation pending actuarial sign-off.`,
+      aiStatusVRO: `AI validated solvency ratio against regulatory threshold. ${totalRisks} risks monitored across ${companyName} portfolio.`,
+      aiStatusPMO: `Manual compilation of regulatory returns from ${data.divisions.length} entities. Solvency ratio calculation pending actuarial sign-off.`,
       completionVRO: '2 days ahead of schedule',
       completionPMO: 'On schedule',
       statusVRO: 'complete' as const,
@@ -236,13 +238,13 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
       relatedRisks: Math.min(highRiskCount, 6)
     },
     {
-      title: 'DDL 1182 Nat Cat Product Filing',
+      title: 'Regulatory Product Filing',
       type: 'approval' as const,
       owner: co.ceo || 'CEO',
       priority: 'high' as const,
       daysOffset: mode === 'VRO' ? -2 : 15,
-      aiStatusVRO: `Mandatory Nat Cat product filing prepared. AI-driven risk maps covering 71% of Italian municipalities. Pricing models validated against satellite imagery and ISTAT data. ${data.projects.length} projects tracked.`,
-      aiStatusPMO: 'Nat Cat product design document pending legal review. Municipality risk mapping spreadsheets being consolidated from 3 reinsurance partners.',
+      aiStatusVRO: `Product filing prepared with AI-driven risk assessment. Pricing models validated. ${data.projects.length} projects tracked across ${companyName}.`,
+      aiStatusPMO: 'Product design document pending legal review. Risk mapping being consolidated from reinsurance partners.',
       completionVRO: '1 day ahead of schedule',
       completionPMO: 'Delayed 6 days',
       statusVRO: 'complete' as const,
@@ -250,13 +252,13 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
       relatedRisks: Math.min(highRiskCount + 1, 8)
     },
     {
-      title: 'DORA ICT Risk Framework Review',
+      title: 'ICT Risk Framework Review',
       type: 'review' as const,
       owner: co.cfo || 'CFO',
       priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 1 : 20,
-      aiStatusVRO: `Digital Operational Resilience Act compliance dashboard live. ICT risk training tracked across ${data.divisions.length} divisions. Third-party ICT provider registry 92% complete.`,
-      aiStatusPMO: `DORA gap analysis report in progress. ICT incident register awaiting manual reconciliation across ${data.divisions.length} IT departments.`,
+      aiStatusVRO: `Digital operational resilience compliance dashboard live. ICT risk training tracked across ${data.divisions.length} divisions. Third-party ICT provider registry 92% complete.`,
+      aiStatusPMO: `ICT risk gap analysis report in progress. Incident register awaiting manual reconciliation across ${data.divisions.length} IT departments.`,
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 9 days',
       statusVRO: 'complete' as const,
@@ -264,13 +266,13 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
       relatedRisks: 3
     },
     {
-      title: 'IDD Distribution Compliance Audit',
+      title: 'Distribution Compliance Audit',
       type: 'decision' as const,
       owner: 'Compliance',
       priority: 'medium' as const,
       daysOffset: mode === 'VRO' ? 4 : 25,
-      aiStatusVRO: `Insurance Distribution Directive compliance across agency and BPER bank network. Product suitability monitoring live for bancassurance channel. No conduct breaches detected.`,
-      aiStatusPMO: 'Manual IDD compliance reports being consolidated from agency network and bancassurance partners. IVASS filing data pending legal team review.',
+      aiStatusVRO: `Distribution compliance across agency and partner networks. Product suitability monitoring live for all channels. No conduct breaches detected.`,
+      aiStatusPMO: 'Manual compliance reports being consolidated from distribution network partners. Regulatory filing data pending legal team review.',
       completionVRO: 'On schedule',
       completionPMO: 'Delayed 12 days',
       statusVRO: 'in-review' as const,
@@ -368,19 +370,15 @@ export interface TransformedStakeholderGroup {
 }
 
 export function getStakeholderGroupsFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedStakeholderGroup[] {
-  const segmentProfiles: Record<string, { staff: number; vroEngagement: number; pmoEngagement: number }> = {
-    'Motor Insurance':       { staff: 4200, vroEngagement: 88, pmoEngagement: 62 },
-    'Non-Motor Insurance':   { staff: 2800, vroEngagement: 72, pmoEngagement: 48 },
-    'Health Insurance':      { staff: 1650, vroEngagement: 81, pmoEngagement: 55 },
-    'Life Insurance':        { staff: 2100, vroEngagement: 76, pmoEngagement: 51 },
-    'Agency Network':        { staff: 3400, vroEngagement: 84, pmoEngagement: 59 },
-    'Bancassurance':         { staff: 950,  vroEngagement: 68, pmoEngagement: 42 },
-    'Corporate & Holding':   { staff: 1100, vroEngagement: 91, pmoEngagement: 65 },
-  };
+  const totalEmployees = data.companyOverview.employees || 16000;
+  const divCount = data.divisions.length || 1;
+  const baseStaff = Math.round(totalEmployees / divCount);
 
-  return data.divisions.map((div) => {
-    const profile = segmentProfiles[div.name] || { staff: 1200, vroEngagement: 70, pmoEngagement: 45 };
-    const engagement = mode === 'VRO' ? profile.vroEngagement : profile.pmoEngagement;
+  return data.divisions.map((div, i) => {
+    const staff = Math.round(baseStaff * (0.7 + (i % 3) * 0.3));
+    const vroBase = 70 + ((i * 7) % 25);
+    const pmoBase = 42 + ((i * 5) % 25);
+    const engagement = mode === 'VRO' ? vroBase : pmoBase;
 
     const sentiment: 'positive' | 'neutral' | 'mixed' | 'negative' =
       engagement > 82 ? 'positive' : engagement > 70 ? 'neutral' : engagement > 55 ? 'mixed' : 'negative';
@@ -389,7 +387,7 @@ export function getStakeholderGroupsFromDivisions(mode: DataMode, data: AgentDas
       name: div.name,
       sentiment,
       engagement,
-      count: profile.staff,
+      count: staff,
       aiActions: mode === 'VRO'
         ? `AI-personalized change support with ${div.kpis.length} KPI alignment points`
         : `Standard communication channels, ${div.kpis.length} KPIs tracked manually`,
@@ -408,15 +406,16 @@ export interface TransformedTrainingProgram {
   division: string;
 }
 
-export function getTrainingProgramsFromOKRs(mode: DataMode, _data: AgentDashboardData): TransformedTrainingProgram[] {
+export function getTrainingProgramsFromOKRs(mode: DataMode, data: AgentDashboardData): TransformedTrainingProgram[] {
+  const divNames = data.divisions.map(d => d.name);
   const trainingCatalog = [
-    { name: 'GenAI & LLM for Insurance Underwriting', enrolled: 1240, baseCompletion: 0.82, division: 'Tech & Digital Transformation', vrSatisfaction: 4.6, pmoSatisfaction: 3.8 },
-    { name: 'DORA ICT Risk Management Certification', enrolled: 890, baseCompletion: 0.91, division: 'Compliance & Risk', vrSatisfaction: 4.3, pmoSatisfaction: 3.5 },
-    { name: 'Telematics Data Analytics & Smart Move', enrolled: 760, baseCompletion: 0.74, division: 'Motor Insurance', vrSatisfaction: 4.5, pmoSatisfaction: 3.6 },
-    { name: 'DDL 1182 Nat Cat Mandatory Insurance', enrolled: 1580, baseCompletion: 0.88, division: 'Non-Motor Insurance', vrSatisfaction: 4.4, pmoSatisfaction: 3.4 },
-    { name: 'ESG Underwriting & Climate Risk Assessment', enrolled: 620, baseCompletion: 0.69, division: 'Sustainability', vrSatisfaction: 4.2, pmoSatisfaction: 3.3 },
-    { name: 'Bancassurance Sales & BPER Integration', enrolled: 950, baseCompletion: 0.78, division: 'Bancassurance', vrSatisfaction: 4.1, pmoSatisfaction: 3.2 },
-    { name: 'SAFe 6.0 Agile for Insurance Delivery', enrolled: 420, baseCompletion: 0.85, division: 'Tech & Digital Transformation', vrSatisfaction: 4.7, pmoSatisfaction: 3.9 },
+    { name: 'GenAI & LLM for Business Operations', enrolled: 1240, baseCompletion: 0.82, division: divNames[0] || 'Operations', vrSatisfaction: 4.6, pmoSatisfaction: 3.8 },
+    { name: 'ICT Risk Management Certification', enrolled: 890, baseCompletion: 0.91, division: divNames[1] || 'Risk & Compliance', vrSatisfaction: 4.3, pmoSatisfaction: 3.5 },
+    { name: 'Advanced Data Analytics & Automation', enrolled: 760, baseCompletion: 0.74, division: divNames[2] || 'Technology', vrSatisfaction: 4.5, pmoSatisfaction: 3.6 },
+    { name: 'Regulatory Compliance & Reporting', enrolled: 1580, baseCompletion: 0.88, division: divNames[0] || 'Operations', vrSatisfaction: 4.4, pmoSatisfaction: 3.4 },
+    { name: 'ESG & Climate Risk Assessment', enrolled: 620, baseCompletion: 0.69, division: divNames[1] || 'Risk & Compliance', vrSatisfaction: 4.2, pmoSatisfaction: 3.3 },
+    { name: 'Distribution Channel Optimization', enrolled: 950, baseCompletion: 0.78, division: divNames[2] || 'Distribution', vrSatisfaction: 4.1, pmoSatisfaction: 3.2 },
+    { name: 'SAFe 6.0 Agile Delivery', enrolled: 420, baseCompletion: 0.85, division: divNames[0] || 'Operations', vrSatisfaction: 4.7, pmoSatisfaction: 3.9 },
   ];
 
   return trainingCatalog.slice(0, 5).map(prog => ({
@@ -560,26 +559,22 @@ export interface TransformedAdoptionMetric {
 }
 
 export function getAdoptionMetricsFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedAdoptionMetric[] {
-  const adoptionProfiles: Record<string, { vroAdopt: number; pmoAdopt: number; users: number }> = {
-    'Motor Insurance':       { vroAdopt: 85, pmoAdopt: 58, users: 4200 },
-    'Non-Motor Insurance':   { vroAdopt: 71, pmoAdopt: 44, users: 2800 },
-    'Health Insurance':      { vroAdopt: 78, pmoAdopt: 52, users: 1650 },
-    'Life Insurance':        { vroAdopt: 74, pmoAdopt: 49, users: 2100 },
-    'Agency Network':        { vroAdopt: 82, pmoAdopt: 56, users: 3400 },
-    'Bancassurance':         { vroAdopt: 65, pmoAdopt: 38, users: 950 },
-    'Corporate & Holding':   { vroAdopt: 89, pmoAdopt: 63, users: 1100 },
-  };
+  const totalEmployees = data.companyOverview.employees || 16000;
+  const divCountAdopt = data.divisions.length || 1;
+  const baseStaffAdopt = Math.round(totalEmployees / divCountAdopt);
 
   return data.divisions.map((div, i) => {
-    const profile = adoptionProfiles[div.name] || { vroAdopt: 70, pmoAdopt: 45, users: 1200 };
-    const adoption = mode === 'VRO' ? profile.vroAdopt : profile.pmoAdopt;
+    const vroAdopt = 65 + ((i * 7 + 20) % 30);
+    const pmoAdopt = 38 + ((i * 5 + 6) % 28);
+    const adoption = mode === 'VRO' ? vroAdopt : pmoAdopt;
+    const users = Math.round(baseStaffAdopt * (0.7 + (i % 3) * 0.3));
     const trendValue = mode === 'VRO' ? 8 + i * 2 : 2 + i;
 
     return {
       division: div.name,
       adoption,
       target: 90,
-      users: profile.users,
+      users,
       trend: `+${trendValue}%`,
       aiInsight: mode === 'VRO'
         ? `AI-driven onboarding achieving ${adoption + 5}% activation rate`
@@ -633,10 +628,9 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
     { agentId: 'okr', agentName: 'OKR Agent', role: 'Alignment tracking' }
   ];
 
-  const staffLookup: Record<string, number> = {
-    'Motor Insurance': 4200, 'Non-Motor Insurance': 2800, 'Health Insurance': 1650,
-    'Life Insurance': 2100, 'Agency Network': 3400, 'Bancassurance': 950, 'Corporate & Holding': 1100,
-  };
+  const totalEmpInit = data.companyOverview.employees || 16000;
+  const divCountInit = data.divisions.length || 1;
+  const baseStaffInit = Math.round(totalEmpInit / divCountInit);
 
   return data.projects.map((project, i) => {
     const fin = financialMap.get(project.id);
@@ -646,7 +640,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
     const baseProgress = project.progress > 0 ? project.progress : (project.status === 'green' ? 60 : project.status === 'amber' ? 35 : 10);
     const progress = Math.min(100, Math.max(0, baseProgress + mult.progressBoost));
 
-    const estimatedUsers = staffLookup[project.division] || 1200;
+    const estimatedUsers = Math.round(baseStaffInit * (0.7 + (i % 3) * 0.3));
     const divOkrs = divisionOkrMap.get(project.division) || [];
     const divRisks = divisionRiskMap.get(project.division) || [];
     const owner = divisionCeoMap.get(project.division) || 'PMO';

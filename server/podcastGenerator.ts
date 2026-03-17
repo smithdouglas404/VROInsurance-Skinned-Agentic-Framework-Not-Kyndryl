@@ -339,7 +339,7 @@ ${context}`,
     : rawLines;
 
   return {
-    title: parsed.title || "Unipol Transformation Intelligence Briefing",
+    title: parsed.title || "Enterprise Transformation Intelligence Briefing",
     lines,
   };
 }

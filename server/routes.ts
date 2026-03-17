@@ -2005,7 +2005,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           type: 'timeline',
           severity: 'high',
           title: 'Motor Pricing Engine Milestone Slip',
-          description: 'Critical path analysis indicates 3-week delay risk for IVASS regulatory submission milestone.',
+          description: 'Critical path analysis indicates 3-week delay risk for regulatory submission milestone.',
           projectId: 'proj-pricing-engine',
           projectName: 'Motor Pricing Engine',
           confidence: '0.87',
@@ -2389,7 +2389,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         },
         {
           title: 'Quality Gate Failed',
-          message: 'Unipol Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for IVASS/Solvency II).',
+          message: 'Cybersecurity feature "Access Control" failed QA gate with 78% test coverage (minimum 80% required for regulatory compliance).',
           severity: 'medium',
           category: 'quality',
           status: 'active',

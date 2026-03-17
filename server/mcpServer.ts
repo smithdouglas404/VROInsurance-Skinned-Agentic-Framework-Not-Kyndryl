@@ -372,7 +372,7 @@ export function registerMCPServer(app: Express): void {
               serverInfo: {
                 name: "unipol-openproject-mcp",
                 version: "1.0.0",
-                description: "Unipol Enterprise Transformation Dashboard MCP Server — OpenProject bidirectional sync with SAFe ontology mapping",
+                description: "Enterprise Transformation Dashboard MCP Server — OpenProject bidirectional sync with SAFe ontology mapping",
               },
             },
           });
@@ -437,7 +437,7 @@ export function registerMCPServer(app: Express): void {
       version: "1.0.0",
       protocol: "MCP (Model Context Protocol)",
       protocolVersion: "2024-11-05",
-      description: "Unipol Enterprise Transformation Dashboard — OpenProject bidirectional sync with SAFe PPM-ART ontology mapping. Connects to OpenProject API for project data synchronization and stores all synced data in PostgreSQL.",
+      description: "Enterprise Transformation Dashboard — OpenProject bidirectional sync with SAFe PPM-ART ontology mapping. Connects to OpenProject API for project data synchronization and stores all synced data in PostgreSQL.",
       transport: "HTTP JSON-RPC",
       endpoint: "/mcp",
       tools: MCP_TOOLS.map(t => ({ name: t.name, description: t.description })),

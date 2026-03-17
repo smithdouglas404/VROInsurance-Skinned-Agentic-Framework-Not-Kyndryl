@@ -240,16 +240,19 @@ export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
 
   const context = await buildExecutiveContext();
   
-  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for Unipol Group S.p.A., Italy's largest insurance group.
+  const companyOverview = await storage.getCompanyOverview();
+  const companyName = companyOverview?.companyName || "the company";
+
+  const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for ${companyName}.
 
 All company financials, division data, KPIs, strategic themes, and project details are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any financial figures not present in the context.
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
-2. QUANTIFIED - Include specific numbers, percentages, and financial impacts in EUR
+2. QUANTIFIED - Include specific numbers, percentages, and financial impacts
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
-4. STRATEGIC - Focus on portfolio-level outcomes tied to the 2025-2027 Strategic Plan targets
-5. INSURANCE-INDUSTRY FOCUSED - Use insurance terminology (combined ratio, loss ratio, expense ratio, solvency, IVASS compliance, claims frequency, underwriting margin)
+4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
+5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
 
 Respond in valid JSON format only. Do not include any text outside the JSON object.`;
 
@@ -299,7 +302,7 @@ Generate a JSON response with this exact structure:
 }
 
 Provide exactly 3 key risks, 2-3 opportunities, 3 recommendations, and 4 KPI highlights.
-Focus on insurance industry issues: combined ratio optimization, claims processing efficiency, underwriting profitability, IVASS/Solvency II compliance, customer retention, digital transformation.`;
+Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.`;
 
   try {
     const response = await anthropic.messages.create({

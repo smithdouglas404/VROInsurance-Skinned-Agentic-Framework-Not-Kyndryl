@@ -1,4 +1,4 @@
-const USER_AGENT = process.env.EDGAR_USER_AGENT || "UnipolDashboard/1.0 (enterprise-dashboard@example.com)";
+const USER_AGENT = process.env.EDGAR_USER_AGENT || "EnterpriseDashboard/1.0 (enterprise-dashboard@example.com)";
 const EDGAR_TIMEOUT_MS = 10000;
 const ALLOWED_HOSTS = ["sec.gov", "www.sec.gov", "efts.sec.gov", "data.sec.gov"];
 
