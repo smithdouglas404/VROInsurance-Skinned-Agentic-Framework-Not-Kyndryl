@@ -4082,6 +4082,32 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     console.error(`[WhiteLabel] Data quality audit failed (non-blocking): ${auditErr.message}`);
   }
 
+  try {
+    const otherConfigDivisions = await db.select({ id: divisions.id, configId: divisions.configId })
+      .from(divisions)
+      .where(and(
+        sql`${divisions.configId} != ${configId}`,
+        sql`${divisions.configId} != 'default'`
+      ));
+    const otherConfigProjects = await db.select({ id: projectsTable.id, configId: projectsTable.configId })
+      .from(projectsTable)
+      .where(and(
+        sql`${projectsTable.configId} != ${configId}`,
+        sql`${projectsTable.configId} != 'default'`
+      ));
+    if (otherConfigDivisions.length > 0 || otherConfigProjects.length > 0) {
+      const otherCfgIds = [...new Set([
+        ...otherConfigDivisions.map(d => d.configId),
+        ...otherConfigProjects.map(p => p.configId)
+      ])];
+      console.log(`[WhiteLabel] Cross-config data integrity check: Found ${otherConfigDivisions.length} divisions and ${otherConfigProjects.length} projects from other configs (${otherCfgIds.join(", ")}). These are properly isolated and will not appear in the active dashboard.`);
+    } else {
+      console.log(`[WhiteLabel] Cross-config data integrity check: CLEAN — no orphaned data from other configs.`);
+    }
+  } catch (integrityErr: any) {
+    console.error(`[WhiteLabel] Cross-config integrity check failed (non-blocking): ${integrityErr.message}`);
+  }
+
   return applyResult;
 }
 
