@@ -1614,15 +1614,16 @@ export type ClarifyingQuestion = typeof clarifyingQuestions.$inferSelect;
 
 export const vroMetrics = pgTable("vro_metrics", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  metricKey: text("metric_key").notNull().unique(), // current-roi, net-present-value, etc.
+  metricKey: text("metric_key").notNull().unique(),
   label: text("label").notNull(),
   value: text("value").notNull(),
-  unit: text("unit"), // %, M, etc.
-  color: text("color"), // Tailwind color class
-  source: text("source"), // Where this metric comes from
-  category: text("category").default("vro"), // vro, pmo, financial
+  unit: text("unit"),
+  color: text("color"),
+  source: text("source"),
+  category: text("category").default("vro"),
   sortOrder: integer("sort_order").default(0),
   isActive: boolean("is_active").default(true),
+  configId: text("config_id"),
   updatedAt: timestamp("updated_at").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
 });

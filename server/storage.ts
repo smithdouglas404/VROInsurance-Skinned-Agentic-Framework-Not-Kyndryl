@@ -85,7 +85,7 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, and, inArray, gte, isNotNull, sql } from "drizzle-orm";
+import { eq, desc, and, or, inArray, gte, isNotNull, sql } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
 
@@ -2547,15 +2547,16 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  // VRO Metrics Methods
   async getVroMetrics(category?: string): Promise<VroMetric[]> {
+    const cfgId = await getActiveConfigId();
+    const configFilter = or(eq(vroMetrics.configId, cfgId), sql`${vroMetrics.configId} IS NULL`);
     if (category) {
       return await db.select().from(vroMetrics)
-        .where(and(eq(vroMetrics.category, category), eq(vroMetrics.isActive, true)))
+        .where(and(eq(vroMetrics.category, category), eq(vroMetrics.isActive, true), configFilter))
         .orderBy(vroMetrics.sortOrder);
     }
     return await db.select().from(vroMetrics)
-      .where(eq(vroMetrics.isActive, true))
+      .where(and(eq(vroMetrics.isActive, true), configFilter))
       .orderBy(vroMetrics.sortOrder);
   }
 

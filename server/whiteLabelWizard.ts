@@ -2695,7 +2695,9 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
       OR ${agentTaskQueue.targetId}::text IN (SELECT id FROM projects WHERE config_id = ${cid})
       OR ${agentTaskQueue.targetId}::text IN (SELECT id FROM portfolios WHERE config_id = ${cid})`
   );
-  await tx.delete(vroMetrics).where(like(vroMetrics.metricKey, `dash-${cid}-%`));
+  await tx.delete(vroMetrics).where(
+    sql`${vroMetrics.metricKey} LIKE ${'dash-' + cid + '-%'} OR ${vroMetrics.configId} = ${cid}`
+  );
   await tx.delete(notifications).where(eq(notifications.sourceId, cid));
   await tx.delete(agentActivityLog).where(
     sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cid + '"%'}`
@@ -2940,7 +2942,41 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const velocity = Math.round(8 + hashNorm * 12);
       const okrProg = Math.round(progressPct * (0.8 + hashNorm * 0.2));
       const epicProg = Math.round(progressPct * (0.85 + hashNorm * 0.15));
-      
+      const predictability = `${Math.round(72 + hashNorm * 23)}%`;
+      const flowEfficiency = `${Math.round(35 + hashNorm * 40)}%`;
+      const startD = proj.startDate ? new Date(proj.startDate) : new Date();
+      const endD = proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+      const totalDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)));
+      const elapsedDays = Math.max(0, Math.round((Date.now() - startD.getTime()) / (1000 * 60 * 60 * 24)));
+      const timelineElapsed = Math.min(totalDays, elapsedDays);
+      const expectedRoi = `${(12 + hashNorm * 28).toFixed(1)}%`;
+      const roiValue = projStatus === "completed" ? `${(10 + hashNorm * 25).toFixed(1)}%` : `${(progressPct * 0.15 + hashNorm * 8).toFixed(1)}%`;
+      const strategicAlignment = Math.round(60 + hashNorm * 35);
+
+      const trendPoints = [];
+      for (let t = 0; t < 6; t++) {
+        const base = progressPct * (t + 1) / 6;
+        trendPoints.push(Math.round(base + (hashNorm - 0.5) * 8));
+      }
+      const piLabels = ["PI 24.4", "PI 25.1", "PI 25.2", "PI 25.3", "PI 25.4", "PI 26.1"];
+      const piTrendPts = piLabels.map((pi, i) => ({
+        pi, velocity: Math.round(velocity * (0.8 + i * 0.05 + hashNorm * 0.1)),
+        predictability: Math.round(75 + i * 2 + hashNorm * 10),
+      }));
+
+      const projIdx = research.projects.indexOf(proj);
+      const safeArts = research.safeHierarchy?.arts || [];
+      const safeVs = research.safeHierarchy?.valueStreams || [];
+      const safeTeams = research.safeHierarchy?.teams || [];
+      const matchedArt = safeArts[projIdx % Math.max(1, safeArts.length)];
+      const matchedVs = safeVs[projIdx % Math.max(1, safeVs.length)];
+      const matchedTeam = safeTeams[projIdx % Math.max(1, safeTeams.length)];
+      const matchedPortfolio = research.portfolios?.[projIdx % Math.max(1, research.portfolios?.length || 1)];
+
+      const currentPiNum = Math.floor(25 + progressPct / 25);
+      const currentPiQ = ((projIdx % 4) + 1);
+      const totalPis = 4 + Math.floor(hashNorm * 4);
+
       const projectValues = {
         id: projectId,
         configId,
@@ -2952,8 +2988,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         budgetTotal: proj.budgetTotal,
         budgetUnit: proj.budgetUnit || config.currency || "$m",
         budgetSpent: budgetSpent,
-        startDate: proj.startDate ? new Date(proj.startDate) : new Date(),
-        endDate: proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        startDate: startD,
+        endDate: endD,
         aiInsight: `AI-generated project for ${research.companyName} transformation`,
         scopeDelivered: String(scopeDelivered),
         scopeTotal: String(scopeTotal),
@@ -2963,6 +2999,44 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         okrProgress: String(okrProg),
         velocity: String(velocity),
         epicProgress: String(epicProg),
+        predictability,
+        flowEfficiency,
+        timelineElapsed,
+        timelineTotal: totalDays,
+        expectedRoi,
+        roiValue,
+        strategicAlignment,
+        artName: matchedArt?.name || null,
+        portfolioTheme: matchedPortfolio?.name || null,
+        safeStage: progressPct >= 95 ? "inspect-adapt" : progressPct >= 60 ? "system-demo" : progressPct >= 30 ? "iteration-execution" : "pi-planning",
+        currentPi: `PI ${currentPiNum}.${currentPiQ}`,
+        totalPis: String(totalPis),
+        trendData: JSON.stringify(trendPoints),
+        piTrend: JSON.stringify(piTrendPts),
+        nextMilestone: projStatus === "completed" ? "Project Complete" : `Sprint ${Math.ceil(progressPct / 10) + 1} Review`,
+        valueStatus: progressPct >= 80 ? "on-track" : progressPct >= 50 ? "at-risk" : "behind",
+        prediction: progressPct >= 70 ? "On track for on-time delivery" : progressPct >= 40 ? "May need resource adjustment" : "Requires intervention to meet timeline",
+        keyOutcomes: JSON.stringify([
+          `${proj.features?.[0]?.name || "Phase 1"} delivery`,
+          `${scopeDelivered}/${scopeTotal} features complete`,
+          `${budgetSpent}/${proj.budgetTotal} budget consumed`,
+        ]),
+        portfolioId: matchedPortfolio ? `${configId}-${matchedPortfolio.id}` : null,
+        valueStreamId: matchedVs ? `${configId}-${matchedVs.id}` : null,
+        artId: matchedArt ? `${configId}-${matchedArt.id}` : null,
+        teamId: matchedTeam ? `${configId}-${matchedTeam.id}` : null,
+        okrObjective: `Drive ${proj.name} to successful completion`,
+        okrKeyResult: `Achieve ${expectedRoi} ROI with ${predictability} delivery predictability`,
+        aiSignals: JSON.stringify([
+          projStatus === "at-risk" ? "Budget burn rate above plan" : "Delivery velocity stable",
+          progressPct < 50 ? "Scope completion below midpoint" : "Strong progress trajectory",
+        ]),
+        proactiveActions: JSON.stringify([
+          projStatus === "delayed" ? "Escalate to steering committee" : "Continue current cadence",
+          `Review ${proj.features?.length || 2} feature milestones`,
+        ]),
+        riskMitigation: projStatus === "at-risk" ? "Resource reallocation and scope review recommended" : projStatus === "delayed" ? "Timeline recovery plan in progress" : "Standard risk monitoring active",
+        collaborators: JSON.stringify([research.ceo || "CEO", proj.features?.[0]?.name ? "Feature Lead" : "Project Manager"]),
       };
       await tx.insert(projectsTable).values(projectValues)
         .onConflictDoUpdate({
@@ -2985,6 +3059,34 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             okrProgress: projectValues.okrProgress,
             velocity: projectValues.velocity,
             epicProgress: projectValues.epicProgress,
+            predictability: projectValues.predictability,
+            flowEfficiency: projectValues.flowEfficiency,
+            timelineElapsed: projectValues.timelineElapsed,
+            timelineTotal: projectValues.timelineTotal,
+            expectedRoi: projectValues.expectedRoi,
+            roiValue: projectValues.roiValue,
+            strategicAlignment: projectValues.strategicAlignment,
+            artName: projectValues.artName,
+            portfolioTheme: projectValues.portfolioTheme,
+            safeStage: projectValues.safeStage,
+            currentPi: projectValues.currentPi,
+            totalPis: projectValues.totalPis,
+            trendData: projectValues.trendData,
+            piTrend: projectValues.piTrend,
+            nextMilestone: projectValues.nextMilestone,
+            valueStatus: projectValues.valueStatus,
+            prediction: projectValues.prediction,
+            keyOutcomes: projectValues.keyOutcomes,
+            portfolioId: projectValues.portfolioId,
+            valueStreamId: projectValues.valueStreamId,
+            artId: projectValues.artId,
+            teamId: projectValues.teamId,
+            okrObjective: projectValues.okrObjective,
+            okrKeyResult: projectValues.okrKeyResult,
+            aiSignals: projectValues.aiSignals,
+            proactiveActions: projectValues.proactiveActions,
+            riskMitigation: projectValues.riskMitigation,
+            collaborators: projectValues.collaborators,
           },
         });
 
@@ -3914,7 +4016,21 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         category: vm.category,
         sortOrder: vm.sortOrder,
         isActive: true,
-      }).onConflictDoNothing();
+        configId,
+      }).onConflictDoUpdate({
+        target: vroMetrics.metricKey,
+        set: {
+          label: vm.label,
+          value: vm.value,
+          unit: vm.unit,
+          color: vm.color,
+          source: `White-label onboarding for ${research.companyName}`,
+          category: vm.category,
+          sortOrder: vm.sortOrder,
+          configId,
+          isActive: true,
+        },
+      });
     }
     console.log(`[WhiteLabel] Inserted ${vroMetricDefs.length} VRO/PMO metrics (${research.businessMetrics?.length || 0} business metrics from research)`);
 
