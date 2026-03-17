@@ -6148,6 +6148,29 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.post("/api/white-label/rerun-research", isAuthenticated, async (req, res) => {
+    const { companyName } = req.body;
+    if (!companyName || typeof companyName !== "string" || companyName.trim().length < 2) {
+      return res.status(400).json({ error: "companyName required (min 2 chars)" });
+    }
+    try {
+      const namePrefix = companyName.substring(0, Math.min(companyName.length, 15));
+      const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
+        .from(whiteLabelConfigs)
+        .where(sql`LOWER(${whiteLabelConfigs.companyName}) LIKE LOWER(${namePrefix + '%'})`);
+      for (const e of existing) {
+        console.log(`[ReResearch] Deleting existing config: ${e.id} (${e.companyName})`);
+        await deleteWhiteLabelConfig(e.id);
+      }
+      const { enqueueResearchJob } = await import("./researchJobProcessor");
+      const result = await enqueueResearchJob(companyName.trim());
+      res.json(result);
+    } catch (err: any) {
+      console.error("[ReResearch] Failed:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
   if (process.env.NODE_ENV === "development") {
     app.post("/api/internal/rerun-research", async (req, res) => {
       const { companyName } = req.body;

@@ -376,6 +376,38 @@ export default function WhiteLabelWizardPage() {
     }
   }, [deleteMutation]);
 
+  const [reresearchingId, setReresearchingId] = useState<string | null>(null);
+
+  const handleReresearch = useCallback(async (e: React.MouseEvent, configId: string, configName: string) => {
+    e.stopPropagation();
+    if (!window.confirm(`Re-research "${configName}"? This will delete the current data and run a fresh AI research pipeline. The process takes 3-5 minutes.`)) return;
+    setReresearchingId(configId);
+    try {
+      const res = await fetch("/api/white-label/rerun-research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyName: configName }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Failed" }));
+        throw new Error(err.error || "Re-research failed");
+      }
+      const data = await res.json();
+      setCompanyName(configName);
+      setResearchJobId(data.jobId);
+      setResearchPolling(true);
+      setResearchProgress("Re-research queued — starting fresh AI pipeline...");
+      setResearchPercent(0);
+      setResearchFindings([]);
+      setStep(2);
+      queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
+    } catch (err: any) {
+      alert(`Re-research failed: ${err.message}`);
+    } finally {
+      setReresearchingId(null);
+    }
+  }, [queryClient]);
+
   const handleLogoUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -506,6 +538,8 @@ export default function WhiteLabelWizardPage() {
               isDeletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : undefined}
               onResetToDefault={() => switchMutation.mutate("default")}
               isDefaultActive={!activeConfigId}
+              onReresearch={handleReresearch}
+              reresearchingId={reresearchingId}
             />
           )}
           {step === 1 && (
@@ -583,7 +617,7 @@ export default function WhiteLabelWizardPage() {
 }
 
 function Step0SelectCompany({
-  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId, onResetToDefault, isDefaultActive,
+  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId, onResetToDefault, isDefaultActive, onReresearch, reresearchingId,
 }: {
   configs: WhiteLabelConfig[];
   isLoading: boolean;
@@ -596,6 +630,8 @@ function Step0SelectCompany({
   isDeletingId?: string;
   onResetToDefault: () => void;
   isDefaultActive: boolean;
+  onReresearch?: (e: React.MouseEvent, configId: string, configName: string) => void;
+  reresearchingId?: string | null;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -708,6 +744,8 @@ function Step0SelectCompany({
                     isDeleting={isDeletingId === config.id}
                     onSelect={() => onSelect(config)}
                     onDelete={(e) => onDelete(e, config.id, config.companyName)}
+                    onReresearch={onReresearch ? (e) => onReresearch(e, config.id, config.companyName) : undefined}
+                    isReresearching={reresearchingId === config.id}
                   />
                 ))}
               </div>
@@ -731,6 +769,8 @@ function Step0SelectCompany({
                     isDeleting={isDeletingId === config.id}
                     onSelect={() => onSelect(config)}
                     onDelete={(e) => onDelete(e, config.id, config.companyName)}
+                    onReresearch={onReresearch ? (e) => onReresearch(e, config.id, config.companyName) : undefined}
+                    isReresearching={reresearchingId === config.id}
                   />
                 ))}
               </div>
@@ -806,7 +846,7 @@ function Step0SelectCompany({
 }
 
 function CompanyCard({
-  config, isActive, isCurrentlyActive, isSwitching, isDeleting, onSelect, onDelete,
+  config, isActive, isCurrentlyActive, isSwitching, isDeleting, onSelect, onDelete, onReresearch, isReresearching,
 }: {
   config: WhiteLabelConfig;
   isActive: boolean;
@@ -815,6 +855,8 @@ function CompanyCard({
   isDeleting: boolean;
   onSelect: () => void;
   onDelete: (e: React.MouseEvent) => void;
+  onReresearch?: (e: React.MouseEvent) => void;
+  isReresearching?: boolean;
 }) {
   const currencySymbol = getCurrencySymbol(config.currency || "USD");
 
@@ -876,6 +918,17 @@ function CompanyCard({
       </div>
 
       <div className="flex-shrink-0 flex items-center gap-2">
+        {onReresearch && (
+          <button
+            onClick={onReresearch}
+            className="p-2 rounded-lg text-slate-400 hover:text-purple-600 hover:bg-purple-50 transition-all"
+            title={`Re-research ${config.companyName}`}
+            data-testid={`button-reresearch-${config.id}`}
+            disabled={isReresearching}
+          >
+            {isReresearching ? <Loader2 className="w-4 h-4 animate-spin text-purple-500" /> : <RefreshCw className="w-4 h-4" />}
+          </button>
+        )}
         <button
           onClick={onDelete}
           className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
