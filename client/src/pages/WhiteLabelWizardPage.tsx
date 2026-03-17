@@ -137,6 +137,17 @@ export default function WhiteLabelWizardPage() {
     },
   });
 
+  const { data: activeJobs = [] } = useQuery<Array<{ id: string; companyName: string; status: string; progress: string; progressPercent: number; quotaRetryAt: string | null; quotaCheckCount: number; attempt: number; createdAt: string }>>({
+    queryKey: ["/api/white-label/research-queue"],
+    queryFn: async () => {
+      const res = await fetch("/api/white-label/research-queue");
+      if (!res.ok) return [];
+      const jobs = await res.json();
+      return jobs.filter((j: any) => j.status === "pending" || j.status === "processing" || j.status === "quota-wait");
+    },
+    refetchInterval: 5000,
+  });
+
   const [switchError, setSwitchError] = useState<string | null>(null);
 
   const switchMutation = useMutation({
@@ -540,6 +551,13 @@ export default function WhiteLabelWizardPage() {
               isDefaultActive={!activeConfigId}
               onReresearch={handleReresearch}
               reresearchingId={reresearchingId}
+              activeJobs={activeJobs}
+              onViewJob={(jobId, companyName) => {
+                setCompanyName(companyName);
+                setResearchJobId(jobId);
+                setResearchPolling(true);
+                setStep(2);
+              }}
             />
           )}
           {step === 1 && (
@@ -617,7 +635,7 @@ export default function WhiteLabelWizardPage() {
 }
 
 function Step0SelectCompany({
-  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId, onResetToDefault, isDefaultActive, onReresearch, reresearchingId,
+  configs, isLoading, isSwitching, switchingId, switchError, onSelect, onCreateNew, onDelete, isDeletingId, onResetToDefault, isDefaultActive, onReresearch, reresearchingId, activeJobs, onViewJob,
 }: {
   configs: WhiteLabelConfig[];
   isLoading: boolean;
@@ -632,6 +650,8 @@ function Step0SelectCompany({
   isDefaultActive: boolean;
   onReresearch?: (e: React.MouseEvent, configId: string, configName: string) => void;
   reresearchingId?: string | null;
+  activeJobs?: Array<{ id: string; companyName: string; status: string; progress: string; progressPercent: number; quotaRetryAt: string | null; quotaCheckCount: number; attempt: number; createdAt: string }>;
+  onViewJob?: (jobId: string, companyName: string) => void;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -772,6 +792,82 @@ function Step0SelectCompany({
                     onReresearch={onReresearch ? (e) => onReresearch(e, config.id, config.companyName) : undefined}
                     isReresearching={reresearchingId === config.id}
                   />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeJobs && activeJobs.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <Loader2 className="w-4 h-4 text-amber-500 animate-spin" />
+                Active Research ({activeJobs.length})
+              </h3>
+              <div className="grid gap-3">
+                {activeJobs.map(job => (
+                  <div
+                    key={job.id}
+                    className={`bg-white border rounded-xl p-5 flex items-center gap-4 shadow-sm ${
+                      job.status === "quota-wait" ? "border-amber-300 ring-1 ring-amber-100" : "border-blue-300 ring-1 ring-blue-100"
+                    }`}
+                    data-testid={`card-active-job-${job.id}`}
+                  >
+                    <div className="flex-shrink-0">
+                      <div className={`w-14 h-14 rounded-xl flex items-center justify-center ${
+                        job.status === "quota-wait" ? "bg-gradient-to-br from-amber-50 to-orange-50" : "bg-gradient-to-br from-blue-50 to-purple-50"
+                      }`}>
+                        {job.status === "quota-wait" ? (
+                          <Clock className="w-7 h-7 text-amber-500" />
+                        ) : (
+                          <Brain className="w-7 h-7 text-blue-500 animate-pulse" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-slate-900 truncate">{job.companyName}</h3>
+                        <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${
+                          job.status === "quota-wait"
+                            ? "bg-amber-50 text-amber-700"
+                            : job.status === "processing"
+                            ? "bg-blue-50 text-blue-700"
+                            : "bg-slate-50 text-slate-600"
+                        }`}>
+                          {job.status === "quota-wait" ? (
+                            <><Clock className="w-3 h-3" /> Waiting for API quota</>
+                          ) : job.status === "processing" ? (
+                            <><Loader2 className="w-3 h-3 animate-spin" /> Researching</>
+                          ) : (
+                            <><Clock className="w-3 h-3" /> Queued</>
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-500 truncate">{job.progress}</p>
+                      {job.status === "quota-wait" && job.quotaCheckCount > 0 && (
+                        <p className="text-xs text-amber-600 mt-1">
+                          Quota check {job.quotaCheckCount}/60 — auto-resumes when API is available
+                        </p>
+                      )}
+                      <div className="mt-2 w-full bg-slate-100 rounded-full h-1.5">
+                        <div
+                          className={`h-1.5 rounded-full transition-all ${
+                            job.status === "quota-wait" ? "bg-amber-400" : "bg-blue-500"
+                          }`}
+                          style={{ width: `${Math.max(job.progressPercent, 3)}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <button
+                        onClick={() => onViewJob?.(job.id, job.companyName)}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all"
+                        data-testid={`button-view-job-${job.id}`}
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        View Progress
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
