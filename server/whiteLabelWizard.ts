@@ -3198,6 +3198,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
               status: "green",
               targetProjectId: projectIdMap[depId],
               description: `${proj.name} depends on completion of ${depId}`,
+              impactIfDelayed: `Delay in ${depId} will block ${proj.name} delivery timeline`,
             }).onConflictDoNothing();
           }
         }
