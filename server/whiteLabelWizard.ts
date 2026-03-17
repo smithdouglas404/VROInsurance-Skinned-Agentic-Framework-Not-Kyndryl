@@ -3037,6 +3037,13 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         ]),
         riskMitigation: projStatus === "at-risk" ? "Resource reallocation and scope review recommended" : projStatus === "delayed" ? "Timeline recovery plan in progress" : "Standard risk monitoring active",
         collaborators: JSON.stringify([research.ceo || "CEO", proj.features?.[0]?.name ? "Feature Lead" : "Project Manager"]),
+        epicId: matchedArt ? `${configId}-epic-${proj.id}` : null,
+        epicName: proj.features?.[0]?.name || `${proj.name} Epic`,
+        businessUnitId: scopedDivisionId,
+        aiRecommendation: projStatus === "at-risk" ? `Consider reallocating resources to accelerate ${proj.name}. Current trajectory suggests timeline risk.`
+          : projStatus === "delayed" ? `Immediate attention needed for ${proj.name}. Recommend scope review and stakeholder alignment.`
+          : projStatus === "completed" ? `${proj.name} completed successfully. Capture lessons learned for future initiatives.`
+          : `${proj.name} progressing well. Monitor velocity trends and maintain current delivery cadence.`,
       };
       await tx.insert(projectsTable).values(projectValues)
         .onConflictDoUpdate({
@@ -3087,6 +3094,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             proactiveActions: projectValues.proactiveActions,
             riskMitigation: projectValues.riskMitigation,
             collaborators: projectValues.collaborators,
+            epicId: projectValues.epicId,
+            epicName: projectValues.epicName,
+            businessUnitId: projectValues.businessUnitId,
+            aiRecommendation: projectValues.aiRecommendation,
           },
         });
 
