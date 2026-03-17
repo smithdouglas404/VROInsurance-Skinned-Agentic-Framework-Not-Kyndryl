@@ -6385,6 +6385,42 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.post("/api/white-label/audit/:id/auto-heal", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const { runDataQualityAgent } = await import("./dataQualityAgent");
+      const maxAttempts = req.body?.maxAttempts || 3;
+      const result = await runDataQualityAgent(req.params.id, maxAttempts);
+      res.json({
+        success: true,
+        score: result.score,
+        attempt: result.attempt,
+        totalIssues: result.totalIssues,
+        fixedByCompute: result.fixedByCompute,
+        fixedByResearch: result.fixedByResearch,
+        remainingIssues: result.remainingIssues,
+        actions: result.actions.map(a => ({
+          table: a.table, field: a.field, entity: a.entityName,
+          method: a.method, success: a.success, error: a.error,
+        })),
+        duration: result.completedAt && result.startedAt
+          ? Math.round((result.completedAt.getTime() - result.startedAt.getTime()) / 1000)
+          : null,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/audit/:id/agent-history", isAuthenticated, async (req, res) => {
+    try {
+      const { getAgentRunSummary } = await import("./dataQualityAgent");
+      const summary = await getAgentRunSummary(req.params.id);
+      res.json(summary);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/white-label/audit/:id/resolve", requireRole('admin', 'editor'), async (req, res) => {
     try {
       const { issueId, resolution, newValue } = req.body;

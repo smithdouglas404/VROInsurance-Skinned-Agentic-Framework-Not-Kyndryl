@@ -9,7 +9,7 @@ import {
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
   risks, capabilities, researchJobs,
 } from "@shared/schema";
-import { eq, sql, like } from "drizzle-orm";
+import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache } from "./storage";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
@@ -4270,6 +4270,17 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   try {
     const audit = await runDataQualityAudit(configId);
     console.log(`[WhiteLabel] Data quality audit: ${audit.issues.length} issues found (score: ${audit.score}%)`);
+    
+    if (audit.issues.length > 0) {
+      console.log(`[WhiteLabel] Launching Data Quality Agent to auto-heal ${audit.issues.length} issues...`);
+      import("./dataQualityAgent").then(({ runDataQualityAgent }) => {
+        runDataQualityAgent(configId, 3).then(agentRun => {
+          console.log(`[WhiteLabel] DQ Agent complete: ${agentRun.fixedByCompute + agentRun.fixedByResearch} issues fixed, ${agentRun.remainingIssues} remaining`);
+        }).catch(err => {
+          console.error(`[WhiteLabel] DQ Agent failed (non-blocking): ${err.message}`);
+        });
+      });
+    }
   } catch (auditErr: any) {
     console.error(`[WhiteLabel] Data quality audit failed (non-blocking): ${auditErr.message}`);
   }
