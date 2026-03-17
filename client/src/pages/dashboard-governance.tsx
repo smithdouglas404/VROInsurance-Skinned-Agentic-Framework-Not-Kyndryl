@@ -357,7 +357,7 @@ export default function GovernanceDashboard() {
                   </div>
                   <Shield className="h-8 w-8 text-green-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">IVASS aligned</p>
+                <p className="text-xs text-gray-500 mt-2">Regulatory aligned</p>
               </CardContent>
             </Card>
             <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-high-risks')} data-testid="metric-high-risks">

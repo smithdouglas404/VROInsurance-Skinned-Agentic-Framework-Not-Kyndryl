@@ -468,7 +468,7 @@ function DashboardContent() {
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
   const { data: aiAlerts = [] } = useAIAlerts();
-  const { companyName, strategicPlanPeriod } = useCompanyConfig();
+  const { companyName } = useCompanyConfig();
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -608,7 +608,7 @@ function DashboardContent() {
             >
               <div className="space-y-3" data-testid="critical-alerts-section">
                 <p className="text-sm text-muted-foreground">
-                  100% {companyName} data — all sourced from actuals cross-referenced with the <strong className="font-bold text-gray-900">{strategicPlanPeriod} Strategic Plan targets</strong>. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs.
+                  100% {companyName} data — all sourced from actuals. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs.
                 </p>
                 <div className="space-y-3">
                   {aiAlerts.slice(0, 5).map(alert => (
@@ -660,37 +660,16 @@ function DashboardContent() {
                   </SheetHeader>
                   <div className="mt-6 space-y-4 text-xs text-muted-foreground">
                     <div>
-                      <p className="font-semibold text-gray-700 text-sm mb-2">2025-2027 Strategic Plan</p>
-                      <p className="font-medium text-gray-600 mb-1">"Stronger|Faster|Better" (March 2025) — Primary Tracking Framework</p>
+                      <p className="font-semibold text-gray-700 text-sm mb-2">Data Sources</p>
                       <div className="space-y-1">
-                        <p>† Insurance KPI targets: Non-Life Premiums €10.6bn, Motor €4.9bn, Non-Motor €4.2bn, Health €1.4bn, Non-Life CoR 92.0%, Life Premiums €7.4bn (pp.38-39)</p>
-                        <p>† Financial KPI targets: €3.8bn cumulative consolidated net profit, €3.4bn Insurance Group net profit (~+13% EPS CAGR), €2.2bn cumulative dividends (~+10% DPS CAGR) (pp.39-40)</p>
-                        <p>† 4 Strategic Pillars: Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution Network, Better Tech & People Skills (pp.12-35)</p>
-                        <p>† Motor value drivers: ~95% CoR target, 6bn telematics journeys, 130+ pricing variables, Smart Move device rollout (p.18)</p>
-                        <p>† Non-Motor value drivers: ~90% CoR target, Nat Cat claims model, product design engineering, de-risking & exposures management (pp.19-23)</p>
-                        <p>† Life & Health: €1.0bn New Business Value, phygital health offering, 16m health services, bancassurance Life €3.4bn (pp.24-28, 32)</p>
-                        <p>† Distribution: Agency Network €8.3bn Non-Life (+3.9% CAGR), Bancassurance €1.0bn Non-Life (+24.0% CAGR), new CRM system (pp.31-32)</p>
-                        <p>† Tech & People: €500m tech investments, 400 new tech/data hires, AI along entire value chain, GenAI scale-up (pp.34-35)</p>
-                        <p>† Capital generation: €3.6bn organic capital generation, €1.0bn organic excess post-dividends (p.41)</p>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-700 text-sm mb-2">2025-2027 Sustainability Plan — ESG Targets</p>
-                      <div className="space-y-1">
-                        <p>† €600m+ SCR Nat Cat capital allocated for mandatory business coverage</p>
-                        <p>† Scope 1 & 2 emissions: -63% by 2030, Net Zero by 2050 | Scope 3: -50% by 2030</p>
-                        <p>† 40% of premiums from products with environmental and social value</p>
-                        <p>† 170,000 training hours in tech, digital, data science & AI | 30% women in managerial positions</p>
-                        <p>† NPS improvement for proprietary network services (target: 75+)</p>
+                        <p>† All financial and operational data sourced from {companyName} corporate disclosures and annual reports</p>
+                        <p>† Division-level performance metrics from business segment reporting</p>
+                        <p>† Project portfolio data tracked through enterprise transformation programs</p>
                       </div>
                     </div>
                     <div>
                       <p className="font-semibold text-gray-700 text-sm mb-2">Actuals — Progress Tracking</p>
                       <p>† Financial report actuals — {companyName} Consolidated Financial Reports</p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-700 text-sm mb-2">Regulatory Framework</p>
-                      <p>† DDL 1182 Nat Cat mandatory insurance (Legislative Decree 1182/2024) | DORA ICT compliance (EU Reg. 2022/2554, Jan 2025) | IVASS Reg. 40/2018 ML pricing</p>
                     </div>
                     <div className="pt-3 border-t border-gray-100 text-[11px] text-gray-400">
                       <p>Last updated: {new Date().toLocaleString()}</p>
