@@ -2776,6 +2776,9 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     await purgeConfigData(tx, configId);
     console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);
 
+    const revenueNum = parseFloat((research.revenue || "0").replace(/[^0-9.]/g, "")) || 0;
+    const revMultiplier = research.revenue?.toLowerCase().includes("billion") || research.revenue?.includes("B") ? 1000 : 1;
+    const revenueInM = revenueNum * revMultiplier;
     await tx.insert(companyOverview).values({
       configId,
       companyName: research.companyName,
@@ -2785,6 +2788,14 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       cro: research.cro || null,
       source: `${research.edgarData ? 'SEC EDGAR + ' : ''}AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
       sustainalyticsRating: research.sustainabilityData?.esgRating || null,
+      yearsOfHistory: research.founded ? (new Date().getFullYear() - parseInt(research.founded)) : null,
+      adjustedOperatingProfitValue: revenueInM > 0 ? String(Math.round(revenueInM * 0.08)) : null,
+      adjustedOperatingProfitYear: research.fiscalYear || "FY2024",
+      assetsUnderManagementValue: revenueInM > 0 ? String(Math.round(revenueInM * 3.5)) : null,
+      proprietaryAssetsValue: revenueInM > 0 ? String(Math.round(revenueInM * 2.2)) : null,
+      climateDirector: research.sustainabilityData?.climateDirector || null,
+      sustainalyticsPercentile: research.sustainabilityData?.percentile || null,
+      msciRating: research.sustainabilityData?.msciRating || null,
     });
 
     const divisionIdMap: Record<string, string> = {};
@@ -3106,14 +3117,22 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           const feat = proj.features[fi];
           const featureId = `${projectId}-feat-${fi + 1}`;
           
+          const featSp = parseInt(feat.storyPoints) || 13;
+          const featCompletedPct = progressPct / 100;
           await tx.insert(features).values({
             id: featureId,
             configId,
             projectId: projectId,
             name: feat.name,
             description: feat.description,
-            status: "in-progress",
-            storyPoints: feat.storyPoints || "13",
+            status: progressPct >= 95 ? "done" : progressPct >= 30 ? "in-progress" : "todo",
+            storyPoints: String(featSp),
+            completedPoints: String(Math.round(featSp * featCompletedPct)),
+            acceptanceCriteria: JSON.stringify([
+              `${feat.name} meets quality standards`,
+              `All stories completed and verified`,
+              `Stakeholder sign-off obtained`,
+            ]),
             priority: "high",
             wsjfScore: feat.wsjfScore || null,
             targetPi: feat.targetPi || null,
@@ -3131,15 +3150,19 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
                 projectId: projectId,
                 name: story.name,
                 description: story.description,
-                status: "in-progress",
+                status: progressPct >= 95 ? "done" : progressPct >= 30 ? "in-progress" : "todo",
                 storyPoints: story.storyPoints || "5",
                 sprint: story.sprint || null,
                 acceptanceCriteria: story.acceptanceCriteria ? JSON.stringify(story.acceptanceCriteria) : null,
+                assignedTeam: matchedTeam?.name || matchedArt?.name || `${proj.name} Team`,
               }).onConflictDoNothing();
 
               if (story.tasks && story.tasks.length > 0) {
                 for (let ti = 0; ti < story.tasks.length; ti++) {
                   const task = story.tasks[ti];
+                  const taskRoles = ["Senior Developer", "Business Analyst", "QA Engineer", "Solution Architect", "Scrum Master", "DevOps Engineer", "Data Engineer", "UX Designer"];
+                  const defaultAssignee = task.assignee || taskRoles[(ti + si + fi) % taskRoles.length];
+                  const defaultSkills = task.skills || JSON.stringify([taskRoles[(ti + fi) % taskRoles.length], proj.type === "technology" ? "Technical" : "Domain"]);
                   await tx.insert(tasks).values({
                     id: `${storyId}-task-${ti + 1}`,
                     storyId: storyId,
@@ -3147,10 +3170,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
                     projectId: projectId,
                     name: String(task.name).substring(0, 200),
                     description: String(task.description).substring(0, 500),
-                    status: "todo",
+                    status: progressPct >= 95 ? "done" : progressPct >= 60 ? "in-progress" : "todo",
                     effortHours: task.effortHours || "8",
-                    assignee: task.assignee || null,
-                    skills: task.skills || null,
+                    assignee: defaultAssignee,
+                    skills: defaultSkills,
                     priority: task.priority || "medium",
                     configId,
                   }).onConflictDoNothing();
@@ -3240,6 +3263,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           budgetAllocation: p.budgetAllocation,
           budgetUnit: p.budgetUnit || config.currency || "$M",
           status: "active",
+          strategicThemes: JSON.stringify(research.strategicPlan?.pillars?.map((pl: any) => pl.name) || [p.name]),
+          fiscalYear: research.fiscalYear || "FY2025",
           configId,
         }).onConflictDoNothing();
         portfolioCount++;
@@ -3279,6 +3304,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             type: vs.type || "operational",
             owner: vs.owner,
             status: "active",
+            customerSegment: vs.type === "development" ? "Internal stakeholders" : `${research.industry} customers`,
+            valueProposition: `Deliver ${vs.name} capabilities for ${research.companyName}`,
+            leadTime: String(Math.round(14 + Math.random() * 14)),
+            throughput: String(Math.round(8 + Math.random() * 12)),
             configId,
           }).onConflictDoNothing();
           valueStreamCount++;
@@ -3315,6 +3344,12 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           const scopedTeamId = `${configId}-${team.id}`;
           teamIdMap[team.id] = scopedTeamId;
           const scopedArtId = team.artId ? artIdMap[team.artId] || null : null;
+          const teamTypeSkills: Record<string, string[]> = {
+            "feature": ["Full Stack", "Agile", "CI/CD", "Domain Expertise"],
+            "platform": ["Cloud Infrastructure", "DevOps", "Monitoring", "Automation"],
+            "system": ["Integration", "Architecture", "Performance", "Security"],
+            "enabling": ["Coaching", "Training", "Process Improvement", "Metrics"],
+          };
           await tx.insert(teams).values({
             id: scopedTeamId,
             artId: scopedArtId,
@@ -3327,6 +3362,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             memberCount: team.memberCount,
             capacity: team.capacity,
             velocity: team.velocity,
+            skills: JSON.stringify(teamTypeSkills[team.type || "feature"] || teamTypeSkills["feature"]),
             status: "active",
             configId,
           }).onConflictDoNothing();
@@ -3364,6 +3400,18 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           console.warn(`[WhiteLabel] Skipping resource "${res.name}" — project "${res.projectId}" not found`);
           continue;
         }
+        const roleSkillMap: Record<string, string[]> = {
+          "Solution Architect": ["Enterprise Architecture", "System Design", "Cloud Infrastructure"],
+          "Scrum Master": ["Agile", "SAFe", "Team Facilitation", "Kanban"],
+          "Senior Developer": ["Full Stack", "CI/CD", "Code Review", "API Design"],
+          "Business Analyst": ["Requirements Analysis", "Process Modeling", "Stakeholder Management"],
+          "QA Engineer": ["Test Automation", "Performance Testing", "Quality Assurance"],
+          "DevOps Engineer": ["CI/CD", "Cloud Ops", "Kubernetes", "Monitoring"],
+          "Data Engineer": ["ETL", "Data Modeling", "SQL", "Data Pipelines"],
+          "UX Designer": ["User Research", "Prototyping", "Design Systems"],
+          "Product Owner": ["Product Strategy", "Backlog Management", "User Stories"],
+        };
+        const derivedSkills = res.skills || JSON.stringify(roleSkillMap[res.role] || ["Domain Expertise", research.industry]);
         await tx.insert(resources).values({
           id: `${configId}-res-${ri + 1}`,
           projectId: scopedProjectId,
@@ -3372,7 +3420,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           allocation: res.allocation,
           team: res.team,
           costRate: res.costRate,
-          skills: res.skills,
+          skills: derivedSkills,
           configId,
         }).onConflictDoNothing();
         resourceCount++;
@@ -3433,6 +3481,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       for (let si = 0; si < research.strategicPlan.pillars.length; si++) {
         const pillar = research.strategicPlan.pillars[si];
         const themeId = `${configId}-theme-${si + 1}`;
+        const linkedOkrs = research.companyOkrs?.slice(si, si + 2).map((_: any, idx: number) => `${configId}-okr-${si + idx + 1}`) || [];
         await tx.insert(strategicThemes).values({
           id: themeId,
           portfolioId: firstPortfolioId,
@@ -3440,6 +3489,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           description: pillar.description + (pillar.targets?.length ? ` | Targets: ${pillar.targets.join("; ")}` : ""),
           timeHorizon: research.strategicPlan.period?.includes("5") ? "5-year" : research.strategicPlan.period?.includes("1") ? "1-year" : "3-year",
           budgetAllocation: String(Math.round(100 / research.strategicPlan.pillars.length)),
+          linkedOkrIds: JSON.stringify(linkedOkrs),
           status: "active",
           configId,
         }).onConflictDoNothing();
@@ -3629,6 +3679,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         const okr = research.companyOkrs[oi];
         if (!okr?.objective || typeof okr.objective !== "string") continue;
         const okrId = `${configId}-okr-${oi + 1}`;
+        const matchedDivForOkr = research.divisions[oi % research.divisions.length];
+        const scopedDivForOkr = matchedDivForOkr ? `${configId}-${matchedDivForOkr.id}` : null;
         await tx.insert(okrsTable).values({
           id: okrId,
           objective: String(okr.objective).substring(0, 500),
@@ -3638,6 +3690,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           status: "active",
           dataSource: okr.dataSource ? String(okr.dataSource).substring(0, 200) : `AI Research for ${research.companyName}`,
           fiscalYear: okr.fiscalYear || research.fiscalYear,
+          businessUnitId: scopedDivForOkr,
           configId,
         }).onConflictDoNothing();
         companyOkrCount++;
@@ -3646,13 +3699,16 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           for (let kri = 0; kri < okr.keyResults.length; kri++) {
             const kr = okr.keyResults[kri];
             if (!kr?.description || typeof kr.description !== "string") continue;
+            const krCurrentVal = kr.currentValue ? String(kr.currentValue) : null;
+            const krBaseline = kr.baselineValue ? String(kr.baselineValue) : krCurrentVal ? String(Math.round(parseFloat(krCurrentVal) * 0.7)) : "0";
             await tx.insert(keyResultsTable).values({
               id: `${okrId}-kr-${kri + 1}`,
               okrId: okrId,
               description: String(kr.description).substring(0, 500),
               metricName: kr.metricName ? String(kr.metricName).substring(0, 100) : null,
-              currentValue: kr.currentValue ? String(kr.currentValue) : null,
+              currentValue: krCurrentVal,
               targetValue: kr.targetValue ? String(kr.targetValue) : null,
+              baselineValue: krBaseline,
               unit: kr.unit ? String(kr.unit) : "%",
               progress: "0",
               trend: "stable",
@@ -3851,6 +3907,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         piIdMap[pi.id || `pi-${piCount + 1}`] = piId;
         const startDate = pi.startDate ? new Date(pi.startDate) : new Date();
         const endDate = pi.endDate ? new Date(pi.endDate) : new Date(startDate.getTime() + 10 * 7 * 24 * 60 * 60 * 1000);
+        const ipStart = new Date(endDate.getTime() - 14 * 24 * 60 * 60 * 1000);
+        const ipEnd = new Date(endDate);
         await tx.insert(programIncrements).values({
           id: piId,
           artId: artId || null,
@@ -3859,6 +3917,12 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           piNumber: pi.piNumber || null,
           startDate: startDate,
           endDate: endDate,
+          ipIterationStart: ipStart,
+          ipIterationEnd: ipEnd,
+          objectives: JSON.stringify(pi.objectives || [
+            { description: `Deliver committed features for ${pi.name}`, businessValue: 8, status: "committed" },
+            { description: `Resolve cross-team dependencies`, businessValue: 5, status: "committed" },
+          ]),
           status: ["planning", "executing", "complete"].includes(pi.status) ? pi.status : "planning",
           committedPoints: pi.committedPoints || null,
           deliveredPoints: pi.deliveredPoints || null,
