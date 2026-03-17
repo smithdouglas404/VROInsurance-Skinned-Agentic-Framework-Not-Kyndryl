@@ -262,7 +262,7 @@ export interface IStorage {
     epics: Epic[];
   } | undefined>;
   
-  // Division Methods (Unipol Business Segments)
+  // Division Methods (Business Segments)
   getDivisions(): Promise<Division[]>;
   getDivision(id: string): Promise<Division | undefined>;
   createDivision(division: InsertDivision): Promise<Division>;
@@ -280,7 +280,7 @@ export interface IStorage {
   } | undefined>;
   seedDivisions(): Promise<void>;
   
-  // Company Overview Methods (Unipol Corporate Info)
+  // Company Overview Methods (Corporate Info)
   getCompanyOverview(): Promise<CompanyOverview | undefined>;
   createCompanyOverview(overview: InsertCompanyOverview): Promise<CompanyOverview>;
   
@@ -590,9 +590,9 @@ export class DatabaseStorage implements IStorage {
     if (existingBUs.length > 0) return;
 
     await db.insert(businessUnits).values([
-      { id: 'bu-motor', name: 'UnipolSai Motor Division', description: 'Motor insurance policies and claims management', department: 'Motor Insurance', owner: 'Matteo Laterza' },
-      { id: 'bu-nonmotor', name: 'UnipolSai Non-Motor Division', description: 'Property, liability, and specialty insurance lines', department: 'Non-Motor Insurance', owner: 'Enrico Zoboli' },
-      { id: 'bu-health', name: 'UnipolSai Health Division', description: 'Health and welfare insurance products', department: 'Health Insurance', owner: 'Carlo Cimbri' },
+      { id: 'bu-motor', name: 'Motor Division', description: 'Motor insurance policies and claims management', department: 'Motor Insurance', owner: 'Motor Division Head' },
+      { id: 'bu-nonmotor', name: 'Non-Motor Division', description: 'Property, liability, and specialty insurance lines', department: 'Non-Motor Insurance', owner: 'Non-Motor Division Head' },
+      { id: 'bu-health', name: 'Health Division', description: 'Health and welfare insurance products', department: 'Health Insurance', owner: 'Health Division Head' },
     ]);
 
     await db.insert(projects).values([
@@ -601,7 +601,7 @@ export class DatabaseStorage implements IStorage {
       { id: 'proj-3', name: 'Telematics Integration', description: 'IoT-based usage-based insurance platform', status: 'active', businessUnitId: 'bu-motor' },
       { id: 'proj-4', name: 'Agency Portal Transformation', description: 'Digital tools for agent network management', status: 'active', businessUnitId: 'bu-nonmotor' },
       { id: 'proj-5', name: 'Health Claims Automation', description: 'AI-driven health claims adjudication', status: 'active', businessUnitId: 'bu-health' },
-      { id: 'proj-6', name: 'Bancassurance Platform', description: 'Insurance distribution through banking channels', status: 'active', businessUnitId: 'bu-health' },
+      { id: 'proj-6', name: 'Distribution Platform', description: 'Insurance distribution through banking channels', status: 'active', businessUnitId: 'bu-health' },
     ]);
     
     await this.seedPortfolioMetrics();
@@ -612,16 +612,16 @@ export class DatabaseStorage implements IStorage {
     if (existingMetrics.length > 0) return;
     
     const portfolioMetrics = [
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'combined_ratio', metricName: 'Combined Ratio (%)', currentValue: '93.2', threshold: '95.0', criticalThreshold: '98.0', direction: 'lower_is_better', agentOwner: 'planning' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'solvency_ratio', metricName: 'Solvency II Ratio', currentValue: '198', threshold: '150', criticalThreshold: '130', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'customer_retention', metricName: 'Customer Retention Rate', currentValue: '94.2', threshold: '92.0', criticalThreshold: '88.0', direction: 'higher_is_better', agentOwner: 'okr' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'change_adoption', metricName: 'Change Adoption Rate', currentValue: '0.78', threshold: '0.75', criticalThreshold: '0.60', direction: 'higher_is_better', agentOwner: 'ocm' },
-      { projectId: 'portfolio-unipol', projectName: 'Unipol Portfolio', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.08', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'portfolio-enterprise', projectName: 'Enterprise Portfolio', metricKey: 'combined_ratio', metricName: 'Combined Ratio (%)', currentValue: '93.2', threshold: '95.0', criticalThreshold: '98.0', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'portfolio-enterprise', projectName: 'Enterprise Portfolio', metricKey: 'solvency_ratio', metricName: 'Solvency Ratio', currentValue: '198', threshold: '150', criticalThreshold: '130', direction: 'higher_is_better', agentOwner: 'finops' },
+      { projectId: 'portfolio-enterprise', projectName: 'Enterprise Portfolio', metricKey: 'customer_retention', metricName: 'Customer Retention Rate', currentValue: '94.2', threshold: '92.0', criticalThreshold: '88.0', direction: 'higher_is_better', agentOwner: 'okr' },
+      { projectId: 'portfolio-enterprise', projectName: 'Enterprise Portfolio', metricKey: 'change_adoption', metricName: 'Change Adoption Rate', currentValue: '0.78', threshold: '0.75', criticalThreshold: '0.60', direction: 'higher_is_better', agentOwner: 'ocm' },
+      { projectId: 'portfolio-enterprise', projectName: 'Enterprise Portfolio', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.08', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
       { projectId: 'proj-claims-platform', projectName: 'Claims Platform Modernization', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.94', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
       { projectId: 'proj-claims-platform', projectName: 'Claims Platform Modernization', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.88', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
       { projectId: 'proj-digital-underwriting', projectName: 'Digital Underwriting Platform', metricKey: 'spi', metricName: 'Schedule Performance Index', currentValue: '0.91', threshold: '0.95', criticalThreshold: '0.85', direction: 'higher_is_better', agentOwner: 'planning' },
       { projectId: 'proj-digital-underwriting', projectName: 'Digital Underwriting Platform', metricKey: 'cpi', metricName: 'Cost Performance Index', currentValue: '0.82', threshold: '0.92', criticalThreshold: '0.80', direction: 'higher_is_better', agentOwner: 'finops' },
-      { projectId: 'proj-bancassurance', projectName: 'Bancassurance Platform', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.12', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
+      { projectId: 'proj-distribution', projectName: 'Distribution Platform', metricKey: 'sprint_velocity', metricName: 'Sprint Velocity Variance', currentValue: '0.12', threshold: '0.15', criticalThreshold: '0.25', direction: 'lower_is_better', agentOwner: 'planning' },
     ];
     
     for (const metric of portfolioMetrics) {
@@ -897,7 +897,7 @@ export class DatabaseStorage implements IStorage {
 
   async forceSeedDivisions(): Promise<void> {
     await this.clearDivisions();
-    // 9M25 Actuals from Unipol 9M25 Consolidated Results
+    // 9M25 Actuals from Enterprise 9M25 Consolidated Results
     const divisionData: InsertDivision[] = [
       {
         id: "motor-insurance",
@@ -906,7 +906,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 3165,
         profit2024: 3301,
         changePercent: 4.3,
-        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Unipol 9M25 Results.",
+        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.",
         color: "#1E40AF"
       },
       {
@@ -916,7 +916,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2504,
         profit2024: 2560,
         changePercent: 4.8,
-        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Unipol 9M25 Results.",
+        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.",
         color: "#059669"
       },
       {
@@ -926,7 +926,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 819,
         profit2024: 923,
         changePercent: 12.7,
-        description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Unipol 9M25 Results.",
+        description: "Integrated health ecosystem: Health Platform €844m + Enterprise Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.",
         color: "#DC2626"
       },
       {
@@ -936,17 +936,17 @@ export class DatabaseStorage implements IStorage {
         profit2023: 1078,
         profit2024: 1249,
         changePercent: 15.9,
-        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. Source: Unipol 9M25 Results.",
+        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. Source: Enterprise 9M25 Results.",
         color: "#EA580C"
       },
       {
         id: "bancassurance",
-        name: "Bancassurance",
+        name: "Distribution",
         ceo: "Isabella Fumagalli",
         profit2023: 2361,
         profit2024: 2564,
         changePercent: 8.5,
-        description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
+        description: "Distribution channel €2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.",
         color: "#0891B2"
       }
     ];
@@ -1012,7 +1012,7 @@ export class DatabaseStorage implements IStorage {
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
       { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
-      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "Regulatory changes and solvency compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
       { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
       { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
@@ -1044,13 +1044,13 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'timeline',
         severity: 'critical',
-        title: '[AUTONOMOUS] IVASS Compliance Deadline Risk',
+        title: '[AUTONOMOUS] Regulatory Compliance Deadline Risk',
         description: 'TMO Agent detected SPI at 0.78 - Solvency II reporting automation must complete before regulatory deadline.',
         projectId: 'compliance-solvency-001',
         projectName: 'Solvency II Compliance Automation Program',
         confidence: '0.92',
         suggestedAction: 'Fast-track critical path activities and add parallel development teams for reporting modules.',
-        impact: 'Current trajectory shows 4-week delay to IVASS regulatory deadline.',
+        impact: 'Current trajectory shows 4-week delay to Regulatory regulatory deadline.',
         status: 'pending',
         agentSource: 'TMO Agent',
         isAutonomous: 'true',
@@ -1075,13 +1075,13 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'quality',
         severity: 'high',
-        title: '[AUTONOMOUS] Quality Gate Failure - IVASS Compliance',
-        description: 'Integrated Management Agent detected cybersecurity test coverage dropped to 62%, below IVASS 80% threshold.',
+        title: '[AUTONOMOUS] Quality Gate Failure - Regulatory Compliance',
+        description: 'Integrated Management Agent detected cybersecurity test coverage dropped to 62%, below Regulatory 80% threshold.',
         projectId: 'corp-cyber-002',
-        projectName: 'Unipol Cybersecurity Enhancement Program',
+        projectName: 'Enterprise Cybersecurity Enhancement Program',
         confidence: '0.91',
-        suggestedAction: 'Pause feature development and allocate sprint capacity to security test coverage for IVASS audit.',
-        impact: 'Risk of IVASS audit findings increased by 40%.',
+        suggestedAction: 'Pause feature development and allocate sprint capacity to security test coverage for Regulatory audit.',
+        impact: 'Risk of Regulatory audit findings increased by 40%.',
         status: 'pending',
         agentSource: 'Integrated Management Agent',
         isAutonomous: 'true',
@@ -1109,7 +1109,7 @@ export class DatabaseStorage implements IStorage {
         title: '[Agent Self Approved] Cloud Infrastructure Optimization',
         description: 'FinOps Agent autonomously renegotiated AWS reserved instances for claims analytics, saving €120K/quarter.',
         projectId: 'corp-data-001',
-        projectName: 'Unipol Enterprise Data Platform',
+        projectName: 'Enterprise Enterprise Data Platform',
         confidence: '0.96',
         suggestedAction: 'Applied 3-year reserved instance commitment for claims data processing workloads.',
         impact: 'Annual savings of €480K with no service impact.',
@@ -1123,10 +1123,10 @@ export class DatabaseStorage implements IStorage {
       {
         type: 'timeline',
         severity: 'medium',
-        title: '[Agent Self Approved] Sprint Rebalancing - Bancassurance',
-        description: 'TMO Agent automatically redistributed 8 story points from overloaded Bancassurance Team to Claims Platform Team.',
+        title: '[Agent Self Approved] Sprint Rebalancing - Distribution',
+        description: 'TMO Agent automatically redistributed 8 story points from overloaded Distribution Team to Claims Platform Team.',
         projectId: 'bancassurance-001',
-        projectName: 'Bancassurance Integration Platform',
+        projectName: 'Distribution Integration Platform',
         confidence: '0.93',
         suggestedAction: 'Moved non-critical commissioning stories to available capacity.',
         impact: 'Prevented 2-day delay on critical path items.',
@@ -1335,7 +1335,7 @@ export class DatabaseStorage implements IStorage {
         id: 'disc-002',
         topic: 'Cross-ART Dependency Resolution - API Platform Blocking Teams',
         projectId: 'uni-banca-001',
-        projectName: 'Bancassurance Integration Platform',
+        projectName: 'Distribution Integration Platform',
         priority: 'high',
         status: 'active',
         consensusReached: 'false'
@@ -1394,11 +1394,11 @@ export class DatabaseStorage implements IStorage {
       { discussionId: 'disc-003', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Claims surge season starts June 1. Current claims hardening progress at 67%. Need to accelerate critical path activities.' },
       { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Acceleration requires €12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.' },
       { discussionId: 'disc-003', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Phased resource deployment recommended: Critical circuits first (May), secondary circuits (July), tertiary (September).' },
-      { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with IVASS regulatory requirements for claims resilience.' },
+      { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with Regulatory regulatory requirements for claims resilience.' },
       
       // Discussion 4: AI/ML Governance
       { discussionId: 'disc-004', agentId: 'governance', agentName: 'Governance Agent', messageType: 'analysis', content: 'AI models for insurance pricing prediction need governance framework. Current models operating without formal model risk management.' },
-      { discussionId: 'disc-004', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'question', content: 'What validation requirements are needed before production deployment? IVASS/Solvency II compliance implications?' },
+      { discussionId: 'disc-004', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'question', content: 'What validation requirements are needed before production deployment? Regulatory/Solvency II compliance implications?' },
       { discussionId: 'disc-004', agentId: 'planning', agentName: 'Planning Agent', messageType: 'recommendation', content: 'Propose adding Model Validation Sprint before each major release. 2-week cycle with defined acceptance criteria.' },
       
       // Discussion 5: Change fatigue (resolved)
@@ -1439,7 +1439,7 @@ export class DatabaseStorage implements IStorage {
         status: 'pending',
         targetType: 'project',
         targetId: 'uni-banca-001',
-        targetName: 'Bancassurance Integration Platform',
+        targetName: 'Distribution Integration Platform',
         description: 'Develop schedule recovery plan for API platform delay impact',
         reasoning: 'SPI at 0.78, critical dependencies at risk',
         delegatedBy: 'Planning Agent',
@@ -1466,7 +1466,7 @@ export class DatabaseStorage implements IStorage {
         status: 'completed',
         targetType: 'portfolio',
         targetId: 'portfolio-motor',
-        targetName: 'Unipol Assicurazioni Enterprise Transformation',
+        targetName: 'Insurance Group Enterprise Transformation',
         description: 'Escalate contractor augmentation request to Portfolio Steering Committee',
         reasoning: 'Emergency resource need with clear ROI justification',
         delegatedBy: 'FinOps Agent'
@@ -2019,7 +2019,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 3165,
         profit2024: 3301,
         changePercent: 4.3,
-        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Unipol 9M25 Results.",
+        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.",
         color: "#1E40AF"
       },
       {
@@ -2029,7 +2029,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2504,
         profit2024: 2560,
         changePercent: 4.8,
-        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Unipol 9M25 Results.",
+        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.",
         color: "#059669"
       },
       {
@@ -2039,7 +2039,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 819,
         profit2024: 923,
         changePercent: 12.7,
-        description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Unipol 9M25 Results.",
+        description: "Integrated health ecosystem: Health Platform €844m + Enterprise Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.",
         color: "#DC2626"
       },
       {
@@ -2049,17 +2049,17 @@ export class DatabaseStorage implements IStorage {
         profit2023: 1078,
         profit2024: 1249,
         changePercent: 15.9,
-        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Source: Unipol 9M25 Results.",
+        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Source: Enterprise 9M25 Results.",
         color: "#EA580C"
       },
       {
         id: "bancassurance",
-        name: "Bancassurance",
+        name: "Distribution",
         ceo: "Isabella Fumagalli",
         profit2023: 2361,
         profit2024: 2564,
         changePercent: 8.5,
-        description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.",
+        description: "Distribution channel €2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.",
         color: "#0891B2"
       }
     ];
@@ -2125,7 +2125,7 @@ export class DatabaseStorage implements IStorage {
     // Seed Risks
     const divRisks: InsertDivisionRisk[] = [
       { divisionId: "motor-insurance", type: "Catastrophe", level: "high", description: "Exposure to natural catastrophe events affecting motor claims volume", mitigation: "Reinsurance programs and geographic risk diversification" },
-      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "IVASS regulatory changes and Solvency II compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
+      { divisionId: "motor-insurance", type: "Regulatory", level: "medium", description: "Regulatory changes and solvency compliance requirements", mitigation: "Proactive regulatory engagement and compliance monitoring" },
       { divisionId: "non-motor-insurance", type: "Underwriting", level: "medium", description: "Pricing adequacy and loss ratio volatility in property lines", mitigation: "Advanced actuarial models and dynamic pricing" },
       { divisionId: "non-motor-insurance", type: "Competition", level: "medium", description: "Increasing competition from digital insurers and InsurTech startups", mitigation: "Digital transformation and customer experience innovation" }
     ];
@@ -2225,7 +2225,7 @@ export class DatabaseStorage implements IStorage {
 
     // Seed company overview
     await db.insert(companyOverview).values({
-      companyName: "Unipol Assicurazioni",
+      companyName: "Insurance Group",
       yearsOfHistory: 100,
       employees: 16800,
       adjustedOperatingProfitValue: 24753,
@@ -2240,7 +2240,7 @@ export class DatabaseStorage implements IStorage {
       cfo: "Matteo Laterza",
       cro: "Enrico Zoboli",
       climateDirector: "Marisa Parmigiani",
-      source: "Unipol Consolidated Interim Financial Report H1 2025",
+      source: "Enterprise Consolidated Interim Financial Report H1 2025",
       sustainalyticsPercentile: 85,
       sustainalyticsRating: "Low Risk",
       msciRating: "A"
@@ -2296,7 +2296,7 @@ export class DatabaseStorage implements IStorage {
       { categoryId: "operational", name: "IT infrastructure reliability", description: "Critical dependence on core policy administration, claims, and underwriting systems. System outages directly impact customer service and agent operations.", severity: "high", trend: "improving" },
       { categoryId: "operational", name: "Fraud management", description: "Insurance fraud detection and prevention requires continuous investment in AI/ML capabilities and investigation teams.", severity: "medium", trend: "stable" },
       // Regulatory risks
-      { categoryId: "regulatory", name: "IVASS regulatory compliance", description: "Solvency II capital requirements and IVASS supervisory expectations. Regular reporting obligations and stress testing requirements impact operations.", severity: "high", trend: "stable" },
+      { categoryId: "regulatory", name: "Regulatory regulatory compliance", description: "Solvency II capital requirements and Regulatory supervisory expectations. Regular reporting obligations and stress testing requirements impact operations.", severity: "high", trend: "stable" },
       { categoryId: "regulatory", name: "EU insurance regulation changes", description: "EIOPA guidelines, IDD implementation, and evolving EU regulatory framework significantly impact product design and distribution.", severity: "high", trend: "worsening" },
       { categoryId: "regulatory", name: "Data privacy compliance", description: "GDPR requirements for policyholder data, consent management, and cross-border data transfers. Regular audits by Garante della Privacy.", severity: "medium", trend: "stable" },
       // Market risks  

@@ -33,7 +33,7 @@ const BU_COLORS: Record<string, string> = {
   "Non-Motor Insurance": "var(--color-brand-secondary)",
   "Health Insurance": "var(--color-util-cyan)",
   "Agency Network": "var(--color-util-purple)",
-  "Bancassurance": "var(--color-neutral-grey700)"
+  "Distribution": "var(--color-neutral-grey700)"
 };
 
 const signalIcons: Record<AISignal["type"], React.ReactNode> = {
@@ -573,7 +573,7 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
     "Non-Motor Insurance": "var(--color-brand-secondary)",
     "Health Insurance": "var(--color-util-cyan)",
     "Agency Network": "var(--color-util-purple)",
-    "Bancassurance": "var(--color-neutral-grey700)"
+    "Distribution": "var(--color-neutral-grey700)"
   };
 
   return (
@@ -1396,11 +1396,11 @@ function createUnifiedProjects(pmoProjects: PMOProject[], vroPrograms: VROProgra
 const AGENT_ALERTS: Omit<LiveAgentAlert, 'projectId' | 'timestamp'>[] = [
   { agentName: 'Integrated Management', message: 'Combined ratio improving to 91.8% on Non-Motor book — 1.2pp below target', type: 'insight' },
   { agentName: 'FinOps Agent', message: 'Motor claims cost trending 3.2% above technical pricing — actuarial review triggered', type: 'warning' },
-  { agentName: 'TMO Agent', message: 'IVASS Reg. 40 compliance filing deadline in 3 weeks — data validation 72% complete', type: 'update' },
+  { agentName: 'TMO Agent', message: 'Regulatory Reg. 40 compliance filing deadline in 3 weeks — data validation 72% complete', type: 'update' },
   { agentName: 'Governance Agent', message: 'DORA ICT third-party risk assessment completed for 62% of critical vendors', type: 'action' },
   { agentName: 'OKR Agent', message: 'Telematics penetration reached 40% — on trajectory to 45% target by Q4', type: 'insight' },
   { agentName: 'Planning Agent', message: 'Solvency II SCR optimization sprint delivered €45m capital efficiency gain', type: 'update' },
-  { agentName: 'OCM Agent', message: 'Uniport agency platform adoption at 40% — accelerating rollout to 2,200 agents', type: 'action' },
+  { agentName: 'OCM Agent', message: 'Enterprise Portal agency platform adoption at 40% — accelerating rollout to 2,200 agents', type: 'action' },
   { agentName: 'Integrated Management', message: 'Reinsurance XoL program renewal — market hardening may impact placement terms', type: 'warning' },
 ];
 

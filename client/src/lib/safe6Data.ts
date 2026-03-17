@@ -1,6 +1,6 @@
 // ============================================================
 // COMPLETE SAFe 6.0 SAMPLE DATA
-// Unipol Assicurazioni 2025-2027 Strategic Plan "Stronger, Faster, Better"
+// Insurance Group 2025-2027 Strategic Plan "Stronger, Faster, Better"
 // All financials in Euros (€)
 // ============================================================
 
@@ -27,7 +27,7 @@ import type {
 } from './safe6Model';
 
 // ===================== STRATEGIC THEMES =====================
-// Unipol Assicurazioni 2025-2027 Strategic Guidelines
+// Insurance Group 2025-2027 Strategic Guidelines
 
 export const strategicThemes: StrategicTheme[] = [
   {
@@ -42,7 +42,7 @@ export const strategicThemes: StrategicTheme[] = [
   {
     id: 'theme-faster-offering',
     name: 'Faster Integrated Offering Model',
-    description: 'Data-driven retail platform, phygital health ecosystem via SiSalute and Santagostino, beyond-insurance services, and integrated customer value propositions',
+    description: 'Data-driven retail platform, phygital health ecosystem via Digital Health and Santagostino, beyond-insurance services, and integrated customer value propositions',
     timeHorizon: '3-year',
     budgetAllocation: 25,
     status: 'active',
@@ -69,7 +69,7 @@ export const strategicThemes: StrategicTheme[] = [
 ];
 
 // ===================== VALUE STREAMS =====================
-// Unipol Assicurazioni Value Streams aligned to Insurance Business Segments
+// Insurance Group Value Streams aligned to Insurance Business Segments
 
 export const valueStreams: ValueStream[] = [
   {
@@ -95,7 +95,7 @@ export const valueStreams: ValueStream[] = [
   {
     id: 'vs-life-health',
     name: 'Life & Health Insurance',
-    description: 'Life savings, protection, unit-linked products via bancassurance, and health insurance via SiSalute and Santagostino — growing to €1.4bn health and €7.4bn life by 2027',
+    description: 'Life savings, protection, unit-linked products via distribution channels, and health insurance via Digital Health and Santagostino — growing to €1.4bn health and €7.4bn life by 2027',
     type: 'development',
     owner: 'Sergio Pedranzini',
     linkedARTs: ['art-health'],
@@ -115,7 +115,7 @@ export const valueStreams: ValueStream[] = [
 ];
 
 // ===================== PORTFOLIO OKRs =====================
-// Unipol Assicurazioni Strategic OKRs — Source: 2025-2027 Strategic Plan
+// Insurance Group Strategic OKRs — Source: 2025-2027 Strategic Plan
 
 export const portfolioOKRs: PortfolioOKR[] = [
   {
@@ -142,7 +142,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
     status: 'on-track',
     keyResults: [
       { id: 'kr-off-1', description: 'Achieve 75% customer digital engagement rate across all channels', targetValue: 75, currentValue: 52, unit: '%', confidence: 70, status: 'on-track' },
-      { id: 'kr-off-2', description: 'Grow health segment premium to €1.4bn via SiSalute and Santagostino', targetValue: 1400, currentValue: 980, unit: '€m', confidence: 75, status: 'on-track' },
+      { id: 'kr-off-2', description: 'Grow health segment premium to €1.4bn via Digital Health and Santagostino', targetValue: 1400, currentValue: 980, unit: '€m', confidence: 75, status: 'on-track' },
       { id: 'kr-off-3', description: 'Launch 5 beyond-insurance service bundles integrated with core products', targetValue: 5, currentValue: 2, unit: 'bundles', confidence: 65, status: 'at-risk' }
     ],
     linkedEpics: ['epic-health-platform'],
@@ -181,7 +181,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
 ];
 
 // ===================== PORTFOLIO KPIs =====================
-// Unipol Assicurazioni Key Performance Indicators — Source: Strategic Plan, Investor Presentations
+// Insurance Group Key Performance Indicators — Source: Strategic Plan, Investor Presentations
 
 export const portfolioKPIs: PortfolioKPI[] = [
   {
@@ -240,8 +240,8 @@ export const portfolioKPIs: PortfolioKPI[] = [
   },
   {
     id: 'kpi-solvency',
-    name: 'Solvency II Ratio',
-    description: 'Regulatory capital adequacy ratio under Solvency II framework — target range 150-180%',
+    name: 'Solvency Ratio',
+    description: 'Regulatory capital adequacy ratio under solvency framework — target range 150-180%',
     category: 'financial',
     targetValue: 180,
     currentValue: 212,
@@ -259,7 +259,7 @@ export const portfolioKPIs: PortfolioKPI[] = [
 ];
 
 // ===================== PORTFOLIO EPICS =====================
-// Unipol Assicurazioni Strategic Initiatives — 2025-2027 Plan
+// Insurance Group Strategic Initiatives — 2025-2027 Plan
 
 export const portfolioEpics: PortfolioEpic[] = [
   {
@@ -287,11 +287,11 @@ export const portfolioEpics: PortfolioEpic[] = [
   {
     id: 'epic-health-platform',
     name: 'Phygital Health Platform',
-    description: 'Build integrated phygital health ecosystem combining SiSalute digital health services, Santagostino clinics network, and modular health insurance products',
+    description: 'Build integrated phygital health ecosystem combining Digital Health digital health services, Santagostino clinics network, and modular health insurance products',
     epicHypothesis: 'An integrated phygital health platform will grow health premium to €1.4bn and increase cross-sell rate by 25%',
     businessOutcome: 'Grow health premium from €980m to €1.4bn, onboard 500K new health customers, achieve 85% digital booking rate',
     leadingIndicators: ['Health premium growth rate', 'Digital booking adoption', 'Cross-sell conversion rate'],
-    mvp: 'Modular health product configurator with SiSalute digital booking integration',
+    mvp: 'Modular health product configurator with Digital Health digital booking integration',
     status: 'implementing',
     owner: 'Sergio Pedranzini — Head of Life & Health',
     strategicThemeId: 'theme-faster-offering',
@@ -331,7 +331,7 @@ export const portfolioEpics: PortfolioEpic[] = [
 ];
 
 // ===================== AGILE RELEASE TRAINS =====================
-// Unipol Assicurazioni ARTs aligned to Value Streams
+// Insurance Group ARTs aligned to Value Streams
 
 export const arts: AgileReleaseTrain[] = [
   {
@@ -373,7 +373,7 @@ export const arts: AgileReleaseTrain[] = [
   {
     id: 'art-health',
     name: 'Life & Health ART',
-    description: 'Agile Release Train for Life savings, protection, unit-linked products and health insurance via SiSalute and Santagostino',
+    description: 'Agile Release Train for Life savings, protection, unit-linked products and health insurance via Digital Health and Santagostino',
     valueStreamId: 'vs-life-health',
     releaseTrainEngineer: 'Marco Ferretti',
     productManager: 'Sergio Pedranzini',
@@ -518,7 +518,7 @@ export const teamMembers: TeamMember[] = [
   { id: 'tm-005', teamId: 'team-claims', name: 'Andrea Rossi', role: 'Architect', allocation: 100, dailyCostRate: 800, skills: ['Claims Systems', 'AI/ML', 'Computer Vision'], availability: 85 },
   { id: 'tm-006', teamId: 'team-claims', name: 'Chiara Lombardi', role: 'Developer', allocation: 100, dailyCostRate: 600, skills: ['Python', 'TensorFlow', 'Image Processing'], availability: 100 },
   { id: 'tm-007', teamId: 'team-claims', name: 'Stefano Greco', role: 'Developer', allocation: 100, dailyCostRate: 560, skills: ['Node.js', 'React', 'Claims Workflow'], availability: 90 },
-  { id: 'tm-008', teamId: 'team-claims', name: 'Roberta Santini', role: 'BA', allocation: 100, dailyCostRate: 520, skills: ['Claims Process', 'IVASS Regulation', 'Business Analysis'], availability: 95 },
+  { id: 'tm-008', teamId: 'team-claims', name: 'Roberta Santini', role: 'BA', allocation: 100, dailyCostRate: 520, skills: ['Claims Process', 'Insurance Regulation', 'Business Analysis'], availability: 95 },
 
   // Health Digital Team
   { id: 'tm-009', teamId: 'team-health-digital', name: 'Giulia Conti', role: 'Developer', allocation: 100, dailyCostRate: 640, skills: ['React', 'TypeScript', 'Health APIs'], availability: 100 },
@@ -550,7 +550,7 @@ export const iterations: Iteration[] = [
     completedPoints: 45,
     stories: ['story-mtpl-001'],
     goals: ['Complete MTPL base pricing model with regulatory compliance'],
-    retrospectiveNotes: 'Good velocity, IVASS regulatory requirements clarified mid-sprint'
+    retrospectiveNotes: 'Good velocity, regulatory requirements clarified mid-sprint'
   },
   {
     id: 'iter-pricing-2025-q1-2',
@@ -611,9 +611,9 @@ export const features: Feature[] = [
     artId: 'art-motor',
     epicId: 'epic-natcat-claims',
     title: 'AI/ML Motor Pricing Engine',
-    description: 'AI/ML-powered MTPL and Motor Property pricing engine with telematics integration, 50+ rating variables, and real-time risk scoring for Unipol motor portfolio',
+    description: 'AI/ML-powered motor pricing engine with telematics integration, 50+ rating variables, and real-time risk scoring for motor portfolio',
     benefitHypothesis: 'AI-driven pricing will reduce Motor CoR by 1.2pp and improve quote-to-bind ratio by 20%, generating €85m additional premium',
-    acceptanceCriteria: ['Price MTPL policies in <2 seconds with 50+ risk variables', 'Integrate telematics driving score for usage-based pricing', 'IVASS regulatory compliance for all pricing outputs'],
+    acceptanceCriteria: ['Price motor policies in <2 seconds with 50+ risk variables', 'Integrate telematics driving score for usage-based pricing', 'Regulatory compliance for all pricing outputs'],
     wsjfScore: 32,
     status: 'implementing',
     targetPI: 'pi-motor-2025-q1',
@@ -669,9 +669,9 @@ export const features: Feature[] = [
     artId: 'art-health',
     epicId: 'epic-health-platform',
     title: 'Modular Health Insurance Product',
-    description: 'Configurable modular health insurance product with SiSalute digital booking, Santagostino clinic integration, and flexible coverage bundles for individual and corporate clients',
+    description: 'Configurable modular health insurance product with Digital Health digital booking, Santagostino clinic integration, and flexible coverage bundles for individual and corporate clients',
     benefitHypothesis: 'Modular health products will increase health premium by 25% and improve cross-sell rate from motor/property policyholders by 15%',
-    acceptanceCriteria: ['Modular product configurator with 10+ coverage modules', 'SiSalute digital booking API integration', 'Real-time premium calculation for custom bundles'],
+    acceptanceCriteria: ['Modular product configurator with 10+ coverage modules', 'Digital Health digital booking API integration', 'Real-time premium calculation for custom bundles'],
     wsjfScore: 26,
     status: 'implementing',
     targetPI: 'pi-motor-2025-q1',
@@ -709,10 +709,10 @@ export const stories: Story[] = [
     featureId: 'feat-motor-pricing',
     iterationId: 'iter-pricing-2025-q1-1',
     teamId: 'team-pricing',
-    title: 'MTPL Base Pricing Model with IVASS Compliance',
-    description: 'Implement the base MTPL pricing model incorporating mandatory IVASS regulatory variables, bonus-malus class, and territorial risk factors for Italian motor insurance',
-    userStory: 'As an underwriter, I want the MTPL pricing engine to calculate premiums using all mandatory IVASS rating variables so that our quotes are regulatory-compliant and competitively priced',
-    acceptanceCriteria: ['Calculate MTPL premium with bonus-malus 18-class system', 'Apply territorial risk coefficients for all Italian provinces', 'Generate IVASS-compliant pricing documentation'],
+    title: 'Motor Base Pricing Model with Regulatory Compliance',
+    description: 'Implement the base motor pricing model incorporating mandatory regulatory variables, risk classification, and territorial risk factors for motor insurance',
+    userStory: 'As an underwriter, I want the motor pricing engine to calculate premiums using all mandatory regulatory rating variables so that our quotes are compliant and competitively priced',
+    acceptanceCriteria: ['Calculate motor premium with multi-class risk system', 'Apply territorial risk coefficients for all regions', 'Generate regulatory-compliant pricing documentation'],
     storyPoints: 13,
     status: 'done',
     priority: 'critical',
@@ -733,7 +733,7 @@ export const stories: Story[] = [
     title: 'Telematics Data Integration for Usage-Based Pricing',
     description: 'Integrate telematics box data (driving behavior, mileage, braking patterns) into the MTPL pricing model for usage-based insurance discounts',
     userStory: 'As a product manager, I want telematics driving scores integrated into motor pricing so that safe drivers receive fair discounts and we improve risk selection',
-    acceptanceCriteria: ['Ingest telematics data from UnipolSai black boxes', 'Calculate driving behavior score (0-100)', 'Apply usage-based discount of up to 30% for safe drivers'],
+    acceptanceCriteria: ['Ingest telematics data from connected devices', 'Calculate driving behavior score (0-100)', 'Apply usage-based discount of up to 30% for safe drivers'],
     storyPoints: 13,
     status: 'done',
     priority: 'high',
@@ -802,7 +802,7 @@ export const stories: Story[] = [
     title: 'Modular Health Product Configurator',
     description: 'Build the modular health product configurator allowing customers to select coverage modules (dental, vision, specialist visits, hospitalization) with real-time premium calculation',
     userStory: 'As a customer, I want to configure my health insurance by selecting individual coverage modules so that I only pay for the protections I need',
-    acceptanceCriteria: ['10+ selectable coverage modules with real-time pricing', 'SiSalute provider network integration for digital booking', 'Family plan configuration with dependent management'],
+    acceptanceCriteria: ['10+ selectable coverage modules with real-time pricing', 'Digital Health provider network integration for digital booking', 'Family plan configuration with dependent management'],
     storyPoints: 16,
     status: 'in-progress',
     priority: 'high',
@@ -823,8 +823,8 @@ export const tasks: Task[] = [
   {
     id: 'task-001',
     storyId: 'story-mtpl-001',
-    title: 'Implement IVASS bonus-malus 18-class rating engine',
-    description: 'Build the core bonus-malus calculation engine supporting 18 merit classes as per IVASS regulation, including class transition rules and attestato di rischio integration',
+    title: 'Implement multi-class risk rating engine',
+    description: 'Build the core risk classification calculation engine supporting multiple merit classes as per regulatory requirements, including class transition rules and risk history integration',
     type: 'development',
     status: 'done',
     assigneeId: 'tm-001',
@@ -843,7 +843,7 @@ export const tasks: Task[] = [
     id: 'task-002',
     storyId: 'story-mtpl-001',
     title: 'Build territorial risk coefficient database',
-    description: 'Create and populate the territorial risk coefficient database for all Italian provinces based on historical claims frequency and severity data',
+    description: 'Create and populate the territorial risk coefficient database for all regions based on historical claims frequency and severity data',
     type: 'development',
     status: 'done',
     assigneeId: 'tm-003',
@@ -861,8 +861,8 @@ export const tasks: Task[] = [
   {
     id: 'task-003',
     storyId: 'story-mtpl-001',
-    title: 'IVASS compliance validation and documentation',
-    description: 'Implement IVASS regulatory compliance checks on all pricing outputs, generate mandatory documentation, and validate against regulatory test cases',
+    title: 'Regulatory compliance validation and documentation',
+    description: 'Implement regulatory compliance checks on all pricing outputs, generate mandatory documentation, and validate against regulatory test cases',
     type: 'testing',
     status: 'done',
     assigneeId: 'tm-004',
@@ -882,7 +882,7 @@ export const tasks: Task[] = [
     id: 'task-004',
     storyId: 'story-mtpl-002',
     title: 'Build telematics data ingestion pipeline',
-    description: 'Create real-time data pipeline to ingest driving behavior data from UnipolSai telematics black boxes including GPS, accelerometer, and OBD-II data',
+    description: 'Create real-time data pipeline to ingest driving behavior data from telematics connected devices including GPS, accelerometer, and OBD-II data',
     type: 'development',
     status: 'done',
     assigneeId: 'tm-002',
@@ -1031,7 +1031,7 @@ export const tasks: Task[] = [
     id: 'task-012',
     storyId: 'story-health-001',
     title: 'Build modular coverage selection UI with real-time pricing',
-    description: 'Implement the frontend modular health product configurator with drag-and-drop coverage modules, real-time premium calculation, and SiSalute provider network display',
+    description: 'Implement the frontend modular health product configurator with drag-and-drop coverage modules, real-time premium calculation, and Digital Health provider network display',
     type: 'development',
     status: 'in-progress',
     assigneeId: 'tm-009',
@@ -1192,7 +1192,7 @@ export const riskRegister: RiskRegisterEntry[] = [
     impact: 'high',
     riskScore: 9,
     status: 'mitigating',
-    owner: 'Maurizio Castellina — CRO',
+    owner: 'Chief Risk Officer',
     mitigationPlan: 'Increase reinsurance cover by €200m, accelerate AI claims triage deployment, implement geographical exposure limits in underwriting guidelines',
     contingencyPlan: 'Activate emergency claims task force, invoke Cat XL reinsurance layer, suspend new business in affected provinces temporarily',
     triggerConditions: ['Nat Cat losses exceed €150m in a single quarter', 'Claims backlog exceeds 10,000 open claims', 'Reinsurance capacity utilization exceeds 85%'],
@@ -1207,17 +1207,17 @@ export const riskRegister: RiskRegisterEntry[] = [
     level: 'portfolio',
     entityId: 'art-motor',
     entityName: 'Motor Insurance ART',
-    title: 'Solvency II Regulatory Capital Pressure',
-    description: 'IVASS enhanced Solvency II requirements and potential EIOPA stress test scenarios could require additional capital buffers, constraining technology investment budget',
+    title: 'Regulatory Capital Pressure',
+    description: 'Enhanced regulatory solvency requirements and potential stress test scenarios could require additional capital buffers, constraining technology investment budget',
     category: 'external',
     probability: 'medium',
     impact: 'high',
     riskScore: 7,
     status: 'analyzing',
     owner: 'Luca Zaccherini — CFO',
-    mitigationPlan: 'Maintain Solvency II ratio above 200% with dynamic hedging, optimize capital allocation across business lines, accelerate de-risking in Life savings portfolio',
+    mitigationPlan: 'Maintain solvency ratio above 200% with dynamic hedging, optimize capital allocation across business lines, accelerate de-risking in Life savings portfolio',
     contingencyPlan: 'Defer €50m of non-critical tech investments to 2028, issue subordinated debt instrument, reduce dividend payout ratio',
-    triggerConditions: ['Solvency II ratio drops below 180%', 'EIOPA issues adverse stress test results', 'Interest rate volatility exceeds 200bps'],
+    triggerConditions: ['Solvency ratio drops below 180%', 'Regulator issues adverse stress test results', 'Interest rate volatility exceeds 200bps'],
     financialExposure: 85000000,
     scheduleExposureDays: 90,
     identifiedDate: '2025-01-05',
@@ -1237,7 +1237,7 @@ export const riskRegister: RiskRegisterEntry[] = [
     riskScore: 7,
     status: 'mitigating',
     owner: 'Roberto Fiorini — Head of Technology',
-    mitigationPlan: 'Partner with University of Bologna and Politecnico di Milano for talent pipeline, establish Unipol Tech Academy, offer competitive packages with stock options',
+    mitigationPlan: 'Partner with University of Bologna and Politecnico di Milano for talent pipeline, establish Enterprise Tech Academy, offer competitive packages with stock options',
     contingencyPlan: 'Engage external AI consultancy firms (Accenture, Reply) for interim capacity, reduce AI model scope to critical pricing and claims use cases only',
     triggerConditions: ['Tech hiring falls below 60% of quarterly target', 'AI/ML engineer attrition exceeds 15%', 'Key project milestones missed due to staffing gaps'],
     financialExposure: 12000000,

@@ -117,7 +117,7 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
     }
   }
   
-  const companyName = companyData?.companyName || 'Unipol Group S.p.A.';
+  const companyName = companyData?.companyName || 'Insurance Group';
   
   const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 

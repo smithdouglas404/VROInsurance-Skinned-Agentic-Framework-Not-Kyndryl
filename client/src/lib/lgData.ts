@@ -1,12 +1,6 @@
 // ============================================================================
-// UNIPOL ASSICURAZIONI COMPREHENSIVE DATA - FROM OFFICIAL FILINGS
-// Primary Sources:
-//   - Unipol Gruppo 9M25 Results Presentation (Nov 2025)
-//   - Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better"
-//   - Unipol Consolidated Interim Financial Report H1 2025
-//   - Unipol Corporate Presentation 2025
-//   - Unipol Climate Change Strategy Feb 2025
-// All figures in Euros (€). Period: 9 months ended 30 September 2025 (9M25)
+// DEFAULT REFERENCE DATA - Fallback dataset used when no white-label config is active.
+// This data is overridden by company-specific research via the White-Label Wizard.
 // ============================================================================
 
 // Company Overview - 9M25 Actuals
@@ -38,12 +32,12 @@ export const lgCompanyOverview = {
     cumulativeDividends: { value: 2.2, unit: "€bn", target: true },
     dividendCAGR: { value: 10, unit: "%", target: true },
   },
-  ceo: "Matteo Laterza",
-  cfo: "Luca Zaccherini",
-  cro: "Maurizio Castellina",
-  climateDirector: "Carlo Cimbri",
-  source: "Unipol Gruppo 9M25 Results, Unipol 2025-2027 Strategic Plan",
-  sourceUrl: "https://www.unipol.it"
+  ceo: "Chief Executive Officer",
+  cfo: "Chief Financial Officer",
+  cro: "Chief Risk Officer",
+  climateDirector: "Climate Director",
+  source: "Reference dataset — apply a white-label config for company-specific data",
+  sourceUrl: ""
 };
 
 // ============================================================================
@@ -115,7 +109,7 @@ export interface SegmentRisk {
 // Legacy alias for backward compatibility
 export type DivisionRisk = SegmentRisk;
 
-// Unipol Assicurazioni Business Segments (per 9M25 Results & 2025-2027 Strategic Plan)
+// Business Segments (reference data)
 export const segments: SegmentData[] = [
   {
     id: "motor",
@@ -175,7 +169,7 @@ export const segments: SegmentData[] = [
       {
         id: "motor-telematics",
         name: "Smart Move Telematics Integration",
-        description: "Expand UnipolTech Smart Move platform to cover 70% of motor portfolio with real-time driving behavior analytics",
+        description: "Expand Connected Platform Smart Move platform to cover 70% of motor portfolio with real-time driving behavior analytics",
         expectedROI: "€85m claims reduction",
         priority: "high",
         status: "in-progress",
@@ -199,7 +193,7 @@ export const segments: SegmentData[] = [
     ],
     risks: [
       { type: "Nat Cat Frequency", level: "high", description: "Increasing frequency of natural catastrophe events impacting motor claims (hail, floods)", mitigation: "Enhanced telematics-based early warning systems and dynamic pricing adjustments" },
-      { type: "IVASS Regulatory", level: "medium", description: "IVASS regulatory changes on MTPL pricing transparency and minimum coverage requirements", mitigation: "Proactive regulatory engagement and compliance monitoring framework" }
+      { type: "Regulatory Authority", level: "medium", description: "Regulatory changes on motor pricing transparency and minimum coverage requirements", mitigation: "Proactive regulatory engagement and compliance monitoring framework" }
     ]
   },
   {
@@ -264,7 +258,7 @@ export const segments: SegmentData[] = [
         status: "proposed",
         aiRecommendation: "Parametric insurance products showing strong demand in SME segment — prioritize modular platform build",
         dependencies: [
-          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "related", health: "green", description: "Product catalog integration for bancassurance distribution" }
+          { projectId: "banca-uniport", projectName: "Distribution Platform", type: "related", health: "green", description: "Product catalog integration for distribution" }
         ]
       },
       {
@@ -293,7 +287,7 @@ export const segments: SegmentData[] = [
     profit2023: 85,
     profit2024: 98,
     changePercent: 15.3,
-    description: "Italy's leading integrated health ecosystem. 9M25: Health GWP €680m (annualized). Combining UniSalute, SiSalute welfare, and Santagostino clinics into 6,000+ provider phygital health network with modular coverage.",
+    description: "Italy's leading integrated health ecosystem. 9M25: Health GWP €680m (annualized). Combining Health Platform, Digital Health welfare, and Santagostino clinics into 6,000+ provider phygital health network with modular coverage.",
     color: "#C8102E",
     kpis: [
       { name: "Health GWP (9M25 ann.)", value2023: 680, value2024: 785, target2025: 900, unit: "€m", trend: "up", status: "on-track" },
@@ -317,7 +311,7 @@ export const segments: SegmentData[] = [
       {
         objective: "Achieve NPS >75 for proprietary health network",
         keyResults: [
-          { result: "NPS for SiSalute network", progress: 72, target: 75, unit: "score" },
+          { result: "NPS for Digital Health network", progress: 72, target: 75, unit: "score" },
           { result: "Santagostino patient satisfaction", progress: 78, target: 85, unit: "%" },
           { result: "Claims resolution time", progress: 5, target: 3, unit: "days" }
         ],
@@ -335,17 +329,17 @@ export const segments: SegmentData[] = [
         status: "in-progress",
         aiRecommendation: "Phygital health model showing 35% higher retention vs traditional health insurance — accelerate rollout",
         dependencies: [
-          { projectId: "health-sisalute", projectName: "SiSalute-Santagostino Integration", type: "blocked-by", health: "yellow", description: "Requires unified health services platform" }
+          { projectId: "health-sisalute", projectName: "Digital Health-Santagostino Integration", type: "blocked-by", health: "yellow", description: "Requires unified health services platform" }
         ]
       },
       {
         id: "health-sisalute",
-        name: "SiSalute-Santagostino Integration",
-        description: "Integrate SiSalute corporate welfare platform with Santagostino healthcare clinics for seamless patient-to-policyholder journey",
+        name: "Digital Health-Santagostino Integration",
+        description: "Integrate Digital Health corporate welfare platform with Santagostino healthcare clinics for seamless patient-to-policyholder journey",
         expectedROI: "€55m operational synergy",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Integration enables cross-selling to 2.5m SiSalute corporate welfare users — high conversion potential",
+        aiRecommendation: "Integration enables cross-selling to 2.5m Digital Health corporate welfare users — high conversion potential",
         dependencies: [
           { projectId: "health-virtual-care", projectName: "Virtual Care & Care Manager", type: "related", health: "green", description: "Virtual care extends Santagostino reach digitally" }
         ]
@@ -376,7 +370,7 @@ export const segments: SegmentData[] = [
     profit2023: 195,
     profit2024: 220,
     changePercent: 12.8,
-    description: "Life insurance, savings, and pension products. 9M25: Life GWP €5,862m, shifting to capital-light unit-linked and protection products per Strategic Plan. Distributed through agency and BPER bancassurance channels.",
+    description: "Life insurance, savings, and pension products. 9M25: Life GWP €5,862m, shifting to capital-light unit-linked and protection products per Strategic Plan. Distributed through agency and Partner Bank distribution channels.",
     color: "#1565C0",
     kpis: [
       { name: "Life GWP (9M25)", value2023: 5200, value2024: 5650, target2025: 6100, unit: "€m", trend: "up", status: "on-track" },
@@ -418,19 +412,19 @@ export const segments: SegmentData[] = [
         status: "in-progress",
         aiRecommendation: "Capital-light products generating 40% higher NBV margin vs traditional guaranteed — accelerate product migration",
         dependencies: [
-          { projectId: "life-bancassurance", projectName: "Bancassurance Life Offering Enhancement", type: "related", health: "green", description: "New products distributed via bancassurance channel" }
+          { projectId: "life-distribution", projectName: "Distribution Life Offering Enhancement", type: "related", health: "green", description: "New products distributed via distribution channel" }
         ]
       },
       {
-        id: "life-bancassurance",
-        name: "Bancassurance Life Offering Enhancement",
-        description: "Redesign life product range for bancassurance channel with digital onboarding, simplified underwriting, and modular coverage",
+        id: "life-distribution",
+        name: "Distribution Life Offering Enhancement",
+        description: "Redesign life product range for distribution channel with digital onboarding, simplified underwriting, and modular coverage",
         expectedROI: "€150m incremental premium",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Bancassurance life sales growing at 18% YoY — enhanced product suite can accelerate to 25%",
+        aiRecommendation: "Distribution life sales growing at 18% YoY — enhanced product suite can accelerate to 25%",
         dependencies: [
-          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "blocked-by", health: "yellow", description: "Requires Uniport platform for digital distribution" }
+          { projectId: "banca-uniport", projectName: "Distribution Platform", type: "blocked-by", health: "yellow", description: "Requires Distribution Platform platform for digital distribution" }
         ]
       },
       {
@@ -449,7 +443,7 @@ export const segments: SegmentData[] = [
     ],
     risks: [
       { type: "Interest Rate", level: "medium", description: "Interest rate environment impacting guaranteed product economics and investment returns", mitigation: "Accelerated shift to unit-linked and capital-light products with reduced guarantee exposure" },
-      { type: "Competitive Pressure", level: "medium", description: "Competitor bancassurance pressure from major banking groups", mitigation: "Differentiated product innovation and proprietary distribution partnerships" }
+      { type: "Competitive Pressure", level: "medium", description: "Competitor distribution pressure from major banking groups", mitigation: "Differentiated product innovation and proprietary distribution partnerships" }
     ]
   },
   {
@@ -537,29 +531,29 @@ export const segments: SegmentData[] = [
     ]
   },
   {
-    id: "bancassurance",
-    name: "Bancassurance",
+    id: "distribution",
+    name: "Distribution",
     abbreviation: "Banca",
     ceo: "Isabella Fumagalli",
     profit2023: 120,
     profit2024: 142,
     changePercent: 18.3,
-    description: "Insurance distribution through BPER Banca and banking partners. 9M25: Bancassurance GWP €1,720m (annualized). Uniport platform enabling 10,000+ bank advisors. Target: double Non-Life to €1.0bn by 2027.",
+    description: "Insurance distribution through Partner Bank Banca and banking partners. 9M25: Distribution GWP €1,720m (annualized). Distribution Platform platform enabling 10,000+ bank advisors. Target: double Non-Life to €1.0bn by 2027.",
     color: "#424242",
     kpis: [
-      { name: "Bancassurance GWP (9M25 ann.)", value2023: 1450, value2024: 1720, target2025: 2100, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Distribution GWP (9M25 ann.)", value2023: 1450, value2024: 1720, target2025: 2100, unit: "€m", trend: "up", status: "on-track" },
       { name: "Non-Life Bank GWP", value2023: 480, value2024: 620, target2025: 800, unit: "€m", trend: "up", status: "on-track" },
       { name: "Active Bank Advisors", value2023: 4200, value2024: 6800, target2025: 10000, unit: "advisors", trend: "up", status: "at-risk" },
-      { name: "Uniport Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" },
-      { name: "BPER Branch Activation", value2023: 0, value2024: 280, target2025: 1500, unit: "branches", trend: "up", status: "at-risk" }
+      { name: "Distribution Platform Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" },
+      { name: "Partner Bank Branch Activation", value2023: 0, value2024: 280, target2025: 1500, unit: "branches", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
-        objective: "Double Non-Life bancassurance premium to €1.0bn by 2027 (+24% CAGR)",
+        objective: "Double Non-Life distribution premium to €1.0bn by 2027 (+24% CAGR)",
         keyResults: [
-          { result: "Non-Life bancassurance premium", progress: 0.5, target: 1.0, unit: "€bn" },
-          { result: "Uniport platform deployment", progress: 40, target: 90, unit: "%" },
-          { result: "BPER Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
+          { result: "Non-Life distribution premium", progress: 0.5, target: 1.0, unit: "€bn" },
+          { result: "Distribution Platform platform deployment", progress: 40, target: 90, unit: "%" },
+          { result: "Partner Bank Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
         ],
         owner: "Claudio Sposito",
         dueDate: "Q4 2027"
@@ -568,33 +562,33 @@ export const segments: SegmentData[] = [
     potentialProjects: [
       {
         id: "banca-uniport",
-        name: "Uniport Bancassurance Platform",
-        description: "Digital bancassurance platform enabling seamless insurance product distribution through banking channels with embedded underwriting and instant policy issuance",
+        name: "Distribution Platform",
+        description: "Digital distribution platform enabling seamless insurance product distribution through banking channels with embedded underwriting and instant policy issuance",
         expectedROI: "€250m incremental premium",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Uniport at 40% adoption — banks with full deployment showing 3x Non-Life conversion vs legacy systems",
+        aiRecommendation: "Distribution Platform at 40% adoption — banks with full deployment showing 3x Non-Life conversion vs legacy systems",
         dependencies: [
-          { projectId: "nonmotor-product-design", projectName: "Product Design Engineering Platform", type: "related", health: "green", description: "Product catalog feeds into Uniport distribution" },
-          { projectId: "life-bancassurance", projectName: "Bancassurance Life Offering Enhancement", type: "related", health: "yellow", description: "Life products distributed through same platform" }
+          { projectId: "nonmotor-product-design", projectName: "Product Design Engineering Platform", type: "related", health: "green", description: "Product catalog feeds into Distribution Platform distribution" },
+          { projectId: "life-distribution", projectName: "Distribution Life Offering Enhancement", type: "related", health: "yellow", description: "Life products distributed through same platform" }
         ]
       },
       {
         id: "banca-bper-crosssell",
-        name: "BPER Non-Life Cross-Sell Program",
-        description: "Targeted cross-sell program leveraging BPER banking customer data to identify and convert Non-Life insurance opportunities",
-        expectedROI: "€130m new premium from BPER network",
+        name: "Partner Bank Non-Life Cross-Sell Program",
+        description: "Targeted cross-sell program leveraging Partner Bank banking customer data to identify and convert Non-Life insurance opportunities",
+        expectedROI: "€130m new premium from Partner Bank network",
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "BPER customer base of 5m+ with only 8% Non-Life penetration — massive untapped opportunity",
+        aiRecommendation: "Partner Bank customer base of 5m+ with only 8% Non-Life penetration — massive untapped opportunity",
         dependencies: [
-          { projectId: "banca-uniport", projectName: "Uniport Bancassurance Platform", type: "blocked-by", health: "yellow", description: "Requires Uniport for digital Non-Life distribution" }
+          { projectId: "banca-uniport", projectName: "Distribution Platform", type: "blocked-by", health: "yellow", description: "Requires Distribution Platform for digital Non-Life distribution" }
         ]
       }
     ],
     risks: [
       { type: "Partner Relationship", level: "medium", description: "Bank partner relationship changes and potential consolidation in Italian banking sector", mitigation: "Long-term partnership agreements and multi-bank diversification strategy" },
-      { type: "Regulatory Capital", level: "low", description: "Regulatory capital requirements for bancassurance distribution models", mitigation: "Capital-light product design and Solvency II optimization" }
+      { type: "Regulatory Capital", level: "low", description: "Regulatory capital requirements for distribution models", mitigation: "Capital-light product design and Solvency II optimization" }
     ]
   },
   {
@@ -642,7 +636,7 @@ export const segments: SegmentData[] = [
         id: "corp-dora",
         name: "DORA Compliance Program",
         description: "Full implementation of Digital Operational Resilience Act requirements including ICT risk management, incident reporting, and third-party risk oversight",
-        expectedROI: "Regulatory compliance — avoidance of IVASS sanctions",
+        expectedROI: "Regulatory compliance — avoidance of Regulatory Authority sanctions",
         priority: "high",
         status: "in-progress",
         aiRecommendation: "DORA deadline Jan 2025 — current compliance at 62%, critical path items require immediate acceleration"
@@ -678,7 +672,7 @@ export const segments: SegmentData[] = [
 export const divisions = segments;
 
 // ============================================================================
-// CLIMATE & SUSTAINABILITY DATA - From Unipol Climate Change Strategy Feb 2025
+// CLIMATE & SUSTAINABILITY DATA - From Company Climate Change Strategy Feb 2025
 // ============================================================================
 
 export const climateData = {
@@ -691,7 +685,7 @@ export const climateData = {
     financedEmissionsReduction: { value: 50, baseYear: 2022, description: "NZAOA carbon intensity reduction by 2030" },
     netZeroTargetYear: 2050,
     sbtiValidated: true,
-    source: "Unipol Climate Change Strategy Feb 2025"
+    source: "Company Climate Change Strategy Feb 2025"
   },
 
   operational: {
@@ -701,7 +695,7 @@ export const climateData = {
     renewableEnergy: { value: 72, unit: "%", description: "Renewable energy sourced for operations" },
     fleetElectrification: { value: 35, unit: "%", description: "Corporate fleet electrification progress" },
     buildingEfficiency: { value: 55, unit: "%", description: "Building energy efficiency improvement" },
-    source: "Unipol Climate Change Strategy Feb 2025"
+    source: "Company Climate Change Strategy Feb 2025"
   },
 
   targets: {
@@ -712,14 +706,14 @@ export const climateData = {
     esgPremiums: { target: 40, unit: "%", current: 28, by: 2027, description: "Direct premiums from ESG products" },
     sdgInvestments: { target: 1800, unit: "€m", current: 1500, by: 2027, description: "SDG thematic investments increase" },
     coalExclusion: { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" },
-    source: "Unipol Climate Change Strategy Feb 2025"
+    source: "Company Climate Change Strategy Feb 2025"
   },
 
   workforce: {
     totalEmployees: { value: 16000, description: "Total workforce across Group" },
     womenPercentage: { value: 48, unit: "%", description: "Female representation" },
     trainingHours: { value: 170000, unit: "hours total in tech/digital/AI", description: "Training hours in technology, digital, and AI" },
-    source: "Unipol Climate Change Strategy Feb 2025"
+    source: "Company Climate Change Strategy Feb 2025"
   },
 
   context: {
@@ -732,16 +726,16 @@ export const climateData = {
 };
 
 // ============================================================================
-// RISK MANAGEMENT DATA - From Unipol Risk Management Framework 2024
+// RISK MANAGEMENT DATA - From Company Risk Management Framework 2024
 // ============================================================================
 
 export const riskData = {
   overview: {
     largestExposures: ["Underwriting", "Market", "Operational"],
     measurementBasis: "Solvency II Own Funds and SCR",
-    cro: "Maurizio Castellina",
+    cro: "Chief Risk Officer",
     philosophy: "Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests",
-    source: "Unipol Assicurazioni Risk Management Framework 2024"
+    source: "Reference Company Risk Management Framework 2024"
   },
 
   threeLines: [
@@ -749,13 +743,13 @@ export const riskData = {
       line: 1,
       name: "Business Segments",
       role: "Operational risk ownership within insurance business lines",
-      accountable: "Managing day-to-day underwriting, claims, and distribution risks (Motor, Non-Motor, Health, Life, Agency, Bancassurance)"
+      accountable: "Managing day-to-day underwriting, claims, and distribution risks (Motor, Non-Motor, Health, Life, Agency, Distribution)"
     },
     {
       line: 2,
       name: "Risk Management, Compliance & Actuarial",
       role: "Independent oversight of enterprise risks and regulatory compliance",
-      accountable: "IVASS compliance, Solvency II reporting, actuarial validation, and anti-money laundering oversight"
+      accountable: "Regulatory Authority compliance, Solvency II reporting, actuarial validation, and anti-money laundering oversight"
     },
     {
       line: 3,
@@ -807,8 +801,8 @@ export const riskData = {
       color: "#007FAA",
       subRisks: [
         {
-          name: "IVASS regulatory changes",
-          description: "IVASS regulatory developments on MTPL pricing transparency, minimum coverage standards, and conduct of business requirements impacting product design and distribution.",
+          name: "Regulatory Authority regulatory changes",
+          description: "Regulatory Authority regulatory developments on MTPL pricing transparency, minimum coverage standards, and conduct of business requirements impacting product design and distribution.",
           severity: "high",
           trend: "stable"
         },
@@ -907,7 +901,7 @@ export const riskData = {
         },
         {
           name: "Digital transformation execution",
-          description: "Complex multi-platform digital transformation across Uniport, agency CRM, and health platforms. Integration risks and legacy system dependencies.",
+          description: "Complex multi-platform digital transformation across Distribution Platform, agency CRM, and health platforms. Integration risks and legacy system dependencies.",
           severity: "medium",
           trend: "stable"
         },
@@ -929,7 +923,7 @@ export const riskData = {
 
   emergingRisks: {
     dashboard: true,
-    description: "Captures views and inputs from across Unipol Assicurazioni to monitor likelihood of emerging risks on enterprise strategy",
+    description: "Captures views and inputs from across Reference Company to monitor likelihood of emerging risks on enterprise strategy",
     keyEmergingRisks: [
       { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
       { name: "Mandatory Nat Cat Coverage Implementation", impact: "high", probability: "high", horizon: "1-2 years" },
@@ -937,7 +931,7 @@ export const riskData = {
       { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
       { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" }
     ],
-    source: "Unipol Assicurazioni Risk Management Report 2024, p.2"
+    source: "Reference Company Risk Management Report 2024, p.2"
   },
 
   climateRiskCategories: [
@@ -958,7 +952,7 @@ export const riskData = {
     }
   ],
 
-  source: "Unipol Assicurazioni Risk Management Report 2024"
+  source: "Reference Company Risk Management Report 2024"
 };
 
 // ============================================================================
@@ -1021,14 +1015,14 @@ export const aiAlerts: AIAlert[] = [
     value: "€650m SCR (9M25)",
     prediction: "Climate models project 25% more severe weather events in Northern Italy by 2028. Reinsurance costs likely +15% at next treaty renewal. Mandatory enterprise Nat Cat coverage = €3-5B new addressable market.",
     recommendation: "Commission urgent Nat Cat model recalibration with 2023 Emilia-Romagna flood data. Pre-negotiate reinsurance capacity. Launch parametric products for DDL 1182 compliance.",
-    targetPersona: "CRO - Maurizio Castellina",
+    targetPersona: "CRO - Chief Risk Officer",
     division: "Non-Motor Insurance",
     timestamp: new Date(Date.now() - 1800000),
     confidence: 88,
     source: "9M25 Results + AI Climate Model + ANIA Weather Data",
     actions: [{ label: "Review Reinsurance", type: "primary" }, { label: "View Exposure Map", type: "secondary" }],
     notifications: [
-      { label: "Alert CRO", recipient: "Maurizio Castellina", channel: "email" },
+      { label: "Alert CRO", recipient: "Chief Risk Officer", channel: "email" },
       { label: "Notify Reinsurance", recipient: "Reinsurance Team", channel: "teams" },
       { label: "Brief CEO", recipient: "Matteo Laterza", channel: "email" }
     ]
@@ -1037,20 +1031,20 @@ export const aiAlerts: AIAlert[] = [
     id: "alert-3",
     type: "anomaly",
     severity: "warning",
-    title: "Uniport Adoption 40% — BPER Ramp-Up Behind Plan",
-    description: "9M25: Bancassurance digital platform at 40% vs 90% target. Only 280 of 1,500 BPER branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
-    metric: "Uniport Adoption",
+    title: "Distribution Platform Adoption 40% — Partner Bank Ramp-Up Behind Plan",
+    description: "9M25: Distribution digital platform at 40% vs 90% target. Only 280 of 1,500 Partner Bank branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
+    metric: "Distribution Platform Adoption",
     value: "40% vs 90% target",
-    prediction: "At current activation rate of 30 branches/month, full BPER rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
-    recommendation: "Deploy dedicated Uniport training squads to top-50 underperforming BPER branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
-    targetPersona: "Bancassurance CEO - Isabella Fumagalli",
-    division: "Bancassurance",
+    prediction: "At current activation rate of 30 branches/month, full Partner Bank rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
+    recommendation: "Deploy dedicated Distribution Platform training squads to top-50 underperforming Partner Bank branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
+    targetPersona: "Distribution CEO - Isabella Fumagalli",
+    division: "Distribution",
     timestamp: new Date(Date.now() - 3600000),
     confidence: 86,
-    source: "9M25 Results + Uniport Platform Analytics",
+    source: "9M25 Results + Distribution Platform Platform Analytics",
     actions: [{ label: "Deploy Training", type: "primary" }, { label: "View Branch Data", type: "secondary" }],
     notifications: [
-      { label: "Send to BPER", recipient: "BPER Partnership Team", channel: "email" },
+      { label: "Send to Partner Bank", recipient: "Partner Bank Partnership Team", channel: "email" },
       { label: "Notify Change Mgmt", recipient: "Change Management Office", channel: "teams" },
       { label: "Escalate to CEO", recipient: "Matteo Laterza", channel: "email" }
     ]
@@ -1060,16 +1054,16 @@ export const aiAlerts: AIAlert[] = [
     type: "recommendation",
     severity: "success",
     title: "Health Ecosystem Exceeding Growth — €785m GWP",
-    description: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). UniSalute digital health users showing 22% lower claims costs. 2.5m SiSalute welfare users with only 12% health insurance penetration.",
+    description: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). Health Platform digital health users showing 22% lower claims costs. 2.5m Digital Health welfare users with only 12% health insurance penetration.",
     metric: "Health GWP Growth",
     value: "€785m (+15.3% YoY)",
-    prediction: "Phygital health model scaling faster than plan. If SiSalute-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
-    recommendation: "Accelerate SiSalute-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
+    prediction: "Phygital health model scaling faster than plan. If Digital Health-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
+    recommendation: "Accelerate Digital Health-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
     targetPersona: "Health CEO - Roberto Giay",
     division: "Health Insurance",
     timestamp: new Date(Date.now() - 5400000),
     confidence: 91,
-    source: "9M25 Results + UniSalute CRM Analytics",
+    source: "9M25 Results + Health Platform CRM Analytics",
     actions: [{ label: "Launch Campaign", type: "primary" }, { label: "View Segments", type: "secondary" }],
     notifications: [
       { label: "Send to Health CEO", recipient: "Roberto Giay", channel: "email" },
@@ -1107,17 +1101,17 @@ export const aiAlerts: AIAlert[] = [
     description: "9M25: DORA compliance score at 62%, well below 100% requirement. ICT risk management framework gaps in third-party oversight and incident reporting. Multiple Group entities require remediation.",
     metric: "DORA Compliance",
     value: "62% vs 100% required",
-    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger IVASS supervisory action.",
+    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger Regulatory Authority supervisory action.",
     recommendation: "Engage external DORA compliance consultants for critical gap areas. Accelerate ICT third-party risk assessments. Deploy incident reporting automation.",
     targetPersona: "Chairman - Carlo Cimbri",
     division: "Corporate & Holding",
     timestamp: new Date(Date.now() - 10800000),
     confidence: 92,
-    source: "9M25 Compliance Dashboard + IVASS Requirements",
+    source: "9M25 Compliance Dashboard + Regulatory Authority Requirements",
     actions: [{ label: "View Gaps", type: "primary" }, { label: "Resource Plan", type: "secondary" }],
     notifications: [
       { label: "Alert Compliance", recipient: "Head of Compliance", channel: "email" },
-      { label: "Notify CRO", recipient: "Maurizio Castellina", channel: "teams" },
+      { label: "Notify CRO", recipient: "Chief Risk Officer", channel: "teams" },
       { label: "Escalate to Board", recipient: "Board Risk Committee", channel: "email" }
     ]
   },
@@ -1126,9 +1120,9 @@ export const aiAlerts: AIAlert[] = [
     type: "prediction",
     severity: "warning",
     title: "Solvency II 220% — Monitor BTP Spread Sensitivity",
-    description: "9M25: Solvency II ratio at 220% (UnipolSai) / 265% (Group). Italian BTP-Bund spread at 130bps. Significant sovereign bond holdings create spread sensitivity on own funds.",
+    description: "9M25: Solvency II ratio at 220% (CompanySai) / 265% (Group). Italian BTP-Bund spread at 130bps. Significant sovereign bond holdings create spread sensitivity on own funds.",
     metric: "Solvency II Ratio",
-    value: "220% UnipolSai / 265% Group",
+    value: "220% CompanySai / 265% Group",
     prediction: "Each 50bps BTP spread widening reduces Solvency ratio by ~8-10pp. A 200bps spread scenario would bring ratio to ~195% — still above regulatory minimum but approaching internal limit of 180%.",
     recommendation: "Review BTP hedge ratio and duration management. Prepare contingent capital actions for stress scenarios. Monitor ECB policy and Italian fiscal dynamics.",
     targetPersona: "CFO - Luca Zaccherini",
@@ -1152,7 +1146,7 @@ export const aiAlerts: AIAlert[] = [
     metric: "Capital-Light Mix",
     value: "38% (target 45%)",
     prediction: "Capital-light mix on trajectory to reach 45% by FY2026, releasing ~€200m Solvency II capital. Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps.",
-    recommendation: "Accelerate protection product bundling with motor/health. Launch PIR-compliant investment products via bancassurance. Target 50% capital-light mix by 2027.",
+    recommendation: "Accelerate protection product bundling with motor/health. Launch PIR-compliant investment products via distribution. Target 50% capital-light mix by 2027.",
     targetPersona: "Life Insurance - Carlo Cimbri",
     division: "Life Insurance",
     timestamp: new Date(Date.now() - 18000000),
@@ -1176,7 +1170,7 @@ export const industryBenchmarks = {
     totalCapacity: 165,
     totalProjects: 320,
     competitors: [
-      { name: "Unipol Assicurazioni", volume: 14.8, transactions: 85, share: 22.0, color: "#183A56" },
+      { name: "Reference Company", volume: 14.8, transactions: 85, share: 22.0, color: "#183A56" },
       { name: "Generali", volume: 28.5, transactions: 120, share: 32.5, color: "#334155" },
       { name: "Allianz Italia", volume: 8.2, transactions: 45, share: 12.0, color: "#f59e0b" },
       { name: "Intesa Sanpaolo Vita", volume: 12.4, transactions: 35, share: 10.5, color: "#6366f1" },
@@ -1188,7 +1182,7 @@ export const industryBenchmarks = {
 
   esgRatings2024: {
     competitors: [
-      { name: "Unipol Assicurazioni", capacity: 14.8, esgRating: "A", sustainalytics: 80 },
+      { name: "Reference Company", capacity: 14.8, esgRating: "A", sustainalytics: 80 },
       { name: "Generali", capacity: 28.5, esgRating: "AAA", sustainalytics: 88 },
       { name: "Allianz Italia", capacity: 8.2, esgRating: "AA", sustainalytics: 85 },
       { name: "Intesa Sanpaolo Vita", capacity: 12.4, esgRating: "A", sustainalytics: 75 },
@@ -1199,7 +1193,7 @@ export const industryBenchmarks = {
 
   financialStrength2024: {
     competitors: [
-      { name: "Unipol Assicurazioni", ratio: 220, color: "#183A56" },
+      { name: "Reference Company", ratio: 220, color: "#183A56" },
       { name: "Generali", ratio: 210, color: "#f59e0b" },
       { name: "Allianz Italia", ratio: 235, color: "#6366f1" },
       { name: "Poste Vita", ratio: 195, color: "#10b981" }

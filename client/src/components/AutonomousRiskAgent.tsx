@@ -77,7 +77,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Catastrophe Risk Agent'
       },
       'AI/ML model risk': {
-        intervention: 'Growing reliance on AI/ML for pricing, claims, and underwriting creates model risk. IVASS and EIOPA scrutiny on algorithmic fairness and explainability increasing. Establish model validation framework with independent review. Document all ML pricing models for regulatory inspection readiness.',
+        intervention: 'Growing reliance on AI/ML for pricing, claims, and underwriting creates model risk. Regulatory and EIOPA scrutiny on algorithmic fairness and explainability increasing. Establish model validation framework with independent review. Document all ML pricing models for regulatory inspection readiness.',
         impact: 'Protect pricing model integrity. Avoid regulatory challenge to ML-based MTPL pricing engine',
         confidence: 82,
         agentSource: 'Model Risk Agent'
@@ -107,25 +107,25 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Sustainable Investment Agent'
       },
       'Digital transformation execution': {
-        intervention: 'Complex multi-platform digital transformation across Uniport, agency CRM, and health platforms. Integration risks and legacy system dependencies. Establish integration testing cadence and dependency mapping across workstreams.',
+        intervention: 'Complex multi-platform digital transformation across Enterprise Portal, agency CRM, and health platforms. Integration risks and legacy system dependencies. Establish integration testing cadence and dependency mapping across workstreams.',
         impact: 'Protect transformation ROI. Prevent cascade delays across 4 strategic pillars',
         confidence: 84,
         agentSource: 'Transformation Agent'
       },
       'Project execution and development': {
-        intervention: 'Multi-year digital transformation running concurrently across 4 pillars — Uniport bancassurance platform, Agency CRM (2,400 agencies), SiSalute health integration, Smart Move telematics (10M devices). Prioritize critical-path dependencies between Uniport API layer and agency CRM data model. Establish cross-pillar integration testing cadence.',
+        intervention: 'Multi-year digital transformation running concurrently across 4 pillars — Enterprise Portal bancassurance platform, Agency CRM (2,400 agencies), Health Services health integration, Smart Move telematics (10M devices). Prioritize critical-path dependencies between Enterprise Portal API layer and agency CRM data model. Establish cross-pillar integration testing cadence.',
         impact: 'Protect €180m combined transformation budget. Prevent 3-6 month delays that would push benefits realization beyond 2027 plan horizon',
         confidence: 86,
         agentSource: 'Delivery Assurance Agent'
       },
       'Equipment and infrastructure reliability': {
-        intervention: 'Core PASS insurance platform and claims management systems serve 16.9M customers. Legacy dependencies across UnipolSai, Arca, Linear entities create single points of failure. Accelerate data centre disaster recovery certification for DORA compliance. Implement active-active failover for claims processing pipeline.',
+        intervention: 'Core PASS insurance platform and claims management systems serve 16.9M customers. Legacy dependencies across Enterprise, Arca, Linear entities create single points of failure. Accelerate data centre disaster recovery certification for DORA compliance. Implement active-active failover for claims processing pipeline.',
         impact: 'Ensure 99.95% platform availability. Avoid €2-5m/day revenue impact from major outage',
         confidence: 88,
         agentSource: 'Infrastructure Resilience Agent'
       },
-      'IVASS conduct of business risk': {
-        intervention: 'IVASS supervisory focus intensifying on product governance and value-for-money. POG requirements across all product lines. IDD compliance audit across 2,400 agencies and BPER bancassurance channel. Pre-emptive compliance gap assessment before next IVASS inspection cycle.',
+      'Regulatory conduct of business risk': {
+        intervention: 'Regulatory supervisory focus intensifying on product governance and value-for-money. POG requirements across all product lines. IDD compliance audit across 2,400 agencies and Partner bancassurance channel. Pre-emptive compliance gap assessment before next Regulatory inspection cycle.',
         impact: 'Avoid potential supervisory measures and reputational damage. Protect distribution licence integrity',
         confidence: 91,
         agentSource: 'Regulatory Compliance Agent'
@@ -136,8 +136,8 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         confidence: 84,
         agentSource: 'Reinsurance Strategy Agent'
       },
-      'BPER bancassurance integration risk': {
-        intervention: 'BPER system integration complexity exceeding initial estimates. Bancassurance at 44% of Life but only 5% of Non-Life distribution. API-first integration approach needed for product cross-sell. Add dedicated integration testing sprints and BPER-side UAT coordination.',
+      'Partner bancassurance integration risk': {
+        intervention: 'Partner system integration complexity exceeding initial estimates. Distribution at 44% of Life but only 5% of Non-Life distribution. API-first integration approach needed for product cross-sell. Add dedicated integration testing sprints and Partner-side UAT coordination.',
         impact: 'Achieve €1.0bn NL bancassurance target. Prevent integration delays from impacting 2026 product launches',
         confidence: 82,
         agentSource: 'Partnership Integration Agent'
@@ -150,7 +150,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Cybersecurity threats': {
         intervention: 'Insurance sector cyber attacks increasing 34% YoY. 16.9M customer records and telematics data requiring GDPR and DORA protection. SOC operations monitoring 24/7 but DORA ICT concentration risk assessment pending for 3 critical vendors. Conduct red team exercise on claims portal.',
-        impact: 'Prevent potential €50-100m breach impact. Maintain DORA compliance ahead of IVASS audit',
+        impact: 'Prevent potential €50-100m breach impact. Maintain DORA compliance ahead of Regulatory audit',
         confidence: 90,
         agentSource: 'Cyber Security Agent'
       },
@@ -184,8 +184,8 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         confidence: 81,
         agentSource: 'Product Development Agent'
       },
-      'IVASS regulatory changes': {
-        intervention: 'IVASS regulatory developments on MTPL pricing transparency and minimum coverage standards. Conduct of business requirements impacting product design and distribution. Pre-emptive regulatory engagement strategy.',
+      'Regulatory regulatory changes': {
+        intervention: 'Regulatory regulatory developments on MTPL pricing transparency and minimum coverage standards. Conduct of business requirements impacting product design and distribution. Pre-emptive regulatory engagement strategy.',
         impact: 'Maintain regulatory goodstanding. Avoid supervisory measures that could restrict pricing flexibility',
         confidence: 89,
         agentSource: 'Regulatory Affairs Agent'
@@ -203,7 +203,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Climate Risk Agent'
       },
       'Health claims cost inflation': {
-        intervention: 'Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI. UniSalute proprietary network provides cost control advantage. Expand preventive care programmes to reduce claims frequency.',
+        intervention: 'Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI. Health Platform proprietary network provides cost control advantage. Expand preventive care programmes to reduce claims frequency.',
         impact: 'Protect Health segment 87.7% CoR. Enable premium growth to €1.4-1.6bn by 2027',
         confidence: 83,
         agentSource: 'Health Underwriting Agent'
@@ -488,7 +488,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
           </Button>
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          AI agents continuously monitor your portfolio and propose interventions based on 9M25 financial data, Solvency II reporting, and IVASS regulatory requirements
+          AI agents continuously monitor your portfolio and propose interventions based on 9M25 financial data, Solvency II reporting, and Regulatory regulatory requirements
         </p>
       </CardHeader>
       

@@ -241,10 +241,10 @@ const ACTIONS_BY_TYPE: Record<SimulationEventType, { id: string; label: string; 
 };
 
 const CITATIONS = [
-  'Unipol Consolidated Interim Financial Report H1 2025, p.12',
+  'Enterprise Consolidated Interim Financial Report H1 2025, p.12',
   'Climate & Nature Report 2024, p.18',
   'Risk Management Supplement 2024, p.8',
-  'Unipol Consolidated Interim Financial Report H1 2025, p.20',
+  'Enterprise Consolidated Interim Financial Report H1 2025, p.20',
   'SAFe 6.0 Framework, Flow Metrics',
   'Portfolio Analytics Dashboard',
   'Real-time Monitoring System'

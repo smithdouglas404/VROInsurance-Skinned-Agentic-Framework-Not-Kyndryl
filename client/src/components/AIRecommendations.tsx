@@ -60,17 +60,17 @@ const vroRecommendations: Recommendation[] = [
     id: '2',
     title: 'Health Segment Value Acceleration',
     confidence: 96,
-    description: 'Health premiums growing at 12.7% YoY to €923m, significantly outpacing the 7.7% CAGR needed for 2027 targets. UniSalute network expansion and corporate demand driving structural growth.',
+    description: 'Health premiums growing at 12.7% YoY to €923m, significantly outpacing the 7.7% CAGR needed for 2027 targets. Health Platform network expansion and corporate demand driving structural growth.',
     actionLabel: 'Commission Strategic Review',
     type: 'opportunity',
     impact: '€1.4bn target — 1yr early',
     actionType: 'accelerate',
-    prediction: 'Health premiums at €923m (+12.7%) will reach €1.4bn target by end 2026 — one year early. UniSalute\'s 51 medical centres and corporate health demand create structural tailwind.',
-    actionNarrative: 'Commission strategic review of 2027 Health target uplift to €1.6bn. Evaluate 3 new UniSalute medical centres in Puglia, Sardegna, and Calabria. Pilot SiSalute corporate wellness for SME segment.',
+    prediction: 'Health premiums at €923m (+12.7%) will reach €1.4bn target by end 2026 — one year early. Health Platform\'s 51 medical centres and corporate health demand create structural tailwind.',
+    actionNarrative: 'Commission strategic review of 2027 Health target uplift to €1.6bn. Evaluate 3 new Health Platform medical centres in Puglia, Sardegna, and Calabria. Pilot Health Services corporate wellness for SME segment.',
     notificationOptions: [
       { label: 'Send to Head of Health', recipient: 'Head of Health Business', type: 'alert', icon: 'bell' },
       { label: 'Email Strategy Committee', recipient: 'Strategy Committee', type: 'email', icon: 'mail' },
-      { label: 'Notify UniSalute CEO', recipient: 'UniSalute CEO', type: 'alert', icon: 'bell' }
+      { label: 'Notify Health Platform CEO', recipient: 'Health Platform CEO', type: 'alert', icon: 'bell' }
     ]
   },
   {
@@ -92,18 +92,18 @@ const vroRecommendations: Recommendation[] = [
   },
   {
     id: '4',
-    title: 'Bancassurance Channel Acceleration',
+    title: 'Distribution Channel Acceleration',
     confidence: 85,
-    description: 'Bancassurance Non-Life at 5% of distribution vs 88% agents. BPER integration tracking at 18% CAGR vs 24% needed for €1.0bn NL bancassurance target.',
-    actionLabel: 'Activate BPER Expansion',
+    description: 'Distribution Non-Life at 5% of distribution vs 88% agents. Partner Bank integration tracking at 18% CAGR vs 24% needed for €1.0bn NL bancassurance target.',
+    actionLabel: 'Activate Partner Bank Expansion',
     type: 'opportunity',
     impact: '€1.0bn NL bancassurance target',
     actionType: 'accelerate',
-    prediction: 'Bancassurance NL at 5% of distribution vs 88% agents. With BPER\'s 3,000 branches, the €1.0bn NL bancassurance target requires 24% CAGR — current pace is tracking at 18%.',
-    actionNarrative: 'Increase BPER product penetration rate. Launch co-branded Non-Motor products for BPER branch network. Train 500 additional BPER advisors on Unipol underwriting requirements by Q2 2026.',
+    prediction: 'Distribution NL at 5% of distribution vs 88% agents. With Partner Bank\'s 3,000 branches, the €1.0bn NL bancassurance target requires 24% CAGR — current pace is tracking at 18%.',
+    actionNarrative: 'Increase Partner Bank product penetration rate. Launch co-branded Non-Motor products for Partner Bank branch network. Train 500 additional Partner Bank advisors on Enterprise underwriting requirements by Q2 2026.',
     notificationOptions: [
       { label: 'Notify Head of Distribution', recipient: 'Head of Distribution', type: 'alert', icon: 'bell' },
-      { label: 'Email BPER Partnership Team', recipient: 'BPER Partnership Team', type: 'email', icon: 'mail' },
+      { label: 'Email Partner Bank Partnership Team', recipient: 'Partner Bank Partnership Team', type: 'email', icon: 'mail' },
       { label: 'Schedule Channel Review', recipient: 'Distribution Strategy Board', type: 'meeting', icon: 'calendar' }
     ]
   }
@@ -131,34 +131,34 @@ const tmoRecommendations: Recommendation[] = [
     id: '2',
     title: 'Telematics Smart Move Platform Scaling',
     confidence: 93,
-    description: '3.4m telematics boxes deployed via UnipolTech covering ~34% of 10m insured vehicles. Each 1m additional boxes reduces Motor frequency by ~2.3%, worth €18m in claims savings.',
+    description: '3.4m telematics boxes deployed via Telematics Division covering ~34% of 10m insured vehicles. Each 1m additional boxes reduces Motor frequency by ~2.3%, worth €18m in claims savings.',
     actionLabel: 'Scale Telematics Rollout',
     type: 'savings',
     impact: '€18m per 1m boxes deployed',
     actionType: 'accelerate',
-    prediction: '3.4m telematics boxes deployed (UnipolTech). Coverage at ~34% of 10m insured vehicles. Each additional 1m boxes reduces Motor frequency by ~2.3%, worth €18m in claims savings.',
-    actionNarrative: 'Accelerate Smart Move rollout to remaining 6.6m unequipped vehicles. Priority: Young drivers (<25) where frequency reduction is 3.2x the average fleet. Commission UnipolTech for 500K box production run Q1 2026.',
+    prediction: '3.4m telematics boxes deployed (Telematics Division). Coverage at ~34% of 10m insured vehicles. Each additional 1m boxes reduces Motor frequency by ~2.3%, worth €18m in claims savings.',
+    actionNarrative: 'Accelerate Smart Move rollout to remaining 6.6m unequipped vehicles. Priority: Young drivers (<25) where frequency reduction is 3.2x the average fleet. Commission Telematics Division for 500K box production run Q1 2026.',
     notificationOptions: [
-      { label: 'Notify UnipolTech CTO', recipient: 'UnipolTech CTO', type: 'alert', icon: 'bell' },
+      { label: 'Notify Telematics Division CTO', recipient: 'Telematics Division CTO', type: 'alert', icon: 'bell' },
       { label: 'Email Motor Underwriting', recipient: 'Motor Underwriting Team', type: 'email', icon: 'mail' },
-      { label: 'Schedule Tech Review', recipient: 'UnipolTech Board', type: 'meeting', icon: 'calendar' }
+      { label: 'Schedule Tech Review', recipient: 'Telematics Division Board', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'SiSalute Health Platform Enhancement',
+    title: 'Health Services Health Platform Enhancement',
     confidence: 88,
-    description: 'SiSalute managing €844m UniSalute portfolio through 51 centres. Digital health services growing 23% YoY with Italy\'s aging demographics creating 15-year structural demand.',
+    description: 'Health Services managing €844m Health Platform portfolio through 51 centres. Digital health services growing 23% YoY with Italy\'s aging demographics creating 15-year structural demand.',
     actionLabel: 'Integrate AI Triage',
     type: 'opportunity',
     impact: '23% digital health growth',
     actionType: 'accelerate',
-    prediction: 'SiSalute managing €844m UniSalute portfolio through 51 centres. Digital health services growing 23% YoY. Italy\'s aging population (23.5% over 65) creates 15-year structural demand.',
-    actionNarrative: 'Integrate SiSalute AI triage with UniSalute claims system. Pilot telehealth consultations to reduce in-centre wait times. Launch chronic disease management program for 65+ segment.',
+    prediction: 'Health Services managing €844m Health Platform portfolio through 51 centres. Digital health services growing 23% YoY. Italy\'s aging population (23.5% over 65) creates 15-year structural demand.',
+    actionNarrative: 'Integrate Health Services AI triage with Health Platform claims system. Pilot telehealth consultations to reduce in-centre wait times. Launch chronic disease management program for 65+ segment.',
     notificationOptions: [
-      { label: 'Send to SiSalute Director', recipient: 'SiSalute Managing Director', type: 'alert', icon: 'bell' },
+      { label: 'Send to Health Services Director', recipient: 'Health Services Managing Director', type: 'alert', icon: 'bell' },
       { label: 'Email Health Innovation Team', recipient: 'Health Innovation Team', type: 'email', icon: 'mail' },
-      { label: 'Notify UniSalute Board', recipient: 'UniSalute Board of Directors', type: 'alert', icon: 'bell' }
+      { label: 'Notify Health Platform Board', recipient: 'Health Platform Board of Directors', type: 'alert', icon: 'bell' }
     ]
   }
 ];
@@ -220,19 +220,19 @@ const finopsRecommendations: Recommendation[] = [
 const governanceRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'IVASS/EIOPA Regulatory Compliance',
+    title: 'Regulatory Authority Regulatory Compliance',
     confidence: 92,
-    description: 'DORA compliance at 78% with IVASS post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment.',
+    description: 'DORA compliance at 78% with Regulatory post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment.',
     actionLabel: 'Engage DORA Gap Assessment',
     type: 'risk',
     impact: 'Supervisory measures risk',
     actionType: 'escalate',
-    prediction: 'DORA compliance at 78%. IVASS post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment. Non-compliance risk: potential supervisory measures.',
-    actionNarrative: 'Engage Big4 for DORA gap assessment within 2 weeks. Complete ICT third-party risk register for 3 critical vendors. Schedule IVASS liaison meeting. Allocate 8 FTEs from UnipolTech.',
+    prediction: 'DORA compliance at 78%. Regulatory post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment. Non-compliance risk: potential supervisory measures.',
+    actionNarrative: 'Engage Big4 for DORA gap assessment within 2 weeks. Complete ICT third-party risk register for 3 critical vendors. Schedule Regulatory liaison meeting. Allocate 8 FTEs from Telematics Division.',
     notificationOptions: [
       { label: 'Escalate to CCO', recipient: 'Chief Compliance Officer', type: 'escalation', icon: 'alert-triangle' },
       { label: 'Email Regulatory Affairs', recipient: 'Regulatory Affairs Team', type: 'email', icon: 'mail' },
-      { label: 'Notify IVASS Liaison', recipient: 'IVASS Liaison Officer', type: 'alert', icon: 'bell' }
+      { label: 'Notify Regulatory Liaison', recipient: 'Regulatory Liaison Officer', type: 'alert', icon: 'bell' }
     ]
   },
   {
@@ -298,8 +298,8 @@ const okrRecommendations: Recommendation[] = [
     type: 'opportunity',
     impact: 'KR uplift to €1.2bn',
     actionType: 'accelerate',
-    prediction: 'Health at €923m annualized vs €1.4bn 2027 target. Current 12.7% growth exceeds 7.7% CAGR needed. Key Results on track: corporate schemes +15.2%, SiSalute centres utilization at 78%.',
-    actionNarrative: 'Uplift 2026 KR from €1.1bn to €1.2bn. Add new KR: Digital health consultations to reach 50K/month by Q4 2026. Align UniSalute and SiSalute OKRs for joint health ecosystem objective.',
+    prediction: 'Health at €923m annualized vs €1.4bn 2027 target. Current 12.7% growth exceeds 7.7% CAGR needed. Key Results on track: corporate schemes +15.2%, Health Services centres utilization at 78%.',
+    actionNarrative: 'Uplift 2026 KR from €1.1bn to €1.2bn. Add new KR: Digital health consultations to reach 50K/month by Q4 2026. Align Health Platform and Health Services OKRs for joint health ecosystem objective.',
     notificationOptions: [
       { label: 'Notify Head of Health', recipient: 'Head of Health Business', type: 'alert', icon: 'bell' },
       { label: 'Email OKR Steering Group', recipient: 'OKR Steering Group', type: 'email', icon: 'mail' },
@@ -316,10 +316,10 @@ const okrRecommendations: Recommendation[] = [
     impact: '€350m+/year required',
     actionType: 'mitigate',
     prediction: 'NBV at €231m annualized (9M25) vs €1.0bn cumulative 2025-27 target. Requires acceleration to €350m+/year. Unit-Linked +48.1% and Pension +53.9% are highest-margin channels.',
-    actionNarrative: 'Set Q1 2026 KR: Unit-Linked mix to reach 15% of Life premiums (from 11.4%). Cascade bancassurance KR: BPER Life sales to reach €1.5bn in FY26. Train 200 Arca Vita advisors on UL product suite.',
+    actionNarrative: 'Set Q1 2026 KR: Unit-Linked mix to reach 15% of Life premiums (from 11.4%). Cascade bancassurance KR: Partner Bank Life sales to reach €1.5bn in FY26. Train 200 Arca Vita advisors on UL product suite.',
     notificationOptions: [
       { label: 'Send to Head of Life', recipient: 'Head of Life Business', type: 'alert', icon: 'bell' },
-      { label: 'Email Bancassurance Director', recipient: 'Bancassurance Director', type: 'email', icon: 'mail' },
+      { label: 'Email Distribution Director', recipient: 'Distribution Director', type: 'email', icon: 'mail' },
       { label: 'Schedule Product Strategy Meeting', recipient: 'Life Product Team', type: 'meeting', icon: 'calendar' }
     ]
   }
@@ -382,19 +382,19 @@ const planningRecommendations: Recommendation[] = [
 const ocmRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'BPER Integration Change Management',
+    title: 'Partner Bank Integration Change Management',
     confidence: 87,
-    description: 'BPER Bancassurance integration affecting 3,000 branch staff. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
+    description: 'Partner Distribution integration affecting 3,000 branch staff. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
     actionLabel: 'Activate Training Bootcamp',
     type: 'risk',
     impact: '42% vs 70% training target',
     actionType: 'escalate',
-    prediction: 'BPER Bancassurance integration affecting 3,000 branch staff selling Unipol products. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
-    actionNarrative: 'Activate intensive 2-week training bootcamp for 500 BPER advisors in Q1 2026. Deploy digital learning platform with insurance product certification. Pair top 100 BPER performers with Unipol agency mentors.',
+    prediction: 'Partner Distribution integration affecting 3,000 branch staff selling Enterprise products. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
+    actionNarrative: 'Activate intensive 2-week training bootcamp for 500 Partner Bank advisors in Q1 2026. Deploy digital learning platform with insurance product certification. Pair top 100 Partner Bank performers with Enterprise agency mentors.',
     notificationOptions: [
-      { label: 'Send to Head of Bancassurance', recipient: 'Head of Bancassurance', type: 'alert', icon: 'bell' },
-      { label: 'Email BPER Training Director', recipient: 'BPER Training Director', type: 'email', icon: 'mail' },
-      { label: 'Schedule Joint Steering', recipient: 'BPER-Unipol Steering Committee', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Head of Distribution', recipient: 'Head of Distribution', type: 'alert', icon: 'bell' },
+      { label: 'Email Partner Bank Training Director', recipient: 'Partner Bank Training Director', type: 'email', icon: 'mail' },
+      { label: 'Schedule Joint Steering', recipient: 'Partner Bank-Enterprise Steering Committee', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
@@ -416,17 +416,17 @@ const ocmRecommendations: Recommendation[] = [
   },
   {
     id: '3',
-    title: 'UniSalute Health Ecosystem Change',
+    title: 'Health Platform Health Ecosystem Change',
     confidence: 85,
-    description: 'UniSalute expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026 with SiSalute digital platform requiring workflow redesign for 2,400 health professionals.',
+    description: 'Health Platform expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026 with Health Services digital platform requiring workflow redesign for 2,400 health professionals.',
     actionLabel: 'Deploy Readiness Assessment',
     type: 'risk',
     impact: '2,400 staff workflow redesign',
     actionType: 'investigate',
-    prediction: 'UniSalute expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026. Integration with SiSalute digital platform requires workflow redesign for 2,400 health professionals.',
-    actionNarrative: 'Deploy change readiness assessment across all 51 centres. Identify 12 change champions (1 per region). Launch SiSalute-UniSalute joint operating model workshops. Create clinical-digital bridge training program.',
+    prediction: 'Health Platform expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026. Integration with Health Services digital platform requires workflow redesign for 2,400 health professionals.',
+    actionNarrative: 'Deploy change readiness assessment across all 51 centres. Identify 12 change champions (1 per region). Launch Health Services-Health Platform joint operating model workshops. Create clinical-digital bridge training program.',
     notificationOptions: [
-      { label: 'Send to UniSalute COO', recipient: 'UniSalute COO', type: 'alert', icon: 'bell' },
+      { label: 'Send to Health Platform COO', recipient: 'Health Platform COO', type: 'alert', icon: 'bell' },
       { label: 'Email Clinical Directors', recipient: 'Clinical Directors Network', type: 'email', icon: 'mail' },
       { label: 'Schedule Readiness Assessment', recipient: 'Health Operations Team', type: 'meeting', icon: 'calendar' }
     ]
@@ -456,12 +456,12 @@ const typeConfig = {
 
 const actionMessages: Record<string, { title: string; description: string }> = {
   'Launch Pricing Review': { title: 'Pricing Review Initiated', description: 'Non-Motor pricing review launched for Fire/Property and General TPL segments.' },
-  'Commission Strategic Review': { title: 'Strategic Review Commissioned', description: 'Health segment 2027 target uplift review initiated. UniSalute expansion analysis underway.' },
+  'Commission Strategic Review': { title: 'Strategic Review Commissioned', description: 'Health segment 2027 target uplift review initiated. Health Platform expansion analysis underway.' },
   'Review Asset Allocation': { title: 'Asset Allocation Review Started', description: 'Alternative investments uplift analysis in progress. Infrastructure debt evaluation initiated.' },
-  'Activate BPER Expansion': { title: 'BPER Expansion Activated', description: 'Co-branded product launch and advisor training program initiated for BPER network.' },
+  'Activate Partner Bank Expansion': { title: 'Partner Bank Expansion Activated', description: 'Co-branded product launch and advisor training program initiated for Partner Bank network.' },
   'Deploy Photo AI Assessment': { title: 'Photo AI Deployment Started', description: 'AI damage assessment expanding to hail and flood scenarios. 87% accuracy on minor collisions.' },
-  'Scale Telematics Rollout': { title: 'Telematics Scaling Initiated', description: 'Smart Move rollout accelerated. 500K box production commissioned from UnipolTech.' },
-  'Integrate AI Triage': { title: 'AI Triage Integration Started', description: 'SiSalute-UniSalute claims system integration initiated. Telehealth pilot planned.' },
+  'Scale Telematics Rollout': { title: 'Telematics Scaling Initiated', description: 'Smart Move rollout accelerated. 500K box production commissioned from Telematics Division.' },
+  'Integrate AI Triage': { title: 'AI Triage Integration Started', description: 'Health Services-Health Platform claims system integration initiated. Telehealth pilot planned.' },
   'Model Capital Reallocation': { title: 'Capital Model Running', description: '€400m reallocation model initiated. Infrastructure debt yield analysis in progress.' },
   'Evaluate ILS Alternatives': { title: 'ILS Evaluation Started', description: 'Insurance-Linked Securities analysis for €500m cat exposure initiated.' },
   'Prepare Refinancing Roadshow': { title: 'Roadshow Preparation Started', description: '€500m Tier 2 refinancing roadshow being prepared for H1 2026.' },
@@ -470,13 +470,13 @@ const actionMessages: Record<string, { title: string; description: string }> = {
   'Commission CSRD Readiness': { title: 'CSRD Readiness Commissioned', description: 'External assurance provider engagement for CSRD readiness initiated.' },
   'Set Stretch Target': { title: 'Stretch Target Set', description: 'Motor CoR 93.5% stretch target cascaded to regional underwriting teams.' },
   'Uplift 2026 KR': { title: 'KR Uplift Approved', description: 'Health KR uplifted to €1.2bn. Digital health consultation KR added.' },
-  'Set UL Mix KR': { title: 'UL Mix KR Set', description: 'Unit-Linked 15% mix target set for Q1 2026. BPER Life sales KR cascaded.' },
+  'Set UL Mix KR': { title: 'UL Mix KR Set', description: 'Unit-Linked 15% mix target set for Q1 2026. Partner Bank Life sales KR cascaded.' },
   'Launch DS Academy': { title: 'DS Academy Launched', description: 'Data science academy with university partnerships initiated. 50 scholarships planned.' },
   'Procure Cloud Platform': { title: 'Cloud Platform RFP Initiated', description: 'Actuarial cloud platform procurement started. €8m budget allocated.' },
   'Deploy Digital Dashboard': { title: 'Digital Dashboard Deployment Started', description: 'Agent Digital Dashboard rollout to 990 agencies initiated.' },
-  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive bootcamp for 500 BPER advisors scheduled for Q1 2026.' },
+  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive bootcamp for 500 Partner Bank advisors scheduled for Q1 2026.' },
   'Launch Champion Program': { title: 'Champion Program Launched', description: 'Digital FNOL agent champion program initiated with 50 early adopters.' },
-  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 51 UniSalute centres initiated.' }
+  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 51 Health Platform centres initiated.' }
 };
 
 const recommendationsByAgent: Record<AgentType, Recommendation[]> = {

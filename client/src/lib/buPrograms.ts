@@ -1,6 +1,6 @@
 // ============================================================================
 // UNIPOL ASSICURAZIONI BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
-// Source: Unipol Consolidated Interim Financial Report H1 2025, Risk Management Supplement, Climate Report
+// Source: Enterprise Consolidated Interim Financial Report H1 2025, Risk Management Supplement, Climate Report
 // ============================================================================
 
 // PMO = Traditional Project Management: timelines, budgets, deliverables
@@ -149,7 +149,7 @@ export const pmoProjects: PMOProject[] = [
     budget: { spent: 1.9, total: 2.8, unit: "€m" },
     timeline: { elapsed: 8, total: 12, unit: "months" },
     deliverables: { completed: 7, total: 14 },
-    risks: ["IVASS regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
+    risks: ["Regulatory regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
     nextMilestone: "MTPL ML model UAT sign-off - Week 36",
     safe: {
       velocity: 46,
@@ -164,12 +164,12 @@ export const pmoProjects: PMOProject[] = [
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "IVASS consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
+      { type: "warning", message: "Regulatory consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
       { type: "opportunity", message: "Telematics data enrichment could improve loss-ratio prediction accuracy by 8%", confidence: 78, dataSource: "Data science analytics" },
       { type: "insight", message: "Competitor Generali deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
-      { id: "pa-001", action: "Prepare IVASS model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
+      { id: "pa-001", action: "Prepare Regulatory model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
       { id: "pa-002", action: "Escalate telematics data quality remediation to IT infrastructure team", impact: "Unlock 8% accuracy improvement", urgency: "this-week", type: "escalate" },
       { id: "pa-003", action: "Commission competitive pricing benchmark vs Generali ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
     ],
@@ -275,7 +275,7 @@ export const pmoProjects: PMOProject[] = [
   },
   {
     id: "pmo-health-001",
-    name: "UniSalute Health Platform Expansion",
+    name: "Health Platform Health Platform Expansion",
     bu: "Health Insurance",
     status: "green",
     budget: { spent: 1.1, total: 1.8, unit: "€m" },
@@ -289,7 +289,7 @@ export const pmoProjects: PMOProject[] = [
       flowEfficiency: 72,
       currentPI: "PI 25.1",
       epicId: "EPIC-HI-301",
-      epicName: "UniSalute Digital Health Ecosystem",
+      epicName: "Health Platform Digital Health Ecosystem",
       epicProgress: 52,
       okr: { objective: "Achieve 500,000 active health platform users", keyResult: "Integrate 2,000 healthcare providers on platform", progress: 48 },
       piTrend: [{ pi: "PI 24.2", velocity: 42, predictability: 78 }, { pi: "PI 24.3", velocity: 45, predictability: 81 }, { pi: "PI 24.4", velocity: 48, predictability: 84 }, { pi: "PI 25.1", velocity: 50, predictability: 86 }]
@@ -297,7 +297,7 @@ export const pmoProjects: PMOProject[] = [
     safeStage: "implementing",
     aiSignals: [
       { type: "insight", message: "Users engaging with wellness features show 22% lower claims frequency — value case strengthening", confidence: 88, dataSource: "Health analytics" },
-      { type: "opportunity", message: "Telehealth feature demand spiking 35% — accelerate virtual care module for UniSalute", confidence: 82, dataSource: "User analytics" }
+      { type: "opportunity", message: "Telehealth feature demand spiking 35% — accelerate virtual care module for Health Platform", confidence: 82, dataSource: "User analytics" }
     ],
     proactiveActions: [
       { id: "pa-011", action: "Fast-track GDPR health data processing impact assessment for expanded platform", impact: "Avoid regulatory launch delay", urgency: "this-week", type: "mitigate" },
@@ -341,42 +341,42 @@ export const pmoProjects: PMOProject[] = [
   },
   {
     id: "pmo-banca-001",
-    name: "BPER Bancassurance Integration",
-    bu: "Bancassurance",
+    name: "Partner Bankssurance Integration",
+    bu: "Distribution",
     status: "amber",
     budget: { spent: 2.8, total: 4.0, unit: "€m" },
     timeline: { elapsed: 10, total: 16, unit: "months" },
     deliverables: { completed: 10, total: 18 },
-    risks: ["BPER IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network"],
-    nextMilestone: "Uniport pilot launch at 50 BPER branches - Week 34",
+    risks: ["Partner IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network"],
+    nextMilestone: "Enterprise Portal pilot launch at 50 Partner branches - Week 34",
     safe: {
       velocity: 44,
       predictability: 76,
       flowEfficiency: 63,
       currentPI: "PI 25.1",
       epicId: "EPIC-BA-501",
-      epicName: "Bancassurance Scaling Engine",
+      epicName: "Distribution Scaling Engine",
       epicProgress: 46,
-      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 BPER branches on Uniport platform", progress: 40 },
+      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 Partner branches on Enterprise Portal platform", progress: 40 },
       piTrend: [{ pi: "PI 24.2", velocity: 37, predictability: 70 }, { pi: "PI 24.3", velocity: 39, predictability: 72 }, { pi: "PI 24.4", velocity: 42, predictability: 74 }, { pi: "PI 25.1", velocity: 44, predictability: 76 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "BPER IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
+      { type: "warning", message: "Partner IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
       { type: "opportunity", message: "Home insurance bundling at bank mortgage origination could drive €80m additional GWP", confidence: 83, dataSource: "Distribution analytics" },
       { type: "prediction", message: "Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale", confidence: 79, dataSource: "User feedback analytics" }
     ],
     proactiveActions: [
-      { id: "pa-016", action: "Escalate BPER API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
+      { id: "pa-016", action: "Escalate Partner API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
       { id: "pa-017", action: "Deploy simplified UX for Non-Life product shelf based on branch feedback", impact: "Improve staff NPS to 75+", urgency: "this-week", type: "mitigate" },
-      { id: "pa-018", action: "Design mortgage-linked home insurance bundle for BPER launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
+      { id: "pa-018", action: "Design mortgage-linked home insurance bundle for Partner launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W26", value: 36 }, { week: "W27", value: 40 }, { week: "W28", value: 43 }, { week: "W29", value: 45 }, { week: "W30", value: 47 }]
   },
   {
     id: "pmo-banca-002",
     name: "AI Claims Automation",
-    bu: "Bancassurance",
+    bu: "Distribution",
     status: "green",
     budget: { spent: 0.7, total: 1.0, unit: "€m" },
     timeline: { elapsed: 4, total: 8, unit: "months" },
@@ -438,11 +438,11 @@ export const pmoProjects: PMOProject[] = [
     },
     aiSignals: [
       { type: "prediction", message: "9M25: Capital-light mix at 38%, on trajectory to 45% by FY26. Each 1pp shift improves NBV margin by ~15bps.", confidence: 87, dataSource: "9M25 Results + Product Analytics" },
-      { type: "opportunity", message: "PIR-compliant products showing strong demand — €500M addressable asset opportunity via bancassurance", confidence: 82, dataSource: "BPER Distribution Data" }
+      { type: "opportunity", message: "PIR-compliant products showing strong demand — €500M addressable asset opportunity via bancassurance", confidence: 82, dataSource: "Partner Distribution Data" }
     ],
     proactiveActions: [
       { id: "pa-life-001", action: "Accelerate protection bundling with motor and health products", impact: "Achieve 20% protection attach rate", urgency: "this-month", type: "accelerate" },
-      { id: "pa-life-002", action: "Launch PIR investment products via BPER bancassurance channel", impact: "Capture €500M PIR asset opportunity", urgency: "this-week", type: "accelerate" }
+      { id: "pa-life-002", action: "Launch PIR investment products via Partner bancassurance channel", impact: "Capture €500M PIR asset opportunity", urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 36 }, { week: "W30", value: 37 }, { week: "W31", value: 37 }, { week: "W32", value: 38 }]
   },
@@ -478,7 +478,7 @@ export const pmoProjects: PMOProject[] = [
       piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 65 }, { pi: "PI 24.3", velocity: 42, predictability: 68 }, { pi: "PI 24.4", velocity: 45, predictability: 70 }, { pi: "PI 25.1", velocity: 48, predictability: 72 }]
     },
     aiSignals: [
-      { type: "warning", message: "9M25: DORA compliance 62% vs 100% required. At current velocity, ~85% by deadline — IVASS supervisory risk", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
+      { type: "warning", message: "9M25: DORA compliance 62% vs 100% required. At current velocity, ~85% by deadline — Regulatory supervisory risk", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
       { type: "prediction", message: "ICT third-party risk assessment gap is critical path — 38% of vendors unassessed. Remediation timeline: 4-6 months.", confidence: 88, dataSource: "Third-Party Risk Registry" }
     ],
     proactiveActions: [
@@ -552,7 +552,7 @@ export const vroPrograms: VROProgram[] = [
       { outcome: "Pricing accuracy (Gini)", progress: 0.42, target: 0.48, unit: "coefficient" }
     ],
     collaborators: ["Marco Bianchi", "Attuariato Motor", "Direzione Tecnica"],
-    riskMitigation: "IVASS regulatory monitoring active — ML model documentation maintained for supervisory review",
+    riskMitigation: "Regulatory regulatory monitoring active — ML model documentation maintained for supervisory review",
     safe: {
       velocity: 58,
       predictability: 92,
@@ -701,13 +701,13 @@ export const vroPrograms: VROProgram[] = [
     valueRealized: 58,
     strategicAlignment: 96,
     aiInsight: "Phygital health platform users showing 22% lower claims costs and 3x higher retention — ecosystem model validated",
-    prediction: "Health insurance market growing 12% annually — Unipol positioned to capture 25% share of incremental market with current platform investments",
+    prediction: "Health insurance market growing 12% annually — Enterprise positioned to capture 25% share of incremental market with current platform investments",
     keyOutcomes: [
       { outcome: "Health GWP growth", progress: 58, target: 200, unit: "€m" },
       { outcome: "Platform active users", progress: 280000, target: 500000, unit: "" },
       { outcome: "Claims cost reduction", progress: 18, target: 25, unit: "% for digital users" }
     ],
-    collaborators: ["Francesca Colombo", "UniSalute", "Rete Sanitaria"],
+    collaborators: ["Francesca Colombo", "Health Platform", "Rete Sanitaria"],
     riskMitigation: "Healthcare provider SLA compliance monitored in real-time — 97% meeting service standards",
     safe: {
       velocity: 62,
@@ -725,7 +725,7 @@ export const vroPrograms: VROProgram[] = [
       { type: "prediction", message: "Health market +12% annually — 25% share capture achievable", confidence: 84, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
-      { id: "vpa-009", action: "Accelerate UniSalute network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
+      { id: "vpa-009", action: "Accelerate Health Platform network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
       { id: "vpa-010", action: "Launch corporate wellness package for SME segment", impact: "€35m incremental revenue", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 42 }, { week: "W29", value: 46 }, { week: "W30", value: 50 }, { week: "W31", value: 54 }, { week: "W32", value: 58 }]
@@ -771,47 +771,47 @@ export const vroPrograms: VROProgram[] = [
   },
   {
     id: "vro-banca-001",
-    name: "Bancassurance Non-Life Ramp-Up",
-    bu: "Bancassurance",
+    name: "Distribution Non-Life Ramp-Up",
+    bu: "Distribution",
     valueStatus: "accelerating",
     expectedROI: "€500m Non-Life premium by 2027",
     roiValue: 500,
     valueRealized: 120,
     strategicAlignment: 97,
-    aiInsight: "BPER pilot branches achieving 3.2 policies per customer vs 1.8 network average — Non-Life attachment rate proving bancassurance thesis",
-    prediction: "Full BPER network rollout could generate €500m Non-Life GWP by 2027 — current trajectory supports €420m, acceleration needed",
+    aiInsight: "Partner pilot branches achieving 3.2 policies per customer vs 1.8 network average — Non-Life attachment rate proving bancassurance thesis",
+    prediction: "Full Partner network rollout could generate €500m Non-Life GWP by 2027 — current trajectory supports €420m, acceleration needed",
     keyOutcomes: [
       { outcome: "Non-Life bancassurance GWP", progress: 120, target: 500, unit: "€m" },
-      { outcome: "BPER branch activation", progress: 280, target: 1500, unit: "branches" },
+      { outcome: "Partner branch activation", progress: 280, target: 1500, unit: "branches" },
       { outcome: "Policies per banking customer", progress: 1.8, target: 3.0, unit: "" }
     ],
-    collaborators: ["Luca Marchetti", "BPER Partnership", "Direzione Commerciale Banca"],
-    riskMitigation: "Joint Unipol-BPER governance committee meeting monthly — SLA compliance at 94%",
+    collaborators: ["Luca Marchetti", "Partner Partnership", "Direzione Commerciale Banca"],
+    riskMitigation: "Joint Enterprise-Partner governance committee meeting monthly — SLA compliance at 94%",
     safe: {
       velocity: 55,
       predictability: 86,
       flowEfficiency: 74,
       currentPI: "PI 25.2",
       epicId: "EPIC-VRO-BA-01",
-      epicName: "Bancassurance Scale-Up",
+      epicName: "Distribution Scale-Up",
       epicProgress: 45,
-      okr: { objective: "Achieve €500m Non-Life bancassurance GWP", keyResult: "Activate 1,500 BPER branches", progress: 35 },
+      okr: { objective: "Achieve €500m Non-Life bancassurance GWP", keyResult: "Activate 1,500 Partner branches", progress: 35 },
       piTrend: [{ pi: "PI 24.2", velocity: 45, predictability: 78 }, { pi: "PI 24.3", velocity: 48, predictability: 80 }, { pi: "PI 24.4", velocity: 52, predictability: 84 }, { pi: "PI 25.2", velocity: 55, predictability: 86 }]
     },
     aiSignals: [
-      { type: "insight", message: "BPER pilot: 3.2 policies/customer vs 1.8 average — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
+      { type: "insight", message: "Partner pilot: 3.2 policies/customer vs 1.8 average — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
       { type: "prediction", message: "Current trajectory: €420m by 2027 — need acceleration for €500m target", confidence: 82, dataSource: "Revenue forecasting" }
     ],
     proactiveActions: [
-      { id: "vpa-013", action: "Accelerate BPER branch activation to 100/month cadence", impact: "Close €80m gap to €500m target", urgency: "immediate", type: "accelerate" },
-      { id: "vpa-014", action: "Deploy mortgage-linked insurance bundles at BPER origination points", impact: "Increase policies/customer to 2.5", urgency: "this-week", type: "accelerate" }
+      { id: "vpa-013", action: "Accelerate Partner branch activation to 100/month cadence", impact: "Close €80m gap to €500m target", urgency: "immediate", type: "accelerate" },
+      { id: "vpa-014", action: "Deploy mortgage-linked insurance bundles at Partner origination points", impact: "Increase policies/customer to 2.5", urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 85 }, { week: "W29", value: 92 }, { week: "W30", value: 100 }, { week: "W31", value: 110 }, { week: "W32", value: 120 }]
   },
   {
     id: "vro-tech-001",
     name: "AI Scale-Up Value",
-    bu: "Bancassurance",
+    bu: "Distribution",
     valueStatus: "on-track",
     expectedROI: "€80m efficiency gains",
     roiValue: 80,
@@ -863,7 +863,7 @@ export const vroPrograms: VROProgram[] = [
       { outcome: "New Business Value growth", progress: 750, target: 1000, unit: "€m" },
       { outcome: "Protection attach rate on motor", progress: 12, target: 20, unit: "%" }
     ],
-    collaborators: ["Life Product ART", "Bancassurance Team", "Investment Management"],
+    collaborators: ["Life Product ART", "Distribution Team", "Investment Management"],
     riskMitigation: "Interest rate hedging strategy in place — unit-linked product design reduces balance sheet risk",
     safe: {
       velocity: 52,
@@ -878,7 +878,7 @@ export const vroPrograms: VROProgram[] = [
     },
     aiSignals: [
       { type: "prediction", message: "9M25: Capital-light shift accelerating — 38% mix will release ~€200m Solvency II capital by FY2026", confidence: 87, dataSource: "9M25 Results + ALM Analytics" },
-      { type: "opportunity", message: "PIR products via BPER could capture €500M asset flows — strong retail investor demand", confidence: 82, dataSource: "BPER Distribution + Market Data" }
+      { type: "opportunity", message: "PIR products via Partner could capture €500M asset flows — strong retail investor demand", confidence: 82, dataSource: "Partner Distribution + Market Data" }
     ],
     proactiveActions: [
       { id: "vpa-life-001", action: "Launch protection bundling with motor and health products", impact: "Achieve 20% protection attach rate = €120m NBV", urgency: "this-month", type: "accelerate" },
@@ -895,8 +895,8 @@ export const vroPrograms: VROProgram[] = [
     roiValue: 50,
     valueRealized: 62,
     strategicAlignment: 95,
-    aiInsight: "9M25: DORA compliance at 62% with January deadline. ICT third-party risk oversight is critical gap — 38% of vendors unassessed. IVASS supervisory action risk if compliance below 85%.",
-    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger IVASS supervisory action.",
+    aiInsight: "9M25: DORA compliance at 62% with January deadline. ICT third-party risk oversight is critical gap — 38% of vendors unassessed. Regulatory supervisory action risk if compliance below 85%.",
+    prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger Regulatory supervisory action.",
     keyOutcomes: [
       { outcome: "DORA compliance score", progress: 62, target: 100, unit: "%" },
       { outcome: "ICT vendors assessed", progress: 62, target: 100, unit: "%" },
@@ -916,7 +916,7 @@ export const vroPrograms: VROProgram[] = [
       piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 65 }, { pi: "PI 24.3", velocity: 42, predictability: 68 }, { pi: "PI 24.4", velocity: 45, predictability: 70 }, { pi: "PI 25.1", velocity: 48, predictability: 72 }]
     },
     aiSignals: [
-      { type: "warning", message: "9M25: DORA compliance 62% — at current velocity reaching only ~85% by deadline. IVASS risk.", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
+      { type: "warning", message: "9M25: DORA compliance 62% — at current velocity reaching only ~85% by deadline. Regulatory risk.", confidence: 92, dataSource: "9M25 Compliance Dashboard" },
       { type: "prediction", message: "ICT third-party risk gap is critical — 38% vendors unassessed, remediation timeline 4-6 months", confidence: 88, dataSource: "Third-Party Risk Registry" }
     ],
     proactiveActions: [
@@ -959,21 +959,21 @@ export const riskIssues: RiskIssue[] = [
     owner: "Giovanni Ferrara",
     aiAlert: "2023 Emilia-Romagna floods exceeded model predictions by 18% — recalibration in progress",
     lastReview: "2025-12-15",
-    source: "Unipol Assicurazioni Risk Management Report 2024"
+    source: "Insurance Group Risk Management Report 2024"
   },
   {
     id: "risk-002",
     category: "regulatory",
-    name: "IVASS & Solvency II Compliance",
+    name: "Regulatory & Solvency II Compliance",
     severity: "high",
     trend: "stable",
-    description: "Evolving IVASS regulatory requirements including ML model transparency, Solvency II SCR optimization, and IFRS 17 reporting compliance affecting all business lines.",
+    description: "Evolving Regulatory regulatory requirements including ML model transparency, Solvency II SCR optimization, and IFRS 17 reporting compliance affecting all business lines.",
     exposure: "Solvency Ratio 220%",
-    mitigation: "Regulatory affairs team, proactive IVASS engagement, Solvency II optimization program",
+    mitigation: "Regulatory affairs team, proactive Regulatory engagement, Solvency II optimization program",
     owner: "Direzione Compliance",
-    aiAlert: "IVASS consultation on ML-based pricing models expected Q2 2026 — preparation recommended",
+    aiAlert: "Regulatory consultation on ML-based pricing models expected Q2 2026 — preparation recommended",
     lastReview: "2025-12-10",
-    source: "Unipol Consolidated Interim Financial Report H1 2025"
+    source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-003",
@@ -987,7 +987,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Andrea Pellegrini",
     aiAlert: "38% increase in phishing attacks targeting insurance sector detected — enhanced monitoring activated",
     lastReview: "2025-12-18",
-    source: "Unipol Assicurazioni Risk Management Report 2024"
+    source: "Insurance Group Risk Management Report 2024"
   },
   {
     id: "risk-004",
@@ -1000,7 +1000,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ML pricing engine, telematics-based pricing, claims cost management, portfolio segmentation",
     owner: "Marco Bianchi",
     lastReview: "2025-12-12",
-    source: "Unipol Consolidated Interim Financial Report H1 2025"
+    source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-005",
@@ -1008,13 +1008,13 @@ export const riskIssues: RiskIssue[] = [
     name: "Distribution Network Transformation",
     severity: "medium",
     trend: "improving",
-    description: "Agency network modernization and bancassurance integration creating execution risk. Agent adoption of digital tools and BPER platform integration on critical path.",
-    exposure: "2,500 agencies + 1,500 BPER branches",
+    description: "Agency network modernization and bancassurance integration creating execution risk. Agent adoption of digital tools and Partner platform integration on critical path.",
+    exposure: "2,500 agencies + 1,500 Partner branches",
     mitigation: "Change management program, champion network, phased rollout, agent satisfaction monitoring",
     owner: "Roberto Conti",
     aiAlert: "Agent CRM adoption at 58% — below 75% target for this phase",
     lastReview: "2025-12-08",
-    source: "Unipol Consolidated Interim Financial Report H1 2025"
+    source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-006",
@@ -1027,7 +1027,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ALM framework, hedging programs, credit risk monitoring, real estate diversification",
     owner: "Direzione Investimenti",
     lastReview: "2025-12-14",
-    source: "Unipol Consolidated Interim Financial Report H1 2025"
+    source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-007",
@@ -1041,7 +1041,7 @@ export const riskIssues: RiskIssue[] = [
     owner: "Direzione Sinistri",
     aiAlert: "Motor repair costs +8% YoY — above 5% budget assumption",
     lastReview: "2025-12-11",
-    source: "Unipol Consolidated Interim Financial Report H1 2025"
+    source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
   {
     id: "risk-008",
@@ -1054,7 +1054,7 @@ export const riskIssues: RiskIssue[] = [
     mitigation: "ESG data platform, CSRD readiness program, third-party ESG data providers",
     owner: "Sostenibilità",
     lastReview: "2025-12-05",
-    source: "Unipol Climate Change Strategy Feb 2025"
+    source: "Enterprise Climate Change Strategy Feb 2025"
   }
 ];
 
@@ -1151,7 +1151,7 @@ export const buPortfolios: BUPortfolio[] = [
   {
     id: "portfolio-health",
     name: "Health Insurance",
-    description: "Health insurance, UniSalute platform, virtual care, phygital health offerings, and healthcare ecosystem",
+    description: "Health insurance, Health Platform platform, virtual care, phygital health offerings, and healthcare ecosystem",
     projectCount: getBUProjects("Health Insurance").length,
     programCount: getBUPrograms("Health Insurance").length,
     totalBudget: getBUProjects("Health Insurance").reduce((s, p) => s + p.budget.total, 0),
@@ -1167,7 +1167,7 @@ export const buPortfolios: BUPortfolio[] = [
     predictability: 91,
     flowEfficiency: 78,
     topAISignal: { type: "insight", message: "Digital health users showing 22% lower claims costs — ecosystem economics proven at scale", confidence: 95, dataSource: "Claims analytics" },
-    topAction: { id: "port-hi-001", action: "Accelerate UniSalute network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
+    topAction: { id: "port-hi-001", action: "Accelerate Health Platform network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
     okrs: [
       { objective: "Achieve €200m Health GWP by 2027", progress: 56, status: "on-track" },
       { objective: "500,000 active health platform users", progress: 56, status: "on-track" }
@@ -1200,14 +1200,14 @@ export const buPortfolios: BUPortfolio[] = [
   },
   {
     id: "portfolio-banca",
-    name: "Bancassurance",
-    description: "BPER bancassurance partnership, Uniport platform, Non-Life ramp-up, AI-driven enterprise efficiency, and digital banking insurance integration",
-    projectCount: getBUProjects("Bancassurance").length,
-    programCount: getBUPrograms("Bancassurance").length,
-    totalBudget: getBUProjects("Bancassurance").reduce((s, p) => s + p.budget.total, 0),
-    budgetSpent: getBUProjects("Bancassurance").reduce((s, p) => s + p.budget.spent, 0),
-    valueRealized: getBUPrograms("Bancassurance").reduce((s, p) => s + p.valueRealized, 0),
-    expectedValue: getBUPrograms("Bancassurance").reduce((s, p) => s + p.roiValue, 0),
+    name: "Distribution",
+    description: "Partner bancassurance partnership, Enterprise Portal platform, Non-Life ramp-up, AI-driven enterprise efficiency, and digital banking insurance integration",
+    projectCount: getBUProjects("Distribution").length,
+    programCount: getBUPrograms("Distribution").length,
+    totalBudget: getBUProjects("Distribution").reduce((s, p) => s + p.budget.total, 0),
+    budgetSpent: getBUProjects("Distribution").reduce((s, p) => s + p.budget.spent, 0),
+    valueRealized: getBUPrograms("Distribution").reduce((s, p) => s + p.valueRealized, 0),
+    expectedValue: getBUPrograms("Distribution").reduce((s, p) => s + p.roiValue, 0),
     healthScore: 80,
     strategicAlignment: 95,
     activeEpics: 9,
@@ -1216,11 +1216,11 @@ export const buPortfolios: BUPortfolio[] = [
     velocity: 52,
     predictability: 85,
     flowEfficiency: 72,
-    topAISignal: { type: "insight", message: "BPER pilot branches achieving 3.2 policies/customer — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
-    topAction: { id: "port-ba-001", action: "Accelerate BPER branch activation to 100/month cadence", impact: "Close gap to €500m GWP target", urgency: "immediate", type: "accelerate" },
+    topAISignal: { type: "insight", message: "Partner pilot branches achieving 3.2 policies/customer — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
+    topAction: { id: "port-ba-001", action: "Accelerate Partner branch activation to 100/month cadence", impact: "Close gap to €500m GWP target", urgency: "immediate", type: "accelerate" },
     okrs: [
       { objective: "Achieve €500m Non-Life bancassurance GWP", progress: 35, status: "on-track" },
-      { objective: "Activate 1,500 BPER branches on Uniport", progress: 19, status: "at-risk" }
+      { objective: "Activate 1,500 Partner branches on Enterprise Portal", progress: 19, status: "at-risk" }
     ]
   }
 ];

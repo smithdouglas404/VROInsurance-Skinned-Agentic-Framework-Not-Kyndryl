@@ -122,7 +122,7 @@ async function buildPodcastContext(): Promise<string> {
   const amberProjects = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
   const redProjects = projects.filter(p => p.status === 'red' || p.status === 'off-track').length;
 
-  const companyName = companyData?.companyName || 'Unipol Group S.p.A.';
+  const companyName = companyData?.companyName || 'Insurance Group';
   const profit = companyData?.adjustedOperatingProfitValue || 0;
   const assets = companyData?.assetsUnderManagementValue || 0;
   const equity = companyData?.proprietaryAssetsValue || 0;
@@ -211,7 +211,7 @@ ARTs: ${arts.map(art => `${art.name} (${art.teamCount || 0} teams, vel ${art.vel
 async function generatePodcastScript(context: string): Promise<PodcastScript> {
   const systemPrompt = `You write podcast scripts that sound like Google NotebookLM's famous audio overviews — two people genuinely DISCOVERING information together, reacting with real surprise and curiosity, and making complex things feel simple through analogies and "aha!" moments.
 
-This podcast is called "The Transformation Wire" — it covers Unipol Assicurazioni's massive strategic transformation program.
+This podcast is called "The Transformation Wire" — it covers ${companyName}'s strategic transformation program.
 
 THE HOSTS — they are NOT news anchors. They are two smart friends having an incredibly engaging conversation:
 
@@ -307,7 +307,7 @@ Output ONLY a JSON object. CRITICAL: Elise's lines MUST have "speaker": "host". 
     messages: [
       {
         role: "user",
-        content: `Here's today's data dump from the Unipol Enterprise Transformation Dashboard. Everything here is real — pulled from the live database moments ago.
+        content: `Here's today's data dump from the ${companyName} Enterprise Transformation Dashboard. Everything here is real — pulled from the live database moments ago.
 
 Your job: Read through this, find the 3-4 most FASCINATING things, and write a conversation between Elise and Josh where they discover and react to these findings together. Make it sound like two smart friends geeking out over what they found — not two anchors reading the news.
 

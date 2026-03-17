@@ -147,14 +147,14 @@ function AgentCard({
     const personality = agentPersonalities[agent];
     const metrics = Object.entries(drilldown.metrics).map(([k, v]) => `${k}: ${v}`).join(', ');
     
-    if (question.toLowerCase().includes('ivass') || question.toLowerCase().includes('regulatory')) {
-      return `Based on my analysis of ${drilldown.entityName}, the IVASS regulatory requirements are being actively monitored. Current compliance metrics show ${metrics}. I recommend reviewing the pending regulatory filings and ensuring all documentation is updated before the next review cycle. The Governance Agent is tracking 4 active regulatory areas with automated compliance monitoring.`;
+    if (question.toLowerCase().includes('regulatory')) {
+      return `Based on my analysis of ${drilldown.entityName}, regulatory requirements are being actively monitored. Current compliance metrics show ${metrics}. I recommend reviewing the pending regulatory filings and ensuring all documentation is updated before the next review cycle. The Governance Agent is tracking 4 active regulatory areas with automated compliance monitoring.`;
     }
     if (question.toLowerCase().includes('solvency') || question.toLowerCase().includes('compliance gap')) {
       return `The Solvency II compliance gap analysis shows the current score at 91%, which is 4% below the 95% target. Key factors include risk reporting documentation and process automation opportunities. I recommend prioritizing the Regulatory Compliance Audit which is due in 4 days to address this gap.`;
     }
     if (question.toLowerCase().includes('resources') || question.toLowerCase().includes('allocated')) {
-      return `Current resource allocation for compliance management includes 12 FTEs across regulatory, risk management, and cybersecurity functions. Based on the workload analysis, the support ratio is adequate for current requirements. However, I recommend reviewing capacity before the upcoming IVASS attestation deadline.`;
+      return `Current resource allocation for compliance management includes 12 FTEs across regulatory, risk management, and cybersecurity functions. Based on the workload analysis, the support ratio is adequate for current requirements. However, I recommend reviewing capacity before the upcoming regulatory attestation deadline.`;
     }
     if (question.toLowerCase().includes('historical') || question.toLowerCase().includes('trends')) {
       return `Looking at historical trends for ${drilldown.entityName}, I see consistent improvement over the past 6 months. Key metrics have improved by 15% on average. The current trajectory suggests you'll meet year-end targets if current performance is maintained.`;

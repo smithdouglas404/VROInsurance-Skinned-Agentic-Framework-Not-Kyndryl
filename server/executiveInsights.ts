@@ -155,7 +155,7 @@ async function buildExecutiveContext(): Promise<string> {
   const amberProjects = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
   const redProjects = projects.filter(p => p.status === 'red' || p.status === 'off-track').length;
 
-  const companyName = companyData?.companyName || 'Unipol Group S.p.A.';
+  const companyName = companyData?.companyName || 'Insurance Group';
   const profit = companyData?.adjustedOperatingProfitValue || 0;
   const assets = companyData?.assetsUnderManagementValue || 0;
   const equity = companyData?.proprietaryAssetsValue || 0;

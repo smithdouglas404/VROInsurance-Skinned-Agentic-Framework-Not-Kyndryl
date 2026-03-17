@@ -101,7 +101,7 @@ export interface SAFeProject {
   id: string;
   name: string;
   description: string;
-  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Bancassurance' | 'Corporate & Holding';
+  bu: 'Motor Insurance' | 'Non-Motor Insurance' | 'Health Insurance' | 'Life Insurance' | 'Agency Network' | 'Distribution' | 'Corporate & Holding';
   portfolioTheme: string;
   artName: string; // Agile Release Train name
   
@@ -147,7 +147,7 @@ export interface SAFeProject {
 }
 
 // ============ PROJECT DATA ============
-// 18 Unipol Assicurazioni insurance transformation projects (3 per segment)
+// 18 Insurance Group insurance transformation projects (3 per segment)
 
 export const safeProjects: SAFeProject[] = [
   // ============ MOTOR INSURANCE (3 projects) ============
@@ -172,7 +172,7 @@ export const safeProjects: SAFeProject[] = [
         title: 'Real-Time Pricing API',
         description: 'Sub-second MTPL pricing API serving agency and digital channels with 130+ variables',
         benefitHypothesis: 'Reduce quote-to-bind time from 15 minutes to under 30 seconds, improving conversion by 18%',
-        acceptanceCriteria: ['Response time <200ms at p99', 'Support 130+ rating variables', 'A/B testing capability for pricing models', 'Full audit trail for IVASS compliance'],
+        acceptanceCriteria: ['Response time <200ms at p99', 'Support 130+ rating variables', 'A/B testing capability for pricing models', 'Full audit trail for Regulatory compliance'],
         wsjfScore: 34,
         status: 'implementing',
         targetPI: 3,
@@ -216,7 +216,7 @@ export const safeProjects: SAFeProject[] = [
         id: 'feat-mp-telematics',
         epicId: 'proj-motor-pricing',
         title: 'Telematics Data Pipeline',
-        description: 'Real-time ingestion of driving behavior data from UnipolSai telematics devices for usage-based pricing',
+        description: 'Real-time ingestion of driving behavior data from Enterprise telematics devices for usage-based pricing',
         benefitHypothesis: 'Improve loss ratio by 3-5 points through behavior-based risk segmentation',
         acceptanceCriteria: ['Process 500M+ daily telematics events', 'Derive 25+ driving scores', 'GDPR-compliant data handling', 'Real-time risk scoring'],
         wsjfScore: 30,
@@ -262,7 +262,7 @@ export const safeProjects: SAFeProject[] = [
         title: 'Risk Segmentation Model',
         description: 'Advanced customer segmentation combining traditional actuarial factors with behavioral and telematics data',
         benefitHypothesis: 'Identify 15% of portfolio currently mispriced, recovering €40M in premium adequacy',
-        acceptanceCriteria: ['Segment 10M+ policies', 'Gini coefficient >0.45', 'IVASS regulatory approval', 'Integration with agency quoting tools'],
+        acceptanceCriteria: ['Segment 10M+ policies', 'Gini coefficient >0.45', 'Regulatory regulatory approval', 'Integration with agency quoting tools'],
         wsjfScore: 26,
         status: 'analyzing',
         targetPI: 4,
@@ -328,7 +328,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     riskFlags: [
       'Telematics data pipeline dependency degraded to yellow',
-      'IVASS regulatory review pending for ML-based pricing variables',
+      'Regulatory regulatory review pending for ML-based pricing variables',
       'Key ML architect (Chiara Romano) has competing priorities with Nat Cat project'
     ],
     velocity: 45,
@@ -457,7 +457,7 @@ export const safeProjects: SAFeProject[] = [
       'Toll integration testing with Telepass scheduled for PI 3 - critical path item'
     ],
     vroInsights: [
-      'Market leadership: UnipolSai is largest telematics insurer in Europe with 10M+ devices',
+      'Market leadership: Enterprise is largest telematics insurer in Europe with 10M+ devices',
       'Revenue opportunity: Toll integration adds €15/device/year in ancillary revenue',
       'Competitive moat: Proprietary driving data is 5+ year strategic advantage'
     ],
@@ -671,7 +671,7 @@ export const safeProjects: SAFeProject[] = [
         title: 'Automatic Claims Process Orchestrator',
         description: 'Automated claims workflow triggered by Nat Cat events, including exposure assessment, reserve setting, and adjuster deployment',
         benefitHypothesis: 'Reduce Nat Cat claims settlement time from 90 days to 30 days',
-        acceptanceCriteria: ['Automatic reserve estimation', 'Adjuster deployment optimization', 'Satellite damage assessment', 'Regulatory reporting (IVASS Nat Cat)'],
+        acceptanceCriteria: ['Automatic reserve estimation', 'Adjuster deployment optimization', 'Satellite damage assessment', 'Regulatory reporting (Regulatory Nat Cat)'],
         wsjfScore: 32,
         status: 'implementing',
         targetPI: 5,
@@ -681,7 +681,7 @@ export const safeProjects: SAFeProject[] = [
             featureId: 'feat-nc-orchestrator',
             title: 'Exposure assessment engine',
             description: 'Automatically calculate portfolio exposure when Nat Cat event detected',
-            acceptanceCriteria: ['Cross-reference event area with policy locations', 'Estimate affected policy count', 'Calculate preliminary reserves', 'Generate IVASS Nat Cat report'],
+            acceptanceCriteria: ['Cross-reference event area with policy locations', 'Estimate affected policy count', 'Calculate preliminary reserves', 'Generate Regulatory Nat Cat report'],
             storyPoints: 21,
             status: 'in-progress',
             sprint: 13,
@@ -899,7 +899,7 @@ export const safeProjects: SAFeProject[] = [
     },
     aiRecommendations: [
       'Risk map granularity exceeding expectations - consider municipality-to-census-tract upgrade',
-      'Parametric insurance products require IVASS pre-approval - start filing process early',
+      'Parametric insurance products require Regulatory pre-approval - start filing process early',
       'Climate projection integration can leverage EU Copernicus Climate Data Store (free)'
     ],
     vroInsights: [
@@ -1035,7 +1035,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'Value pattern: Portfolio optimization at peer insurers yields 2-3pt combined ratio improvement',
-      'Strategic alignment: Supports Unipol target of 93% combined ratio by 2027',
+      'Strategic alignment: Supports Enterprise target of 93% combined ratio by 2027',
       'Risk reduction: Systematic de-risking expected to reduce PML by 20%'
     ],
     pmoDataFeeds: [
@@ -1055,7 +1055,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-health-phygital',
     name: 'Phygital Health Platform',
-    description: 'Omnichannel modular health insurance product platform combined with SiSalute services. Enables seamless physical-digital health journey from policy purchase through care delivery, integrating insurance coverage with health service access.',
+    description: 'Omnichannel modular health insurance product platform combined with Health Services services. Enables seamless physical-digital health journey from policy purchase through care delivery, integrating insurance coverage with health service access.',
     bu: 'Health Insurance',
     portfolioTheme: 'Health Ecosystem',
     artName: 'Health Platform ART',
@@ -1115,10 +1115,10 @@ export const safeProjects: SAFeProject[] = [
       {
         id: 'feat-hp-sisalute',
         epicId: 'proj-health-phygital',
-        title: 'SiSalute Service Integration',
-        description: 'Seamless integration with SiSalute network for health service access, appointment booking, and claims-free service delivery',
+        title: 'Health Services Service Integration',
+        description: 'Seamless integration with Health Services network for health service access, appointment booking, and claims-free service delivery',
         benefitHypothesis: 'Reduce health claims processing cost by 35% through direct provider settlement',
-        acceptanceCriteria: ['Direct booking at 6,000+ SiSalute providers', 'Cashless service delivery', 'Real-time eligibility check', 'Digital health card'],
+        acceptanceCriteria: ['Direct booking at 6,000+ Health Services providers', 'Cashless service delivery', 'Real-time eligibility check', 'Digital health card'],
         wsjfScore: 30,
         status: 'implementing',
         targetPI: 3,
@@ -1127,14 +1127,14 @@ export const safeProjects: SAFeProject[] = [
             id: 'story-hp-003',
             featureId: 'feat-hp-sisalute',
             title: 'Provider booking API',
-            description: 'Real-time appointment booking with SiSalute network providers',
+            description: 'Real-time appointment booking with Health Services network providers',
             acceptanceCriteria: ['Search by specialty and location', 'Real-time availability', 'Booking confirmation', 'Reminder notifications'],
             storyPoints: 13,
             status: 'in-progress',
             sprint: 7,
             assignedTeam: 'Integration Team',
             tasks: [
-              { id: 'task-hp-006', storyId: 'story-hp-003', title: 'SiSalute API connector', description: 'Connect to SiSalute provider availability system', status: 'done', assignee: 'Mattia Fontana', estimatedHours: 16, actualHours: 18, priority: 'high' },
+              { id: 'task-hp-006', storyId: 'story-hp-003', title: 'Health Services API connector', description: 'Connect to Health Services provider availability system', status: 'done', assignee: 'Mattia Fontana', estimatedHours: 16, actualHours: 18, priority: 'high' },
               { id: 'task-hp-007', storyId: 'story-hp-003', title: 'Eligibility verification', description: 'Real-time coverage check before booking', status: 'in-progress', assignee: 'Sofia Amato', estimatedHours: 12, actualHours: 8, priority: 'high' }
             ]
           }
@@ -1151,12 +1151,12 @@ export const safeProjects: SAFeProject[] = [
     totalFTE: 5.5,
     milestones: [
       { id: 'ms-hp-001', name: 'Product Engine MVP', targetDate: '2025-06-30', status: 'completed', deliverables: ['Basic module builder', 'Core pricing'], piNumber: 2 },
-      { id: 'ms-hp-002', name: 'SiSalute Integration', targetDate: '2025-10-31', status: 'on-track', deliverables: ['Provider booking', 'Eligibility check'], piNumber: 3 },
+      { id: 'ms-hp-002', name: 'Health Services Integration', targetDate: '2025-10-31', status: 'on-track', deliverables: ['Provider booking', 'Eligibility check'], piNumber: 3 },
       { id: 'ms-hp-003', name: 'Full Phygital Launch', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Cross-sell engine', 'Digital health card', 'Mobile app'], piNumber: 5 }
     ],
     dependencies: [
       { id: 'dep-hp-001', sourceProjectId: 'proj-health-phygital', targetProjectId: 'proj-life-protection', type: 'related', health: 'green', description: 'Health products bundled with life protection offerings', impactIfDelayed: 'Cannot launch health-life bundle products', financialImpact: 1800000 },
-      { id: 'dep-hp-002', sourceProjectId: 'proj-health-phygital', targetProjectId: 'proj-health-integration', type: 'api-dependency', health: 'yellow', description: 'Depends on SiSalute-Santagostino network unification', impactIfDelayed: 'Limited provider network at launch', financialImpact: 2500000 }
+      { id: 'dep-hp-002', sourceProjectId: 'proj-health-phygital', targetProjectId: 'proj-health-integration', type: 'api-dependency', health: 'yellow', description: 'Depends on Health Services-Santagostino network unification', impactIfDelayed: 'Limited provider network at launch', financialImpact: 2500000 }
     ],
     financials: {
       budget: 10000000,
@@ -1171,17 +1171,17 @@ export const safeProjects: SAFeProject[] = [
     },
     aiRecommendations: [
       'Health product adoption tracking shows strong demand for dental and optical modules',
-      'SiSalute provider network coverage gaps in Southern Italy - prioritize onboarding',
+      'Health Services provider network coverage gaps in Southern Italy - prioritize onboarding',
       'Consider wellness program integration to reduce claims frequency'
     ],
     vroInsights: [
       'Market growth: Italian health insurance market growing 8% annually',
       'Value pattern: Phygital health platforms show 25% higher retention at peer companies',
-      'Strategic fit: Health is key growth pillar in Unipol 2025-2027 plan'
+      'Strategic fit: Health is key growth pillar in Enterprise 2025-2027 plan'
     ],
     pmoDataFeeds: [
       'Jira: 42 stories completed, 10 in progress, 16 in backlog',
-      'SiSalute: 6,200 providers in network',
+      'Health Services: 6,200 providers in network',
       'Analytics: 15,000 module configurations tested in sandbox'
     ],
     riskFlags: [],
@@ -1193,7 +1193,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-health-virtual',
     name: 'Virtual Care & Care Manager',
-    description: 'Digital health advisory platform with telemedicine, AI-powered triage, and personalized care management. Combines virtual consultations with proactive health monitoring for Unipol health policyholders.',
+    description: 'Digital health advisory platform with telemedicine, AI-powered triage, and personalized care management. Combines virtual consultations with proactive health monitoring for Enterprise health policyholders.',
     bu: 'Health Insurance',
     portfolioTheme: 'Digital Health',
     artName: 'Digital Care ART',
@@ -1322,8 +1322,8 @@ export const safeProjects: SAFeProject[] = [
 
   {
     id: 'proj-health-integration',
-    name: 'SiSalute-Santagostino Integration',
-    description: 'Integration of SiSalute welfare platform with Santagostino health center network to create Italy\'s leading phygital health ecosystem. Unifies provider network, medical records, and service delivery across both entities.',
+    name: 'Health Services-Santagostino Integration',
+    description: 'Integration of Health Services welfare platform with Santagostino health center network to create Italy\'s leading phygital health ecosystem. Unifies provider network, medical records, and service delivery across both entities.',
     bu: 'Health Insurance',
     portfolioTheme: 'Health Ecosystem',
     artName: 'Health Integration ART',
@@ -1339,7 +1339,7 @@ export const safeProjects: SAFeProject[] = [
         id: 'feat-hi-network',
         epicId: 'proj-health-integration',
         title: 'Unified Provider Network',
-        description: 'Merge SiSalute and Santagostino provider databases into single searchable network',
+        description: 'Merge Health Services and Santagostino provider databases into single searchable network',
         benefitHypothesis: 'Create Italy\'s largest integrated health network with 8,000+ providers',
         acceptanceCriteria: ['Single provider directory', 'Unified credentialing', 'Fee schedule harmonization', 'Quality metrics integration'],
         wsjfScore: 28,
@@ -1369,7 +1369,7 @@ export const safeProjects: SAFeProject[] = [
         id: 'feat-hi-records',
         epicId: 'proj-health-integration',
         title: 'Integrated Medical Records',
-        description: 'Unified medical record view across SiSalute and Santagostino services',
+        description: 'Unified medical record view across Health Services and Santagostino services',
         benefitHypothesis: 'Improve care coordination and reduce duplicate tests by 25%',
         acceptanceCriteria: ['GDPR-compliant data sharing', 'Patient consent management', 'Cross-platform record view', 'HL7 FHIR compliance'],
         wsjfScore: 24,
@@ -1565,7 +1565,7 @@ export const safeProjects: SAFeProject[] = [
     vroInsights: [
       'Capital efficiency: Unit-linked products require 1/3 of SCR vs traditional guaranteed',
       'Market trend: Italian unit-linked market growing 12% annually',
-      'Strategic alignment: Supports Unipol target of 50% capital-light mix by 2027'
+      'Strategic alignment: Supports Enterprise target of 50% capital-light mix by 2027'
     ],
     pmoDataFeeds: [
       'Jira: 35 stories completed, 6 in progress, 10 in backlog',
@@ -1807,7 +1807,7 @@ export const safeProjects: SAFeProject[] = [
       { id: 'ms-ls-003', name: 'PIR Products Live', targetDate: '2026-04-30', status: 'on-track', deliverables: ['PIR compliance', 'Tax reporting'], piNumber: 4 }
     ],
     dependencies: [
-      { id: 'dep-ls-001', sourceProjectId: 'proj-life-savings', targetProjectId: 'proj-banca-life', type: 'related', health: 'yellow', description: 'Savings products distributed through bancassurance channel', impactIfDelayed: 'Bancassurance channel has limited product range', financialImpact: 2000000 }
+      { id: 'dep-ls-001', sourceProjectId: 'proj-life-savings', targetProjectId: 'proj-banca-life', type: 'related', health: 'yellow', description: 'Savings products distributed through bancassurance channel', impactIfDelayed: 'Distribution channel has limited product range', financialImpact: 2000000 }
     ],
     financials: {
       budget: 6000000,
@@ -1822,12 +1822,12 @@ export const safeProjects: SAFeProject[] = [
     },
     aiRecommendations: [
       'PIR market growing 20% - accelerate regulatory compliance workstream',
-      'Model portfolio engine should integrate with Unipol asset management for fund selection',
+      'Model portfolio engine should integrate with Enterprise asset management for fund selection',
       'Consider robo-advisory features for younger demographic targeting'
     ],
     vroInsights: [
       'Market trend: Italian savings market shifting from deposits to investment products',
-      'Competitive pressure: Bancassurance competitors already offering goal-based investing',
+      'Competitive pressure: Distribution competitors already offering goal-based investing',
       'Regulatory opportunity: PIR tax advantages drive significant customer demand'
     ],
     pmoDataFeeds: [
@@ -1847,7 +1847,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-agency-crm',
     name: 'Agency CRM Modernization',
-    description: 'Advanced CRM platform for Unipol\'s 2,400+ exclusive agencies enabling customer centricity, intelligent targeting, and 360-degree client view. Replaces legacy contact management with AI-powered relationship platform.',
+    description: 'Advanced CRM platform for Enterprise\'s 2,400+ exclusive agencies enabling customer centricity, intelligent targeting, and 360-degree client view. Replaces legacy contact management with AI-powered relationship platform.',
     bu: 'Agency Network',
     portfolioTheme: 'Distribution Excellence',
     artName: 'Agency Digital ART',
@@ -2016,7 +2016,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-agency-specialist',
     name: 'Insurance Family Specialist Program',
-    description: 'Training and enablement platform for 1,800 Insurance Family Specialists across Unipol\'s agency network. Combines digital learning, certification, and performance tracking with specialized advisory tools.',
+    description: 'Training and enablement platform for 1,800 Insurance Family Specialists across Enterprise\'s agency network. Combines digital learning, certification, and performance tracking with specialized advisory tools.',
     bu: 'Agency Network',
     portfolioTheme: 'Human Capital',
     artName: 'Agency Excellence ART',
@@ -2034,7 +2034,7 @@ export const safeProjects: SAFeProject[] = [
         title: 'Digital Learning Platform',
         description: 'E-learning platform with insurance-specific training modules and certification tracks',
         benefitHypothesis: 'Certify 1,800 specialists in 6 months, improving advisory quality scores by 30%',
-        acceptanceCriteria: ['15+ training modules', 'Certification exams', 'Progress tracking', 'IVASS CPD compliance'],
+        acceptanceCriteria: ['15+ training modules', 'Certification exams', 'Progress tracking', 'Regulatory CPD compliance'],
         wsjfScore: 28,
         status: 'implementing',
         targetPI: 2,
@@ -2057,15 +2057,15 @@ export const safeProjects: SAFeProject[] = [
           {
             id: 'story-as-002',
             featureId: 'feat-as-learning',
-            title: 'IVASS CPD tracking',
-            description: 'Track continuing professional development hours for IVASS compliance',
-            acceptanceCriteria: ['Annual CPD hour tracking', 'IVASS reporting format', 'Automatic reminders', 'Compliance dashboard for agencies'],
+            title: 'Regulatory CPD tracking',
+            description: 'Track continuing professional development hours for Regulatory compliance',
+            acceptanceCriteria: ['Annual CPD hour tracking', 'Regulatory reporting format', 'Automatic reminders', 'Compliance dashboard for agencies'],
             storyPoints: 8,
             status: 'ready',
             sprint: 6,
             assignedTeam: 'Learning Tech Team',
             tasks: [
-              { id: 'task-as-003', storyId: 'story-as-002', title: 'CPD tracking module', description: 'Track and report IVASS CPD hours', status: 'todo', assignee: 'Lucia Ferri', estimatedHours: 12, actualHours: 0, priority: 'high' }
+              { id: 'task-as-003', storyId: 'story-as-002', title: 'CPD tracking module', description: 'Track and report Regulatory CPD hours', status: 'todo', assignee: 'Lucia Ferri', estimatedHours: 12, actualHours: 0, priority: 'high' }
             ]
           }
         ],
@@ -2131,7 +2131,7 @@ export const safeProjects: SAFeProject[] = [
     vroInsights: [
       'Value pattern: Specialized advisors achieve 40% higher cross-sell rates',
       'Investment in training yields 3:1 return in premium growth',
-      'Competitive advantage: Specialist program differentiates Unipol from broker channel'
+      'Competitive advantage: Specialist program differentiates Enterprise from broker channel'
     ],
     pmoDataFeeds: [
       'LMS: 450 specialists enrolled, 180 completed first module',
@@ -2260,7 +2260,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'Value pattern: Capacity planning tools yield 12-18% productivity improvement at peer insurers',
-      'Strategic alignment: Supports Unipol target of €200M premium growth from existing network',
+      'Strategic alignment: Supports Enterprise target of €200M premium growth from existing network',
       'Data-driven coaching reduces agent turnover by 20%'
     ],
     pmoDataFeeds: [
@@ -2276,11 +2276,11 @@ export const safeProjects: SAFeProject[] = [
   // ============ BANCASSURANCE (3 projects) ============
   {
     id: 'proj-banca-uniport',
-    name: 'Uniport Bancassurance Platform',
-    description: 'New IT platform for bancassurance channel enabling BPER Banca and other banking partners to sell Unipol insurance products. Includes product catalog, quoting engine, policy issuance, and regulatory compliance for bank-sold insurance.',
-    bu: 'Bancassurance',
+    name: 'Enterprise Portal Distribution Platform',
+    description: 'New IT platform for bancassurance channel enabling Partner Bank and other banking partners to sell Enterprise insurance products. Includes product catalog, quoting engine, policy issuance, and regulatory compliance for bank-sold insurance.',
+    bu: 'Distribution',
     portfolioTheme: 'Channel Transformation',
-    artName: 'Bancassurance Technology ART',
+    artName: 'Distribution Technology ART',
     safeStage: 'implementing',
     status: 'amber',
     priority: 'high',
@@ -2294,7 +2294,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-banca-uniport',
         title: 'Insurance Product Catalog',
         description: 'Dynamic product catalog for banking channel with regulatory filtering and suitability',
-        benefitHypothesis: 'Enable 10,000+ bank advisors to offer full Unipol product range, doubling bancassurance GWP',
+        benefitHypothesis: 'Enable 10,000+ bank advisors to offer full Enterprise product range, doubling bancassurance GWP',
         acceptanceCriteria: ['All eligible products listed', 'Bank-specific pricing', 'IDD suitability requirements', 'Real-time product updates'],
         wsjfScore: 32,
         status: 'implementing',
@@ -2313,7 +2313,7 @@ export const safeProjects: SAFeProject[] = [
             tasks: [
               { id: 'task-bu-001', storyId: 'story-bu-001', title: 'API design and spec', description: 'OpenAPI specification for product catalog', status: 'done', assignee: 'Flavio Russo', estimatedHours: 12, actualHours: 10, priority: 'high' },
               { id: 'task-bu-002', storyId: 'story-bu-001', title: 'Product rules engine', description: 'Eligibility and pricing rules for bank channel', status: 'in-progress', assignee: 'Aurora Longo', estimatedHours: 20, actualHours: 14, priority: 'high' },
-              { id: 'task-bu-003', storyId: 'story-bu-001', title: 'BPER integration testing', description: 'End-to-end testing with BPER banking system', status: 'todo', assignee: 'Flavio Russo', estimatedHours: 16, actualHours: 0, priority: 'high' }
+              { id: 'task-bu-003', storyId: 'story-bu-001', title: 'Partner integration testing', description: 'End-to-end testing with Partner banking system', status: 'todo', assignee: 'Flavio Russo', estimatedHours: 16, actualHours: 0, priority: 'high' }
             ]
           },
           {
@@ -2362,16 +2362,16 @@ export const safeProjects: SAFeProject[] = [
       }
     ],
     resources: [
-      { id: 'res-bu-001', name: 'Flavio Russo', role: 'RTE', allocation: 100, team: 'Bancassurance Technology ART', costRate: 900 },
+      { id: 'res-bu-001', name: 'Flavio Russo', role: 'RTE', allocation: 100, team: 'Distribution Technology ART', costRate: 900 },
       { id: 'res-bu-002', name: 'Aurora Longo', role: 'Architect', allocation: 100, team: 'Platform API Team', costRate: 850 },
-      { id: 'res-bu-003', name: 'Mirko Ferretti', role: 'PO', allocation: 100, team: 'Bancassurance Technology ART', costRate: 750 },
+      { id: 'res-bu-003', name: 'Mirko Ferretti', role: 'PO', allocation: 100, team: 'Distribution Technology ART', costRate: 750 },
       { id: 'res-bu-004', name: 'Federica Galli', role: 'QA', allocation: 80, team: 'Compliance Tech', costRate: 600 }
     ],
     totalFTE: 6.5,
     milestones: [
       { id: 'ms-bu-001', name: 'API Foundation', targetDate: '2025-06-30', status: 'completed', deliverables: ['API gateway', 'Authentication framework'], piNumber: 3 },
       { id: 'ms-bu-002', name: 'Product Catalog Live', targetDate: '2025-12-31', status: 'at-risk', deliverables: ['Product catalog API', 'IDD compliance'], piNumber: 4 },
-      { id: 'ms-bu-003', name: 'BPER Go-Live', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Full BPER integration', 'Digital issuance'], piNumber: 5 },
+      { id: 'ms-bu-003', name: 'Partner Go-Live', targetDate: '2026-03-31', status: 'on-track', deliverables: ['Full Partner integration', 'Digital issuance'], piNumber: 5 },
       { id: 'ms-bu-004', name: 'Multi-Bank Extension', targetDate: '2026-06-30', status: 'on-track', deliverables: ['Additional bank partners', 'Full product range'], piNumber: 7 }
     ],
     dependencies: [
@@ -2390,22 +2390,22 @@ export const safeProjects: SAFeProject[] = [
       roi: { projected: 70000000, confidence: 72, paybackMonths: 22 }
     },
     aiRecommendations: [
-      'Product catalog milestone at-risk - BPER integration testing schedule tight',
-      'IDD compliance module requires regulatory sign-off - engage IVASS early',
+      'Product catalog milestone at-risk - Partner integration testing schedule tight',
+      'IDD compliance module requires regulatory sign-off - engage Regulatory early',
       'Consider API-first approach to enable future bank partner onboarding quickly'
     ],
     vroInsights: [
-      'Strategic priority: Bancassurance channel target of €1B GWP by 2027',
-      'BPER partnership: 1,800 branches represent massive distribution opportunity',
-      'Value pattern: Bancassurance platforms with instant issuance show 3x conversion vs paper-based'
+      'Strategic priority: Distribution channel target of €1B GWP by 2027',
+      'Partner partnership: 1,800 branches represent massive distribution opportunity',
+      'Value pattern: Distribution platforms with instant issuance show 3x conversion vs paper-based'
     ],
     pmoDataFeeds: [
       'Jira: 58 stories completed, 14 in progress, 32 in backlog',
       'API Gateway: 45 API endpoints deployed',
-      'BPER: Integration testing scheduled for PI 5'
+      'Partner: Integration testing scheduled for PI 5'
     ],
     riskFlags: [
-      'Product catalog milestone at-risk due to BPER system integration complexity',
+      'Product catalog milestone at-risk due to Partner system integration complexity',
       'Budget overrun of €500K expected due to compliance requirements',
       'IDD regulatory approval timeline uncertain'
     ],
@@ -2416,11 +2416,11 @@ export const safeProjects: SAFeProject[] = [
 
   {
     id: 'proj-banca-nonlife',
-    name: 'Non-Life Bancassurance Expansion',
+    name: 'Non-Life Distribution Expansion',
     description: 'Strategic initiative to grow Non-Life insurance through banking channel from €0.5B to €1.0B GWP. Includes product simplification, bank advisor training, and incentive alignment for property, motor, and SME insurance.',
-    bu: 'Bancassurance',
+    bu: 'Distribution',
     portfolioTheme: 'Growth',
-    artName: 'Bancassurance Growth ART',
+    artName: 'Distribution Growth ART',
     safeStage: 'implementing',
     status: 'green',
     priority: 'high',
@@ -2451,7 +2451,7 @@ export const safeProjects: SAFeProject[] = [
             sprint: 5,
             assignedTeam: 'Bank Product Team',
             tasks: [
-              { id: 'task-bn-001', storyId: 'story-bn-001', title: 'Product configuration', description: 'Configure simplified motor product in Uniport', status: 'done', assignee: 'Giacomo Vitale', estimatedHours: 12, actualHours: 10, priority: 'high' },
+              { id: 'task-bn-001', storyId: 'story-bn-001', title: 'Product configuration', description: 'Configure simplified motor product in Enterprise Portal', status: 'done', assignee: 'Giacomo Vitale', estimatedHours: 12, actualHours: 10, priority: 'high' },
               { id: 'task-bn-002', storyId: 'story-bn-001', title: 'Simplified quoting flow', description: 'Build 5-question quoting flow', status: 'in-progress', assignee: 'Marta De Angelis', estimatedHours: 16, actualHours: 10, priority: 'high' }
             ]
           },
@@ -2501,7 +2501,7 @@ export const safeProjects: SAFeProject[] = [
       }
     ],
     resources: [
-      { id: 'res-bn-001', name: 'Giacomo Vitale', role: 'PM', allocation: 100, team: 'Bancassurance Growth ART', costRate: 800 },
+      { id: 'res-bn-001', name: 'Giacomo Vitale', role: 'PM', allocation: 100, team: 'Distribution Growth ART', costRate: 800 },
       { id: 'res-bn-002', name: 'Marta De Angelis', role: 'Developer', allocation: 100, team: 'Bank Product Team', costRate: 650 },
       { id: 'res-bn-003', name: 'Valerio Marchetti', role: 'BA', allocation: 80, team: 'Incentive Systems Team', costRate: 600 }
     ],
@@ -2512,7 +2512,7 @@ export const safeProjects: SAFeProject[] = [
       { id: 'ms-bn-003', name: 'Full Expansion', targetDate: '2026-03-31', status: 'on-track', deliverables: ['SME products', 'All bank partners'], piNumber: 4 }
     ],
     dependencies: [
-      { id: 'dep-bn-001', sourceProjectId: 'proj-banca-nonlife', targetProjectId: 'proj-banca-uniport', type: 'blocks', health: 'green', description: 'Simplified products deployed on Uniport platform', impactIfDelayed: 'Cannot launch bank channel Non-Life products', financialImpact: 3000000 }
+      { id: 'dep-bn-001', sourceProjectId: 'proj-banca-nonlife', targetProjectId: 'proj-banca-uniport', type: 'blocks', health: 'green', description: 'Simplified products deployed on Enterprise Portal platform', impactIfDelayed: 'Cannot launch bank channel Non-Life products', financialImpact: 3000000 }
     ],
     financials: {
       budget: 6000000,
@@ -2533,11 +2533,11 @@ export const safeProjects: SAFeProject[] = [
     vroInsights: [
       'Growth target: €0.5B to €1.0B Non-Life bancassurance GWP by 2027',
       'Benchmark: European bancassurance leaders achieve 40% insurance penetration of bank customers',
-      'Revenue synergy: BPER merger creates unique distribution opportunity'
+      'Revenue synergy: Partner merger creates unique distribution opportunity'
     ],
     pmoDataFeeds: [
       'Jira: 14 stories completed, 4 in progress, 12 in backlog',
-      'BPER: 200 branches in pilot program'
+      'Partner: 200 branches in pilot program'
     ],
     riskFlags: [],
     velocity: 28,
@@ -2547,11 +2547,11 @@ export const safeProjects: SAFeProject[] = [
 
   {
     id: 'proj-banca-life',
-    name: 'Life Bancassurance Capital-Light Boost',
-    description: 'Capital-light life insurance offer through banking channel focusing on unit-linked and protection products. Leverages BPER\'s wealth management relationships for life insurance cross-sell.',
-    bu: 'Bancassurance',
+    name: 'Life Distribution Capital-Light Boost',
+    description: 'Capital-light life insurance offer through banking channel focusing on unit-linked and protection products. Leverages Partner\'s wealth management relationships for life insurance cross-sell.',
+    bu: 'Distribution',
     portfolioTheme: 'Capital Optimization',
-    artName: 'Life Bancassurance ART',
+    artName: 'Life Distribution ART',
     safeStage: 'implementing',
     status: 'green',
     priority: 'medium',
@@ -2565,8 +2565,8 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-banca-life',
         title: 'Bank-Channel Unit-Linked Suite',
         description: 'Unit-linked products designed for bank distribution with wealth management integration',
-        benefitHypothesis: 'Capture €800M in new unit-linked AUM through BPER wealth advisors',
-        acceptanceCriteria: ['3 risk-profile matched products', 'MiFID II cross-selling compliance', 'Integration with BPER wealth platform', 'Daily NAV visibility for advisors'],
+        benefitHypothesis: 'Capture €800M in new unit-linked AUM through Partner wealth advisors',
+        acceptanceCriteria: ['3 risk-profile matched products', 'MiFID II cross-selling compliance', 'Integration with Partner wealth platform', 'Daily NAV visibility for advisors'],
         wsjfScore: 26,
         status: 'implementing',
         targetPI: 2,
@@ -2575,14 +2575,14 @@ export const safeProjects: SAFeProject[] = [
             id: 'story-bl-001',
             featureId: 'feat-bl-unitlinked',
             title: 'Wealth platform integration',
-            description: 'Integrate unit-linked products into BPER wealth management interface',
+            description: 'Integrate unit-linked products into Partner wealth management interface',
             acceptanceCriteria: ['Product visibility in wealth dashboard', 'Seamless purchase flow', 'Portfolio consolidation view', 'Performance reporting'],
             storyPoints: 13,
             status: 'in-progress',
             sprint: 6,
             assignedTeam: 'Bank Integration Team',
             tasks: [
-              { id: 'task-bl-001', storyId: 'story-bl-001', title: 'BPER wealth API connector', description: 'Connect to BPER wealth management platform', status: 'done', assignee: 'Simone Orsini', estimatedHours: 20, actualHours: 22, priority: 'high' },
+              { id: 'task-bl-001', storyId: 'story-bl-001', title: 'Partner wealth API connector', description: 'Connect to Partner wealth management platform', status: 'done', assignee: 'Simone Orsini', estimatedHours: 20, actualHours: 22, priority: 'high' },
               { id: 'task-bl-002', storyId: 'story-bl-001', title: 'Product display component', description: 'Unit-linked product card in wealth UI', status: 'in-progress', assignee: 'Chiara Pugliese', estimatedHours: 12, actualHours: 8, priority: 'high' }
             ]
           },
@@ -2631,19 +2631,19 @@ export const safeProjects: SAFeProject[] = [
       }
     ],
     resources: [
-      { id: 'res-bl-001', name: 'Simone Orsini', role: 'PM', allocation: 100, team: 'Life Bancassurance ART', costRate: 800 },
+      { id: 'res-bl-001', name: 'Simone Orsini', role: 'PM', allocation: 100, team: 'Life Distribution ART', costRate: 800 },
       { id: 'res-bl-002', name: 'Chiara Pugliese', role: 'Developer', allocation: 100, team: 'Bank Integration Team', costRate: 700 },
       { id: 'res-bl-003', name: 'Angelo Cattaneo', role: 'BA', allocation: 80, team: 'Regulatory Team', costRate: 650 }
     ],
     totalFTE: 3.0,
     milestones: [
-      { id: 'ms-bl-001', name: 'Unit-Linked Integration', targetDate: '2025-09-30', status: 'on-track', deliverables: ['BPER wealth integration', 'First products live'], piNumber: 2 },
+      { id: 'ms-bl-001', name: 'Unit-Linked Integration', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Partner wealth integration', 'First products live'], piNumber: 2 },
       { id: 'ms-bl-002', name: 'Protection Products', targetDate: '2025-12-31', status: 'on-track', deliverables: ['Mortgage protection', 'Loan protection'], piNumber: 3 },
       { id: 'ms-bl-003', name: 'Full Life Offer', targetDate: '2026-02-28', status: 'on-track', deliverables: ['Complete product suite', 'All branches enabled'], piNumber: 4 }
     ],
     dependencies: [
       { id: 'dep-bl-001', sourceProjectId: 'proj-banca-life', targetProjectId: 'proj-life-capitallight', type: 'related', health: 'green', description: 'Uses capital-light product suite for bank distribution', impactIfDelayed: 'Limited product range for bank channel', financialImpact: 1500000 },
-      { id: 'dep-bl-002', sourceProjectId: 'proj-banca-life', targetProjectId: 'proj-banca-uniport', type: 'api-dependency', health: 'green', description: 'Life products issued through Uniport platform', impactIfDelayed: 'Manual issuance process required', financialImpact: 800000 }
+      { id: 'dep-bl-002', sourceProjectId: 'proj-banca-life', targetProjectId: 'proj-banca-uniport', type: 'api-dependency', health: 'green', description: 'Life products issued through Enterprise Portal platform', impactIfDelayed: 'Manual issuance process required', financialImpact: 800000 }
     ],
     financials: {
       budget: 5000000,
@@ -2657,18 +2657,18 @@ export const safeProjects: SAFeProject[] = [
       roi: { projected: 30000000, confidence: 80, paybackMonths: 12 }
     },
     aiRecommendations: [
-      'BPER wealth advisors show strong appetite for unit-linked - accelerate fund range',
+      'Partner wealth advisors show strong appetite for unit-linked - accelerate fund range',
       'Mortgage protection attach rate above expectations in pilot - expand to all branches',
       'Consider adding critical illness cover as optional add-on to mortgage protection'
     ],
     vroInsights: [
-      'Growth opportunity: BPER has €50B+ in customer deposits convertible to investment products',
+      'Growth opportunity: Partner has €50B+ in customer deposits convertible to investment products',
       'Capital efficiency: Unit-linked bancassurance is most capital-efficient life distribution',
       'Cross-sell potential: Bank customers have 2x higher propensity for protection products'
     ],
     pmoDataFeeds: [
       'Jira: 12 stories completed, 4 in progress, 8 in backlog',
-      'BPER Pilot: 100 wealth advisors trained, 45 active sellers'
+      'Partner Pilot: 100 wealth advisors trained, 45 active sellers'
     ],
     riskFlags: [],
     velocity: 24,
@@ -2696,7 +2696,7 @@ export const safeProjects: SAFeProject[] = [
         id: 'feat-cc-building-efficiency',
         epicId: 'proj-climate-decarbonization',
         title: 'Building Energy Efficiency',
-        description: 'Energy efficiency retrofit program for all Unipol Group buildings across Italy and abroad to reduce Scope 1&2 emissions from real estate operations',
+        description: 'Energy efficiency retrofit program for all Insurance Group buildings across Italy and abroad to reduce Scope 1&2 emissions from real estate operations',
         benefitHypothesis: 'Reduce building energy consumption by 35% and eliminate 12,000 tCO2e annually from Group real estate portfolio',
         acceptanceCriteria: ['Complete energy audits for all Group buildings', 'LED lighting retrofit across 100% of offices', 'HVAC system upgrades to A++ rated equipment', 'Smart building management system deployed'],
         wsjfScore: 30,
@@ -2768,7 +2768,7 @@ export const safeProjects: SAFeProject[] = [
             id: 'story-cc-004',
             featureId: 'feat-cc-fleet-electrification',
             title: 'Charging infrastructure deployment',
-            description: 'Install EV charging stations at all major Unipol Group office locations across Italy',
+            description: 'Install EV charging stations at all major Insurance Group office locations across Italy',
             acceptanceCriteria: ['Charging stations at 30 locations', 'Smart charging with load balancing', 'Integration with building energy management', 'Employee booking system for charging slots'],
             storyPoints: 13,
             status: 'ready',
@@ -2974,7 +2974,7 @@ export const safeProjects: SAFeProject[] = [
             sprint: 8,
             assignedTeam: 'Responsible Investment',
             tasks: [
-              { id: 'task-cc-022', storyId: 'story-cc-010', title: 'Green bond market screening', description: 'Screen green bond market for opportunities meeting Unipol SDG criteria', status: 'in-progress', assignee: 'Gianluca Pagani', estimatedHours: 24, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-022', storyId: 'story-cc-010', title: 'Green bond market screening', description: 'Screen green bond market for opportunities meeting Enterprise SDG criteria', status: 'in-progress', assignee: 'Gianluca Pagani', estimatedHours: 24, actualHours: 14, priority: 'high' },
               { id: 'task-cc-023', storyId: 'story-cc-010', title: 'Impact reporting framework', description: 'Build impact reporting framework for SDG-aligned investments', status: 'todo', assignee: 'Alberto Ricci', estimatedHours: 16, actualHours: 0, priority: 'medium' },
               { id: 'task-cc-024', storyId: 'story-cc-010', title: 'Investment committee ESG integration', description: 'Embed SDG screening into standard investment committee approval workflow', status: 'todo', assignee: 'Federica Colombo', estimatedHours: 12, actualHours: 0, priority: 'medium' }
             ]
@@ -3186,7 +3186,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-climate-underwriting',
         title: 'ESG Product Range Expansion',
         description: 'Expand insurance product range with environmental and social value to achieve 40% of direct premiums from ESG products by 2027, including UNEP FIT membership implementation',
-        benefitHypothesis: 'Capture €2B+ ESG premium opportunity and position Unipol as leading ESG insurer in Italian market',
+        benefitHypothesis: 'Capture €2B+ ESG premium opportunity and position Enterprise as leading ESG insurer in Italian market',
         acceptanceCriteria: ['ESG product classification taxonomy deployed', 'New green home and green business product lines launched', 'UNEP FIT principles integrated into underwriting guidelines', 'Quarterly ESG premium tracking and reporting'],
         wsjfScore: 26,
         status: 'analyzing',
@@ -3203,7 +3203,7 @@ export const safeProjects: SAFeProject[] = [
             sprint: 6,
             assignedTeam: 'Product Development',
             tasks: [
-              { id: 'task-cc-038', storyId: 'story-cc-017', title: 'UNEP PSI framework mapping', description: 'Map UNEP Principles for Sustainable Insurance to Unipol product development process', status: 'done', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 14, priority: 'high' },
+              { id: 'task-cc-038', storyId: 'story-cc-017', title: 'UNEP PSI framework mapping', description: 'Map UNEP Principles for Sustainable Insurance to Enterprise product development process', status: 'done', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 14, priority: 'high' },
               { id: 'task-cc-039', storyId: 'story-cc-017', title: 'Product ESG classification engine', description: 'Build classification engine to tag existing and new products by ESG contribution', status: 'in-progress', assignee: 'Serena Vitali', estimatedHours: 20, actualHours: 12, priority: 'high' }
             ]
           },
@@ -3220,7 +3220,7 @@ export const safeProjects: SAFeProject[] = [
             tasks: [
               { id: 'task-cc-040', storyId: 'story-cc-018', title: 'Green home product design', description: 'Design green home insurance product with energy efficiency incentives', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 24, actualHours: 0, priority: 'high' },
               { id: 'task-cc-041', storyId: 'story-cc-018', title: 'Underwriting exclusion policy implementation', description: 'Implement coal and unconventional mining exclusion in underwriting guidelines', status: 'todo', assignee: 'Serena Vitali', estimatedHours: 12, actualHours: 0, priority: 'high' },
-              { id: 'task-cc-042', storyId: 'story-cc-018', title: 'IVASS product approval submission', description: 'Prepare and submit new green product filings to IVASS for regulatory approval', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 0, priority: 'medium' }
+              { id: 'task-cc-042', storyId: 'story-cc-018', title: 'Regulatory product approval submission', description: 'Prepare and submit new green product filings to Regulatory for regulatory approval', status: 'todo', assignee: 'Claudia Bertini', estimatedHours: 16, actualHours: 0, priority: 'medium' }
             ]
           }
         ],
@@ -3270,7 +3270,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     riskFlags: [
       'Virtual claims AI accuracy at 87% — below 90% production threshold, additional training data needed',
-      'IVASS regulatory timeline for new green product approvals uncertain'
+      'Regulatory regulatory timeline for new green product approvals uncertain'
     ],
     velocity: 40,
     burndownHealth: 82,

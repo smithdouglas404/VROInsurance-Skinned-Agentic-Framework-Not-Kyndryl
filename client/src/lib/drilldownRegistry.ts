@@ -228,7 +228,7 @@ export const actionPlaybooks: Record<string, DrilldownContent> = {
     relatedItems: [
       { id: 'alt-cor', name: 'Combined Ratio Drift Alert', type: 'Alert', entityType: 'alert', entityId: 'cor-drift', status: 'active' },
       { id: 'alt-solvency', name: 'Solvency II Buffer Alert', type: 'Alert', entityType: 'alert', entityId: 'solvency-buffer', status: 'active' },
-      { id: 'alt-ivass', name: 'IVASS Compliance Deadline Alert', type: 'Alert', entityType: 'alert', entityId: 'ivass-deadline', status: 'active' }
+      { id: 'alt-ivass', name: 'Regulatory Compliance Deadline Alert', type: 'Alert', entityType: 'alert', entityId: 'ivass-deadline', status: 'active' }
     ],
     aiInsight: 'Governance Agent recommends lowering the loss ratio variance threshold from 2pp to 1.5pp based on recent Motor claims volatility patterns.',
     agentSource: 'governance'
@@ -396,7 +396,7 @@ export const riskDossiers: Record<string, DrilldownContent> = {
   'enterprise-transformation-portfolio': {
     title: 'Insurance Portfolio Risk Assessment',
     subtitle: 'Enterprise Underwriting & Solvency Risk',
-    description: 'Comprehensive risk analysis covering underwriting performance, Solvency II capital adequacy, regulatory compliance, and Nat Cat exposure across the Unipol Group portfolio.',
+    description: 'Comprehensive risk analysis covering underwriting performance, Solvency II capital adequacy, regulatory compliance, and Nat Cat exposure across the Insurance Group portfolio.',
     level: 2,
     entityType: 'risk',
     entityId: 'enterprise-transformation-portfolio',
@@ -412,7 +412,7 @@ export const riskDossiers: Record<string, DrilldownContent> = {
       { id: 'port-2', label: 'Solvency II Dashboard', type: 'navigate', targetEntityType: 'metric', targetEntityId: 'solvency-dashboard', description: 'Capital adequacy and SCR monitoring' }
     ],
     relatedItems: [],
-    aiInsight: 'Governance Agent: 3 critical risks — DORA compliance at 62% (January deadline), Nat Cat concentration in Po Valley, and Motor CoR 2.2pp above target. IVASS supervisory review scheduled Q1 2026.',
+    aiInsight: 'Governance Agent: 3 critical risks — DORA compliance at 62% (January deadline), Nat Cat concentration in Po Valley, and Motor CoR 2.2pp above target. Regulatory supervisory review scheduled Q1 2026.',
     agentSource: 'governance'
   }
 };
@@ -725,17 +725,17 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   'tmo': {
     title: 'TMO Agent',
     subtitle: 'Insurance Transformation Management',
-    description: 'Monitors claims platform modernization, underwriting system migration, telematics rollout, and IVASS regulatory compliance deadlines across all business segments.',
+    description: 'Monitors claims platform modernization, underwriting system migration, telematics rollout, and Regulatory regulatory compliance deadlines across all business segments.',
     level: 2,
     entityType: 'agent',
     entityId: 'tmo',
     metrics: [
       { label: 'Programs Monitored', value: '12', trend: 'stable' },
-      { label: 'IVASS Deadlines Active', value: '4', trend: 'down' },
+      { label: 'Regulatory Deadlines Active', value: '4', trend: 'down' },
       { label: 'Avg Response', value: '2.3 hrs', trend: 'up' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'IVASS Filing Tracker', type: 'Capability', entityType: 'capability', entityId: 'ivass-tracker' },
+      { id: 'cap-1', name: 'Regulatory Filing Tracker', type: 'Capability', entityType: 'capability', entityId: 'ivass-tracker' },
       { id: 'cap-2', name: 'Claims Pipeline Monitor', type: 'Capability', entityType: 'capability', entityId: 'claims-pipeline' },
       { id: 'cap-3', name: 'Regulatory Deadline Alerts', type: 'Capability', entityType: 'capability', entityId: 'reg-deadlines' }
     ]
@@ -743,7 +743,7 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   'finops': {
     title: 'FinOps Agent',
     subtitle: 'Insurance Financial Intelligence',
-    description: 'Tracks Combined Ratio trends, Solvency II capital adequacy, premium growth vs plan, claims cost drivers, and IFRS 17 financial impacts across the Unipol Group.',
+    description: 'Tracks Combined Ratio trends, Solvency II capital adequacy, premium growth vs plan, claims cost drivers, and IFRS 17 financial impacts across the Insurance Group.',
     level: 2,
     entityType: 'agent',
     entityId: 'finops',
@@ -777,18 +777,18 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   },
   'governance': {
     title: 'Governance Agent',
-    subtitle: 'IVASS, DORA & Solvency II Compliance',
-    description: 'Monitors IVASS regulatory compliance, DORA ICT resilience requirements, Solvency II capital thresholds, IFRS 17 reporting, and reinsurance treaty governance across all Unipol Group entities.',
+    subtitle: 'Regulatory, DORA & Solvency II Compliance',
+    description: 'Monitors Regulatory regulatory compliance, DORA ICT resilience requirements, Solvency II capital thresholds, IFRS 17 reporting, and reinsurance treaty governance across all Insurance Group entities.',
     level: 2,
     entityType: 'agent',
     entityId: 'governance',
     metrics: [
       { label: 'Regulatory Risks', value: '18', trend: 'stable' },
       { label: 'DORA Compliance', value: '62%', trend: 'up' },
-      { label: 'IVASS Score', value: '94%', trend: 'up' }
+      { label: 'Regulatory Score', value: '94%', trend: 'up' }
     ],
     relatedItems: [
-      { id: 'cap-1', name: 'IVASS Compliance Monitor', type: 'Capability', entityType: 'capability', entityId: 'ivass-compliance' },
+      { id: 'cap-1', name: 'Regulatory Compliance Monitor', type: 'Capability', entityType: 'capability', entityId: 'ivass-compliance' },
       { id: 'cap-2', name: 'DORA Remediation Tracker', type: 'Capability', entityType: 'capability', entityId: 'dora-tracker' },
       { id: 'cap-3', name: 'Reinsurance Treaty Governance', type: 'Capability', entityType: 'capability', entityId: 'reinsurance-governance' }
     ]
@@ -814,19 +814,19 @@ export const agentDossiers: Record<AgentType, DrilldownContent> = {
   'ocm': {
     title: 'OCM Agent',
     subtitle: 'Insurance Change & Adoption Management',
-    description: 'Monitors Uniport agency platform adoption (40% → 90% target), DORA training completion across 4,800 employees, telematics onboarding for 2,200 agents, and bancassurance integration adoption at BPER branches.',
+    description: 'Monitors Enterprise Portal agency platform adoption (40% → 90% target), DORA training completion across 4,800 employees, telematics onboarding for 2,200 agents, and bancassurance integration adoption at Partner branches.',
     level: 2,
     entityType: 'agent',
     entityId: 'ocm',
     metrics: [
-      { label: 'Uniport Adoption', value: '40%', trend: 'up' },
+      { label: 'Enterprise Portal Adoption', value: '40%', trend: 'up' },
       { label: 'DORA Training', value: '68%', trend: 'up' },
       { label: 'Agent Onboarding', value: '74%', trend: 'up' }
     ],
     relatedItems: [
       { id: 'cap-1', name: 'Agency Adoption Tracker', type: 'Capability', entityType: 'capability', entityId: 'agency-adoption' },
       { id: 'cap-2', name: 'DORA Training Monitor', type: 'Capability', entityType: 'capability', entityId: 'dora-training' },
-      { id: 'cap-3', name: 'Bancassurance Rollout', type: 'Capability', entityType: 'capability', entityId: 'banca-rollout' }
+      { id: 'cap-3', name: 'Distribution Rollout', type: 'Capability', entityType: 'capability', entityId: 'banca-rollout' }
     ]
   }
 };

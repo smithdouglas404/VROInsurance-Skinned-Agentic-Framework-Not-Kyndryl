@@ -883,7 +883,7 @@ function Step0SelectCompany({
                 className={`bg-white border rounded-xl p-5 flex items-center gap-4 cursor-pointer hover:bg-slate-50 transition-all group shadow-sm ${
                   isDefaultActive ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-300"
                 }`}
-                onClick={isDefaultActive ? () => onSelect({ id: "default", companyName: "Unipol Assicurazioni (Reference Demo)" } as WhiteLabelConfig) : onResetToDefault}
+                onClick={isDefaultActive ? () => onSelect({ id: "default", companyName: "Demo Insurance Group (Reference)" } as WhiteLabelConfig) : onResetToDefault}
                 data-testid="card-company-default"
               >
                 <div className="flex-shrink-0">
@@ -893,7 +893,7 @@ function Step0SelectCompany({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-semibold text-slate-900 truncate">Unipol Assicurazioni (Reference Demo)</h3>
+                    <h3 className="font-semibold text-slate-900 truncate">Insurance Group (Reference Demo)</h3>
                     {isDefaultActive && (
                       <span className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs font-medium flex-shrink-0">
                         <CheckCircle2 className="w-3 h-3" /> Currently Active
@@ -1164,7 +1164,7 @@ function Step1CompanyInput({
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="e.g. JPMorgan, Allianz, Tesla, Unipol..."
+                placeholder="e.g. JPMorgan, Allianz, Tesla, Enterprise..."
                 className="flex-1 px-4 py-3 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 data-testid="input-company-search"
                 onKeyDown={e => e.key === "Enter" && handleSearch()}

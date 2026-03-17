@@ -48,7 +48,7 @@ export const GROUP_FUNCTIONS = [
   'Non-Motor Insurance',
   'Health Insurance',
   'Agency Network',
-  'Bancassurance'
+  'Distribution'
 ] as const;
 
 export type GroupFunction = typeof GROUP_FUNCTIONS[number];
@@ -195,7 +195,7 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "pmo-health-ext-001",
-    name: "UniSalute AI Wellness & Prevention",
+    name: "AI Wellness & Prevention Platform",
     bu: "Health Insurance",
     status: "green" as const,
     budget: { spent: 0.9, total: 1.4, unit: "€m" },
@@ -241,7 +241,7 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-HI-303",
       epicName: "Virtual Care Integration",
       epicProgress: 40,
-      okr: { objective: "Achieve 50% telehealth utilization among UniSalute members", keyResult: "Process 80% of telehealth claims via straight-through processing", progress: 35 },
+      okr: { objective: "Achieve 50% telehealth utilization among health platform members", keyResult: "Process 80% of telehealth claims via straight-through processing", progress: 35 },
       piTrend: [{ pi: "PI 24.2", velocity: 34, predictability: 66 }, { pi: "PI 24.3", velocity: 36, predictability: 69 }, { pi: "PI 24.4", velocity: 38, predictability: 72 }, { pi: "PI 25.1", velocity: 40, predictability: 74 }]
     },
     safeStage: "reviewing" as const,
@@ -315,13 +315,13 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "pmo-banca-ext-001",
-    name: "Bancassurance Life-Non-Life Cross-Sell Engine",
-    bu: "Bancassurance",
+    name: "Distribution Life-Non-Life Cross-Sell Engine",
+    bu: "Distribution",
     status: "green" as const,
     budget: { spent: 0.9, total: 1.5, unit: "€m" },
     timeline: { elapsed: 5, total: 8, unit: "months" },
     deliverables: { completed: 7, total: 11 },
-    risks: ["BPER branch staff training on cross-sell workflows", "Data sharing agreements between bank and insurance entities"],
+    risks: ["Partner branch staff training on cross-sell workflows", "Data sharing agreements between bank and insurance entities"],
     nextMilestone: "Cross-sell recommendation engine production release - Week 30",
     safe: {
       velocity: 52,
@@ -329,9 +329,9 @@ export const EXPANDED_PMO_PROJECTS = [
       flowEfficiency: 73,
       currentPI: "PI 25.2",
       epicId: "EPIC-BA-503",
-      epicName: "Integrated Bancassurance Revenue",
+      epicName: "Integrated Distribution Revenue",
       epicProgress: 64,
-      okr: { objective: "Achieve €120m cross-sell revenue from bancassurance channel", keyResult: "Increase policies-per-bank-customer ratio from 1.2 to 2.0", progress: 58 },
+      okr: { objective: "Achieve €120m cross-sell revenue from distribution channel", keyResult: "Increase policies-per-bank-customer ratio from 1.2 to 2.0", progress: 58 },
       piTrend: [{ pi: "PI 24.3", velocity: 44, predictability: 78 }, { pi: "PI 24.4", velocity: 47, predictability: 81 }, { pi: "PI 25.1", velocity: 50, predictability: 84 }, { pi: "PI 25.2", velocity: 52, predictability: 86 }]
     },
     safeStage: "implementing" as const,
@@ -339,19 +339,19 @@ export const EXPANDED_PMO_PROJECTS = [
       { type: "opportunity" as const, message: "ML next-best-product model showing 28% higher conversion vs manual branch recommendations", confidence: 87, dataSource: "Distribution analytics" }
     ],
     proactiveActions: [
-      { id: "pa-ba-ext-001", action: "Scale ML recommendation engine to all 1,500 BPER branches ahead of schedule", impact: "Capture €25m additional cross-sell revenue", urgency: "this-month" as const, type: "accelerate" as const }
+      { id: "pa-ba-ext-001", action: "Scale ML recommendation engine to all 1,500 partner branches ahead of schedule", impact: "Capture €25m additional cross-sell revenue", urgency: "this-month" as const, type: "accelerate" as const }
     ],
     trendData: [{ week: "W24", value: 50 }, { week: "W25", value: 55 }, { week: "W26", value: 60 }, { week: "W27", value: 64 }, { week: "W28", value: 68 }]
   },
   {
     id: "pmo-banca-ext-002",
     name: "Embedded Insurance for Digital Banking",
-    bu: "Bancassurance",
+    bu: "Distribution",
     status: "amber" as const,
     budget: { spent: 0.3, total: 0.6, unit: "€m" },
     timeline: { elapsed: 3, total: 8, unit: "months" },
     deliverables: { completed: 3, total: 10 },
-    risks: ["BPER digital banking API readiness", "PSD2/Open Banking compliance for embedded flows"],
+    risks: ["Partner digital banking API readiness", "PSD2/Open Banking compliance for embedded flows"],
     nextMilestone: "Embedded travel insurance API integration - Week 34",
     safe: {
       velocity: 38,
@@ -361,7 +361,7 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-BA-504",
       epicName: "Embedded Insurance Distribution",
       epicProgress: 30,
-      okr: { objective: "Launch 5 embedded insurance products in BPER digital banking", keyResult: "Achieve 15% attachment rate on eligible banking transactions", progress: 25 },
+      okr: { objective: "Launch 5 embedded insurance products in partner digital banking", keyResult: "Achieve 15% attachment rate on eligible banking transactions", progress: 25 },
       piTrend: [{ pi: "PI 24.3", velocity: 34, predictability: 66 }, { pi: "PI 24.4", velocity: 36, predictability: 69 }, { pi: "PI 25.1", velocity: 38, predictability: 72 }]
     },
     safeStage: "funnel" as const,
@@ -369,7 +369,7 @@ export const EXPANDED_PMO_PROJECTS = [
       { type: "insight" as const, message: "European embedded insurance market projected to reach €30B by 2028 — strategic opportunity for early positioning", confidence: 78, dataSource: "Market research" }
     ],
     proactiveActions: [
-      { id: "pa-ba-ext-002", action: "Engage BPER digital banking team for API readiness assessment", impact: "Unblock integration timeline", urgency: "this-week" as const, type: "investigate" as const }
+      { id: "pa-ba-ext-002", action: "Engage partner digital banking team for API readiness assessment", impact: "Unblock integration timeline", urgency: "this-week" as const, type: "investigate" as const }
     ],
     trendData: [{ week: "W28", value: 22 }, { week: "W29", value: 26 }, { week: "W30", value: 30 }]
   },
@@ -405,14 +405,14 @@ export const EXPANDED_PMO_PROJECTS = [
   },
   {
     id: "pmo-nonmotor-ext-003",
-    name: "Solvency II Internal Model Enhancement",
+    name: "Regulatory Internal Model Enhancement",
     bu: "Non-Motor Insurance",
     status: "amber" as const,
     budget: { spent: 1.2, total: 1.8, unit: "€m" },
     timeline: { elapsed: 8, total: 14, unit: "months" },
     deliverables: { completed: 7, total: 16 },
-    risks: ["IVASS internal model approval timeline", "Correlation assumptions for multi-peril scenarios"],
-    nextMilestone: "Internal model submission to IVASS - Week 36",
+    risks: ["Regulatory internal model approval timeline", "Correlation assumptions for multi-peril scenarios"],
+    nextMilestone: "Internal model submission to regulator - Week 36",
     safe: {
       velocity: 40,
       predictability: 73,
@@ -421,15 +421,15 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-NM-205",
       epicName: "Regulatory Capital Optimization",
       epicProgress: 44,
-      okr: { objective: "Achieve IVASS approval for enhanced internal model", keyResult: "Reduce SCR by 8% through improved risk calibration", progress: 38 },
+      okr: { objective: "Achieve regulatory approval for enhanced internal model", keyResult: "Reduce SCR by 8% through improved risk calibration", progress: 38 },
       piTrend: [{ pi: "PI 24.1", velocity: 34, predictability: 66 }, { pi: "PI 24.2", velocity: 36, predictability: 68 }, { pi: "PI 24.3", velocity: 38, predictability: 70 }, { pi: "PI 24.4", velocity: 40, predictability: 73 }]
     },
     safeStage: "analyzing" as const,
     aiSignals: [
-      { type: "warning" as const, message: "IVASS requesting additional documentation on Nat Cat correlation assumptions — 4-week delay risk", confidence: 84, dataSource: "Regulatory tracker" }
+      { type: "warning" as const, message: "Regulator requesting additional documentation on Nat Cat correlation assumptions — 4-week delay risk", confidence: 84, dataSource: "Regulatory tracker" }
     ],
     proactiveActions: [
-      { id: "pa-nm-ext-003", action: "Assign dedicated actuarial team for IVASS documentation requirements", impact: "Prevent 4-week regulatory delay", urgency: "immediate" as const, type: "escalate" as const }
+      { id: "pa-nm-ext-003", action: "Assign dedicated actuarial team for regulatory documentation requirements", impact: "Prevent 4-week regulatory delay", urgency: "immediate" as const, type: "escalate" as const }
     ],
     trendData: [{ week: "W26", value: 36 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }, { week: "W29", value: 42 }, { week: "W30", value: 44 }]
   }
@@ -461,8 +461,8 @@ export const PROJECT_KPIS: Record<string, ProjectKPI[]> = {
     { id: "kpi-an-001-4", name: "Agent Satisfaction (NPS)", value: 38, target: 60, unit: "NPS", weight: 0.15, trend: "up", lastUpdated: new Date() }
   ],
   "pmo-banca-001": [
-    { id: "kpi-ba-001-1", name: "BPER Branch Onboarding", value: 380, target: 1500, unit: "branches", weight: 0.30, trend: "up", lastUpdated: new Date() },
-    { id: "kpi-ba-001-2", name: "Non-Life GWP via Bancassurance", value: 180, target: 500, unit: "€m", weight: 0.30, trend: "up", lastUpdated: new Date() },
+    { id: "kpi-ba-001-1", name: "Partner Branch Onboarding", value: 380, target: 1500, unit: "branches", weight: 0.30, trend: "up", lastUpdated: new Date() },
+    { id: "kpi-ba-001-2", name: "Non-Life GWP via Distribution", value: 180, target: 500, unit: "€m", weight: 0.30, trend: "up", lastUpdated: new Date() },
     { id: "kpi-ba-001-3", name: "Platform Usability (NPS)", value: 52, target: 75, unit: "NPS", weight: 0.20, trend: "up", lastUpdated: new Date() },
     { id: "kpi-ba-001-4", name: "Branch Staff Training Completion", value: 45, target: 90, unit: "%", weight: 0.20, trend: "up", lastUpdated: new Date() }
   ]
@@ -492,12 +492,12 @@ export const OKRS: OKR[] = [
     ],
     overallProgress: 63,
     strategicPriority: "critical",
-    owner: "Direzione Tecnica",
+    owner: "Technical Director",
     buAlignment: ["Non-Motor Insurance"]
   },
   {
     id: "okr-003",
-    objective: "Scale UniSalute Digital Health Ecosystem",
+    objective: "Scale Digital Health Ecosystem",
     keyResults: [
       { id: "kr-003-1", description: "Achieve 500,000 active health platform users", progress: 56, target: 100, unit: "%", contributingKPIs: ["kpi-hi-001-1"], calculationMethod: "Current users / target users * 100" },
       { id: "kr-003-2", description: "Integrate 2,000 healthcare providers", progress: 60, target: 100, unit: "%", contributingKPIs: ["kpi-hi-001-2"], calculationMethod: "Current providers / target providers * 100" },
@@ -505,7 +505,7 @@ export const OKRS: OKR[] = [
     ],
     overallProgress: 63,
     strategicPriority: "high",
-    owner: "UniSalute CEO",
+    owner: "Health Division CEO",
     buAlignment: ["Health Insurance"]
   },
   {
@@ -518,21 +518,21 @@ export const OKRS: OKR[] = [
     ],
     overallProgress: 63,
     strategicPriority: "high",
-    owner: "Direzione Distribuzione",
+    owner: "Distribution Director",
     buAlignment: ["Agency Network"]
   },
   {
     id: "okr-005",
-    objective: "Scale Bancassurance to €500m Non-Life GWP",
+    objective: "Scale Partner Distribution to €500m Non-Life GWP",
     keyResults: [
-      { id: "kr-005-1", description: "Onboard 1,500 BPER branches on Uniport", progress: 25, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-1"], calculationMethod: "Branches onboarded / target branches * 100" },
-      { id: "kr-005-2", description: "Achieve €500m Non-Life GWP via bancassurance", progress: 36, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-2"], calculationMethod: "Current GWP / target GWP * 100" },
+      { id: "kr-005-1", description: "Onboard 1,500 partner branches on platform", progress: 25, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-1"], calculationMethod: "Branches onboarded / target branches * 100" },
+      { id: "kr-005-2", description: "Achieve €500m Non-Life GWP via distribution", progress: 36, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-2"], calculationMethod: "Current GWP / target GWP * 100" },
       { id: "kr-005-3", description: "Reach 75+ branch staff platform NPS", progress: 69, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-3"], calculationMethod: "Current NPS / target NPS * 100" }
     ],
     overallProgress: 43,
     strategicPriority: "critical",
-    owner: "Direzione Bancassurance",
-    buAlignment: ["Bancassurance"]
+    owner: "Distribution Director",
+    buAlignment: ["Distribution"]
   }
 ];
 

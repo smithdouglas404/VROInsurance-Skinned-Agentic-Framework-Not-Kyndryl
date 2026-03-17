@@ -384,7 +384,7 @@ export default function ProjectDetailPage() {
                   'Non-Motor Insurance': 'non-motor',
                   'Health Insurance': 'health',
                   'Agency Network': 'agency',
-                  'Bancassurance': 'bancassurance'
+                  'Distribution': 'distribution'
                 };
                 const segmentId = segmentMap[project.bu] || 'motor';
                 setLocation(`/segment/${segmentId}`);

@@ -40,14 +40,14 @@ async function seedDivisions() {
   }
 
   const divisionData = [
-    { id: "motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Unipol 9M25 Results.", color: "#183A56" },
-    { id: "non-motor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 2504, profit2024: 2560, changePercent: 4.8, description: "Property, liability, agriculture, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. ~88% retention, ~600 data scientists. CoR 94.6% (9M25). Source: Unipol 9M25 Results.", color: "#2E7D32" },
-    { id: "health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 819, profit2024: 923, changePercent: 12.7, description: "Integrated health ecosystem: UniSalute €844m + Unipol Ass. Health €30m + Arca Health €48m. SiSalute welfare services, Santagostino ~50 health centers, ~11m Health customers. CoR 87.7% (9M25). Source: Unipol 9M25 Results.", color: "#C8102E" },
-    { id: "life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 4928, profit2024: 5862, changePercent: 19.0, description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m (57%), Pension Funds €1,602m (27%), Unit-Linked €667m (11%), Capitalization €237m (4%). CSM €2,619m. Pre-tax result €276m (+24.7%). Source: Unipol 9M25 Results.", color: "#1565C0" },
-    { id: "agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 1078, profit2024: 1249, changePercent: 15.9, description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY) via agent channel. 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. ~16.9m Group customers. Source: Unipol 9M25 Results.", color: "#E65100" },
-    { id: "bancassurance", name: "Bancassurance", ceo: "Isabella Fumagalli", profit2023: 2361, profit2024: 2564, changePercent: 8.5, description: "Bancassurance channel €2,564m Life premiums (+8.5% YoY) via BPER Banca and banking partners. Uniport platform, including Arca Assicurazioni €257m Non-Life (+11.6%). Source: Unipol 9M25 Results.", color: "#424242" },
-    { id: "corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 46, profit2024: 66, changePercent: 43.5, description: "Group-level functions. Other segment pre-tax result €66m (9M25 vs €46m 9M24). IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation, enterprise data platform. Source: Unipol 9M25 Results.", color: "#6B7280" },
-    { id: "tech", name: "Technology & Digital", ceo: "Carlo Cimbri", profit2023: 45, profit2024: 55, changePercent: 22.2, description: "UnipolTech and digital transformation. Smart Move telematics platform with 10M+ connected vehicles, enterprise data lake, AI/ML center of excellence, and digital operational resilience (DORA). Driving innovation across all business segments.", color: "#7C3AED" },
+    { id: "motor", name: "Motor Insurance", ceo: "Enrico San Pietro", profit2023: 3165, profit2024: 3301, changePercent: 4.3, description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. 6bn telematics journeys recorded, >130 pricing variables. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.", color: "#183A56" },
+    { id: "non-motor", name: "Non-Motor Insurance", ceo: "Matteo Laterza", profit2023: 2504, profit2024: 2560, changePercent: 4.8, description: "Property, liability, agriculture, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. ~88% retention, ~600 data scientists. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.", color: "#2E7D32" },
+    { id: "health", name: "Health Insurance", ceo: "Roberto Giay", profit2023: 819, profit2024: 923, changePercent: 12.7, description: "Integrated health ecosystem: Health Platform €844m + Enterprise Ass. Health €30m + Arca Health €48m. Health Services welfare services, Santagostino ~50 health centers, ~11m Health customers. CoR 87.7% (9M25). Source: Enterprise 9M25 Results.", color: "#C8102E" },
+    { id: "life", name: "Life Insurance", ceo: "Carlo Cimbri", profit2023: 4928, profit2024: 5862, changePercent: 19.0, description: "Life premiums €5,862m (+19.0% YoY). Traditional €3,356m (57%), Pension Funds €1,602m (27%), Unit-Linked €667m (11%), Capitalization €237m (4%). CSM €2,619m. Pre-tax result €276m (+24.7%). Source: Enterprise 9M25 Results.", color: "#1565C0" },
+    { id: "agency", name: "Agency Network", ceo: "Giacomo Campora", profit2023: 1078, profit2024: 1249, changePercent: 15.9, description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY) via agent channel. 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. ~16.9m Group customers. Source: Enterprise 9M25 Results.", color: "#E65100" },
+    { id: "bancassurance", name: "Distribution", ceo: "Isabella Fumagalli", profit2023: 2361, profit2024: 2564, changePercent: 8.5, description: "Distribution channel €2,564m Life premiums (+8.5% YoY) via Partner Bank and banking partners. Enterprise Portal platform, including Arca Assicurazioni €257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.", color: "#424242" },
+    { id: "corporate", name: "Corporate & Holding", ceo: "Carlo Cimbri", profit2023: 46, profit2024: 66, changePercent: 43.5, description: "Group-level functions. Other segment pre-tax result €66m (9M25 vs €46m 9M24). IT transformation, IFRS17/Solvency II compliance (265% Insurance Group), DORA implementation, enterprise data platform. Source: Enterprise 9M25 Results.", color: "#6B7280" },
+    { id: "tech", name: "Technology & Digital", ceo: "Carlo Cimbri", profit2023: 45, profit2024: 55, changePercent: 22.2, description: "Telematics Division and digital transformation. Smart Move telematics platform with 10M+ connected vehicles, enterprise data lake, AI/ML center of excellence, and digital operational resilience (DORA). Driving innovation across all business segments.", color: "#7C3AED" },
   ];
 
   await db.insert(divisions).values(divisionData).onConflictDoNothing();
@@ -91,11 +91,11 @@ async function seedDivisions() {
     { divisionId: "agency", name: "CRM Adoption Rate", value2023: "40", value2024: "58", target2025: "85", unit: "%", trend: "up", status: "at-risk" },
     { divisionId: "agency", name: "Digital Quotation Rate", value2023: "45", value2024: "62", target2025: "85", unit: "%", trend: "up", status: "on-track" },
 
-    { divisionId: "bancassurance", name: "Bancassurance GWP (9M25 ann.)", value2023: "1450", value2024: "1720", target2025: "2100", unit: "€m", trend: "up", status: "on-track" },
+    { divisionId: "bancassurance", name: "Distribution GWP (9M25 ann.)", value2023: "1450", value2024: "1720", target2025: "2100", unit: "€m", trend: "up", status: "on-track" },
     { divisionId: "bancassurance", name: "Non-Life Bank GWP", value2023: "480", value2024: "620", target2025: "800", unit: "€m", trend: "up", status: "on-track" },
     { divisionId: "bancassurance", name: "Active Bank Advisors", value2023: "4200", value2024: "6800", target2025: "10000", unit: "advisors", trend: "up", status: "at-risk" },
-    { divisionId: "bancassurance", name: "Uniport Platform Adoption", value2023: "0", value2024: "40", target2025: "90", unit: "%", trend: "up", status: "at-risk" },
-    { divisionId: "bancassurance", name: "BPER Branch Activation", value2023: "0", value2024: "280", target2025: "1500", unit: "branches", trend: "up", status: "at-risk" },
+    { divisionId: "bancassurance", name: "Enterprise Portal Platform Adoption", value2023: "0", value2024: "40", target2025: "90", unit: "%", trend: "up", status: "at-risk" },
+    { divisionId: "bancassurance", name: "Partner Branch Activation", value2023: "0", value2024: "280", target2025: "1500", unit: "branches", trend: "up", status: "at-risk" },
 
     { divisionId: "corporate", name: "IT Spend Ratio", value2023: "4.2", value2024: "4.5", target2025: "4.8", unit: "%", trend: "up", status: "on-track" },
     { divisionId: "corporate", name: "Digital Adoption Rate", value2023: "42", value2024: "56", target2025: "70", unit: "%", trend: "up", status: "on-track" },
@@ -175,7 +175,7 @@ async function seedDivisions() {
       divisionId: "health",
       objective: "Achieve NPS >75 for proprietary health network",
       keyResults: JSON.stringify([
-        { result: "NPS for SiSalute network", progress: 72, target: 75, unit: "score" },
+        { result: "NPS for Health Services network", progress: 72, target: 75, unit: "score" },
         { result: "Santagostino patient satisfaction", progress: 78, target: 85, unit: "%" },
         { result: "Claims resolution time", progress: 5, target: 3, unit: "days" }
       ]),
@@ -231,8 +231,8 @@ async function seedDivisions() {
       objective: "Double Non-Life bancassurance premium to €1.0bn by 2027 (+24% CAGR)",
       keyResults: JSON.stringify([
         { result: "Non-Life bancassurance premium", progress: 0.5, target: 1.0, unit: "€bn" },
-        { result: "Uniport platform deployment", progress: 40, target: 90, unit: "%" },
-        { result: "BPER Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
+        { result: "Enterprise Portal platform deployment", progress: 40, target: 90, unit: "%" },
+        { result: "Partner Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
       ]),
       owner: "Claudio Sposito",
       dueDate: "Q4 2027"
@@ -278,7 +278,7 @@ async function seedDivisions() {
         { result: "Telematics data processing latency", progress: 200, target: 100, unit: "ms" },
         { result: "Real-time alerting coverage", progress: 70, target: 95, unit: "%" }
       ]),
-      owner: "UnipolTech CTO",
+      owner: "Telematics Division CTO",
       dueDate: "Q4 2027"
     },
   ];
@@ -288,7 +288,7 @@ async function seedDivisions() {
 
   const riskData = [
     { divisionId: "motor", type: "Nat Cat Frequency", level: "high", description: "Increasing frequency of natural catastrophe events impacting motor claims (hail, floods)", mitigation: "Enhanced telematics-based early warning systems and dynamic pricing adjustments" },
-    { divisionId: "motor", type: "IVASS Regulatory", level: "medium", description: "IVASS regulatory changes on MTPL pricing transparency and minimum coverage requirements", mitigation: "Proactive regulatory engagement and compliance monitoring framework" },
+    { divisionId: "motor", type: "Regulatory Regulatory", level: "medium", description: "Regulatory regulatory changes on MTPL pricing transparency and minimum coverage requirements", mitigation: "Proactive regulatory engagement and compliance monitoring framework" },
 
     { divisionId: "non-motor", type: "Climate Change", level: "high", description: "Climate change increasing Nat Cat frequency and severity across Italian territory", mitigation: "Enhanced catastrophe modeling, reinsurance optimization, and portfolio de-risking strategy" },
     { divisionId: "non-motor", type: "Concentration Risk", level: "medium", description: "Property portfolio concentration risk in high-exposure Italian regions", mitigation: "Geographic diversification and exposure limits per zone" },
@@ -310,7 +310,7 @@ async function seedDivisions() {
     { divisionId: "corporate", type: "Talent Acquisition", level: "medium", description: "Competition for data science and AI engineering talent in Italian market", mitigation: "University partnerships, remote work policies, and internal training academy" },
 
     { divisionId: "tech", type: "Cybersecurity", level: "high", description: "Insurance sector increasingly targeted by cyber attacks with GDPR and DORA requirements", mitigation: "Multi-layer security architecture, SOC operations, and continuous penetration testing" },
-    { divisionId: "tech", type: "Platform Integration", level: "medium", description: "Complex multi-platform integration across Smart Move, Uniport, and enterprise systems", mitigation: "API-first architecture with comprehensive integration testing and staged rollouts" },
+    { divisionId: "tech", type: "Platform Integration", level: "medium", description: "Complex multi-platform integration across Smart Move, Enterprise Portal, and enterprise systems", mitigation: "API-first architecture with comprehensive integration testing and staged rollouts" },
   ];
 
   await db.insert(divisionRisks).values(riskData).onConflictDoNothing();
@@ -325,7 +325,7 @@ async function seedCompanyOverview() {
   }
 
   await db.insert(companyOverview).values({
-    companyName: "Unipol Assicurazioni (Reference Demo)",
+    companyName: "Insurance Group (Reference Demo)",
     yearsOfHistory: 61,
     employees: 16200,
     adjustedOperatingProfitValue: 1086,
@@ -338,9 +338,9 @@ async function seedCompanyOverview() {
     fortune200: false,
     ceo: "Matteo Laterza",
     cfo: "Luca Zaccherini",
-    cro: "Maurizio Castellina",
+    cro: "Maurizio Corporate",
     climateDirector: "Carlo Cimbri",
-    source: "Unipol Gruppo 9M25 Results, Unipol 2025-2027 Strategic Plan",
+    source: "Enterprise Gruppo 9M25 Results, Enterprise 2025-2027 Strategic Plan",
     sustainalyticsPercentile: 80,
     sustainalyticsRating: "Low Risk",
     msciRating: "A",
@@ -399,12 +399,12 @@ async function seedAlerts() {
         value: "€650m SCR (9M25)",
         prediction: "Climate models project 25% more severe weather events in Northern Italy by 2028. Reinsurance costs likely +15% at next treaty renewal. Mandatory enterprise Nat Cat coverage = €3-5B new addressable market.",
         recommendation: "Commission urgent Nat Cat model recalibration with 2023 Emilia-Romagna flood data. Pre-negotiate reinsurance capacity. Launch parametric products for DDL 1182 compliance.",
-        targetPersona: "CRO - Maurizio Castellina",
+        targetPersona: "CRO - Maurizio Corporate",
         division: "Non-Motor Insurance",
         confidence: 88,
         actions: [{ label: "Review Reinsurance", type: "primary" }, { label: "View Exposure Map", type: "secondary" }],
         notifications: [
-          { label: "Alert CRO", recipient: "Maurizio Castellina", channel: "email" },
+          { label: "Alert CRO", recipient: "Maurizio Corporate", channel: "email" },
           { label: "Notify Reinsurance", recipient: "Reinsurance Team", channel: "teams" },
           { label: "Brief CEO", recipient: "Matteo Laterza", channel: "email" }
         ]
@@ -412,26 +412,26 @@ async function seedAlerts() {
     },
     {
       id: "alert-3",
-      title: "Uniport Adoption 40% — BPER Ramp-Up Behind Plan",
-      message: "9M25: Bancassurance digital platform at 40% vs 90% target. Only 280 of 1,500 BPER branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
+      title: "Enterprise Portal Adoption 40% — Partner Ramp-Up Behind Plan",
+      message: "9M25: Distribution digital platform at 40% vs 90% target. Only 280 of 1,500 Partner branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
       severity: "high",
       category: "schedule",
       status: "active",
-      source: "9M25 Results + Uniport Platform Analytics",
+      source: "9M25 Results + Enterprise Portal Platform Analytics",
       sourceEntityType: "division",
       sourceEntityId: "bancassurance",
       metadata: JSON.stringify({
         type: "anomaly",
-        metric: "Uniport Adoption",
+        metric: "Enterprise Portal Adoption",
         value: "40% vs 90% target",
-        prediction: "At current activation rate of 30 branches/month, full BPER rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
-        recommendation: "Deploy dedicated Uniport training squads to top-50 underperforming BPER branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
-        targetPersona: "Bancassurance CEO - Isabella Fumagalli",
-        division: "Bancassurance",
+        prediction: "At current activation rate of 30 branches/month, full Partner rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
+        recommendation: "Deploy dedicated Enterprise Portal training squads to top-50 underperforming Partner branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
+        targetPersona: "Distribution CEO - Isabella Fumagalli",
+        division: "Distribution",
         confidence: 86,
         actions: [{ label: "Deploy Training", type: "primary" }, { label: "View Branch Data", type: "secondary" }],
         notifications: [
-          { label: "Send to BPER", recipient: "BPER Partnership Team", channel: "email" },
+          { label: "Send to Partner", recipient: "Partner Partnership Team", channel: "email" },
           { label: "Notify Change Mgmt", recipient: "Change Management Office", channel: "teams" },
           { label: "Escalate to CEO", recipient: "Matteo Laterza", channel: "email" }
         ]
@@ -440,19 +440,19 @@ async function seedAlerts() {
     {
       id: "alert-4",
       title: "Health Ecosystem Exceeding Growth — €785m GWP",
-      message: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). UniSalute digital health users showing 22% lower claims costs. 2.5m SiSalute welfare users with only 12% health insurance penetration.",
+      message: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). Health Platform digital health users showing 22% lower claims costs. 2.5m Health Services welfare users with only 12% health insurance penetration.",
       severity: "low",
       category: "agent",
       status: "active",
-      source: "9M25 Results + UniSalute CRM Analytics",
+      source: "9M25 Results + Health Platform CRM Analytics",
       sourceEntityType: "division",
       sourceEntityId: "health",
       metadata: JSON.stringify({
         type: "recommendation",
         metric: "Health GWP Growth",
         value: "€785m (+15.3% YoY)",
-        prediction: "Phygital health model scaling faster than plan. If SiSalute-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
-        recommendation: "Accelerate SiSalute-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
+        prediction: "Phygital health model scaling faster than plan. If Health Services-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
+        recommendation: "Accelerate Health Services-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
         targetPersona: "Health CEO - Roberto Giay",
         division: "Health Insurance",
         confidence: 91,
@@ -498,14 +498,14 @@ async function seedAlerts() {
       severity: "high",
       category: "risk",
       status: "active",
-      source: "9M25 Compliance Dashboard + IVASS Requirements",
+      source: "9M25 Compliance Dashboard + Regulatory Requirements",
       sourceEntityType: "division",
       sourceEntityId: "corporate",
       metadata: JSON.stringify({
         type: "threshold",
         metric: "DORA Compliance",
         value: "62% vs 100% required",
-        prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger IVASS supervisory action.",
+        prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger Regulatory supervisory action.",
         recommendation: "Engage external DORA compliance consultants for critical gap areas. Accelerate ICT third-party risk assessments. Deploy incident reporting automation.",
         targetPersona: "Chairman - Carlo Cimbri",
         division: "Corporate & Holding",
@@ -513,7 +513,7 @@ async function seedAlerts() {
         actions: [{ label: "View Gaps", type: "primary" }, { label: "Resource Plan", type: "secondary" }],
         notifications: [
           { label: "Alert Compliance", recipient: "Head of Compliance", channel: "email" },
-          { label: "Notify CRO", recipient: "Maurizio Castellina", channel: "teams" },
+          { label: "Notify CRO", recipient: "Maurizio Corporate", channel: "teams" },
           { label: "Escalate to Board", recipient: "Board Risk Committee", channel: "email" }
         ]
       })
@@ -521,7 +521,7 @@ async function seedAlerts() {
     {
       id: "alert-7",
       title: "Solvency II 220% — Monitor BTP Spread Sensitivity",
-      message: "9M25: Solvency II ratio at 220% (UnipolSai) / 265% (Group). Italian BTP-Bund spread at 130bps. Significant sovereign bond holdings create spread sensitivity on own funds.",
+      message: "9M25: Solvency II ratio at 220% (Enterprise) / 265% (Group). Italian BTP-Bund spread at 130bps. Significant sovereign bond holdings create spread sensitivity on own funds.",
       severity: "high",
       category: "risk",
       status: "active",
@@ -531,7 +531,7 @@ async function seedAlerts() {
       metadata: JSON.stringify({
         type: "prediction",
         metric: "Solvency II Ratio",
-        value: "220% UnipolSai / 265% Group",
+        value: "220% Enterprise / 265% Group",
         prediction: "Each 50bps BTP spread widening reduces Solvency ratio by ~8-10pp. A 200bps spread scenario would bring ratio to ~195% — still above regulatory minimum but approaching internal limit of 180%.",
         recommendation: "Review BTP hedge ratio and duration management. Prepare contingent capital actions for stress scenarios. Monitor ECB policy and Italian fiscal dynamics.",
         targetPersona: "CFO - Luca Zaccherini",
@@ -586,49 +586,49 @@ async function seedClimateData() {
   }
 
   const climateRecords = [
-    { category: "headline", metricName: "Operational Footprint Reduction", value: 63, unit: "%", description: "Scope 1&2 emissions reduction target by 2030", baseYear: 2019, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "headline", metricName: "Customers Served", value: 16.9, unit: "m customers", description: "Total customers served across Group", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "headline", metricName: "Nat Cat SCR Capital", value: 600, unit: "€m+", description: "Capital allocated for Nat Cat SCR mandatory enterprise coverage", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "headline", metricName: "Financed Emissions Reduction", value: 50, unit: "%", description: "Scope 3 emissions reduction target by 2030", baseYear: 2019, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "headline", metricName: "ESG Products", value: 40, unit: "%", description: "Products with environmental/social impact", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "headline", metricName: "Net Zero Target Year", value: 2030, unit: "year", description: "Net zero target year", source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "headline", metricName: "Operational Footprint Reduction", value: 63, unit: "%", description: "Scope 1&2 emissions reduction target by 2030", baseYear: 2019, source: "Insurance Group Sustainability Report 2024" },
+    { category: "headline", metricName: "Customers Served", value: 16.9, unit: "m customers", description: "Total customers served across Group", source: "Insurance Group Sustainability Report 2024" },
+    { category: "headline", metricName: "Nat Cat SCR Capital", value: 600, unit: "€m+", description: "Capital allocated for Nat Cat SCR mandatory enterprise coverage", source: "Insurance Group Sustainability Report 2024" },
+    { category: "headline", metricName: "Financed Emissions Reduction", value: 50, unit: "%", description: "Scope 3 emissions reduction target by 2030", baseYear: 2019, source: "Insurance Group Sustainability Report 2024" },
+    { category: "headline", metricName: "ESG Products", value: 40, unit: "%", description: "Products with environmental/social impact", source: "Insurance Group Sustainability Report 2024" },
+    { category: "headline", metricName: "Net Zero Target Year", value: 2030, unit: "year", description: "Net zero target year", source: "Insurance Group Sustainability Report 2024" },
 
-    { category: "sasb", metricName: "Scope 1 Emissions", value: 12500, unit: "tCO2e", description: "Direct greenhouse gas emissions from operations", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "sasb", metricName: "Scope 2 Emissions", value: 8200, unit: "tCO2e", description: "Indirect emissions from purchased energy", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "sasb", metricName: "Scope 3 Emissions", value: 4500000, unit: "tCO2e", description: "Investment portfolio and value chain emissions", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "sasb", metricName: "CO2 Intensity Rate", value: 1.3, unit: "tCO2e/employee", description: "CO2 intensity per employee", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "sasb", metricName: "Total GHG Emissions", value: 4520700, unit: "tCO2e", description: "Total Scope 1+2+3", source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "sasb", metricName: "Scope 1 Emissions", value: 12500, unit: "tCO2e", description: "Direct greenhouse gas emissions from operations", source: "Insurance Group Sustainability Report 2024" },
+    { category: "sasb", metricName: "Scope 2 Emissions", value: 8200, unit: "tCO2e", description: "Indirect emissions from purchased energy", source: "Insurance Group Sustainability Report 2024" },
+    { category: "sasb", metricName: "Scope 3 Emissions", value: 4500000, unit: "tCO2e", description: "Investment portfolio and value chain emissions", source: "Insurance Group Sustainability Report 2024" },
+    { category: "sasb", metricName: "CO2 Intensity Rate", value: 1.3, unit: "tCO2e/employee", description: "CO2 intensity per employee", source: "Insurance Group Sustainability Report 2024" },
+    { category: "sasb", metricName: "Total GHG Emissions", value: 4520700, unit: "tCO2e", description: "Total Scope 1+2+3", source: "Insurance Group Sustainability Report 2024" },
 
-    { category: "operational", metricName: "Total Operational Footprint 2024", value: 20700, unit: "tCO2e", description: "Total Scope 1+2 operational emissions", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "operational", metricName: "Scope 1&2 Reduction Target", value: 63, unit: "%", description: "Reduction target by 2030 vs 2019", baseYear: 2019, targetYear: 2030, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "operational", metricName: "Telematics Devices", value: 10000000, unit: "devices", description: "Smart Move telematics devices deployed", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "operational", metricName: "Solar Installations", value: 2.4, unit: "MW", description: "Solar panels on owned buildings", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "operational", metricName: "Digital Tool Adoption", value: 85, unit: "%", description: "Digital tool adoption across agency network", source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "operational", metricName: "Total Operational Footprint 2024", value: 20700, unit: "tCO2e", description: "Total Scope 1+2 operational emissions", source: "Insurance Group Sustainability Report 2024" },
+    { category: "operational", metricName: "Scope 1&2 Reduction Target", value: 63, unit: "%", description: "Reduction target by 2030 vs 2019", baseYear: 2019, targetYear: 2030, source: "Insurance Group Sustainability Report 2024" },
+    { category: "operational", metricName: "Telematics Devices", value: 10000000, unit: "devices", description: "Smart Move telematics devices deployed", source: "Insurance Group Sustainability Report 2024" },
+    { category: "operational", metricName: "Solar Installations", value: 2.4, unit: "MW", description: "Solar panels on owned buildings", source: "Insurance Group Sustainability Report 2024" },
+    { category: "operational", metricName: "Digital Tool Adoption", value: 85, unit: "%", description: "Digital tool adoption across agency network", source: "Insurance Group Sustainability Report 2024" },
 
-    { category: "targets", metricName: "Carbon Intensity Reduction", value: 42, unit: "%", description: "Progress toward 63% reduction by 2030", targetValue: 63, targetYear: 2030, baseYear: 2019, progress: 42, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "targets", metricName: "Sustainable Operations", value: 72, unit: "%", description: "Renewable energy for owned buildings", targetValue: 100, targetYear: 2030, progress: 72, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "targets", metricName: "Portfolio Temperature", value: 2.1, unit: "°C", description: "Investment portfolio temperature alignment", targetValue: 1.5, source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "targets", metricName: "Supplier Engagement", value: 55, unit: "%", description: "Suppliers with sustainability commitments", targetValue: 80, targetYear: 2027, progress: 55, source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "targets", metricName: "Carbon Intensity Reduction", value: 42, unit: "%", description: "Progress toward 63% reduction by 2030", targetValue: 63, targetYear: 2030, baseYear: 2019, progress: 42, source: "Insurance Group Sustainability Report 2024" },
+    { category: "targets", metricName: "Sustainable Operations", value: 72, unit: "%", description: "Renewable energy for owned buildings", targetValue: 100, targetYear: 2030, progress: 72, source: "Insurance Group Sustainability Report 2024" },
+    { category: "targets", metricName: "Portfolio Temperature", value: 2.1, unit: "°C", description: "Investment portfolio temperature alignment", targetValue: 1.5, source: "Insurance Group Sustainability Report 2024" },
+    { category: "targets", metricName: "Supplier Engagement", value: 55, unit: "%", description: "Suppliers with sustainability commitments", targetValue: 80, targetYear: 2027, progress: 55, source: "Insurance Group Sustainability Report 2024" },
 
-    { category: "cleanEnergy", metricName: "Solar on Buildings", value: 2.4, unit: "MW", description: "Solar panels on owned buildings", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "cleanEnergy", metricName: "Renewable Energy Sourced", value: 72, unit: "%", description: "Renewable energy sourced for operations", source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "cleanEnergy", metricName: "Solar on Buildings", value: 2.4, unit: "MW", description: "Solar panels on owned buildings", source: "Insurance Group Sustainability Report 2024" },
+    { category: "cleanEnergy", metricName: "Renewable Energy Sourced", value: 72, unit: "%", description: "Renewable energy sourced for operations", source: "Insurance Group Sustainability Report 2024" },
 
     { category: "context", metricName: "Warmest Year on Record", value: 2024, unit: "year", description: "Warmest year on record", source: "IPCC Climate Report 2024" },
     { category: "context", metricName: "Temperature Breach", value: 1.5, unit: "°C", description: "First calendar year to breach 1.5°C", source: "IPCC Climate Report 2024" },
     { category: "context", metricName: "Worst Case Warming", value: 3.1, unit: "°C", description: "Temperature increase on current trajectory", source: "IPCC Climate Report 2024" },
 
-    { category: "workforce", metricName: "Total Employees", value: 16000, unit: "employees", description: "Total workforce across Group", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "workforce", metricName: "Women Percentage", value: 48, unit: "%", description: "Female representation", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "workforce", metricName: "TRIR", value: 0.15, unit: "rate", description: "Total Recordable Incident Rate", source: "Unipol Assicurazioni Sustainability Report 2024" },
-    { category: "workforce", metricName: "Training Hours", value: 170000, unit: "hours", description: "Training hours in technology, digital, and AI", source: "Unipol Assicurazioni Sustainability Report 2024" },
+    { category: "workforce", metricName: "Total Employees", value: 16000, unit: "employees", description: "Total workforce across Group", source: "Insurance Group Sustainability Report 2024" },
+    { category: "workforce", metricName: "Women Percentage", value: 48, unit: "%", description: "Female representation", source: "Insurance Group Sustainability Report 2024" },
+    { category: "workforce", metricName: "TRIR", value: 0.15, unit: "rate", description: "Total Recordable Incident Rate", source: "Insurance Group Sustainability Report 2024" },
+    { category: "workforce", metricName: "Training Hours", value: 170000, unit: "hours", description: "Training hours in technology, digital, and AI", source: "Insurance Group Sustainability Report 2024" },
 
-    { category: "nature", metricName: "Water Recycled", value: 65, unit: "%", description: "Water recycled/reused in office operations", source: "Unipol Assicurazioni Environmental Report 2024" },
-    { category: "nature", metricName: "Waste Recycled", value: 88, unit: "%", description: "Waste recycled from office operations", source: "Unipol Assicurazioni Environmental Report 2024" },
+    { category: "nature", metricName: "Water Recycled", value: 65, unit: "%", description: "Water recycled/reused in office operations", source: "Insurance Group Environmental Report 2024" },
+    { category: "nature", metricName: "Waste Recycled", value: 88, unit: "%", description: "Waste recycled from office operations", source: "Insurance Group Environmental Report 2024" },
 
-    { category: "gridReliability", metricName: "NPS Score", value: 72, unit: "NPS score", description: "Net Promoter Score across health services", source: "Unipol Assicurazioni Operational Report 2024" },
-    { category: "gridReliability", metricName: "Healthcare Services Target", value: 16, unit: "m services", description: "Healthcare services delivered (2025-2027 target)", source: "Unipol Assicurazioni Operational Report 2024" },
-    { category: "gridReliability", metricName: "Digital Platform Uptime", value: 99.5, unit: "%", description: "Digital platform uptime", source: "Unipol Assicurazioni Operational Report 2024" },
-    { category: "gridReliability", metricName: "Claims Settlement Time", value: 3.2, unit: "days", description: "Average claims settlement time", source: "Unipol Assicurazioni Operational Report 2024" },
+    { category: "gridReliability", metricName: "NPS Score", value: 72, unit: "NPS score", description: "Net Promoter Score across health services", source: "Insurance Group Operational Report 2024" },
+    { category: "gridReliability", metricName: "Healthcare Services Target", value: 16, unit: "m services", description: "Healthcare services delivered (2025-2027 target)", source: "Insurance Group Operational Report 2024" },
+    { category: "gridReliability", metricName: "Digital Platform Uptime", value: 99.5, unit: "%", description: "Digital platform uptime", source: "Insurance Group Operational Report 2024" },
+    { category: "gridReliability", metricName: "Claims Settlement Time", value: 3.2, unit: "days", description: "Average claims settlement time", source: "Insurance Group Operational Report 2024" },
   ];
 
   await db.insert(climateMetrics).values(climateRecords).onConflictDoNothing();
@@ -659,7 +659,7 @@ async function seedEnterpriseRisks() {
     { categoryId: "underwriting", name: "Health claims cost inflation", description: "Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI requires active network management and prevention-based approaches.", severity: "medium", trend: "worsening" },
     { categoryId: "underwriting", name: "Life guarantee exposure", description: "Legacy guaranteed life products with above-market guarantees creating reinvestment risk. Strategic shift to unit-linked and capital-light products underway.", severity: "medium", trend: "improving" },
 
-    { categoryId: "regulatory", name: "IVASS regulatory changes", description: "IVASS regulatory developments on MTPL pricing transparency, minimum coverage standards, and conduct of business requirements impacting product design and distribution.", severity: "high", trend: "stable" },
+    { categoryId: "regulatory", name: "Regulatory regulatory changes", description: "Regulatory regulatory developments on MTPL pricing transparency, minimum coverage standards, and conduct of business requirements impacting product design and distribution.", severity: "high", trend: "stable" },
     { categoryId: "regulatory", name: "Solvency II evolution", description: "Solvency II 2020 review introducing changes to long-term guarantee measures, interest rate risk modules, and proportionality requirements.", severity: "medium", trend: "stable" },
     { categoryId: "regulatory", name: "EIOPA guidelines", description: "European insurance supervisory convergence measures on ORSA, value for money, sustainable finance disclosure, and digital operational resilience (DORA).", severity: "medium", trend: "stable" },
     { categoryId: "regulatory", name: "Mandatory Nat Cat coverage", description: "New Italian mandatory enterprise Nat Cat coverage legislation creating both opportunities (€600m+ SCR) and compliance challenges for product design and pricing.", severity: "high", trend: "volatile" },
@@ -674,7 +674,7 @@ async function seedEnterpriseRisks() {
     { categoryId: "climate", name: "Sustainability disclosure requirements", description: "CSRD, EU Taxonomy, and SFDR reporting requirements creating compliance complexity and operational burden across Group entities.", severity: "medium", trend: "worsening" },
 
     { categoryId: "technology-cyber", name: "Cybersecurity threats", description: "Insurance sector increasingly targeted by cyber attacks. Customer data protection, GDPR compliance, and DORA digital operational resilience requirements.", severity: "high", trend: "worsening" },
-    { categoryId: "technology-cyber", name: "Digital transformation execution", description: "Complex multi-platform digital transformation across Uniport, agency CRM, and health platforms. Integration risks and legacy system dependencies.", severity: "medium", trend: "stable" },
+    { categoryId: "technology-cyber", name: "Digital transformation execution", description: "Complex multi-platform digital transformation across Enterprise Portal, agency CRM, and health platforms. Integration risks and legacy system dependencies.", severity: "medium", trend: "stable" },
     { categoryId: "technology-cyber", name: "AI/ML model risk", description: "Growing reliance on AI/ML for pricing, claims, and underwriting creates model risk. Regulatory scrutiny on algorithmic fairness and explainability.", severity: "medium", trend: "worsening" },
     { categoryId: "technology-cyber", name: "Data privacy and GDPR", description: "16.9 million customer records requiring robust data protection. Telematics and health data creating enhanced privacy obligations under GDPR and sector-specific rules.", severity: "medium", trend: "stable" },
   ];
@@ -694,8 +694,8 @@ async function seedBenchmarks() {
     { benchmarkKey: "italian-market-total-capacity", name: "Italian Insurance Market Total Capacity", value: 165, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "italian-market-total-projects", name: "Italian Insurance Market Total Projects", value: 320, unit: "projects", category: "operational", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-market-volume", name: "Unipol Assicurazioni Market Volume", value: 14.8, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
-    { benchmarkKey: "unipol-market-share", name: "Unipol Assicurazioni Market Share", value: 22.0, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
+    { benchmarkKey: "unipol-market-volume", name: "Insurance Group Market Volume", value: 14.8, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
+    { benchmarkKey: "unipol-market-share", name: "Insurance Group Market Share", value: 22.0, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "generali-market-volume", name: "Generali Market Volume", value: 28.5, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "generali-market-share", name: "Generali Market Share", value: 32.5, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-market-volume", name: "Allianz Italia Market Volume", value: 8.2, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
@@ -705,12 +705,12 @@ async function seedBenchmarks() {
     { benchmarkKey: "poste-vita-volume", name: "Poste Vita Market Volume", value: 10.8, unit: "€bn", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "poste-vita-share", name: "Poste Vita Market Share", value: 8.5, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-solvency-ratio", name: "Unipol Assicurazioni Solvency II Ratio", value: 220, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
+    { benchmarkKey: "unipol-solvency-ratio", name: "Insurance Group Solvency II Ratio", value: 220, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "generali-solvency-ratio", name: "Generali Solvency II Ratio", value: 210, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-solvency-ratio", name: "Allianz Italia Solvency II Ratio", value: 235, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "poste-vita-solvency-ratio", name: "Poste Vita Solvency II Ratio", value: 195, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-esg-sustainalytics", name: "Unipol Sustainalytics Score", value: 80, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
+    { benchmarkKey: "unipol-esg-sustainalytics", name: "Enterprise Sustainalytics Score", value: 80, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "generali-esg-sustainalytics", name: "Generali Sustainalytics Score", value: 88, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-esg-sustainalytics", name: "Allianz Italia Sustainalytics Score", value: 85, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "intesa-sanpaolo-esg-sustainalytics", name: "Intesa Sanpaolo Vita Sustainalytics Score", value: 75, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
@@ -730,18 +730,18 @@ async function seedSAFeHierarchy() {
 
   await db.insert(strategicThemes).values([
     { id: "st-stronger-profitability", portfolioId: "portfolio-motor", name: "Stronger Industrial Profitability", description: "Drive best-in-class combined ratio to 92% through AI pricing, telematics leadership, and claims digitalization across Motor and Non-Motor lines. Target: €3.8bn cumulative net profit 2025-2027.", timeHorizon: "2025-2027", budgetAllocation: "€1.2bn", status: "active" },
-    { id: "st-faster-offering", portfolioId: "portfolio-health", name: "Faster Integrated Offering", description: "Accelerate integrated insurance-service offering combining Health ecosystem (SiSalute+Santagostino), Life capital-light shift, and protection bundling. Target: 50% capital-light mix, €900M health GWP.", timeHorizon: "2025-2027", budgetAllocation: "€800m", status: "active" },
-    { id: "st-stronger-distribution", portfolioId: "portfolio-agency", name: "Stronger Distribution", description: "Transform distribution through agency excellence (2,400 agencies, 1,800 Family Specialists) and bancassurance scale (Uniport platform, 10,000 BPER advisors). Target: €2.5bn bancassurance GWP.", timeHorizon: "2025-2027", budgetAllocation: "€650m", status: "active" },
+    { id: "st-faster-offering", portfolioId: "portfolio-health", name: "Faster Integrated Offering", description: "Accelerate integrated insurance-service offering combining Health ecosystem (Health Services+Santagostino), Life capital-light shift, and protection bundling. Target: 50% capital-light mix, €900M health GWP.", timeHorizon: "2025-2027", budgetAllocation: "€800m", status: "active" },
+    { id: "st-stronger-distribution", portfolioId: "portfolio-agency", name: "Stronger Distribution", description: "Transform distribution through agency excellence (2,400 agencies, 1,800 Family Specialists) and bancassurance scale (Enterprise Portal platform, 10,000 Partner advisors). Target: €2.5bn bancassurance GWP.", timeHorizon: "2025-2027", budgetAllocation: "€650m", status: "active" },
     { id: "st-better-tech-people", portfolioId: "portfolio-corporate", name: "Better Tech & People", description: "Enterprise technology transformation: DORA compliance, enterprise data platform, AI/ML capabilities, and people development. Enable digital adoption rate >70%.", timeHorizon: "2025-2027", budgetAllocation: "€550m", status: "active" },
   ]).onConflictDoNothing();
 
   await db.insert(valueStreams).values([
     { id: "vs-motor", portfolioId: "portfolio-motor", name: "Motor Insurance Value Stream", description: "End-to-end motor insurance from quote through claims settlement. 10M+ policies, AI pricing, telematics UBI, digital FNOL.", type: "operational", customerSegment: "Individual & Fleet Policyholders", valueProposition: "Fastest quote-to-bind, lowest premiums via telematics, digital-first claims", owner: "Enrico San Pietro", status: "active", leadTime: "14 days", throughput: "45 features/PI" },
     { id: "vs-nonmotor", portfolioId: "portfolio-nonmotor", name: "Non-Motor Insurance Value Stream", description: "Property, liability, agriculture, Nat Cat coverage with advanced risk mapping and parametric products.", type: "operational", customerSegment: "Enterprise & SME Policyholders", valueProposition: "Comprehensive property protection with real-time Nat Cat alerting", owner: "Matteo Laterza", status: "active", leadTime: "18 days", throughput: "38 features/PI" },
-    { id: "vs-health", portfolioId: "portfolio-health", name: "Health Insurance Value Stream", description: "Integrated health ecosystem: insurance + SiSalute welfare + Santagostino clinics + telemedicine.", type: "operational", customerSegment: "Individual & Corporate Health", valueProposition: "Italy #1 integrated health ecosystem with 8,000+ providers", owner: "Roberto Giay", status: "active", leadTime: "21 days", throughput: "32 features/PI" },
+    { id: "vs-health", portfolioId: "portfolio-health", name: "Health Insurance Value Stream", description: "Integrated health ecosystem: insurance + Health Services welfare + Santagostino clinics + telemedicine.", type: "operational", customerSegment: "Individual & Corporate Health", valueProposition: "Italy #1 integrated health ecosystem with 8,000+ providers", owner: "Roberto Giay", status: "active", leadTime: "21 days", throughput: "32 features/PI" },
     { id: "vs-life", portfolioId: "portfolio-life", name: "Life & Savings Value Stream", description: "Life insurance, unit-linked, protection, PIR products with capital-light focus per Strategic Plan.", type: "operational", customerSegment: "Individual & Institutional Investors", valueProposition: "Capital-efficient savings and comprehensive life protection", owner: "Carlo Cimbri", status: "active", leadTime: "16 days", throughput: "35 features/PI" },
     { id: "vs-agency", portfolioId: "portfolio-agency", name: "Agency Distribution Value Stream", description: "Agency network transformation: CRM, specialist certification, capacity planning for 2,400 agencies.", type: "operational", customerSegment: "Agency Network Partners", valueProposition: "Best-in-class agency tools for insurance advisory excellence", owner: "Giacomo Campora", status: "active", leadTime: "12 days", throughput: "28 features/PI" },
-    { id: "vs-banca", portfolioId: "portfolio-banca", name: "Bancassurance Value Stream", description: "Insurance distribution through BPER and banking partners via Uniport digital platform.", type: "operational", customerSegment: "Bank Customers & Advisors", valueProposition: "Seamless insurance buying through trusted banking relationships", owner: "Isabella Fumagalli", status: "active", leadTime: "15 days", throughput: "30 features/PI" },
+    { id: "vs-banca", portfolioId: "portfolio-banca", name: "Distribution Value Stream", description: "Insurance distribution through Partner and banking partners via Enterprise Portal digital platform.", type: "operational", customerSegment: "Bank Customers & Advisors", valueProposition: "Seamless insurance buying through trusted banking relationships", owner: "Isabella Fumagalli", status: "active", leadTime: "15 days", throughput: "30 features/PI" },
     { id: "vs-climate", portfolioId: "portfolio-climate", name: "Climate & ESG Value Stream", description: "Group-wide climate strategy: underwriting ESG products, portfolio decarbonization, emissions reduction.", type: "supporting", customerSegment: "All Stakeholders", valueProposition: "Responsible insurer: risk carrier, risk manager, institutional investor", owner: "Carlo Cimbri", status: "active", leadTime: "25 days", throughput: "22 features/PI" },
     { id: "vs-corporate", portfolioId: "portfolio-corporate", name: "Corporate Technology Value Stream", description: "Enterprise platforms, DORA compliance, data platform, and cross-divisional technology enablement.", type: "supporting", customerSegment: "Internal Business Units", valueProposition: "Scalable, compliant, AI-enabled enterprise technology foundation", owner: "CTO Office", status: "active", leadTime: "20 days", throughput: "25 features/PI" },
   ]).onConflictDoNothing();
@@ -752,32 +752,32 @@ async function seedSAFeHierarchy() {
     { id: "art-motor-claims", valueStreamId: "vs-motor", portfolioId: "portfolio-motor", name: "Motor Claims ART", description: "Digital FNOL, photo assessment, body shop network, and claims automation", releaseTrainEngineer: "Francesca Lombardi", productManager: "Sara Colombo", systemArchitect: "Luca Barbieri", status: "active", piCadence: "10 weeks", teamCount: "3", velocity: "95", predictability: "84%" },
     { id: "art-catastrophe-mgmt", valueStreamId: "vs-nonmotor", portfolioId: "portfolio-nonmotor", name: "Catastrophe Management ART", description: "Nat Cat claims settlement, real-time alerting, satellite damage assessment, reinsurance automation", releaseTrainEngineer: "Giovanni Martinelli", productManager: "Matteo Laterza", systemArchitect: "Elena Fontana", status: "active", piCadence: "10 weeks", teamCount: "4", velocity: "118", predictability: "79%" },
     { id: "art-product-engineering", valueStreamId: "vs-nonmotor", portfolioId: "portfolio-nonmotor", name: "Product Engineering ART", description: "Non-motor product design, dynamic pricing, advanced risk mapping, portfolio analytics", releaseTrainEngineer: "Simone Galli", productManager: "Andrea Ferri", systemArchitect: "Chiara Romano", status: "active", piCadence: "10 weeks", teamCount: "3", velocity: "102", predictability: "86%" },
-    { id: "art-health-ecosystem", valueStreamId: "vs-health", portfolioId: "portfolio-health", name: "Health Ecosystem ART", description: "Phygital health platform, SiSalute-Santagostino integration, virtual care & telemedicine", releaseTrainEngineer: "Maria Esposito", productManager: "Roberto Giay", systemArchitect: "Davide Pellegrini", status: "active", piCadence: "10 weeks", teamCount: "4", velocity: "125", predictability: "82%" },
+    { id: "art-health-ecosystem", valueStreamId: "vs-health", portfolioId: "portfolio-health", name: "Health Ecosystem ART", description: "Phygital health platform, Health Services-Santagostino integration, virtual care & telemedicine", releaseTrainEngineer: "Maria Esposito", productManager: "Roberto Giay", systemArchitect: "Davide Pellegrini", status: "active", piCadence: "10 weeks", teamCount: "4", velocity: "125", predictability: "82%" },
     { id: "art-life-products", valueStreamId: "vs-life", portfolioId: "portfolio-life", name: "Life Products ART", description: "Capital-light product suite, protection bundling, investment & savings platform, PIR integration", releaseTrainEngineer: "Antonio Marchetti", productManager: "Carlo Cimbri", systemArchitect: "Federica Costa", status: "active", piCadence: "10 weeks", teamCount: "3", velocity: "98", predictability: "88%" },
     { id: "art-agency-transformation", valueStreamId: "vs-agency", portfolioId: "portfolio-agency", name: "Agency Transformation ART", description: "CRM modernization, Insurance Family Specialist certification, capacity planning tools", releaseTrainEngineer: "Laura Benedetti", productManager: "Giacomo Campora", systemArchitect: "Stefano Rizzo", status: "active", piCadence: "10 weeks", teamCount: "3", velocity: "88", predictability: "85%" },
-    { id: "art-bancassurance-platform", valueStreamId: "vs-banca", portfolioId: "portfolio-banca", name: "Bancassurance Platform ART", description: "Uniport platform development, BPER integration, Non-Life expansion, Life capital-light bank products", releaseTrainEngineer: "Roberto Santini", productManager: "Isabella Fumagalli", systemArchitect: "Alessandro Mancini", status: "active", piCadence: "10 weeks", teamCount: "4", velocity: "132", predictability: "83%" },
+    { id: "art-bancassurance-platform", valueStreamId: "vs-banca", portfolioId: "portfolio-banca", name: "Distribution Platform ART", description: "Enterprise Portal platform development, Partner integration, Non-Life expansion, Life capital-light bank products", releaseTrainEngineer: "Roberto Santini", productManager: "Isabella Fumagalli", systemArchitect: "Alessandro Mancini", status: "active", piCadence: "10 weeks", teamCount: "4", velocity: "132", predictability: "83%" },
     { id: "art-climate-sustainability", valueStreamId: "vs-climate", portfolioId: "portfolio-climate", name: "Climate & Sustainability ART", description: "ESG underwriting, portfolio decarbonization, emissions reduction, green products", releaseTrainEngineer: "Giulia Caruso", productManager: "CSO Office", systemArchitect: "Environmental Data Team", status: "active", piCadence: "10 weeks", teamCount: "2", velocity: "52", predictability: "90%" },
     { id: "art-enterprise-tech", valueStreamId: "vs-corporate", portfolioId: "portfolio-corporate", name: "Enterprise Technology ART", description: "DORA compliance, enterprise data platform, IT modernization, AI/ML capabilities", releaseTrainEngineer: "Mattia Ferraro", productManager: "CTO Office", systemArchitect: "Enterprise Architecture", status: "active", piCadence: "10 weeks", teamCount: "3", velocity: "78", predictability: "81%" },
   ]).onConflictDoNothing();
 
   await db.insert(epics).values([
-    { id: "epic-motor-ai-pricing", portfolioId: "portfolio-motor", valueStreamId: "vs-motor", name: "AI-Driven Motor Pricing Transformation", description: "Replace traditional actuarial tariff computation with real-time ML-based pricing engine processing 130+ rating variables for 10M+ MTPL policies", type: "enabler", status: "implementing", owner: "Enrico San Pietro", hypothesis: "If we deploy ML pricing with telematics data, we can reduce combined ratio by 3pts while maintaining market competitiveness", expectedOutcome: "Motor combined ratio ≤92%, quote-to-bind <30 seconds, 18% conversion improvement", acceptanceCriteria: "ML model accuracy >95% vs actuarial baseline; Sub-200ms API response; IVASS compliance documentation complete", estimatedSize: "XL", wsjfScore: "34", mvp: "Real-time pricing API for MTPL with 50 core variables", estimatedCost: "€12M", estimatedBenefit: "€65M annual benefit", budgetUnit: "€", targetPi: "PI 25.3", actualPi: "PI 25.3", progress: "48" },
+    { id: "epic-motor-ai-pricing", portfolioId: "portfolio-motor", valueStreamId: "vs-motor", name: "AI-Driven Motor Pricing Transformation", description: "Replace traditional actuarial tariff computation with real-time ML-based pricing engine processing 130+ rating variables for 10M+ MTPL policies", type: "enabler", status: "implementing", owner: "Enrico San Pietro", hypothesis: "If we deploy ML pricing with telematics data, we can reduce combined ratio by 3pts while maintaining market competitiveness", expectedOutcome: "Motor combined ratio ≤92%, quote-to-bind <30 seconds, 18% conversion improvement", acceptanceCriteria: "ML model accuracy >95% vs actuarial baseline; Sub-200ms API response; Regulatory compliance documentation complete", estimatedSize: "XL", wsjfScore: "34", mvp: "Real-time pricing API for MTPL with 50 core variables", estimatedCost: "€12M", estimatedBenefit: "€65M annual benefit", budgetUnit: "€", targetPi: "PI 25.3", actualPi: "PI 25.3", progress: "48" },
     { id: "epic-telematics-platform", portfolioId: "portfolio-motor", valueStreamId: "vs-motor", name: "Smart Move Telematics Ecosystem", description: "Scale telematics leadership from 8.5M to 10M+ connected policies with next-gen device and cloud platform", type: "business", status: "implementing", owner: "Andrea Moretti", hypothesis: "Next-gen telematics with enhanced driving scores will reduce claims frequency by 15% for connected policyholders", expectedOutcome: "10M connected policies, 15% claims reduction, UBI pricing for all demographics", acceptanceCriteria: "Device cost <€15/unit; Cloud platform 99.99% uptime; Driving score accuracy >90%", estimatedSize: "L", wsjfScore: "30", mvp: "Cloud platform with basic driving scores for existing device fleet", estimatedCost: "€18M", estimatedBenefit: "€45M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.3", progress: "55" },
     { id: "epic-claims-digital", portfolioId: "portfolio-motor", valueStreamId: "vs-motor", name: "Motor Claims Digital Transformation", description: "Digitalize end-to-end motor claims from FNOL through settlement with AI photo assessment and body shop network", type: "business", status: "implementing", owner: "Sara Colombo", hypothesis: "Digital-first claims will reduce settlement time by 40% and improve customer NPS by 15 points", expectedOutcome: "80% digital FNOL rate, 40% faster settlement, NPS improvement +15pts", acceptanceCriteria: "Photo AI assessment accuracy >85%; Digital FNOL <5 min; STP rate >30%", estimatedSize: "L", wsjfScore: "28", mvp: "Digital FNOL with photo upload for minor claims", estimatedCost: "€8M", estimatedBenefit: "€22M annual benefit", budgetUnit: "€", targetPi: "PI 25.3", actualPi: "PI 25.2", progress: "42" },
     { id: "epic-natcat-settlement", portfolioId: "portfolio-nonmotor", valueStreamId: "vs-nonmotor", name: "Nat Cat Claims Settlement Revolution", description: "Build end-to-end Nat Cat claims capability with satellite imagery, proactive alerting, and automated reinsurance recovery", type: "business", status: "implementing", owner: "Matteo Laterza", hypothesis: "Automated Nat Cat claims with satellite assessment will reduce settlement time from 45 to 7 days", expectedOutcome: "Sub-7 day Nat Cat settlement, 100% municipality risk map coverage, automated reinsurance bordereau", acceptanceCriteria: "Satellite damage assessment accuracy >80%; Alert delivery <15 min; Reinsurance recovery >90%", estimatedSize: "XL", wsjfScore: "32", mvp: "Real-time alerting + basic satellite assessment for top-10 exposure zones", estimatedCost: "€15M", estimatedBenefit: "€40M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.3", progress: "38" },
     { id: "epic-product-engineering", portfolioId: "portfolio-nonmotor", valueStreamId: "vs-nonmotor", name: "Non-Motor Product Engineering Platform", description: "Advanced product design with dynamic pricing, parametric insurance, and portfolio de-risking tools", type: "business", status: "implementing", owner: "Simone Galli", hypothesis: "Dynamic pricing and parametric products will grow Non-Motor GWP by 25% while improving combined ratio", expectedOutcome: "Non-Motor GWP +25%, combined ratio ≤93%, parametric product launch", acceptanceCriteria: "Dynamic pricing live for 3+ lines; Parametric trigger accuracy >95%; PML reduction >15%", estimatedSize: "L", wsjfScore: "26", mvp: "Dynamic pricing for top-3 property product lines", estimatedCost: "€10M", estimatedBenefit: "€35M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.2", progress: "35" },
-    { id: "epic-health-ecosystem", portfolioId: "portfolio-health", valueStreamId: "vs-health", name: "Integrated Health Ecosystem", description: "Unify SiSalute welfare, Santagostino clinics, and insurance into Italy #1 phygital health platform", type: "business", status: "implementing", owner: "Roberto Giay", hypothesis: "Integrated health ecosystem combining insurance with direct care will reduce claims costs by 35% and grow health GWP to €900M", expectedOutcome: "Health GWP €900M, 8,000+ providers unified, 35% claims cost reduction", acceptanceCriteria: "Provider network unified; Modular health products live; FHIR API complete; 50K telemedicine/month", estimatedSize: "XL", wsjfScore: "30", mvp: "Unified provider directory with basic phygital booking", estimatedCost: "€22M", estimatedBenefit: "€55M annual benefit", budgetUnit: "€", targetPi: "PI 25.5", actualPi: "PI 25.3", progress: "40" },
+    { id: "epic-health-ecosystem", portfolioId: "portfolio-health", valueStreamId: "vs-health", name: "Integrated Health Ecosystem", description: "Unify Health Services welfare, Santagostino clinics, and insurance into Italy #1 phygital health platform", type: "business", status: "implementing", owner: "Roberto Giay", hypothesis: "Integrated health ecosystem combining insurance with direct care will reduce claims costs by 35% and grow health GWP to €900M", expectedOutcome: "Health GWP €900M, 8,000+ providers unified, 35% claims cost reduction", acceptanceCriteria: "Provider network unified; Modular health products live; FHIR API complete; 50K telemedicine/month", estimatedSize: "XL", wsjfScore: "30", mvp: "Unified provider directory with basic phygital booking", estimatedCost: "€22M", estimatedBenefit: "€55M annual benefit", budgetUnit: "€", targetPi: "PI 25.5", actualPi: "PI 25.3", progress: "40" },
     { id: "epic-virtual-care", portfolioId: "portfolio-health", valueStreamId: "vs-health", name: "Virtual Care & Telemedicine Platform", description: "Launch comprehensive telemedicine with AI triage, care navigation, and care manager coordination", type: "business", status: "implementing", owner: "Roberto Giay", hypothesis: "AI-powered triage and telemedicine will handle 30% of health claims digitally, reducing costs by 25%", expectedOutcome: "500 active physicians, 50K consultations/month, 30% digital claim resolution", acceptanceCriteria: "Video platform live; AI triage >85%; e-Prescription integration complete", estimatedSize: "L", wsjfScore: "27", mvp: "Basic video consultation with manual triage", estimatedCost: "€8M", estimatedBenefit: "€28M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.2", progress: "35" },
     { id: "epic-capital-light", portfolioId: "portfolio-life", valueStreamId: "vs-life", name: "Capital-Light Product Transformation", description: "Shift Life product mix to 50% capital-light (unit-linked + protection) reducing Solvency II capital requirements", type: "business", status: "implementing", owner: "Carlo Cimbri", hypothesis: "Capital-light shift will release €200M SCR while maintaining Life GWP growth trajectory", expectedOutcome: "50% capital-light mix, €200M SCR release, unit-linked GWP +€500M", acceptanceCriteria: "Unit-linked platform 50+ funds; Protection attach >20%; PIR compliant; SCR tracked quarterly", estimatedSize: "XL", wsjfScore: "29", mvp: "Unit-linked platform with 20 core funds", estimatedCost: "€15M", estimatedBenefit: "€200M capital release", budgetUnit: "€", targetPi: "PI 25.5", actualPi: "PI 25.3", progress: "38" },
-    { id: "epic-protection-bundling", portfolioId: "portfolio-life", valueStreamId: "vs-life", name: "Protection Bundling & Cross-Sell", description: "Build bundle configuration engine enabling protection product attachment across all insurance lines", type: "business", status: "implementing", owner: "Carlo Cimbri", hypothesis: "Systematic protection bundling will increase policies per household from 2.1 to 3.0", expectedOutcome: "Protection attach rate 20%+, policies per household 3.0, cross-sell revenue +€120M", acceptanceCriteria: "Bundle engine for all combinations; Gap analytics; CRM+Uniport integration", estimatedSize: "L", wsjfScore: "25", mvp: "Basic bundle recommendations for Motor+Protection", estimatedCost: "€6M", estimatedBenefit: "€120M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.3", progress: "45" },
+    { id: "epic-protection-bundling", portfolioId: "portfolio-life", valueStreamId: "vs-life", name: "Protection Bundling & Cross-Sell", description: "Build bundle configuration engine enabling protection product attachment across all insurance lines", type: "business", status: "implementing", owner: "Carlo Cimbri", hypothesis: "Systematic protection bundling will increase policies per household from 2.1 to 3.0", expectedOutcome: "Protection attach rate 20%+, policies per household 3.0, cross-sell revenue +€120M", acceptanceCriteria: "Bundle engine for all combinations; Gap analytics; CRM+Enterprise Portal integration", estimatedSize: "L", wsjfScore: "25", mvp: "Basic bundle recommendations for Motor+Protection", estimatedCost: "€6M", estimatedBenefit: "€120M annual benefit", budgetUnit: "€", targetPi: "PI 25.4", actualPi: "PI 25.3", progress: "45" },
     { id: "epic-agency-excellence", portfolioId: "portfolio-agency", valueStreamId: "vs-agency", name: "Agency Network Excellence Program", description: "Transform 2,400 agencies with modern CRM, specialist certification, and capacity planning tools", type: "business", status: "implementing", owner: "Giacomo Campora", hypothesis: "Agency modernization will increase policies per household from 2.1 to 3.0 and improve agent NPS to 55+", expectedOutcome: "Policies/household 3.0, Agent NPS 55+, 1,800 certified specialists, 100% CRM adoption", acceptanceCriteria: "CRM 100% deployed; Customer 360 operational; 1,800 certified; Capacity planning driving decisions", estimatedSize: "XL", wsjfScore: "28", mvp: "CRM pilot with 600 top-performing agencies", estimatedCost: "€25M", estimatedBenefit: "€55M annual benefit", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "35" },
-    { id: "epic-bancassurance-scale", portfolioId: "portfolio-banca", valueStreamId: "vs-banca", name: "Bancassurance Scale-Up Program", description: "Scale bancassurance to €2.5B GWP via Uniport platform, BPER integration, and 10,000 trained advisors", type: "business", status: "implementing", owner: "Isabella Fumagalli", hypothesis: "Uniport digital platform will enable 10,000 bank advisors to sell insurance, growing GWP to €2.5B", expectedOutcome: "Bancassurance GWP €2.5B, 10,000 active advisors, Non-Life bank GWP €1B", acceptanceCriteria: "Uniport live across BPER; IDD module operational; Simplified catalog; Advisor training >80%", estimatedSize: "XL", wsjfScore: "31", mvp: "Uniport MVP with 3 simplified Non-Life products", estimatedCost: "€28M", estimatedBenefit: "€70M annual benefit", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "42" },
-    { id: "epic-climate-strategy", portfolioId: "portfolio-climate", valueStreamId: "vs-climate", name: "Climate Strategy Execution", description: "Execute Unipol Climate Change Strategy: ESG underwriting, portfolio decarbonization, emissions reduction", type: "business", status: "implementing", owner: "CSO Office", hypothesis: "Comprehensive climate strategy will position Unipol as Italy most responsible insurer while creating €500M green product revenue", expectedOutcome: "40% ESG premiums, portfolio temp 1.5°C, 46.2% Scope 1&2 reduction", acceptanceCriteria: "ESG products ≥40% premiums; Portfolio temp ≤2.0°C; Scope 1&2 -46.2%; SDG investments ≥€1,800M", estimatedSize: "L", wsjfScore: "22", mvp: "ESG scoring integration into underwriting for top-3 lines", estimatedCost: "€12M", estimatedBenefit: "€500M green revenue", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "30" },
+    { id: "epic-bancassurance-scale", portfolioId: "portfolio-banca", valueStreamId: "vs-banca", name: "Distribution Scale-Up Program", description: "Scale bancassurance to €2.5B GWP via Enterprise Portal platform, Partner integration, and 10,000 trained advisors", type: "business", status: "implementing", owner: "Isabella Fumagalli", hypothesis: "Enterprise Portal digital platform will enable 10,000 bank advisors to sell insurance, growing GWP to €2.5B", expectedOutcome: "Distribution GWP €2.5B, 10,000 active advisors, Non-Life bank GWP €1B", acceptanceCriteria: "Enterprise Portal live across Partner; IDD module operational; Simplified catalog; Advisor training >80%", estimatedSize: "XL", wsjfScore: "31", mvp: "Enterprise Portal MVP with 3 simplified Non-Life products", estimatedCost: "€28M", estimatedBenefit: "€70M annual benefit", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "42" },
+    { id: "epic-climate-strategy", portfolioId: "portfolio-climate", valueStreamId: "vs-climate", name: "Climate Strategy Execution", description: "Execute Enterprise Climate Change Strategy: ESG underwriting, portfolio decarbonization, emissions reduction", type: "business", status: "implementing", owner: "CSO Office", hypothesis: "Comprehensive climate strategy will position Enterprise as Italy most responsible insurer while creating €500M green product revenue", expectedOutcome: "40% ESG premiums, portfolio temp 1.5°C, 46.2% Scope 1&2 reduction", acceptanceCriteria: "ESG products ≥40% premiums; Portfolio temp ≤2.0°C; Scope 1&2 -46.2%; SDG investments ≥€1,800M", estimatedSize: "L", wsjfScore: "22", mvp: "ESG scoring integration into underwriting for top-3 lines", estimatedCost: "€12M", estimatedBenefit: "€500M green revenue", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "30" },
     { id: "epic-enterprise-tech", portfolioId: "portfolio-corporate", valueStreamId: "vs-corporate", name: "Enterprise Technology Foundation", description: "Build enterprise technology foundation: DORA compliance, data platform, AI/ML capabilities, legacy modernization", type: "enabler", status: "implementing", owner: "CTO Office", hypothesis: "Modern enterprise tech stack will reduce IT costs by 20% while enabling 2x faster time-to-market", expectedOutcome: "DORA 100% compliant, data platform operational, digital adoption >70%, IT cost ratio optimized", acceptanceCriteria: "DORA ICT framework complete; Data platform serving all divisions; Customer MDM; API-first architecture", estimatedSize: "XL", wsjfScore: "24", mvp: "DORA compliance + basic data governance framework", estimatedCost: "€35M", estimatedBenefit: "€80M efficiency gains", budgetUnit: "€", targetPi: "PI 25.6", actualPi: "PI 25.3", progress: "32" },
   ]).onConflictDoNothing();
 
   await db.insert(risks).values([
-    { id: "risk-mp-001", projectId: "proj-motor-pricing", name: "IVASS ML Model Approval Delay", probability: "high", impact: "high", status: "mitigating", mitigation: "Pre-emptive IVASS engagement and model explainability documentation program", owner: "Marco Rossi" },
+    { id: "risk-mp-001", projectId: "proj-motor-pricing", name: "Regulatory ML Model Approval Delay", probability: "high", impact: "high", status: "mitigating", mitigation: "Pre-emptive Regulatory engagement and model explainability documentation program", owner: "Marco Rossi" },
     { id: "risk-mp-002", projectId: "proj-motor-pricing", name: "ML Model Accuracy Below Target", probability: "medium", impact: "high", status: "mitigating", mitigation: "Ensemble approach with fallback to actuarial model; continuous A/B testing", owner: "Chiara Romano" },
     { id: "risk-mt-001", projectId: "proj-motor-telematics", name: "Device Manufacturing Delay", probability: "medium", impact: "high", status: "mitigating", mitigation: "Dual supplier strategy; 6-month buffer stock", owner: "Andrea Moretti" },
     { id: "risk-mc-001", projectId: "proj-motor-claims", name: "Photo AI Assessment Accuracy", probability: "medium", impact: "medium", status: "mitigating", mitigation: "Human-in-the-loop for claims >€5K; continuous model retraining", owner: "Sara Colombo" },
@@ -794,8 +794,8 @@ async function seedSAFeHierarchy() {
     { id: "risk-ac-001", projectId: "proj-agency-crm", name: "Data Migration Quality", probability: "high", impact: "high", status: "mitigating", mitigation: "Data cleansing program; progressive enrichment; quality gates", owner: "Stefano Rizzo" },
     { id: "risk-ac-002", projectId: "proj-agency-crm", name: "Agent Change Resistance", probability: "high", impact: "high", status: "mitigating", mitigation: "Super-user network of 120 agents; intensive change management", owner: "Laura Benedetti" },
     { id: "risk-as-001", projectId: "proj-agency-specialist", name: "Specialist Certification Dropout", probability: "medium", impact: "medium", status: "mitigating", mitigation: "Gamification; leaderboards; peer learning communities", owner: "Giacomo Campora" },
-    { id: "risk-bu-001", projectId: "proj-banca-uniport", name: "BPER System Integration Complexity", probability: "high", impact: "high", status: "mitigating", mitigation: "API-first approach; additional integration testing sprints", owner: "Alessandro Mancini" },
-    { id: "risk-bu-002", projectId: "proj-banca-uniport", name: "IDD Compliance Module Delay", probability: "medium", impact: "high", status: "mitigating", mitigation: "Early IVASS engagement; €500K budget increase approved", owner: "Isabella Fumagalli" },
+    { id: "risk-bu-001", projectId: "proj-banca-uniport", name: "Partner System Integration Complexity", probability: "high", impact: "high", status: "mitigating", mitigation: "API-first approach; additional integration testing sprints", owner: "Alessandro Mancini" },
+    { id: "risk-bu-002", projectId: "proj-banca-uniport", name: "IDD Compliance Module Delay", probability: "medium", impact: "high", status: "mitigating", mitigation: "Early Regulatory engagement; €500K budget increase approved", owner: "Isabella Fumagalli" },
     { id: "risk-bn-001", projectId: "proj-banca-nonlife", name: "Bank Advisor Training Capacity", probability: "high", impact: "medium", status: "mitigating", mitigation: "E-learning modules for remote training; simplified products", owner: "Isabella Fumagalli" },
     { id: "risk-ci-001", projectId: "proj-climate-investment", name: "Stranded Asset Risk in Portfolio", probability: "medium", impact: "high", status: "mitigating", mitigation: "Progressive portfolio decarbonization; engagement-first approach", owner: "CSO Office" },
     { id: "risk-cu-001", projectId: "proj-climate-underwriting", name: "ESG Data Quality for Underwriting", probability: "high", impact: "medium", status: "mitigating", mitigation: "Multi-source ESG data validation; phased rollout", owner: "Giulia Caruso" },

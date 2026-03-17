@@ -173,7 +173,7 @@ function MetricCard({
 
 function DivisionalProfitChart() {
   const data = divisionalProfitData.map(d => ({
-    name: d.division.replace("Motor Insurance", "Motor Ins.").replace("Non-Motor Insurance", "Non-Motor Ins.").replace("Health Insurance", "Health Ins.").replace("Agency Network", "Agency").replace("Bancassurance", "Banca."),
+    name: d.division.replace("Motor Insurance", "Motor Ins.").replace("Non-Motor Insurance", "Non-Motor Ins.").replace("Health Insurance", "Health Ins.").replace("Agency Network", "Agency").replace("Distribution", "Distrib."),
     "2023": d.profit2023,
     "2024": d.profit2024,
     change: d.change

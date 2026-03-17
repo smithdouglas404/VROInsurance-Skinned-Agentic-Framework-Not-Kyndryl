@@ -203,7 +203,7 @@ export const generatePMOStats = () => ({
 export const citations = {
   premiumGrowth: {
     value: "€10.6B premiums",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.12",
+    source: "Enterprise Consolidated Interim Financial Report H1 2025, p.12",
     context: "Non-Life premium target 2027"
   },
   combinedRatio: {
@@ -213,17 +213,17 @@ export const citations = {
   },
   transformationRisk: {
     value: "Principal Risk",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, Risk Section p.78",
+    source: "Enterprise Consolidated Interim Financial Report H1 2025, Risk Section p.78",
     context: "Identified as ongoing concern requiring governance"
   },
   costEfficiency: {
     value: "€150m",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.23",
+    source: "Enterprise Consolidated Interim Financial Report H1 2025, p.23",
     context: "Digital efficiency savings target"
   },
   digitalInvestment: {
     value: "€200m",
-    source: "Unipol Consolidated Interim Financial Report H1 2025, p.34",
+    source: "Enterprise Consolidated Interim Financial Report H1 2025, p.34",
     context: "Digital transformation investment"
   }
 };

@@ -189,7 +189,7 @@ export async function getPortfolioData() {
         owner: '',
         aiAlert: undefined,
         lastReview: new Date().toISOString().split('T')[0],
-        source: 'Unipol Risk Management',
+        source: 'Enterprise Risk Management',
       };
     });
 

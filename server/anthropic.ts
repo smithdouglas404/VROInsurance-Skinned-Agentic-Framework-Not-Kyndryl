@@ -296,7 +296,7 @@ export async function generateLifecycleInsight(
   funnel: { stage: string; label: string; count: number }[],
   recentChanges: { entityName: string; field: string; oldValue: number; newValue: number; trend: string }[]
 ): Promise<string> {
-  const systemPrompt = `You are the VRO (Value Realization Office) AI agent for Unipol Assicurazioni's Enterprise Transformation. Provide a concise, actionable insight about the project portfolio health based on the metrics provided. Be specific and executive-focused. Keep the response to 2-3 sentences maximum.`;
+  const systemPrompt = `You are the VRO (Value Realization Office) AI agent for the Enterprise Transformation. Provide a concise, actionable insight about the project portfolio health based on the metrics provided. Be specific and executive-focused. Keep the response to 2-3 sentences maximum.`;
 
   const dataContext = `
 Portfolio Metrics:

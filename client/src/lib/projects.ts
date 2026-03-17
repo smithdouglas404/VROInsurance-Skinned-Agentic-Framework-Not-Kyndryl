@@ -77,28 +77,28 @@ export interface EnrichedProject {
 }
 
 // ============================================================================
-// ENRICHED PROJECT DATA - All 15 Unipol Insurance Projects with Full Detail
+// ENRICHED PROJECT DATA - All 15 Enterprise Insurance Projects with Full Detail
 // ============================================================================
 
 export const enrichedProjects: EnrichedProject[] = [
   // ============================================================================
   // MOTOR INSURANCE - 3 Projects
-  // Source: Unipol Consolidated Interim Financial Report H1 2025
+  // Source: Enterprise Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-mot-001",
     name: "Motor ML Pricing Engine",
     bu: "Motor Insurance",
-    description: "Deploying ML/AI-driven pricing engine for MTPL (RC Auto) portfolio with 130+ rating variables, telematics integration, and bonus-malus optimization. Transforms traditional actuarial pricing into real-time AI tariff computation for 10M+ motor policies. IVASS regulatory compliance for ML-based pricing models required.",
+    description: "Deploying ML/AI-driven pricing engine for MTPL (RC Auto) portfolio with 130+ rating variables, telematics integration, and bonus-malus optimization. Transforms traditional actuarial pricing into real-time AI tariff computation for 10M+ motor policies. Regulatory regulatory compliance for ML-based pricing models required.",
     expectedROI: "€65m CoR improvement",
     roiValue: 65,
     priority: "critical",
-    aiRecommendation: "ML model detecting 4 micro-segments with adverse selection — early intervention preventing €18m reserve deterioration. IVASS consultation paper on ML pricing due Q2 — prepare model explainability documentation in parallel. Recommend accelerating deployment to remaining MTPL portfolio.",
+    aiRecommendation: "ML model detecting 4 micro-segments with adverse selection — early intervention preventing €18m reserve deterioration. Regulatory consultation paper on ML pricing due Q2 — prepare model explainability documentation in parallel. Recommend accelerating deployment to remaining MTPL portfolio.",
     status: "amber",
     budget: { spent: 8.5, total: 12, unit: "€m" },
     timeline: { elapsed: 8, total: 14, unit: "months" },
     deliverables: { completed: 7, total: 14 },
-    risks: ["IVASS regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
+    risks: ["Regulatory regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
     nextMilestone: "MTPL ML model UAT sign-off - Week 36",
     safe: {
       velocity: 46,
@@ -113,12 +113,12 @@ export const enrichedProjects: EnrichedProject[] = [
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "IVASS consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
+      { type: "warning", message: "Regulatory consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
       { type: "opportunity", message: "Telematics data enrichment could improve loss-ratio prediction accuracy by 8%", confidence: 78, dataSource: "Data science analytics" },
       { type: "insight", message: "Competitor Generali deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
-      { id: "pa-001", action: "Prepare IVASS model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
+      { id: "pa-001", action: "Prepare Regulatory model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
       { id: "pa-002", action: "Escalate telematics data quality remediation to IT infrastructure team", impact: "Unlock 8% accuracy improvement", urgency: "this-week", type: "escalate" },
       { id: "pa-003", action: "Commission competitive pricing benchmark vs Generali ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
     ],
@@ -133,7 +133,7 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-mot-002",
     name: "Telematics Connected Insurance",
     bu: "Motor Insurance",
-    description: "Building IoT/UBI (Usage-Based Insurance) platform integrating UnipolSai's Smart Move telematics devices with real-time driving behavior analytics, crash detection, and stolen vehicle recovery. Platform consolidates 10M+ connected vehicles for behavior-based risk segmentation and premium personalization.",
+    description: "Building IoT/UBI (Usage-Based Insurance) platform integrating Enterprise's Smart Move telematics devices with real-time driving behavior analytics, crash detection, and stolen vehicle recovery. Platform consolidates 10M+ connected vehicles for behavior-based risk segmentation and premium personalization.",
     expectedROI: "€35m claims reduction",
     roiValue: 35,
     priority: "high",
@@ -216,7 +216,7 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // NON-MOTOR INSURANCE - 3 Projects
-  // Source: Unipol Consolidated Interim Financial Report H1 2025
+  // Source: Enterprise Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-nm-001",
@@ -300,7 +300,7 @@ export const enrichedProjects: EnrichedProject[] = [
     trendData: [{ week: "W20", value: 28 }, { week: "W21", value: 34 }, { week: "W22", value: 38 }, { week: "W23", value: 42 }, { week: "W24", value: 50 }],
     dependencies: [
       { projectId: "pmo-nm-001", projectName: "Nat Cat Model Next Generation", type: "blocked-by", health: "red", description: "Requires updated Nat Cat models for parametric products", impactIfDelayed: "Parametric product launch delayed" },
-      { projectId: "pmo-ba-002", projectName: "Non-Life Bancassurance Products", type: "related", health: "green", description: "Product factory supplies bancassurance product configurations", impactIfDelayed: "Manual product configuration for bank channel" }
+      { projectId: "pmo-ba-002", projectName: "Non-Life Distribution Products", type: "related", health: "green", description: "Product factory supplies bancassurance product configurations", impactIfDelayed: "Manual product configuration for bank channel" }
     ],
     linkedVROProgramId: "vro-nonmotor-001"
   },
@@ -317,7 +317,7 @@ export const enrichedProjects: EnrichedProject[] = [
     budget: { spent: 2.8, total: 4, unit: "€m" },
     timeline: { elapsed: 6, total: 12, unit: "months" },
     deliverables: { completed: 5, total: 10 },
-    risks: ["Satellite imagery resolution limitations for older properties", "Integration with Nat Cat model outputs pending", "IVASS approval for AI-based underwriting decisions"],
+    risks: ["Satellite imagery resolution limitations for older properties", "Integration with Nat Cat model outputs pending", "Regulatory approval for AI-based underwriting decisions"],
     nextMilestone: "Property AI pilot with 1,000 assessments - Week 34",
     safe: {
       velocity: 42,
@@ -333,11 +333,11 @@ export const enrichedProjects: EnrichedProject[] = [
     safeStage: "implementing",
     aiSignals: [
       { type: "insight", message: "Satellite imagery integration showing 85% accuracy on property risk classification", confidence: 86, dataSource: "AI model validation" },
-      { type: "warning", message: "IVASS review pending for AI-based underwriting — may require human-in-the-loop for high-value properties", confidence: 78, dataSource: "Regulatory monitoring" }
+      { type: "warning", message: "Regulatory review pending for AI-based underwriting — may require human-in-the-loop for high-value properties", confidence: 78, dataSource: "Regulatory monitoring" }
     ],
     proactiveActions: [
       { id: "pa-013", action: "Expand training dataset with post-flood Emilia-Romagna satellite imagery", impact: "Improve flood zone accuracy by 12%", urgency: "this-week", type: "accelerate" },
-      { id: "pa-014", action: "Prepare IVASS submission for AI underwriting approval with human-in-the-loop safeguards", impact: "Avoid regulatory block", urgency: "this-month", type: "mitigate" }
+      { id: "pa-014", action: "Prepare Regulatory submission for AI underwriting approval with human-in-the-loop safeguards", impact: "Avoid regulatory block", urgency: "this-month", type: "mitigate" }
     ],
     trendData: [{ week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }, { week: "W29", value: 43 }, { week: "W30", value: 45 }],
     dependencies: [
@@ -349,13 +349,13 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // HEALTH INSURANCE - 3 Projects
-  // Source: Unipol Consolidated Interim Financial Report H1 2025
+  // Source: Enterprise Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-hi-001",
-    name: "UniSalute Digital Health Platform",
+    name: "Health Platform Digital Health Platform",
     bu: "Health Insurance",
-    description: "Building a phygital (physical + digital) health ecosystem integrating teleconsultation, digital prescriptions, wellness programs, and provider network management. UniSalute serves 10M+ health insurance beneficiaries with plans to digitalize 80% of health journeys. GDPR health data processing compliance is critical.",
+    description: "Building a phygital (physical + digital) health ecosystem integrating teleconsultation, digital prescriptions, wellness programs, and provider network management. Health Platform serves 10M+ health insurance beneficiaries with plans to digitalize 80% of health journeys. GDPR health data processing compliance is critical.",
     expectedROI: "€120m platform revenue",
     roiValue: 120,
     priority: "critical",
@@ -372,7 +372,7 @@ export const enrichedProjects: EnrichedProject[] = [
       flowEfficiency: 72,
       currentPI: "PI 25.1",
       epicId: "EPIC-HI-301",
-      epicName: "UniSalute Digital Health Ecosystem",
+      epicName: "Health Platform Digital Health Ecosystem",
       epicProgress: 56,
       okr: { objective: "Achieve 500,000 active health platform users", keyResult: "Integrate 2,000 healthcare providers on platform", progress: 52 },
       piTrend: [{ pi: "PI 24.2", velocity: 42, predictability: 78 }, { pi: "PI 24.3", velocity: 45, predictability: 81 }, { pi: "PI 24.4", velocity: 48, predictability: 84 }, { pi: "PI 25.1", velocity: 50, predictability: 86 }]
@@ -380,7 +380,7 @@ export const enrichedProjects: EnrichedProject[] = [
     safeStage: "implementing",
     aiSignals: [
       { type: "insight", message: "Users engaging with wellness features show 22% lower claims frequency — value case strengthening", confidence: 88, dataSource: "Health analytics" },
-      { type: "opportunity", message: "Telehealth feature demand spiking 35% — accelerate virtual care module for UniSalute", confidence: 82, dataSource: "User analytics" },
+      { type: "opportunity", message: "Telehealth feature demand spiking 35% — accelerate virtual care module for Health Platform", confidence: 82, dataSource: "User analytics" },
       { type: "prediction", message: "Platform projected to reach 500K active users by Q3 if telehealth module launches on schedule", confidence: 79, dataSource: "Growth analytics" }
     ],
     proactiveActions: [
@@ -398,7 +398,7 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-hi-002",
     name: "Healthcare Provider Network Expansion",
     bu: "Health Insurance",
-    description: "Expanding UniSalute's healthcare provider network to 3,000+ providers across Italy, including specialists, clinics, diagnostic centers, and pharmacies. Digital onboarding, real-time authorization, and electronic claims settlement for network providers.",
+    description: "Expanding Health Platform's healthcare provider network to 3,000+ providers across Italy, including specialists, clinics, diagnostic centers, and pharmacies. Digital onboarding, real-time authorization, and electronic claims settlement for network providers.",
     expectedROI: "€32m network efficiency",
     roiValue: 32,
     priority: "high",
@@ -431,7 +431,7 @@ export const enrichedProjects: EnrichedProject[] = [
     ],
     trendData: [{ week: "W22", value: 52 }, { week: "W23", value: 56 }, { week: "W24", value: 60 }, { week: "W25", value: 64 }, { week: "W26", value: 67 }],
     dependencies: [
-      { projectId: "pmo-hi-001", projectName: "UniSalute Digital Health Platform", type: "related", health: "green", description: "Provider network feeds platform availability", impactIfDelayed: "Platform launches with limited provider coverage" }
+      { projectId: "pmo-hi-001", projectName: "Health Platform Digital Health Platform", type: "related", health: "green", description: "Provider network feeds platform availability", impactIfDelayed: "Platform launches with limited provider coverage" }
     ],
     linkedVROProgramId: "vro-health-001"
   },
@@ -439,7 +439,7 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-hi-003",
     name: "Corporate Wellness Platform",
     bu: "Health Insurance",
-    description: "Developing SME-focused corporate wellness packages combining health insurance, prevention programs, and employee well-being analytics. Targeting 5,000 SME clients with modular health packages. Integration with UniSalute digital health ecosystem.",
+    description: "Developing SME-focused corporate wellness packages combining health insurance, prevention programs, and employee well-being analytics. Targeting 5,000 SME clients with modular health packages. Integration with Health Platform digital health ecosystem.",
     expectedROI: "€15m new SME revenue",
     roiValue: 15,
     priority: "medium",
@@ -448,7 +448,7 @@ export const enrichedProjects: EnrichedProject[] = [
     budget: { spent: 1.8, total: 3.5, unit: "€m" },
     timeline: { elapsed: 5, total: 12, unit: "months" },
     deliverables: { completed: 4, total: 10 },
-    risks: ["SME adoption pace uncertain", "GDPR employee health data processing complexity", "Integration with UniSalute platform dependency"],
+    risks: ["SME adoption pace uncertain", "GDPR employee health data processing complexity", "Integration with Health Platform platform dependency"],
     nextMilestone: "SME wellness pilot with 200 companies - Week 32",
     safe: {
       velocity: 40,
@@ -472,20 +472,20 @@ export const enrichedProjects: EnrichedProject[] = [
     ],
     trendData: [{ week: "W24", value: 28 }, { week: "W25", value: 32 }, { week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }],
     dependencies: [
-      { projectId: "pmo-hi-001", projectName: "UniSalute Digital Health Platform", type: "blocked-by", health: "green", description: "Built on UniSalute digital health ecosystem", impactIfDelayed: "Standalone wellness platform required" }
+      { projectId: "pmo-hi-001", projectName: "Health Platform Digital Health Platform", type: "blocked-by", health: "green", description: "Built on Health Platform digital health ecosystem", impactIfDelayed: "Standalone wellness platform required" }
     ],
     linkedVROProgramId: "vro-health-001"
   },
 
   // ============================================================================
   // AGENCY NETWORK - 3 Projects
-  // Source: Unipol Consolidated Interim Financial Report H1 2025
+  // Source: Enterprise Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-an-001",
     name: "Agency CRM Modernization",
     bu: "Agency Network",
-    description: "Deploying new CRM platform across 2,500 UnipolSai agencies replacing 12 legacy systems. Includes 360° customer view, cross-selling engine, automated policy renewals, and mobile-first agent workspace. Targeting 85% agency adoption and 50% reduction in policy issuance time.",
+    description: "Deploying new CRM platform across 2,500 Enterprise agencies replacing 12 legacy systems. Includes 360° customer view, cross-selling engine, automated policy renewals, and mobile-first agent workspace. Targeting 85% agency adoption and 50% reduction in policy issuance time.",
     expectedROI: "€55m distribution efficiency",
     roiValue: 55,
     priority: "critical",
@@ -571,16 +571,16 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-an-003",
     name: "Agent Training Academy Platform",
     bu: "Agency Network",
-    description: "Digital learning platform for 2,500+ UnipolSai agencies providing product training, regulatory compliance (IVASS), sales techniques, and digital tool adoption modules. Gamified learning paths with certification tracking and IVASS CPD compliance.",
+    description: "Digital learning platform for 2,500+ Enterprise agencies providing product training, regulatory compliance (Regulatory), sales techniques, and digital tool adoption modules. Gamified learning paths with certification tracking and Regulatory CPD compliance.",
     expectedROI: "€8m training efficiency",
     roiValue: 8,
     priority: "medium",
-    aiRecommendation: "Agents completing digital training modules showing 30% faster CRM adoption. IVASS CPD compliance tracking automated — reducing administrative burden by 60%. Recommend mandatory digital onboarding for new CRM rollout to accelerate adoption.",
+    aiRecommendation: "Agents completing digital training modules showing 30% faster CRM adoption. Regulatory CPD compliance tracking automated — reducing administrative burden by 60%. Recommend mandatory digital onboarding for new CRM rollout to accelerate adoption.",
     status: "green",
     budget: { spent: 1.2, total: 2.5, unit: "€m" },
     timeline: { elapsed: 4, total: 10, unit: "months" },
     deliverables: { completed: 5, total: 10 },
-    risks: ["Agent engagement with digital learning vs classroom preference", "IVASS CPD compliance requirements evolving", "Content localization for diverse agency profiles"],
+    risks: ["Agent engagement with digital learning vs classroom preference", "Regulatory CPD compliance requirements evolving", "Content localization for diverse agency profiles"],
     nextMilestone: "Platform launch with 50 training modules - Week 26",
     safe: {
       velocity: 46,
@@ -590,7 +590,7 @@ export const enrichedProjects: EnrichedProject[] = [
       epicId: "EPIC-AN-403",
       epicName: "Agent Development Platform",
       epicProgress: 50,
-      okr: { objective: "Achieve 80% agent engagement with digital training", keyResult: "100% IVASS CPD compliance via platform", progress: 48 },
+      okr: { objective: "Achieve 80% agent engagement with digital training", keyResult: "100% Regulatory CPD compliance via platform", progress: 48 },
       piTrend: [{ pi: "PI 24.2", velocity: 38, predictability: 74 }, { pi: "PI 24.3", velocity: 41, predictability: 77 }, { pi: "PI 24.4", velocity: 44, predictability: 80 }, { pi: "PI 25.1", velocity: 46, predictability: 82 }]
     },
     safeStage: "implementing",
@@ -611,74 +611,74 @@ export const enrichedProjects: EnrichedProject[] = [
 
   // ============================================================================
   // BANCASSURANCE - 3 Projects
-  // Source: Unipol Consolidated Interim Financial Report H1 2025
+  // Source: Enterprise Consolidated Interim Financial Report H1 2025
   // ============================================================================
   {
     id: "pmo-ba-001",
-    name: "BPER Uniport Platform",
-    bu: "Bancassurance",
-    description: "Bancassurance integration platform (Uniport) for 1,500 BPER Banca branches enabling insurance product distribution through banking channel. Includes real-time product shelf, automated underwriting, and embedded insurance at point of banking. Targeting €500m Non-Life GWP via bancassurance channel.",
+    name: "Partner Enterprise Portal Platform",
+    bu: "Distribution",
+    description: "Distribution integration platform (Enterprise Portal) for 1,500 Partner Banca branches enabling insurance product distribution through banking channel. Includes real-time product shelf, automated underwriting, and embedded insurance at point of banking. Targeting €500m Non-Life GWP via bancassurance channel.",
     expectedROI: "€85m bancassurance revenue",
     roiValue: 85,
     priority: "critical",
-    aiRecommendation: "BPER IT integration timeline at risk — API gateway delivery slipping 3 weeks. Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale. Home insurance bundling at bank mortgage origination could drive €80m additional GWP. Recommend escalating to joint steering committee.",
+    aiRecommendation: "Partner IT integration timeline at risk — API gateway delivery slipping 3 weeks. Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale. Home insurance bundling at bank mortgage origination could drive €80m additional GWP. Recommend escalating to joint steering committee.",
     status: "amber",
     budget: { spent: 14, total: 22, unit: "€m" },
     timeline: { elapsed: 10, total: 16, unit: "months" },
     deliverables: { completed: 10, total: 18 },
-    risks: ["BPER IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network", "Solvency II capital impact of expanded bancassurance book"],
-    nextMilestone: "Uniport pilot launch at 50 BPER branches - Week 34",
+    risks: ["Partner IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network", "Solvency II capital impact of expanded bancassurance book"],
+    nextMilestone: "Enterprise Portal pilot launch at 50 Partner branches - Week 34",
     safe: {
       velocity: 44,
       predictability: 76,
       flowEfficiency: 63,
       currentPI: "PI 25.1",
       epicId: "EPIC-BA-501",
-      epicName: "Bancassurance Scaling Engine",
+      epicName: "Distribution Scaling Engine",
       epicProgress: 46,
-      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 BPER branches on Uniport platform", progress: 40 },
+      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 Partner branches on Enterprise Portal platform", progress: 40 },
       piTrend: [{ pi: "PI 24.2", velocity: 37, predictability: 70 }, { pi: "PI 24.3", velocity: 39, predictability: 72 }, { pi: "PI 24.4", velocity: 42, predictability: 74 }, { pi: "PI 25.1", velocity: 44, predictability: 76 }]
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "BPER IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
+      { type: "warning", message: "Partner IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
       { type: "opportunity", message: "Home insurance bundling at bank mortgage origination could drive €80m additional GWP", confidence: 83, dataSource: "Distribution analytics" },
       { type: "prediction", message: "Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale", confidence: 79, dataSource: "User feedback analytics" }
     ],
     proactiveActions: [
-      { id: "pa-028", action: "Escalate BPER API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
+      { id: "pa-028", action: "Escalate Partner API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
       { id: "pa-029", action: "Deploy simplified UX for Non-Life product shelf based on branch feedback", impact: "Improve staff NPS to 75+", urgency: "this-week", type: "mitigate" },
-      { id: "pa-030", action: "Design mortgage-linked home insurance bundle for BPER launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
+      { id: "pa-030", action: "Design mortgage-linked home insurance bundle for Partner launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W26", value: 36 }, { week: "W27", value: 40 }, { week: "W28", value: 43 }, { week: "W29", value: 45 }, { week: "W30", value: 47 }],
     dependencies: [
-      { projectId: "pmo-ba-002", projectName: "Non-Life Bancassurance Products", type: "related", health: "green", description: "Product suite configures Uniport product shelf", impactIfDelayed: "Limited product availability at launch" },
+      { projectId: "pmo-ba-002", projectName: "Non-Life Distribution Products", type: "related", health: "green", description: "Product suite configures Enterprise Portal product shelf", impactIfDelayed: "Limited product availability at launch" },
       { projectId: "pmo-nm-002", projectName: "Non-Motor Product Factory", type: "blocked-by", health: "green", description: "Product factory supplies modular product configurations", impactIfDelayed: "Manual product configuration for bank channel" }
     ],
     linkedVROProgramId: "vro-banca-001"
   },
   {
     id: "pmo-ba-002",
-    name: "Non-Life Bancassurance Products",
-    bu: "Bancassurance",
+    name: "Non-Life Distribution Products",
+    bu: "Distribution",
     description: "Insurance product suite designed specifically for bank distribution channel. Includes simplified home, health, cyber, and SME products optimized for bank branch selling. Products designed for embedded insurance at point of banking transaction (mortgage, loan, account opening).",
     expectedROI: "€42m product revenue",
     roiValue: 42,
     priority: "high",
-    aiRecommendation: "Simplified home insurance product showing 3x higher conversion than standard agency product in pilot branches. Cyber insurance for SME banking clients represents untapped €25m market. Recommend launching cyber product alongside mortgage-linked home insurance for BPER pilot.",
+    aiRecommendation: "Simplified home insurance product showing 3x higher conversion than standard agency product in pilot branches. Cyber insurance for SME banking clients represents untapped €25m market. Recommend launching cyber product alongside mortgage-linked home insurance for Partner pilot.",
     status: "green",
     budget: { spent: 5.5, total: 8, unit: "€m" },
     timeline: { elapsed: 6, total: 12, unit: "months" },
     deliverables: { completed: 7, total: 12 },
-    risks: ["Product simplification vs coverage adequacy balance", "IVASS product approval timelines", "Bank compliance review process"],
-    nextMilestone: "3 bancassurance products IVASS approved - Week 28",
+    risks: ["Product simplification vs coverage adequacy balance", "Regulatory product approval timelines", "Bank compliance review process"],
+    nextMilestone: "3 bancassurance products Regulatory approved - Week 28",
     safe: {
       velocity: 49,
       predictability: 84,
       flowEfficiency: 72,
       currentPI: "PI 25.1",
       epicId: "EPIC-BA-502",
-      epicName: "Bancassurance Product Suite",
+      epicName: "Distribution Product Suite",
       epicProgress: 58,
       okr: { objective: "Launch 8 bancassurance-optimized products", keyResult: "Achieve 40% conversion rate in bank channel", progress: 55 },
       piTrend: [{ pi: "PI 24.2", velocity: 41, predictability: 76 }, { pi: "PI 24.3", velocity: 44, predictability: 79 }, { pi: "PI 24.4", velocity: 47, predictability: 82 }, { pi: "PI 25.1", velocity: 49, predictability: 84 }]
@@ -689,12 +689,12 @@ export const enrichedProjects: EnrichedProject[] = [
       { type: "opportunity", message: "Cyber insurance for SME banking clients represents untapped €25m market", confidence: 77, dataSource: "Market research" }
     ],
     proactiveActions: [
-      { id: "pa-031", action: "Launch cyber insurance product alongside mortgage-linked home for BPER pilot", impact: "Capture €25m untapped market", urgency: "this-week", type: "accelerate" },
-      { id: "pa-032", action: "Streamline IVASS product approval process with pre-submission consultation", impact: "Reduce approval time by 4 weeks", urgency: "this-month", type: "mitigate" }
+      { id: "pa-031", action: "Launch cyber insurance product alongside mortgage-linked home for Partner pilot", impact: "Capture €25m untapped market", urgency: "this-week", type: "accelerate" },
+      { id: "pa-032", action: "Streamline Regulatory product approval process with pre-submission consultation", impact: "Reduce approval time by 4 weeks", urgency: "this-month", type: "mitigate" }
     ],
     trendData: [{ week: "W22", value: 40 }, { week: "W23", value: 46 }, { week: "W24", value: 50 }, { week: "W25", value: 54 }, { week: "W26", value: 58 }],
     dependencies: [
-      { projectId: "pmo-ba-001", projectName: "BPER Uniport Platform", type: "related", health: "green", description: "Products configured for Uniport platform distribution", impactIfDelayed: "Products available but no distribution platform" },
+      { projectId: "pmo-ba-001", projectName: "Partner Enterprise Portal Platform", type: "related", health: "green", description: "Products configured for Enterprise Portal platform distribution", impactIfDelayed: "Products available but no distribution platform" },
       { projectId: "pmo-nm-002", projectName: "Non-Motor Product Factory", type: "related", health: "green", description: "Leverages modular product factory for rapid configuration", impactIfDelayed: "Manual product configuration" }
     ],
     linkedVROProgramId: "vro-banca-001"
@@ -702,7 +702,7 @@ export const enrichedProjects: EnrichedProject[] = [
   {
     id: "pmo-ba-003",
     name: "AI Enterprise Efficiency",
-    bu: "Bancassurance",
+    bu: "Distribution",
     description: "AI/ML automation across insurance operations including claims triage, document processing, fraud detection, and customer service automation. Enterprise-wide AI platform serving all business units with shared model serving infrastructure, MLOps pipeline, and Solvency II model governance framework.",
     expectedROI: "€75m operational efficiency",
     roiValue: 75,
@@ -749,16 +749,16 @@ export const enrichedProjects: EnrichedProject[] = [
 // LEGACY PROJECT MAPPINGS - For backward compatibility
 // ============================================================================
 
-// Map Unipol insurance segments
+// Map Enterprise insurance segments
 export const buMapping: Record<string, string> = {
   'Motor Insurance': 'Motor Insurance',
   'Non-Motor Insurance': 'Non-Motor Insurance',
   'Health Insurance': 'Health Insurance',
   'Agency Network': 'Agency Network',
-  'Bancassurance': 'Bancassurance'
+  'Distribution': 'Distribution'
 };
 
-// Get projects by Unipol business unit
+// Get projects by Enterprise business unit
 export function getProjectsByBU(bu: string): EnrichedProject[] {
   const mappedBU = buMapping[bu] || bu;
   return enrichedProjects.filter(p => p.bu === mappedBU);
@@ -887,16 +887,16 @@ const projectLinkMapping: Record<string, string> = {
   "pmo-nm-002": "proj-nonmotor-products",      // Non-Motor Product Factory
   "pmo-nm-003": "proj-nonmotor-property",      // Property Risk Assessment AI
   // Health Insurance
-  "pmo-hi-001": "proj-health-platform",        // UniSalute Digital Health Platform
+  "pmo-hi-001": "proj-health-platform",        // Health Platform Digital Health Platform
   "pmo-hi-002": "proj-health-network",         // Healthcare Provider Network Expansion
   "pmo-hi-003": "proj-health-wellness",        // Corporate Wellness Platform
   // Agency Network
   "pmo-an-001": "proj-agency-crm",             // Agency CRM Modernization
   "pmo-an-002": "proj-agency-quotation",       // Digital Quotation Engine
   "pmo-an-003": "proj-agency-training",        // Agent Training Academy Platform
-  // Bancassurance
-  "pmo-ba-001": "proj-banca-uniport",          // BPER Uniport Platform
-  "pmo-ba-002": "proj-banca-products",         // Non-Life Bancassurance Products
+  // Distribution
+  "pmo-ba-001": "proj-banca-uniport",          // Partner Enterprise Portal Platform
+  "pmo-ba-002": "proj-banca-products",         // Non-Life Distribution Products
   "pmo-ba-003": "proj-banca-ai"                // AI Enterprise Efficiency
 };
 

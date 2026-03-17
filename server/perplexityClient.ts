@@ -682,7 +682,7 @@ export async function getSegmentNumbersDirect(
 
   const co = companyCtx(companyName, websiteUrl, industry, country);
   const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)"
-    : country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
+    : country === "Italy" ? "Regulatory" : country === "Germany" ? "BaFin" : "the local insurance regulator";
 
   const query = `What are the business divisions and segments of ${co}?
 

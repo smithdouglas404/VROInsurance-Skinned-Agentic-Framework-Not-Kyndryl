@@ -212,7 +212,7 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
     evidenceStrength: 'strong'
   },
   {
-    initiative: 'Uniport Bancassurance Platform',
+    initiative: 'Enterprise Portal Distribution Platform',
     kpiImpact: [
       { kpi: 'Non-Life Premium Growth', contribution: '+€280M', confidence: 88 },
       { kpi: 'Customer Self-Service Rate', contribution: '+12%', confidence: 78 }

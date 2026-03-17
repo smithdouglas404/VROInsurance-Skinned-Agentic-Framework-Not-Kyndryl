@@ -241,7 +241,7 @@ export const GROUP_FUNCTIONS = [
   'Non-Motor Insurance',
   'Health Insurance',
   'Agency Network',
-  'Bancassurance'
+  'Distribution'
 ] as const;
 
 export type GroupFunction = typeof GROUP_FUNCTIONS[number];

@@ -134,7 +134,7 @@ const MCP_TOOLS: MCPToolDefinition[] = [
   },
   {
     name: "openproject_sync_to_dashboard",
-    description: "Sync all work packages from an OpenProject project into the Unipol dashboard database with SAFe ontology mapping (Epics, Features, Stories, Tasks).",
+    description: "Sync all work packages from an OpenProject project into the Enterprise dashboard database with SAFe ontology mapping (Epics, Features, Stories, Tasks).",
     inputSchema: {
       type: "object",
       properties: {
@@ -176,7 +176,7 @@ const MCP_TOOLS: MCPToolDefinition[] = [
   },
   {
     name: "dashboard_get_safe_hierarchy",
-    description: "Get the current SAFe hierarchy from the Unipol dashboard database: Strategic Themes → Value Streams → ARTs → Epics → Features → Stories.",
+    description: "Get the current SAFe hierarchy from the Enterprise dashboard database: Strategic Themes → Value Streams → ARTs → Epics → Features → Stories.",
     inputSchema: {
       type: "object",
       properties: {},

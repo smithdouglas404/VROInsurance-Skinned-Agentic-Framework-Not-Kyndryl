@@ -143,10 +143,10 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
     
     const complianceNotes: string[] = [];
     if (maxAge > 80) complianceNotes.push('Maximum age exceeds industry standard (80). Requires actuarial review.');
-    if (minAge < 18) complianceNotes.push('Cannot set minimum age below 18 (IVASS regulatory requirement).');
+    if (minAge < 18) complianceNotes.push('Cannot set minimum age below 18 (Regulatory regulatory requirement).');
     if (survivalDays < 7) complianceNotes.push('Survival period below 7 days significantly increases fraud risk.');
     if (survivalDays === 0) complianceNotes.push('Zero survival period is unprecedented. Board approval required.');
-    if (!includeTerminalIllness) complianceNotes.push('Removing terminal illness cover requires board approval and IVASS notification.');
+    if (!includeTerminalIllness) complianceNotes.push('Removing terminal illness cover requires board approval and Regulatory notification.');
     if (ageDiff > 5) complianceNotes.push('Significant age expansion (+5 years) requires premium recalculation by actuarial team.');
     if (terminalMonths > 12) complianceNotes.push('Extended terminal illness period (>12 months) increases claims exposure.');
     if (wouldHaveBeenEligible > 1000) complianceNotes.push(`Large customer expansion (${wouldHaveBeenEligible.toLocaleString()}) requires capacity review.`);
@@ -695,7 +695,7 @@ function ImpactCard({ title, value, description, trend }: {
 }
 
 function ComplianceNote({ note }: { note: string }) {
-  const isWarning = note.includes('require') || note.includes('IVASS') || note.includes('board');
+  const isWarning = note.includes('require') || note.includes('Regulatory') || note.includes('board');
   return (
     <div className={`flex items-start gap-3 p-3 rounded-lg ${isWarning ? 'bg-amber-50 border border-amber-200' : 'bg-gray-50 border border-gray-200'}`}>
       <AlertCircle size={18} className={isWarning ? 'text-amber-500' : 'text-gray-500'} />

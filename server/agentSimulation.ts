@@ -19,9 +19,9 @@ const PROJECTS = [
   'Non-Motor Insurance Digital Underwriting',
   'Health Insurance Portal Transformation',
   'Agency Network Management System',
-  'Bancassurance Integration Platform',
-  'UnipolSai Telematics & IoT Platform',
-  'Unipol Cybersecurity Enhancement',
+  'Distribution Integration Platform',
+  'Telematics & IoT Platform',
+  'Cybersecurity Enhancement Program',
   'Customer 360 Data Platform',
 ];
 
@@ -98,8 +98,8 @@ const WORKFLOW_TEMPLATES = {
 };
 
 const METRICS = ['Combined Ratio', 'Solvency II ratio', 'loss ratio', 'claims frequency', 'reserve adequacy', 'telematics penetration', 'GWP growth', 'Nat Cat exposure', 'DORA compliance score', 'premium retention rate'];
-const ISSUES = ['loss ratio drift', 'reserve shortfall', 'IVASS compliance gap', 'reinsurance treaty renewal delay', 'Solvency II capital buffer erosion', 'claims processing backlog', 'DORA remediation delay', 'Nat Cat model recalibration needed'];
-const ACTIONS = ['reserve strengthening', 'reinsurance placement', 'IVASS filing preparation', 'capital optimization', 'claims triage acceleration', 'underwriting guideline update', 'Solvency II SCR recalculation', 'premium adequacy review', 'Nat Cat exposure rebalancing'];
+const ISSUES = ['loss ratio drift', 'reserve shortfall', 'regulatory compliance gap', 'reinsurance treaty renewal delay', 'Solvency II capital buffer erosion', 'claims processing backlog', 'DORA remediation delay', 'Nat Cat model recalibration needed'];
+const ACTIONS = ['reserve strengthening', 'reinsurance placement', 'regulatory filing preparation', 'capital optimization', 'claims triage acceleration', 'underwriting guideline update', 'Solvency II SCR recalculation', 'premium adequacy review', 'Nat Cat exposure rebalancing'];
 
 function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -159,25 +159,25 @@ function generateWorkflowActivity(): InsertAgentActivityLog {
 const INTERVENTION_TYPES: string[] = ['budget', 'timeline', 'resource', 'quality', 'dependency'];
 const SELF_APPROVED_ACTIONS = [
   { action: 'Recalibrated Motor CoR forecast model', impact: 'Improved forecast accuracy by 0.3pp — now projecting 93.8% vs 94.2% actual' },
-  { action: 'Automated IVASS Reg. 40 reporting data extraction', impact: 'Reduced reporting preparation time from 5 days to 8 hours' },
+  { action: 'Automated Regulatory reporting data extraction', impact: 'Reduced reporting preparation time from 5 days to 8 hours' },
   { action: 'Rebalanced claims handler capacity across Motor and Non-Motor', impact: 'Reduced average claims settlement time by 1.2 days' },
   { action: 'Updated Solvency II SCR internal model parameters', impact: 'Optimized capital buffer calculation — €45m capital efficiency gain identified' },
   { action: 'Triggered automated reinsurance treaty renewal reminder', impact: 'Ensured timely placement of XoL program renewal 90 days ahead' },
   { action: 'Sent Combined Ratio improvement milestone to Steering Committee', impact: 'Non-Motor CoR reached 92.9% — 0.1pp ahead of 93% target' },
   { action: 'Notified CUO of telematics penetration milestone', impact: 'Unibox adoption reached 40% of Motor portfolio — on trajectory to 45% by Q4' },
-  { action: 'Generated IVASS quarterly supervisory report draft', impact: 'Pre-populated 85% of IVASS submission fields from automated data feeds' },
+  { action: 'Generated quarterly supervisory report draft', impact: 'Pre-populated 85% of regulatory submission fields from automated data feeds' },
   { action: 'Coordinated cross-BU loss ratio review', impact: 'Identified €12m reserve strengthening need in Health bodily injury claims' },
   { action: 'Shared Nat Cat model recalibration results', impact: 'Updated Po Valley flood risk factors following 2024 event data integration' },
   { action: 'Validated IFRS 17 CSM amortization calculations', impact: 'Confirmed Life segment CSM release aligned with services rendered pattern' },
   { action: 'Automated DORA ICT incident classification', impact: 'Reduced incident triage time by 65% across Group entities' },
   { action: 'Initiated proactive reserve adequacy review', impact: 'Motor bodily injury reserves adequate at 95th percentile confidence' },
-  { action: 'Pre-emptively escalated BPER integration timeline risk', impact: 'Bancassurance product onboarding accelerated by 3 weeks' },
+  { action: 'Pre-emptively escalated partner integration timeline risk', impact: 'Distribution product onboarding accelerated by 3 weeks' },
   { action: 'Updated TCFD/SFDR climate disclosure data', impact: 'ESG reporting aligned with 2025 CSRD requirements ahead of deadline' },
 ];
 
 const PENDING_ALERTS = [
   { title: 'Motor Combined Ratio Drift', description: 'Motor CoR trending to 94.5% — 2.5pp above 92% target. Pricing adequacy review recommended.', severity: 'high', type: 'budget' },
-  { title: 'IVASS Reg. 40 Filing Deadline', description: 'IVASS quarterly supervisory filing due in 3 weeks. Data validation 72% complete.', severity: 'critical', type: 'timeline' },
+  { title: 'Regulatory Filing Deadline', description: 'Quarterly supervisory filing due in 3 weeks. Data validation 72% complete.', severity: 'critical', type: 'timeline' },
   { title: 'Claims Reserve Adequacy Warning', description: 'Health bodily injury reserves trending below 90th percentile confidence. Actuarial review triggered.', severity: 'high', type: 'quality' },
   { title: 'Solvency II Capital Buffer Erosion', description: 'Solvency II ratio declined 5pp to 215%. SCR recalculation in progress.', severity: 'high', type: 'budget' },
   { title: 'Reinsurance Treaty Renewal Risk', description: 'XoL program renewal 60 days out. Market conditions hardening — early placement recommended.', severity: 'medium', type: 'risk' },

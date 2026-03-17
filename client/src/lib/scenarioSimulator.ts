@@ -146,8 +146,8 @@ const DELIVERY_SCENARIOS: ScenarioTemplate[] = [
 ];
 
 const PROJECT_NAMES = [
-  'Smart Move Telematics', 'Digital FNOL Platform', 'SiSalute Health Portal', 'Solvency II Engine',
-  'UniSalute AI Triage', 'BPER Bancassurance Integration', 'Claims Automation', 'Agent Digital Dashboard'
+  'Connected Analytics Platform', 'Digital Claims Platform', 'Health Services Portal', 'Regulatory Reporting Engine',
+  'AI Triage System', 'Partner Distribution Integration', 'Claims Automation', 'Agent Digital Dashboard'
 ];
 
 const TEAM_NAMES = ['Motor Underwriting', 'Claims Operations', 'Health Services', 'Actuarial', 'Distribution'];

@@ -84,12 +84,12 @@ export const executivePersonas: Persona[] = [
     name: "Giovanni Ferrara",
     role: "Chief Risk Officer",
     avatar: "🛡️",
-    responsibilities: ["Risk framework", "Solvency II compliance", "IVASS regulatory compliance", "Emerging risks"],
+    responsibilities: ["Risk framework", "Solvency compliance", "Regulatory compliance", "Emerging risks"],
     alertTypes: ["risk", "compliance", "climate"],
   },
   {
     id: "cio",
-    name: "Direzione Investimenti",
+    name: "Investment Director",
     role: "Chief Investment Officer",
     avatar: "📊",
     responsibilities: ["Asset allocation", "Investment performance", "ESG integration", "Market strategy"],
@@ -97,7 +97,7 @@ export const executivePersonas: Persona[] = [
   },
 ];
 
-// Real-time AI Alerts based on Unipol data
+// Real-time AI Alerts based on company data
 export const liveAIAlerts: AIAlert[] = [
   {
     id: "alert-001",
@@ -105,8 +105,8 @@ export const liveAIAlerts: AIAlert[] = [
     severity: "critical",
     status: "pending",
     title: "Motor MTPL Portfolio Opportunity",
-    message: "AI detected 3 insurance portfolio segments showing pricing optimization signals in Northern Italy regions",
-    insight: "Based on claims frequency analysis and regional risk assessment, these segments represent €180m motor pricing optimization potential",
+    message: "AI detected 3 portfolio segments showing pricing optimization signals across key regions",
+    insight: "Based on claims frequency analysis and regional risk assessment, these segments represent significant pricing optimization potential",
     prediction: "78% probability of margin improvement within 6 months if pricing adjustments implemented within 2 weeks",
     confidence: 0.85,
     targetPersona: "ceo",
@@ -147,7 +147,7 @@ export const liveAIAlerts: AIAlert[] = [
       "Run sensitivity analysis on reserve adequacy",
       "Prepare Board Risk Committee briefing",
     ],
-    relatedMetrics: ["Solvency II Coverage", "Nat Cat Risk Capital", "Flood Exposure Assumptions"],
+    relatedMetrics: ["Solvency Coverage", "Nat Cat Risk Capital", "Flood Exposure Assumptions"],
   },
   {
     id: "alert-003",
@@ -181,7 +181,7 @@ export const liveAIAlerts: AIAlert[] = [
     status: "pending",
     title: "Investment Portfolio ESG Alignment Drift",
     message: "Q4 analysis shows investment portfolio temperature at 2.4°C vs 2.2°C target pathway",
-    insight: "Driven by increased high-carbon asset valuations in Unipol investment portfolio. 37% financed emissions reduction still on track",
+    insight: "Driven by increased high-carbon asset valuations in investment portfolio. 37% financed emissions reduction still on track",
     prediction: "Without intervention, 2030 target pathway breach probability increases to 35%",
     confidence: 0.78,
     targetPersona: "cio",
@@ -204,8 +204,8 @@ export const liveAIAlerts: AIAlert[] = [
     type: "compliance",
     severity: "info",
     status: "actioned",
-    title: "IVASS Regulatory Compliance Review Due",
-    message: "Annual IVASS regulatory compliance board attestation required within 21 days",
+    title: "Regulatory Compliance Review Due",
+    message: "Annual regulatory compliance board attestation required within 21 days",
     insight: "All division attestations received. Motor division flagged 2 minor gaps in policyholder communication journey",
     confidence: 0.95,
     targetPersona: "cro",
@@ -219,7 +219,7 @@ export const liveAIAlerts: AIAlert[] = [
     suggestedActions: [
       "Schedule Board sign-off meeting",
       "Review Motor division remediation plan",
-      "Prepare IVASS submission package",
+      "Prepare regulatory submission package",
     ],
     relatedMetrics: ["Regulatory Compliance Score", "Policyholder Outcomes", "Complaints Ratio"],
   },
@@ -228,9 +228,9 @@ export const liveAIAlerts: AIAlert[] = [
     type: "governance",
     severity: "critical",
     status: "pending",
-    title: "BPER Bancassurance Integration Milestone",
-    message: "Major integration governance checkpoint: BPER bancassurance distribution channel milestone approaching",
-    insight: "€500m bancassurance GWP target on track. Capital allocation decision required for distribution expansion",
+    title: "Partner Distribution Integration Milestone",
+    message: "Major integration governance checkpoint: partner distribution channel milestone approaching",
+    insight: "€500m distribution GWP target on track. Capital allocation decision required for distribution expansion",
     prediction: "Market conditions optimal for expanded product rollout within 48 hours of milestone completion",
     confidence: 0.88,
     targetPersona: "ceo",
@@ -246,7 +246,7 @@ export const liveAIAlerts: AIAlert[] = [
       "Finalize distribution partner communication",
       "Approve expanded product rollout mandate",
     ],
-    relatedMetrics: ["Bancassurance GWP", "Distribution Efficiency", "Strategic Flexibility"],
+    relatedMetrics: ["Distribution GWP", "Distribution Efficiency", "Strategic Flexibility"],
   },
 ];
 
@@ -338,7 +338,7 @@ export const governanceTasks: GovernanceTask[] = [
   },
   {
     id: "task-003",
-    title: "BPER Integration Capital Allocation",
+    title: "Partner Integration Capital Allocation",
     description: "Finalize distribution expansion plan and partner communications",
     assignee: "cfo",
     status: "pending",

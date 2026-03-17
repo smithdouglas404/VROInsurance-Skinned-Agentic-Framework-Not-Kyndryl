@@ -36,7 +36,7 @@ export function MarketShareChart() {
     name: c.name.length > 15 ? c.name.substring(0, 12) + "..." : c.name,
     volume: c.prtVolume2024,
     share: c.marketShare,
-    isUnipol: c.name === companyName
+    isActiveCompany: c.name === companyName
   })).sort((a, b) => b.volume - a.volume);
 
   return (
@@ -68,7 +68,7 @@ export function MarketShareChart() {
               />
               <Bar dataKey="volume" radius={[0, 4, 4, 0]}>
                 {data.map((entry, index) => (
-                  <Cell key={index} fill={entry.isUnipol ? UNI_BLUE : COMPETITOR_GRAY} />
+                  <Cell key={index} fill={entry.isActiveCompany ? UNI_BLUE : COMPETITOR_GRAY} />
                 ))}
               </Bar>
             </BarChart>
@@ -169,8 +169,8 @@ export function YearOverYearChart() {
 
 export function CompetitorCards() {
   const { companyName: configCompanyName, primaryColor: configPrimaryColor } = useCompanyConfig();
-  const topCompetitors = industryBenchmarks.filter(c => c.name !== configCompanyName && c.name !== "Unipol Assicurazioni").slice(0, 4);
-  const unipol = industryBenchmarks.find(c => c.name === configCompanyName || c.name === "Unipol Assicurazioni")!;
+  const topCompetitors = industryBenchmarks.filter(c => c.name !== configCompanyName).slice(0, 4);
+  const activeCompany = industryBenchmarks.find(c => c.name === configCompanyName)!;
 
   return (
     <Card className="bg-card" data-testid="card-competitor-comparison">
@@ -190,15 +190,15 @@ export function CompetitorCards() {
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold" style={{ color: configPrimaryColor }}>{configCompanyName}</span>
-            <span className="text-2xl font-bold text-[var(--color-brand-primary)]">€{unipol.prtVolume2024}bn</span>
+            <span className="text-2xl font-bold text-[var(--color-brand-primary)]">€{activeCompany.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
-            <span>{unipol.transactions2024} projects</span>
+            <span>{activeCompany.transactions2024} projects</span>
             <span>•</span>
-            <span>{unipol.marketShare}% market share</span>
+            <span>{activeCompany.marketShare}% market share</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
-            {unipol.notableDeals.map((deal, i) => (
+            {activeCompany.notableDeals.map((deal, i) => (
               <Badge key={i} variant="secondary" className="text-xs">{deal}</Badge>
             ))}
           </div>
@@ -226,7 +226,7 @@ export function CompetitorCards() {
               <div className="mt-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
                 <div 
                   className="h-1.5 rounded-full bg-gray-400"
-                  style={{ width: `${(competitor.prtVolume2024 / unipol.prtVolume2024) * 100}%` }}
+                  style={{ width: `${(competitor.prtVolume2024 / activeCompany.prtVolume2024) * 100}%` }}
                 />
               </div>
             </motion.div>
@@ -245,7 +245,7 @@ export function MarketOverview() {
           <Target size={18} className="text-[var(--color-brand-primary)]" />
           Italian Insurance Market Overview
         </CardTitle>
-        <CardDescription>Source: IVASS Insurance Data 2024, ANIA Market Research</CardDescription>
+        <CardDescription>Source: Insurance Industry Data 2024, Market Research</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

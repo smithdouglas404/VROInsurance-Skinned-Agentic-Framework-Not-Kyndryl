@@ -471,13 +471,13 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     'Q4 Portfolio Performance',
     'high',
     'integrated-management',
-    'Value realization trending 18% below forecast. Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), UniSalute Health Platform (-6%). Combined impact: €42M value gap.'
+    'Value realization trending 18% below forecast. Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: €42M value gap.'
   );
   
   setTimeout(() => {
     sendAgentMessage('integrated-management', ['integrated-management', 'finops'], 'insight',
       'Value Realization Gap Analysis',
-      'Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), UniSalute Health Platform (-6%). Combined impact: €42M value gap.',
+      'Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: €42M value gap.',
       'high');
     
     if (discussionResult) {

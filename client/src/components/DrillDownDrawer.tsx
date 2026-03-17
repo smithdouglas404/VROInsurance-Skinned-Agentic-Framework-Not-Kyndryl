@@ -100,7 +100,7 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   if (entityName.includes('risk') || entityName.includes('mitigation')) {
     return {
       aiInsight: "Insurance risk mitigation actions required. Governance agent identified critical items: DORA compliance at 62% (January deadline), Motor CoR 2.2pp above target, Nat Cat exposure concentration in Po Valley. Solvency II ratio at 220% provides buffer but requires monitoring.",
-      summary: "Regulatory risk elevated with DORA and IVASS deadlines approaching. Governance agent tracking remediation at 62%. Reinsurance XoL renewal due in 60 days — market hardening may impact terms."
+      summary: "Regulatory risk elevated with DORA and Regulatory deadlines approaching. Governance agent tracking remediation at 62%. Reinsurance XoL renewal due in 60 days — market hardening may impact terms."
     };
   }
   
@@ -977,7 +977,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'On-Time Rate': '87%'
       },
       projectBreakdown: [
-        { name: 'IVASS Solvency II Attestation', value: 'Complete', budget: 'On schedule' },
+        { name: 'Regulatory Solvency II Attestation', value: 'Complete', budget: 'On schedule' },
         { name: 'DDL 1182 Nat Cat Product Filing', value: 'Complete', budget: '1 day ahead' },
         { name: 'DORA ICT Risk Framework Review', value: 'Complete', budget: 'On schedule' },
         { name: 'IDD Distribution Compliance Audit', value: 'In Review', budget: 'Due in 4 days' }
@@ -999,16 +999,16 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       projectBreakdown: [
         { name: 'Environmental Compliance Audit', value: 'High', budget: 'Due: 4 days' },
         { name: 'Q1 Rate Case Filing Review', value: 'Medium', budget: 'Due: 8 days' },
-        { name: 'IVASS Attestation', value: 'Medium', budget: 'Due: 12 days' },
+        { name: 'Regulatory Attestation', value: 'Medium', budget: 'Due: 12 days' },
         { name: 'Board ESG Report Approval', value: 'Low', budget: 'Due: 20 days' }
       ],
       pendingAlerts: [
         { id: 'pending-1', title: 'Environmental Compliance Audit', severity: 'critical', description: 'Regulatory submission deadline approaching', dueDate: '4 days', actionLabel: 'Start Audit', agent: 'Governance Agent' },
-        { id: 'pending-2', title: 'Q1 Regulatory Filing Review', severity: 'warning', description: 'IVASS regulatory filing documentation', dueDate: '8 days', actionLabel: 'Begin Review', agent: 'Governance Agent' },
-        { id: 'pending-3', title: 'IVASS Attestation', severity: 'warning', description: 'Annual cybersecurity compliance attestation', dueDate: '12 days', actionLabel: 'Schedule', agent: 'TMO Agent' },
+        { id: 'pending-2', title: 'Q1 Regulatory Filing Review', severity: 'warning', description: 'Regulatory regulatory filing documentation', dueDate: '8 days', actionLabel: 'Begin Review', agent: 'Governance Agent' },
+        { id: 'pending-3', title: 'Regulatory Attestation', severity: 'warning', description: 'Annual cybersecurity compliance attestation', dueDate: '12 days', actionLabel: 'Schedule', agent: 'TMO Agent' },
         { id: 'pending-4', title: 'Board ESG Report Approval', severity: 'info', description: 'Q4 sustainability metrics for board', dueDate: '20 days', actionLabel: 'Prepare Report', agent: 'Integrated Management Agent' }
       ],
-      insight: 'Environmental Compliance Audit requires immediate attention - currently 1 day from due date. IVASS Attestation on track but needs scheduling.',
+      insight: 'Environmental Compliance Audit requires immediate attention - currently 1 day from due date. Regulatory Attestation on track but needs scheduling.',
       summary: '4 governance actions pending. Governance Agent recommends prioritizing Environmental Compliance Audit to maintain SLA compliance.'
     },
     'governance-compliance': {
@@ -1017,14 +1017,14 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       metrics: {
         'Current Score': '93%',
         'Target': '95%',
-        'IVASS Compliance': '98%',
+        'Regulatory Compliance': '98%',
         'Solvency II': '91%',
-        'IVASS Cybersecurity': '94%',
+        'Regulatory Cybersecurity': '94%',
         'ANIA Standards': '89%'
       },
       projectBreakdown: [
-        { name: 'IVASS Regulatory Compliance', value: '98%', budget: 'Excellent' },
-        { name: 'IVASS Cybersecurity', value: '94%', budget: 'On Track' },
+        { name: 'Regulatory Regulatory Compliance', value: '98%', budget: 'Excellent' },
+        { name: 'Regulatory Cybersecurity', value: '94%', budget: 'On Track' },
         { name: 'Solvency II Risk Reporting', value: '91%', budget: 'Needs Attention' },
         { name: 'ANIA Standards Compliance', value: '89%', budget: 'Under Review' }
       ],
@@ -1032,7 +1032,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         { id: 'comp-1', title: 'Solvency II Reporting Gap', severity: 'warning', description: 'Risk reporting 4% below target', dueDate: 'Ongoing', actionLabel: 'View Gap Analysis', agent: 'Governance Agent' },
         { id: 'comp-2', title: 'ANIA Standards Review', severity: 'info', description: 'Standards filing under regulatory review', dueDate: 'Q2 2026', actionLabel: 'Track Status', agent: 'Risk Agent' }
       ],
-      insight: 'Overall compliance at 93% with IVASS leading at 98%. Solvency II and ANIA areas need focus to reach 95% target.',
+      insight: 'Overall compliance at 93% with Regulatory leading at 98%. Solvency II and ANIA areas need focus to reach 95% target.',
       summary: 'Strong regulatory compliance posture. Governance Agent monitoring 4 active regulatory areas with automated tracking.'
     },
     'governance-high-risks': {
@@ -1048,13 +1048,13 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       projectBreakdown: [
         { name: 'Catastrophe Event Exposure', value: 'Critical', budget: '€1.2B potential impact' },
         { name: 'Digital Transformation Delays', value: 'Severe', budget: '3 projects affected' },
-        { name: 'IVASS Audit Finding', value: 'Severe', budget: 'Remediation in progress' },
+        { name: 'Regulatory Audit Finding', value: 'Severe', budget: 'Remediation in progress' },
         { name: 'Supply Chain Constraints', value: 'Severe', budget: 'Vendor delays' }
       ],
       pendingAlerts: [
         { id: 'risk-1', title: 'Catastrophe Event Exposure', severity: 'critical', description: 'Risk mitigation 85% complete - accelerate remaining 15%', dueDate: 'June 1', actionLabel: 'View Mitigation Plan', agent: 'Risk Agent' },
         { id: 'risk-2', title: 'Digital Transformation Delays', severity: 'warning', description: '3 projects delayed due to vendor issues', dueDate: 'Ongoing', actionLabel: 'Review Timeline', agent: 'TMO Agent' },
-        { id: 'risk-3', title: 'IVASS Audit Finding', severity: 'warning', description: 'Data access control remediation needed', dueDate: '30 days', actionLabel: 'Assign Resources', agent: 'Governance Agent' },
+        { id: 'risk-3', title: 'Regulatory Audit Finding', severity: 'warning', description: 'Data access control remediation needed', dueDate: '30 days', actionLabel: 'Assign Resources', agent: 'Governance Agent' },
         { id: 'risk-4', title: 'Supply Chain Constraints', severity: 'warning', description: 'Platform delivery delays from suppliers', dueDate: 'Q2 2026', actionLabel: 'Contact Vendors', agent: 'Planning Agent' }
       ],
       insight: 'Catastrophe Event Exposure is the highest risk with potential €1.2B impact. Risk mitigation program 85% complete. 3 risks have active mitigation plans.',
@@ -1072,7 +1072,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       },
       projectBreakdown: [
         { name: 'Underwriting Risk', value: '4 sub-risks', budget: 'Nat Cat, Motor, Health, Life' },
-        { name: 'Regulatory Risk', value: '4 sub-risks', budget: 'IVASS, Solvency II, EIOPA, DDL 1182' },
+        { name: 'Regulatory Risk', value: '4 sub-risks', budget: 'Regulatory, Solvency II, EIOPA, DDL 1182' },
         { name: 'Market Risk', value: '4 sub-risks', budget: 'Interest rate, BTP spread, Equity, Real estate' },
         { name: 'Technology & Cyber Risk', value: '4 sub-risks', budget: 'DORA, AI/ML, Data privacy' }
       ],
@@ -1572,9 +1572,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     'vro-metric-004': 'Intervene immediately on the 3 red-status projects (13% of portfolio) dragging success rate to 61%. Assign TMO recovery leads, reset milestones, and escalate vendor-related blockers. Converting just 2 amber projects to green would lift the rate to 70%.',
     'vro-metric-005': 'Close the 2-point velocity gap by sharing best practices from Enterprise Technology (62 pts) with Motor Insurance (51 pts) and Corporate (48 pts). Sprint commitment at 96% shows capacity planning is solid — the gap is in execution speed, not planning.',
     'governance-decisions': 'Complete the Environmental Compliance Audit review within 4 days to maintain the 87% on-time governance rate. Queue the next cycle decisions early to avoid end-of-quarter bottlenecks.',
-    'governance-pending': 'Prioritize the Environmental Compliance Audit (due in 4 days) — regulatory submission deadline is non-negotiable. Begin IVASS Attestation scheduling now to avoid last-minute resource conflicts.',
+    'governance-pending': 'Prioritize the Environmental Compliance Audit (due in 4 days) — regulatory submission deadline is non-negotiable. Begin Regulatory Attestation scheduling now to avoid last-minute resource conflicts.',
     'governance-compliance': 'Close the Solvency II reporting gap (91% vs 95% target) by completing the risk data integration project. ANIA Standards (89%) need a dedicated compliance workstream in Q2 to reach target.',
-    'governance-high-risks': 'Accelerate the remaining 15% of the Catastrophe Event Exposure mitigation plan — this is the €1.2B exposure item. Assign dedicated resources to the IVASS Audit Finding remediation (data access controls) before the 30-day regulatory deadline.',
+    'governance-high-risks': 'Accelerate the remaining 15% of the Catastrophe Event Exposure mitigation plan — this is the €1.2B exposure item. Assign dedicated resources to the Regulatory Audit Finding remediation (data access controls) before the 30-day regulatory deadline.',
     'governance-cro': 'Resolve the 2 executive escalations this week: Claims Reliability decision (3-day deadline) and Vendor Contract renegotiation (7-day deadline). Schedule the CRO quarterly risk review for February to maintain governance cadence.',
     'planning-phase': 'Secure 3 senior developers for Phase 4 (Testing) preparation — resource request due in 14 days. Follow up on the external API access dependency with the vendor to unblock integration work in the current Development phase.',
     'planning-progress': 'Address the 5% schedule variance in Corporate Projects (61% complete vs 72% for Motor). Conduct a recovery planning session with the 3 delayed project leads. Motor Insurance is ahead and can serve as a template for process improvements.',

@@ -1,7 +1,7 @@
-// Unipol Group Consolidated Financial Data - 9M25 Actuals with Strategic Plan Targets
+// Insurance Group Consolidated Financial Data - 9M25 Actuals with Strategic Plan Targets
 // Sources: 9M25 Consolidated Results (7 Nov 2025)
-//          Unipol Corporate Presentation December 2025
-//          Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better" (approved 27 March 2025)
+//          Enterprise Corporate Presentation December 2025
+//          Enterprise 2025-2027 Strategic Plan "Stronger|Faster|Better" (approved 27 March 2025)
 export const lgAnnualReportData = {
   prtVolume: { 
     actual2023: 15.1,
@@ -25,7 +25,7 @@ export const lgAnnualReportData = {
     actual2025: 110, 
     target2027: 200, 
     unit: "€m", 
-    source: "Unipol Corporate Presentation December 2025, p.34" 
+    source: "Enterprise Corporate Presentation December 2025, p.34" 
   },
   claimsSettlement: { 
     actual2023: 42,
@@ -49,7 +49,7 @@ export const lgAnnualReportData = {
     actual2025: 240, 
     target2027: 350, 
     unit: "€m", 
-    source: "Unipol Corporate Presentation December 2025, p.45" 
+    source: "Enterprise Corporate Presentation December 2025, p.45" 
   },
   benefitsRealization: { 
     actual2023: 38,
@@ -57,7 +57,7 @@ export const lgAnnualReportData = {
     actual2025: 68, 
     target2027: 85, 
     unit: "%", 
-    source: "Unipol Corporate Presentation December 2025, p.52" 
+    source: "Enterprise Corporate Presentation December 2025, p.52" 
   },
   overheadReduction: { 
     actual2023: 145,
@@ -78,7 +78,7 @@ export const lgAnnualReportData = {
 };
 
 // Italian Insurance Industry Benchmarks 2024 - Competitor Comparison
-// Source: IVASS Italian Insurance Data 2024, ANIA Industry Report
+// Source: Regulatory Italian Insurance Data 2024, ANIA Industry Report
 export interface IndustryCompetitor {
   name: string;
   prtVolume2024: number;  // GWP (€bn)
@@ -90,11 +90,11 @@ export interface IndustryCompetitor {
 
 export const industryBenchmarks: IndustryCompetitor[] = [
   {
-    name: "Unipol Assicurazioni",
+    name: "Insurance Group",
     prtVolume2024: 16.9,
     transactions2024: 12.8,
     marketShare: 18.0,
-    notableDeals: ["BPER Bancassurance €1.2bn", "UniSalute Health €890m", "Linear Direct €650m"],
+    notableDeals: ["Partner Bankssurance €1.2bn", "Health Platform Health €890m", "Linear Direct €650m"],
     strengths: ["Italian market leader", "Largest agency network", "Integrated bancassurance model"]
   },
   {
@@ -149,11 +149,11 @@ export const ukPrtMarketData = {
   marketGrowthRate: 17.3,  // % actual 2024 growth
   projectedVolume2025: 168,  // €bn estimated (based on 14.5% growth in Q1 2025)
   unit: "€bn",
-  source: "IVASS/ANIA Italian Insurance Market Data 2024, 9M25 Consolidated Results (7 Nov 2025)"
+  source: "Regulatory/ANIA Italian Insurance Market Data 2024, 9M25 Consolidated Results (7 Nov 2025)"
 };
 
-// Year-over-year Unipol performance data for charts
-// Sources: IVASS Italian Insurance Data 2024, 9M25 Consolidated Results (7 Nov 2025)
+// Year-over-year Enterprise performance data for charts
+// Sources: Regulatory Italian Insurance Data 2024, 9M25 Consolidated Results (7 Nov 2025)
 export const lgYearOverYearData = [
   { year: "2023", prtVolume: 15.1, operatingProfit: 1331, transactions: 11.8, marketShare: 17.2 },
   { year: "2024", prtVolume: 15.6, operatingProfit: 1119, transactions: 12.8, marketShare: 18.0 },
@@ -245,7 +245,7 @@ export const strategicTargets2027: StrategicTarget[] = [
   { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 88 }
 ];
 
-// Sustainability & ESG Metrics (from Unipol Climate Change Strategy Feb 2025)
+// Sustainability & ESG Metrics (from Enterprise Climate Change Strategy Feb 2025)
 export const climateMetrics = {
   ghgIntensityReduction: { current: 42, target2030: 46.2, unit: "%" },
   temperatureAlignment: { current: 2.1, target: 1.5, unit: "°C" },
@@ -257,7 +257,7 @@ export const climateMetrics = {
   portfolioCarbonIntensity: { current: 52, unit: "tCO2e/€m" },
   coalExclusion: { target: 2025 },
   netZeroTarget: { target: 2050 },
-  source: "Unipol Climate Change Strategy Feb 2025"
+  source: "Enterprise Climate Change Strategy Feb 2025"
 };
 
 // Risk Governance Framework (from Risk Management Supplement 2024)
@@ -270,7 +270,7 @@ export const riskGovernance = {
   keyRiskExposures: ["Underwriting", "Market", "Operational", "Regulatory"],
   riskAppetiteDashboard: true,
   emergingRisksDashboard: true,
-  source: "Unipol Assicurazioni Risk Management Report 2024"
+  source: "Insurance Group Risk Management Report 2024"
 };
 
 // Shareholder Returns & Capital Allocation
@@ -282,7 +282,7 @@ export const shareholderReturns = {
   dividendGrowth2025Plus: 10,
   organicCapitalGeneration: 3600,  // €3.6bn over plan period
   excessCapitalTarget: 1000,       // €1.0bn residual
-  source: "Unipol Corporate Presentation December 2025, 2025-2027 Strategic Plan"
+  source: "Enterprise Corporate Presentation December 2025, 2025-2027 Strategic Plan"
 };
 
 // ============================================================================
@@ -329,11 +329,11 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "prediction",
     severity: "medium",
     title: "Health Segment Growth Exceeding Strategic Plan CAGR",
-    description: "Health premiums at €923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of €1.4bn. UniSalute, with €844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.",
+    description: "Health premiums at €923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of €1.4bn. Health Platform, with €844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.",
     kpi: "Health Premium Growth",
     detectedAt: "Yesterday",
     predictedImpact: "At current growth rate, Health will reach €1.4bn target by end 2026 — one year early. This creates capacity to raise the 2027 target to €1.6bn (+€200m upside)",
-    actionRecommended: "Commission strategic review of 2027 Health target uplift. Evaluate capacity expansion for UniSalute medical centres (3 new centres in underserved regions). Pilot SiSalute corporate wellness product for SME segment (<50 employees).",
+    actionRecommended: "Commission strategic review of 2027 Health target uplift. Evaluate capacity expansion for Health Platform medical centres (3 new centres in underserved regions). Pilot Health Services corporate wellness product for SME segment (<50 employees).",
     status: "acknowledged",
     timeToDetect: "Continuous monitoring",
     pmoDetectTime: "Quarterly business review",
@@ -349,7 +349,7 @@ export const proactiveAlerts: ProactiveAlert[] = [
     kpi: "CSM Adequacy",
     detectedAt: "3 days ago",
     predictedImpact: "If NB CSM generation stays at €173m/9M run-rate (€231m annualized), the €1.0bn cumulative NBV target for 2025-2027 requires acceleration to €350m+/year by 2027",
-    actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — Arca Vita+AVI contributing 43.6% of Life premiums via BPER's 3,000 branches.",
+    actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — Arca Vita+AVI contributing 43.6% of Life premiums via Partner's 3,000 branches.",
     status: "active",
     timeToDetect: "Real-time IFRS 17 monitoring",
     pmoDetectTime: "Quarterly actuarial review",
@@ -392,15 +392,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     id: "ALERT-006",
     type: "threshold",
     severity: "medium",
-    title: "IVASS Regulatory Calendar: DORA Compliance Deadline",
-    description: "DORA (Digital Operational Resilience Act) compliance deadline was January 2025. Post-implementation audit by IVASS expected Q1 2026. Current readiness assessment shows 78% completion across ICT risk management, incident reporting, and third-party oversight requirements. UnipolTech (3.4m telematics devices, core platform operations) is the primary entity requiring certification. 3 critical vendors still pending ICT concentration risk assessments.",
+    title: "Regulatory Regulatory Calendar: DORA Compliance Deadline",
+    description: "DORA (Digital Operational Resilience Act) compliance deadline was January 2025. Post-implementation audit by Regulatory expected Q1 2026. Current readiness assessment shows 78% completion across ICT risk management, incident reporting, and third-party oversight requirements. Telematics Division (3.4m telematics devices, core platform operations) is the primary entity requiring certification. 3 critical vendors still pending ICT concentration risk assessments.",
     kpi: "Regulatory Compliance Score",
     detectedAt: "Yesterday",
-    predictedImpact: "Non-compliance risk: potential supervisory measures from IVASS, plus reputational impact. Estimated remediation cost if deadline missed: €15-25m",
-    actionRecommended: "Engage Big4 for DORA gap assessment. Prioritize ICT third-party risk register completion for 3 critical vendors. Schedule IVASS liaison meeting to clarify audit scope. Allocate dedicated DORA compliance team from UnipolTech (8 FTEs).",
+    predictedImpact: "Non-compliance risk: potential supervisory measures from Regulatory, plus reputational impact. Estimated remediation cost if deadline missed: €15-25m",
+    actionRecommended: "Engage Big4 for DORA gap assessment. Prioritize ICT third-party risk register completion for 3 critical vendors. Schedule Regulatory liaison meeting to clarify audit scope. Allocate dedicated DORA compliance team from Telematics Division (8 FTEs).",
     status: "acknowledged",
     timeToDetect: "Continuous regulatory monitoring",
-    pmoDetectTime: "When IVASS notification received",
+    pmoDetectTime: "When Regulatory notification received",
     valueSaved: "€25m regulatory risk avoidance",
     valueSavedMillions: 25
   }
@@ -429,7 +429,7 @@ export const aiMonitoringValue = {
     { stat: "50-70%", description: "faster claims processing with automation", source: "McKinsey Insurance 2024" },
     { stat: "30%", description: "reduction in claims operational costs", source: "PwC Insurance Trends" },
     { stat: "18 days", description: "faster claims settlement (Generali case study)", source: "Generali Innovation Report" },
-    { stat: "€75m+", description: "saved annually through proactive monitoring", source: "Unipol Assicurazioni 2024" }
+    { stat: "€75m+", description: "saved annually through proactive monitoring", source: "Insurance Group 2024" }
   ],
   capabilities: [
     { name: "Anomaly Detection", description: "ML identifies deviations from normal claims patterns", icon: "alert-triangle" },
@@ -518,7 +518,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 72, 
         measureTarget: 85, 
         unit: "%",
-        source: "Unipol Corporate Presentation December 2025, p.52"
+        source: "Enterprise Corporate Presentation December 2025, p.52"
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
@@ -548,7 +548,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 70, 
         measureTarget: 85, 
         unit: "%",
-        source: "Unipol Digital Transformation Roadmap"
+        source: "Enterprise Digital Transformation Roadmap"
       },
       { 
         name: "Digital Efficiency Savings", 
@@ -596,7 +596,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 90, 
         measureTarget: 98, 
         unit: "%",
-        source: "Unipol Governance Framework"
+        source: "Enterprise Governance Framework"
       },
       { 
         name: "Risk Incidents", 
@@ -605,7 +605,7 @@ export const scenarios: Scenario[] = [
         activateTarget: 8, 
         measureTarget: 3, 
         unit: "/quarter",
-        source: "Unipol Risk Register"
+        source: "Enterprise Risk Register"
       },
       { 
         name: "Compliance Overhead", 
@@ -629,13 +629,13 @@ export const stages: { id: StageId; name: string; description: string; color: st
     id: "design", 
     name: "Design", 
     description: "Define the strategic levers, success metrics, and implementation roadmap",
-    color: "hsl(207, 100%, 40%)" // Unipol Blue
+    color: "hsl(207, 100%, 40%)" // Enterprise Blue
   },
   { 
     id: "activate", 
     name: "Activate", 
     description: "Deploy automation, configure workflows, and enable real-time monitoring",
-    color: "hsl(152, 100%, 32%)" // Unipol Green
+    color: "hsl(152, 100%, 32%)" // Enterprise Green
   },
   { 
     id: "measure", 

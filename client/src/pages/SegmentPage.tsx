@@ -90,11 +90,11 @@ const segmentNameMapping: Record<string, string[]> = {
   'div-life': ['Life Insurance'],
   'agency': ['Agency Network'],
   'div-agency': ['Agency Network'],
-  'bancassurance': ['Bancassurance'],
-  'div-bancassurance': ['Bancassurance'],
+  'bancassurance': ['Distribution'],
+  'div-bancassurance': ['Distribution'],
   'corporate': ['Corporate & Holding'],
   'div-corporate': ['Corporate & Holding'],
-  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Bancassurance', 'Corporate & Holding']
+  'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Distribution', 'Corporate & Holding']
 };
 
 const segmentToPortfolioMapping: Record<string, string> = {
@@ -163,8 +163,8 @@ function getSegmentDataSources(name: string, period: string): Record<string, { s
       { source: `${name} Financial Reports`, reference: 'Agency network productivity, multi-policy penetration rates' },
     ],
     'bancassurance': [
-      { source: `${name} ${period} Strategic Plan`, reference: 'Bancassurance expansion, platform growth, Non-Life bancassurance' },
-      { source: `${name} Financial Reports`, reference: 'Bancassurance channel premiums, partnership KPIs' },
+      { source: `${name} ${period} Strategic Plan`, reference: 'Distribution expansion, platform growth, Non-Life distribution' },
+      { source: `${name} Financial Reports`, reference: 'Distribution channel premiums, partnership KPIs' },
     ],
     'corporate': [
       { source: `${name} ${period} Strategic Plan`, reference: 'Holding & corporate functions, cumulative dividends, solvency' },

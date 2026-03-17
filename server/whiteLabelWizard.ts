@@ -695,7 +695,7 @@ const PROJECT_TEMPLATES: Record<string, Array<{name: string; desc: string; prior
     // BUSINESS PROJECTS (70%)
     { name: "Market Expansion & Growth Program", desc: "Expand into new geographic markets and customer segments", priority: "critical", type: "business", features: ["Market Entry Strategy", "Partnership Development", "Regulatory Licensing"] },
     { name: "Product Portfolio Innovation", desc: "Launch new insurance products across Life, Health, and P&C lines", priority: "critical", type: "business", features: ["Product Design & Pricing", "Market Testing & Launch", "Distribution Channel Alignment"] },
-    { name: "Distribution Network Optimization", desc: "Strengthen agency network, bancassurance, and direct channels", priority: "high", type: "business", features: ["Agency Performance Management", "Bancassurance Channel Growth", "Cross-Sell & Upsell Programs"] },
+    { name: "Distribution Network Optimization", desc: "Strengthen agency network, distribution channels, and direct channels", priority: "high", type: "business", features: ["Agency Performance Management", "Distribution Channel Growth", "Cross-Sell & Upsell Programs"] },
     { name: "Customer Experience Transformation", desc: "Redesign end-to-end customer journey across all touchpoints", priority: "high", type: "business", features: ["Journey Mapping & Redesign", "NPS Improvement Program", "Omnichannel Service Model"] },
     { name: "Claims Operations Excellence", desc: "Reduce claims cycle time and improve settlement accuracy", priority: "critical", type: "business", features: ["Claims Process Reengineering", "Supplier & Repair Network", "Customer Communication Workflow"] },
     { name: "Regulatory & Solvency Compliance", desc: "Ensure compliance with Solvency II, IFRS 17, DORA, and CSRD", priority: "critical", type: "business", features: ["Solvency Reporting Framework", "IFRS 17 Transition", "DORA Operational Resilience"] },
@@ -1571,7 +1571,7 @@ What are the company's PRIMARY REPORTABLE business divisions/segments? Return JS
 
 RULES:
 - Extract ONLY 3-6 top-level reportable segments that THIS company reports in its annual financials
-- For INSURANCE companies: segments are typically Non-Life/P&C, Life, Health, Reinsurance, Bancassurance — NOT parent group side businesses (hotels, real estate, wine, healthcare clinics)
+- For INSURANCE companies: segments are typically Non-Life/P&C, Life, Health, Reinsurance, Distribution/Bancassurance — NOT parent group side businesses (hotels, real estate, wine, healthcare clinics)
 - If the research mentions a parent group with diversified businesses, ONLY include the segments relevant to THIS company's core industry
 - Do NOT include subsidiaries, sub-brands, or ancillary businesses as top-level divisions
 - A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", 4000);
@@ -1693,7 +1693,7 @@ Return JSON:
       const matchedLeader = leadershipList.find((l: any) => {
         const role = (l.role || "").toLowerCase();
         if (divNameLower.includes("non-life") && (role.includes("non-life") || role.includes("motor") || role.includes("property"))) return true;
-        if (divNameLower.includes("life") && !divNameLower.includes("non-life") && (role.includes("life") || role.includes("bancassurance"))) return true;
+        if (divNameLower.includes("life") && !divNameLower.includes("non-life") && (role.includes("life") || role.includes("bancassurance") || role.includes("distribution"))) return true;
         if (divNameLower.includes("health") && (role.includes("health") || role.includes("unisalute"))) return true;
         if (divNameLower.includes("bank") && role.includes("bank")) return true;
         if (divNameLower.includes("real estate") && (role.includes("real estate") || role.includes("property"))) return true;

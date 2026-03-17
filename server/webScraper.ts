@@ -81,7 +81,7 @@ async function fetchPage(url: string): Promise<WebScrapResult> {
   try {
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; UnipolDashboard/1.0; corporate-research)",
+        "User-Agent": "Mozilla/5.0 (compatible; EnterpriseDashboard/1.0; corporate-research)",
         "Accept": "text/html,application/xhtml+xml",
         "Accept-Language": "en-US,en;q=0.9",
       },

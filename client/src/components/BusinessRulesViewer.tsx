@@ -612,7 +612,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
                   <ApprovalStage
                     step={3}
                     label="Compliance Check"
-                    sublabel="IVASS Aligned"
+                    sublabel="Regulatory Aligned"
                     status="complete"
                   />
                   <div className="flex-1 h-1 bg-green-500 rounded" />
@@ -645,7 +645,7 @@ export function BusinessRulesViewer({ yamlCode, policyName }: BusinessRulesViewe
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <ComplianceItem
-                    regulation="IVASS Consumer Protection"
+                    regulation="Consumer Protection Regulation"
                     status="compliant"
                     description="Policy delivers fair value and clear outcomes for customers"
                   />
