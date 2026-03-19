@@ -73,7 +73,7 @@ interface ExecutiveInsight {
 }
 
 const cachedInsights: Map<string, { insight: ExecutiveInsight; timestamp: number }> = new Map();
-const CACHE_TTL_MS = 15 * 60 * 1000;
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | null> {
   try {
@@ -133,17 +133,18 @@ async function buildExecutiveContext(): Promise<string> {
     storage.getCompanyOverview()
   ]);
 
-  const allDivisionKpis: Array<{ divisionName: string; kpis: any[] }> = [];
-  const allDivisionRisks: Array<{ divisionName: string; risks: any[] }> = [];
-  
-  for (const div of divisions.slice(0, 7)) {
-    const [kpis, risks] = await Promise.all([
-      storage.getDivisionKpis(div.id),
-      storage.getDivisionRisks(div.id)
-    ]);
-    allDivisionKpis.push({ divisionName: div.name, kpis });
-    allDivisionRisks.push({ divisionName: div.name, risks });
-  }
+  const divisionResults = await Promise.all(
+    divisions.slice(0, 7).map(async (div) => {
+      const [kpis, risks] = await Promise.all([
+        storage.getDivisionKpis(div.id),
+        storage.getDivisionRisks(div.id)
+      ]);
+      return { divisionName: div.name, kpis, risks };
+    })
+  );
+
+  const allDivisionKpis = divisionResults.map(d => ({ divisionName: d.divisionName, kpis: d.kpis }));
+  const allDivisionRisks = divisionResults.map(d => ({ divisionName: d.divisionName, risks: d.risks }));
 
   const atRiskEpics = epics.filter(e => e.status === 'at-risk' || e.status === 'red');
   const criticalRisks = allDivisionRisks.flatMap(d => 
@@ -222,20 +223,23 @@ ${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionI
 `;
 }
 
-export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
+export async function generateExecutiveInsights(forceRefresh = false): Promise<ExecutiveInsight> {
   const configId = await getActiveConfigId();
   const now = Date.now();
-  const cached = cachedInsights.get(configId);
-  if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
-    return cached.insight;
-  }
 
-  const dbInsight = await loadFromDatabase(configId);
-  if (dbInsight) {
-    const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
-    if ((now - dbTimestamp) < CACHE_TTL_MS) {
-      cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
-      return dbInsight;
+  if (!forceRefresh) {
+    const cached = cachedInsights.get(configId);
+    if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
+      return cached.insight;
+    }
+
+    const dbInsight = await loadFromDatabase(configId);
+    if (dbInsight) {
+      const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
+      if ((now - dbTimestamp) < CACHE_TTL_MS) {
+        cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
+        return dbInsight;
+      }
     }
   }
 
@@ -405,5 +409,5 @@ export function clearInsightsCache(): void {
 
 export async function refreshInsights(): Promise<ExecutiveInsight> {
   clearInsightsCache();
-  return generateExecutiveInsights();
+  return generateExecutiveInsights(true);
 }

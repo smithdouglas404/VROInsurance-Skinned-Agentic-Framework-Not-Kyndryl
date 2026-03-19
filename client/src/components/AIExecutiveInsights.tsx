@@ -115,7 +115,7 @@ export function AIExecutiveInsights() {
   const { data: insights, isLoading, error } = useQuery<ExecutiveInsight>({
     queryKey: ['executive-insights'],
     queryFn: fetchExecutiveInsights,
-    staleTime: 15 * 60 * 1000,
+    staleTime: 24 * 60 * 60 * 1000,
     refetchOnWindowFocus: false
   });
 
