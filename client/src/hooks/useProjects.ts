@@ -101,12 +101,19 @@ export interface APIProject {
 
 function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
   // Map alerts to aiSignals format - matches AISignal interface
-  const aiSignals = (p.alerts || []).map(alert => ({
+  const alertSignals = (p.alerts || []).map(alert => ({
     type: mapAlertCategory(alert.category),
     message: alert.message || alert.title,
     confidence: alert.metadata?.confidence || 75,
     dataSource: alert.source || 'AI Agent'
   }));
+  const interventionSignals = (p.interventions || []).map(inv => ({
+    type: mapInterventionType(inv.type) as any,
+    message: inv.suggestedAction || inv.title || inv.description || '',
+    confidence: inv.confidence || 80,
+    dataSource: inv.agentId || 'AI Agent'
+  }));
+  const aiSignals = [...alertSignals, ...interventionSignals];
 
   // Map interventions to proactiveActions format - matches ProactiveAction interface
   const proactiveActions = (p.interventions || []).map((inv, idx) => ({
@@ -140,9 +147,9 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     aiRecommendation: p.aiRecommendation || "",
     status: p.status,
     budget: {
-      spent: parseInt(p.budgetSpent) || 0,
-      total: parseInt(p.budgetTotal) || 0,
-      unit: p.budgetUnit || "€m",
+      spent: parseFloat(p.budgetSpent) || 0,
+      total: parseFloat(p.budgetTotal) || 0,
+      unit: p.budgetUnit || "$m",
     },
     timeline: { 
       elapsed: p.timelineElapsed || 0, 
