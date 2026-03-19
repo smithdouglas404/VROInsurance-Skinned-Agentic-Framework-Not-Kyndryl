@@ -232,12 +232,34 @@ export function useEnrichedProjects() {
   return useQuery<EnrichedProject[], Error>({
     queryKey: ["projects", "enriched"],
     queryFn: async () => {
-      const response = await fetch("/api/projects/enriched");
-      if (!response.ok) {
+      const [projectsRes, divisionsRes] = await Promise.all([
+        fetch("/api/projects/enriched"),
+        fetch("/api/divisions"),
+      ]);
+      if (!projectsRes.ok) {
         throw new Error("Failed to fetch projects");
       }
-      const data: APIProject[] = await response.json();
-      return data.map(mapAPIProjectToEnriched);
+      const data: APIProject[] = await projectsRes.json();
+      const divisions: { id: string; name: string }[] = divisionsRes.ok
+        ? await divisionsRes.json()
+        : [];
+      const divMap = new Map<string, string>();
+      for (const d of divisions) {
+        divMap.set(d.id, d.name);
+        const bare = d.id.startsWith('div-') ? d.id.slice(4) : d.id;
+        divMap.set(bare, d.name);
+        divMap.set(`div-${bare}`, d.name);
+      }
+      return data.map(p => {
+        const enriched = mapAPIProjectToEnriched(p);
+        const resolvedName = (p.divisionId && divMap.get(p.divisionId))
+          || (p.businessUnitId && divMap.get(p.businessUnitId))
+          || null;
+        if (resolvedName) {
+          enriched.bu = resolvedName;
+        }
+        return enriched;
+      });
     },
     staleTime: 30000,
   });

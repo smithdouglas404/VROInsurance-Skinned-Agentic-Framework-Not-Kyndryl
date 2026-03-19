@@ -44,9 +44,10 @@ const routeParents: Record<string, ParentRoute[]> = {
 
 interface RouteBreadcrumbProps {
   activeTab?: string;
+  labelOverrides?: Record<string, string>;
 }
 
-export function RouteBreadcrumb({ activeTab }: RouteBreadcrumbProps) {
+export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbProps) {
   const [location] = useLocation();
 
   if (location === '/' || location === '/home') return null;
@@ -66,7 +67,7 @@ export function RouteBreadcrumb({ activeTab }: RouteBreadcrumbProps) {
     let currentPath = '';
     segments.forEach((seg) => {
       currentPath += `/${seg}`;
-      const label = routeLabels[seg] || seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
+      const label = labelOverrides?.[seg] || routeLabels[seg] || seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
       crumbs.push({ label, href: currentPath });
     });
   }

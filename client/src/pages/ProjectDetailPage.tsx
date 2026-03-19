@@ -2,6 +2,7 @@ import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
+import { useDivision } from "@/hooks/useUnipolData";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -90,6 +91,7 @@ export default function ProjectDetailPage() {
   
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
+  const { data: divisionData } = useDivision(fullProject?.project?.divisionId || '');
   
   // Transform API data to SAFeProject format for rendering
   const project = useMemo(() => {
@@ -140,7 +142,8 @@ export default function ProjectDetailPage() {
     return {
       id: p.id,
       name: p.name,
-      bu: p.businessUnitId as any,
+      bu: divisionData?.name || p.businessUnitId || '',
+      divisionId: p.divisionId || '',
       artName: p.artName || '',
       description: p.description || '',
       status: p.status as any,
@@ -202,7 +205,7 @@ export default function ProjectDetailPage() {
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
       pmoDataFeeds: [`Budget utilization: ${Math.round((budgetSpent / budgetTotal) * 100)}%`]
     };
-  }, [fullProject]);
+  }, [fullProject, divisionData]);
   
   // Update page context for Ask PM chat
   const projectName = project?.name;
@@ -373,7 +376,7 @@ export default function ProjectDetailPage() {
       onNavigate={handleDrilldownNavigate}
     />
     <div className="min-h-screen bg-gray-50">
-      <RouteBreadcrumb />
+      <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
@@ -381,14 +384,24 @@ export default function ProjectDetailPage() {
               variant="ghost" 
               size="icon" 
               onClick={() => {
-                const segmentMap: Record<string, string> = {
-                  'Motor Insurance': 'motor',
-                  'Non-Motor Insurance': 'non-motor',
-                  'Health Insurance': 'health',
-                  'Agency Network': 'agency',
-                  'Distribution': 'distribution'
+                const divIdToSegmentSlug: Record<string, string> = {
+                  'div-motor': 'motor',
+                  'motor': 'motor',
+                  'div-nonmotor': 'non-motor',
+                  'non-motor': 'non-motor',
+                  'div-health': 'health',
+                  'health': 'health',
+                  'div-life': 'life',
+                  'life': 'life',
+                  'div-agency': 'agency',
+                  'agency': 'agency',
+                  'div-bancassurance': 'bancassurance',
+                  'bancassurance': 'bancassurance',
+                  'div-corporate': 'corporate',
+                  'corporate': 'corporate',
                 };
-                const segmentId = segmentMap[project.bu] || 'motor';
+                const divId = project.divisionId || '';
+                const segmentId = divIdToSegmentSlug[divId] || divId || 'motor';
                 setLocation(`/segment/${segmentId}`);
               }} 
               data-testid="button-back"

@@ -428,7 +428,7 @@ export default function SegmentPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
-      <RouteBreadcrumb />
+      <RouteBreadcrumb labelOverrides={{ [rawId]: division.name }} />
       <header className="bg-white shadow-sm border-b-4" style={{ borderColor: division.color || '#666' }}>
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
