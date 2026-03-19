@@ -30,7 +30,7 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
 }
 import { registerCoPilotRoutes } from "./copilot";
 import { askPM } from "./askPM";
-import { generateExecutiveInsights, refreshInsights } from "./executiveInsights";
+import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireRole } from "./roleMiddleware";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
@@ -6540,6 +6540,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           .set({ appliedAt: null })
           .where(eq(whiteLabelConfigs.status, "applied"));
         invalidateConfigCache();
+        clearInsightsCache();
         return res.json({ success: true, message: "Switched to default configuration" });
       }
 
@@ -6554,6 +6555,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           .set({ appliedAt: new Date() })
           .where(eq(whiteLabelConfigs.id, id));
         invalidateConfigCache();
+        clearInsightsCache();
         return res.json({ success: true, message: `Switched to ${config.companyName} (instant — data already exists)` });
       }
 

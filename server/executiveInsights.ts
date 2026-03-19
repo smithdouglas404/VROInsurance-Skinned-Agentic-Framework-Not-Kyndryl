@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { storage } from "./storage";
+import { storage, getActiveConfigId } from "./storage";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -72,13 +72,12 @@ interface ExecutiveInsight {
   generatedAt: string;
 }
 
-let cachedInsight: ExecutiveInsight | null = null;
-let cacheTimestamp: number = 0;
+const cachedInsights: Map<string, { insight: ExecutiveInsight; timestamp: number }> = new Map();
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
-async function loadFromDatabase(): Promise<ExecutiveInsight | null> {
+async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | null> {
   try {
-    const record = await storage.getLatestExecutiveInsight();
+    const record = await storage.getLatestExecutiveInsight(configId);
     if (!record) return null;
     return {
       headline: record.headline,
@@ -96,9 +95,10 @@ async function loadFromDatabase(): Promise<ExecutiveInsight | null> {
   }
 }
 
-async function saveToDatabase(insight: ExecutiveInsight): Promise<void> {
+async function saveToDatabase(insight: ExecutiveInsight, configId: string): Promise<void> {
   try {
     await storage.saveExecutiveInsight({
+      configId,
       headline: insight.headline,
       portfolioHealth: insight.portfolioHealth,
       healthSummary: insight.healthSummary,
@@ -223,17 +223,18 @@ ${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionI
 }
 
 export async function generateExecutiveInsights(): Promise<ExecutiveInsight> {
+  const configId = await getActiveConfigId();
   const now = Date.now();
-  if (cachedInsight && (now - cacheTimestamp) < CACHE_TTL_MS) {
-    return cachedInsight;
+  const cached = cachedInsights.get(configId);
+  if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
+    return cached.insight;
   }
 
-  const dbInsight = await loadFromDatabase();
+  const dbInsight = await loadFromDatabase(configId);
   if (dbInsight) {
     const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
     if ((now - dbTimestamp) < CACHE_TTL_MS) {
-      cachedInsight = dbInsight;
-      cacheTimestamp = dbTimestamp;
+      cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
       return dbInsight;
     }
   }
@@ -307,7 +308,7 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
   try {
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-5",
-      max_tokens: 2000,
+      max_tokens: 4000,
       messages: [
         { role: "user", content: userPrompt }
       ],
@@ -320,7 +321,17 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
     }
 
     const cleanedJson = content.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    const parsed = JSON.parse(cleanedJson);
+    let parsed;
+    try {
+      parsed = JSON.parse(cleanedJson);
+    } catch (parseErr) {
+      const jsonMatch = cleanedJson.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        parsed = JSON.parse(jsonMatch[0]);
+      } else {
+        throw parseErr;
+      }
+    }
     
     const validated = ExecutiveInsightSchema.safeParse(parsed);
     if (!validated.success) {
@@ -333,18 +344,17 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
       generatedAt: new Date().toISOString()
     };
     
-    cachedInsight = insight;
-    cacheTimestamp = Date.now();
+    cachedInsights.set(configId, { insight, timestamp: Date.now() });
     
-    await saveToDatabase(insight);
+    await saveToDatabase(insight, configId);
     
     return insight;
   } catch (error) {
     console.error('Failed to generate executive insights:', error);
     
-    const dbInsight = await loadFromDatabase();
-    if (dbInsight) {
-      return dbInsight;
+    const dbFallback = await loadFromDatabase(configId);
+    if (dbFallback) {
+      return dbFallback;
     }
 
     const projects = await storage.getProjects();
@@ -390,8 +400,7 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
 }
 
 export function clearInsightsCache(): void {
-  cachedInsight = null;
-  cacheTimestamp = 0;
+  cachedInsights.clear();
 }
 
 export async function refreshInsights(): Promise<ExecutiveInsight> {

@@ -1930,6 +1930,7 @@ export type ChatMessage = typeof chatMessages.$inferSelect;
 
 export const executiveInsights = pgTable("executive_insights", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: varchar("config_id"),
   headline: text("headline").notNull(),
   portfolioHealth: text("portfolio_health").notNull(), // green, amber, red
   healthSummary: text("health_summary").notNull(),

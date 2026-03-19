@@ -391,8 +391,8 @@ export interface IStorage {
   getChatSessions(limit?: number): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
 
   // Executive Insight Methods (AI-generated reports persistence)
-  getLatestExecutiveInsight(): Promise<ExecutiveInsightRecord | undefined>;
-  getExecutiveInsightHistory(limit?: number): Promise<ExecutiveInsightRecord[]>;
+  getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined>;
+  getExecutiveInsightHistory(limit?: number, configId?: string): Promise<ExecutiveInsightRecord[]>;
   saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord>;
 
   // Impact Analysis Methods (what-if analysis persistence)
@@ -3011,15 +3011,19 @@ export class DatabaseStorage implements IStorage {
     return Array.from(seen.values()).slice(0, limit);
   }
 
-  async getLatestExecutiveInsight(): Promise<ExecutiveInsightRecord | undefined> {
+  async getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined> {
+    const cfgId = configId || await getActiveConfigId();
     const result = await db.select().from(executiveInsights)
+      .where(eq(executiveInsights.configId, cfgId))
       .orderBy(desc(executiveInsights.generatedAt))
       .limit(1);
     return result[0];
   }
 
-  async getExecutiveInsightHistory(limit: number = 10): Promise<ExecutiveInsightRecord[]> {
+  async getExecutiveInsightHistory(limit: number = 10, configId?: string): Promise<ExecutiveInsightRecord[]> {
+    const cfgId = configId || await getActiveConfigId();
     return await db.select().from(executiveInsights)
+      .where(eq(executiveInsights.configId, cfgId))
       .orderBy(desc(executiveInsights.generatedAt))
       .limit(limit);
   }
