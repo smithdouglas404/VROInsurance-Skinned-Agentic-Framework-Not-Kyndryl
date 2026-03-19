@@ -454,13 +454,30 @@ export class DatabaseStorage implements IStorage {
     await db.delete(policies).where(eq(policies.id, id));
   }
 
-  async getBusinessUnits(): Promise<BusinessUnit[]> {
-    return await db.select().from(businessUnits);
+  async getBusinessUnits(): Promise<any[]> {
+    const cfgId = await getActiveConfigId();
+    const divs = await db.select().from(divisions).where(eq(divisions.configId, cfgId));
+    return divs.map(d => ({
+      id: d.id,
+      name: d.name,
+      description: d.description || '',
+      department: d.name,
+      owner: d.ceo || '',
+    }));
   }
 
-  async getBusinessUnit(id: string): Promise<BusinessUnit | undefined> {
-    const result = await db.select().from(businessUnits).where(eq(businessUnits.id, id)).limit(1);
-    return result[0];
+  async getBusinessUnit(id: string): Promise<any | undefined> {
+    const cfgId = await getActiveConfigId();
+    const result = await db.select().from(divisions).where(and(eq(divisions.id, id), eq(divisions.configId, cfgId))).limit(1);
+    if (!result[0]) return undefined;
+    const d = result[0];
+    return {
+      id: d.id,
+      name: d.name,
+      description: d.description || '',
+      department: d.name,
+      owner: d.ceo || '',
+    };
   }
 
   async createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit> {
@@ -523,13 +540,21 @@ export class DatabaseStorage implements IStorage {
     ));
   }
 
-  async getBusinessUnitsForPolicy(policyId: string): Promise<BusinessUnit[]> {
+  async getBusinessUnitsForPolicy(policyId: string): Promise<any[]> {
     const links = await db.select().from(policyBusinessUnitLinks)
       .where(eq(policyBusinessUnitLinks.policyId, policyId));
     if (links.length === 0) return [];
     
+    const cfgId = await getActiveConfigId();
     const buIds = links.map(l => l.businessUnitId);
-    return await db.select().from(businessUnits).where(inArray(businessUnits.id, buIds));
+    const divs = await db.select().from(divisions).where(and(inArray(divisions.id, buIds), eq(divisions.configId, cfgId)));
+    return divs.map(d => ({
+      id: d.id,
+      name: d.name,
+      description: d.description || '',
+      department: d.name,
+      owner: d.ceo || '',
+    }));
   }
 
   async getPoliciesForBusinessUnit(businessUnitId: string): Promise<Policy[]> {
@@ -586,23 +611,8 @@ export class DatabaseStorage implements IStorage {
   async seedDemoData(): Promise<void> {
     const appliedCfg = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs).where(eq(whiteLabelConfigs.status, "applied")).limit(1);
     if (appliedCfg.length > 0) return;
-    const existingBUs = await db.select().from(businessUnits).limit(1);
-    if (existingBUs.length > 0) return;
-
-    await db.insert(businessUnits).values([
-      { id: 'bu-motor', name: 'Motor Division', description: 'Motor insurance policies and claims management', department: 'Motor Insurance', owner: 'Motor Division Head' },
-      { id: 'bu-nonmotor', name: 'Non-Motor Division', description: 'Property, liability, and specialty insurance lines', department: 'Non-Motor Insurance', owner: 'Non-Motor Division Head' },
-      { id: 'bu-health', name: 'Health Division', description: 'Health and welfare insurance products', department: 'Health Insurance', owner: 'Health Division Head' },
-    ]);
-
-    await db.insert(projects).values([
-      { id: 'proj-1', name: 'Claims Platform Modernization', description: 'Next-generation motor claims processing system', status: 'active', businessUnitId: 'bu-motor' },
-      { id: 'proj-2', name: 'Digital Underwriting Platform', description: 'AI-powered underwriting and risk assessment', status: 'active', businessUnitId: 'bu-nonmotor' },
-      { id: 'proj-3', name: 'Telematics Integration', description: 'IoT-based usage-based insurance platform', status: 'active', businessUnitId: 'bu-motor' },
-      { id: 'proj-4', name: 'Agency Portal Transformation', description: 'Digital tools for agent network management', status: 'active', businessUnitId: 'bu-nonmotor' },
-      { id: 'proj-5', name: 'Health Claims Automation', description: 'AI-driven health claims adjudication', status: 'active', businessUnitId: 'bu-health' },
-      { id: 'proj-6', name: 'Distribution Platform', description: 'Insurance distribution through banking channels', status: 'active', businessUnitId: 'bu-health' },
-    ]);
+    const existingDivs = await db.select().from(divisions).limit(1);
+    if (existingDivs.length > 0) return;
     
     await this.seedPortfolioMetrics();
   }

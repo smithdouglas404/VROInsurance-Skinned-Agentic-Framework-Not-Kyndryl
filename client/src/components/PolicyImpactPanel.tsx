@@ -30,6 +30,7 @@ interface Project {
   description: string | null;
   status: string | null;
   businessUnitId: string | null;
+  divisionId: string | null;
   impactLevel?: string;
 }
 
@@ -69,7 +70,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
       setAllProjects(allProjs);
       
       const potentiallyImpacted = allProjs.filter((p: Project) => 
-        linkedBUs.some((bu: BusinessUnit) => bu.id === p.businessUnitId) &&
+        linkedBUs.some((bu: BusinessUnit) => bu.id === (p.divisionId || p.businessUnitId)) &&
         !linkedProjs.some((lp: Project) => lp.id === p.id)
       );
       setPotentialImpact(potentiallyImpacted);
@@ -334,7 +335,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {potentialImpact.map(proj => {
-                const bu = allBusinessUnits.find(b => b.id === proj.businessUnitId);
+                const bu = allBusinessUnits.find(b => b.id === (proj.divisionId || proj.businessUnitId));
                 return (
                   <div 
                     key={proj.id}

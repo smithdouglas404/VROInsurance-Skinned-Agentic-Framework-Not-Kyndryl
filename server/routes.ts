@@ -420,7 +420,14 @@ export async function registerRoutes(
 
   app.get("/api/business-units", async (_req, res) => {
     try {
-      const units = await storage.getBusinessUnits();
+      const divs = await storage.getDivisions();
+      const units = divs.map(d => ({
+        id: d.id,
+        name: d.name,
+        description: d.description || '',
+        department: d.name,
+        owner: d.ceo || '',
+      }));
       res.json(units);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch business units" });
@@ -451,6 +458,10 @@ export async function registerRoutes(
       if (!businessUnitId) {
         return res.status(400).json({ error: "businessUnitId is required" });
       }
+      const div = await storage.getBusinessUnit(businessUnitId);
+      if (!div) {
+        return res.status(400).json({ error: "Division not found in active config" });
+      }
       const link = await storage.linkPolicyToBusinessUnit({
         policyId: req.params.id,
         businessUnitId,
@@ -469,6 +480,7 @@ export async function registerRoutes(
       res.status(500).json({ error: "Failed to unlink policy from business unit" });
     }
   });
+
 
   app.get("/api/policies/:id/projects", async (req, res) => {
     try {
@@ -512,18 +524,18 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Policy not found" });
       }
       
-      const businessUnits = await storage.getBusinessUnitsForPolicy(req.params.id);
+      const linkedDivisions = await storage.getBusinessUnitsForPolicy(req.params.id);
       const linkedProjects = await storage.getProjectsForPolicy(req.params.id);
       
       const allProjects = await storage.getProjects();
       const potentialImpact = allProjects.filter(p => 
-        businessUnits.some(bu => bu.id === p.businessUnitId) &&
+        linkedDivisions.some(d => d.id === p.divisionId) &&
         !linkedProjects.some(lp => lp.id === p.id)
       );
 
       res.json({
         policy: { id: policy.id, name: policy.name },
-        businessUnits,
+        businessUnits: linkedDivisions,
         linkedProjects,
         potentialImpact,
       });
