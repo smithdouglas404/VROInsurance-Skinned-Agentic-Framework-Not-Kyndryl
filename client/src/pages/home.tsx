@@ -11,7 +11,7 @@ export default function Home() {
   const config = useCompanyConfig();
 
   const heroImage = config.heroImageUrl || defaultHeroImage;
-  const tagline = config.tagline || "Enterprise Transformation Governance Framework";
+  const tagline = config.tagline || "Enterprise Portfolio Agentic Framework";
   const primaryColor = 'var(--color-brand-primary)';
   const accentColor = 'var(--color-brand-accent)';
 

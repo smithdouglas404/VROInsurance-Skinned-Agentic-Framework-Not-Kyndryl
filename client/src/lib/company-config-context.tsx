@@ -162,7 +162,7 @@ const DEFAULT_COMPANY_CONFIG: CompanyConfig = {
   projects: [],
   competitors: [],
   regulatoryBody: "Insurance Regulator",
-  tagline: "Enterprise Transformation Governance Framework",
+  tagline: "Enterprise Portfolio Agentic Framework",
   strategicPlanPeriod: "2025-2027",
   isDefault: true,
 };
