@@ -49,7 +49,7 @@ import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleComm
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
-import { useAIAlerts } from "@/hooks/useUnipolData";
+import { useAIAlerts, useClimateData } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
@@ -468,7 +468,15 @@ function DashboardContent() {
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
   const { data: aiAlerts = [] } = useAIAlerts();
+  const { data: climateData } = useClimateData();
   const { companyName } = useCompanyConfig();
+
+  const emissionsReduction = climateData?.headline?.operationalFootprintReduction?.value
+    ?? climateData?.operational?.scope1And2Reduction?.value
+    ?? null;
+  const emissionsLabel = emissionsReduction !== null
+    ? `${emissionsReduction > 0 ? '-' : ''}${Math.abs(emissionsReduction)}%`
+    : '—';
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -817,7 +825,7 @@ function DashboardContent() {
                       <Leaf className="h-4 w-4 text-green-600" />
                       <p className="text-xs text-green-700 font-medium">Sustainability</p>
                     </div>
-                    <p className="text-lg font-bold text-green-600">-60%</p>
+                    <p className="text-lg font-bold text-green-600">{emissionsLabel}</p>
                     <p className="text-xs text-green-600">emissions</p>
                   </div>
                   <ChevronRight className="h-4 w-4 text-green-400 group-hover:text-green-600 transition-colors" />
