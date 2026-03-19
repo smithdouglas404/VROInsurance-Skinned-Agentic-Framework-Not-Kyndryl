@@ -212,7 +212,7 @@ function parseKeyResults(keyResults: string | null): ParsedKeyResult[] {
         return { result: item, progress: 0, target: 100, unit: '%' };
       }
       return {
-        result: item.result || '',
+        result: item.result || item.description || item.name || '',
         progress: typeof item.progress === 'number' ? item.progress : parseFloat(item.progress) || 0,
         target: typeof item.target === 'number' ? item.target : parseFloat(item.target) || 100,
         unit: item.unit || '%'

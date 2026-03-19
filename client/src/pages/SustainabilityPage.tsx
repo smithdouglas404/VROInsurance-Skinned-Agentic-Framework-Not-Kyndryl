@@ -257,7 +257,14 @@ export default function SustainabilityPage() {
                   <div className="space-y-4">
                     {divisionOkrs.map((okr, i) => {
                       let keyResults: { result: string; progress: number; target: number; unit: string }[] = [];
-                      try { keyResults = JSON.parse(okr.keyResults || '[]'); } catch {}
+                      try {
+                        keyResults = JSON.parse(okr.keyResults || '[]').map((kr: any) => ({
+                          result: kr.result || kr.description || kr.name || '',
+                          progress: kr.progress || 0,
+                          target: kr.target || 100,
+                          unit: kr.unit || '%'
+                        }));
+                      } catch {}
                       return (
                         <div key={okr.id || i} className="p-4 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => handleDrillDown('climate-okr', okr.id)} data-testid={`card-okr-${i}`}>
                           <div className="flex justify-between items-start mb-2">
