@@ -1415,7 +1415,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
                   const raw = JSON.parse(o.keyResults);
                   parsedKRs = Array.isArray(raw) ? raw.map((kr: any, idx: number) => ({
                     id: kr.id ?? `${o.id}-kr-${idx}`,
-                    result: kr.result ?? kr.name ?? '',
+                    result: kr.result ?? kr.name ?? kr.description ?? '',
                     progress: kr.progress ?? 0,
                     target: kr.target ?? '',
                     unit: kr.unit ?? '',
