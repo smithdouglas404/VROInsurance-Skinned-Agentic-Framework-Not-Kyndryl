@@ -397,7 +397,7 @@ export default function SegmentPage() {
   const currentPI = currentPIProject?.safe?.currentPI || staticPortfolioData?.currentPI || 'PI 25.1';
   
   const totalValueRealized = segmentProjects.reduce((sum, p) => sum + (p.roiValue || 0), 0);
-  const healthyProjects = segmentProjects.filter(p => p.status === 'green').length;
+  const healthyProjects = segmentProjects.filter(p => p.status === 'green' || p.status === 'active' || p.status === 'completed').length;
   const healthScore = segmentProjects.length > 0 
     ? Math.round((healthyProjects / segmentProjects.length) * 100)
     : staticPortfolioData?.healthScore || 0;
@@ -1057,15 +1057,15 @@ export default function SegmentPage() {
             {/* Projects Summary */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="p-4 bg-green-50 border-green-200">
-                <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => p.status === 'green').length}</div>
+                <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => p.status === 'green' || p.status === 'active' || p.status === 'completed').length}</div>
                 <div className="text-sm text-green-600">On Track</div>
               </Card>
               <Card className="p-4 bg-amber-50 border-amber-200">
-                <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => p.status === 'amber').length}</div>
+                <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => p.status === 'amber' || p.status === 'at-risk').length}</div>
                 <div className="text-sm text-amber-600">At Risk</div>
               </Card>
               <Card className="p-4 bg-red-50 border-red-200">
-                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => p.status === 'red').length}</div>
+                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => p.status === 'red' || p.status === 'delayed' || p.status === 'critical').length}</div>
                 <div className="text-sm text-red-600">Critical</div>
               </Card>
               <Card className="p-4 bg-blue-50 border-blue-200">
@@ -1102,12 +1102,12 @@ export default function SegmentPage() {
                             <Badge 
                               variant="outline" 
                               className={
-                                project.status === 'green' ? 'border-green-500 text-green-700 bg-green-50' :
-                                project.status === 'amber' ? 'border-amber-500 text-amber-700 bg-amber-50' :
+                                (project.status === 'green' || project.status === 'active' || project.status === 'completed') ? 'border-green-500 text-green-700 bg-green-50' :
+                                (project.status === 'amber' || project.status === 'at-risk') ? 'border-amber-500 text-amber-700 bg-amber-50' :
                                 'border-red-500 text-red-700 bg-red-50'
                               }
                             >
-                              {project.status === 'green' ? 'On Track' : project.status === 'amber' ? 'At Risk' : 'Critical'}
+                              {(project.status === 'green' || project.status === 'active' || project.status === 'completed') ? 'On Track' : (project.status === 'amber' || project.status === 'at-risk') ? 'At Risk' : 'Critical'}
                             </Badge>
                             <Badge variant="outline" className="border-blue-500 text-blue-700">
                               <GitBranch className="h-3 w-3 mr-1" />
