@@ -1784,19 +1784,19 @@ export default function MCPConfigPage() {
                     <CardContent>
                       <div className="grid grid-cols-4 gap-4 mb-6">
                         <div className="p-4 border rounded-lg text-center">
-                          <div className="text-3xl font-bold text-green-600">3</div>
+                          <div className="text-2xl font-bold text-green-600">3</div>
                           <div className="text-sm text-gray-600">Healthy</div>
                         </div>
                         <div className="p-4 border rounded-lg text-center">
-                          <div className="text-3xl font-bold text-yellow-600">1</div>
+                          <div className="text-2xl font-bold text-yellow-600">1</div>
                           <div className="text-sm text-gray-600">Degraded</div>
                         </div>
                         <div className="p-4 border rounded-lg text-center">
-                          <div className="text-3xl font-bold text-gray-400">2</div>
+                          <div className="text-2xl font-bold text-gray-400">2</div>
                           <div className="text-sm text-gray-600">Inactive</div>
                         </div>
                         <div className="p-4 border rounded-lg text-center">
-                          <div className="text-3xl font-bold text-blue-600">99.8%</div>
+                          <div className="text-2xl font-bold text-blue-600">99.8%</div>
                           <div className="text-sm text-gray-600">Uptime</div>
                         </div>
                       </div>

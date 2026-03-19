@@ -459,7 +459,7 @@ export default function SegmentPage() {
             </div>
             <div className="text-right">
               <p className="text-sm text-gray-500">Operating Profit 2024</p>
-              <p className="text-3xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
+              <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
                 {formatFinancial(division.profit2024)}
               </p>
             </div>

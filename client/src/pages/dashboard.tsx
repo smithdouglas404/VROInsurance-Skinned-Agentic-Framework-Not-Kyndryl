@@ -370,7 +370,7 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
                 key={`${mode}-${stat.label}`}
                 initial={shouldReduceMotion ? false : { scale: 1.1, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                className="text-4xl font-bold text-foreground tracking-tight"
+                className="text-2xl font-bold text-foreground tracking-tight"
               >
                 {stat.value}
               </motion.span>

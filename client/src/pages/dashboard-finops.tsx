@@ -281,7 +281,7 @@ export default function FinOpsDashboard() {
                   <Calculator className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-foreground">FinOps Intelligence Center</h1>
+                  <h1 className="text-2xl font-bold text-foreground">FinOps Intelligence Center</h1>
                   <p className="text-muted-foreground">Cost Optimization & Financial Analytics</p>
                 </div>
                 <Badge className="ml-4 bg-green-100 text-green-700 gap-1">

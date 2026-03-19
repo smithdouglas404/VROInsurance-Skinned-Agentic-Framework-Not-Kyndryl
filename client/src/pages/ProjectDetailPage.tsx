@@ -1118,7 +1118,7 @@ export default function ProjectDetailPage() {
                 <CardContent className="space-y-4">
                   <div className="p-4 bg-purple-50 rounded-lg text-center">
                     <p className="text-sm text-gray-600">Projected ROI</p>
-                    <p className="text-3xl font-bold text-purple-700">
+                    <p className="text-2xl font-bold text-purple-700">
                       ${(project.financials.roi.projected / 1000000).toFixed(1)}M
                     </p>
                   </div>

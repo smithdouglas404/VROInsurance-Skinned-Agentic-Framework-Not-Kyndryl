@@ -60,7 +60,7 @@ export default function ValueProposition() {
           transition={{ duration: 0.5 }}
         >
           <div className="mb-12 text-center">
-            <h1 className="text-4xl md:text-5xl font-bold text-[hsl(209,100%,36%)] mb-6">
+            <h1 className="text-2xl md:text-3xl font-bold text-[hsl(209,100%,36%)] mb-6">
               Delivering Value for {companyName}
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed max-w-2xl mx-auto">

@@ -80,7 +80,7 @@ export default function RiskCenter() {
             <div className="flex-1">
               <div className="flex items-center gap-3">
                 <Shield className="h-8 w-8" />
-                <h1 className="text-3xl font-bold" data-testid="text-page-title">Risk Command Center</h1>
+                <h1 className="text-2xl font-bold" data-testid="text-page-title">Risk Command Center</h1>
               </div>
               <p className="text-slate-300 mt-1">{companyName} Risk Management Supplement | CRO: {riskData.overview.cro}</p>
             </div>

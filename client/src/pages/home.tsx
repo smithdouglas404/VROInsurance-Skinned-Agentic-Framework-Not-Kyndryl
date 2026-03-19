@@ -50,7 +50,7 @@ export default function Home() {
               <span className="text-sm font-medium tracking-wide" data-testid="text-tagline">{tagline}</span>
             </div>
             
-            <h1 className="text-5xl md:text-6xl font-bold leading-tight tracking-tight">
+            <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight">
               Speed Without <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">
                 Compromising Accuracy.

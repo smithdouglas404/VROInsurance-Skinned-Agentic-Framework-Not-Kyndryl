@@ -3002,12 +3002,12 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         startDate: startD,
         endDate: endD,
         aiInsight: `AI-generated project for ${research.companyName} transformation`,
-        scopeDelivered: String(scopeDelivered),
-        scopeTotal: String(scopeTotal),
+        scopeDelivered,
+        scopeTotal,
         scopeUnit: "features",
-        deliverablesDone: String(delivDone),
-        deliverablesTotal: String(delivTotal),
-        okrProgress: String(okrProg),
+        deliverablesDone: delivDone,
+        deliverablesTotal: delivTotal,
+        okrProgress: okrProg,
         velocity: String(velocity),
         epicProgress: String(epicProg),
         predictability,
@@ -3701,7 +3701,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             const kr = okr.keyResults[kri];
             if (!kr?.description || typeof kr.description !== "string") continue;
             const krCurrentVal = kr.currentValue ? String(kr.currentValue) : null;
-            const krBaseline = kr.baselineValue ? String(kr.baselineValue) : krCurrentVal ? String(Math.round(parseFloat(krCurrentVal) * 0.7)) : "0";
+            const krBaseline = (kr as any).baselineValue ? String((kr as any).baselineValue) : krCurrentVal ? String(Math.round(parseFloat(krCurrentVal) * 0.7)) : "0";
             await tx.insert(keyResultsTable).values({
               id: `${okrId}-kr-${kri + 1}`,
               okrId: okrId,
@@ -3920,7 +3920,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           endDate: endDate,
           ipIterationStart: ipStart,
           ipIterationEnd: ipEnd,
-          objectives: JSON.stringify(pi.objectives || [
+          objectives: JSON.stringify((pi as any).objectives || [
             { description: `Deliver committed features for ${pi.name}`, businessValue: 8, status: "committed" },
             { description: `Resolve cross-team dependencies`, businessValue: 5, status: "committed" },
           ]),
@@ -4301,10 +4301,10 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         sql`${projectsTable.configId} != 'default'`
       ));
     if (otherConfigDivisions.length > 0 || otherConfigProjects.length > 0) {
-      const otherCfgIds = [...new Set([
+      const otherCfgIds = Array.from(new Set([
         ...otherConfigDivisions.map(d => d.configId),
         ...otherConfigProjects.map(p => p.configId)
-      ])];
+      ]));
       console.log(`[WhiteLabel] Cross-config data integrity check: Found ${otherConfigDivisions.length} divisions and ${otherConfigProjects.length} projects from other configs (${otherCfgIds.join(", ")}). These are properly isolated and will not appear in the active dashboard.`);
     } else {
       console.log(`[WhiteLabel] Cross-config data integrity check: CLEAN — no orphaned data from other configs.`);
@@ -4521,14 +4521,14 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
     totalChecks++;
     issues.push({
       id: makeIssueId("okr", companyName, "count"),
-      category: "okr", severity: "critical", field: "okrCount", entityName: companyName,
+      category: "strategic" as any, severity: "critical", field: "okrCount", entityName: companyName,
       currentValue: "0",
       description: `No OKRs were created for any division`,
       suggestedAction: `Research strategic objectives for ${companyName} and add OKRs to each division`,
     });
   }
   for (const okr of okrRows) {
-    check("okr", "warning", "objective", okr.objective || "", okr.objective, `OKR has no objective text`, `Write a strategic objective for this division`, okr.id.toString());
+    check("strategic" as any, "warning", "objective", okr.objective || "", okr.objective, `OKR has no objective text`, `Write a strategic objective for this division`, okr.id.toString());
     const krText = okr.keyResults || "[]";
     let krs: any[];
     try {
@@ -4540,7 +4540,7 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
           totalChecks++;
           issues.push({
             id: makeIssueId("okr", okr.objective || "", kr),
-            category: "okr", severity: "warning", field: "keyResult", entityName: okr.objective || "Unknown OKR",
+            category: "strategic" as any, severity: "warning", field: "keyResult", entityName: okr.objective || "Unknown OKR",
             currentValue: kr,
             description: `Key result has placeholder target: "${kr}"`,
             suggestedAction: `Set a specific measurable target for this key result`,

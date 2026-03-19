@@ -687,7 +687,7 @@ function Step0SelectCompany({
         <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center mx-auto mb-4">
           <Building2 className="w-10 h-10 text-blue-500" />
         </div>
-        <h2 className="text-3xl font-bold mb-3 text-slate-900" data-testid="text-step0-title">Client Dashboard Manager</h2>
+        <h2 className="text-2xl font-bold mb-3 text-slate-900" data-testid="text-step0-title">Client Dashboard Manager</h2>
         <p className="text-slate-500 max-w-lg mx-auto">
           Search for an existing company dashboard to continue your demo, or create a new skinned version for a client.
         </p>

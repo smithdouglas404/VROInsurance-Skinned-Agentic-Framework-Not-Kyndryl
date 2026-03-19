@@ -122,13 +122,13 @@ export default function SustainabilityPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3">
                 <Leaf className="h-8 w-8" />
-                <h1 className="text-3xl font-bold" data-testid="text-page-title">Sustainability & ESG</h1>
+                <h1 className="text-2xl font-bold" data-testid="text-page-title">Sustainability & ESG</h1>
               </div>
               <p className="text-green-100 mt-1">{companyName} Climate Change Strategy | TCFD Aligned</p>
             </div>
             <div className="text-right">
               <p className="text-green-100 text-sm">Net Zero Target</p>
-              <p className="text-4xl font-bold">{climateData.headline.netZeroTargetYear}</p>
+              <p className="text-2xl font-bold">{climateData.headline.netZeroTargetYear}</p>
               {climateData?.headline?.sbtiValidated && <Badge className="bg-white text-green-800 mt-1">SBTi Validated</Badge>}
             </div>
           </div>
@@ -248,22 +248,22 @@ export default function SustainabilityPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={() => handleDrillDown('commitment-scope12', 'scope12-target')} data-testid="metric-scope12-target">
-                <p className="text-3xl font-bold text-green-700">-{targetReduction}%</p>
+                <p className="text-2xl font-bold text-green-700">-{targetReduction}%</p>
                 <p className="text-sm text-green-600">Scope 1&2 Net Zero by {scope12By}</p>
                 <p className="text-[9px] text-green-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
-                <p className="text-3xl font-bold text-blue-700">{climateData.headline.netZeroTargetYear}</p>
+                <p className="text-2xl font-bold text-blue-700">{climateData.headline.netZeroTargetYear}</p>
                 <p className="text-sm text-blue-600">Net Zero Target Year</p>
                 <p className="text-[9px] text-blue-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={() => handleDrillDown('commitment-esg', 'esg-premiums')} data-testid="metric-esg-premiums">
-                <p className="text-3xl font-bold text-amber-700">{esgPremTarget}%</p>
+                <p className="text-2xl font-bold text-amber-700">{esgPremTarget}%</p>
                 <p className="text-sm text-amber-600">ESG Premiums Target</p>
                 <p className="text-[9px] text-amber-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">
-                <p className="text-3xl font-bold text-purple-700">{cs}{sdgTotal.toLocaleString()}M</p>
+                <p className="text-2xl font-bold text-purple-700">{cs}{sdgTotal.toLocaleString()}M</p>
                 <p className="text-sm text-purple-600">SDG Investments</p>
                 <p className="text-[9px] text-purple-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
@@ -460,17 +460,17 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-equity', 'equity-001'); }} data-testid="metric-nzaoa-equity">
-                    <p className="text-3xl font-bold text-green-700">50%</p>
+                    <p className="text-2xl font-bold text-green-700">50%</p>
                     <p className="text-sm text-green-600">Carbon Intensity Reduction</p>
                     <p className="text-xs text-gray-500 mt-1">Listed equities & corporate bonds by 2030</p>
                   </div>
                   <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-engagement', 'engagement-001'); }} data-testid="metric-nzaoa-engagement">
-                    <p className="text-3xl font-bold text-blue-700">Top 20</p>
+                    <p className="text-2xl font-bold text-blue-700">Top 20</p>
                     <p className="text-sm text-blue-600">Company Engagement</p>
                     <p className="text-xs text-gray-500 mt-1">Direct engagement with highest emitters</p>
                   </div>
                   <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-temperature', 'temp-align-001'); }} data-testid="metric-nzaoa-temperature">
-                    <p className="text-3xl font-bold text-purple-700">1.5°C</p>
+                    <p className="text-2xl font-bold text-purple-700">1.5°C</p>
                     <p className="text-sm text-purple-600">Portfolio Alignment Goal</p>
                     <p className="text-xs text-gray-500 mt-1">Paris Agreement aligned trajectory</p>
                   </div>
@@ -507,7 +507,7 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="text-center py-4">
-                    <div className="text-5xl font-bold text-amber-600">{climateData.targets.portfolioTemperature.current}°C</div>
+                    <div className="text-2xl font-bold text-amber-600">{climateData.targets.portfolioTemperature.current}°C</div>
                     <p className="text-gray-500 mt-2">Current implied temperature</p>
                     <Badge variant="secondary" className="mt-2">
                       Paris target: {climateData.targets.portfolioTemperature.target}°C
@@ -614,22 +614,22 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 bg-red-50 rounded-lg text-center cursor-pointer hover:bg-red-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('warmest-year', 'warmest-2024'); }} data-testid="metric-warmest-year">
-                    <p className="text-3xl font-bold text-red-600">{climateData.context.warmestYearOnRecord}</p>
+                    <p className="text-2xl font-bold text-red-600">{climateData.context.warmestYearOnRecord}</p>
                     <p className="text-sm text-red-700">Warmest Year on Record</p>
                     <p className="text-xs text-gray-500 mt-1">Since records began in 1850</p>
                   </div>
                   <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('temperature-breach', 'temp-breach-001'); }} data-testid="metric-temperature-breach">
-                    <p className="text-3xl font-bold text-amber-600">{climateData.context.temperatureBreached.value}°C</p>
+                    <p className="text-2xl font-bold text-amber-600">{climateData.context.temperatureBreached.value}°C</p>
                     <p className="text-sm text-amber-700">Temperature Breached</p>
                     <p className="text-xs text-gray-500 mt-1">First calendar year above threshold</p>
                   </div>
                   <div className="p-4 bg-orange-50 rounded-lg text-center cursor-pointer hover:bg-orange-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('permanent-breach', 'breach-probability'); }} data-testid="metric-permanent-breach">
-                    <p className="text-3xl font-bold text-orange-600">{climateData.context.probabilityOf1_5Breach.timeframe}</p>
+                    <p className="text-2xl font-bold text-orange-600">{climateData.context.probabilityOf1_5Breach.timeframe}</p>
                     <p className="text-sm text-orange-700">Permanent 1.5°C Breach</p>
                     <p className="text-xs text-gray-500 mt-1">{climateData.context.probabilityOf1_5Breach.likelihood}</p>
                   </div>
                   <div className="p-4 bg-red-100 rounded-lg text-center cursor-pointer hover:bg-red-200 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('worst-case', 'worst-warming'); }} data-testid="metric-worst-case">
-                    <p className="text-3xl font-bold text-red-700">{climateData.context.worstCaseWarming.value}°C</p>
+                    <p className="text-2xl font-bold text-red-700">{climateData.context.worstCaseWarming.value}°C</p>
                     <p className="text-sm text-red-800">Worst Case Warming</p>
                     <p className="text-xs text-gray-500 mt-1">On current trajectory</p>
                   </div>

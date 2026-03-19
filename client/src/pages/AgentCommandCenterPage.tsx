@@ -409,7 +409,7 @@ export default function AgentCommandCenterPage() {
               <Brain className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900" data-testid="text-page-title">
+              <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">
                 Agent Command Center
               </h1>
               <p className="text-gray-500">Unified AI orchestration for autonomous portfolio management</p>
@@ -451,7 +451,7 @@ export default function AgentCommandCenterPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-red-100 text-sm">Critical Alerts</p>
-                  <p className="text-3xl font-bold">{criticalCount}</p>
+                  <p className="text-2xl font-bold">{criticalCount}</p>
                 </div>
                 <AlertTriangle className="h-8 w-8 text-red-200" />
               </div>
@@ -467,7 +467,7 @@ export default function AgentCommandCenterPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-orange-100 text-sm">High Priority</p>
-                  <p className="text-3xl font-bold">{highCount}</p>
+                  <p className="text-2xl font-bold">{highCount}</p>
                 </div>
                 <Shield className="h-8 w-8 text-orange-200" />
               </div>
@@ -483,7 +483,7 @@ export default function AgentCommandCenterPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-blue-100 text-sm">Agent Actions</p>
-                  <p className="text-3xl font-bold">{approvedCount}</p>
+                  <p className="text-2xl font-bold">{approvedCount}</p>
                 </div>
                 <Bot className="h-8 w-8 text-blue-200" />
               </div>
@@ -499,7 +499,7 @@ export default function AgentCommandCenterPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-green-100 text-sm">Discussions</p>
-                  <p className="text-3xl font-bold">{discussionMessages.length}</p>
+                  <p className="text-2xl font-bold">{discussionMessages.length}</p>
                 </div>
                 <MessageSquare className="h-8 w-8 text-green-200" />
               </div>

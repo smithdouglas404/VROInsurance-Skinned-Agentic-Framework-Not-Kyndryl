@@ -312,7 +312,7 @@ export default function PlanningDashboard() {
                   <Calendar className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-foreground">Strategic Planning Console</h1>
+                  <h1 className="text-2xl font-bold text-foreground">Strategic Planning Console</h1>
                   <p className="text-muted-foreground">Capacity Command & Planning Intelligence</p>
                 </div>
                 <Badge className="ml-4 bg-green-100 text-green-700 gap-1">

@@ -152,13 +152,13 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
   h1 {
-    @apply text-5xl font-bold leading-tight tracking-tight;
+    @apply text-2xl font-bold leading-tight tracking-tight;
   }
   h2 {
-    @apply text-3xl font-bold leading-tight;
+    @apply text-xl font-bold leading-tight;
   }
   h3 {
-    @apply text-2xl font-bold leading-tight;
+    @apply text-lg font-semibold leading-tight;
   }
   p {
     @apply text-base leading-normal;

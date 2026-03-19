@@ -9,30 +9,35 @@ function getSymbol(): string {
     PLN: "z\u0142", CZK: "K\u010D", HUF: "Ft", TRY: "\u20BA", ZAR: "R",
     SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
     MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
-    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$",
+    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", PEN: "S/", COP: "COL$",
+    CLP: "CLP$", ARS: "AR$", PYG: "\u20B2", UYU: "$U", BOB: "Bs",
   };
   return symbols[currency.toUpperCase()] || currency;
+}
+
+function fmtPrefix(sym: string, value: string): string {
+  const needsSpace = sym.length > 1 && /[A-Za-z]$/.test(sym);
+  return needsSpace ? `${sym} ${value}` : `${sym}${value}`;
 }
 
 export function formatMoney(valueInMillions: number | null | undefined): string {
   if (valueInMillions === null || valueInMillions === undefined) {
     return "N/A";
   }
-  if (valueInMillions === 0) {
-    const sym = getSymbol();
-    return `${sym}0`;
-  }
   const sym = getSymbol();
+  if (valueInMillions === 0) {
+    return fmtPrefix(sym, "0");
+  }
   if (Math.abs(valueInMillions) >= 1000) {
-    return `${sym}${(valueInMillions / 1000).toFixed(1)}B`;
+    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(1)}B`);
   }
   if (Math.abs(valueInMillions) >= 1) {
-    return `${sym}${valueInMillions.toFixed(1)}M`;
+    return fmtPrefix(sym, `${valueInMillions.toFixed(1)}M`);
   }
   if (Math.abs(valueInMillions) >= 0.001) {
-    return `${sym}${(valueInMillions * 1000).toFixed(0)}K`;
+    return fmtPrefix(sym, `${(valueInMillions * 1000).toFixed(0)}K`);
   }
-  return `${sym}0`;
+  return fmtPrefix(sym, "0");
 }
 
 export function formatFinancial(valueInMillions: number | null | undefined, pendingLabel: string = "—"): string {
@@ -56,18 +61,18 @@ export function hasFinancialData(value: number | null | undefined): boolean {
 export function formatValueInMillions(valueInMillions: number): string {
   const sym = getSymbol();
   if (valueInMillions >= 1000) {
-    return `${sym}${(valueInMillions / 1000).toFixed(1)}B`;
+    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(1)}B`);
   }
   if (valueInMillions >= 100) {
-    return `${sym}${valueInMillions.toFixed(0)}M`;
+    return fmtPrefix(sym, `${valueInMillions.toFixed(0)}M`);
   }
   if (valueInMillions >= 1) {
-    return `${sym}${valueInMillions.toFixed(1)}M`;
+    return fmtPrefix(sym, `${valueInMillions.toFixed(1)}M`);
   }
   if (valueInMillions >= 0.001) {
-    return `${sym}${(valueInMillions * 1000).toFixed(0)}K`;
+    return fmtPrefix(sym, `${(valueInMillions * 1000).toFixed(0)}K`);
   }
-  return `${sym}${valueInMillions.toFixed(2)}M`;
+  return fmtPrefix(sym, `${valueInMillions.toFixed(2)}M`);
 }
 
 export function formatLargeNumber(value: number, unit: string = ''): string {
@@ -114,16 +119,16 @@ export function formatValueWithUnit(value: number, unit: string): string {
   const lcUnit = unit.toLowerCase();
 
   if (lcUnit === '€m' || lcUnit === '$m' || lcUnit === 'gbp m' || lcUnit.endsWith('m') && (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£'))) {
-    return `${sym}${value}M`;
+    return fmtPrefix(sym, `${value}M`);
   }
   if (lcUnit === '€bn' || lcUnit === '€b' || lcUnit === '$bn' || lcUnit === '$b' || lcUnit === '£bn' || lcUnit === '£b') {
-    return `${sym}${value}B`;
+    return fmtPrefix(sym, `${value}B`);
   }
   if (lcUnit === '€k' || lcUnit === '$k' || lcUnit === '£k') {
-    return `${sym}${value}K`;
+    return fmtPrefix(sym, `${value}K`);
   }
   if (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£')) {
-    return `${sym}${value}${unit.slice(1).toUpperCase()}`;
+    return fmtPrefix(sym, `${value}${unit.slice(1).toUpperCase()}`);
   }
   const needsSpace = unit && !unit.startsWith('%') && !unit.startsWith('x');
   return `${value}${needsSpace ? ' ' : ''}${unit}`;

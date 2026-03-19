@@ -321,7 +321,7 @@ export default function ProjectIngestionPage() {
               className="space-y-8"
             >
               <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">Upload Project Template</h2>
+                <h2 className="text-2xl font-bold">Upload Project Template</h2>
                 <p className="text-muted-foreground">Select an existing project template or upload a new one</p>
               </div>
 
@@ -402,7 +402,7 @@ export default function ProjectIngestionPage() {
               className="space-y-8"
             >
               <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">AI Agent Review</h2>
+                <h2 className="text-2xl font-bold">AI Agent Review</h2>
                 <p className="text-muted-foreground">
                   Our agents are reviewing "{projectData.name}" and have some questions
                 </p>
@@ -479,7 +479,7 @@ export default function ProjectIngestionPage() {
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-3xl font-bold">{projectData.name}</h2>
+                  <h2 className="text-2xl font-bold">{projectData.name}</h2>
                   <p className="text-muted-foreground">{projectData.bu} • {projectData.priority} priority</p>
                 </div>
                 <div className="flex gap-3">
@@ -1002,7 +1002,7 @@ export default function ProjectIngestionPage() {
               className="space-y-8"
             >
               <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">Creating Project</h2>
+                <h2 className="text-2xl font-bold">Creating Project</h2>
                 <p className="text-muted-foreground">AI agents are setting up your project...</p>
               </div>
 
