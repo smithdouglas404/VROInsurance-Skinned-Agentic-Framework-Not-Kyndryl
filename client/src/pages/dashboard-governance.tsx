@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Shield, CheckCircle2, Clock, AlertOctagon,
   Users, ChevronDown, ChevronRight, Bot,
-  TrendingUp, TrendingDown, Brain, AlertCircle, RefreshCw
+  TrendingUp, TrendingDown, Brain, AlertCircle, RefreshCw,
+  AlertTriangle, Flame
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -423,6 +424,65 @@ export default function GovernanceDashboard() {
               </CardContent>
             </Card>
           </div>
+
+          {(() => {
+            const roadblocks = riskData.categories.flatMap((cat: any) =>
+              (cat.subRisks || [])
+                .filter((r: any) => {
+                  const sev = (r.severity || '').toLowerCase();
+                  return sev === 'critical' || sev === 'high';
+                })
+                .map((r: any) => ({ ...r, category: cat.name }))
+            );
+            if (roadblocks.length === 0) return null;
+            return (
+              <Card className="mb-8 border-amber-200 bg-amber-50/30">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5 text-amber-600" />
+                    Potential Roadblocks
+                    <Badge variant="outline" className="ml-2 text-amber-700 border-amber-300">{roadblocks.length} caution items</Badge>
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">Key risks that could impact strategic OKR delivery regardless of execution quality</p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {roadblocks.map((risk: any, i: number) => (
+                      <div key={`${risk.name}-${risk.category}`} className="p-4 rounded-lg border bg-white" data-testid={`roadblock-${i}`}>
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex items-center gap-3">
+                            <div className={`p-1.5 rounded-lg ${risk.severity === 'critical' ? 'bg-red-100' : 'bg-amber-100'}`}>
+                              <Flame className={`h-4 w-4 ${risk.severity === 'critical' ? 'text-red-600' : 'text-amber-600'}`} />
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-sm">{risk.name}</h4>
+                              <span className="text-xs text-gray-500">{risk.category}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant={risk.severity === 'critical' ? 'destructive' : 'secondary'} className="text-[10px] capitalize">
+                              {risk.severity}
+                            </Badge>
+                            {risk.trend && (
+                              <Badge variant="outline" className="text-[10px] capitalize gap-1">
+                                {risk.trend === 'worsening' ? <TrendingUp className="h-3 w-3 text-red-500" /> :
+                                 risk.trend === 'improving' ? <TrendingDown className="h-3 w-3 text-green-500" /> :
+                                 <AlertTriangle className="h-3 w-3 text-amber-500" />}
+                                {risk.trend}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        {risk.description && (
+                          <p className="text-sm text-gray-600 mt-2 pl-10">{risk.description}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
 
           <Card className="mb-8">
             <CardHeader>
