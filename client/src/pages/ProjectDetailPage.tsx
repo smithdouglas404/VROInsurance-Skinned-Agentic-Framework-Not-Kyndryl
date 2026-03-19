@@ -176,8 +176,8 @@ export default function ProjectDetailPage() {
         name: m.name,
         targetDate: m.targetDate,
         status: m.status || 'on-track',
-        deliverables: m.deliverables ? JSON.parse(m.deliverables) : [],
-        piNumber: parseFloat(m.piNumber || '25.1')
+        deliverables: m.deliverables ? (() => { try { const parsed = JSON.parse(m.deliverables); return Array.isArray(parsed) ? parsed : [m.deliverables]; } catch { return [m.deliverables]; } })() : [],
+        piNumber: parseFloat((m.piNumber || '25.1').replace(/[^\d.]/g, '') || '1')
       })),
       resources: (fullProject.resources || []).map((r: any) => ({
         id: r.id,
