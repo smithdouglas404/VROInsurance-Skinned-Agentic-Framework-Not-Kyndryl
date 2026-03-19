@@ -152,8 +152,8 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       unit: p.budgetUnit || "$m",
     },
     timeline: { 
-      elapsed: p.timelineElapsed || 0, 
-      total: p.timelineTotal || 0, 
+      elapsed: Math.round((p.timelineElapsed || 0) / 30), 
+      total: Math.round((p.timelineTotal || 0) / 30), 
       unit: "months" 
     },
     deliverables: { completed: p.featureCount || 0, total: (p.featureCount || 0) + 2 },
