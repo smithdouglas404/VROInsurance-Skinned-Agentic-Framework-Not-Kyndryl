@@ -42,7 +42,7 @@ export type InsertBusinessUnit = z.infer<typeof insertBusinessUnitSchema>;
 export type BusinessUnit = typeof businessUnits.$inferSelect;
 
 // ============================================================================
-// DIVISIONS - Unipol Assicurazioni Business Segments (from official filings)
+// DIVISIONS - Company Business Segments
 // ============================================================================
 
 export const divisions = pgTable("divisions", {
@@ -135,12 +135,12 @@ export type InsertDivisionRisk = z.infer<typeof insertDivisionRiskSchema>;
 export type DivisionRisk = typeof divisionRisks.$inferSelect;
 
 // ============================================================================
-// COMPANY OVERVIEW - Unipol Assicurazioni Corporate Info (from official filings)
+// COMPANY OVERVIEW - Corporate Info (populated per white-label config)
 // ============================================================================
 
 export const companyOverview = pgTable("company_overview", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  companyName: text("company_name").notNull().default("Unipol Assicurazioni"),
+  companyName: text("company_name").notNull().default("Company"),
   yearsOfHistory: integer("years_of_history"),
   employees: integer("employees"),
   adjustedOperatingProfitValue: real("adjusted_operating_profit_value"), // in millions
@@ -591,14 +591,15 @@ export type AgentTaskQueue = typeof agentTaskQueue.$inferSelect;
 // Learned Patterns - Historical pattern detection
 export const agentPatterns = pgTable("agent_patterns", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  patternType: text("pattern_type").notNull(), // schedule_slip, budget_overrun, resource_constraint, etc.
-  targetType: text("target_type").notNull(), // team, project_type, portfolio, phase
-  targetIdentifier: text("target_identifier").notNull(), // e.g., "Cloud Team", "Infrastructure", "Week 3"
+  patternType: text("pattern_type").notNull(),
+  targetType: text("target_type").notNull(),
+  targetIdentifier: text("target_identifier").notNull(),
   description: text("description").notNull(),
-  occurrences: text("occurrences").default("1"), // Stored as text, parsed as number
+  occurrences: text("occurrences").default("1"),
   confidence: text("confidence").default("0.5"),
   lastObserved: timestamp("last_observed").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
+  configId: text("config_id"),
 });
 
 export const insertAgentPatternSchema = createInsertSchema(agentPatterns).omit({
@@ -776,7 +777,7 @@ export const okrs = pgTable("okrs", {
   owner: text("owner"),
   overallProgress: text("overall_progress").default("0"),
   status: text("status").default("active"), // active, completed, at-risk
-  dataSource: text("data_source"), // e.g., "Unipol 2025 Investor Presentation"
+  dataSource: text("data_source"),
   dataSourceUrl: text("data_source_url"), // URL to source document
   dataSourceDate: text("data_source_date"), // Date of source data
   fiscalYear: text("fiscal_year"),
@@ -833,7 +834,7 @@ export const kpis = pgTable("kpis", {
   unit: text("unit").default("%"),
   trend: text("trend").default("stable"), // up, down, stable
   weight: text("weight").default("1"),
-  dataSource: text("data_source"), // e.g., "Unipol Consolidated Interim Financial Report H1 2025"
+  dataSource: text("data_source"),
   dataSourceUrl: text("data_source_url"),
   dataSourceDate: text("data_source_date"),
   measurementFrequency: text("measurement_frequency").default("quarterly"),

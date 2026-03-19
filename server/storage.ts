@@ -661,21 +661,26 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentPatterns(targetType?: string): Promise<AgentPattern[]> {
+    const cfgId = await getActiveConfigId();
     if (targetType) {
       return await db.select().from(agentPatterns)
-        .where(eq(agentPatterns.targetType, targetType))
+        .where(and(eq(agentPatterns.targetType, targetType), eq(agentPatterns.configId, cfgId)))
         .orderBy(desc(agentPatterns.lastObserved));
     }
     return await db.select().from(agentPatterns)
+      .where(eq(agentPatterns.configId, cfgId))
       .orderBy(desc(agentPatterns.lastObserved));
   }
 
   async createOrUpdateAgentPattern(pattern: InsertAgentPattern): Promise<AgentPattern> {
+    const cfgId = await getActiveConfigId();
+    const patternWithConfig = { ...pattern, configId: cfgId };
     const existing = await db.select().from(agentPatterns)
       .where(and(
         eq(agentPatterns.patternType, pattern.patternType),
         eq(agentPatterns.targetType, pattern.targetType),
-        eq(agentPatterns.targetIdentifier, pattern.targetIdentifier)
+        eq(agentPatterns.targetIdentifier, pattern.targetIdentifier),
+        eq(agentPatterns.configId, cfgId)
       ))
       .limit(1);
     
@@ -691,7 +696,7 @@ export class DatabaseStorage implements IStorage {
       return updated[0];
     }
     
-    const result = await db.insert(agentPatterns).values(pattern).returning();
+    const result = await db.insert(agentPatterns).values(patternWithConfig).returning();
     return result[0];
   }
 

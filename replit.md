@@ -1,8 +1,8 @@
-# Unipol Assicurazioni Enterprise Transformation Dashboard
+# Enterprise Transformation Dashboard
 
 ## Overview
 
-This is a **Unipol Group S.p.A. Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology, built around the 2025-2027 Strategic Plan "Stronger|Faster|Better". It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All financial data sourced from the Unipol 9M25 Results, Unipol 2025-2027 Strategic Plan "Stronger|Faster|Better", and Unipol Climate Change Strategy. All figures in Euros (€). All data stored in PostgreSQL.
+This is a **White-Label Enterprise Transformation Dashboard** with complete SAFe PPM-ART ontology. It's a full-stack TypeScript application featuring MCP server integration for bidirectional sync with external PPM tools (OpenProject, Jira, Azure DevOps, ServiceNow), AI-powered data analysis via Anthropic, and comprehensive project portfolio management. All data is company-agnostic and dynamically populated via the White-Label Client Onboarding Wizard. All data stored in PostgreSQL with per-company config isolation (`config_id` on all tenant-scoped tables).
 
 ## Design Tokens & Color System
 
@@ -18,6 +18,14 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 **White-label dynamic override**: `company-config-context.tsx` calls `document.documentElement.style.setProperty()` to override CSS vars at runtime when a white-label config is active. All brand/semantic tokens are updated including hover states.
 
 ## Recent Changes (Mar 2026)
+
+- **Company-Agnostic Simulation Engine (Mar 19 2026)**:
+  - **Dynamic Project Names**: `agentSimulation.ts` replaced hardcoded 8-project UnipolSai array with `getProjectNames()` that queries active config's actual projects (60s TTL cache keyed by configId).
+  - **Generic Templates**: `SELF_APPROVED_ACTIONS` and `PENDING_ALERTS` arrays rewritten to use company-agnostic insurance terminology (no "Motor", "Non-Motor", "Solvency II", "Po Valley", "Unibox").
+  - **Config-Scoped agent_patterns**: Added `config_id` column to `agent_patterns` table; `getAgentPatterns()` and `createOrUpdateAgentPattern()` now filter/insert by active configId.
+  - **Schema Cleanup**: Removed all "Unipol" references from `shared/schema.ts` — default `companyName` changed from "Unipol Assicurazioni" to "Company"; comments made generic.
+  - **DB Data Purge**: Cleaned 1,294 agent_memory entries, 283 interventions, 4 agent_patterns, and 4 alerts containing hardcoded UnipolSai content.
+  - **15/15 API endpoints verified clean** — zero contamination terms across all tested endpoints.
 
 - **Research Prompt Quality Overhaul (Mar 16 2026)**:
   - **Direct Prompts**: All Perplexity questions simplified — one topic, one sentence, no over-qualification. Risk question (Q7) reduced from 6 paragraphs to 1 focused sentence.

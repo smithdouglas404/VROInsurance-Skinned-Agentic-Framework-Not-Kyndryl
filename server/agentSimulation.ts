@@ -14,16 +14,34 @@ const AGENTS = [
   { id: 'risk', name: 'Risk Agent', focus: 'risks, mitigation, contingency, threats', autonomy: 'supervised' },
 ];
 
-const PROJECTS = [
-  'Motor Insurance Claims Platform Modernization',
-  'Non-Motor Insurance Digital Underwriting',
-  'Health Insurance Portal Transformation',
-  'Agency Network Management System',
-  'Distribution Integration Platform',
-  'Telematics & IoT Platform',
-  'Cybersecurity Enhancement Program',
-  'Customer 360 Data Platform',
-];
+const projectCache = new Map<string, { names: string[]; time: number }>();
+let cachedProjectNames: string[] = [];
+
+async function getProjectNames(): Promise<string[]> {
+  const now = Date.now();
+  const cfgId = await getActiveConfigId();
+  const cached = projectCache.get(cfgId);
+  if (cached && cached.names.length > 0 && now - cached.time < 60000) {
+    cachedProjectNames = cached.names;
+    return cached.names;
+  }
+  try {
+    const projects = await storage.getProjects();
+    if (projects.length > 0) {
+      const names = projects.map(p => p.name);
+      projectCache.set(cfgId, { names, time: now });
+      cachedProjectNames = names;
+      return names;
+    }
+  } catch (e) {}
+  const fallback = ['Enterprise Transformation Initiative'];
+  cachedProjectNames = fallback;
+  return fallback;
+}
+
+function getProjectNamesSync(): string[] {
+  return cachedProjectNames.length > 0 ? cachedProjectNames : ['Enterprise Transformation Initiative'];
+}
 
 const WORKFLOW_TEMPLATES = {
   scan: [
@@ -97,9 +115,9 @@ const WORKFLOW_TEMPLATES = {
   ],
 };
 
-const METRICS = ['Combined Ratio', 'Solvency II ratio', 'loss ratio', 'claims frequency', 'reserve adequacy', 'telematics penetration', 'GWP growth', 'Nat Cat exposure', 'DORA compliance score', 'premium retention rate'];
-const ISSUES = ['loss ratio drift', 'reserve shortfall', 'regulatory compliance gap', 'reinsurance treaty renewal delay', 'Solvency II capital buffer erosion', 'claims processing backlog', 'DORA remediation delay', 'Nat Cat model recalibration needed'];
-const ACTIONS = ['reserve strengthening', 'reinsurance placement', 'regulatory filing preparation', 'capital optimization', 'claims triage acceleration', 'underwriting guideline update', 'Solvency II SCR recalculation', 'premium adequacy review', 'Nat Cat exposure rebalancing'];
+const METRICS = ['Combined Ratio', 'Solvency Ratio', 'loss ratio', 'claims frequency', 'reserve adequacy', 'digital adoption', 'premium growth', 'risk exposure', 'compliance score', 'retention rate'];
+const ISSUES = ['loss ratio drift', 'reserve shortfall', 'regulatory compliance gap', 'contract renewal delay', 'capital buffer erosion', 'processing backlog', 'remediation delay', 'risk model recalibration needed'];
+const ACTIONS = ['reserve strengthening', 'contract placement', 'regulatory filing preparation', 'capital optimization', 'claims triage acceleration', 'underwriting guideline update', 'capital recalculation', 'premium adequacy review', 'exposure rebalancing'];
 
 function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -117,7 +135,7 @@ function generateMessage(template: string): { message: string; primaryAgent: typ
     .replace('{agent}', primaryAgent.name)
     .replace('{target}', secondaryAgent?.name || 'System')
     .replace('{source}', secondaryAgent?.name || 'System')
-    .replace('{project}', pickRandom(PROJECTS))
+    .replace('{project}', pickRandom(getProjectNamesSync()))
     .replace('{metric}', pickRandom(METRICS))
     .replace('{issue}', pickRandom(ISSUES))
     .replace('{action}', pickRandom(ACTIONS))
@@ -158,31 +176,32 @@ function generateWorkflowActivity(): InsertAgentActivityLog {
 
 const INTERVENTION_TYPES: string[] = ['budget', 'timeline', 'resource', 'quality', 'dependency'];
 const SELF_APPROVED_ACTIONS = [
-  { action: 'Recalibrated Motor CoR forecast model', impact: 'Improved forecast accuracy by 0.3pp — now projecting 93.8% vs 94.2% actual' },
-  { action: 'Automated Regulatory reporting data extraction', impact: 'Reduced reporting preparation time from 5 days to 8 hours' },
-  { action: 'Rebalanced claims handler capacity across Motor and Non-Motor', impact: 'Reduced average claims settlement time by 1.2 days' },
-  { action: 'Updated Solvency II SCR internal model parameters', impact: 'Optimized capital buffer calculation — €45m capital efficiency gain identified' },
-  { action: 'Triggered automated reinsurance treaty renewal reminder', impact: 'Ensured timely placement of XoL program renewal 90 days ahead' },
-  { action: 'Sent Combined Ratio improvement milestone to Steering Committee', impact: 'Non-Motor CoR reached 92.9% — 0.1pp ahead of 93% target' },
-  { action: 'Notified CUO of telematics penetration milestone', impact: 'Unibox adoption reached 40% of Motor portfolio — on trajectory to 45% by Q4' },
+  { action: 'Recalibrated Combined Ratio forecast model', impact: 'Improved forecast accuracy by 0.3pp — projecting within target range' },
+  { action: 'Automated regulatory reporting data extraction', impact: 'Reduced reporting preparation time from 5 days to 8 hours' },
+  { action: 'Rebalanced claims handler capacity across divisions', impact: 'Reduced average claims settlement time by 1.2 days' },
+  { action: 'Updated solvency capital requirement parameters', impact: 'Optimized capital buffer calculation — significant capital efficiency gain identified' },
+  { action: 'Triggered automated contract renewal reminder', impact: 'Ensured timely placement of program renewal 90 days ahead' },
+  { action: 'Sent Combined Ratio improvement milestone to Steering Committee', impact: 'Combined Ratio reached target — ahead of quarterly goal' },
   { action: 'Generated quarterly supervisory report draft', impact: 'Pre-populated 85% of regulatory submission fields from automated data feeds' },
-  { action: 'Coordinated cross-BU loss ratio review', impact: 'Identified €12m reserve strengthening need in Health bodily injury claims' },
-  { action: 'Shared Nat Cat model recalibration results', impact: 'Updated Po Valley flood risk factors following 2024 event data integration' },
-  { action: 'Validated IFRS 17 CSM amortization calculations', impact: 'Confirmed Life segment CSM release aligned with services rendered pattern' },
-  { action: 'Automated DORA ICT incident classification', impact: 'Reduced incident triage time by 65% across Group entities' },
-  { action: 'Initiated proactive reserve adequacy review', impact: 'Motor bodily injury reserves adequate at 95th percentile confidence' },
-  { action: 'Pre-emptively escalated partner integration timeline risk', impact: 'Distribution product onboarding accelerated by 3 weeks' },
-  { action: 'Updated TCFD/SFDR climate disclosure data', impact: 'ESG reporting aligned with 2025 CSRD requirements ahead of deadline' },
+  { action: 'Coordinated cross-division loss ratio review', impact: 'Identified reserve strengthening need in bodily injury claims segment' },
+  { action: 'Validated IFRS 17 CSM amortization calculations', impact: 'Confirmed CSM release aligned with services rendered pattern' },
+  { action: 'Automated ICT incident classification', impact: 'Reduced incident triage time by 65% across group entities' },
+  { action: 'Initiated proactive reserve adequacy review', impact: 'Reserves adequate at 95th percentile confidence level' },
+  { action: 'Pre-emptively escalated partner integration timeline risk', impact: 'Product onboarding accelerated by 3 weeks' },
+  { action: 'Updated ESG/climate disclosure data', impact: 'ESG reporting aligned with current regulatory requirements ahead of deadline' },
+  { action: 'Shared risk model recalibration results', impact: 'Updated risk factors following latest event data integration' },
+  { action: 'Notified leadership of digital adoption milestone', impact: 'Digital channel adoption rate trending above target trajectory' },
 ];
 
 const PENDING_ALERTS = [
-  { title: 'Motor Combined Ratio Drift', description: 'Motor CoR trending to 94.5% — 2.5pp above 92% target. Pricing adequacy review recommended.', severity: 'high', type: 'budget' },
+  { title: 'Combined Ratio Drift', description: 'Combined Ratio trending above target. Pricing adequacy review recommended.', severity: 'high', type: 'budget' },
   { title: 'Regulatory Filing Deadline', description: 'Quarterly supervisory filing due in 3 weeks. Data validation 72% complete.', severity: 'critical', type: 'timeline' },
-  { title: 'Claims Reserve Adequacy Warning', description: 'Health bodily injury reserves trending below 90th percentile confidence. Actuarial review triggered.', severity: 'high', type: 'quality' },
-  { title: 'Solvency II Capital Buffer Erosion', description: 'Solvency II ratio declined 5pp to 215%. SCR recalculation in progress.', severity: 'high', type: 'budget' },
-  { title: 'Reinsurance Treaty Renewal Risk', description: 'XoL program renewal 60 days out. Market conditions hardening — early placement recommended.', severity: 'medium', type: 'risk' },
-  { title: 'DORA Compliance Gap', description: 'ICT third-party risk assessment 62% complete. January deadline at risk without acceleration.', severity: 'critical', type: 'quality' },
-  { title: 'Nat Cat Exposure Concentration', description: 'Po Valley flood exposure exceeding aggregate limit by 8%. Geographic rebalancing needed.', severity: 'high', type: 'risk' },
+  { title: 'Claims Reserve Adequacy Warning', description: 'Bodily injury reserves trending below 90th percentile confidence. Actuarial review triggered.', severity: 'high', type: 'quality' },
+  { title: 'Capital Buffer Erosion', description: 'Solvency ratio declining. Capital recalculation in progress.', severity: 'high', type: 'budget' },
+  { title: 'Contract Renewal Risk', description: 'Program renewal approaching deadline. Market conditions hardening — early placement recommended.', severity: 'medium', type: 'risk' },
+  { title: 'Compliance Gap Detected', description: 'Third-party risk assessment 62% complete. Deadline at risk without acceleration.', severity: 'critical', type: 'quality' },
+  { title: 'Risk Exposure Concentration', description: 'Geographic exposure exceeding aggregate limit. Rebalancing needed.', severity: 'high', type: 'risk' },
+  { title: 'OKR Quarterly Target Drift', description: 'Key Results showing variance from target trajectory. Corrective action recommended.', severity: 'medium', type: 'quality' },
 ];
 
 const DASHBOARD_METRICS = {
@@ -336,7 +355,8 @@ async function maybeCreatePendingAlert(): Promise<void> {
   if (pendingAlertCounter % 8 !== 0) return; // Create pending alert every ~96 seconds
   
   const agent = pickRandom(AGENTS);
-  const project = pickRandom(PROJECTS);
+  const projectNames = await getProjectNames();
+  const project = pickRandom(projectNames);
   const alertTemplate = pickRandom(PENDING_ALERTS);
   const cfgId = await getActiveConfigId();
   
@@ -372,7 +392,8 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   
   const fullAutonomyAgents = AGENTS.filter(a => a.autonomy === 'full');
   const agent = pickRandom(fullAutonomyAgents);
-  const project = pickRandom(PROJECTS);
+  const projectNames = await getProjectNames();
+  const project = pickRandom(projectNames);
   const actionTemplate = pickRandom(SELF_APPROVED_ACTIONS);
   const interventionType = pickRandom(INTERVENTION_TYPES);
   
@@ -414,6 +435,8 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
   console.log(`[AgentSimulation] Starting continuous simulation (interval: ${intervalMs}ms)`);
 
   try {
+    await getProjectNames();
+    console.log(`[AgentSimulation] Loaded ${cachedProjectNames.length} project names from active config`);
     await seedDashboardMetrics();
     console.log('[AgentSimulation] Dashboard metrics seeded/verified in DB');
   } catch (error) {
