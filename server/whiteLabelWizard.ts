@@ -4125,6 +4125,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         severity: n.severity,
         source: n.source,
         sourceId: configId,
+        configId,
         isRead: false,
         isDismissed: false,
       }).onConflictDoNothing();
@@ -4166,7 +4167,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       }
     }
     for (const ate of agentTaskEntries) {
-      await tx.insert(agentTaskQueue).values(ate).onConflictDoNothing();
+      await tx.insert(agentTaskQueue).values({ ...ate, configId }).onConflictDoNothing();
     }
     console.log(`[WhiteLabel] Inserted ${agentTaskEntries.length} agent task queue entries`);
 
@@ -4601,8 +4602,8 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
       severity: criticalCount > 0 ? "high" : "medium",
       source: "data-quality-audit",
       sourceId: configId,
+      configId,
       actionUrl: "/white-label",
-      read: false,
     });
   }
 

@@ -492,6 +492,7 @@ export async function runDataQualityAgent(configId: string, maxAttempts: number 
     status: "completed",
     description: `Data quality self-healing for ${context.companyName}`,
     reasoning: `Self-healing run: ${passed}/${total} issues fixed (${run.score}%). Compute: ${run.fixedByCompute}, Research: ${run.fixedByResearch}`,
+    configId,
   });
 
   if (run.remainingIssues === 0) {
@@ -502,8 +503,8 @@ export async function runDataQualityAgent(configId: string, maxAttempts: number 
       severity: "low",
       source: "dq-agent",
       sourceId: configId,
+      configId,
       actionUrl: "/white-label",
-      read: false,
     });
   } else {
     await db.insert(notifications).values({
@@ -513,8 +514,8 @@ export async function runDataQualityAgent(configId: string, maxAttempts: number 
       severity: "medium",
       source: "dq-agent",
       sourceId: configId,
+      configId,
       actionUrl: "/white-label",
-      read: false,
     });
   }
 

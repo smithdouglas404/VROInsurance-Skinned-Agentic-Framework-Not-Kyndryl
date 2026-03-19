@@ -540,14 +540,15 @@ export type PolicyProjectLink = typeof policyProjectLinks.$inferSelect;
 // Agent Memory System - Stores agent actions, learnings, and patterns
 export const agentMemory = pgTable("agent_memory", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  agentId: text("agent_id").notNull(), // vro, pmo, tmo, finops, etc.
-  memoryType: text("memory_type").notNull(), // action, pattern, insight, learning
-  targetType: text("target_type"), // project, metric, team, portfolio
+  agentId: text("agent_id").notNull(),
+  memoryType: text("memory_type").notNull(),
+  targetType: text("target_type"),
   targetId: text("target_id"),
   targetName: text("target_name"),
-  content: text("content").notNull(), // The actual memory/learning
-  confidence: text("confidence").default("0.75"), // Stored as text, parsed as number
-  metadata: text("metadata"), // JSON string for additional context
+  content: text("content").notNull(),
+  confidence: text("confidence").default("0.75"),
+  metadata: text("metadata"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -563,16 +564,17 @@ export type AgentMemory = typeof agentMemory.$inferSelect;
 export const agentTaskQueue = pgTable("agent_task_queue", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   assignedAgent: text("assigned_agent").notNull(),
-  taskType: text("task_type").notNull(), // investigate, escalate, notify, mitigate, etc.
-  priority: text("priority").default("medium"), // low, medium, high, critical
-  status: text("status").default("pending"), // pending, in_progress, completed, cancelled
+  taskType: text("task_type").notNull(),
+  priority: text("priority").default("medium"),
+  status: text("status").default("pending"),
   targetType: text("target_type"),
   targetId: text("target_id"),
   targetName: text("target_name"),
   description: text("description").notNull(),
   reasoning: text("reasoning"),
-  delegatedBy: text("delegated_by"), // Which agent or system created this task
-  conflictsWith: text("conflicts_with"), // JSON array of task IDs this conflicts with
+  delegatedBy: text("delegated_by"),
+  conflictsWith: text("conflicts_with"),
+  configId: text("config_id"),
   resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -1722,16 +1724,17 @@ export type DashboardWidget = typeof dashboardWidgets.$inferSelect;
 
 export const notifications = pgTable("notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id"), // null = broadcast to all
-  type: text("type").notNull(), // sync_failure, alert, info, warning, success
+  userId: varchar("user_id"),
+  type: text("type").notNull(),
   title: text("title").notNull(),
   message: text("message").notNull(),
-  severity: text("severity").default("info"), // info, warning, error, critical
-  source: text("source"), // sync_job, system, agent, manual
-  sourceId: text("source_id"), // reference to source entity
+  severity: text("severity").default("info"),
+  source: text("source"),
+  sourceId: text("source_id"),
   isRead: boolean("is_read").default(false),
   isDismissed: boolean("is_dismissed").default(false),
-  actionUrl: text("action_url"), // optional link to relevant page
+  actionUrl: text("action_url"),
+  configId: text("config_id"),
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });

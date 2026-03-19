@@ -641,19 +641,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentMemory(agentId?: string, limit: number = 100): Promise<AgentMemory[]> {
+    const cfgId = await getActiveConfigId();
     if (agentId) {
       return await db.select().from(agentMemory)
-        .where(eq(agentMemory.agentId, agentId))
+        .where(and(eq(agentMemory.agentId, agentId), eq(agentMemory.configId, cfgId)))
         .orderBy(desc(agentMemory.createdAt))
         .limit(limit);
     }
     return await db.select().from(agentMemory)
+      .where(eq(agentMemory.configId, cfgId))
       .orderBy(desc(agentMemory.createdAt))
       .limit(limit);
   }
 
   async createAgentMemory(memory: InsertAgentMemory): Promise<AgentMemory> {
-    const result = await db.insert(agentMemory).values(memory).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(agentMemory).values({ ...memory, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -693,30 +696,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAgentTasks(agentId?: string, status?: string): Promise<AgentTaskQueue[]> {
-    let query = db.select().from(agentTaskQueue);
+    const cfgId = await getActiveConfigId();
+    const conditions = [eq(agentTaskQueue.configId, cfgId)];
+    if (agentId) conditions.push(eq(agentTaskQueue.assignedAgent, agentId));
+    if (status) conditions.push(eq(agentTaskQueue.status, status));
     
-    if (agentId && status) {
-      return await query
-        .where(and(
-          eq(agentTaskQueue.assignedAgent, agentId),
-          eq(agentTaskQueue.status, status)
-        ))
-        .orderBy(desc(agentTaskQueue.createdAt));
-    } else if (agentId) {
-      return await query
-        .where(eq(agentTaskQueue.assignedAgent, agentId))
-        .orderBy(desc(agentTaskQueue.createdAt));
-    } else if (status) {
-      return await query
-        .where(eq(agentTaskQueue.status, status))
-        .orderBy(desc(agentTaskQueue.createdAt));
-    }
-    
-    return await query.orderBy(desc(agentTaskQueue.createdAt));
+    return await db.select().from(agentTaskQueue)
+      .where(and(...conditions))
+      .orderBy(desc(agentTaskQueue.createdAt));
   }
 
   async createAgentTask(task: InsertAgentTaskQueue): Promise<AgentTaskQueue> {
-    const result = await db.insert(agentTaskQueue).values(task).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(agentTaskQueue).values({ ...task, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -1496,8 +1488,9 @@ export class DatabaseStorage implements IStorage {
       }
     ];
 
+    const cfgId = await getActiveConfigId();
     for (const task of demoTasks) {
-      await db.insert(agentTaskQueue).values(task);
+      await db.insert(agentTaskQueue).values({ ...task, configId: cfgId });
     }
   }
 
@@ -2735,7 +2728,7 @@ export class DatabaseStorage implements IStorage {
 
   async getNotifications(userId?: string, includeRead = false): Promise<Notification[]> {
     const cfgId = await getActiveConfigId();
-    const cfgScope = sql`(${notifications.sourceId} IS NULL OR ${notifications.sourceId} = ${cfgId})`;
+    const cfgScope = eq(notifications.configId, cfgId);
     if (userId) {
       if (includeRead) {
         return await db.select().from(notifications)
@@ -2757,7 +2750,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createNotification(notification: InsertNotification): Promise<Notification> {
-    const result = await db.insert(notifications).values(notification).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(notifications).values({ ...notification, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -2766,10 +2760,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markAllNotificationsRead(userId?: string): Promise<void> {
+    const cfgId = await getActiveConfigId();
     if (userId) {
-      await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, userId));
+      await db.update(notifications).set({ isRead: true }).where(and(eq(notifications.userId, userId), eq(notifications.configId, cfgId)));
     } else {
-      await db.update(notifications).set({ isRead: true });
+      await db.update(notifications).set({ isRead: true }).where(eq(notifications.configId, cfgId));
     }
   }
 
