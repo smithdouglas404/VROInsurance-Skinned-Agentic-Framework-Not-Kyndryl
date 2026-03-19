@@ -13,6 +13,7 @@ import {
   getMilestonesFromProjects,
   getDeadlinesFromProjects,
   getAdoptionMetricsFromDivisions,
+  getEnterpriseOkrs,
   getInitiativesFromDivisions,
   getObjectivesFromDivisions,
   getCompanyMetrics,
@@ -112,11 +113,12 @@ export function useOKRData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, objectives: [], companyMetrics: null };
+    if (!data) return { isLoading, error, objectives: [], enterpriseOkrs: [], companyMetrics: null };
     return {
       isLoading: false,
       error: null,
       objectives: getObjectivesFromDivisions(dataMode, data),
+      enterpriseOkrs: getEnterpriseOkrs(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
     };
   }, [data, dataMode, isLoading, error]);

@@ -743,9 +743,52 @@ export interface TransformedObjective {
   totalValueImpact: { costSavings: number; revenueImpact: number };
 }
 
+export interface TransformedEnterpriseOkr {
+  id: string;
+  name: string;
+  description: string;
+  keyResults: {
+    id: string;
+    name: string;
+    currentValue: number;
+    targetValue: number;
+    unit: string;
+    status: string;
+    progress: number;
+  }[];
+  overallProgress: number;
+  status: 'on-track' | 'at-risk' | 'ahead';
+}
+
+export function getEnterpriseOkrs(mode: DataMode, data: AgentDashboardData): TransformedEnterpriseOkr[] {
+  const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
+
+  return data.okrs.map(okr => {
+    const krs = okr.keyResults.map(kr => {
+      const rawProgress = kr.targetValue > 0
+        ? Math.round((kr.currentValue / kr.targetValue) * 100 + mult.progressBoost)
+        : Math.round(mult.progressBoost);
+      const progress = Math.min(100, Math.max(0, rawProgress));
+      return { ...kr, progress };
+    });
+    const avgProgress = krs.length > 0
+      ? Math.round(krs.reduce((sum, kr) => sum + kr.progress, 0) / krs.length)
+      : 0;
+    const status: 'on-track' | 'at-risk' | 'ahead' =
+      avgProgress > 85 ? 'ahead' : avgProgress > 50 ? 'on-track' : 'at-risk';
+    return {
+      id: okr.id,
+      name: okr.name,
+      description: okr.description,
+      keyResults: krs,
+      overallProgress: avgProgress,
+      status,
+    };
+  });
+}
+
 export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedObjective[] {
   const mult = mode === 'VRO' ? VRO_MULTIPLIERS : PMO_MULTIPLIERS;
-  const divisionCeoMap = new Map(data.divisions.map(d => [d.name, d.ceo]));
 
   const divisionOkrs = data.divisions.flatMap(d =>
     d.okrs.map(okr => ({
@@ -762,15 +805,15 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
     { agentId: 'finops', agentName: 'FinOps Agent', contribution: 'Cost optimization' },
     { agentId: 'tmo', agentName: 'TMO Agent', contribution: 'Change management' },
     { agentId: 'governance', agentName: 'Governance Agent', contribution: 'Compliance oversight' },
-    { agentId: 'planning', agentName: 'Planning Agent', contribution: 'Roadmap alignment' }
+    { agentId: 'planning', agentName: 'Strategic Planning Agent', contribution: 'Roadmap alignment' }
   ];
 
-  return divisionOkrs.slice(0, 4).map((okr, i) => {
+  return divisionOkrs.map((okr, i) => {
     const avgKrProgress = okr.keyResults.reduce((sum, kr) => sum + kr.progress, 0) / (okr.keyResults.length || 1);
     const progress = Math.min(100, Math.max(0, Math.round(avgKrProgress + mult.progressBoost)));
 
     const status = progress > 85 ? 'ahead' : progress > 60 ? 'on-track' : 'at-risk';
-    const relatedProjects = okr.projects.slice(0, 2);
+    const relatedProjects = okr.projects.slice(0, 3);
 
     return {
       id: okr.id,

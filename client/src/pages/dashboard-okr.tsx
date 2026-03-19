@@ -24,7 +24,8 @@ import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
   type DataMode,
-  type TransformedObjective
+  type TransformedObjective,
+  type TransformedEnterpriseOkr
 } from '@/lib/agentDataTransformers';
 import { useOKRData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
@@ -204,12 +205,81 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
   );
 }
 
+function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <Card className="overflow-hidden border-l-4 border-l-orange-400" data-testid={`enterprise-okr-${okr.id}`}>
+      <div
+        className="p-4 cursor-pointer hover:bg-orange-50/50 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+        data-testid={`enterprise-okr-toggle-${okr.id}`}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-sm ${
+              okr.status === 'ahead' ? 'bg-green-500' :
+              okr.status === 'on-track' ? 'bg-blue-500' : 'bg-amber-500'
+            }`}>
+              {okr.overallProgress}%
+            </div>
+            <div>
+              <h3 className="font-semibold text-base">{okr.name}</h3>
+              <p className="text-xs text-gray-500 mt-0.5">{okr.description}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Badge variant={
+              okr.status === 'ahead' ? 'default' :
+              okr.status === 'on-track' ? 'secondary' : 'destructive'
+            } className="text-xs capitalize">
+              {okr.status.replace('-', ' ')}
+            </Badge>
+            <Badge variant="outline" className="text-xs">{okr.keyResults.length} KRs</Badge>
+            {expanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
+          </div>
+        </div>
+        <Progress value={okr.overallProgress} className="h-1.5 mt-3" />
+      </div>
+
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 space-y-3">
+              {okr.keyResults.map((kr) => (
+                <div key={kr.id} className="p-3 bg-gray-50 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-medium text-sm">{kr.name}</span>
+                    <span className="text-sm font-bold text-orange-600">{kr.progress}%</span>
+                  </div>
+                  <Progress value={kr.progress} className="h-1.5 mb-2" />
+                  <div className="flex items-center gap-4 text-xs text-gray-500">
+                    <span>Current: {kr.currentValue} {kr.unit}</span>
+                    <span>Target: {kr.targetValue} {kr.unit}</span>
+                    <Badge variant="outline" className="text-[10px] capitalize">{kr.status}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Card>
+  );
+}
+
 export default function OKRDashboard() {
   const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('okr');
   const { data: divisions = [] } = useSegments();
-  const { objectives, companyMetrics, isLoading, error } = useOKRData();
+  const { objectives, enterpriseOkrs, companyMetrics, isLoading, error } = useOKRData();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
   const { companyName } = useCompanyConfig();
@@ -219,7 +289,7 @@ export default function OKRDashboard() {
     setPageContext({
       pageType: 'dashboard',
       entityId: 'okr',
-      entityName: 'Strategy Alignment Console',
+      entityName: 'OKR Agent',
       breadcrumb: ['Dashboard', 'OKR']
     });
   }, [setPageContext]);
@@ -277,14 +347,19 @@ export default function OKRDashboard() {
     );
   }
 
-  const avgProgress = Math.round(objectives.reduce((sum, o) => sum + o.progress, 0) / objectives.length);
+  const allOkrCount = enterpriseOkrs.length + objectives.length;
+  const allProgressItems = [
+    ...enterpriseOkrs.map(o => o.overallProgress),
+    ...objectives.map(o => o.progress)
+  ];
+  const avgProgress = allOkrCount > 0 ? Math.round(allProgressItems.reduce((a, b) => a + b, 0) / allOkrCount) : 0;
   const totalValue = objectives.reduce((sum, o) => sum + o.totalValueImpact.costSavings + o.totalValueImpact.revenueImpact, 0);
   const totalInitiatives = objectives.reduce((sum, o) => 
     sum + o.keyResults.reduce((s, kr) => s + kr.linkedInitiatives.length, 0), 0);
-  
-  const aheadCount = objectives.filter(o => o.status === 'ahead').length;
-  const onTrackCount = objectives.filter(o => o.status === 'on-track').length;
-  const atRiskCount = objectives.filter(o => o.status === 'at-risk').length;
+
+  const aheadCount = enterpriseOkrs.filter(o => o.status === 'ahead').length + objectives.filter(o => o.status === 'ahead').length;
+  const onTrackCount = enterpriseOkrs.filter(o => o.status === 'on-track').length + objectives.filter(o => o.status === 'on-track').length;
+  const atRiskCount = enterpriseOkrs.filter(o => o.status === 'at-risk').length + objectives.filter(o => o.status === 'at-risk').length;
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -302,8 +377,8 @@ export default function OKRDashboard() {
                   <Target className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-3xl font-bold text-foreground">Strategy Alignment Console</h1>
-                  <p className="text-muted-foreground">OKR Command & Strategic Intelligence</p>
+                  <h1 className="text-3xl font-bold text-foreground">OKR Agent</h1>
+                  <p className="text-muted-foreground">Objectives, Key Results & Progress Tracking</p>
                 </div>
                 <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
                   <span className="relative flex h-1.5 w-1.5">
@@ -414,47 +489,33 @@ export default function OKRDashboard() {
             <AIRecommendations agentType="okr" />
           </div>
 
+          {enterpriseOkrs.length > 0 && (
+            <div className="space-y-4 mb-8">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <Target className="h-5 w-5 text-orange-500" />
+                  Enterprise OKRs
+                </h2>
+                <Badge variant="outline" className="text-xs">{enterpriseOkrs.length} objectives</Badge>
+              </div>
+              {enterpriseOkrs.map((okr) => (
+                <EnterpriseOkrCard key={okr.id} okr={okr} />
+              ))}
+            </div>
+          )}
+
           <div className="space-y-4 mb-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Strategic Objectives from {companyName} Segments</h2>
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-blue-500" />
+                Division OKRs
+              </h2>
               <Badge variant="outline" className="text-xs">Click to expand for initiative details</Badge>
             </div>
             {objectives.map((objective) => (
               <ObjectiveCard key={objective.id} objective={objective} mode={dataMode} />
             ))}
           </div>
-
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle className="text-lg">Reportable Segments OKRs Overview</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {divisions.slice(0, 4).map((segment) => (
-                  <Link key={segment.id} href={`/segment/${segment.id}`}>
-                    <div 
-                      className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
-                      style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
-                    >
-                      <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                      <div className="mt-2 space-y-2">
-                        {segment.okrs.slice(0, 2).map((okr: any, i: number) => (
-                          <div key={i} className="text-xs">
-                            <p className="font-medium text-gray-700">{okr.objective}</p>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className="text-gray-500">{okr.keyResults.length} KRs</span>
-                              <span className="text-gray-400">•</span>
-                              <span className="text-gray-500">Due: {okr.dueDate}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
 
           <Card>
             <CardHeader className="pb-2">

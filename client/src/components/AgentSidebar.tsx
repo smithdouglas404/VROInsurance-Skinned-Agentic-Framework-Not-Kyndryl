@@ -67,7 +67,7 @@ const agents: Agent[] = [
   },
   {
     id: 'okr',
-    name: 'OKR Mapping',
+    name: 'OKR Agent',
     shortName: 'OKR',
     icon: Target,
     href: '/dashboard/okr',
@@ -85,12 +85,12 @@ const agents: Agent[] = [
   },
   {
     id: 'planning',
-    name: 'Planning',
+    name: 'Strategic Planning',
     shortName: 'PLN',
     icon: Calendar,
     href: '/dashboard/planning',
     color: 'bg-indigo-500',
-    description: 'Roadmap & milestones'
+    description: 'Strategy & roadmap alignment'
   },
   {
     id: 'ocm',
