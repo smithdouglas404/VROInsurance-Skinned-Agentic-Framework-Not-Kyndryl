@@ -108,7 +108,7 @@ export default function ProjectDetailPage() {
       targetPI: parseFloat(p.currentPi?.replace(/[^\d.]/g, '') || '25.1'),
       wsjfScore: parseInt(f.wsjfScore) || 0,
       benefitHypothesis: '',
-      acceptanceCriteria: f.acceptanceCriteria ? JSON.parse(f.acceptanceCriteria) : [],
+      acceptanceCriteria: f.acceptanceCriteria ? (() => { try { const parsed = JSON.parse(f.acceptanceCriteria); return Array.isArray(parsed) ? parsed : [f.acceptanceCriteria]; } catch { return [f.acceptanceCriteria]; } })() : [],
       dependencies: [],
       stories: stories.filter((s: any) => s.featureId === f.id).map((s: any) => ({
         id: s.id,
@@ -119,7 +119,7 @@ export default function ProjectDetailPage() {
         storyPoints: parseInt(s.storyPoints) || 0,
         sprint: 1,
         assignedTeam: s.assignedTeam || 'Unassigned',
-        acceptanceCriteria: s.acceptanceCriteria ? JSON.parse(s.acceptanceCriteria) : [],
+        acceptanceCriteria: s.acceptanceCriteria ? (() => { try { const parsed = JSON.parse(s.acceptanceCriteria); return Array.isArray(parsed) ? parsed : [s.acceptanceCriteria]; } catch { return [s.acceptanceCriteria]; } })() : [],
         tasks: tasks.filter((t: any) => t.storyId === s.id).map((t: any) => ({
           id: t.id,
           storyId: t.storyId,
