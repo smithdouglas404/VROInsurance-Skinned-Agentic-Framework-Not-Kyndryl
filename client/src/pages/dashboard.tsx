@@ -483,7 +483,7 @@ function DashboardContent() {
     setPageContext({
       pageType: 'dashboard',
       entityId: 'integrated-management',
-      entityName: 'Integrated Management Console',
+      entityName: 'Command Center',
       breadcrumb: ['Dashboard']
     });
   }, [setPageContext]);
@@ -566,7 +566,7 @@ function DashboardContent() {
               transition={{ duration: 0.3 }}
             >
               <h1 className="text-2xl font-semibold text-foreground tracking-tight" data-testid="text-dashboard-title">
-                Integrated Management Console
+                Command Center
               </h1>
               <p className="text-sm text-muted-foreground max-w-3xl">
                 AI-powered Insights supporting Enterprise Transformation and Project Execution
