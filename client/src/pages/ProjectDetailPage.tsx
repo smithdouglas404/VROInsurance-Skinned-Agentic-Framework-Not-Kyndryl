@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
+import { useCompanyConfig } from "@/lib/company-config-context";
 interface Feature { id: string; name: string; description?: string; status?: string; storyPoints?: number; acceptanceCriteria?: string; stories?: Story[]; [key: string]: any; }
 interface Story { id: string; name: string; description?: string; status?: string; storyPoints?: number; tasks?: Task[]; [key: string]: any; }
 interface Task { id: string; name: string; description?: string; status?: string; assignee?: string; [key: string]: any; }
@@ -84,6 +85,7 @@ export default function ProjectDetailPage() {
   const [drilldownEntityId, setDrilldownEntityId] = useState('');
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const { currencySymbol: cSym } = useCompanyConfig();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
@@ -157,7 +159,7 @@ export default function ProjectDetailPage() {
         budget: budgetTotal * 1000000,
         spent: budgetSpent * 1000000,
         forecast: budgetTotal * 1100000,
-        currency: '€',
+        currency: cSym,
         laborCost: budgetSpent * 700000,
         vendorCost: budgetSpent * 200000,
         infrastructureCost: budgetSpent * 100000,
@@ -475,7 +477,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <ExternalLink className="h-3 w-3 text-gray-400" />
               </div>
-              <p className="text-2xl font-bold">€{(project.financials.budget / 1000000).toFixed(1)}M</p>
+              <p className="text-2xl font-bold">{cSym}{(project.financials.budget / 1000000).toFixed(1)}M</p>
               <Progress value={budgetUtilization} className="h-2 mt-2" />
               <p className="text-xs text-gray-500 mt-1">{budgetUtilization}% utilized</p>
             </CardContent>
@@ -918,7 +920,7 @@ export default function ProjectDetailPage() {
                               <span className="text-xs">{resource.allocation}%</span>
                             </div>
                           </td>
-                          <td className="p-3 text-right">€{resource.costRate}</td>
+                          <td className="p-3 text-right">{cSym}{resource.costRate}</td>
                         </tr>
                       ))}
                     </tbody>

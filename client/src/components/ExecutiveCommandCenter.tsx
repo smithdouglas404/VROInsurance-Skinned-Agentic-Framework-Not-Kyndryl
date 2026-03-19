@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Progress } from '@/components/ui/progress';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 const pulseKeyframes = {
   scale: [1, 1.15, 1],
@@ -195,6 +196,7 @@ function MonteCarloVisualization() {
 }
 
 export function ExecutiveCommandCenter() {
+  const { currencySymbol } = useCompanyConfig();
   const [riskAppetite, setRiskAppetite] = useState(50);
   const [speedVsQuality, setSpeedVsQuality] = useState(60);
   const [automationLevel, setAutomationLevel] = useState(70);
@@ -230,7 +232,7 @@ export function ExecutiveCommandCenter() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
           <ProbabilityRibbon 
             label="Value Realization" 
-            value="€847M" 
+            value={`${currencySymbol}847M`} 
             confidence={92} 
             trend="up" 
           />

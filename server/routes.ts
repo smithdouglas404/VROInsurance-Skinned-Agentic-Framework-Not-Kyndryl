@@ -3751,6 +3751,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const companyOverview = await storage.getCompanyOverview();
       const companyName = companyOverview?.companyName || "Insurance Group";
       const employees = companyOverview?.employees || 16000;
+      const currency = (companyOverview as any)?.currency || "USD";
+      const currencySymbolMap: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', PEN: 'S/', BRL: 'R$' };
+      const cs = currencySymbolMap[currency] || '$';
       const lookup: Record<string, any> = {};
       for (const m of metrics) {
         const key = `${m.category}:${m.name}`;
@@ -3767,12 +3770,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const trainingEstimate = Math.round(170000 * employeeScale);
 
       res.json({
+        currency,
+        currencySymbol: cs,
         headline: {
           operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 42, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction progress" }),
           scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
           customersServed: g("headline", "customersServed", { value: Math.round(employees / 1000 * 2 * 10) / 10, unit: "m customers" }),
           esgPremiumsTarget: { value: 40, unit: "%", current: 28 },
-          sdgInvestments: g("headline", "sdgInvestments", { value: 1800, unit: "€m", current: 1500 }),
+          sdgInvestments: g("headline", "sdgInvestments", { value: 1800, unit: `${cs}m`, current: 1500 }),
           financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2022 }),
           transitionFinance: g("headline", "transitionFinance", { value: 1.5 }),
           netZeroTargetYear: 2050,
@@ -3794,7 +3799,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           portfolioTemperature: g("targets", "portfolioTemperature", { current: 2.1, target: 1.5, unit: "°C" }),
           nzaoaCarbonIntensity: g("targets", "nzaoaCarbonIntensity", { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36 }),
           esgPremiums: g("targets", "esgPremiums", { target: 40, unit: "%", current: 28, by: 2027 }),
-          sdgInvestments: g("targets", "sdgInvestments", { target: 1800, unit: "€m", current: 1500, by: 2027 }),
+          sdgInvestments: g("targets", "sdgInvestments", { target: 1800, unit: `${cs}m`, current: 1500, by: 2027 }),
           coalExclusion: g("targets", "coalExclusion", { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" }),
           source: `${companyName} Climate & Sustainability Strategy 2025`
         },

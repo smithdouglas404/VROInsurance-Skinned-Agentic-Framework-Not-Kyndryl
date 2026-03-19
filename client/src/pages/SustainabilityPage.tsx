@@ -17,14 +17,22 @@ export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
-  const { companyName, strategicPlanPeriod } = useCompanyConfig();
-  const defaultClimate = {
-    headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050 },
-    targets: { portfolioTemperature: { current: 0, target: 1.5 }, scope3OccupierReduction: { progress: 0, target: 50, by: 2030, baseYear: 2019 }, supplierEngagement: { progress: 0, target: 80, by: 2027 } },
+  const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
+  const defaultClimate: any = {
+    currencySymbol: currencySymbol,
+    headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050, sdgInvestments: { value: 0, current: 0 }, esgPremiumsTarget: { value: 0 }, scope12Target: { value: 0, by: 2030 } },
+    targets: { portfolioTemperature: { current: 0, target: 1.5 }, esgPremiums: { target: 0, current: 0, by: 2027 }, sdgInvestments: { target: 0, current: 0, by: 2027 }, carbonIntensityReduction: { target: 0, progress: 0, by: 2030 }, nzaoaCarbonIntensity: { target: 0, progress: 0, by: 2030 } },
     operational: { totalFootprint2024: { value: 0 }, largestContributor: '', scope1And2Reduction: { value: 0, vsYear: 2019 } },
     context: { warmestYearOnRecord: 2024, temperatureBreached: { value: 0 }, probabilityOf1_5Breach: { timeframe: '', likelihood: '' }, worstCaseWarming: { value: 0 } }
   };
   const { data: climateData = defaultClimate } = useClimateData();
+  const cs = climateData?.currencySymbol || currencySymbol;
+  const sdgTotal = climateData?.headline?.sdgInvestments?.value || 0;
+  const sdgCurrent = climateData?.headline?.sdgInvestments?.current || 0;
+  const scope12Target = climateData?.headline?.scope12Target?.value || 0;
+  const scope12By = climateData?.headline?.scope12Target?.by || 2030;
+  const esgPremTarget = climateData?.headline?.esgPremiumsTarget?.value || 0;
+  const esgPremBy = climateData?.targets?.esgPremiums?.by || 2027;
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
 
@@ -37,45 +45,59 @@ export default function SustainabilityPage() {
     });
   }, [setPageContext]);
 
+  const scope12Progress = climateData?.operational?.scope1And2Reduction?.value || 0;
+  const baselineYear = climateData?.headline?.operationalFootprintReduction?.baseYear || 2019;
+  const targetReduction = scope12Target || 46.2;
+  const yearsElapsed = 2024 - baselineYear;
+  const yearsTotal = scope12By - baselineYear;
+  const annualRate = yearsTotal > 0 ? targetReduction / yearsTotal : 0;
+
   const emissionsTrajectory = [
-    { year: "2019", emissions: 100, target: 100 },
-    { year: "2020", emissions: 92, target: 96 },
-    { year: "2021", emissions: 84, target: 91 },
-    { year: "2022", emissions: 74, target: 84 },
-    { year: "2023", emissions: 66, target: 75 },
-    { year: "2024", emissions: 58, target: 66 },
-    { year: "2025", emissions: null, target: 58 },
-    { year: "2030", emissions: null, target: 37 },
+    { year: String(baselineYear), emissions: 100, target: 100 },
+    ...Array.from({ length: Math.min(yearsElapsed, 5) }, (_, i) => {
+      const yr = baselineYear + i + 1;
+      const prog = 100 - (scope12Progress * (i + 1) / yearsElapsed);
+      const tgt = 100 - annualRate * (i + 1);
+      return { year: String(yr), emissions: Math.round(prog), target: Math.round(tgt) };
+    }),
+    { year: String(scope12By), emissions: null, target: Math.round(100 - targetReduction) },
     { year: "2050", emissions: null, target: 0 }
   ];
 
+  const totalFootprint = climateData?.operational?.totalFootprint2024?.value || 31000;
   const operationalBreakdown = [
-    { name: "Buildings & Offices", value: 12400, color: "var(--color-brand-accent)" },
-    { name: "Corporate Fleet", value: 8600, color: "var(--color-brand-primary)" },
-    { name: "Business Travel", value: 4200, color: "var(--color-semantic-warning-amber)" },
-    { name: "Data Centers", value: 3800, color: "#6366f1" },
-    { name: "Other Operations", value: 2000, color: "var(--color-neutral-grey500)" }
+    { name: "Buildings & Offices", value: Math.round(totalFootprint * 0.40), color: "var(--color-brand-accent)" },
+    { name: "Corporate Fleet", value: Math.round(totalFootprint * 0.28), color: "var(--color-brand-primary)" },
+    { name: "Business Travel", value: Math.round(totalFootprint * 0.14), color: "var(--color-semantic-warning-amber)" },
+    { name: "Data Centers", value: Math.round(totalFootprint * 0.12), color: "#6366f1" },
+    { name: "Other Operations", value: Math.round(totalFootprint * 0.06), color: "var(--color-neutral-grey500)" }
   ];
 
+  const portfolioTemp = climateData?.targets?.portfolioTemperature?.current || 2.1;
   const temperatureData = [
-    { name: "Current Portfolio", value: 1.8, fill: "var(--color-semantic-warning-amber)" },
-    { name: "Paris Target", value: 1.5, fill: "#10b981" }
+    { name: "Current Portfolio", value: portfolioTemp, fill: "var(--color-semantic-warning-amber)" },
+    { name: "Paris Target", value: climateData?.targets?.portfolioTemperature?.target || 1.5, fill: "#10b981" }
   ];
 
+  const esgPremCurrent = climateData?.targets?.esgPremiums?.current || 0;
+  const nzaoaProgress = climateData?.targets?.nzaoaCarbonIntensity?.progress || 0;
+  const nzaoaTarget = climateData?.targets?.nzaoaCarbonIntensity?.target || 50;
+  const sdgDeployPct = sdgTotal > 0 ? Math.round((sdgCurrent / sdgTotal) * 100) : 0;
   const insuranceProgressMetrics = [
-    { category: "Scope 1&2 Net Zero by 2030", current: 42, target: 63 },
-    { category: "Scope 3 Net Zero by 2030", current: 28, target: 50 },
-    { category: "ESG Premiums Penetration", current: 32, target: 40 },
-    { category: "NZAOA Portfolio Alignment", current: 38, target: 50 },
-    { category: "SDG Investment Deployment", current: 72, target: 100 }
+    { category: `Scope 1&2 Net Zero by ${scope12By}`, current: scope12Progress, target: targetReduction },
+    { category: `Scope 3 Net Zero by ${scope12By}`, current: climateData?.targets?.carbonIntensityReduction?.progress || 0, target: climateData?.targets?.carbonIntensityReduction?.target || 50 },
+    { category: "ESG Premiums Penetration", current: esgPremCurrent, target: esgPremTarget },
+    { category: "NZAOA Portfolio Alignment", current: nzaoaProgress, target: nzaoaTarget },
+    { category: "SDG Investment Deployment", current: sdgDeployPct, target: 100 }
   ];
 
+  const sdgScale = sdgTotal > 0 ? sdgTotal / 1800 : 1;
   const investmentPortfolioData = [
-    { sector: "Green Bonds", allocation: 620, color: "#10b981" },
-    { sector: "SDG Thematic", allocation: 480, color: "#3b82f6" },
-    { sector: "Renewable Energy", allocation: 380, color: "var(--color-semantic-warning-amber)" },
-    { sector: "Social Housing", allocation: 200, color: "#8b5cf6" },
-    { sector: "Circular Economy", allocation: 120, color: "#ec4899" }
+    { sector: "Green Bonds", allocation: Math.round(620 * sdgScale), color: "#10b981" },
+    { sector: "SDG Thematic", allocation: Math.round(480 * sdgScale), color: "#3b82f6" },
+    { sector: "Renewable Energy", allocation: Math.round(380 * sdgScale), color: "var(--color-semantic-warning-amber)" },
+    { sector: "Social Housing", allocation: Math.round(200 * sdgScale), color: "#8b5cf6" },
+    { sector: "Circular Economy", allocation: Math.round(120 * sdgScale), color: "#ec4899" }
   ];
 
   const divisionKpis: any[] = [];
@@ -107,7 +129,7 @@ export default function SustainabilityPage() {
             <div className="text-right">
               <p className="text-green-100 text-sm">Net Zero Target</p>
               <p className="text-4xl font-bold">{climateData.headline.netZeroTargetYear}</p>
-              <Badge className="bg-white text-green-800 mt-1">SBTi Validated</Badge>
+              {climateData?.headline?.sbtiValidated && <Badge className="bg-white text-green-800 mt-1">SBTi Validated</Badge>}
             </div>
           </div>
         </div>
@@ -124,9 +146,9 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">Scope 1&2 Net Zero Target</p>
                   <p className="text-2xl font-bold text-green-600" data-testid="text-operational-reduction">
-                    -63%
+                    -{targetReduction}%
                   </p>
-                  <p className="text-xs text-gray-400">by 2030 from 2019 baseline</p>
+                  <p className="text-xs text-gray-400">by {scope12By} from {baselineYear} baseline</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} Climate Strategy</p>
                 </div>
               </div>
@@ -142,7 +164,7 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">SDG Investments</p>
                   <p className="text-2xl font-bold text-blue-600" data-testid="text-financed-reduction">
-                    €1,800M
+                    {cs}{sdgTotal.toLocaleString()}M
                   </p>
                   <p className="text-xs text-gray-400">thematic SDG investments</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
@@ -160,9 +182,9 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">ESG Premiums Target</p>
                   <p className="text-2xl font-bold text-amber-600" data-testid="text-portfolio-temp">
-                    40%
+                    {esgPremTarget}%
                   </p>
-                  <p className="text-xs text-gray-400">of total premiums by 2027</p>
+                  <p className="text-xs text-gray-400">of total premiums by {esgPremBy}</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
                 </div>
               </div>
@@ -178,7 +200,7 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">Net Zero Target</p>
                   <p className="text-2xl font-bold text-purple-600" data-testid="text-transition-finance">
-                    2050
+                    {climateData.headline.netZeroTargetYear}
                   </p>
                   <p className="text-xs text-gray-400">full value chain net zero</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} Climate Strategy</p>
@@ -218,7 +240,7 @@ export default function SustainabilityPage() {
                   <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('role-investor', 'investor-001'); }} data-testid="metric-role-investor">
                     <Briefcase className="h-8 w-8 text-purple-600 mx-auto mb-2" />
                     <p className="font-bold text-purple-800">Institutional Investor</p>
-                    <p className="text-sm text-purple-700 mt-1">Deploying €1,800M in SDG thematic investments and aligning portfolio to Net Zero by 2050</p>
+                    <p className="text-sm text-purple-700 mt-1">Deploying {cs}{sdgTotal.toLocaleString()}M in SDG thematic investments and aligning portfolio to Net Zero by {climateData.headline.netZeroTargetYear}</p>
                   </div>
                 </div>
               </CardContent>
@@ -226,22 +248,22 @@ export default function SustainabilityPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={() => handleDrillDown('commitment-scope12', 'scope12-target')} data-testid="metric-scope12-target">
-                <p className="text-3xl font-bold text-green-700">-63%</p>
-                <p className="text-sm text-green-600">Scope 1&2 Net Zero by 2030</p>
+                <p className="text-3xl font-bold text-green-700">-{targetReduction}%</p>
+                <p className="text-sm text-green-600">Scope 1&2 Net Zero by {scope12By}</p>
                 <p className="text-[9px] text-green-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
-                <p className="text-3xl font-bold text-blue-700">2050</p>
+                <p className="text-3xl font-bold text-blue-700">{climateData.headline.netZeroTargetYear}</p>
                 <p className="text-sm text-blue-600">Net Zero Target Year</p>
                 <p className="text-[9px] text-blue-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={() => handleDrillDown('commitment-esg', 'esg-premiums')} data-testid="metric-esg-premiums">
-                <p className="text-3xl font-bold text-amber-700">40%</p>
+                <p className="text-3xl font-bold text-amber-700">{esgPremTarget}%</p>
                 <p className="text-sm text-amber-600">ESG Premiums Target</p>
                 <p className="text-[9px] text-amber-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">
-                <p className="text-3xl font-bold text-purple-700">€1,800M</p>
+                <p className="text-3xl font-bold text-purple-700">{cs}{sdgTotal.toLocaleString()}M</p>
                 <p className="text-sm text-purple-600">SDG Investments</p>
                 <p className="text-[9px] text-purple-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
@@ -323,7 +345,7 @@ export default function SustainabilityPage() {
               <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('emissions-trajectory', 'emissions-chart-001')} data-testid="card-emissions-trajectory">
                 <CardHeader>
                   <CardTitle>Scope 1&2 Emissions Reduction Trajectory</CardTitle>
-                  <CardDescription>Indexed to 2019 baseline (100) — Target: -63% by 2030 (net zero)</CardDescription>
+                  <CardDescription>Indexed to {baselineYear} baseline (100) — Target: -{targetReduction}% by {scope12By} (net zero)</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={300}>
@@ -459,15 +481,15 @@ export default function SustainabilityPage() {
             <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('sdg-investments', 'sdg-chart-001')} data-testid="card-sdg-investments">
               <CardHeader>
                 <CardTitle>SDG Thematic Investment Allocation</CardTitle>
-                <CardDescription>€1,800M deployed across sustainable development goals</CardDescription>
+                <CardDescription>{cs}{sdgTotal.toLocaleString()}M deployed across sustainable development goals</CardDescription>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={investmentPortfolioData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" tickFormatter={(v) => `€${v}M`} />
+                    <XAxis type="number" tickFormatter={(v) => `${cs}${v}M`} />
                     <YAxis type="category" dataKey="sector" width={120} />
-                    <Tooltip formatter={(value: number) => [`€${value}M`, "Allocation"]} />
+                    <Tooltip formatter={(value: number) => [`${cs}${value}M`, "Allocation"]} />
                     <Bar dataKey="allocation" radius={[0, 4, 4, 0]}>
                       {investmentPortfolioData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} />
@@ -517,7 +539,7 @@ export default function SustainabilityPage() {
                   <Shield className="h-5 w-5 text-green-600" />
                   ESG Insurance Products Progress
                 </CardTitle>
-                <CardDescription>Target: 40% of total premiums from ESG-aligned products</CardDescription>
+                <CardDescription>Target: {esgPremTarget}% of total premiums from ESG-aligned products</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

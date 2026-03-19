@@ -23,10 +23,10 @@ import { useBUPortfolios, type BUPortfolio } from '@/hooks/usePortfolioData';
 import { Brain } from "lucide-react";
 
 // Helper function to format KPI values based on their unit type
-function formatKpiValue(value: string | number | null, unit: string | null): string {
+function formatKpiValue(value: string | number | null, unit: string | null, cs: string = '$'): string {
   let numValue: number;
   if (typeof value === 'string') {
-    const cleaned = value.replace(/[€$,]/g, '').trim();
+    const cleaned = value.replace(/[€$S\/,]/g, '').trim();
     numValue = parseFloat(cleaned);
   } else {
     numValue = value ?? 0;
@@ -34,16 +34,18 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   if (isNaN(numValue)) numValue = 0;
   
   const unitStr = unit || '';
+  const isMoney = /^[€$]m$/i.test(unitStr) || /^\$m$/i.test(unitStr) || /^S\/m$/i.test(unitStr);
+  const isBillion = /^[€$]bn$/i.test(unitStr) || /^[€$]b$/i.test(unitStr) || /^\$bn$/i.test(unitStr) || /^S\/bn$/i.test(unitStr);
   
-  if (unitStr === '€m' || unitStr === '€M' || unitStr === '$m' || unitStr === '$M') {
+  if (isMoney) {
     if (numValue >= 1000) {
-      return `€${(numValue / 1000).toFixed(1)}B`;
+      return `${cs}${(numValue / 1000).toFixed(1)}B`;
     }
-    return `€${numValue.toFixed(1)}M`;
+    return `${cs}${numValue.toFixed(1)}M`;
   }
   
-  if (unitStr === '€bn' || unitStr === '€B' || unitStr === '€b' || unitStr === '$bn' || unitStr === '$B' || unitStr === '$b') {
-    return `€${numValue.toFixed(1)}B`;
+  if (isBillion) {
+    return `${cs}${numValue.toFixed(1)}B`;
   }
   
   if (unitStr === '%' || unitStr === '% reduction') {
@@ -57,7 +59,7 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
     return `${(numValue / 1000).toFixed(1)}K ${unitStr}`.trim();
   }
   
-  const needsSpace = unitStr && !unitStr.startsWith('%') && !unitStr.startsWith('€') && !unitStr.startsWith('x');
+  const needsSpace = unitStr && !unitStr.startsWith('%') && !unitStr.startsWith('€') && !unitStr.startsWith('$') && !unitStr.startsWith('x');
   return `${numValue}${needsSpace ? ' ' : ''}${unitStr}`;
 }
 
@@ -231,7 +233,7 @@ export default function SegmentPage() {
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: industryBenchmarks } = useBenchmarks();
   const { buPortfolios } = useBUPortfolios();
-  const { companyName, strategicPlanPeriod } = useCompanyConfig();
+  const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
   
   // Get the fromTab query parameter to know where to navigate back
@@ -489,7 +491,7 @@ export default function SegmentPage() {
                       <div key={i} className="p-4 bg-gray-50 rounded-lg">
                         <p className="text-sm text-gray-500">{kpi.name}</p>
                         <p className="text-2xl font-bold" style={{ color: division.color || '#666' }}>
-                          {formatKpiValue(kpi.value2024, kpi.unit)}
+                          {formatKpiValue(kpi.value2024, kpi.unit, currencySymbol)}
                         </p>
                         <div className="flex items-center gap-1 mt-1">
                           {kpi.trend === "up" ? (
@@ -949,7 +951,7 @@ export default function SegmentPage() {
                             </div>
                             <div className="text-right">
                               <div className="text-xl font-bold" style={{ color: okrColor }}>
-                                {formatKpiValue(kpi.value2024, kpi.unit)}
+                                {formatKpiValue(kpi.value2024, kpi.unit, currencySymbol)}
                               </div>
                               <div className="flex items-center gap-1 justify-end">
                                 {variance >= 0 ? (
@@ -974,8 +976,8 @@ export default function SegmentPage() {
                               <Progress value={Math.min(100, progressPercent)} className="h-2" />
                             </div>
                             <div className="flex justify-between text-[10px] text-gray-400">
-                              <span>Current: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
-                              <span>Target: {formatKpiValue(kpi.target2025, kpi.unit)}</span>
+                              <span>Current: {formatKpiValue(kpi.value2024, kpi.unit, currencySymbol)}</span>
+                              <span>Target: {formatKpiValue(kpi.target2025, kpi.unit, currencySymbol)}</span>
                             </div>
                           </div>
                           {kpi.source && (

@@ -292,8 +292,18 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useCompanyConfig(): CompanyConfig {
-  return useContext(CompanyConfigContext);
+export function getCurrencySymbol(currency: string): string {
+  const map: Record<string, string> = {
+    USD: '$', EUR: '€', GBP: '£', PEN: 'S/', BRL: 'R$', CLP: 'CLP$',
+    MXN: 'MX$', COP: 'COL$', ARS: 'ARS$', JPY: '¥', CNY: '¥', CHF: 'CHF',
+    AUD: 'A$', CAD: 'C$', INR: '₹', KRW: '₩', SEK: 'kr', NOK: 'kr',
+  };
+  return map[currency] || '$';
+}
+
+export function useCompanyConfig(): CompanyConfig & { currencySymbol: string } {
+  const config = useContext(CompanyConfigContext);
+  return { ...config, currencySymbol: getCurrencySymbol(config.currency) };
 }
 
 export { DEFAULT_COMPANY_CONFIG };
