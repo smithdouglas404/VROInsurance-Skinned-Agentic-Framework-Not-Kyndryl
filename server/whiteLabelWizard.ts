@@ -4189,6 +4189,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         secondaryAgentName: (ae as any).secondaryAgentName || null,
         summary: ae.summary,
         details: JSON.stringify({ configId, companyName: research.companyName, timestamp: new Date().toISOString() }),
+        configId,
       }).onConflictDoNothing();
     }
     console.log(`[WhiteLabel] Inserted ${activityEntries.length} agent activity log entries`);

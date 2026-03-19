@@ -435,7 +435,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPolicies(): Promise<Policy[]> {
-    return await db.select().from(policies).orderBy(desc(policies.createdAt));
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(policies).where(eq(policies.configId, cfgId)).orderBy(desc(policies.createdAt));
   }
 
   async getPolicy(id: string): Promise<Policy | undefined> {
@@ -444,7 +445,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPolicy(insertPolicy: InsertPolicy): Promise<Policy> {
-    const result = await db.insert(policies).values(insertPolicy).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(policies).values({ ...insertPolicy, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -481,7 +483,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit> {
-    const result = await db.insert(businessUnits).values(bu).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(businessUnits).values({ ...bu, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -761,17 +764,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDiscussions(status?: string): Promise<AgentDiscussion[]> {
+    const cfgId = await getActiveConfigId();
     if (status) {
       return await db.select().from(agentDiscussions)
-        .where(eq(agentDiscussions.status, status))
+        .where(and(eq(agentDiscussions.status, status), eq(agentDiscussions.configId, cfgId)))
         .orderBy(desc(agentDiscussions.createdAt));
     }
     return await db.select().from(agentDiscussions)
+      .where(eq(agentDiscussions.configId, cfgId))
       .orderBy(desc(agentDiscussions.createdAt));
   }
 
   async createDiscussion(discussion: InsertAgentDiscussion): Promise<AgentDiscussion> {
-    const result = await db.insert(agentDiscussions).values(discussion).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(agentDiscussions).values({ ...discussion, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -828,7 +834,7 @@ export class DatabaseStorage implements IStorage {
   async getAgentActivityLog(limit?: number): Promise<AgentActivityLog[]> {
     const cfgId = await getActiveConfigId();
     const query = db.select().from(agentActivityLog)
-      .where(sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cfgId + '"%'}`)
+      .where(eq(agentActivityLog.configId, cfgId))
       .orderBy(desc(agentActivityLog.createdAt));
     if (limit) {
       return await query.limit(limit);
@@ -837,15 +843,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createAgentActivityLog(activity: InsertAgentActivityLog): Promise<AgentActivityLog> {
-    const result = await db.insert(agentActivityLog).values(activity).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(agentActivityLog).values({ ...activity, configId: cfgId }).returning();
     return result[0];
   }
 
   async clearAgentActivityLog(): Promise<void> {
     const cfgId = await getActiveConfigId();
-    await db.delete(agentActivityLog).where(
-      sql`${agentActivityLog.details}::text LIKE ${'%"configId":"' + cfgId + '"%'}`
-    );
+    await db.delete(agentActivityLog).where(eq(agentActivityLog.configId, cfgId));
   }
 
   async getAlerts(status?: string, category?: string): Promise<Alert[]> {
@@ -1679,7 +1684,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createKpi(kpi: InsertKpi): Promise<Kpi> {
-    const result = await db.insert(kpis).values(kpi).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(kpis).values({ ...kpi, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -2661,22 +2667,24 @@ export class DatabaseStorage implements IStorage {
 
   // Dashboard Widget Methods
   async getDashboardWidgets(category?: string, visibleOnly: boolean = true): Promise<DashboardWidget[]> {
+    const cfgId = await getActiveConfigId();
+    const cfgFilter = eq(dashboardWidgets.configId, cfgId);
     if (category && visibleOnly) {
       return await db.select().from(dashboardWidgets)
-        .where(and(eq(dashboardWidgets.category, category), eq(dashboardWidgets.isVisible, true)))
+        .where(and(eq(dashboardWidgets.category, category), eq(dashboardWidgets.isVisible, true), cfgFilter))
         .orderBy(dashboardWidgets.sortOrder);
     }
     if (category) {
       return await db.select().from(dashboardWidgets)
-        .where(eq(dashboardWidgets.category, category))
+        .where(and(eq(dashboardWidgets.category, category), cfgFilter))
         .orderBy(dashboardWidgets.sortOrder);
     }
     if (visibleOnly) {
       return await db.select().from(dashboardWidgets)
-        .where(eq(dashboardWidgets.isVisible, true))
+        .where(and(eq(dashboardWidgets.isVisible, true), cfgFilter))
         .orderBy(dashboardWidgets.sortOrder);
     }
-    return await db.select().from(dashboardWidgets).orderBy(dashboardWidgets.sortOrder);
+    return await db.select().from(dashboardWidgets).where(cfgFilter).orderBy(dashboardWidgets.sortOrder);
   }
 
   async getDashboardWidget(id: string): Promise<DashboardWidget | undefined> {
@@ -2685,7 +2693,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createDashboardWidget(widget: InsertDashboardWidget): Promise<DashboardWidget> {
-    const result = await db.insert(dashboardWidgets).values(widget).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(dashboardWidgets).values({ ...widget, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -2976,7 +2985,8 @@ export class DatabaseStorage implements IStorage {
 
   // Audit Trail Methods
   async createAuditTrail(entry: InsertAuditTrail): Promise<AuditTrail> {
-    const result = await db.insert(auditTrail).values(entry).returning();
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(auditTrail).values({ ...entry, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -2987,7 +2997,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRecentAuditTrail(limit: number = 20): Promise<AuditTrail[]> {
+    const cfgId = await getActiveConfigId();
     return await db.select().from(auditTrail)
+      .where(eq(auditTrail.configId, cfgId))
       .orderBy(desc(auditTrail.createdAt))
       .limit(limit);
   }
@@ -3061,7 +3073,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPodcasts(limit: number = 10): Promise<PodcastRecord[]> {
-    return await db.select().from(podcasts).orderBy(desc(podcasts.createdAt)).limit(limit);
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(podcasts).where(eq(podcasts.configId, cfgId)).orderBy(desc(podcasts.createdAt)).limit(limit);
   }
 
   async getPodcast(id: string): Promise<PodcastRecord | undefined> {
@@ -3070,12 +3083,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getLatestPodcast(): Promise<PodcastRecord | undefined> {
-    const [result] = await db.select().from(podcasts).orderBy(desc(podcasts.createdAt)).limit(1);
+    const cfgId = await getActiveConfigId();
+    const [result] = await db.select().from(podcasts).where(eq(podcasts.configId, cfgId)).orderBy(desc(podcasts.createdAt)).limit(1);
     return result;
   }
 
   async savePodcast(podcast: InsertPodcast): Promise<PodcastRecord> {
-    const [created] = await db.insert(podcasts).values(podcast).returning();
+    const cfgId = await getActiveConfigId();
+    const [created] = await db.insert(podcasts).values({ ...podcast, configId: cfgId }).returning();
     return created;
   }
 

@@ -5970,7 +5970,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/challenges", async (_req, res) => {
     try {
-      const allChallenges = await db.select().from(challengesTable);
+      const cfgId = await getActiveConfigId();
+      const allChallenges = await db.select().from(challengesTable).where(eq(challengesTable.configId, cfgId));
       res.json(allChallenges);
     } catch (error) {
       console.error("Failed to fetch challenges:", error);

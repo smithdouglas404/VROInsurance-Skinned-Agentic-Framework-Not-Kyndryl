@@ -302,6 +302,7 @@ async function logAgentAction(configId: string, action: string, details: string,
       eventType,
       summary: action,
       details: JSON.stringify({ configId, message: details }),
+      configId,
     });
   } catch {}
 }
@@ -543,7 +544,7 @@ export async function getAgentRunSummary(configId: string): Promise<{
   const logs = await db.select().from(agentActivityLog)
     .where(and(
       eq(agentActivityLog.primaryAgentId, "dq-agent"),
-      sql`details::text LIKE ${'%' + configId + '%'}`
+      eq(agentActivityLog.configId, configId)
     ))
     .orderBy(sql`created_at DESC`)
     .limit(20);

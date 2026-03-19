@@ -13,6 +13,7 @@ export const policies = pgTable("policies", {
   sourceText: text("source_text"),
   generatedCode: text("generated_code").notNull(),
   codeFormat: text("code_format").default("yaml"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -30,6 +31,7 @@ export const businessUnits = pgTable("business_units", {
   description: text("description"),
   department: text("department"),
   owner: text("owner"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -681,10 +683,11 @@ export const agentDiscussions = pgTable("agent_discussions", {
   topic: text("topic").notNull(),
   projectId: text("project_id"),
   projectName: text("project_name"),
-  priority: text("priority").default("medium"), // low, medium, high, critical
-  status: text("status").default("active"), // active, resolved, archived
+  priority: text("priority").default("medium"),
+  status: text("status").default("active"),
   consensusReached: text("consensus_reached").default("false"),
   resolution: text("resolution"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
   resolvedAt: timestamp("resolved_at"),
 });
@@ -720,14 +723,15 @@ export type DiscussionMessage = typeof discussionMessages.$inferSelect;
 // Agent Activity Log - Real-time log of autonomous agent actions
 export const agentActivityLog = pgTable("agent_activity_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  eventType: text("event_type").notNull(), // detection, escalation, autonomous_action, agent_to_agent, approval_executed
-  primaryAgentId: text("primary_agent_id").notNull(), // The agent that initiated the action
+  eventType: text("event_type").notNull(),
+  primaryAgentId: text("primary_agent_id").notNull(),
   primaryAgentName: text("primary_agent_name").notNull(),
-  secondaryAgentId: text("secondary_agent_id"), // For agent-to-agent interactions
+  secondaryAgentId: text("secondary_agent_id"),
   secondaryAgentName: text("secondary_agent_name"),
-  interventionId: text("intervention_id"), // Link to intervention if applicable
-  summary: text("summary").notNull(), // Human-readable summary
-  details: text("details"), // JSON payload with additional context
+  interventionId: text("intervention_id"),
+  summary: text("summary").notNull(),
+  details: text("details"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -827,18 +831,19 @@ export const kpis = pgTable("kpis", {
   businessUnitId: text("business_unit_id"),
   name: text("name").notNull(),
   description: text("description"),
-  category: text("category"), // financial, operational, strategic, customer
+  category: text("category"),
   currentValue: text("current_value"),
   targetValue: text("target_value"),
   baselineValue: text("baseline_value"),
   unit: text("unit").default("%"),
-  trend: text("trend").default("stable"), // up, down, stable
+  trend: text("trend").default("stable"),
   weight: text("weight").default("1"),
   dataSource: text("data_source"),
   dataSourceUrl: text("data_source_url"),
   dataSourceDate: text("data_source_date"),
   measurementFrequency: text("measurement_frequency").default("quarterly"),
   lastMeasuredDate: text("last_measured_date"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1697,15 +1702,16 @@ export type AppConfig = typeof appConfig.$inferSelect;
 export const dashboardWidgets = pgTable("dashboard_widgets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   widgetKey: text("widget_key").notNull().unique(),
-  widgetType: text("widget_type").notNull(), // metric, chart, list, kpi, okr, alert
+  widgetType: text("widget_type").notNull(),
   title: text("title").notNull(),
   description: text("description"),
-  dataSource: text("data_source"), // api endpoint or data key
-  category: text("category").default("general"), // vro, pmo, financial, performance
-  size: text("size").default("medium"), // small, medium, large, full
+  dataSource: text("data_source"),
+  category: text("category").default("general"),
+  size: text("size").default("medium"),
   sortOrder: integer("sort_order").default(0),
   isVisible: boolean("is_visible").default(true),
-  config: text("config"), // JSON configuration for the widget
+  config: text("config"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1863,18 +1869,19 @@ export type TutorialProgress = typeof tutorialProgress.$inferSelect;
 export const auditTrail = pgTable("audit_trail", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   confirmationCode: varchar("confirmation_code", { length: 12 }).notNull().unique(),
-  actionType: text("action_type").notNull(), // approved, dismissed, escalated, acknowledged, created
-  actionStatus: text("action_status").notNull().default("completed"), // completed, failed, pending
-  entityType: text("entity_type").notNull(), // intervention, recommendation, discussion, risk
+  actionType: text("action_type").notNull(),
+  actionStatus: text("action_status").notNull().default("completed"),
+  entityType: text("entity_type").notNull(),
   entityId: varchar("entity_id"),
   entityTitle: text("entity_title"),
-  agentSource: text("agent_source"), // Which AI agent generated the item
+  agentSource: text("agent_source"),
   projectId: varchar("project_id"),
   projectName: text("project_name"),
   userId: varchar("user_id"),
   userName: text("user_name"),
-  componentSource: text("component_source"), // Which UI component the action came from
-  metadata: text("metadata"), // JSON for additional context
+  componentSource: text("component_source"),
+  metadata: text("metadata"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1900,6 +1907,7 @@ export const challenges = pgTable("challenges", {
   themes: text("themes").notNull(),
   relatedIds: text("related_ids").notNull(),
   strategicAlignment: text("strategic_alignment").notNull(),
+  configId: text("config_id"),
 });
 
 export const insertChallengeSchema = createInsertSchema(challenges);
@@ -1986,6 +1994,7 @@ export const podcasts = pgTable("podcasts", {
   audioBase64: text("audio_base64"),
   durationSeconds: integer("duration_seconds"),
   status: text("status").notNull().default("generating"),
+  configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
