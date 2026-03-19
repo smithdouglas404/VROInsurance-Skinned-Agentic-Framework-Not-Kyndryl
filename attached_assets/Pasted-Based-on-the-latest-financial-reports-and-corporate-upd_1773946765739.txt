@@ -1,0 +1,33 @@
+Based on the latest financial reports and corporate updates for Pacífico Compañía de Seguros y Reaseguros (the unified entity resulting from the merger of Pacífico Vida and Pacífico Peruano Suiza), here are the details of their business lines as of 2024 and 2025.
+
+Corporate Overview
+Pacífico Seguros is the leading insurer in Peru, holding approximately 24.3% market share. It operates through two major segments: Ramos de Vida (Life) and Ramos Generales (General/P&C).
+
+1. Life Insurance (Ramos de Vida)
+This is the company’s most dominant segment, representing nearly 59% of their total premium portfolio.
+
+Individual Life: Includes long-term protection and investment-linked products. This sub-segment saw significant growth (+58.6% in 2024) driven by increased demand for private savings.
+
+Credit Life (Desgravamen): Insurance that covers outstanding debts (loans/credit cards) in case of the policyholder's death. It grew by over 27% recently due to higher consumer credit penetration.
+
+Annuities (Rentas Vitalicias): Pacífico is the market leader (N°1) in managing retirement income for pensioners.
+
+SAPP/AFP Insurance: Coverage for disability and survival within the private pension system (though participation varies by public tender results).
+
+2. General & Personal Insurance (Ramos Generales)
+This segment covers property, liability, and personal accident risks.
+
+Auto (Vehículos): One of their most visible lines. They have heavily digitized this area, with 50% of minor claims now declared in under 5 minutes.
+
+Property & Fire (Incendio y Ramos Técnicos): Covers large-scale industrial risks, home insurance, and construction.
+
+SOAT: Mandatory traffic accident insurance. Pacífico remains a major player, though it recently faced a minor data security incident affecting 0.5% of this database.
+
+Business/SME (Pyme): Tailored packages for small and medium enterprises.
+
+3. Health & Personal Protection (Salud)
+While often branded as "Pacífico Salud," within the insurance company, these are treated as health and medical assistance products.
+
+Comprehensive Health: Plans for individuals and families (over 420,000 new insured members in 2024).
+
+Inclusion Strategy: "Seguros para Todos" offers simple products starting from S/1, reaching over 3 million people, often distributed through the Yape ecosystem.
