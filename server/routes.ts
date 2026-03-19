@@ -3756,14 +3756,36 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cs = currencySymbolMap[currency] || '$';
       const lookup: Record<string, any> = {};
       for (const m of metrics) {
-        const key = `${m.category}:${m.name}`;
-        const entry: any = { value: m.value, unit: m.unit, description: m.description };
-        if (m.metadata) {
-          try { Object.assign(entry, JSON.parse(m.metadata)); } catch {}
-        }
-        lookup[key] = entry;
+        const key = `${m.category}:${m.metricName || m.name}`;
+        lookup[key] = m;
       }
-      const g = (cat: string, name: string, fallback: any = {}) => lookup[`${cat}:${name}`] || fallback;
+      const m = (cat: string, name: string): any | null => lookup[`${cat}:${name}`] || null;
+
+      const hFoot = m("headline", "operationalFootprintReduction");
+      const hFinanced = m("headline", "financedEmissionsReduction");
+      const hSdg = m("headline", "sdgInvestments");
+      const hCust = m("headline", "customersServed");
+      const oFoot = m("operational", "totalFootprint2024");
+      const oScope = m("operational", "scope1And2Reduction");
+      const oRenew = m("operational", "renewableEnergy");
+      const oFleet = m("operational", "fleetElectrification");
+      const oBuild = m("operational", "buildingEfficiency");
+      const tCarbon = m("targets", "carbonIntensityReduction");
+      const tTemp = m("targets", "portfolioTemperature");
+      const tNzaoa = m("targets", "nzaoaCarbonIntensity");
+      const tEsg = m("targets", "esgPremiums");
+      const tSdg = m("targets", "sdgInvestments");
+      const tCoal = m("targets", "coalExclusion");
+      const wEmp = m("workforce", "totalEmployees");
+      const wWomen = m("workforce", "womenPercentage");
+      const wTrain = m("workforce", "trainingHours");
+      const cTemp = m("context", "temperatureBreached");
+      const cWorst = m("context", "worstCaseWarming");
+
+      const scope12TargetVal = tCarbon?.targetValue || hFoot?.targetValue || 46.2;
+      const scope12By = tCarbon?.targetYear || hFoot?.targetYear || 2030;
+      const scope12BaseYear = tCarbon?.baseYear || hFoot?.baseYear || 2019;
+      const scope12Progress = oScope?.value ?? hFoot?.value ?? 42;
 
       const employeeScale = Math.max(1, employees / 16000);
       const footprintEstimate = Math.round(20700 * employeeScale);
@@ -3773,47 +3795,47 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         currency,
         currencySymbol: cs,
         headline: {
-          operationalFootprintReduction: g("headline", "operationalFootprintReduction", { value: 42, unit: "%", baseYear: 2019, description: "Scope 1&2 emissions reduction progress" }),
-          scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
-          customersServed: g("headline", "customersServed", { value: Math.round(employees / 1000 * 2 * 10) / 10, unit: "m customers" }),
-          esgPremiumsTarget: { value: 40, unit: "%", current: 28 },
-          sdgInvestments: g("headline", "sdgInvestments", { value: 1800, unit: `${cs}m`, current: 1500 }),
-          financedEmissionsReduction: g("headline", "financedEmissionsReduction", { value: 50, baseYear: 2022 }),
-          transitionFinance: g("headline", "transitionFinance", { value: 1.5 }),
+          operationalFootprintReduction: { value: hFoot?.value ?? 42, unit: "%", baseYear: hFoot?.baseYear || 2019, description: hFoot?.description || "Scope 1&2 emissions reduction progress" },
+          scope12Target: { value: scope12TargetVal, unit: "%", by: scope12By, baseYear: scope12BaseYear },
+          customersServed: { value: hCust?.value ?? Math.round(employees / 1000 * 2 * 10) / 10, unit: hCust?.unit || "m customers" },
+          esgPremiumsTarget: { value: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28 },
+          sdgInvestments: { value: tSdg?.targetValue || hSdg?.value || 1800, unit: `${cs}m`, current: hSdg?.value || tSdg?.value || 1500 },
+          financedEmissionsReduction: { value: hFinanced?.value ?? 50, baseYear: hFinanced?.baseYear || 2022 },
+          transitionFinance: { value: 1.5 },
           netZeroTargetYear: 2050,
           sbtiValidated: true,
-          source: `${companyName} Climate & Sustainability Strategy 2025`
+          source: hFoot?.source || `${companyName} Climate & Sustainability Strategy 2025`
         },
         operational: {
-          totalFootprint2024: g("operational", "totalFootprint2024", { value: footprintEstimate, unit: "tCO2e" }),
+          totalFootprint2024: { value: oFoot?.value ?? footprintEstimate, unit: oFoot?.unit || "tCO2e" },
           largestContributor: "Building energy consumption and corporate fleet",
-          scope1And2Reduction: g("operational", "scope1And2Reduction", { value: 42, unit: "%", vsYear: 2019 }),
-          renewableEnergy: g("operational", "renewableEnergy", { value: 72, unit: "%" }),
-          fleetElectrification: g("operational", "fleetElectrification", { value: 35, unit: "%" }),
-          buildingEfficiency: g("operational", "buildingEfficiency", { value: 55, unit: "%" }),
-          source: `${companyName} Climate & Sustainability Strategy 2025`
+          scope1And2Reduction: { value: scope12Progress, unit: "%", vsYear: oScope?.baseYear || scope12BaseYear },
+          renewableEnergy: { value: oRenew?.value ?? 72, unit: "%" },
+          fleetElectrification: { value: oFleet?.value ?? 35, unit: "%" },
+          buildingEfficiency: { value: oBuild?.value ?? 55, unit: "%" },
+          source: oFoot?.source || `${companyName} Climate & Sustainability Strategy 2025`
         },
         targets: {
-          carbonIntensityReduction: g("targets", "carbonIntensityReduction", { target: 46.2, unit: "%", by: 2030, baseYear: 2019, progress: 42 }),
+          carbonIntensityReduction: { target: scope12TargetVal, unit: "%", by: scope12By, baseYear: scope12BaseYear, progress: tCarbon?.progress ?? scope12Progress },
           netZeroOperations: { by: 2050, description: "Net zero Scope 1&2 emissions by 2050" },
-          portfolioTemperature: g("targets", "portfolioTemperature", { current: 2.1, target: 1.5, unit: "°C" }),
-          nzaoaCarbonIntensity: g("targets", "nzaoaCarbonIntensity", { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36 }),
-          esgPremiums: g("targets", "esgPremiums", { target: 40, unit: "%", current: 28, by: 2027 }),
-          sdgInvestments: g("targets", "sdgInvestments", { target: 1800, unit: `${cs}m`, current: 1500, by: 2027 }),
-          coalExclusion: g("targets", "coalExclusion", { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" }),
-          source: `${companyName} Climate & Sustainability Strategy 2025`
+          portfolioTemperature: { current: tTemp?.value ?? 2.1, target: tTemp?.targetValue || 1.5, unit: "°C" },
+          nzaoaCarbonIntensity: { target: tNzaoa?.targetValue || 50, unit: "%", by: tNzaoa?.targetYear || 2030, baseYear: tNzaoa?.baseYear || 2022, progress: tNzaoa?.progress ?? tNzaoa?.value ?? 36 },
+          esgPremiums: { target: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28, by: tEsg?.targetYear || 2027 },
+          sdgInvestments: { target: tSdg?.targetValue || 1800, unit: `${cs}m`, current: tSdg?.value || hSdg?.value || 1500, by: tSdg?.targetYear || 2027 },
+          coalExclusion: { value: tCoal?.value ?? 100, unit: "%", description: tCoal?.description || "Coal and unconventional mining excluded from underwriting" },
+          source: tCarbon?.source || `${companyName} Climate & Sustainability Strategy 2025`
         },
         workforce: {
-          totalEmployees: g("workforce", "totalEmployees", { value: employees }),
-          womenPercentage: g("workforce", "womenPercentage", { value: 48, unit: "%" }),
-          trainingHours: g("workforce", "trainingHours", { value: trainingEstimate, unit: "hours total in tech/digital/AI" }),
-          source: `${companyName} Climate & Sustainability Strategy 2025`
+          totalEmployees: { value: wEmp?.value ?? employees },
+          womenPercentage: { value: wWomen?.value ?? 48, unit: "%" },
+          trainingHours: { value: wTrain?.value ?? trainingEstimate, unit: wTrain?.unit || "hours total in tech/digital/AI" },
+          source: wEmp?.source || `${companyName} Climate & Sustainability Strategy 2025`
         },
         context: {
           warmestYearOnRecord: 2024,
-          temperatureBreached: g("context", "temperatureBreached", { value: 1.5, unit: "°C" }),
-          probabilityOf1_5Breach: g("context", "probabilityOf1_5Breach", { timeframe: "2030s", likelihood: "highly likely" }),
-          worstCaseWarming: g("context", "worstCaseWarming", { value: 3.1, unit: "°C" }),
+          temperatureBreached: { value: cTemp?.value ?? 1.5, unit: "°C" },
+          probabilityOf1_5Breach: { timeframe: "2030s", likelihood: "highly likely" },
+          worstCaseWarming: { value: cWorst?.value ?? 3.1, unit: "°C" },
           source: "IPCC AR6 Climate Report"
         }
       });
