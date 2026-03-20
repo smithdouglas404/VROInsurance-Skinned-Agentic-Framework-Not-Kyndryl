@@ -75,7 +75,7 @@ interface ExecutiveInsight {
 }
 
 const cachedInsights: Map<string, { insight: ExecutiveInsight; timestamp: number }> = new Map();
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = 60 * 60 * 1000;
 
 async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | null> {
   try {
@@ -281,9 +281,9 @@ Generate a JSON response with this exact structure:
   "healthSummary": "2-3 sentence explanation of overall portfolio health",
   "keyRisks": [
     {
-      "title": "Short risk title (max 8 words)",
-      "impact": "Quantified impact in 1 short sentence (e.g., '${cs()}2.5M potential value leakage')",
-      "mitigation": "Concise mitigation (max 12 words)",
+      "title": "Risk title",
+      "impact": "Quantified impact (e.g., ${cs()}2.5M potential value leakage)",
+      "mitigation": "Recommended mitigation action",
       "severity": "high" | "medium" | "low",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-claims')"
@@ -291,17 +291,17 @@ Generate a JSON response with this exact structure:
   ],
   "opportunities": [
     {
-      "title": "Short opportunity title (max 8 words)",
-      "potentialValue": "Quantified value in 1 short phrase (e.g., '${cs()}4M acceleration opportunity')",
-      "action": "Concise action to capture value (max 15 words)",
+      "title": "Opportunity title",
+      "potentialValue": "Quantified value (e.g., ${cs()}4M acceleration opportunity)",
+      "action": "Specific action to capture value",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-telematics')"
     }
   ],
   "recommendations": [
     {
-      "action": "Concise action title (max 15 words, e.g. 'Convene Portfolio Strike Team for at-risk Claims and FinSol programs')",
-      "rationale": "Brief rationale (1 sentence, max 20 words)",
+      "action": "Specific action for leadership",
+      "rationale": "Why this matters now",
       "priority": "urgent" | "high" | "medium",
       "actionRef": "Reference like 'REVIEW_RISK:risk-id' or 'OPEN_PROJECT:project-id'"
     }
@@ -376,10 +376,12 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
     
     return insight;
   } catch (error) {
-    console.error('Failed to generate executive insights:', error);
+    console.error('[ExecutiveInsights] Failed to generate:', error instanceof Error ? error.message : error);
     
     const dbFallback = await loadFromDatabase(configId);
-    if (dbFallback) {
+    if (dbFallback && !dbFallback.headline.includes('temporarily unavailable')) {
+      console.log('[ExecutiveInsights] Returning previous successful DB insight as fallback');
+      cachedInsights.set(configId, { insight: dbFallback, timestamp: Date.now() - CACHE_TTL_MS + 5 * 60 * 1000 });
       return dbFallback;
     }
 
