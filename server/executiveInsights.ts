@@ -115,6 +115,8 @@ async function saveToDatabase(insight: ExecutiveInsight, configId: string): Prom
 }
 
 async function buildExecutiveContext(): Promise<string> {
+  console.log('[ExecutiveInsights] Building context from database...');
+  const ctxStart = Date.now();
   const [
     strategicThemes,
     valueStreams,
@@ -167,7 +169,7 @@ async function buildExecutiveContext(): Promise<string> {
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
   const pmoOnly = vroMetrics.filter(m => m.category === 'dashboard-pmo');
 
-  return `
+  const context = `
 ${companyName} — ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 ====================================================================
 Data Source: PostgreSQL Database (Real-time) | Financial Source: ${dataSource}
@@ -223,6 +225,8 @@ ${criticalRisks.slice(0, 5).map(r => `  🔴 ${r.type}: ${r.description || 'No d
 ACTIVE PROJECTS (use these exact IDs for linkedProjectId):
 ${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'}`).join('\n')}
 `;
+  console.log(`[ExecutiveInsights] Context built in ${Date.now() - ctxStart}ms (${context.length} chars)`);
+  return context;
 }
 
 export async function generateExecutiveInsights(forceRefresh = false): Promise<ExecutiveInsight> {
@@ -315,14 +319,27 @@ Provide exactly 3 key risks, 2-3 opportunities, 3 recommendations, and 4 KPI hig
 Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: "claude-sonnet-4-5",
-      max_tokens: 4000,
-      messages: [
-        { role: "user", content: userPrompt }
-      ],
-      system: systemPrompt
-    });
+    console.log(`[ExecutiveInsights] Calling Anthropic API for configId=${configId.substring(0,8)}...`);
+    const startTime = Date.now();
+    
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    
+    let response;
+    try {
+      response = await anthropic.messages.create({
+        model: "claude-sonnet-4-5",
+        max_tokens: 4000,
+        messages: [
+          { role: "user", content: userPrompt }
+        ],
+        system: systemPrompt
+      }, { signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+    
+    console.log(`[ExecutiveInsights] Anthropic API responded in ${Date.now() - startTime}ms`);
 
     const content = response.content[0];
     if (content.type !== 'text') {
