@@ -24,6 +24,7 @@ const coreNavItems: NavItem[] = [
   { id: "kpi-tracking", label: "KPIs", icon: PieChart },
   { id: "agent-command", label: "Agent Command", icon: Bot },
   { id: "ingestion", label: "Project Ingestion", icon: Upload },
+  { id: "vro-framework", label: "VRO Framework", icon: Sparkles },
 ];
 
 
@@ -152,6 +153,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       closeMobile();
       return;
     }
+    if (itemId === 'vro-framework') {
+      setLocation('/vro-framework');
+      closeMobile();
+      return;
+    }
     if (!isOnDashboard) {
       setLocation('/dashboard');
     }
@@ -161,7 +167,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
-    const isItemActive = activeTab === item.id && isOnDashboard;
+    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'vro-framework': '/vro-framework' };
+    const isItemActive = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard);
     const activeClass = "bg-[var(--color-brand-primary)] text-white";
     
     const button = (
@@ -353,18 +360,6 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         })()}
       </div>
 
-      <div className="p-3 border-t border-gray-100">
-        <Link href="/vro-framework" onClick={closeMobile} aria-label="Navigate to VRO Framework">
-          <div className="px-3 py-2 rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 cursor-pointer hover:shadow-sm transition-all" data-testid="sidebar-framework-link">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-500 flex-shrink-0" />
-              {!collapsed && (
-                <span className="text-xs font-medium text-purple-700">VRO Framework</span>
-              )}
-            </div>
-          </div>
-        </Link>
-      </div>
     </>
   );
 
@@ -431,6 +426,11 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       closeMobile();
       return;
     }
+    if (itemId === 'vro-framework') {
+      setLocation('/vro-framework');
+      closeMobile();
+      return;
+    }
     if (!isOnDashboard) {
       setLocation('/dashboard');
     }
@@ -450,7 +450,8 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
         <div className="px-2 space-y-0.5">
           {coreNavItems.map((item) => {
             const Icon = item.icon;
-            const isItemActive = activeTab === item.id && isOnDashboard;
+            const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'vro-framework': '/vro-framework' };
+            const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
             return (
               <button
                 key={item.id}
@@ -545,16 +546,6 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
         </Link>
       </div>
 
-      <div className="p-3 border-t border-gray-100">
-        <Link href="/vro-framework" onClick={closeMobile}>
-          <div className="px-3 py-2 rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 cursor-pointer hover:shadow-sm transition-all">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-purple-500" />
-              <span className="text-xs font-medium text-purple-700">VRO Framework</span>
-            </div>
-          </div>
-        </Link>
-      </div>
     </>
   );
 }
