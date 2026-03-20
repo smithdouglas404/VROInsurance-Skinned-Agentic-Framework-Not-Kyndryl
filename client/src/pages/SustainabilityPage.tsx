@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCompanyOverview, useClimateData } from "@/hooks/useUnipolData";
+import { useCompanyOverview, useClimateData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 
@@ -17,7 +17,7 @@ export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
-  const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
+  const { companyName, strategicPlanPeriod, currencySymbol, isDefault } = useCompanyConfig();
   const defaultClimate: any = {
     currencySymbol: currencySymbol,
     headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050, sdgInvestments: { value: 0, current: 0 }, esgPremiumsTarget: { value: 0 }, scope12Target: { value: 0, by: 2030 } },
@@ -636,12 +636,14 @@ export default function SustainabilityPage() {
                   </div>
                 </div>
 
-                <div className="mt-6 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('unipol-response', 'response-001'); }} data-testid="metric-unipol-response">
+                <div className="mt-6 p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('company-response', 'response-001'); }} data-testid="metric-company-response">
                   <h4 className="font-semibold mb-2">{companyName} Response</h4>
                   <p className="text-sm text-gray-700">
-                    "As Italy's leading insurer, climate risk is central to our business model. Rising temperatures, extreme weather events, and transition risks directly impact our underwriting, claims, and investment portfolios. We are committed to building climate resilience across our operations, products, and investments — supporting our clients and communities in the transition to a low-carbon economy."
+                    {isDefault
+                      ? "\"As Italy's leading insurer, climate risk is central to our business model. Rising temperatures, extreme weather events, and transition risks directly impact our underwriting, claims, and investment portfolios. We are committed to building climate resilience across our operations, products, and investments — supporting our clients and communities in the transition to a low-carbon economy.\""
+                      : `\"As a leading insurer, climate risk is central to ${companyName}'s business model. We are committed to building climate resilience across our operations, products, and investments — supporting our clients and communities in the transition to a low-carbon economy.\"`}
                   </p>
-                  <p className="text-sm text-gray-500 mt-2">— Carlo Cimbri, Group CEO</p>
+                  {isDefault && <p className="text-sm text-gray-500 mt-2">— Group CEO</p>}
                 </div>
               </CardContent>
             </Card>

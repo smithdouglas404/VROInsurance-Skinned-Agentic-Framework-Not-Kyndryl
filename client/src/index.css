@@ -80,28 +80,28 @@
   --popover: 0 0% 100%;
   --popover-foreground: 0 0% 0%;
 
-  --primary: 208 55% 22%; /* Unipol Deep Blue #183A56 */
+  --primary: 208 55% 22%; /* Brand Primary #183A56 */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 0 0% 100%;
-  --secondary-foreground: 208 55% 22%; /* Unipol Deep Blue */
+  --secondary-foreground: 208 55% 22%; /* Brand Primary */
 
   --muted: 0 0% 96%;
   --muted-foreground: 0 0% 46%;
 
   --accent: 0 0% 96%;
-  --accent-foreground: 208 55% 22%; /* Unipol Deep Blue */
+  --accent-foreground: 208 55% 22%; /* Brand Primary */
 
-  --destructive: 350 83% 42%; /* Unipol Red */
+  --destructive: 350 83% 42%; /* Brand Accent Red */
   --destructive-foreground: 0 0% 100%;
 
   --border: 0 0% 88%;
   --input: 0 0% 88%;
-  --ring: 208 55% 22%; /* Unipol Deep Blue */
+  --ring: 208 55% 22%; /* Brand Primary */
 
-  --chart-1: 208 55% 22%; /* Unipol Deep Blue */
+  --chart-1: 208 55% 22%; /* Brand Primary */
   --chart-2: 122 46% 33%; /* Success Green */
-  --chart-3: 350 83% 42%; /* Unipol Red */
+  --chart-3: 350 83% 42%; /* Brand Accent Red */
   --chart-4: 37 91% 55%; /* Accent Amber */
   --chart-5: 0 0% 46%;
 
@@ -118,7 +118,7 @@
   --popover: 0 0% 15%;
   --popover-foreground: 0 0% 96%;
 
-  --primary: 208 55% 35%; /* Unipol Deep Blue lighter for dark mode */
+  --primary: 208 55% 35%; /* Brand Primary lighter for dark mode */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 0 0% 20%;

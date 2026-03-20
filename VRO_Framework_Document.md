@@ -1,6 +1,6 @@
-# Unipol ETGF — Value Realization Office (VRO) Framework
+# ETGF — Value Realization Office (VRO) Framework
 
-## Enterprise Transformation Governance Framework | 2025–2027 Strategic Plan "Stronger | Faster | Better"
+## Enterprise Transformation Governance Framework | 2025–2027 Strategic Plan
 
 ---
 
@@ -14,7 +14,7 @@
 
 ## 1. Framework Overview
 
-The VRO Framework is an AI-powered, multi-agent governance system that now supports any company via the White-Label Client Onboarding Wizard. Originally built to orchestrate Unipol Assicurazioni's 2025–2027 enterprise transformation, Unipol remains the reference implementation and live demo environment. The framework replaces traditional PMO dashboards with an intelligent, autonomous agent network that monitors, predicts, and acts across transformation portfolios — scaling from Unipol's 21 projects across 7 business divisions to any enterprise willing to onboard.
+The VRO Framework is an AI-powered, multi-agent governance system that supports any company via the White-Label Client Onboarding Wizard. The default configuration serves as the reference implementation and live demo environment. The framework replaces traditional PMO dashboards with an intelligent, autonomous agent network that monitors, predicts, and acts across transformation portfolios — scaling from the default 21 projects across 7 business divisions to any enterprise willing to onboard.
 
 ### Architecture Principles
 
@@ -418,5 +418,5 @@ The transformation portfolio comprises 21 projects across 7 divisions with a tot
 
 ---
 
-*Document generated from live ETGF dashboard data — Unipol Group S.p.A.*
+*Document generated from live ETGF dashboard data*
 *Framework Version: 3.0 | March 2026*

@@ -3,11 +3,13 @@ import { useState } from "react";
 import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { 
-  liveAIAlerts, 
-  executivePersonas, 
+  liveAIAlerts as defaultLiveAIAlerts, 
+  executivePersonas as defaultExecutivePersonas, 
+  buildPersonasFromLeadership,
   analyzeSentiment,
   AIAlert
 } from "@/lib/agenticOrchestration";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { 
   Brain, 
   Bell, 
@@ -137,6 +139,7 @@ export function MobileAICockpit({
   externalVoiceResponse,
   onTabChange
 }: MobileAICockpitProps) {
+  const { isDefault, leadershipInsights } = useCompanyConfig();
   const [activeTab, setActiveTab] = useState<MobileTab>("home");
   const [isListening, setIsListening] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState("");
@@ -150,6 +153,9 @@ export function MobileAICockpit({
   const [swipedAlerts, setSwipedAlerts] = useState<Set<string>>(new Set());
   const [scenarioFilter, setScenarioFilter] = useState<ScenarioFilter>("all");
   const [pulseActive, setPulseActive] = useState(true);
+  
+  const liveAIAlerts = isDefault ? defaultLiveAIAlerts : [];
+  const executivePersonas = isDefault ? defaultExecutivePersonas : buildPersonasFromLeadership(leadershipInsights);
   
   // Sync external voice state
   const effectiveListening = externalVoiceActive !== undefined ? externalVoiceActive : isListening;

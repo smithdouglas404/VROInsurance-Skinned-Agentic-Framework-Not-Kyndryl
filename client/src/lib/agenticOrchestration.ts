@@ -65,27 +65,27 @@ export interface GovernanceTask {
   approvals: { personaId: string; status: "pending" | "approved" | "rejected"; timestamp?: Date }[];
 }
 
-// Executive Personas
-export const executivePersonas: Persona[] = [
+// Default Executive Personas (generic role-based)
+export const DEFAULT_EXECUTIVE_PERSONAS: Persona[] = [
   {
     id: "ceo",
-    name: "Carlo Cimbri",
-    role: "Group CEO",
+    name: "CEO",
+    role: "Chief Executive Officer",
     avatar: "👤",
     responsibilities: ["Strategic direction", "Board relations", "Major transactions", "Public communications"],
     alertTypes: ["opportunity", "governance", "performance"],
   },
   {
     id: "cfo",
-    name: "Matteo Laterza",
-    role: "CFO",
+    name: "CFO",
+    role: "Chief Financial Officer",
     avatar: "💼",
     responsibilities: ["Financial performance", "Capital allocation", "Investor relations", "Cost management"],
     alertTypes: ["performance", "risk", "governance"],
   },
   {
     id: "cro",
-    name: "Giovanni Ferrara",
+    name: "CRO",
     role: "Chief Risk Officer",
     avatar: "🛡️",
     responsibilities: ["Risk framework", "Solvency compliance", "Regulatory compliance", "Emerging risks"],
@@ -93,13 +93,38 @@ export const executivePersonas: Persona[] = [
   },
   {
     id: "cio",
-    name: "Investment Director",
+    name: "CIO",
     role: "Chief Investment Officer",
     avatar: "📊",
     responsibilities: ["Asset allocation", "Investment performance", "ESG integration", "Market strategy"],
     alertTypes: ["performance", "climate", "opportunity"],
   },
 ];
+
+export const executivePersonas = DEFAULT_EXECUTIVE_PERSONAS;
+
+export function buildPersonasFromLeadership(
+  leadershipInsights?: Array<{ leader: string; role: string; quote: string }>
+): Persona[] {
+  if (!leadershipInsights || leadershipInsights.length === 0) {
+    return DEFAULT_EXECUTIVE_PERSONAS;
+  }
+  const avatars = ["👤", "💼", "🛡️", "📊", "🎯", "📈"];
+  const defaultAlertTypes: Array<Array<AIAlert["type"]>> = [
+    ["opportunity", "governance", "performance"],
+    ["performance", "risk", "governance"],
+    ["risk", "compliance", "climate"],
+    ["performance", "climate", "opportunity"],
+  ];
+  return leadershipInsights.map((l, i) => ({
+    id: `exec-${i}`,
+    name: l.leader,
+    role: l.role,
+    avatar: avatars[i % avatars.length],
+    responsibilities: [l.role],
+    alertTypes: defaultAlertTypes[i % defaultAlertTypes.length],
+  }));
+}
 
 // Real-time AI Alerts based on company data
 export const liveAIAlerts: AIAlert[] = [
@@ -134,7 +159,7 @@ export const liveAIAlerts: AIAlert[] = [
     severity: "warning",
     status: "acknowledged",
     title: "Nat Cat Model Calibration Alert",
-    message: "Flood risk model projections indicate 2.3% deviation vs current reserving basis for Emilia-Romagna region",
+    message: "Flood risk model projections indicate 2.3% deviation vs current reserving basis for high-exposure region",
     insight: `If sustained, this represents ${cs()}120m additional reserve requirement across property and casualty book`,
     prediction: "65% probability trend continues based on climate pattern trajectory",
     confidence: 0.72,

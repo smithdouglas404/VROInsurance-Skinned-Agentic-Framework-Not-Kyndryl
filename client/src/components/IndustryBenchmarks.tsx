@@ -31,11 +31,31 @@ function cs() { return getActiveCurrencySymbol(); }
 const COMPETITOR_GRAY = "var(--color-neutral-grey500)";
 
 export function MarketShareChart() {
-  const { companyName, primaryColor } = useCompanyConfig();
+  const { companyName, primaryColor, isDefault } = useCompanyConfig();
   const UNI_BLUE = 'var(--color-brand-primary)';
   const getBarColor = (name: string): string => {
     return name === companyName ? UNI_BLUE : COMPETITOR_GRAY;
   };
+
+  if (!isDefault) {
+    return (
+      <Card className="bg-card" data-testid="card-market-share">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Building2 size={18} className="text-[var(--color-brand-primary)]" />
+            Insurance Market Share
+          </CardTitle>
+          <CardDescription>{companyName} vs competitors by gross written premiums</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center h-[280px] text-muted-foreground text-sm">
+            Market benchmark data not yet available for {companyName}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const data = industryBenchmarks.map(c => ({
     name: c.name.length > 15 ? c.name.substring(0, 12) + "..." : c.name,
     volume: c.prtVolume2024,
@@ -50,7 +70,7 @@ export function MarketShareChart() {
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <Building2 size={18} className="text-[var(--color-brand-primary)]" />
-              Italian Insurance Market Share H1 2025
+              Insurance Market Share H1 2025
             </CardTitle>
             <CardDescription>{companyName} vs competitors by gross written premiums</CardDescription>
           </div>
@@ -172,7 +192,27 @@ export function YearOverYearChart() {
 }
 
 export function CompetitorCards() {
-  const { companyName: configCompanyName, primaryColor: configPrimaryColor } = useCompanyConfig();
+  const { companyName: configCompanyName, primaryColor: configPrimaryColor, isDefault } = useCompanyConfig();
+
+  if (!isDefault) {
+    return (
+      <Card className="bg-card" data-testid="card-competitor-comparison">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Trophy size={18} className="text-amber-500" />
+            Competitive Positioning
+          </CardTitle>
+          <CardDescription>{configCompanyName} market positioning vs key competitors</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center h-[200px] text-muted-foreground text-sm">
+            Competitor benchmark data not yet available for {configCompanyName}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const topCompetitors = industryBenchmarks.filter(c => c.name !== configCompanyName).slice(0, 4);
   const activeCompany = industryBenchmarks.find(c => c.name === configCompanyName)!;
 
@@ -187,7 +227,7 @@ export function CompetitorCards() {
             </CardTitle>
             <CardDescription>{configCompanyName} market positioning vs key competitors</CardDescription>
           </div>
-          <Badge style={{ backgroundColor: 'var(--color-brand-primary)' }}>#1 Italian Insurance Group</Badge>
+          <Badge style={{ backgroundColor: 'var(--color-brand-primary)' }}>#1 Insurance Group</Badge>
         </div>
       </CardHeader>
       <CardContent>
@@ -242,12 +282,32 @@ export function CompetitorCards() {
 }
 
 export function MarketOverview() {
+  const { companyName, isDefault } = useCompanyConfig();
+
+  if (!isDefault) {
+    return (
+      <Card className="bg-card" data-testid="card-market-overview">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Target size={18} className="text-[var(--color-brand-primary)]" />
+            Insurance Market Overview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center h-[120px] text-muted-foreground text-sm">
+            Market overview data not yet available for {companyName}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Card className="bg-card" data-testid="card-market-overview">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <Target size={18} className="text-[var(--color-brand-primary)]" />
-          Italian Insurance Market Overview
+          Insurance Market Overview
         </CardTitle>
         <CardDescription>Source: Insurance Industry Data 2024, Market Research</CardDescription>
       </CardHeader>

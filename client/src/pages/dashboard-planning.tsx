@@ -19,7 +19,7 @@ import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
-import { useSegments } from '@/hooks/useUnipolData';
+import { useSegments } from '@/hooks/useCompanyData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { usePlanningData } from '@/hooks/useAgentDashboardData';
@@ -30,7 +30,7 @@ import {
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
-import { UnipolLogo } from "@/components/UnipolLogo";
+import { CompanyLogo } from "@/components/CompanyLogo";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -41,7 +41,7 @@ function NavBar() {
       <div className="flex items-center gap-4 md:gap-8">
         <MobileMenuButton />
         <Link href="/">
-          <UnipolLogo size="md" className="cursor-pointer whitespace-nowrap" />
+          <CompanyLogo size="md" className="cursor-pointer whitespace-nowrap" />
         </Link>
         <nav className="hidden md:flex gap-6">
           <Link href="/dashboard" className="text-sm font-medium text-[var(--color-brand-primary)]">Dashboard</Link>

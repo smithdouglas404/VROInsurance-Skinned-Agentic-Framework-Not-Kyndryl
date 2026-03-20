@@ -28,8 +28,8 @@ import { MultiAgentDiscussion } from "@/components/MultiAgentDiscussion";
 import { AgentCommandCenter } from "@/components/AgentCommandCenter";
 import { AgentSidebar } from "@/components/AgentSidebar";
 import { CrossAgentCollaboration } from "@/components/CrossAgentCollaboration";
-import { Scenario, scenarios, lgAnnualReportData } from "@/lib/scenarios";
-import { useDivisions } from "@/hooks/useUnipolData";
+import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultLgAnnualReportData } from "@/lib/scenarios";
+import { useDivisions } from "@/hooks/useCompanyData";
 import { useVroMetrics } from "@/hooks/useVroMetrics";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
@@ -49,8 +49,8 @@ import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
 import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleCommandCenter";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
-import { UnipolLogo } from "@/components/UnipolLogo";
-import { useAIAlerts, useClimateData, useRiskData } from "@/hooks/useUnipolData";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import { useAIAlerts, useClimateData, useRiskData } from "@/hooks/useCompanyData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
@@ -416,7 +416,7 @@ function NavBar() {
       <div className="flex items-center gap-4 md:gap-8">
         <MobileMenuButton />
         <Link href="/" aria-label="Go to home page">
-          <UnipolLogo size="md" className="cursor-pointer" data-testid="link-home" />
+          <CompanyLogo size="md" className="cursor-pointer" data-testid="link-home" />
         </Link>
       </div>
       <div className="flex items-center gap-2">
@@ -462,8 +462,11 @@ function NavBar() {
 function DashboardContent() {
   const [location, navigate] = useLocation();
   const { setPageContext } = usePageContext();
-  const [selectedScenario] = useState<Scenario>(scenarios[0]);
-    const [activeTab, setActiveTab] = useState("overview");
+  const { isDefault, companyName } = useCompanyConfig();
+  const scenarios = isDefault ? defaultScenarios : [];
+  const lgAnnualReportData = isDefault ? defaultLgAnnualReportData : null;
+  const [selectedScenario] = useState<Scenario | null>(isDefault ? defaultScenarios[0] : null);
+  const [activeTab, setActiveTab] = useState("overview");
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState<{type: string; id: string} | null>(null);
   const [riskReportAlert, setRiskReportAlert] = useState<typeof aiAlerts[number] | null>(null);
@@ -475,7 +478,6 @@ function DashboardContent() {
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: climateData } = useClimateData();
   const { data: riskData } = useRiskData();
-  const { companyName } = useCompanyConfig();
 
   const emissionsReduction = climateData?.headline?.operationalFootprintReduction?.value
     ?? climateData?.operational?.scope1And2Reduction?.value
@@ -934,7 +936,17 @@ function DashboardContent() {
 
           {/* Business Performance Tab */}
           <TabsContent value="performance">
-            <BusinessPerformanceSection mode="VRO" />
+            {isDefault ? (
+              <BusinessPerformanceSection mode="VRO" />
+            ) : (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <Building2 className="h-12 w-12 text-muted-foreground/40 mb-4" />
+                <h3 className="text-lg font-semibold text-foreground mb-2">Business Performance</h3>
+                <p className="text-muted-foreground max-w-md" data-testid="performance-not-available">
+                  Financial performance data for {companyName} is not yet available. Apply company-specific data through the White-Label Wizard.
+                </p>
+              </div>
+            )}
           </TabsContent>
 
 

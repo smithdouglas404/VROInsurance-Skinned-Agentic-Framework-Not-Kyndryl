@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { proactiveAlerts, aiMonitoringValue, ProactiveAlert } from "@/lib/scenarios";
+import { proactiveAlerts as defaultProactiveAlerts, aiMonitoringValue, ProactiveAlert } from "@/lib/scenarios";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   AlertTriangle, 
@@ -248,12 +249,15 @@ function CapabilitiesCard() {
 }
 
 function LiveAlertsFeed() {
+  const { isDefault } = useCompanyConfig();
+  const proactiveAlerts = isDefault ? defaultProactiveAlerts : [];
   const [alerts, setAlerts] = useState<ProactiveAlert[]>(proactiveAlerts);
+  useEffect(() => { setAlerts(proactiveAlerts); }, [isDefault]);
   const [newAlertId, setNewAlertId] = useState<string | null>(null);
   const [isLive, setIsLive] = useState(true);
   
   useEffect(() => {
-    if (!isLive) return;
+    if (!isLive || proactiveAlerts.length === 0) return;
     
     const interval = setInterval(() => {
       const randomAlert = proactiveAlerts[Math.floor(Math.random() * proactiveAlerts.length)];
@@ -325,7 +329,8 @@ function LiveAlertsFeed() {
 }
 
 function ValueSummaryBanner() {
-  // Only sum monetary values (using the dedicated numeric field)
+  const { isDefault } = useCompanyConfig();
+  const proactiveAlerts = isDefault ? defaultProactiveAlerts : [];
   const totalValueProtected = proactiveAlerts.reduce((sum, a) => {
     return sum + (a.valueSavedMillions || 0);
   }, 0);

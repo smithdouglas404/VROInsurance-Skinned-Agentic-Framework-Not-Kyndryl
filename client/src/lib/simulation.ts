@@ -36,7 +36,7 @@ const getMonths = (count: number) => {
   return months;
 };
 
-// ============ UNIPOL ASSICURAZIONI DATA (Insurance Transformation) ============
+// ============ INSURANCE TRANSFORMATION DATA ============
 
 export const generatePremiumGrowthData = () => {
   const months = getMonths(12);
@@ -203,7 +203,7 @@ export const generatePMOStats = () => ({
   overheadReduction: { value: randomInt(12, 18), unit: "%", change: randomInt(8, 15) }
 });
 
-// ============ UNIPOL CONSOLIDATED INTERIM FINANCIAL REPORT H1 2025 CITATIONS ============
+// ============ CONSOLIDATED INTERIM FINANCIAL REPORT H1 2025 CITATIONS ============
 export const citations = {
   premiumGrowth: {
     value: `${cs()}10.6B premiums`,

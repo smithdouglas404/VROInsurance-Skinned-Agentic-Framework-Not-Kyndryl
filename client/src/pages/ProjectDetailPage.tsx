@@ -3,7 +3,7 @@ import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
 import { usePageContext } from "@/contexts/PageContext";
-import { useDivision } from "@/hooks/useUnipolData";
+import { useDivision } from "@/hooks/useCompanyData";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { motion, AnimatePresence } from "framer-motion";
 import { 

@@ -5,7 +5,7 @@ interface CompanyLogoProps {
   className?: string;
 }
 
-const UNIPOL_SVG = (
+const DEFAULT_LOGO_SVG = (
   <svg viewBox="0 0 624 250" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M530.3 186.9C484.9 186.9 479.1 154.8 479.1 126.8C479.1 98.8002 484.9 66.7002 530.3 66.7002C575.7 66.7002 581.5 98.8002 581.5 126.8C581.6 154.8 575.7 186.9 530.3 186.9ZM530.3 91.8002C511.5 91.8002 508.3 102.6 508.3 126.9C508.3 151.2 511.5 162 530.3 162C549.1 162 552.3 151.2 552.3 126.9C552.3 102.6 549.2 91.8002 530.3 91.8002Z" fill="#0F3250"/>
     <path d="M265.7 66.7002C256.1 66.7002 246.5 69.0002 237.4 73.5002C235.4 67.0002 229.3 62.2002 222.1 62.2002H209.1V184.3H238.1V97.6002C242.9 95.1002 250.3 92.0002 261.4 92.0002C272.2 92.0002 276.8 96.3002 276.8 106.3V184.3H305.8V104.1C305.9 79.3002 292.4 66.7002 265.7 66.7002Z" fill="#0F3250"/>
@@ -24,7 +24,7 @@ const UNIPOL_SVG = (
   </svg>
 );
 
-export function UnipolLogo({ size = "md", className = "" }: CompanyLogoProps) {
+export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
   const { companyName, logoUrl, isDefault, primaryColor } = useCompanyConfig();
 
   const heights = {
@@ -63,7 +63,7 @@ export function UnipolLogo({ size = "md", className = "" }: CompanyLogoProps) {
     return (
       <div className={`inline-flex items-center ${className}`}>
         <div className={heights[size]}>
-          {UNIPOL_SVG}
+          {DEFAULT_LOGO_SVG}
         </div>
       </div>
     );
@@ -75,5 +75,3 @@ export function UnipolLogo({ size = "md", className = "" }: CompanyLogoProps) {
     </div>
   );
 }
-
-export { UnipolLogo as CompanyLogo };

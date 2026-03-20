@@ -2,9 +2,9 @@ import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { UnipolLogo } from "@/components/UnipolLogo";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import defaultHeroImage from "@assets/generated_images/unipol_hero_background.png";
+import defaultHeroImage from "@assets/generated_images/default_hero_background.png";
 
 export default function Home() {
   const [, navigate] = useLocation();
@@ -20,7 +20,7 @@ export default function Home() {
       <header className="fixed top-0 left-0 right-0 h-16 border-b border-border bg-white flex items-center px-8 justify-between z-50">
         <div className="flex items-center gap-8">
           <Link href="/">
-            <UnipolLogo size="md" className="cursor-pointer" />
+            <CompanyLogo size="md" className="cursor-pointer" />
           </Link>
         </div>
       </header>

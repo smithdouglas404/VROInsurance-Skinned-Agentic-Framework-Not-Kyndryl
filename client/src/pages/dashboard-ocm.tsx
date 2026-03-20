@@ -29,7 +29,7 @@ import {
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
-import { UnipolLogo } from "@/components/UnipolLogo";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 
 function NavBar() {
@@ -38,7 +38,7 @@ function NavBar() {
       <div className="flex items-center gap-4 md:gap-8">
         <MobileMenuButton />
         <Link href="/">
-          <UnipolLogo size="md" className="cursor-pointer whitespace-nowrap" />
+          <CompanyLogo size="md" className="cursor-pointer whitespace-nowrap" />
         </Link>
         <nav className="hidden md:flex gap-6">
           <Link href="/dashboard" className="text-sm font-medium text-[var(--color-brand-primary)]">Dashboard</Link>

@@ -20,16 +20,16 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 ## Recent Changes (Mar 2026)
 
 - **Company-Agnostic Simulation Engine (Mar 19 2026)**:
-  - **Dynamic Project Names**: `agentSimulation.ts` replaced hardcoded 8-project UnipolSai array with `getProjectNames()` that queries active config's actual projects (60s TTL cache keyed by configId).
+  - **Dynamic Project Names**: `agentSimulation.ts` replaced hardcoded 8-project array with `getProjectNames()` that queries active config's actual projects (60s TTL cache keyed by configId).
   - **Generic Templates**: `SELF_APPROVED_ACTIONS` and `PENDING_ALERTS` arrays rewritten to use company-agnostic insurance terminology (no "Motor", "Non-Motor", "Solvency II", "Po Valley", "Unibox").
   - **Config-Scoped agent_patterns**: Added `config_id` column to `agent_patterns` table; `getAgentPatterns()` and `createOrUpdateAgentPattern()` now filter/insert by active configId.
-  - **Schema Cleanup**: Removed all "Unipol" references from `shared/schema.ts` — default `companyName` changed from "Unipol Assicurazioni" to "Company"; comments made generic.
-  - **DB Data Purge**: Cleaned 1,294 agent_memory entries, 283 interventions, 4 agent_patterns, and 4 alerts containing hardcoded UnipolSai content.
+  - **Schema Cleanup**: Removed all company-specific references from `shared/schema.ts` — default `companyName` changed to "Company"; comments made generic.
+  - **DB Data Purge**: Cleaned 1,294 agent_memory entries, 283 interventions, 4 agent_patterns, and 4 alerts containing hardcoded company-specific content.
   - **15/15 API endpoints verified clean** — zero contamination terms across all tested endpoints.
 
 - **Research Prompt Quality Overhaul (Mar 16 2026)**:
   - **Direct Prompts**: All Perplexity questions simplified — one topic, one sentence, no over-qualification. Risk question (Q7) reduced from 6 paragraphs to 1 focused sentence.
-  - **Division/Segment Hierarchy**: Schema has `level` ("division"/"segment") and `parentId` columns. Dashboard renders hierarchy when segments exist, flat grid otherwise. Unipol: 5 divisions + 5 segments. Pacífico: 3 business segments.
+  - **Division/Segment Hierarchy**: Schema has `level` ("division"/"segment") and `parentId` columns. Dashboard renders hierarchy when segments exist, flat grid otherwise. Default config: 5 divisions + 5 segments. Pacífico: 3 business segments.
   - **Deterministic VRO Metrics**: Removed all `Math.random()` from VRO/PMO metric generation. Portfolio ROI computed from project status mix (completed×22 + active×12 + delayed×5). Cost Avoidance = budget × 10% × benefitRealization%. All metrics reproducible.
   - **Governance/OKR Prompt (Q10)**: Three focused questions — (1) governance data for dashboard widgets, (2) 4-6 company-level OKRs connected to projects, (3) business metrics with industry norms.
   - **Multi-Model Extraction**: `grok-3-mini` for JSON formatting, `claude-sonnet-4-5` for rich alerts, `claude-haiku-4-5` as Grok fallback (90s timeout).
@@ -114,12 +114,12 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
     - All SELECT queries filter by active configId — storage.ts, portfolioData.ts, agentSimulation.ts all scoped
     - `applyWhiteLabel()` uses configId-scoped DELETEs then INSERTs (not delete-all) — seed data under `configId='default'` is preserved
     - All entity IDs are prefixed with configId to prevent cross-tenant PK collisions (e.g., `${configId}-div-1`)
-    - Switch endpoint (`/api/white-label/switch/:id`): instant for already-applied configs (just updates `appliedAt`); `switch/default` clears `appliedAt` to revert to Unipol seed data
+    - Switch endpoint (`/api/white-label/switch/:id`): instant for already-applied configs (just updates `appliedAt`); `switch/default` clears `appliedAt` to revert to default seed data
     - Cache invalidation on config switch via `invalidateConfigCache()`
     - Key Files: `server/storage.ts` (getActiveConfigId, all scoped queries), `server/whiteLabelWizard.ts` (scoped applyWhiteLabel), `server/portfolioData.ts` (scoped portfolio aggregation)
-  - **Dynamic Logo**: `UnipolLogo` component uses `useCompanyConfig()` context for company logo, falls back to default SVG
+  - **Dynamic Logo**: `CompanyLogo` component uses `useCompanyConfig()` context for company logo, falls back to default SVG
   - **Dynamic Currency**: All monetary formatting is now dynamic — reads from active white-label config's `currency` and `locale` fields
-  - **Full White-Label Skinning**: `CompanyConfigProvider` context (`client/src/lib/company-config-context.tsx`) wraps the entire app, providing `useCompanyConfig()` hook. All dashboard pages, segment pages, risk center, sustainability, value proposition, industry benchmarks, scenario charts, KPI panels, and agent components dynamically read company name, brand colors, strategic plan period, and data from context — zero hardcoded Unipol references in visible UI when a white-label config is active.
+  - **Full White-Label Skinning**: `CompanyConfigProvider` context (`client/src/lib/company-config-context.tsx`) wraps the entire app, providing `useCompanyConfig()` hook. All dashboard pages, segment pages, risk center, sustainability, value proposition, industry benchmarks, scenario charts, KPI panels, and agent components dynamically read company name, brand colors, strategic plan period, and data from context — zero hardcoded company-specific references in visible UI when a white-label config is active.
     - New schema fields: `heroImageUrl`, `faviconUrl`, `tagline`, `competitors`, `regulatoryBody` on `white_label_configs` table
     - Dynamic page title and favicon injection via `CompanyConfigProvider` effects
     - Widget storage keys scoped per company slug (`window.__companySlug`)
@@ -138,7 +138,7 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 - **Data Hub Refactoring**: `dataHub.ts` converted from static-import to data-store pattern (`setDataHubStore()`). Agent data hooks populate the store from `/api/portfolio-data` API endpoint.
 - **Portfolio Data API**: Single `/api/portfolio-data` endpoint aggregates 21 PMO projects, 21 VRO programs, 8 risk issues, 5 BU portfolios, and full SAFe entity hierarchy from database.
 - **VROMetricCard API Migration**: OKR traceability chains now built from `/api/okrs` endpoint data instead of static `OKRS` constant.
-- **9M25 Financial Data**: Integrated real figures from Unipol 9M25 Results: €1,086m Group net result, €12,645m total premiums, Motor CoR 94.2%, Non-Motor CoR 92.9%, Health CoR 87.7%, 220% Group Solvency II, 265% Insurance Group Solvency II, €74,728m investments, €9,402m equity
+- **9M25 Financial Data**: Integrated real figures from default company 9M25 Results: €1,086m Group net result, €12,645m total premiums, Motor CoR 94.2%, Non-Motor CoR 92.9%, Health CoR 87.7%, 220% Group Solvency II, 265% Insurance Group Solvency II, €74,728m investments, €9,402m equity
 - **Strategic Plan Integration**: 4 pillars (Stronger Industrial Profitability, Faster Integrated Offering, Stronger Distribution, Better Tech & People) with targets: €3.8bn cumulative profit, €10.6bn Non-Life premiums by 2027, 92% combined ratio, €2.2bn cumulative dividends
 - **OpenProject MCP Integration**: New `server/openProjectClient.ts` API client with full CRUD, SAFe entity mapping, and bidirectional sync. Routes at `/api/integrations/openproject/*`
 

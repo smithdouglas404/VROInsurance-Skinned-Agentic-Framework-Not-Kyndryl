@@ -75,7 +75,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
     const er = risk as EnterpriseRisk;
     const interventions: Record<string, { intervention: string; impact: string; confidence: number; agentSource: string }> = {
       'Natural catastrophe and severe weather exposure': {
-        intervention: 'Activate catastrophe reserve acceleration for Q4 storm season. Atmospheric events at 6.1% of Non-Life loss ratio (up from 5.4% FY24). Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty — current attachment point may need raising given 2025 frequency trends. Accelerate parametric flood product pilot (EPIC-NM-203).',
+        intervention: 'Activate catastrophe reserve acceleration for Q4 storm season. Atmospheric events at 6.1% of Non-Life loss ratio (up from 5.4% FY24). Pre-position 200 additional claims adjusters in high-exposure flood zones. Review reinsurance excess-of-loss treaty — current attachment point may need raising given 2025 frequency trends. Accelerate parametric flood product pilot (EPIC-NM-203).',
         impact: `Each +1pp atmospheric event impact = ~${cs()}68m additional claims. Protect ${cs()}703m Non-Life pre-tax result`,
         confidence: 92,
         agentSource: 'Catastrophe Risk Agent'
@@ -135,7 +135,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Regulatory Compliance Agent'
       },
       'Reinsurance programme adequacy': {
-        intervention: 'Reinsurance market hardening — cession costs up 8-12% at Jan 2025 renewal. Excess-of-loss attachment points may need recalibration given Nat Cat frequency trends. Review retrocession capacity for Italian catastrophe risks. Model alternative risk transfer (cat bonds) for peak exposures.',
+        intervention: 'Reinsurance market hardening — cession costs up 8-12% at Jan 2025 renewal. Excess-of-loss attachment points may need recalibration given Nat Cat frequency trends. Review retrocession capacity for regional catastrophe risks. Model alternative risk transfer (cat bonds) for peak exposures.',
         impact: `Protect ${cs()}703m Non-Life pre-tax result. Optimize reinsurance spend vs retained risk appetite`,
         confidence: 84,
         agentSource: 'Reinsurance Strategy Agent'
@@ -165,7 +165,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Motor Underwriting Agent'
       },
       'Nat Cat claims exposure': {
-        intervention: `Italian mandatory enterprise Nat Cat coverage (DDL 1182) creating both opportunity and exposure. SCR Nat Cat at ${cs()}600m+. Accelerate parametric flood product development. Enhance catastrophe modelling for hydrogeological risk in Northern Italy.`,
+        intervention: `Mandatory enterprise Nat Cat coverage regulation creating both opportunity and exposure. SCR Nat Cat at ${cs()}600m+. Accelerate parametric flood product development. Enhance catastrophe modelling for hydrogeological risk in high-exposure regions.`,
         impact: `Capture mandatory Nat Cat market opportunity while managing peak exposure. Protect ${cs()}703m Non-Life result`,
         confidence: 83,
         agentSource: 'Catastrophe Risk Agent'
@@ -176,20 +176,20 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         confidence: 80,
         agentSource: 'ALM Risk Agent'
       },
-      'Italian sovereign spread': {
-        intervention: 'Significant BTP holdings creating spread sensitivity. BTP-Bund spread widening impacts own funds and Solvency II ratio. Review government bond allocation (29.4% of portfolio). Consider gradual diversification toward European corporate credit.',
+      'Sovereign spread exposure': {
+        intervention: 'Significant government bond holdings creating spread sensitivity. Sovereign spread widening impacts own funds and Solvency II ratio. Review government bond allocation (29.4% of portfolio). Consider gradual diversification toward corporate credit.',
         impact: `Each +50bps spread = ~${cs()}800m Solvency II impact. Protect 222% ratio buffer`,
         confidence: 78,
         agentSource: 'Market Risk Agent'
       },
       'Mandatory Nat Cat coverage': {
-        intervention: `DDL 1182 mandatory enterprise Nat Cat insurance creates ${cs()}600m+ market opportunity. Product design, pricing, and distribution readiness required ahead of enforcement. Coordinate with reinsurers on capacity. Build parametric product options for SME segment.`,
+        intervention: `Mandatory enterprise Nat Cat insurance regulation creates ${cs()}600m+ market opportunity. Product design, pricing, and distribution readiness required ahead of enforcement. Coordinate with reinsurers on capacity. Build parametric product options for SME segment.`,
         impact: `First-mover advantage in mandatory Nat Cat market. Target ${cs()}200m+ GWP from new mandatory line`,
         confidence: 81,
         agentSource: 'Product Development Agent'
       },
       'Regulatory regulatory changes': {
-        intervention: 'Regulatory regulatory developments on MTPL pricing transparency and minimum coverage standards. Conduct of business requirements impacting product design and distribution. Pre-emptive regulatory engagement strategy.',
+        intervention: 'Regulatory developments on MTPL pricing transparency and minimum coverage standards. Conduct of business requirements impacting product design and distribution. Pre-emptive regulatory engagement strategy.',
         impact: 'Maintain regulatory goodstanding. Avoid supervisory measures that could restrict pricing flexibility',
         confidence: 89,
         agentSource: 'Regulatory Affairs Agent'
@@ -201,7 +201,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Investment Risk Agent'
       },
       'Physical climate impacts on underwriting': {
-        intervention: 'Climate-related claims from floods, hailstorms, and extreme weather increasing across Italian territory. Hydrogeological risk and heat waves creating new loss patterns. Enhance climate risk modelling with scenario analysis. Review pricing adequacy for exposed regions.',
+        intervention: 'Climate-related claims from floods, hailstorms, and extreme weather increasing across key territories. Hydrogeological risk and heat waves creating new loss patterns. Enhance climate risk modelling with scenario analysis. Review pricing adequacy for exposed regions.',
         impact: 'Protect underwriting profitability against climate-driven loss trend. Maintain 92% combined ratio target',
         confidence: 85,
         agentSource: 'Climate Risk Agent'
@@ -249,19 +249,19 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Investment Risk Agent'
       },
       'InsurTech disruption': {
-        intervention: 'Digital-native insurers and embedded insurance models threatening traditional distribution. Generali and Allianz deploying similar ML pricing engines. Accelerate Linear digital channel and API-based embedded insurance partnerships.',
+        intervention: 'Digital-native insurers and embedded insurance models threatening traditional distribution. Major competitors deploying similar ML pricing engines. Accelerate digital channel and API-based embedded insurance partnerships.',
         impact: `Protect market share in younger demographics. Increase digital channel from ${cs()}207m Linear base`,
         confidence: 74,
         agentSource: 'Innovation Agent'
       },
       'Real estate valuation': {
-        intervention: 'Property investment portfolio exposed to Italian commercial real estate dynamics. Valuation adjustments impacting own funds. Review portfolio composition and consider selective disposals of underperforming assets.',
+        intervention: 'Property investment portfolio exposed to commercial real estate market dynamics. Valuation adjustments impacting own funds. Review portfolio composition and consider selective disposals of underperforming assets.',
         impact: `Protect own funds from adverse valuation movements. Optimize real estate allocation within ${cs()}60.1bn portfolio`,
         confidence: 73,
         agentSource: 'Real Estate Agent'
       },
       'Talent acquisition and retention': {
-        intervention: 'Competition for data science, AI, and actuarial talent in Italian market. Agent demographics risk (avg age 52, 15% retirement within 5 years). Expand university partnerships and internal digital skills academy. Launch remote work policies for tech roles.',
+        intervention: 'Competition for data science, AI, and actuarial talent in the market. Agent demographics risk (avg age 52, 15% retirement within 5 years). Expand university partnerships and internal digital skills academy. Launch remote work policies for tech roles.',
         impact: 'Secure critical talent pipeline. Prevent knowledge loss from agent retirement wave',
         confidence: 75,
         agentSource: 'HR Strategy Agent'

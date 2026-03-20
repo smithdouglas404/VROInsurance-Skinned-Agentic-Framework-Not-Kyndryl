@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, TrendingUp, Brain, Send, Bell, Mail, MessageSquare, ChevronDown, ChevronUp, CheckCircle2, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import type { AIAlert } from "@/hooks/useUnipolData";
+import type { AIAlert } from "@/hooks/useCompanyData";
 
 const severityConfig: Record<string, { bg: string; border: string; iconBg: string; iconColor: string; badge: string; label: string }> = {
   critical: { bg: "bg-red-50", border: "border-l-red-500", iconBg: "bg-red-100", iconColor: "text-red-600", badge: "bg-red-100 text-red-700", label: "Critical" },

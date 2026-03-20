@@ -21,7 +21,7 @@ import {
   History, AlertCircle, Wrench
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { UnipolLogo } from "@/components/UnipolLogo";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { MCPConnectionStatus } from "@/components/MCPConnectionStatus";
 
 interface SourceSystem {
@@ -629,7 +629,7 @@ export default function MCPConfigPage() {
       <header className="fixed top-0 left-0 right-0 h-16 border-b border-gray-200 bg-white flex items-center px-8 justify-between z-50">
         <div className="flex items-center gap-4">
           <Link href="/">
-            <UnipolLogo size="md" className="cursor-pointer" />
+            <CompanyLogo size="md" className="cursor-pointer" />
           </Link>
           <div className="h-8 w-px bg-gray-200" />
           <div className="flex items-center gap-2">

@@ -1047,14 +1047,14 @@ invalidateConfigCache();  // Force all API calls to use new data
 
 ### The Problem
 
-When demoing the platform to different clients, each client must see only their own data. The default Unipol seed data must remain intact and accessible.
+When demoing the platform to different clients, each client must see only their own data. The default seed data must remain intact and accessible.
 
 ### The Solution: configId Column
 
 Every data table has a `configId` column that tags which client owns that row:
 
 ```
-configId = "default"     → Unipol seed data (always preserved)
+configId = "default"     → Default seed data (always preserved)
 configId = "abc-123"     → Apple Inc. data
 configId = "def-456"     → JPMorgan data
 configId = "ghi-789"     → Toyota data
@@ -1109,7 +1109,7 @@ POST /api/white-label/switch/abc-123
 
 POST /api/white-label/switch/default
   → Clear all appliedAt timestamps
-  → Dashboard reverts to Unipol seed data
+  → Dashboard reverts to default seed data
 ```
 
 ### ID Namespacing
@@ -1117,7 +1117,7 @@ POST /api/white-label/switch/default
 All entity IDs are prefixed with configId to prevent cross-tenant primary key collisions:
 
 ```
-Unipol:   "default-div-1", "default-proj-1"
+Default:  "default-div-1", "default-proj-1"
 Apple:    "abc123-div-services", "abc123-proj-ai-platform"
 JPMorgan: "def456-div-ib", "def456-proj-risk-engine"
 ```
@@ -1166,7 +1166,7 @@ JPMorgan: "def456-div-ib", "def456-proj-risk-engine"
 | `PATCH` | `/api/white-label/config/:id` | Update config metadata (colors, currency, etc.) |
 | `POST` | `/api/white-label/apply/:id` | Generate and insert all data for a config |
 | `POST` | `/api/white-label/switch/:id` | Switch active config (instant if already applied) |
-| `POST` | `/api/white-label/switch/default` | Revert to Unipol seed data |
+| `POST` | `/api/white-label/switch/default` | Revert to default seed data |
 | `DELETE` | `/api/white-label/configs/:id` | Delete a config AND all 30+ scoped data tables for that configId |
 | `GET` | `/api/white-label/active` | Get the currently active white-label config |
 | `GET` | `/api/white-label/configs` | List all saved white-label configs |
@@ -1323,7 +1323,7 @@ Removes the config record **AND** all scoped data across 30+ tables (divisions, 
 | `client/src/pages/WhiteLabelWizardPage.tsx` | ~2000+ | Full wizard UI: 6 steps, search/select, research review with 6 tabs, data sources display |
 | `client/src/lib/currency-context.tsx` | — | Dynamic currency/locale context from active config |
 | `client/src/lib/formatters.ts` | — | Dynamic currency symbol formatting |
-| `client/src/components/UnipolLogo.tsx` | — | Dynamic logo component (reads from active config) |
+| `client/src/components/CompanyLogo.tsx` | — | Dynamic logo component (reads from active config) |
 | `client/src/lib/company-config-context.tsx` | — | CompanyConfigProvider context for full white-label skinning |
 
 ---
@@ -1335,7 +1335,7 @@ Removes the config record **AND** all scoped data across 30+ tables (divisions, 
 | `AI_INTEGRATIONS_ANTHROPIC_API_KEY` | Yes | API key for Claude AI research (via Replit proxy) | — |
 | `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` | Yes | Base URL for Anthropic integration (Replit proxy endpoint) | — |
 | `DATABASE_URL` | Yes | PostgreSQL connection string | — |
-| `EDGAR_USER_AGENT` | No | SEC EDGAR User-Agent header (must include contact email per SEC policy) | `"UnipolDashboard/1.0 (enterprise-dashboard@example.com)"` |
+| `EDGAR_USER_AGENT` | No | SEC EDGAR User-Agent header (must include contact email per SEC policy) | `"EnterpriseDashboard/1.0 (enterprise-dashboard@example.com)"` |
 | `FMP_API_KEY` | No | Financial Modeling Prep API key — enables ESG scores, executive data, company profiles. Free tier: 250 req/day. If not set, FMP is silently skipped. | — |
 | `DNB_API_KEY` | No | Dun & Bradstreet API key — enables company profile, financials, risk assessment. If not set, D&B is silently skipped. | — |
 | `DNB_API_SECRET` | No | Dun & Bradstreet API secret — required together with DNB_API_KEY for OAuth token generation. | — |

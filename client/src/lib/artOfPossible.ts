@@ -103,8 +103,8 @@ export const transformationPhases: TransformationPhase[] = [
       ],
     },
     screens: [
-      { id: "1-1", title: "Opportunity Radar", type: "dashboard", content: "Live feed of AI-detected opportunities with confidence scores", aiAction: "3 new insurance market opportunities detected in Italian market" },
-      { id: "1-2", title: "Market Signal", type: "alert", content: "Generali Italia showing market share vulnerability", persona: personas[0], aiAction: "CEO briefed on competitive opportunity" },
+      { id: "1-1", title: "Opportunity Radar", type: "dashboard", content: "Live feed of AI-detected opportunities with confidence scores", aiAction: "3 new insurance market opportunities detected in target market" },
+      { id: "1-2", title: "Market Signal", type: "alert", content: "Key competitor showing market share vulnerability", persona: personas[0], aiAction: "CEO briefed on competitive opportunity" },
       { id: "1-3", title: "Portfolio Scan", type: "insight", content: `AI analysis of ${cs()}65bn investment portfolio for optimization opportunities` },
     ],
   },
@@ -279,7 +279,7 @@ export const transformationPhases: TransformationPhase[] = [
 ];
 
 export const sampleAIAlerts: AIAlert[] = [
-  { id: "a1", timestamp: "2 min ago", message: "Generali Italia showing competitive weakness - potential market share gain", severity: "critical", targetPersona: "ceo", phase: 1, sentiment: 0.85 },
+  { id: "a1", timestamp: "2 min ago", message: "Key competitor showing competitive weakness - potential market share gain", severity: "critical", targetPersona: "ceo", phase: 1, sentiment: 0.85 },
   { id: "a2", timestamp: "15 min ago", message: "CFO sentiment analysis: concerns about Q2 timing", severity: "warning", targetPersona: "cfo", phase: 2, sentiment: 0.45 },
   { id: "a3", timestamp: "1 hour ago", message: "Business case approved - resource allocation recommended", severity: "info", targetPersona: "cio", phase: 4, sentiment: 0.92 },
   { id: "a4", timestamp: "2 hours ago", message: "CRO review required: elevated credit risk in scenario 3", severity: "warning", targetPersona: "cro", phase: 3, sentiment: 0.55 },

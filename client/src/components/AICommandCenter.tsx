@@ -8,18 +8,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { 
-  liveAIAlerts, 
-  collaborationThreads, 
-  governanceTasks,
-  executivePersonas,
+  liveAIAlerts as defaultLiveAIAlerts, 
+  collaborationThreads as defaultCollaborationThreads, 
+  governanceTasks as defaultGovernanceTasks,
+  executivePersonas as defaultExecutivePersonas,
+  buildPersonasFromLeadership,
   analyzeSentiment,
   parseVoiceCommand,
-  getAlertsForPersona,
-  getTasksForPersona,
+  getAlertsForPersona as defaultGetAlertsForPersona,
+  getTasksForPersona as defaultGetTasksForPersona,
   AIAlert,
   GovernanceTask,
   CollaborationThread
 } from "@/lib/agenticOrchestration";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { routeToCommandCenter, AgentAction } from "@/lib/commandCenterBridge";
 import { 
   Brain, 
@@ -88,11 +90,12 @@ interface AlertCardProps {
   alertStatus: Record<string, string>;
   onDiscuss: (alertId: string) => void;
   onAction: (alertId: string) => void;
+  personas: typeof defaultExecutivePersonas;
 }
 
-function AlertCard({ alert, alertStatus, onDiscuss, onAction }: AlertCardProps) {
+function AlertCard({ alert, alertStatus, onDiscuss, onAction, personas }: AlertCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const persona = executivePersonas.find(p => p.id === alert.targetPersona);
+  const persona = personas.find(p => p.id === alert.targetPersona);
   const status = alertStatus[alert.id] || alert.status;
   
   return (
@@ -260,10 +263,11 @@ interface TaskCardProps {
   taskStatus: Record<string, string>;
   onApprove: (taskId: string) => void;
   onStart: (taskId: string) => void;
+  personas: typeof defaultExecutivePersonas;
 }
 
-function TaskCard({ task, taskStatus, onApprove, onStart }: TaskCardProps) {
-  const assignee = executivePersonas.find(p => p.id === task.assignee);
+function TaskCard({ task, taskStatus, onApprove, onStart, personas }: TaskCardProps) {
+  const assignee = personas.find(p => p.id === task.assignee);
   const status = taskStatus[task.id] || task.status;
   const priorityColor = {
     low: LG.grey,
@@ -304,7 +308,7 @@ function TaskCard({ task, taskStatus, onApprove, onStart }: TaskCardProps) {
         <div className="flex items-center gap-2">
           <div className="flex gap-1">
             {task.approvals.map((a, i) => {
-              const p = executivePersonas.find(ep => ep.id === a.personaId);
+              const p = personas.find(ep => ep.id === a.personaId);
               return (
                 <div 
                   key={i}
@@ -357,10 +361,14 @@ function TaskCard({ task, taskStatus, onApprove, onStart }: TaskCardProps) {
 
 function CollaborationFeed({ 
   threads, 
-  onSendMessage 
+  onSendMessage,
+  personas,
+  alerts
 }: { 
   threads: CollaborationThread[];
   onSendMessage: (threadId: string, message: string) => void;
+  personas: typeof defaultExecutivePersonas;
+  alerts: AIAlert[];
 }) {
   const [messageInputs, setMessageInputs] = useState<Record<string, string>>({});
   
@@ -373,7 +381,7 @@ function CollaborationFeed({
               <div className="flex items-center gap-2">
                 <MessageSquare size={14} style={{ color: LG.blue }} />
                 <span className="text-sm font-medium">
-                  {liveAIAlerts.find(a => a.id === thread.alertId)?.title}
+                  {alerts.find(a => a.id === thread.alertId)?.title}
                 </span>
               </div>
               <Badge variant={thread.status === "open" ? "default" : "secondary"} className="text-xs">
@@ -382,14 +390,14 @@ function CollaborationFeed({
             </div>
             <div className="flex items-center gap-1 mt-1">
               {thread.participants.map(pId => {
-                const p = executivePersonas.find(ep => ep.id === pId);
+                const p = personas.find(ep => ep.id === pId);
                 return <span key={pId} className="text-sm">{p?.avatar}</span>;
               })}
             </div>
           </div>
           <div className="p-3 space-y-3 max-h-48 overflow-y-auto">
             {thread.messages.map(msg => {
-              const persona = executivePersonas.find(p => p.id === msg.personaId);
+              const persona = personas.find(p => p.id === msg.personaId);
               return (
                 <div key={msg.id} className="flex items-start gap-2">
                   <div 
@@ -445,6 +453,7 @@ function CollaborationFeed({
 }
 
 export function AICommandCenter() {
+  const { isDefault, leadershipInsights } = useCompanyConfig();
   const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState("");
@@ -453,10 +462,20 @@ export function AICommandCenter() {
   const [sentimentResult, setSentimentResult] = useState<ReturnType<typeof analyzeSentiment> | null>(null);
   const [activeTab, setActiveTab] = useState("alerts");
   
-  // Track alert and task status changes
+  const executivePersonas = isDefault ? defaultExecutivePersonas : buildPersonasFromLeadership(leadershipInsights);
+  const liveAIAlerts = isDefault ? defaultLiveAIAlerts : [];
+  const governanceTasks = isDefault ? defaultGovernanceTasks : [];
+  
+  const getAlertsForPersona = isDefault ? defaultGetAlertsForPersona : () => [];
+  const getTasksForPersona = isDefault ? defaultGetTasksForPersona : () => [];
+  
   const [alertStatus, setAlertStatus] = useState<Record<string, string>>({});
   const [taskStatus, setTaskStatus] = useState<Record<string, string>>({});
-  const [threads, setThreads] = useState(collaborationThreads);
+  const [threads, setThreads] = useState(isDefault ? defaultCollaborationThreads : []);
+  
+  useEffect(() => {
+    setThreads(isDefault ? defaultCollaborationThreads : []);
+  }, [isDefault]);
   
   // Dialogs
   const [discussDialog, setDiscussDialog] = useState<{ open: boolean; alertId: string | null }>({ open: false, alertId: null });
@@ -812,6 +831,7 @@ export function AICommandCenter() {
                 alertStatus={alertStatus}
                 onDiscuss={handleDiscuss}
                 onAction={handleAction}
+                personas={executivePersonas}
               />
             ))
           )}
@@ -825,6 +845,7 @@ export function AICommandCenter() {
               taskStatus={taskStatus}
               onApprove={handleCompleteTask}
               onStart={handleStartTask}
+              personas={executivePersonas}
             />
           ))}
         </TabsContent>
@@ -837,7 +858,7 @@ export function AICommandCenter() {
               <p className="text-sm mt-2">Click "Discuss" on an alert to start a thread</p>
             </div>
           ) : (
-            <CollaborationFeed threads={threads} onSendMessage={handleSendMessage} />
+            <CollaborationFeed threads={threads} onSendMessage={handleSendMessage} personas={executivePersonas} alerts={liveAIAlerts} />
           )}
         </TabsContent>
 

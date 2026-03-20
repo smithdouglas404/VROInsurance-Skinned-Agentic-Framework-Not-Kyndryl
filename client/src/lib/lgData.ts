@@ -119,7 +119,7 @@ export const segments: SegmentData[] = [
     id: "motor",
     name: "Motor Insurance",
     abbreviation: "Motor",
-    ceo: "Enrico San Pietro",
+    ceo: "Division CEO",
     profit2023: 380,
     profit2024: 410,
     changePercent: 7.9,
@@ -204,7 +204,7 @@ export const segments: SegmentData[] = [
     id: "nonmotor",
     name: "Non-Motor Insurance",
     abbreviation: "Non-Motor",
-    ceo: "Matteo Laterza",
+    ceo: "Group CEO",
     profit2023: 145,
     profit2024: 168,
     changePercent: 15.9,
@@ -370,7 +370,7 @@ export const segments: SegmentData[] = [
     id: "life",
     name: "Life Insurance",
     abbreviation: "Life",
-    ceo: "Carlo Cimbri",
+    ceo: "Group Chairman",
     profit2023: 195,
     profit2024: 220,
     changePercent: 12.8,
@@ -599,7 +599,7 @@ export const segments: SegmentData[] = [
     id: "corporate",
     name: "Corporate & Holding",
     abbreviation: "Corp",
-    ceo: "Carlo Cimbri",
+    ceo: "Group Chairman",
     profit2023: 78,
     profit2024: 85,
     changePercent: 9.0,
@@ -621,7 +621,7 @@ export const segments: SegmentData[] = [
           { result: "IFRS17 automated reporting", progress: 85, target: 100, unit: "%" },
           { result: "Enterprise data platform coverage", progress: 55, target: 80, unit: "%" }
         ],
-        owner: "Carlo Cimbri",
+        owner: "Group Chairman",
         dueDate: "Q4 2025"
       },
       {
@@ -997,7 +997,7 @@ export const aiAlerts: AIAlert[] = [
     value: "94.2% (9M25)",
     prediction: `Motor CoR tracking ahead of ~95% target. Group Non-Life CoR at 92.9% vs 92.0% target (-1.6pp improvement needed). Each 1pp CoR improvement = ~${cs()}50m profit uplift.`,
     recommendation: "Accelerate Smart Move telematics rollout to remaining 30% of motor portfolio. Deploy ML pricing engine to all MTPL segments. Leverage 6bn Unibox journeys and 130+ pricing variables.",
-    targetPersona: "Motor CEO - Enrico San Pietro",
+    targetPersona: "Motor CEO - Division CEO",
     division: "Motor Insurance",
     timestamp: new Date(),
     confidence: 94,
@@ -1028,7 +1028,7 @@ export const aiAlerts: AIAlert[] = [
     notifications: [
       { label: "Alert CRO", recipient: "Chief Risk Officer", channel: "email" },
       { label: "Notify Reinsurance", recipient: "Reinsurance Team", channel: "teams" },
-      { label: "Brief CEO", recipient: "Matteo Laterza", channel: "email" }
+      { label: "Brief CEO", recipient: "Group CEO", channel: "email" }
     ]
   },
   {
@@ -1050,7 +1050,7 @@ export const aiAlerts: AIAlert[] = [
     notifications: [
       { label: "Send to Partner Bank", recipient: "Partner Bank Partnership Team", channel: "email" },
       { label: "Notify Change Mgmt", recipient: "Change Management Office", channel: "teams" },
-      { label: "Escalate to CEO", recipient: "Matteo Laterza", channel: "email" }
+      { label: "Escalate to CEO", recipient: "Group CEO", channel: "email" }
     ]
   },
   {
@@ -1107,7 +1107,7 @@ export const aiAlerts: AIAlert[] = [
     value: "62% vs 100% required",
     prediction: "At current remediation velocity, DORA compliance will reach ~85% by January deadline. Remaining 15% in ICT third-party and incident reporting could trigger Regulatory Authority supervisory action.",
     recommendation: "Engage external DORA compliance consultants for critical gap areas. Accelerate ICT third-party risk assessments. Deploy incident reporting automation.",
-    targetPersona: "Chairman - Carlo Cimbri",
+    targetPersona: "Chairman - Group Chairman",
     division: "Corporate & Holding",
     timestamp: new Date(Date.now() - 10800000),
     confidence: 92,
@@ -1151,7 +1151,7 @@ export const aiAlerts: AIAlert[] = [
     value: "38% (target 45%)",
     prediction: `Capital-light mix on trajectory to reach 45% by FY2026, releasing ~${cs()}200m Solvency II capital. Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps.`,
     recommendation: "Accelerate protection product bundling with motor/health. Launch PIR-compliant investment products via distribution. Target 50% capital-light mix by 2027.",
-    targetPersona: "Life Insurance - Carlo Cimbri",
+    targetPersona: "Life Insurance - Group Chairman",
     division: "Life Insurance",
     timestamp: new Date(Date.now() - 18000000),
     confidence: 87,
@@ -1175,8 +1175,8 @@ export const industryBenchmarks = {
     totalProjects: 320,
     competitors: [
       { name: "Reference Company", volume: 14.8, transactions: 85, share: 22.0, color: "#183A56" },
-      { name: "Generali", volume: 28.5, transactions: 120, share: 32.5, color: "#334155" },
-      { name: "Allianz Italia", volume: 8.2, transactions: 45, share: 12.0, color: "#f59e0b" },
+      { name: "Competitor A", volume: 28.5, transactions: 120, share: 32.5, color: "#334155" },
+      { name: "Competitor B", volume: 8.2, transactions: 45, share: 12.0, color: "#f59e0b" },
       { name: "Intesa Sanpaolo Vita", volume: 12.4, transactions: 35, share: 10.5, color: "#6366f1" },
       { name: "Poste Vita", volume: 10.8, transactions: 25, share: 8.5, color: "#10b981" },
       { name: "Others", volume: 12.3, transactions: 10, share: 14.5, color: "#94a3b8" }
@@ -1187,8 +1187,8 @@ export const industryBenchmarks = {
   esgRatings2024: {
     competitors: [
       { name: "Reference Company", capacity: 14.8, esgRating: "A", sustainalytics: 80 },
-      { name: "Generali", capacity: 28.5, esgRating: "AAA", sustainalytics: 88 },
-      { name: "Allianz Italia", capacity: 8.2, esgRating: "AA", sustainalytics: 85 },
+      { name: "Competitor A", capacity: 28.5, esgRating: "AAA", sustainalytics: 88 },
+      { name: "Competitor B", capacity: 8.2, esgRating: "AA", sustainalytics: 85 },
       { name: "Intesa Sanpaolo Vita", capacity: 12.4, esgRating: "A", sustainalytics: 75 },
       { name: "Poste Vita", capacity: 10.8, esgRating: "BBB", sustainalytics: 68 }
     ],
@@ -1198,8 +1198,8 @@ export const industryBenchmarks = {
   financialStrength2024: {
     competitors: [
       { name: "Reference Company", ratio: 220, color: "#183A56" },
-      { name: "Generali", ratio: 210, color: "#f59e0b" },
-      { name: "Allianz Italia", ratio: 235, color: "#6366f1" },
+      { name: "Competitor A", ratio: 210, color: "#f59e0b" },
+      { name: "Competitor B", ratio: 235, color: "#6366f1" },
       { name: "Poste Vita", ratio: 195, color: "#10b981" }
     ],
     source: "Solvency II Ratio - Company Financial Reports 2024"

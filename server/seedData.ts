@@ -697,8 +697,8 @@ async function seedBenchmarks() {
     { benchmarkKey: "italian-market-total-capacity", name: "Italian Insurance Market Total Capacity", value: 165, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "italian-market-total-projects", name: "Italian Insurance Market Total Projects", value: 320, unit: "projects", category: "operational", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-market-volume", name: "Insurance Group Market Volume", value: 14.8, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
-    { benchmarkKey: "unipol-market-share", name: "Insurance Group Market Share", value: 22.0, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
+    { benchmarkKey: "default-market-volume", name: "Insurance Group Market Volume", value: 14.8, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
+    { benchmarkKey: "default-market-share", name: "Insurance Group Market Share", value: 22.0, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "generali-market-volume", name: "Generali Market Volume", value: 28.5, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "generali-market-share", name: "Generali Market Share", value: 32.5, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-market-volume", name: "Allianz Italia Market Volume", value: 8.2, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
@@ -708,12 +708,12 @@ async function seedBenchmarks() {
     { benchmarkKey: "poste-vita-volume", name: "Poste Vita Market Volume", value: 10.8, unit: `${cs()}bn`, category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
     { benchmarkKey: "poste-vita-share", name: "Poste Vita Market Share", value: 8.5, unit: "%", category: "financial", industry: "insurance", source: "ANIA Italian Insurance Market Report 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-solvency-ratio", name: "Insurance Group Solvency II Ratio", value: 220, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
+    { benchmarkKey: "default-solvency-ratio", name: "Insurance Group Solvency II Ratio", value: 220, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "generali-solvency-ratio", name: "Generali Solvency II Ratio", value: 210, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-solvency-ratio", name: "Allianz Italia Solvency II Ratio", value: 235, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
     { benchmarkKey: "poste-vita-solvency-ratio", name: "Poste Vita Solvency II Ratio", value: 195, unit: "%", category: "financial", industry: "insurance", source: "Solvency II Ratio - Company Financial Reports 2024", year: 2024 },
 
-    { benchmarkKey: "unipol-esg-sustainalytics", name: "Enterprise Sustainalytics Score", value: 80, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
+    { benchmarkKey: "default-esg-sustainalytics", name: "Enterprise Sustainalytics Score", value: 80, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "generali-esg-sustainalytics", name: "Generali Sustainalytics Score", value: 88, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "allianz-italia-esg-sustainalytics", name: "Allianz Italia Sustainalytics Score", value: 85, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },
     { benchmarkKey: "intesa-sanpaolo-esg-sustainalytics", name: "Intesa Sanpaolo Vita Sustainalytics Score", value: 75, unit: "percentile", category: "operational", industry: "insurance", source: "Company Reports, MSCI ESG Ratings 2024", year: 2024 },

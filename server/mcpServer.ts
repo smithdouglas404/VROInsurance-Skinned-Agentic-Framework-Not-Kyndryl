@@ -370,7 +370,7 @@ export function registerMCPServer(app: Express): void {
                 tools: { listChanged: false },
               },
               serverInfo: {
-                name: "unipol-openproject-mcp",
+                name: "enterprise-openproject-mcp",
                 version: "1.0.0",
                 description: "Enterprise Transformation Dashboard MCP Server — OpenProject bidirectional sync with SAFe ontology mapping",
               },
@@ -433,7 +433,7 @@ export function registerMCPServer(app: Express): void {
 
   app.get("/mcp", (_req: Request, res: Response) => {
     res.json({
-      name: "unipol-openproject-mcp",
+      name: "enterprise-openproject-mcp",
       version: "1.0.0",
       protocol: "MCP (Model Context Protocol)",
       protocolVersion: "2024-11-05",
@@ -460,7 +460,7 @@ export function registerMCPServer(app: Express): void {
       workPackageCount: connectionState.workPackageCount,
       syncHistory: connectionState.syncHistory.slice(-10),
       serverInfo: {
-        name: "unipol-openproject-mcp",
+        name: "enterprise-openproject-mcp",
         version: "1.0.0",
         protocol: "MCP 2024-11-05",
         tools: MCP_TOOLS.length,

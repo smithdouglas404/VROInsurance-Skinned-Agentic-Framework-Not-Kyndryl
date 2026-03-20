@@ -166,7 +166,7 @@ export const lgYearOverYearData = [
 ];
 
 // ============================================================================
-// UNIPOL GROUP BUSINESS PERFORMANCE DATA - 9M25 Consolidated Results (7 Nov 2025)
+// INSURANCE GROUP BUSINESS PERFORMANCE DATA - 9M25 Consolidated Results (7 Nov 2025)
 // Source: 9M25 Consolidated Results (7 Nov 2025)
 // ============================================================================
 
@@ -333,7 +333,7 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "prediction",
     severity: "medium",
     title: "Health Segment Growth Exceeding Strategic Plan CAGR",
-    description: `Health premiums at ${cs()}923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of ${cs()}1.4bn. Health Platform, with ${cs()}844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.`,
+    description: `Health premiums at ${cs()}923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of ${cs()}1.4bn. Health Platform, with ${cs()}844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by an aging population (23.5% over 65) creating structural tailwinds.`,
     kpi: "Health Premium Growth",
     detectedAt: "Yesterday",
     predictedImpact: `At current growth rate, Health will reach ${cs()}1.4bn target by end 2026 — one year early. This creates capacity to raise the 2027 target to ${cs()}1.6bn (+${cs()}200m upside)`,
@@ -381,11 +381,11 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "prediction",
     severity: "medium",
     title: "Nat Cat Exposure: Atmospheric Events Trend Monitoring",
-    description: `Atmospheric events account for 6.1% of the Non-Life loss ratio (up from 5.4% in FY24). With ${cs()}1,018m in Fire/Property premiums and ${cs()}485m in Accident premiums exposed to weather-related claims, the portfolio faces growing climate risk. Italy experienced 3 major flood events and 2 severe hailstorm episodes in 9M25. The parametric insurance product under development (Project EPIC-NM-203) aims to address this exposure, but trigger calibration remains in analysis phase.`,
+    description: `Atmospheric events account for 6.1% of the Non-Life loss ratio (up from 5.4% in FY24). With ${cs()}1,018m in Fire/Property premiums and ${cs()}485m in Accident premiums exposed to weather-related claims, the portfolio faces growing climate risk. The market experienced 3 major flood events and 2 severe hailstorm episodes in 9M25. The parametric insurance product under development (Project EPIC-NM-203) aims to address this exposure, but trigger calibration remains in analysis phase.`,
     kpi: "Nat Cat Loss Ratio Impact",
     detectedAt: "6 hours ago",
     predictedImpact: `Each +1pp in atmospheric event impact = ~${cs()}68m additional claims. Q4 storm season could add 0.5-1.5pp to full-year loss ratio`,
-    actionRecommended: "Activate catastrophe reserve acceleration program for Q4. Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty limits — current attachment point may need raising given 2025 frequency. Accelerate parametric product development for flood coverage.",
+    actionRecommended: "Activate catastrophe reserve acceleration program for Q4. Pre-position 200 additional claims adjusters in high-exposure flood zones. Review reinsurance excess-of-loss treaty limits — current attachment point may need raising given 2025 frequency. Accelerate parametric product development for flood coverage.",
     status: "active",
     timeToDetect: "6 hours",
     pmoDetectTime: "After loss event occurs",
@@ -432,7 +432,7 @@ export const aiMonitoringValue = {
     { stat: "67%", description: "improvement in risk assessment accuracy with AI", source: "Capgemini 2024" },
     { stat: "50-70%", description: "faster claims processing with automation", source: "McKinsey Insurance 2024" },
     { stat: "30%", description: "reduction in claims operational costs", source: "PwC Insurance Trends" },
-    { stat: "18 days", description: "faster claims settlement (Generali case study)", source: "Generali Innovation Report" },
+    { stat: "18 days", description: "faster claims settlement (industry case study)", source: "Industry Innovation Report" },
     { stat: `${cs()}75m+`, description: "saved annually through proactive monitoring", source: "Insurance Group 2024" }
   ],
   capabilities: [

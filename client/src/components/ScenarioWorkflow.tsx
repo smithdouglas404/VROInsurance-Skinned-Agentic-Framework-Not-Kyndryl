@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { scenarios, stages, Scenario, ScenarioId, StageId, getKPIValueForStage } from "@/lib/scenarios";
+import { scenarios as defaultScenarios, stages, Scenario, ScenarioId, StageId, getKPIValueForStage } from "@/lib/scenarios";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,11 +17,13 @@ interface ScenarioWorkflowProps {
 }
 
 export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialStage }: ScenarioWorkflowProps) {
-  const [selectedScenario, setSelectedScenario] = useState<Scenario>(initialScenario || scenarios[0]);
+  const { isDefault } = useCompanyConfig();
+  const scenarios = isDefault ? defaultScenarios : [];
+  const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(initialScenario || scenarios[0] || null);
   const [activeStage, setActiveStage] = useState<StageId>(initialStage || "design");
 
   useEffect(() => {
-    if (initialScenario && initialScenario.id !== selectedScenario.id) {
+    if (initialScenario && initialScenario.id !== selectedScenario?.id) {
       setSelectedScenario(initialScenario);
     }
   }, [initialScenario]);
@@ -32,7 +35,9 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
   }, [initialStage]);
 
   useEffect(() => {
-    onScenarioChange(selectedScenario, activeStage);
+    if (selectedScenario) {
+      onScenarioChange(selectedScenario, activeStage);
+    }
   }, [selectedScenario, activeStage, onScenarioChange]);
 
   const getScenarioIcon = (id: ScenarioId) => {
@@ -45,6 +50,17 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
 
   const stageIndex = stages.findIndex(s => s.id === activeStage);
   const progressPercent = ((stageIndex + 1) / stages.length) * 100;
+
+  if (scenarios.length === 0) {
+    return (
+      <Card className="bg-card">
+        <CardHeader>
+          <CardTitle className="text-lg">Design → Activate → Measure Value</CardTitle>
+          <CardDescription>Scenario data not yet available for this company</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -77,7 +93,7 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {scenarios.map((scenario) => {
           const Icon = getScenarioIcon(scenario.id);
-          const isSelected = selectedScenario.id === scenario.id;
+          const isSelected = selectedScenario?.id === scenario.id;
           
           return (
             <motion.div
@@ -221,7 +237,7 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-xl">
-                {selectedScenario.name} — {stages.find(s => s.id === activeStage)?.name} Phase
+                {selectedScenario?.name} — {stages.find(s => s.id === activeStage)?.name} Phase
               </CardTitle>
               <CardDescription>
                 Key Performance Indicators with Financial Report benchmarks
@@ -237,7 +253,7 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {selectedScenario.kpis.map((kpi, index) => {
+            {(selectedScenario?.kpis ?? []).map((kpi, index) => {
               const targetValue = getKPIValueForStage(kpi, activeStage);
               const progressToTarget = ((kpi.baseline - targetValue) / (kpi.baseline - kpi.measureTarget)) * 100;
               const isImprovement = kpi.measureTarget < kpi.baseline; // Lower is better
@@ -302,7 +318,7 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
               <div>
                 <p className="font-semibold text-sm text-foreground">Challenges Addressed</p>
                 <div className="flex flex-wrap gap-2 mt-2">
-                  {selectedScenario.challenges.map((challengeId) => (
+                  {(selectedScenario?.challenges ?? []).map((challengeId) => (
                     <Badge key={challengeId} variant="outline" className="capitalize">
                       {challengeId.replace(/-/g, ' ')}
                     </Badge>

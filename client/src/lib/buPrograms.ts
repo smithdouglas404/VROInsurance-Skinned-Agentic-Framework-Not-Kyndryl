@@ -3,7 +3,7 @@ import { getActiveCurrencySymbol } from './utils';
 function cs() { return getActiveCurrencySymbol(); }
 
 // ============================================================================
-// UNIPOL ASSICURAZIONI BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
+// INSURANCE GROUP BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
 // Source: Enterprise Consolidated Interim Financial Report H1 2025, Risk Management Supplement, Climate Report
 // ============================================================================
 
@@ -170,12 +170,12 @@ export const pmoProjects: PMOProject[] = [
     aiSignals: [
       { type: "warning", message: "Regulatory consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
       { type: "opportunity", message: "Telematics data enrichment could improve loss-ratio prediction accuracy by 8%", confidence: 78, dataSource: "Data science analytics" },
-      { type: "insight", message: "Competitor Generali deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
+      { type: "insight", message: "Major competitor deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
       { id: "pa-001", action: "Prepare Regulatory model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
       { id: "pa-002", action: "Escalate telematics data quality remediation to IT infrastructure team", impact: "Unlock 8% accuracy improvement", urgency: "this-week", type: "escalate" },
-      { id: "pa-003", action: "Commission competitive pricing benchmark vs Generali ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
+      { id: "pa-003", action: "Commission competitive pricing benchmark vs competitor ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
     ],
     trendData: [{ week: "W30", value: 38 }, { week: "W31", value: 41 }, { week: "W32", value: 44 }, { week: "W33", value: 46 }, { week: "W34", value: 48 }]
   },
@@ -219,7 +219,7 @@ export const pmoProjects: PMOProject[] = [
     budget: { spent: 3.8, total: 3.5, unit: `${cs()}m` },
     timeline: { elapsed: 14, total: 16, unit: "months" },
     deliverables: { completed: 10, total: 18 },
-    risks: ["Post-2023 Emilia-Romagna flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", `Budget overrun of ${cs()}0.3m — projected to widen without scope control`],
+    risks: ["Post-2023 regional flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", `Budget overrun of ${cs()}0.3m — projected to widen without scope control`],
     nextMilestone: "Catastrophe model validation with 2023 flood data - Week 32",
     safe: {
       velocity: 35,
@@ -234,13 +234,13 @@ export const pmoProjects: PMOProject[] = [
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: `Nat Cat exposure concentrated in Po Valley — ${cs()}2.8B aggregate exposure without adequate model coverage`, confidence: 93, dataSource: "Exposure analytics" },
+      { type: "warning", message: `Nat Cat exposure concentrated in high-risk flood zone — ${cs()}2.8B aggregate exposure without adequate model coverage`, confidence: 93, dataSource: "Exposure analytics" },
       { type: "warning", message: "Model calibration drift detected — flood severity estimates 18% below observed 2023 losses", confidence: 88, dataSource: "Actuarial validation" },
       { type: "prediction", message: `Budget projected to overrun by additional ${cs()}0.5m without immediate scope control`, confidence: 91, dataSource: "Financial tracking" }
     ],
     proactiveActions: [
       { id: "pa-006", action: "Escalate to CUO — executive steering on Nat Cat model scope and budget", impact: "Contain further overrun", urgency: "immediate", type: "escalate" },
-      { id: "pa-007", action: "Commission independent model validation using 2023 Emilia-Romagna flood data", impact: "Close 18% calibration gap", urgency: "immediate", type: "mitigate" },
+      { id: "pa-007", action: "Commission independent model validation using 2023 regional flood data", impact: "Close 18% calibration gap", urgency: "immediate", type: "mitigate" },
       { id: "pa-008", action: "Identify alternative catastrophe model vendor for backup", impact: "Reduce single-vendor risk", urgency: "this-week", type: "investigate" }
     ],
     trendData: [{ week: "W28", value: 50 }, { week: "W29", value: 46 }, { week: "W30", value: 43 }, { week: "W31", value: 40 }, { week: "W32", value: 38 }]
@@ -555,7 +555,7 @@ export const vroPrograms: VROProgram[] = [
       { outcome: "Claims frequency improvement", progress: 8, target: 12, unit: "% reduction" },
       { outcome: "Pricing accuracy (Gini)", progress: 0.42, target: 0.48, unit: "coefficient" }
     ],
-    collaborators: ["Marco Bianchi", "Attuariato Motor", "Direzione Tecnica"],
+    collaborators: ["Motor Division Lead", "Actuarial Motor", "Technical Directorate"],
     riskMitigation: "Regulatory regulatory monitoring active — ML model documentation maintained for supervisory review",
     safe: {
       velocity: 58,
@@ -626,14 +626,14 @@ export const vroPrograms: VROProgram[] = [
     roiValue: 120,
     valueRealized: 28,
     strategicAlignment: 90,
-    aiInsight: `Po Valley flood exposure at ${cs()}2.8B aggregate — model underestimating severity by 18% based on 2023 Emilia-Romagna data`,
-    prediction: "Climate models project 25% increase in severe weather events in Northern Italy by 2028 — reinsurance costs likely to rise 15%",
+    aiInsight: `Flood-zone exposure at ${cs()}2.8B aggregate — model underestimating severity by 18% based on 2023 regional flood data`,
+    prediction: "Climate models project 25% increase in severe weather events in high-exposure regions by 2028 — reinsurance costs likely to rise 15%",
     keyOutcomes: [
       { outcome: "Nat Cat reserve adequacy", progress: 78, target: 95, unit: "% confidence" },
       { outcome: "Claims settlement automation", progress: 42, target: 80, unit: "%" },
       { outcome: "Reinsurance optimization", progress: 15, target: 40, unit: `${cs()}m savings` }
     ],
-    collaborators: ["Giovanni Ferrara", "Riassicurazione", "Direzione Sinistri"],
+    collaborators: ["Non-Motor Division Lead", "Reinsurance", "Claims Directorate"],
     riskMitigation: "Satellite imagery and IoT sensors deployed across high-risk zones for real-time monitoring",
     safe: {
       velocity: 38,
@@ -648,7 +648,7 @@ export const vroPrograms: VROProgram[] = [
     },
     aiSignals: [
       { type: "warning", message: "Flood model severity estimates 18% below observed losses — immediate recalibration required", confidence: 93, dataSource: "Actuarial validation" },
-      { type: "prediction", message: "Northern Italy severe weather events +25% by 2028 — reinsurance repricing likely", confidence: 86, dataSource: "Climate risk model" }
+      { type: "prediction", message: "Regional severe weather events +25% by 2028 — reinsurance repricing likely", confidence: 86, dataSource: "Climate risk model" }
     ],
     proactiveActions: [
       { id: "vpa-005", action: "Commission urgent model recalibration with 2023 flood data", impact: `Close ${cs()}120m exposure gap`, urgency: "immediate", type: "mitigate" },
@@ -957,11 +957,11 @@ export const riskIssues: RiskIssue[] = [
     name: "Nat Cat & Climate Change Exposure",
     severity: "critical",
     trend: "worsening",
-    description: "Increasing frequency and severity of natural catastrophe events in Italy, particularly floods in the Po Valley and Emilia-Romagna, hailstorms in Northern Italy, and seismic risk.",
+    description: "Increasing frequency and severity of natural catastrophe events, particularly floods in high-exposure river basins, severe convective storms, and seismic risk.",
     exposure: `${cs()}2.8B aggregate Nat Cat exposure`,
     mitigation: "Reinsurance program, Nat Cat modelling, geographic diversification, parametric products",
-    owner: "Giovanni Ferrara",
-    aiAlert: "2023 Emilia-Romagna floods exceeded model predictions by 18% — recalibration in progress",
+    owner: "Non-Motor Division Lead",
+    aiAlert: "2023 regional floods exceeded model predictions by 18% — recalibration in progress",
     lastReview: "2025-12-15",
     source: "Insurance Group Risk Management Report 2024"
   },
@@ -999,10 +999,10 @@ export const riskIssues: RiskIssue[] = [
     name: "Motor Market Pricing Pressure",
     severity: "high",
     trend: "stable",
-    description: "Intense price competition in Italian MTPL market, regulatory pressure on premium levels, and inflation-driven claims cost increases affecting Combined Ratio targets.",
+    description: "Intense price competition in the MTPL market, regulatory pressure on premium levels, and inflation-driven claims cost increases affecting Combined Ratio targets.",
     exposure: `${cs()}4.2B Motor GWP`,
     mitigation: "ML pricing engine, telematics-based pricing, claims cost management, portfolio segmentation",
-    owner: "Marco Bianchi",
+    owner: "Motor Division Lead",
     lastReview: "2025-12-12",
     source: "Enterprise Consolidated Interim Financial Report H1 2025"
   },
@@ -1042,7 +1042,7 @@ export const riskIssues: RiskIssue[] = [
     description: "Rising repair costs, parts inflation, and healthcare cost increases driving claims severity upward across motor and health lines.",
     exposure: `${cs()}3.8B annual claims spend`,
     mitigation: "Preferred repair network, healthcare provider SLAs, claims triage AI, fraud detection",
-    owner: "Direzione Sinistri",
+    owner: "Claims Directorate",
     aiAlert: "Motor repair costs +8% YoY — above 5% budget assumption",
     lastReview: "2025-12-11",
     source: "Enterprise Consolidated Interim Financial Report H1 2025"

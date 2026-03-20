@@ -101,10 +101,10 @@ export interface FmpCompanyData {
 }
 
 const KNOWN_TICKERS: Record<string, string> = {
-  "unipol": "UNI.MI",
-  "unipol gruppo": "UNI.MI",
-  "unipol assicurazioni": "UNI.MI",
-  "unipolsai": "US.MI",
+  "default-group": "UNI.MI",
+  "default-gruppo": "UNI.MI",
+  "default-insurance": "UNI.MI",
+  "default-subsidiary": "US.MI",
   "generali": "G.MI",
   "allianz": "ALV.DE",
   "axa": "CS.PA",

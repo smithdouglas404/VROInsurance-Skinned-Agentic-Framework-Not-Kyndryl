@@ -17,6 +17,7 @@ import { useEnrichedProjects } from '@/hooks/useProjects';
 import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/usePortfolioData';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
 import { formatValueWithUnit } from '@/lib/formatters';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -103,8 +104,8 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   
   if (entityName.includes('risk') || entityName.includes('mitigation')) {
     return {
-      aiInsight: "Insurance risk mitigation actions required. Governance agent identified critical items: DORA compliance at 62% (January deadline), Motor CoR 2.2pp above target, Nat Cat exposure concentration in Po Valley. Solvency II ratio at 220% provides buffer but requires monitoring.",
-      summary: "Regulatory risk elevated with DORA and Regulatory deadlines approaching. Governance agent tracking remediation at 62%. Reinsurance XoL renewal due in 60 days — market hardening may impact terms."
+      aiInsight: "Insurance risk mitigation actions required. Governance agent identified critical items: DORA compliance at 62% (January deadline), Motor CoR 2.2pp above target, Nat Cat exposure concentration in key regions. Solvency II ratio at 220% provides buffer but requires monitoring.",
+      summary: "Regulatory risk elevated with DORA and regulatory deadlines approaching. Governance agent tracking remediation at 62%. Reinsurance XoL renewal due in 60 days — market hardening may impact terms."
     };
   }
   
@@ -606,12 +607,14 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       ? buPortfolios.find(p => p.id === entityId || p.name.toLowerCase() === entityId.toLowerCase())
       : undefined;
   
+  const { isDefault } = useCompanyConfig();
+
   // Look up SAFe entities for other entity types
   const safeEntity = lookupSAFeEntity(entityType, entityId, safeArrays);
   const safeDrilldown = safeEntity ? buildSAFeDrilldown(entityType, entityId, safeEntity, safeArrays) : null;
 
   // Look up registry content for actions, metrics, teams, agents, dependencies
-  const staticRegistryContent = getDrilldownContent(entityType, entityId);
+  const staticRegistryContent = isDefault ? getDrilldownContent(entityType, entityId) : null;
 
   // Build registry content from insightData if provided (AI Executive Insights drill-downs)
   const insightRegistryContent: DrilldownContent | null = insightData ? {
@@ -1077,7 +1080,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       projectBreakdown: [
         { name: 'Underwriting Risk', value: '4 sub-risks', budget: 'Nat Cat, Motor, Health, Life' },
         { name: 'Regulatory Risk', value: '4 sub-risks', budget: 'Regulatory, Solvency II, EIOPA, DDL 1182' },
-        { name: 'Market Risk', value: '4 sub-risks', budget: 'Interest rate, BTP spread, Equity, Real estate' },
+        { name: 'Market Risk', value: '4 sub-risks', budget: 'Interest rate, Sovereign spread, Equity, Real estate' },
         { name: 'Technology & Cyber Risk', value: '4 sub-risks', budget: 'DORA, AI/ML, Data privacy' }
       ],
       pendingAlerts: [

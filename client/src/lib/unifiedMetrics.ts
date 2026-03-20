@@ -145,7 +145,7 @@ export const EXPANDED_PMO_PROJECTS = [
     budget: { spent: 1.8, total: 2.5, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 10, unit: "months" },
     deliverables: { completed: 6, total: 12 },
-    risks: ["Parametric trigger calibration for Italian flood/earthquake zones", "Reinsurance treaty alignment with parametric payouts"],
+    risks: ["Parametric trigger calibration for regional flood/earthquake zones", "Reinsurance treaty alignment with parametric payouts"],
     nextMilestone: "Parametric flood product pilot launch - Week 32",
     safe: {
       velocity: 42,
@@ -160,7 +160,7 @@ export const EXPANDED_PMO_PROJECTS = [
     },
     safeStage: "analyzing" as const,
     aiSignals: [
-      { type: "warning" as const, message: "Parametric trigger thresholds for Po Valley flooding require recalibration after 2023 event data", confidence: 85, dataSource: "Catastrophe analytics" }
+      { type: "warning" as const, message: "Parametric trigger thresholds for high-risk flood zones require recalibration after 2023 event data", confidence: 85, dataSource: "Catastrophe analytics" }
     ],
     proactiveActions: [
       { id: "pa-nm-ext-001", action: "Commission independent actuarial review of parametric triggers vs 2023 observed losses", impact: "Ensure accurate payout calibration", urgency: "immediate" as const, type: "mitigate" as const }
@@ -175,7 +175,7 @@ export const EXPANDED_PMO_PROJECTS = [
     budget: { spent: 0.5, total: 0.8, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 7, unit: "months" },
     deliverables: { completed: 6, total: 9 },
-    risks: ["Cyber risk modeling uncertainty for Italian SME segment", "Claims frequency data scarcity"],
+    risks: ["Cyber risk modeling uncertainty for SME segment", "Claims frequency data scarcity"],
     nextMilestone: "Cyber product launch for SME segment - Week 30",
     safe: {
       velocity: 54,
@@ -185,12 +185,12 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-NM-204",
       epicName: "Specialty Lines Expansion",
       epicProgress: 67,
-      okr: { objective: "Capture 5% Italian SME cyber insurance market", keyResult: "Onboard 2,000 SME cyber policies in first year", progress: 58 },
+      okr: { objective: "Capture 5% SME cyber insurance market", keyResult: "Onboard 2,000 SME cyber policies in first year", progress: 58 },
       piTrend: [{ pi: "PI 24.3", velocity: 46, predictability: 80 }, { pi: "PI 24.4", velocity: 49, predictability: 83 }, { pi: "PI 25.1", velocity: 52, predictability: 85 }, { pi: "PI 25.2", velocity: 54, predictability: 87 }]
     },
     safeStage: "portfolio-backlog" as const,
     aiSignals: [
-      { type: "opportunity" as const, message: "Italian SME cyber insurance market growing 28% YoY — first-mover advantage opportunity", confidence: 82, dataSource: "Market intelligence" }
+      { type: "opportunity" as const, message: "SME cyber insurance market growing 28% YoY — first-mover advantage opportunity", confidence: 82, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
       { id: "pa-nm-ext-002", action: "Partner with cyber security firms for risk assessment integration", impact: "Improve underwriting accuracy and differentiation", urgency: "this-month" as const, type: "accelerate" as const }
@@ -449,7 +449,7 @@ export const PROJECT_KPIS: Record<string, ProjectKPI[]> = {
   "pmo-nonmotor-001": [
     { id: "kpi-nm-001-1", name: "Nat Cat Model Accuracy", value: 72, target: 95, unit: "%", weight: 0.35, trend: "down", lastUpdated: new Date() },
     { id: "kpi-nm-001-2", name: "Damage Assessment Automation", value: 62, target: 85, unit: "%", weight: 0.25, trend: "up", lastUpdated: new Date() },
-    { id: "kpi-nm-001-3", name: "Exposure Coverage (Po Valley)", value: 55, target: 90, unit: "%", weight: 0.25, trend: "up", lastUpdated: new Date() },
+    { id: "kpi-nm-001-3", name: "Exposure Coverage (High-Risk Flood Zone)", value: 55, target: 90, unit: "%", weight: 0.25, trend: "up", lastUpdated: new Date() },
     { id: "kpi-nm-001-4", name: "Reinsurance Alignment", value: 45, target: 80, unit: "%", weight: 0.15, trend: "up", lastUpdated: new Date() }
   ],
   "pmo-health-001": [
@@ -492,7 +492,7 @@ export const OKRS: OKR[] = [
     keyResults: [
       { id: "kr-002-1", description: "Recalibrate Nat Cat models to ±5% accuracy", progress: 56, target: 100, unit: "%", contributingKPIs: ["kpi-nm-001-1"], calculationMethod: "Model accuracy improvement / target * 100" },
       { id: "kr-002-2", description: "Achieve 85% automated damage assessment accuracy", progress: 73, target: 100, unit: "%", contributingKPIs: ["kpi-nm-001-2"], calculationMethod: "Current automation / target automation * 100" },
-      { id: "kr-002-3", description: "Complete Po Valley exposure mapping to 90%", progress: 61, target: 100, unit: "%", contributingKPIs: ["kpi-nm-001-3"], calculationMethod: "Coverage achieved / target coverage * 100" }
+      { id: "kr-002-3", description: "Complete high-risk flood zone exposure mapping to 90%", progress: 61, target: 100, unit: "%", contributingKPIs: ["kpi-nm-001-3"], calculationMethod: "Coverage achieved / target coverage * 100" }
     ],
     overallProgress: 63,
     strategicPriority: "critical",

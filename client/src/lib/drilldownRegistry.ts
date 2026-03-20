@@ -416,7 +416,7 @@ export const riskDossiers: Record<string, DrilldownContent> = {
       { id: 'port-2', label: 'Solvency II Dashboard', type: 'navigate', targetEntityType: 'metric', targetEntityId: 'solvency-dashboard', description: 'Capital adequacy and SCR monitoring' }
     ],
     relatedItems: [],
-    aiInsight: 'Governance Agent: 3 critical risks — DORA compliance at 62% (January deadline), Nat Cat concentration in Po Valley, and Motor CoR 2.2pp above target. Regulatory supervisory review scheduled Q1 2026.',
+    aiInsight: 'Governance Agent: 3 critical risks — DORA compliance at 62% (January deadline), Nat Cat concentration in key regions, and Motor CoR 2.2pp above target. Regulatory supervisory review scheduled Q1 2026.',
     agentSource: 'governance'
   }
 };

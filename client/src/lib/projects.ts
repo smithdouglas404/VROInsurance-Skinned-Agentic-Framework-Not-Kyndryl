@@ -119,12 +119,12 @@ export const enrichedProjects: EnrichedProject[] = [
     aiSignals: [
       { type: "warning", message: "Regulatory consultation paper on ML pricing due Q2 — may require model explainability documentation before go-live", confidence: 84, dataSource: "Regulatory intelligence" },
       { type: "opportunity", message: "Telematics data enrichment could improve loss-ratio prediction accuracy by 8%", confidence: 78, dataSource: "Data science analytics" },
-      { type: "insight", message: "Competitor Generali deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
+      { type: "insight", message: "Major competitor deploying similar ML engine — first-mover advantage window closing", confidence: 72, dataSource: "Market intelligence" }
     ],
     proactiveActions: [
       { id: "pa-001", action: "Prepare Regulatory model explainability documentation in parallel with development", impact: "Avoid 3-month regulatory delay", urgency: "immediate", type: "mitigate" },
       { id: "pa-002", action: "Escalate telematics data quality remediation to IT infrastructure team", impact: "Unlock 8% accuracy improvement", urgency: "this-week", type: "escalate" },
-      { id: "pa-003", action: "Commission competitive pricing benchmark vs Generali ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
+      { id: "pa-003", action: "Commission competitive pricing benchmark vs competitor ML engine", impact: "Validate pricing competitiveness", urgency: "this-month", type: "investigate" }
     ],
     trendData: [{ week: "W30", value: 38 }, { week: "W31", value: 41 }, { week: "W32", value: 44 }, { week: "W33", value: 46 }, { week: "W34", value: 48 }],
     dependencies: [
@@ -226,7 +226,7 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-nm-001",
     name: "Nat Cat Model Next Generation",
     bu: "Non-Motor Insurance",
-    description: `Catastrophe model recalibration post-2023 Emilia-Romagna floods. Rebuilding flood, earthquake, and hail models with updated climate data, satellite imagery, and AI-enhanced damage assessment. ${cs()}2.8B aggregate Nat Cat exposure in Po Valley requires urgent model accuracy improvement to ±5%.`,
+    description: `Catastrophe model recalibration post-2023 major flood events. Rebuilding flood, earthquake, and hail models with updated climate data, satellite imagery, and AI-enhanced damage assessment. ${cs()}2.8B aggregate Nat Cat exposure in key flood-prone regions requires urgent model accuracy improvement to ±5%.`,
     expectedROI: `${cs()}95m risk-adjusted reserve improvement`,
     roiValue: 95,
     priority: "critical",
@@ -235,7 +235,7 @@ export const enrichedProjects: EnrichedProject[] = [
     budget: { spent: 16.2, total: 15, unit: `${cs()}m` },
     timeline: { elapsed: 14, total: 18, unit: "months" },
     deliverables: { completed: 10, total: 18 },
-    risks: ["Post-2023 Emilia-Romagna flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", `Budget overrun of ${cs()}1.2m — projected to widen without scope control`],
+    risks: ["Post-2023 major flood event data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", `Budget overrun of ${cs()}1.2m — projected to widen without scope control`],
     nextMilestone: "Catastrophe model validation with 2023 flood data - Week 32",
     safe: {
       velocity: 35,
@@ -250,13 +250,13 @@ export const enrichedProjects: EnrichedProject[] = [
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: `Nat Cat exposure concentrated in Po Valley — ${cs()}2.8B aggregate exposure without adequate model coverage`, confidence: 93, dataSource: "Exposure analytics" },
+      { type: "warning", message: `Nat Cat exposure concentrated in key flood-prone regions — ${cs()}2.8B aggregate exposure without adequate model coverage`, confidence: 93, dataSource: "Exposure analytics" },
       { type: "warning", message: "Model calibration drift detected — flood severity estimates 18% below observed 2023 losses", confidence: 88, dataSource: "Actuarial validation" },
       { type: "prediction", message: `Budget projected to overrun by additional ${cs()}0.5m without immediate scope control`, confidence: 91, dataSource: "Financial tracking" }
     ],
     proactiveActions: [
       { id: "pa-008", action: "Escalate to CUO — executive steering on Nat Cat model scope and budget", impact: "Contain further overrun", urgency: "immediate", type: "escalate" },
-      { id: "pa-009", action: "Commission independent model validation using 2023 Emilia-Romagna flood data", impact: "Close 18% calibration gap", urgency: "immediate", type: "mitigate" },
+      { id: "pa-009", action: "Commission independent model validation using 2023 major flood event data", impact: "Close 18% calibration gap", urgency: "immediate", type: "mitigate" },
       { id: "pa-010", action: "Identify alternative catastrophe model vendor for backup", impact: "Reduce single-vendor risk", urgency: "this-week", type: "investigate" }
     ],
     trendData: [{ week: "W28", value: 50 }, { week: "W29", value: 46 }, { week: "W30", value: 43 }, { week: "W31", value: 40 }, { week: "W32", value: 38 }],
@@ -312,11 +312,11 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-nm-003",
     name: "Property Risk Assessment AI",
     bu: "Non-Motor Insurance",
-    description: "AI-powered property underwriting tool using satellite imagery, geospatial data, and building characteristics for automated risk scoring. Enables remote property inspection and real-time underwriting decisions for home and commercial property insurance across Italy.",
+    description: "AI-powered property underwriting tool using satellite imagery, geospatial data, and building characteristics for automated risk scoring. Enables remote property inspection and real-time underwriting decisions for home and commercial property insurance across the portfolio.",
     expectedROI: `${cs()}18m underwriting efficiency`,
     roiValue: 18,
     priority: "medium",
-    aiRecommendation: "Satellite imagery integration showing 85% accuracy on property risk classification. Recommend expanding training dataset with post-flood imagery from Emilia-Romagna. Integration with Nat Cat model outputs will significantly improve flood zone risk scoring.",
+    aiRecommendation: "Satellite imagery integration showing 85% accuracy on property risk classification. Recommend expanding training dataset with post-flood imagery from recent major events. Integration with Nat Cat model outputs will significantly improve flood zone risk scoring.",
     status: "amber",
     budget: { spent: 2.8, total: 4, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 12, unit: "months" },
@@ -340,7 +340,7 @@ export const enrichedProjects: EnrichedProject[] = [
       { type: "warning", message: "Regulatory review pending for AI-based underwriting — may require human-in-the-loop for high-value properties", confidence: 78, dataSource: "Regulatory monitoring" }
     ],
     proactiveActions: [
-      { id: "pa-013", action: "Expand training dataset with post-flood Emilia-Romagna satellite imagery", impact: "Improve flood zone accuracy by 12%", urgency: "this-week", type: "accelerate" },
+      { id: "pa-013", action: "Expand training dataset with post-flood event satellite imagery", impact: "Improve flood zone accuracy by 12%", urgency: "this-week", type: "accelerate" },
       { id: "pa-014", action: "Prepare Regulatory submission for AI underwriting approval with human-in-the-loop safeguards", impact: "Avoid regulatory block", urgency: "this-month", type: "mitigate" }
     ],
     trendData: [{ week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }, { week: "W29", value: 43 }, { week: "W30", value: 45 }],
@@ -402,16 +402,16 @@ export const enrichedProjects: EnrichedProject[] = [
     id: "pmo-hi-002",
     name: "Healthcare Provider Network Expansion",
     bu: "Health Insurance",
-    description: "Expanding Health Platform's healthcare provider network to 3,000+ providers across Italy, including specialists, clinics, diagnostic centers, and pharmacies. Digital onboarding, real-time authorization, and electronic claims settlement for network providers.",
+    description: "Expanding Health Platform's healthcare provider network to 3,000+ providers nationwide, including specialists, clinics, diagnostic centers, and pharmacies. Digital onboarding, real-time authorization, and electronic claims settlement for network providers.",
     expectedROI: `${cs()}32m network efficiency`,
     roiValue: 32,
     priority: "high",
-    aiRecommendation: "Provider onboarding pace at 85 providers/month — on track for 3,000 target. Geographic coverage analysis shows gap in Southern Italy — recommend targeted recruitment in Campania, Puglia, and Sicilia. Digital authorization reducing average wait time from 72h to 4h.",
+    aiRecommendation: "Provider onboarding pace at 85 providers/month — on track for 3,000 target. Geographic coverage analysis shows gap in southern regions — recommend targeted recruitment in underserved provinces. Digital authorization reducing average wait time from 72h to 4h.",
     status: "green",
     budget: { spent: 4.5, total: 6, unit: `${cs()}m` },
     timeline: { elapsed: 7, total: 12, unit: "months" },
     deliverables: { completed: 8, total: 12 },
-    risks: ["Provider adoption resistance in Southern Italy", "Integration with diverse provider IT systems", "Solvency II capital requirements for expanded health portfolio"],
+    risks: ["Provider adoption resistance in underserved regions", "Integration with diverse provider IT systems", "Solvency II capital requirements for expanded health portfolio"],
     nextMilestone: "2,500th provider onboarded - Week 30",
     safe: {
       velocity: 48,
@@ -421,16 +421,16 @@ export const enrichedProjects: EnrichedProject[] = [
       epicId: "EPIC-HI-302",
       epicName: "Provider Network Excellence",
       epicProgress: 67,
-      okr: { objective: "Expand provider network to 3,000+", keyResult: "Achieve 90% geographic coverage across Italian regions", progress: 65 },
+      okr: { objective: "Expand provider network to 3,000+", keyResult: "Achieve 90% geographic coverage across all regions", progress: 65 },
       piTrend: [{ pi: "PI 24.2", velocity: 40, predictability: 76 }, { pi: "PI 24.3", velocity: 43, predictability: 79 }, { pi: "PI 24.4", velocity: 46, predictability: 82 }, { pi: "PI 25.1", velocity: 48, predictability: 84 }]
     },
     safeStage: "implementing",
     aiSignals: [
       { type: "insight", message: "Digital authorization reducing average wait time from 72h to 4h — provider satisfaction improving", confidence: 90, dataSource: "Provider analytics" },
-      { type: "warning", message: "Geographic coverage gap in Southern Italy — 12 provinces with <5 providers", confidence: 85, dataSource: "Network coverage analysis" }
+      { type: "warning", message: "Geographic coverage gap in southern regions — 12 provinces with <5 providers", confidence: 85, dataSource: "Network coverage analysis" }
     ],
     proactiveActions: [
-      { id: "pa-017", action: "Launch targeted provider recruitment campaign in Campania, Puglia, Sicilia", impact: "Close Southern Italy coverage gap", urgency: "this-week", type: "accelerate" },
+      { id: "pa-017", action: "Launch targeted provider recruitment campaign in underserved provinces", impact: "Close southern region coverage gap", urgency: "this-week", type: "accelerate" },
       { id: "pa-018", action: "Simplify provider onboarding for small clinics with minimal IT infrastructure", impact: "Increase onboarding conversion by 20%", urgency: "this-month", type: "mitigate" }
     ],
     trendData: [{ week: "W22", value: 52 }, { week: "W23", value: 56 }, { week: "W24", value: 60 }, { week: "W25", value: 64 }, { week: "W26", value: 67 }],
@@ -447,7 +447,7 @@ export const enrichedProjects: EnrichedProject[] = [
     expectedROI: `${cs()}15m new SME revenue`,
     roiValue: 15,
     priority: "medium",
-    aiRecommendation: `SME market analysis shows ${cs()}15m addressable segment in Northern Italy. Prevention-focused packages showing 18% lower claims frequency. Recommend pilot with 200 SMEs before full launch. GDPR compliance for employee health data requires careful handling.`,
+    aiRecommendation: `SME market analysis shows ${cs()}15m addressable segment in key regions. Prevention-focused packages showing 18% lower claims frequency. Recommend pilot with 200 SMEs before full launch. GDPR compliance for employee health data requires careful handling.`,
     status: "amber",
     budget: { spent: 1.8, total: 3.5, unit: `${cs()}m` },
     timeline: { elapsed: 5, total: 12, unit: "months" },
@@ -467,11 +467,11 @@ export const enrichedProjects: EnrichedProject[] = [
     },
     safeStage: "analyzing",
     aiSignals: [
-      { type: "opportunity", message: `Northern Italy SME segment shows ${cs()}15m addressable market for corporate wellness`, confidence: 76, dataSource: "Market research" },
+      { type: "opportunity", message: `Key region SME segment shows ${cs()}15m addressable market for corporate wellness`, confidence: 76, dataSource: "Market research" },
       { type: "insight", message: "Prevention-focused packages showing 18% lower claims frequency in pilot group", confidence: 83, dataSource: "Health analytics" }
     ],
     proactiveActions: [
-      { id: "pa-019", action: "Launch SME pilot with 200 companies in Emilia-Romagna and Lombardia", impact: "Validate product-market fit", urgency: "this-month", type: "investigate" },
+      { id: "pa-019", action: "Launch SME pilot with 200 companies in target regions", impact: "Validate product-market fit", urgency: "this-month", type: "investigate" },
       { id: "pa-020", action: "Complete GDPR employee health data processing framework", impact: "Avoid regulatory compliance issues", urgency: "this-week", type: "mitigate" }
     ],
     trendData: [{ week: "W24", value: 28 }, { week: "W25", value: 32 }, { week: "W26", value: 35 }, { week: "W27", value: 38 }, { week: "W28", value: 40 }],
@@ -769,7 +769,7 @@ export function getProjectsByBU(bu: string): EnrichedProject[] {
 }
 
 // ============================================================================
-// UNIPOL INSURANCE PROJECTS - 15 projects across 5 insurance segments
+// INSURANCE PROJECTS - 15 projects across 5 insurance segments
 // The following section provides compatibility layer for any legacy code
 // ============================================================================
 
