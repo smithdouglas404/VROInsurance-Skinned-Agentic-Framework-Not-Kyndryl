@@ -1904,7 +1904,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-emerald-700">${cs()}{Math.round(enrichedProject.budget.spent * 0.6)}m</span>
+                                <span className="text-sm font-bold text-emerald-700">{cs()}{Math.round(enrichedProject.budget.spent * 0.6)}m</span>
                               </div>
                               <Progress value={60} className="h-1.5 mt-1" />
                             </div>
@@ -1975,7 +1975,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-teal-700">${cs()}{portfolioData.valueRealized}m</span>
+                                <span className="text-sm font-bold text-teal-700">{cs()}{portfolioData.valueRealized}m</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Programs</span>

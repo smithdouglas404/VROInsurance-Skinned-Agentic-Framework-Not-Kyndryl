@@ -167,7 +167,7 @@ export function ValueRealizationChart({ mode, refreshKey }: ChartProps) {
           </Badge>
         </div>
         <CardDescription className="flex items-center gap-2">
-          Forecasted benefits vs. actual realized value (${cs()}M)
+          Forecasted benefits vs. actual realized value ({cs()}M)
           <Citation citation={citations.premiumGrowth} />
         </CardDescription>
       </CardHeader>

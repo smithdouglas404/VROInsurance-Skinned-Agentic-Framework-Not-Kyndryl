@@ -192,7 +192,7 @@ function DivisionalProfitChart() {
               <BarChart3 size={18} className="text-[var(--color-brand-primary)]" />
               Operating Profit by Division
             </CardTitle>
-            <CardDescription>2023 vs 2024 comparison (${cs()}m)</CardDescription>
+            <CardDescription>2023 vs 2024 comparison ({cs()}m)</CardDescription>
           </div>
           <Badge className="bg-green-100 text-green-700">+6% Core Growth</Badge>
         </div>
@@ -245,9 +245,9 @@ function AUMBreakdownChart() {
               <PieChartIcon size={18} className="text-[var(--color-brand-secondary)]" />
               Assets Under Management
             </CardTitle>
-            <CardDescription>Key AUM segments (${cs()}bn)</CardDescription>
+            <CardDescription>Key AUM segments ({cs()}bn)</CardDescription>
           </div>
-          <Badge variant="outline" className="text-xs">${cs()}1.1tn Total (vs ${cs()}1.2tn 2023)</Badge>
+          <Badge variant="outline" className="text-xs">{cs()}1.1tn Total (vs {cs()}1.2tn 2023)</Badge>
         </div>
       </CardHeader>
       <CardContent>
@@ -303,7 +303,7 @@ function GlobalPRTChart() {
           <Globe size={18} className="text-[var(--color-brand-primary)]" />
           Insurance Portfolio 2024
         </CardTitle>
-        <CardDescription>${cs()}{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
+        <CardDescription>{cs()}{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
@@ -311,7 +311,7 @@ function GlobalPRTChart() {
             <div key={i}>
               <div className="flex justify-between text-sm mb-1">
                 <span>{d.region}</span>
-                <span className="font-medium">${cs()}{d.value}bn</span>
+                <span className="font-medium">{cs()}{d.value}bn</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-3">
                 <div 
@@ -406,7 +406,7 @@ function ClimateMetricsCard() {
             <p className="text-[10px] text-muted-foreground">Target: 1.5°C Paris</p>
           </div>
           <div className="p-3 bg-purple-50 rounded-lg text-center">
-            <span className="text-xl font-bold text-purple-700">${cs()}{climateMetrics.sdgInvestments.current}bn</span>
+            <span className="text-xl font-bold text-purple-700">{cs()}{climateMetrics.sdgInvestments.current}bn</span>
             <p className="text-xs text-purple-600">SDG Thematic Investments</p>
           </div>
           <div className="p-3 bg-amber-50 rounded-lg text-center">
@@ -438,7 +438,7 @@ function ShareholderReturnsCard() {
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">${cs()}{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">{cs()}{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">

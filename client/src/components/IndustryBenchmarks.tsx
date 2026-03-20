@@ -55,7 +55,7 @@ export function MarketShareChart() {
             <CardDescription>{companyName} vs competitors by gross written premiums</CardDescription>
           </div>
           <Badge variant="outline" className="text-xs">
-            Total: ${cs()}{ukPrtMarketData.totalVolume2024}bn
+            Total: {cs()}{ukPrtMarketData.totalVolume2024}bn
           </Badge>
         </div>
       </CardHeader>
@@ -194,7 +194,7 @@ export function CompetitorCards() {
         <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
           <div className="flex items-center justify-between mb-2">
             <span className="font-semibold" style={{ color: configPrimaryColor }}>{configCompanyName}</span>
-            <span className="text-2xl font-bold text-[var(--color-brand-primary)]">${cs()}{activeCompany.prtVolume2024}bn</span>
+            <span className="text-2xl font-bold text-[var(--color-brand-primary)]">{cs()}{activeCompany.prtVolume2024}bn</span>
           </div>
           <div className="flex gap-4 text-sm text-muted-foreground">
             <span>{activeCompany.transactions2024} projects</span>
@@ -220,7 +220,7 @@ export function CompetitorCards() {
             >
               <div className="flex items-center justify-between mb-1">
                 <span className="font-medium text-sm truncate">{competitor.name.replace("Generali Italia", "Generali").replace("Allianz Italia", "Allianz")}</span>
-                <span className="font-semibold">${cs()}{competitor.prtVolume2024}bn</span>
+                <span className="font-semibold">{cs()}{competitor.prtVolume2024}bn</span>
               </div>
               <div className="flex gap-2 text-xs text-muted-foreground">
                 <span>{competitor.transactions2024} deals</span>
@@ -254,7 +254,7 @@ export function MarketOverview() {
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-            <div className="text-2xl font-bold text-[var(--color-brand-primary)]">${cs()}{ukPrtMarketData.totalVolume2024}bn</div>
+            <div className="text-2xl font-bold text-[var(--color-brand-primary)]">{cs()}{ukPrtMarketData.totalVolume2024}bn</div>
             <div className="text-xs text-muted-foreground">2024 Total Premiums</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
@@ -263,7 +263,7 @@ export function MarketOverview() {
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="text-2xl font-bold text-amber-600">{ukPrtMarketData.largeDeals2024}</div>
-            <div className="text-xs text-muted-foreground">Deals Over ${cs()}1bn</div>
+            <div className="text-xs text-muted-foreground">Deals Over {cs()}1bn</div>
           </div>
           <div className="text-center p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <div className="text-2xl font-bold text-purple-600">{ukPrtMarketData.marketGrowthRate}%</div>
@@ -271,7 +271,7 @@ export function MarketOverview() {
           </div>
         </div>
         <div className="mt-4 text-center text-sm text-muted-foreground">
-          2023: ${cs()}{ukPrtMarketData.totalVolume2023}bn → 2024: ${cs()}{ukPrtMarketData.totalVolume2024}bn (+{ukPrtMarketData.marketGrowthRate}%) → 2025 Est: ${cs()}{ukPrtMarketData.projectedVolume2025}bn
+          2023: {cs()}{ukPrtMarketData.totalVolume2023}bn → 2024: {cs()}{ukPrtMarketData.totalVolume2024}bn (+{ukPrtMarketData.marketGrowthRate}%) → 2025 Est: {cs()}{ukPrtMarketData.projectedVolume2025}bn
         </div>
       </CardContent>
     </Card>
