@@ -65,11 +65,16 @@ async function buildProjectContext(): Promise<string> {
   const redCount = projects.filter(p => p.status === 'red').length;
   const atRiskProjects = projects.filter(p => p.status === 'amber' || p.status === 'red' || p.status === 'at-risk');
 
+  const unitLabel = (raw: string | null | undefined) => {
+    const u = (raw || 'M').replace(/[$€£¥₹]/g, '').trim();
+    return u || 'M';
+  };
+
   const projectDetails = projects.map(p => `
 PROJECT: ${p.name} (ID: ${p.id})
 - Division: ${p.divisionId || 'N/A'}
 - Status: ${(p.status || 'unknown').toUpperCase()} | Priority: ${p.priority || 'medium'} | Stage: ${p.safeStage || 'funnel'}
-- Budget: ${cs()}${parseFloat(p.budgetTotal || '0').toFixed(1)}${p.budgetUnit || 'M'} | Spent: ${cs()}${parseFloat(p.budgetSpent || '0').toFixed(1)}${p.budgetUnit || 'M'}
+- Budget: ${cs()}${parseFloat(p.budgetTotal || '0').toFixed(1)}${unitLabel(p.budgetUnit)} | Spent: ${cs()}${parseFloat(p.budgetSpent || '0').toFixed(1)}${unitLabel(p.budgetUnit)}
 `).join('\n');
 
   return `

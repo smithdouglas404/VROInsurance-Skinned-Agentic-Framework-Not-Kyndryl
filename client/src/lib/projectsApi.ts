@@ -78,7 +78,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     budget: {
       spent: parseInt(p.budgetSpent) || 0,
       total: parseInt(p.budgetTotal) || 0,
-      unit: p.budgetUnit || `${cs()}m`,
+      unit: p.budgetUnit || "M",
     },
     timeline: { elapsed: 0, total: 0, unit: "months" },
     deliverables: { completed: 0, total: 0 },

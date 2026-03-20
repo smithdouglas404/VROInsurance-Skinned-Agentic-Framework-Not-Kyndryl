@@ -149,7 +149,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     budget: {
       spent: parseFloat(p.budgetSpent) || 0,
       total: parseFloat(p.budgetTotal) || 0,
-      unit: p.budgetUnit || "$m",
+      unit: p.budgetUnit || "M",
     },
     timeline: { 
       elapsed: Math.round((p.timelineElapsed || 0) / 30), 
