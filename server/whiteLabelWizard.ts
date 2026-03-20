@@ -10,7 +10,7 @@ import {
   risks, capabilities, researchJobs,
 } from "@shared/schema";
 import { eq, sql, like, and } from "drizzle-orm";
-import { invalidateConfigCache } from "./storage";
+import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
@@ -20,6 +20,8 @@ import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClie
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
 import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, QuotaExhaustedError, type PerplexityResearchResult } from "./perplexityClient";
+
+function cs() { return getServerCurrencySymbol(); }
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -541,7 +543,7 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
       "owner": "Portfolio owner name (typically a C-suite or SVP)",
       "divisionIds": ["div-slug-1", "div-slug-2"],
       "budgetAllocation": "25.0",
-      "budgetUnit": "$M or €M"
+      "budgetUnit": "$M or ${cs()}M"
     }
   ],
   "safeHierarchy": {
@@ -595,7 +597,7 @@ Return a JSON object with this EXACT structure (no markdown, just raw JSON):
       "status": "active|at-risk|delayed|completed",
       "priority": "critical|high|medium|low",
       "budgetTotal": "12.5",
-      "budgetUnit": "currency unit (e.g. $m, €m)",
+      "budgetUnit": "currency unit (e.g. $m, ${cs()}m)",
       "startDate": "2025-01-15",
       "endDate": "2027-06-30",
       "dependsOn": ["other-proj-id"],
@@ -920,7 +922,7 @@ function computeDependencies(projects: Array<{id: string; divisionId: string; ty
 
 function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
   const templates = matchIndustryTemplates(industry);
-  const currUnit = currency === "EUR" ? "€m" : currency === "GBP" ? "£m" : "$m";
+  const currUnit = currency === "EUR" ? `${cs()}m` : currency === "GBP" ? "£m" : "$m";
   const statuses = ["active", "active", "active", "active", "active", "active", "at-risk", "at-risk", "delayed", "completed"];
   const priorities = ["critical", "high", "high", "medium"];
   const projects: ResearchResult["projects"] = [];
@@ -958,7 +960,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         divisionId: meta.divisionId,
         status: statuses[i % statuses.length],
         priority: meta.priority,
-        budgetTotal: String(budget).replace(/[€$£,]/g, ""),
+        budgetTotal: String(budget).replace(/[€$£¥,\s]/g, "").replace(new RegExp(cs().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), ""),
         budgetUnit: currUnit,
         startDate: startDate.toISOString().split("T")[0],
         endDate: endDate.toISOString().split("T")[0],
@@ -1102,7 +1104,7 @@ function generatePortfolios(divisions: DivisionData[], owner: string): NonNullab
     owner: owner || "Chief Strategy Officer",
     divisionIds: divisions.slice(i % divisions.length, (i % divisions.length) + 2).map(d => d.id),
     budgetAllocation: String((15 + Math.random() * 20).toFixed(1)),
-    budgetUnit: "€M",
+    budgetUnit: `${cs()}M`,
   }));
 }
 
@@ -1554,7 +1556,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   // Q1: Company basics
   const q1_basics = callFormatter(`${baseContext}
 Extract basic company facts. Return JSON:
-{"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"€17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
+{"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"${cs()}17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
 Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
 
   // Q2: Divisions — from direct Perplexity data + executive data
@@ -1567,7 +1569,7 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
   const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}${execDataBlock}
 
 What are the company's PRIMARY REPORTABLE business divisions/segments? Return JSON:
-{"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"€9,600M","revenueLastYear":"€9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex","level":"division or segment","parentId":"parent-div-slug or null"}]}
+{"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"${cs()}9,600M","revenueLastYear":"${cs()}9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex","level":"division or segment","parentId":"parent-div-slug or null"}]}
 
 RULES:
 - Extract ONLY 3-6 top-level reportable segments that THIS company reports in its annual financials
@@ -1582,7 +1584,7 @@ RULES:
   // Q4: Strategic plan
   const q4_strategy = callFormatter(`${baseContext}
 What is the company's strategic plan? Return JSON:
-{"strategicPlan":{"name":"Plan name","period":"2025-2028","pillars":[{"name":"Pillar name","description":"Brief","targets":["target1","target2"]}],"financialTargets":{"revenue":"€20B","profit":"€1.5B","margin":"15%"}}}
+{"strategicPlan":{"name":"Plan name","period":"2025-2028","pillars":[{"name":"Pillar name","description":"Brief","targets":["target1","target2"]}],"financialTargets":{"revenue":"${cs()}20B","profit":"${cs()}1.5B","margin":"15%"}}}
 Include real strategic pillars, targets, and financial goals from the research.`, "strategy", 3000);
 
   // Q5: Sustainability/ESG
@@ -1600,7 +1602,7 @@ Include 3-5 real leaders with their actual roles and known strategic priorities.
   // Q7: Questions for the user
   const q7_questions = callFormatter(`${baseContext}
 What information is missing or uncertain about this company that we should ask the user? Return JSON:
-{"questions":[{"id":"q1","question":"What is your target IT budget for 2025?","context":"We found €X revenue but no IT spend data","category":"financial"},{"id":"q2","question":"Which divisions are prioritized for digital transformation?","context":"Multiple business lines identified","category":"strategic"}]}
+{"questions":[{"id":"q1","question":"What is your target IT budget for 2025?","context":"We found ${cs()}X revenue but no IT spend data","category":"financial"},{"id":"q2","question":"Which divisions are prioritized for digital transformation?","context":"Multiple business lines identified","category":"strategic"}]}
 Generate 3-5 smart questions about gaps in the research data.`, "questions", 2000);
 
   // Run all in parallel — allSettled so one failure doesn't kill the whole batch
@@ -1765,7 +1767,7 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
 
   const divisionsNeedingFinancials = mergedDivisions.filter(d => {
     const rev = (d.revenue || "").toString().toLowerCase().trim();
-    return !rev || rev === "tbd" || rev === "n/a" || rev === "0" || rev === "€0" || rev === "$0" || rev === "unknown";
+    return !rev || rev === "tbd" || rev === "n/a" || rev === "0" || rev === `${cs()}0` || rev === "$0" || rev === "unknown";
   });
 
   if (divisionsNeedingFinancials.length > 0) {
@@ -2025,7 +2027,7 @@ RULES:
         const regulator = country === "Peru" ? "SBS (Superintendencia de Banca y Seguros)" :
                           country === "Italy" ? "IVASS" : country === "Germany" ? "BaFin" : "the local insurance regulator";
         const question = `What is the total revenue, gross written premiums, or net earned premiums for the "${div.name}" segment/division of ${companyName} for fiscal year 2024 or the latest available year? ` +
-          `Give me a SPECIFIC NUMBER with currency (e.g., "S/. 2,150 million" or "PEN 1,500M" or "€9.6B"). ` +
+          `Give me a SPECIFIC NUMBER with currency (e.g., "S/. 2,150 million" or "PEN 1,500M" or "${cs()}9.6B"). ` +
           `Search: (1) ${companyName} annual report, (2) ${regulator} regulatory filings, (3) investor presentations or earnings calls, ` +
           `(4) parent company filings if ${companyName} is a subsidiary. ` +
           `If the company doesn't report this segment separately, tell me what segments they DO report and give those revenue numbers instead.`;
@@ -2054,7 +2056,7 @@ DIVISIONS TO EXTRACT:
 ${finalMissingRevenue.map(d => `- "${d.name}"`).join("\n")}
 
 Return JSON:
-{ "revenues": [{"name": "Division Name", "revenue": "S/. 2,150M or €500M etc"}] }
+{ "revenues": [{"name": "Division Name", "revenue": "S/. 2,150M or ${cs()}500M etc"}] }
 
 RULES:
 - Use the EXACT division name from the list
@@ -2098,9 +2100,10 @@ RULES:
       const remainingM = totalM * (absolutelyFinalMissing.length / mergedDivisions.length);
       const perDivM = Math.round(remainingM / absolutelyFinalMissing.length);
 
-      const currency = basics.currency || (totalRevStr.includes("S/.") || totalRevStr.includes("PEN") ? "PEN" :
-                       totalRevStr.includes("€") ? "EUR" : totalRevStr.includes("$") ? "USD" : "EUR");
-      const sym = currency === "PEN" ? "S/. " : currency === "EUR" ? "€" : currency === "USD" ? "$" : "";
+      const currency = basics.currency || (totalRevStr.includes("S/.") || totalRevStr.includes("S/ ") || totalRevStr.includes("PEN") ? "PEN" :
+                       totalRevStr.includes("£") ? "GBP" : totalRevStr.includes("¥") ? "JPY" :
+                       totalRevStr.includes("€") ? "EUR" : totalRevStr.includes("$") ? "USD" : "USD");
+      const sym = getCurrencySymbolForCode(currency);
 
       for (const div of absolutelyFinalMissing) {
         const estLabel = perDivM >= 1000 ? `${sym}${(perDivM / 1000).toFixed(1)}B (est.)` : `${sym}${perDivM}M (est.)`;
@@ -2219,7 +2222,7 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
   const validReportProjects = rawReportProjects
     .filter((p: any) => p?.name && typeof p.name === "string" && p.name.length > 3 && p?.description && typeof p.description === "string")
     .map((p: any) => {
-      const budgetStr = p.budget ? String(p.budget).replace(/[€$£,\s]/g, "") : undefined;
+      const budgetStr = p.budget ? String(p.budget).replace(/[€$£¥,\s]/g, "").replace(new RegExp(cs().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), "") : undefined;
       const budgetNum = budgetStr ? parseFloat(budgetStr) : NaN;
       const validBudget = isFinite(budgetNum) && budgetNum >= 0 ? String(budgetNum) : undefined;
       const divName = p.division ? String(p.division).trim() : undefined;
@@ -2400,7 +2403,7 @@ Projects: ${projectSummary}
 Generate 8-12 Portfolio Epics (map to portfolio/value stream IDs above, WSJF 10-40, hypothesis, MVP, cost/benefit in ${facts.currency}, T-shirt size, progress %) and 4-6 Program Increments (reference ART IDs above, PI numbers, dates, committed/delivered points, predictability %).
 
 Return JSON:
-{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? "€M" : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", 8000);
+{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? `${cs()}M` : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", 8000);
   const safeEpics = q14_epics?.epics && Array.isArray(q14_epics.epics) ? q14_epics.epics : [];
   const safePIs = q14_epics?.programIncrements && Array.isArray(q14_epics.programIncrements) ? q14_epics.programIncrements : [];
   console.log(`[Research] Q14 epics: ${safeEpics.length}, PIs: ${safePIs.length}`);
@@ -2804,7 +2807,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       divisionIdMap[div.id] = scopedDivId;
       const parseRevenueToMillions = (rev?: string): number | null => {
         if (!rev) return null;
-        const cleaned = rev.replace(/[€$£¥,\s]/g, "");
+        const cleaned = rev.replace(/[€$£¥,\s]/g, "").replace(new RegExp(cs().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), "");
         const match = cleaned.match(/([\d.]+)\s*(T|B|M|K)?/i);
         if (!match) return null;
         const num = parseFloat(match[1]);
@@ -3886,7 +3889,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           mvp: epic.mvp ? String(epic.mvp).substring(0, 500) : null,
           estimatedCost: epic.estimatedCost || null,
           estimatedBenefit: epic.estimatedBenefit || null,
-          budgetUnit: epic.budgetUnit || (research.currency === "EUR" ? "€M" : research.currency === "GBP" ? "£M" : "$M"),
+          budgetUnit: epic.budgetUnit || (research.currency === "EUR" ? `${cs()}M` : research.currency === "GBP" ? "£M" : "$M"),
           targetPi: epic.targetPi || null,
           actualPi: epic.actualPi || null,
           progress: epic.progress || "0",
@@ -4049,7 +4052,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     const resourceUtil = projCount > 0 ? Math.min(95, Math.round(70 + (activeProjects.length / projCount) * 25)) : 82;
     const costAvoidance = totalBudget > 0 ? (totalBudget * 0.10 * (benefitRealization / 100)).toFixed(1) : "2.0";
 
-    const currSymbol = research.currency === "EUR" ? "€" : research.currency === "GBP" ? "£" : "$";
+    const currSymbol = research.currency === "EUR" ? `${cs()}` : research.currency === "GBP" ? "£" : "$";
 
     const vroMetricDefs: Array<{key: string; label: string; value: string; unit: string; color: string; category: string; sortOrder: number}> = [
       { key: `dash-${configId}-portfolio-roi`, label: "Portfolio ROI", value: portfolioROI, unit: "%", color: "text-emerald-500", category: "vro", sortOrder: 1 },
@@ -4380,7 +4383,7 @@ function isGarbageValue(val: any): boolean {
 function isZeroRevenue(val: any): boolean {
   if (val === null || val === undefined || val === "" || val === 0) return true;
   const s = String(val).trim();
-  if (/^[\$€£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
+  if (/^[\$${cs()}£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
   return false;
 }
 
@@ -4642,7 +4645,7 @@ export interface PreApplyValidationResult {
 const GARBAGE_PATTERNS = [
   /^(tbd|t\.b\.d\.|n\/a|na|not available|not found|unknown|pending|to be determined|placeholder)$/i,
   /^(xxx|tbc|not disclosed|undisclosed|null|none|not reported|not specified|data not available)$/i,
-  /^(0|0\.0+|0+|\$?0(\.0+)?|€0|£0)$/,
+  /^(0|0\.0+|0+|\$?0(\.0+)?|${cs()}0|£0)$/,
   /^not\s+(found|available|disclosed|reported|specified)/i,
   /^\s*$/,
 ];
@@ -4658,7 +4661,7 @@ function isZeroOrGarbageRevenue(val: any): boolean {
   if (isGarbageOrEmpty(val)) return true;
   const s = String(val).trim().toLowerCase();
   // Check for explicit zero revenue
-  if (/^[\$€£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
+  if (/^[\$${cs()}£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;
   return false;
 }
 

@@ -1,8 +1,12 @@
+import { getActiveCurrencySymbol } from './utils';
 import { toast } from 'sonner';
 import { notifyAction } from './backgroundAgentMonitor';
 import { recordMemory } from './agentOrchestrator';
 import { simulationEngine } from './liveSimulation';
 import type { AgentType } from './dataHub';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export interface CascadeAction {
   agentId: AgentType;
@@ -44,28 +48,28 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   reduceBudget: (params) => ({
     id: crypto.randomUUID(),
     trigger: `Reduce ${params.projectName} budget by ${params.percentage}%`,
-    confirmMessage: `Budget for ${params.projectName} will be reduced from €${params.currentBudget}M to €${params.newBudget}M. This may impact timeline and scope.`,
+    confirmMessage: `Budget for ${params.projectName} will be reduced from ${cs()}${params.currentBudget}M to ${cs()}${params.newBudget}M. This may impact timeline and scope.`,
     actions: [
       { agentId: 'finops', agentName: 'Finance Agent', icon: '💰', action: 'Budget Updated', detail: `${params.projectName} budget reduced by ${params.percentage}%`, delay: 1000 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🎛️', action: 'PM Notified', detail: `Project Manager alerted to budget change`, delay: 2000 },
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🎛️', action: 'PM Notified', detail: 'Project Manager alerted to budget change', delay: 2000 },
       { agentId: 'tmo', agentName: 'Dependency Agent', icon: '🔗', action: 'Dependencies Updated', detail: `${params.dependencyCount || 3} linked work items recalculated`, delay: 3500 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📊', action: 'Projections Recalculated', detail: `Q2 value forecast updated to reflect changes`, delay: 4500 },
-      { agentId: 'planning', agentName: 'Scheduling Agent', icon: '📅', action: 'Meeting Scheduled', detail: `Team sync scheduled for tomorrow 2pm`, delay: 5500 },
-      { agentId: 'governance', agentName: 'Risk Agent', icon: '⚠️', action: 'Risk Assessment', detail: `Potential scope impact flagged for review`, delay: 6500 }
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📊', action: 'Projections Recalculated', detail: 'Q2 value forecast updated to reflect changes', delay: 4500 },
+      { agentId: 'planning', agentName: 'Scheduling Agent', icon: '📅', action: 'Meeting Scheduled', detail: 'Team sync scheduled for tomorrow 2pm', delay: 5500 },
+      { agentId: 'governance', agentName: 'Risk Agent', icon: '⚠️', action: 'Risk Assessment', detail: 'Potential scope impact flagged for review', delay: 6500 }
     ]
   }),
 
   increaseBudget: (params) => ({
     id: crypto.randomUUID(),
     trigger: `Increase ${params.projectName} budget by ${params.percentage}%`,
-    confirmMessage: `Budget for ${params.projectName} will be increased from €${params.currentBudget}M to €${params.newBudget}M. This requires portfolio approval.`,
+    confirmMessage: `Budget for ${params.projectName} will be increased from ${cs()}${params.currentBudget}M to ${cs()}${params.newBudget}M. This requires portfolio approval.`,
     actions: [
       { agentId: 'finops', agentName: 'Finance Agent', icon: '💰', action: 'Budget Request Created', detail: `${params.projectName} budget increase of ${params.percentage}% submitted`, delay: 1000 },
-      { agentId: 'governance', agentName: 'Governance Agent', icon: '🛡️', action: 'Approval Workflow Started', detail: `Budget change requires steering committee approval`, delay: 2500 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📊', action: 'Impact Analysis', detail: `Portfolio capacity impact calculated`, delay: 3500 },
-      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'ROI Projection Updated', detail: `Expected ROI recalculated with new investment`, delay: 4500 },
-      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📧', action: 'Stakeholders Notified', detail: `Budget change request sent to finance committee`, delay: 5500 },
-      { agentId: 'planning', agentName: 'Planning Agent', icon: '📅', action: 'Review Meeting Scheduled', detail: `Portfolio review scheduled for steering committee`, delay: 6500 }
+      { agentId: 'governance', agentName: 'Governance Agent', icon: '🛡️', action: 'Approval Workflow Started', detail: 'Budget change requires steering committee approval', delay: 2500 },
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📊', action: 'Impact Analysis', detail: 'Portfolio capacity impact calculated', delay: 3500 },
+      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'ROI Projection Updated', detail: 'Expected ROI recalculated with new investment', delay: 4500 },
+      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📧', action: 'Stakeholders Notified', detail: 'Budget change request sent to finance committee', delay: 5500 },
+      { agentId: 'planning', agentName: 'Planning Agent', icon: '📅', action: 'Review Meeting Scheduled', detail: 'Portfolio review scheduled for steering committee', delay: 6500 }
     ]
   }),
 
@@ -76,10 +80,10 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     actions: [
       { agentId: 'planning', agentName: 'Planning Agent', icon: '📅', action: 'Timeline Updated', detail: `End date extended by ${params.weeks} weeks`, delay: 1000 },
       { agentId: 'tmo', agentName: 'Dependency Agent', icon: '🔗', action: 'Dependencies Recalculated', detail: `${params.dependencyCount || 5} downstream projects impacted`, delay: 2500 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🎛️', action: 'Cascade Analysis', detail: `Portfolio timeline impacts calculated`, delay: 3500 },
-      { agentId: 'finops', agentName: 'Finance Agent', icon: '💵', action: 'Cost Recalculated', detail: `Extended timeline adds €${params.additionalCost || '0.3'}M to project`, delay: 4500 },
-      { agentId: 'governance', agentName: 'Risk Agent', icon: '⚠️', action: 'Risk Updated', detail: `Timeline risk status changed to amber`, delay: 5500 },
-      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📧', action: 'Stakeholders Notified', detail: `Timeline change communicated to sponsors`, delay: 6500 }
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🎛️', action: 'Cascade Analysis', detail: 'Portfolio timeline impacts calculated', delay: 3500 },
+      { agentId: 'finops', agentName: 'Finance Agent', icon: '💵', action: 'Cost Recalculated', detail: `Extended timeline adds ${cs()}${params.additionalCost || '0.3'}M to project`, delay: 4500 },
+      { agentId: 'governance', agentName: 'Risk Agent', icon: '⚠️', action: 'Risk Updated', detail: 'Timeline risk status changed to amber', delay: 5500 },
+      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📧', action: 'Stakeholders Notified', detail: 'Timeline change communicated to sponsors', delay: 6500 }
     ]
   }),
 
@@ -89,10 +93,10 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     confirmMessage: `${params.projectName} will be marked as ${params.priority} priority. This affects resource allocation and visibility.`,
     actions: [
       { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🎛️', action: 'Priority Updated', detail: `${params.projectName} now ${params.priority} priority`, delay: 1000 },
-      { agentId: 'planning', agentName: 'Resource Agent', icon: '👥', action: 'Resources Reallocated', detail: `Priority resources assigned from pool`, delay: 2500 },
-      { agentId: 'governance', agentName: 'Governance Agent', icon: '🛡️', action: 'Oversight Increased', detail: `Weekly executive updates now required`, delay: 3500 },
-      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'OKRs Highlighted', detail: `Key results flagged for leadership visibility`, delay: 4500 },
-      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📣', action: 'Priority Communicated', detail: `All stakeholders notified of priority change`, delay: 5500 }
+      { agentId: 'planning', agentName: 'Resource Agent', icon: '👥', action: 'Resources Reallocated', detail: 'Priority resources assigned from pool', delay: 2500 },
+      { agentId: 'governance', agentName: 'Governance Agent', icon: '🛡️', action: 'Oversight Increased', detail: 'Weekly executive updates now required', delay: 3500 },
+      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'OKRs Highlighted', detail: 'Key results flagged for leadership visibility', delay: 4500 },
+      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📣', action: 'Priority Communicated', detail: 'All stakeholders notified of priority change', delay: 5500 }
     ]
   }),
 
@@ -102,9 +106,9 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     confirmMessage: `${params.projectName} will be accelerated. Additional resources may be required.`,
     actions: [
       { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '🚀', action: 'Acceleration Initiated', detail: `${params.projectName} marked as priority`, delay: 1000 },
-      { agentId: 'planning', agentName: 'Resource Agent', icon: '👥', action: 'Resources Allocated', detail: `2 additional team members assigned`, delay: 2500 },
-      { agentId: 'tmo', agentName: 'Delivery Agent', icon: '📈', action: 'Sprint Adjusted', detail: `Velocity target increased by 20%`, delay: 3500 },
-      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📣', action: 'Stakeholders Notified', detail: `Change communication sent to sponsors`, delay: 4500 }
+      { agentId: 'planning', agentName: 'Resource Agent', icon: '👥', action: 'Resources Allocated', detail: '2 additional team members assigned', delay: 2500 },
+      { agentId: 'tmo', agentName: 'Delivery Agent', icon: '📈', action: 'Sprint Adjusted', detail: 'Velocity target increased by 20%', delay: 3500 },
+      { agentId: 'ocm', agentName: 'OCM Agent', icon: '📣', action: 'Stakeholders Notified', detail: 'Change communication sent to sponsors', delay: 4500 }
     ]
   }),
 
@@ -115,9 +119,9 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     actions: [
       { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '⏸️', action: 'Project Paused', detail: `${params.projectName} status changed to On Hold`, delay: 1000 },
       { agentId: 'tmo', agentName: 'Task Agent', icon: '📋', action: 'Tasks Suspended', detail: `${params.taskCount || 12} active tasks moved to backlog`, delay: 2000 },
-      { agentId: 'finops', agentName: 'Finance Agent', icon: '💰', action: 'Budget Released', detail: `Uncommitted funds returned to portfolio`, delay: 3000 },
-      { agentId: 'ocm', agentName: 'Communication Agent', icon: '📧', action: 'Team Notified', detail: `Pause notification sent to all team members`, delay: 4000 },
-      { agentId: 'governance', agentName: 'Governance Agent', icon: '📝', action: 'Audit Log Updated', detail: `Pause decision documented for compliance`, delay: 5000 }
+      { agentId: 'finops', agentName: 'Finance Agent', icon: '💰', action: 'Budget Released', detail: 'Uncommitted funds returned to portfolio', delay: 3000 },
+      { agentId: 'ocm', agentName: 'Communication Agent', icon: '📧', action: 'Team Notified', detail: 'Pause notification sent to all team members', delay: 4000 },
+      { agentId: 'governance', agentName: 'Governance Agent', icon: '📝', action: 'Audit Log Updated', detail: 'Pause decision documented for compliance', delay: 5000 }
     ]
   }),
 
@@ -127,9 +131,9 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     confirmMessage: `A new ${params.resourceType || 'developer'} will be assigned to ${params.projectName}.`,
     actions: [
       { agentId: 'planning', agentName: 'Resource Agent', icon: '👤', action: 'Resource Assigned', detail: `${params.resourceName || 'New team member'} added to ${params.projectName}`, delay: 1000 },
-      { agentId: 'finops', agentName: 'Finance Agent', icon: '💵', action: 'Budget Updated', detail: `Resource cost added to project forecast`, delay: 2000 },
-      { agentId: 'tmo', agentName: 'Capacity Agent', icon: '📊', action: 'Capacity Recalculated', detail: `Team velocity projection increased`, delay: 3000 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📧', action: 'Onboarding Initiated', detail: `Welcome materials sent to new team member`, delay: 4000 }
+      { agentId: 'finops', agentName: 'Finance Agent', icon: '💵', action: 'Budget Updated', detail: 'Resource cost added to project forecast', delay: 2000 },
+      { agentId: 'tmo', agentName: 'Capacity Agent', icon: '📊', action: 'Capacity Recalculated', detail: 'Team velocity projection increased', delay: 3000 },
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📧', action: 'Onboarding Initiated', detail: 'Welcome materials sent to new team member', delay: 4000 }
     ]
   }),
 
@@ -139,9 +143,9 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     confirmMessage: `${params.riskName} will be escalated to executive leadership for review.`,
     actions: [
       { agentId: 'governance', agentName: 'Risk Agent', icon: '🚨', action: 'Escalation Created', detail: `${params.riskName} flagged as critical`, delay: 1000 },
-      { agentId: 'ocm', agentName: 'Communication Agent', icon: '📧', action: 'Leadership Notified', detail: `Escalation email sent to steering committee`, delay: 2500 },
-      { agentId: 'planning', agentName: 'Scheduling Agent', icon: '📅', action: 'Review Meeting', detail: `Emergency review scheduled for today 4pm`, delay: 3500 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📋', action: 'Action Items Created', detail: `Mitigation tasks assigned to leads`, delay: 4500 }
+      { agentId: 'ocm', agentName: 'Communication Agent', icon: '📧', action: 'Leadership Notified', detail: 'Escalation email sent to steering committee', delay: 2500 },
+      { agentId: 'planning', agentName: 'Scheduling Agent', icon: '📅', action: 'Review Meeting', detail: 'Emergency review scheduled for today 4pm', delay: 3500 },
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📋', action: 'Action Items Created', detail: 'Mitigation tasks assigned to leads', delay: 4500 }
     ]
   }),
 
@@ -152,8 +156,8 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
     actions: [
       { agentId: 'finops', agentName: 'Forecast Agent', icon: '📈', action: 'Forecast Updated', detail: `Q${params.quarter || '2'} projection revised based on actuals`, delay: 1000 },
       { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '💎', action: 'Value Impact Calculated', detail: `ROI projection adjusted to ${params.newRoi || '58'}%`, delay: 2500 },
-      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'OKRs Realigned', detail: `Key results updated to reflect new timeline`, delay: 3500 },
-      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📧', action: 'Stakeholders Updated', detail: `Forecast change notification sent`, delay: 4500 }
+      { agentId: 'okr', agentName: 'OKR Agent', icon: '🎯', action: 'OKRs Realigned', detail: 'Key results updated to reflect new timeline', delay: 3500 },
+      { agentId: 'integrated-management', agentName: 'Integrated Management', icon: '📧', action: 'Stakeholders Updated', detail: 'Forecast change notification sent', delay: 4500 }
     ]
   })
 };
@@ -209,7 +213,7 @@ export async function dispatchAgentCascade(scenario: ActionScenario): Promise<vo
 export function parseActionIntent(query: string, pageContext?: { entityName?: string; entityId?: string }): { scenarioType: string; params: Record<string, string> } | null {
   const lowerQuery = query.toLowerCase();
   const contextProjectName = pageContext?.entityName || 'this project';
-  const currentBudget = 1.0; // €1M default for demo
+  const currentBudget = 1.0;
   
   // Helper to extract project name or use context
   const getProjectName = (explicitName?: string) => {

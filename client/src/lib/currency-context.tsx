@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { setActiveCurrencyConfig } from "./utils";
 
@@ -6,6 +6,10 @@ interface CurrencyConfig {
   currency: string;
   locale: string;
   symbol: string;
+}
+
+export interface CurrencyContextValue extends CurrencyConfig {
+  lt: (text: string) => string;
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -16,19 +20,28 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
   MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
   ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", CLP: "CL$", COP: "CO$",
-  ARS: "AR$", PEN: "S/.", EGP: "E\u00A3", NGN: "\u20A6",
+  ARS: "AR$", PEN: "S/ ", EGP: "E\u00A3", NGN: "\u20A6",
 };
 
 function getSymbol(code: string): string {
   return CURRENCY_SYMBOLS[code.toUpperCase()] || code;
 }
 
-const DEFAULT_CONFIG: CurrencyConfig = { currency: "EUR", locale: "de-DE", symbol: "\u20AC" };
+function getInitialConfig(): CurrencyConfig {
+  try {
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('activeCurrency') : null;
+    if (stored) {
+      const locale = localStorage.getItem('activeLocale') || 'en-US';
+      return { currency: stored, locale, symbol: getSymbol(stored) };
+    }
+  } catch {}
+  return { currency: "USD", locale: "en-US", symbol: "$" };
+}
 
-const CurrencyContext = createContext<CurrencyConfig>(DEFAULT_CONFIG);
+const CurrencyContext = createContext<CurrencyConfig>(getInitialConfig());
 
 export function CurrencyProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<CurrencyConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<CurrencyConfig>(getInitialConfig);
 
   const { data: activeConfig } = useQuery({
     queryKey: ["/api/white-label/active"],
@@ -41,8 +54,9 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const currency = activeConfig?.currency || "EUR";
-    const locale = activeConfig?.locale || "de-DE";
+    if (!activeConfig) return;
+    const currency = activeConfig.currency || config.currency;
+    const locale = activeConfig.locale || config.locale;
     const newConfig: CurrencyConfig = {
       currency,
       locale,
@@ -59,8 +73,10 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useCurrency(): CurrencyConfig {
-  return useContext(CurrencyContext);
+export function useCurrency(): CurrencyContextValue {
+  const config = useContext(CurrencyContext);
+  const lt = useCallback((text: string) => text.replace(/€/g, config.symbol), [config.symbol]);
+  return { ...config, lt };
 }
 
 export { getSymbol as getCurrencySymbol };

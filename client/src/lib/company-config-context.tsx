@@ -1,6 +1,10 @@
+import { getActiveCurrencySymbol } from './utils';
 import { createContext, useContext, useEffect, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 function darkenHex(hex: string, amount: number): string {
   const h = hex.replace('#', '');
@@ -130,8 +134,8 @@ const DEFAULT_COMPANY_CONFIG: CompanyConfig = {
   cfo: "Chief Financial Officer",
   cro: "Chief Risk Officer",
   employees: 10000,
-  revenue: "€10.0bn",
-  currency: "EUR",
+  revenue: `${cs()}10.0bn`,
+  currency: "USD",
   locale: "en-US",
   headquarters: "Not Configured",
   fiscalYear: "2024-2025",
@@ -294,7 +298,7 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
 
 export function getCurrencySymbol(currency: string): string {
   const map: Record<string, string> = {
-    USD: '$', EUR: '€', GBP: '£', PEN: 'S/', BRL: 'R$', CLP: 'CLP$',
+    USD: '$', EUR: '€', GBP: '£', PEN: 'S/ ', BRL: 'R$', CLP: 'CLP$',
     MXN: 'MX$', COP: 'COL$', ARS: 'ARS$', JPY: '¥', CNY: '¥', CHF: 'CHF',
     AUD: 'A$', CAD: 'C$', INR: '₹', KRW: '₩', SEK: 'kr', NOK: 'kr',
   };

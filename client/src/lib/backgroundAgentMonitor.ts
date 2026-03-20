@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from './utils';
 import { AgentType } from './dataHub';
 import { 
   executeAction, 
@@ -12,6 +13,8 @@ import {
   startAgentDiscussion, 
   continueDiscussion 
 } from './agentPersistence';
+
+function cs() { return getActiveCurrencySymbol(); }
 
 interface ThresholdConfig {
   metricId: string;
@@ -348,8 +351,8 @@ async function triggerBudgetBreachScenario(): Promise<void> {
     'Budget variance detected: 23% over allocated spend due to unexpected claims platform integration costs.',
     'uni-motor-001',
     'Agency CRM Modernization',
-    'Conduct scope review and reallocate €2M from contingency reserve.',
-    'Without intervention, project NPV decreases by €8M.',
+    `Conduct scope review and reallocate ${cs()}2M from contingency reserve.`,
+    `Without intervention, project NPV decreases by ${cs()}8M.`,
     92
   );
   
@@ -456,11 +459,11 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     'quality',
     'high',
     'Q4 Value Realization Gap Detected',
-    'Value realization trending 18% below forecast. Three key projects underperforming with combined impact of €42M value gap.',
+    `Value realization trending 18% below forecast. Three key projects underperforming with combined impact of ${cs()}42M value gap.`,
     'portfolio-q4',
     'Q4 Portfolio Performance',
     'Reallocate budget from lower-priority initiatives and accelerate high-value projects.',
-    'Without intervention, Q4 value realization target will be missed by €42M.',
+    `Without intervention, Q4 value realization target will be missed by ${cs()}42M.`,
     88
   );
   
@@ -471,18 +474,18 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     'Q4 Portfolio Performance',
     'high',
     'integrated-management',
-    'Value realization trending 18% below forecast. Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: €42M value gap.'
+    `Value realization trending 18% below forecast. Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: ${cs()}42M value gap.`
   );
   
   setTimeout(() => {
     sendAgentMessage('integrated-management', ['integrated-management', 'finops'], 'insight',
       'Value Realization Gap Analysis',
-      'Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: €42M value gap.',
+      `Three key projects underperforming: Motor ML Pricing Engine (-12%), Agency CRM Modernization (-8%), Health Platform Health Platform (-6%). Combined impact: ${cs()}42M value gap.`,
       'high');
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'finops', 
-        'Analyzing budget reallocation options. We have €12M in uncommitted contingency that could be redirected.', 
+        `Analyzing budget reallocation options. We have ${cs()}12M in uncommitted contingency that could be redirected.`, 
         'analysis');
     }
   }, 1500);
@@ -508,7 +511,7 @@ async function triggerValueAtRiskScenario(): Promise<void> {
     
     if (discussionResult) {
       continueDiscussion(discussionResult.discussion.id, 'finops', 
-        'Recommending immediate reallocation of €8M to accelerate Motor ML Pricing Engine. ROI analysis supports this investment.', 
+        `Recommending immediate reallocation of ${cs()}8M to accelerate Motor ML Pricing Engine. ROI analysis supports this investment.`, 
         'recommendation');
     }
   }, 4500);

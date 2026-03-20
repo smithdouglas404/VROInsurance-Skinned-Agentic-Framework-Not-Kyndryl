@@ -1,4 +1,6 @@
-import { storage } from "./storage";
+import { storage, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 export interface OpenProjectConfig {
   baseUrl: string;
@@ -493,7 +495,7 @@ export class OpenProjectClient {
 
   /**
    * Parse an ISO 8601 duration string (e.g. "PT8H") to an estimated cost in EUR.
-   * Uses a standard rate of €85/hour for estimation purposes.
+   * Uses a standard rate of ${cs()}85/hour for estimation purposes.
    */
   private parseTimeToEurCost(duration?: string): number {
     if (!duration) return 0;

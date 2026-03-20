@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // Art of the Possible - 5 Phase Transformation Journey Data
 // Mobile-specific colors: #C50B30 (red primary), #007FAA (blue secondary), #F6F6F6 (grey bg)
 
@@ -101,7 +105,7 @@ export const transformationPhases: TransformationPhase[] = [
     screens: [
       { id: "1-1", title: "Opportunity Radar", type: "dashboard", content: "Live feed of AI-detected opportunities with confidence scores", aiAction: "3 new insurance market opportunities detected in Italian market" },
       { id: "1-2", title: "Market Signal", type: "alert", content: "Generali Italia showing market share vulnerability", persona: personas[0], aiAction: "CEO briefed on competitive opportunity" },
-      { id: "1-3", title: "Portfolio Scan", type: "insight", content: "AI analysis of €65bn investment portfolio for optimization opportunities" },
+      { id: "1-3", title: "Portfolio Scan", type: "insight", content: `AI analysis of ${cs()}65bn investment portfolio for optimization opportunities` },
     ],
   },
   {
@@ -183,7 +187,7 @@ export const transformationPhases: TransformationPhase[] = [
       ],
     },
     screens: [
-      { id: "3-1", title: "Case Generator", type: "form", content: "AI-generated business case for portfolio optimization", aiAction: "Projected €45m value creation over 3 years" },
+      { id: "3-1", title: "Case Generator", type: "form", content: "AI-generated business case for portfolio optimization", aiAction: `Projected ${cs()}45m value creation over 3 years` },
       { id: "3-2", title: "Risk Matrix", type: "dashboard", content: "Automated risk scoring with mitigation recommendations", persona: personas[2] },
       { id: "3-3", title: "Scenario Compare", type: "insight", content: "50 Monte Carlo simulations completed" },
     ],

@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // Comprehensive SAFe 6.0 Project Data Model
 // This provides full depth: Portfolio Epic → Features → Stories → Tasks
 // With Resources, Milestones, Dependencies, and Financials
@@ -10,7 +14,7 @@ export interface Resource {
   role: 'RTE' | 'PM' | 'PO' | 'Architect' | 'Developer' | 'QA' | 'BA' | 'Scrum Master';
   allocation: number; // 0-100 percentage
   team: string;
-  costRate: number; // daily rate in €
+  costRate: number; // daily rate in ${cs()}
 }
 
 export interface Milestone {
@@ -33,14 +37,14 @@ export interface Dependency {
   health: 'green' | 'yellow' | 'red';
   description: string;
   impactIfDelayed: string;
-  financialImpact?: number; // € impact if delayed
+  financialImpact?: number; // ${cs()} impact if delayed
 }
 
 export interface Financials {
   budget: number;
   spent: number;
   forecast: number;
-  currency: '€';
+  currency: string;
   laborCost: number;
   vendorCost: number;
   infrastructureCost: number;
@@ -261,7 +265,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-motor-pricing',
         title: 'Risk Segmentation Model',
         description: 'Advanced customer segmentation combining traditional actuarial factors with behavioral and telematics data',
-        benefitHypothesis: 'Identify 15% of portfolio currently mispriced, recovering €40M in premium adequacy',
+        benefitHypothesis: `Identify 15% of portfolio currently mispriced, recovering ${cs()}40M in premium adequacy`,
         acceptanceCriteria: ['Segment 10M+ policies', 'Gini coefficient >0.45', 'Regulatory regulatory approval', 'Integration with agency quoting tools'],
         wsjfScore: 26,
         status: 'analyzing',
@@ -304,7 +308,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 12000000,
       spent: 5800000,
       forecast: 12500000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 5200000,
       vendorCost: 1800000,
       infrastructureCost: 1400000,
@@ -318,7 +322,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'VRO pattern: Competitors with ML pricing show 3-5pt loss ratio improvement within 12 months',
-      'Value tracking: Current model backtesting shows €40M premium adequacy recovery potential',
+      `Value tracking: Current model backtesting shows ${cs()}40M premium adequacy recovery potential`,
       'Risk-adjusted timeline: 68% confidence in June 2026 delivery based on telematics dependency'
     ],
     pmoDataFeeds: [
@@ -400,7 +404,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-motor-telematics',
         title: 'Telematics Cloud Platform',
         description: 'Scalable cloud platform for processing telematics data from 10M+ devices',
-        benefitHypothesis: 'Enable real-time fleet-wide analytics driving €20M+ in data monetization',
+        benefitHypothesis: `Enable real-time fleet-wide analytics driving ${cs()}20M+ in data monetization`,
         acceptanceCriteria: ['Process 1B+ events/day', '99.9% uptime SLA', 'Real-time dashboards', 'API for third-party integrations'],
         wsjfScore: 28,
         status: 'implementing',
@@ -444,7 +448,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 8000000,
       spent: 3800000,
       forecast: 7800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3200000,
       vendorCost: 1500000,
       infrastructureCost: 1200000,
@@ -458,7 +462,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'Market leadership: Enterprise is largest telematics insurer in Europe with 10M+ devices',
-      'Revenue opportunity: Toll integration adds €15/device/year in ancillary revenue',
+      `Revenue opportunity: Toll integration adds ${cs()}15/device/year in ancillary revenue`,
       'Competitive moat: Proprietary driving data is 5+ year strategic advantage'
     ],
     pmoDataFeeds: [
@@ -577,7 +581,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 6000000,
       spent: 2200000,
       forecast: 5800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1800000,
       vendorCost: 600000,
       infrastructureCost: 400000,
@@ -711,7 +715,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-nonmotor-natcat',
         title: 'Reinsurance Recovery Automation',
         description: 'Automated reinsurance treaty matching and recovery calculation for Nat Cat events',
-        benefitHypothesis: 'Accelerate reinsurance recovery by 60%, improving cash flow by €50M annually',
+        benefitHypothesis: `Accelerate reinsurance recovery by 60%, improving cash flow by ${cs()}50M annually`,
         acceptanceCriteria: ['Treaty matching engine', 'Automated bordereau generation', 'Recovery tracking dashboard', 'Multi-treaty waterfall calculation'],
         wsjfScore: 25,
         status: 'analyzing',
@@ -754,7 +758,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 15000000,
       spent: 7200000,
       forecast: 15800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 6500000,
       vendorCost: 2500000,
       infrastructureCost: 2000000,
@@ -779,7 +783,7 @@ export const safeProjects: SAFeProject[] = [
     riskFlags: [
       'Multi-channel alert milestone at-risk due to SMS gateway vendor issues',
       'Italian Nat Cat mandatory insurance regulation timeline may accelerate',
-      'Budget overrun of €800K expected due to satellite imagery costs'
+      `Budget overrun of ${cs()}800K expected due to satellite imagery costs`
     ],
     velocity: 48,
     burndownHealth: 72,
@@ -850,7 +854,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-nonmotor-product',
         title: 'Dynamic Pricing Engine',
         description: 'Real-time pricing with weather-based adjustments and parametric triggers for Non-Motor products',
-        benefitHypothesis: 'Enable parametric insurance products generating €30M new premium income',
+        benefitHypothesis: `Enable parametric insurance products generating ${cs()}30M new premium income`,
         acceptanceCriteria: ['Weather-indexed pricing', 'Parametric trigger definitions', 'Real-time premium calculation', 'Regulatory filing support'],
         wsjfScore: 28,
         status: 'analyzing',
@@ -890,7 +894,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 9000000,
       spent: 3600000,
       forecast: 8800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3000000,
       vendorCost: 1200000,
       infrastructureCost: 800000,
@@ -903,8 +907,8 @@ export const safeProjects: SAFeProject[] = [
       'Climate projection integration can leverage EU Copernicus Climate Data Store (free)'
     ],
     vroInsights: [
-      'Market opportunity: Italian Nat Cat mandatory insurance creates €5B+ addressable market',
-      'Competitive advantage: Granular risk maps enable adverse selection avoidance worth €15M/year',
+      `Market opportunity: Italian Nat Cat mandatory insurance creates ${cs()}5B+ addressable market`,
+      `Competitive advantage: Granular risk maps enable adverse selection avoidance worth ${cs()}15M/year`,
       'Innovation: Parametric products are fastest-growing insurance segment in Europe (+35% YoY)'
     ],
     pmoDataFeeds: [
@@ -981,7 +985,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-nonmotor-portfolio',
         title: 'De-risking Recommendation Engine',
         description: 'AI-powered recommendations for portfolio optimization and risk reduction',
-        benefitHypothesis: 'Identify €100M+ in portfolio improvements through systematic de-risking',
+        benefitHypothesis: `Identify ${cs()}100M+ in portfolio improvements through systematic de-risking`,
         acceptanceCriteria: ['Automatic de-risking alerts', 'What-if scenario analysis', 'Reinsurance optimization', 'Board-ready reporting'],
         wsjfScore: 22,
         status: 'analyzing',
@@ -1021,7 +1025,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 7000000,
       spent: 2100000,
       forecast: 7200000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1800000,
       vendorCost: 600000,
       infrastructureCost: 400000,
@@ -1162,7 +1166,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 10000000,
       spent: 4200000,
       forecast: 9800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3500000,
       vendorCost: 1500000,
       infrastructureCost: 1000000,
@@ -1210,7 +1214,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-health-virtual',
         title: 'Telemedicine Platform',
         description: 'Video consultation platform with integrated medical record sharing',
-        benefitHypothesis: 'Reduce unnecessary ER visits by 20% through virtual triage, saving €8M annually',
+        benefitHypothesis: `Reduce unnecessary ER visits by 20% through virtual triage, saving ${cs()}8M annually`,
         acceptanceCriteria: ['HD video consultations', 'Multi-specialty support', 'Prescription generation', 'Medical record integration'],
         wsjfScore: 30,
         status: 'implementing',
@@ -1293,7 +1297,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 6000000,
       spent: 1800000,
       forecast: 5800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1500000,
       vendorCost: 500000,
       infrastructureCost: 400000,
@@ -1410,7 +1414,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 5000000,
       spent: 1600000,
       forecast: 5300000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1300000,
       vendorCost: 500000,
       infrastructureCost: 300000,
@@ -1425,7 +1429,7 @@ export const safeProjects: SAFeProject[] = [
     vroInsights: [
       'Strategic value: Unified network creates defensible competitive moat in Italian health market',
       'Scale advantage: Combined network of 8,000+ providers is 3x nearest competitor',
-      'Synergy tracking: €15M annual synergy target from network unification'
+      `Synergy tracking: ${cs()}15M annual synergy target from network unification`
     ],
     pmoDataFeeds: [
       'Jira: 15 stories completed, 4 in progress, 10 in backlog',
@@ -1434,7 +1438,7 @@ export const safeProjects: SAFeProject[] = [
     riskFlags: [
       'Provider network unification milestone at-risk due to data quality issues',
       'Fee schedule harmonization requires sensitive commercial negotiations',
-      'Budget overrun of €300K expected due to data migration complexity'
+      `Budget overrun of ${cs()}300K expected due to data migration complexity`
     ],
     velocity: 28,
     burndownHealth: 72,
@@ -1462,7 +1466,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-life-capitallight',
         title: 'Next-Gen Unit-Linked Platform',
         description: 'Flexible unit-linked products with ESG fund options and lifecycle investment strategies',
-        benefitHypothesis: 'Grow unit-linked GWP by €500M while reducing SCR by 15%',
+        benefitHypothesis: `Grow unit-linked GWP by ${cs()}500M while reducing SCR by 15%`,
         acceptanceCriteria: ['20+ fund options including ESG', 'Lifecycle auto-rebalancing', 'Real-time NAV calculation', 'PRIIP KID generation'],
         wsjfScore: 30,
         status: 'implementing',
@@ -1506,8 +1510,8 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-life-capitallight',
         title: 'Pure Protection Product Range',
         description: 'Term life and critical illness products with simplified underwriting',
-        benefitHypothesis: 'Capture €200M protection gap with capital-efficient term products',
-        acceptanceCriteria: ['Term life up to 30 years', 'Critical illness cover', 'Simplified underwriting for <€200K', 'Accelerated issue for young lives'],
+        benefitHypothesis: `Capture ${cs()}200M protection gap with capital-efficient term products`,
+        acceptanceCriteria: ['Term life up to 30 years', 'Critical illness cover', `Simplified underwriting for <${cs()}200K`, 'Accelerated issue for young lives'],
         wsjfScore: 26,
         status: 'implementing',
         targetPI: 2,
@@ -1550,7 +1554,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 8000000,
       spent: 3800000,
       forecast: 7800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3200000,
       vendorCost: 800000,
       infrastructureCost: 600000,
@@ -1641,7 +1645,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-life-protection',
         title: 'Protection Gap Analytics',
         description: 'AI-driven analysis of customer protection gaps to drive targeted bundle recommendations',
-        benefitHypothesis: 'Identify €2B protection gap in existing customer base for targeted cross-sell',
+        benefitHypothesis: `Identify ${cs()}2B protection gap in existing customer base for targeted cross-sell`,
         acceptanceCriteria: ['Protection gap score per customer', 'Life event triggers', 'Propensity-to-buy model', 'Agent dashboard for gap insights'],
         wsjfScore: 24,
         status: 'analyzing',
@@ -1682,7 +1686,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 5000000,
       spent: 1500000,
       forecast: 4800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1200000,
       vendorCost: 400000,
       infrastructureCost: 300000,
@@ -1696,7 +1700,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'Value pattern: Protection bundling increases customer lifetime value by 35% at peer insurers',
-      'Market opportunity: Italian protection gap estimated at €200B',
+      `Market opportunity: Italian protection gap estimated at ${cs()}200B`,
       'Cross-sell efficiency: Bundle approach 3x more effective than standalone life campaigns'
     ],
     pmoDataFeeds: [
@@ -1729,7 +1733,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-life-savings',
         title: 'Multi-Asset Investment Platform',
         description: 'Platform for creating and managing multi-asset investment products with goal-based investing',
-        benefitHypothesis: 'Attract €1B+ in new savings AUM through differentiated investment solutions',
+        benefitHypothesis: `Attract ${cs()}1B+ in new savings AUM through differentiated investment solutions`,
         acceptanceCriteria: ['Multi-asset model portfolios', 'Goal-based investment planning', 'Risk profiling (MiFID II compliant)', 'Performance attribution'],
         wsjfScore: 24,
         status: 'implementing',
@@ -1773,7 +1777,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-life-savings',
         title: 'PIR Product Integration',
         description: 'Tax-advantaged Piano Individuale di Risparmio products integrated into savings platform',
-        benefitHypothesis: 'Capture €500M in PIR assets leveraging tax advantage for Italian investors',
+        benefitHypothesis: `Capture ${cs()}500M in PIR assets leveraging tax advantage for Italian investors`,
         acceptanceCriteria: ['PIR regulatory compliance', 'Italian investment requirements (70% rule)', 'Tax reporting integration', 'Annual limit tracking'],
         wsjfScore: 22,
         status: 'analyzing',
@@ -1813,7 +1817,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 6000000,
       spent: 1800000,
       forecast: 6300000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1500000,
       vendorCost: 500000,
       infrastructureCost: 300000,
@@ -1981,7 +1985,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 12000000,
       spent: 5500000,
       forecast: 12800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 4800000,
       vendorCost: 2000000,
       infrastructureCost: 1500000,
@@ -2005,7 +2009,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     riskFlags: [
       'Customer 360 view milestone at-risk due to data quality in legacy systems',
-      'Budget overrun of €800K expected due to extended data migration',
+      `Budget overrun of ${cs()}800K expected due to extended data migration`,
       'Agency change management program behind schedule'
     ],
     velocity: 42,
@@ -2116,7 +2120,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 4000000,
       spent: 1200000,
       forecast: 3900000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1000000,
       vendorCost: 300000,
       infrastructureCost: 200000,
@@ -2246,7 +2250,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 5000000,
       spent: 1500000,
       forecast: 4800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1200000,
       vendorCost: 400000,
       infrastructureCost: 300000,
@@ -2260,7 +2264,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     vroInsights: [
       'Value pattern: Capacity planning tools yield 12-18% productivity improvement at peer insurers',
-      'Strategic alignment: Supports Enterprise target of €200M premium growth from existing network',
+      `Strategic alignment: Supports Enterprise target of ${cs()}200M premium growth from existing network`,
       'Data-driven coaching reduces agent turnover by 20%'
     ],
     pmoDataFeeds: [
@@ -2382,7 +2386,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 15000000,
       spent: 6800000,
       forecast: 15500000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 5800000,
       vendorCost: 2500000,
       infrastructureCost: 1800000,
@@ -2395,7 +2399,7 @@ export const safeProjects: SAFeProject[] = [
       'Consider API-first approach to enable future bank partner onboarding quickly'
     ],
     vroInsights: [
-      'Strategic priority: Distribution channel target of €1B GWP by 2027',
+      `Strategic priority: Distribution channel target of ${cs()}1B GWP by 2027`,
       'Partner partnership: 1,800 branches represent massive distribution opportunity',
       'Value pattern: Distribution platforms with instant issuance show 3x conversion vs paper-based'
     ],
@@ -2406,7 +2410,7 @@ export const safeProjects: SAFeProject[] = [
     ],
     riskFlags: [
       'Product catalog milestone at-risk due to Partner system integration complexity',
-      'Budget overrun of €500K expected due to compliance requirements',
+      `Budget overrun of ${cs()}500K expected due to compliance requirements`,
       'IDD regulatory approval timeline uncertain'
     ],
     velocity: 40,
@@ -2417,7 +2421,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-banca-nonlife',
     name: 'Non-Life Distribution Expansion',
-    description: 'Strategic initiative to grow Non-Life insurance through banking channel from €0.5B to €1.0B GWP. Includes product simplification, bank advisor training, and incentive alignment for property, motor, and SME insurance.',
+    description: `Strategic initiative to grow Non-Life insurance through banking channel from ${cs()}0.5B to ${cs()}1.0B GWP. Includes product simplification, bank advisor training, and incentive alignment for property, motor, and SME insurance.`,
     bu: 'Distribution',
     portfolioTheme: 'Growth',
     artName: 'Distribution Growth ART',
@@ -2518,7 +2522,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 6000000,
       spent: 1800000,
       forecast: 5800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1500000,
       vendorCost: 400000,
       infrastructureCost: 300000,
@@ -2531,7 +2535,7 @@ export const safeProjects: SAFeProject[] = [
       'Consider tablet-based demos for branch insurance selling'
     ],
     vroInsights: [
-      'Growth target: €0.5B to €1.0B Non-Life bancassurance GWP by 2027',
+      `Growth target: ${cs()}0.5B to ${cs()}1.0B Non-Life bancassurance GWP by 2027`,
       'Benchmark: European bancassurance leaders achieve 40% insurance penetration of bank customers',
       'Revenue synergy: Partner merger creates unique distribution opportunity'
     ],
@@ -2565,7 +2569,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-banca-life',
         title: 'Bank-Channel Unit-Linked Suite',
         description: 'Unit-linked products designed for bank distribution with wealth management integration',
-        benefitHypothesis: 'Capture €800M in new unit-linked AUM through Partner wealth advisors',
+        benefitHypothesis: `Capture ${cs()}800M in new unit-linked AUM through Partner wealth advisors`,
         acceptanceCriteria: ['3 risk-profile matched products', 'MiFID II cross-selling compliance', 'Integration with Partner wealth platform', 'Daily NAV visibility for advisors'],
         wsjfScore: 26,
         status: 'implementing',
@@ -2608,7 +2612,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-banca-life',
         title: 'Bank Protection Products',
         description: 'Life protection products linked to bank lending events (mortgage, personal loan)',
-        benefitHypothesis: 'Achieve 60% protection attach rate on new mortgages, generating €120M premium',
+        benefitHypothesis: `Achieve 60% protection attach rate on new mortgages, generating ${cs()}120M premium`,
         acceptanceCriteria: ['Mortgage protection product', 'Personal loan protection', 'Instant underwriting', 'Payment via bank debit'],
         wsjfScore: 24,
         status: 'analyzing',
@@ -2619,7 +2623,7 @@ export const safeProjects: SAFeProject[] = [
             featureId: 'feat-bl-protection',
             title: 'Mortgage protection product',
             description: 'Decreasing term life cover linked to mortgage balance',
-            acceptanceCriteria: ['Coverage matches outstanding mortgage', 'Simplified underwriting for <€500K', 'Premium deducted from bank account', 'Automatic coverage reduction with amortization'],
+            acceptanceCriteria: ['Coverage matches outstanding mortgage', `Simplified underwriting for <${cs()}500K`, 'Premium deducted from bank account', 'Automatic coverage reduction with amortization'],
             storyPoints: 13,
             status: 'backlog',
             sprint: 9,
@@ -2649,7 +2653,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 5000000,
       spent: 1400000,
       forecast: 4800000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 1200000,
       vendorCost: 300000,
       infrastructureCost: 200000,
@@ -2662,7 +2666,7 @@ export const safeProjects: SAFeProject[] = [
       'Consider adding critical illness cover as optional add-on to mortgage protection'
     ],
     vroInsights: [
-      'Growth opportunity: Partner has €50B+ in customer deposits convertible to investment products',
+      `Growth opportunity: Partner has ${cs()}50B+ in customer deposits convertible to investment products`,
       'Capital efficiency: Unit-linked bancassurance is most capital-efficient life distribution',
       'Cross-sell potential: Bank customers have 2x higher propensity for protection products'
     ],
@@ -2846,7 +2850,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 18000000,
       spent: 5200000,
       forecast: 17500000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 4800000,
       vendorCost: 6000000,
       infrastructureCost: 5200000,
@@ -2880,7 +2884,7 @@ export const safeProjects: SAFeProject[] = [
   {
     id: 'proj-climate-investment',
     name: 'Net Zero Investment Portfolio Transition',
-    description: 'Transition investment portfolio to net-zero by 2050. NZAOA commitments: 50% reduction by 2030 in carbon intensity of listed equities and corporate bonds (baseline Sep 2022). Engagement with top 20 highest-emission companies. €1,800M increase in SDG thematic investments.',
+    description: `Transition investment portfolio to net-zero by 2050. NZAOA commitments: 50% reduction by 2030 in carbon intensity of listed equities and corporate bonds (baseline Sep 2022). Engagement with top 20 highest-emission companies. ${cs()}1,800M increase in SDG thematic investments.`,
     bu: 'Corporate & Holding',
     portfolioTheme: 'ESG & Sustainability',
     artName: 'Responsible Investment ART',
@@ -2897,7 +2901,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-climate-investment',
         title: 'Portfolio Decarbonization & Carbon Intensity Reduction',
         description: 'Reduce carbon intensity of listed equities and corporate bonds portfolio by 50% by 2030 (baseline September 2022) per NZAOA commitment',
-        benefitHypothesis: 'Reduce portfolio transition risk exposure by €500M and achieve NZAOA intermediate target ahead of schedule',
+        benefitHypothesis: `Reduce portfolio transition risk exposure by ${cs()}500M and achieve NZAOA intermediate target ahead of schedule`,
         acceptanceCriteria: ['Carbon intensity tracking for 100% of listed portfolio', 'Quarterly portfolio carbon footprint reporting', 'Sector-level decarbonization pathways defined', 'Integration with investment decision workflow'],
         wsjfScore: 34,
         status: 'implementing',
@@ -2941,9 +2945,9 @@ export const safeProjects: SAFeProject[] = [
         id: 'feat-cc-sdg-investments',
         epicId: 'proj-climate-investment',
         title: 'SDG Thematic Investments Scaling',
-        description: 'Scale up SDG-aligned thematic investments by up to €1,800M across green bonds, renewable energy infrastructure, and social impact investments',
-        benefitHypothesis: 'Generate risk-adjusted returns of 4-6% while contributing €1,800M to UN Sustainable Development Goals',
-        acceptanceCriteria: ['SDG investment taxonomy framework deployed', 'Pipeline of €2B+ qualified opportunities', 'Quarterly impact reporting for SDG alignment', 'Integration with Group investment governance'],
+        description: `Scale up SDG-aligned thematic investments by up to ${cs()}1,800M across green bonds, renewable energy infrastructure, and social impact investments`,
+        benefitHypothesis: `Generate risk-adjusted returns of 4-6% while contributing ${cs()}1,800M to UN Sustainable Development Goals`,
+        acceptanceCriteria: ['SDG investment taxonomy framework deployed', `Pipeline of ${cs()}2B+ qualified opportunities`, 'Quarterly impact reporting for SDG alignment', 'Integration with Group investment governance'],
         wsjfScore: 30,
         status: 'implementing',
         targetPI: 5,
@@ -2967,8 +2971,8 @@ export const safeProjects: SAFeProject[] = [
             id: 'story-cc-010',
             featureId: 'feat-cc-sdg-investments',
             title: 'Green bond and impact investment pipeline',
-            description: 'Build and manage pipeline of green bond and impact investment opportunities to achieve €1,800M SDG investment target',
-            acceptanceCriteria: ['€500M+ pipeline identified in first year', 'Due diligence framework for green bonds', 'Impact reporting for allocated capital', 'Quarterly pipeline review process'],
+            description: `Build and manage pipeline of green bond and impact investment opportunities to achieve ${cs()}1,800M SDG investment target`,
+            acceptanceCriteria: [`${cs()}500M+ pipeline identified in first year`, 'Due diligence framework for green bonds', 'Impact reporting for allocated capital', 'Quarterly pipeline review process'],
             storyPoints: 21,
             status: 'in-progress',
             sprint: 8,
@@ -2987,7 +2991,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-climate-investment',
         title: 'Sectoral Exclusion & Engagement Program',
         description: 'Implement coal and unconventional mining exclusion policy (>30% revenue threshold) and structured engagement with top 20 highest-emission portfolio companies',
-        benefitHypothesis: 'Reduce portfolio exposure to stranded asset risk by €200M and drive real-economy emissions reductions through active engagement',
+        benefitHypothesis: `Reduce portfolio exposure to stranded asset risk by ${cs()}200M and drive real-economy emissions reductions through active engagement`,
         acceptanceCriteria: ['Exclusion policy applied to 100% of portfolio', 'Top 20 emitters engagement program active', 'Annual engagement progress report published', 'Escalation framework for non-responsive companies'],
         wsjfScore: 28,
         status: 'implementing',
@@ -3037,7 +3041,7 @@ export const safeProjects: SAFeProject[] = [
     milestones: [
       { id: 'ms-cc-004', name: 'Carbon Intensity Baseline Validated', targetDate: '2025-06-30', status: 'completed', deliverables: ['PCAF-aligned baseline report', 'September 2022 baseline validated', 'Quarterly reporting pipeline live'], piNumber: 2 },
       { id: 'ms-cc-005', name: 'Exclusion Policy Fully Implemented', targetDate: '2025-09-30', status: 'on-track', deliverables: ['Coal/mining exclusion automated', 'Portfolio compliance sweep complete', 'Governance framework approved'], piNumber: 3 },
-      { id: 'ms-cc-006', name: 'SDG Investment €500M Milestone', targetDate: '2026-06-30', status: 'at-risk', deliverables: ['€500M SDG investments deployed', 'Impact reporting published', 'Pipeline for next €500M identified'], piNumber: 6 }
+      { id: 'ms-cc-006', name: `SDG Investment ${cs()}500M Milestone`, targetDate: '2026-06-30', status: 'at-risk', deliverables: [`${cs()}500M SDG investments deployed`, 'Impact reporting published', `Pipeline for next ${cs()}500M identified`], piNumber: 6 }
     ],
     dependencies: [
       { id: 'dep-cc-002', sourceProjectId: 'proj-climate-investment', targetProjectId: 'proj-climate-decarbonization', type: 'data-dependency', health: 'green', description: 'Operational emissions data required for integrated Group climate disclosure and NZAOA reporting', impactIfDelayed: 'Incomplete Group carbon footprint for NZAOA annual progress report', financialImpact: 1500000 }
@@ -3046,7 +3050,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 8000000,
       spent: 3500000,
       forecast: 8200000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3200000,
       vendorCost: 2500000,
       infrastructureCost: 800000,
@@ -3061,12 +3065,12 @@ export const safeProjects: SAFeProject[] = [
     vroInsights: [
       'NZAOA commitment: 50% carbon intensity reduction by 2030 achievable with current portfolio trajectory',
       'SDG investment returns averaging 4.2% — within 4-6% target range and competitive with conventional portfolio',
-      'Exclusion policy eliminated €180M in stranded asset exposure — quantifiable transition risk reduction'
+      `Exclusion policy eliminated ${cs()}180M in stranded asset exposure — quantifiable transition risk reduction`
     ],
     pmoDataFeeds: [
-      'Bloomberg: Portfolio carbon intensity at 142 tCO2e/€M (baseline 173 tCO2e/€M Sep 2022)',
+      `Bloomberg: Portfolio carbon intensity at 142 tCO2e/${cs()}M (baseline 173 tCO2e/${cs()}M Sep 2022)`,
       'ESG Platform: 14 of 20 engagement letters sent, 8 company responses received',
-      'Investment Pipeline: €320M SDG-aligned investments deployed YTD (target €500M by H1 2026)'
+      `Investment Pipeline: ${cs()}320M SDG-aligned investments deployed YTD (target ${cs()}500M by H1 2026)`
     ],
     riskFlags: [
       'SDG investment deployment pace below target — pipeline quality constraints in Italian green bond market',
@@ -3186,7 +3190,7 @@ export const safeProjects: SAFeProject[] = [
         epicId: 'proj-climate-underwriting',
         title: 'ESG Product Range Expansion',
         description: 'Expand insurance product range with environmental and social value to achieve 40% of direct premiums from ESG products by 2027, including UNEP FIT membership implementation',
-        benefitHypothesis: 'Capture €2B+ ESG premium opportunity and position Enterprise as leading ESG insurer in Italian market',
+        benefitHypothesis: `Capture ${cs()}2B+ ESG premium opportunity and position Enterprise as leading ESG insurer in Italian market`,
         acceptanceCriteria: ['ESG product classification taxonomy deployed', 'New green home and green business product lines launched', 'UNEP FIT principles integrated into underwriting guidelines', 'Quarterly ESG premium tracking and reporting'],
         wsjfScore: 26,
         status: 'analyzing',
@@ -3246,7 +3250,7 @@ export const safeProjects: SAFeProject[] = [
       budget: 12000000,
       spent: 3800000,
       forecast: 11500000,
-      currency: '€',
+      currency: `${cs()}`,
       laborCost: 3400000,
       vendorCost: 3200000,
       infrastructureCost: 2800000,

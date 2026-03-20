@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Clock, AlertTriangle, CheckCircle2, TrendingUp, Users, Zap, Brain, ChevronRight, Sparkles, FileText, Link2, ExternalLink, History, Database, Activity, GitBranch, Bot, ArrowRight, ArrowLeft, MessageSquare } from 'lucide-react';
@@ -16,6 +17,9 @@ import { useEnrichedProjects } from '@/hooks/useProjects';
 import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/usePortfolioData';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
 import { formatValueWithUnit } from '@/lib/formatters';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export interface InsightDrilldownData {
   title: string;
@@ -72,7 +76,7 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   if (entityName.includes('cost') || entityName.includes('variance') || entityName.includes('budget')) {
     return {
       aiInsight: "Budget overrun alert. FinOps agent detected 40.8% cost variance against 5% target threshold. Root cause analysis points to scope changes in Q3 and unplanned infrastructure costs. Recommend immediate cost control measures and scope freeze.",
-      summary: "Cost variance is over budget at 40.8%. FinOps agent flagged this as critical. VRO agent estimates €2.3M value at risk if not addressed. 4 projects are contributing to the overrun."
+      summary: `Cost variance is over budget at 40.8%. FinOps agent flagged this as critical. VRO agent estimates ${cs()}2.3M value at risk if not addressed. 4 projects are contributing to the overrun.`
     };
   }
   
@@ -92,8 +96,8 @@ function generateEntityInsight(entityType: string, entityId: string): { aiInsigh
   
   if (entityName.includes('roi') || entityName.includes('value')) {
     return {
-      aiInsight: "Portfolio value realization on track. FinOps agent calculates 9M25 Group Net Profit at €1,086m (+10.6% YoY). Non-Motor CoR at 92.9% beating 93% target. Capital-light Life mix at 38% trending toward 45% target. Recommend accelerating telematics rollout and bancassurance expansion.",
-      summary: "Group profitability strong at €1,086m 9M25. FinOps validates premium growth of +6.3% YoY. 8 business segments contributing to €3.8bn cumulative profit target."
+      aiInsight: `Portfolio value realization on track. FinOps agent calculates 9M25 Group Net Profit at ${cs()}1,086m (+10.6% YoY). Non-Motor CoR at 92.9% beating 93% target. Capital-light Life mix at 38% trending toward 45% target. Recommend accelerating telematics rollout and bancassurance expansion.`,
+      summary: `Group profitability strong at ${cs()}1,086m 9M25. FinOps validates premium growth of +6.3% YoY. 8 business segments contributing to ${cs()}3.8bn cumulative profit target.`
     };
   }
   
@@ -722,30 +726,30 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'Last Updated': new Date().toLocaleTimeString()
       },
       projectBreakdown: [
-        { name: 'Digital Claims Intake', value: '+€8.2M', budget: '€12.4M' },
-        { name: 'Claims Automation', value: '+€5.7M', budget: '€7.2M' },
-        { name: 'Customer Portal', value: '+€4.1M', budget: '€6.8M' }
+        { name: 'Digital Claims Intake', value: `+${cs()}8.2M`, budget: `${cs()}12.4M` },
+        { name: 'Claims Automation', value: `+${cs()}5.7M`, budget: `${cs()}7.2M` },
+        { name: 'Customer Portal', value: `+${cs()}4.1M`, budget: `${cs()}6.8M` }
       ],
-      insight: 'ROI is trending positive at 64% against an 85% target. VRO agent analysis shows 3 initiatives exceeding expectations, with Claims Automation delivering the highest marginal return. FinOps agent recommends reallocating €2.1M from underperforming initiatives to accelerate top performers.',
+      insight: `ROI is trending positive at 64% against an 85% target. VRO agent analysis shows 3 initiatives exceeding expectations, with Claims Automation delivering the highest marginal return. FinOps agent recommends reallocating ${cs()}2.1M from underperforming initiatives to accelerate top performers.`,
       summary: 'Portfolio ROI performance is on track. The VRO agent identified strong value realization from digital transformation initiatives, while FinOps validates cost efficiency improvements across 8 projects.'
     },
     'net-present-value': {
       label: 'Net Present Value',
       category: 'VRO',
       metrics: {
-        'Current NPV': '€36.25M',
-        'Target (5-year)': '€50M',
+        'Current NPV': `${cs()}36.25M`,
+        'Target (5-year)': `${cs()}50M`,
         'Discount Rate': '8.5%',
         'Confidence Level': '73%',
-        'Variance': '+€36.25M',
+        'Variance': `+${cs()}36.25M`,
         'Projection Period': '5 years'
       },
       projectBreakdown: [
-        { name: 'Longevity Model Upgrade', value: '+€12.4M', budget: '€8.2M' },
-        { name: 'Digital Workplace', value: '+€9.8M', budget: '€5.1M' },
-        { name: 'API Gateway', value: '+€7.2M', budget: '€3.9M' }
+        { name: 'Longevity Model Upgrade', value: `+${cs()}12.4M`, budget: `${cs()}8.2M` },
+        { name: 'Digital Workplace', value: `+${cs()}9.8M`, budget: `${cs()}5.1M` },
+        { name: 'API Gateway', value: `+${cs()}7.2M`, budget: `${cs()}3.9M` }
       ],
-      insight: 'NPV projection shows strong positive trajectory at €36.25M. VRO agent forecasts reaching €50M target within 18 months if current velocity is maintained. Risk-adjusted scenarios show 85% probability of achieving target.',
+      insight: `NPV projection shows strong positive trajectory at ${cs()}36.25M. VRO agent forecasts reaching ${cs()}50M target within 18 months if current velocity is maintained. Risk-adjusted scenarios show 85% probability of achieving target.`,
       summary: 'Net Present Value analysis indicates healthy portfolio value creation. FinOps agent confirms discount rate assumptions are conservative, suggesting actual returns may exceed projections.'
     },
     'timeline-progress': {
@@ -772,22 +776,22 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       label: 'Budget Utilization',
       category: 'VRO',
       metrics: {
-        'Total Utilized': '€41.2M',
-        'Total Budget': '€43.8M',
+        'Total Utilized': `${cs()}41.2M`,
+        'Total Budget': `${cs()}43.8M`,
         'Utilization Rate': '94%',
-        'Baseline (2024)': '€0',
-        'Target (2026)': '€41.2M',
-        'Remaining': '€2.6M',
+        'Baseline (2024)': `${cs()}0`,
+        'Target (2026)': `${cs()}41.2M`,
+        'Remaining': `${cs()}2.6M`,
         'Variance': '+6% efficiency gain'
       },
       projectBreakdown: [
-        { name: 'Claims', value: '€12.2M', budget: '€14.2M' },
-        { name: 'Digital', value: '€9.8M', budget: '€10.5M' },
-        { name: 'Infrastructure', value: '€8.4M', budget: '€8.9M' },
-        { name: 'Analytics', value: '€5.2M', budget: '€5.6M' },
-        { name: 'Other', value: '€5.6M', budget: '€4.6M' }
+        { name: 'Claims', value: `${cs()}12.2M`, budget: `${cs()}14.2M` },
+        { name: 'Digital', value: `${cs()}9.8M`, budget: `${cs()}10.5M` },
+        { name: 'Infrastructure', value: `${cs()}8.4M`, budget: `${cs()}8.9M` },
+        { name: 'Analytics', value: `${cs()}5.2M`, budget: `${cs()}5.6M` },
+        { name: 'Other', value: `${cs()}5.6M`, budget: `${cs()}4.6M` }
       ],
-      insight: 'Budget utilization is healthy at 94% with €2.6M remaining. FinOps agent detected 6% efficiency gains through vendor consolidation. Recommend reallocating €1.2M surplus to high-priority initiatives in Q4.',
+      insight: `Budget utilization is healthy at 94% with ${cs()}2.6M remaining. FinOps agent detected 6% efficiency gains through vendor consolidation. Recommend reallocating ${cs()}1.2M surplus to high-priority initiatives in Q4.`,
       summary: 'Budget tracking shows strong fiscal discipline. FinOps agent confirms no overruns, with cost savings identified in infrastructure and licensing categories.'
     },
     'cycle-time': {
@@ -882,9 +886,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'Last Updated': new Date().toLocaleTimeString()
       },
       projectBreakdown: [
-        { name: 'Claims Digital Transformation', value: '+€12.4M', budget: '€18.2M' },
-        { name: 'Customer Experience Platform', value: '+€8.7M', budget: '€12.1M' },
-        { name: 'Operational Excellence', value: '+€5.2M', budget: '€7.8M' }
+        { name: 'Claims Digital Transformation', value: `+${cs()}12.4M`, budget: `${cs()}18.2M` },
+        { name: 'Customer Experience Platform', value: `+${cs()}8.7M`, budget: `${cs()}12.1M` },
+        { name: 'Operational Excellence', value: `+${cs()}5.2M`, budget: `${cs()}7.8M` }
       ],
       insight: 'Strategic ROI is near target at 84%. VRO agent analysis shows digital transformation initiatives are driving the majority of returns. FinOps recommends continued investment in Claims and CX portfolios.',
       summary: 'Portfolio ROI performance is strong. The VRO agent identified 12 initiatives exceeding expectations with Claims Automation delivering the highest marginal return.'
@@ -1046,7 +1050,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'New This Week': '1'
       },
       projectBreakdown: [
-        { name: 'Catastrophe Event Exposure', value: 'Critical', budget: '€1.2B potential impact' },
+        { name: 'Catastrophe Event Exposure', value: 'Critical', budget: `${cs()}1.2B potential impact` },
         { name: 'Digital Transformation Delays', value: 'Severe', budget: '3 projects affected' },
         { name: 'Regulatory Audit Finding', value: 'Severe', budget: 'Remediation in progress' },
         { name: 'Supply Chain Constraints', value: 'Severe', budget: 'Vendor delays' }
@@ -1057,7 +1061,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         { id: 'risk-3', title: 'Regulatory Audit Finding', severity: 'warning', description: 'Data access control remediation needed', dueDate: '30 days', actionLabel: 'Assign Resources', agent: 'Governance Agent' },
         { id: 'risk-4', title: 'Supply Chain Constraints', severity: 'warning', description: 'Platform delivery delays from suppliers', dueDate: 'Q2 2026', actionLabel: 'Contact Vendors', agent: 'Planning Agent' }
       ],
-      insight: 'Catastrophe Event Exposure is the highest risk with potential €1.2B impact. Risk mitigation program 85% complete. 3 risks have active mitigation plans.',
+      insight: `Catastrophe Event Exposure is the highest risk with potential ${cs()}1.2B impact. Risk mitigation program 85% complete. 3 risks have active mitigation plans.`,
       summary: '4 high-severity risks actively monitored. Risk Agent recommends accelerating risk mitigation completion before peak season.'
     },
     'governance-cro': {
@@ -1111,7 +1115,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       category: 'VRO',
       metrics: {
         'Overall Progress': '67%',
-        'Value Delivered': '€42M',
+        'Value Delivered': `${cs()}42M`,
         'Remaining Work': '33%',
         'Sprint Velocity': '48 pts/sprint',
         'Projected Completion': 'Q3 2026'
@@ -1125,27 +1129,27 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         { id: 'prog-1', title: 'Corporate Projects Delay', severity: 'warning', description: '3 projects showing 5% schedule variance', dueDate: 'Q2 review', actionLabel: 'Review Recovery Plan', agent: 'Planning Agent' }
       ],
       insight: 'Portfolio progress at 67% with Motor Insurance leading. Corporate projects showing slight delay requiring attention.',
-      summary: 'Overall program on track for Q3 2026 completion. VRO Agent validates €42M value delivered.'
+      summary: `Overall program on track for Q3 2026 completion. VRO Agent validates ${cs()}42M value delivered.`
     },
     'planning-budget': {
       label: 'Budget Status',
       category: 'VRO',
       metrics: {
-        'Total Budget': '€156M',
-        'YTD Spend': '€89.4M',
+        'Total Budget': `${cs()}156M`,
+        'YTD Spend': `${cs()}89.4M`,
         'Utilization': '57%',
-        'Forecast EOY': '€148M',
-        'Variance': '-€8M under budget'
+        'Forecast EOY': `${cs()}148M`,
+        'Variance': `-${cs()}8M under budget`
       },
       projectBreakdown: [
-        { name: 'Technology Investments', value: '€52M', budget: '55% spent' },
-        { name: 'Platform Modernization', value: '€64M', budget: '62% spent' },
-        { name: 'Digital Expansion', value: '€40M', budget: '48% spent' }
+        { name: 'Technology Investments', value: `${cs()}52M`, budget: '55% spent' },
+        { name: 'Platform Modernization', value: `${cs()}64M`, budget: '62% spent' },
+        { name: 'Digital Expansion', value: `${cs()}40M`, budget: '48% spent' }
       ],
       pendingAlerts: [
         { id: 'budget-1', title: 'Underspend: Digital Expansion', severity: 'info', description: 'Vendor delays causing budget lag', dueDate: 'Q2 review', actionLabel: 'Reallocate Funds', agent: 'FinOps Agent' }
       ],
-      insight: 'Budget tracking €8M under plan. Digital Expansion underspend due to vendor delays.',
+      insight: `Budget tracking ${cs()}8M under plan. Digital Expansion underspend due to vendor delays.`,
       summary: 'Financial health strong with 57% utilization. FinOps Agent recommends reallocation review.'
     },
     'planning-deadlines': {
@@ -1198,105 +1202,105 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
       label: 'Total Budget',
       category: 'VRO',
       metrics: {
-        'Total Budget': '€2.4B',
-        'Allocated': '€2.1B',
-        'Unallocated': '€300M',
-        'Contingency Reserve': '€180M',
+        'Total Budget': `${cs()}2.4B`,
+        'Allocated': `${cs()}2.1B`,
+        'Unallocated': `${cs()}300M`,
+        'Contingency Reserve': `${cs()}180M`,
         'Capital vs OpEx': '65% / 35%'
       },
       projectBreakdown: [
-        { name: 'Motor Insurance Operations', value: '€1.2B', budget: '50% of total' },
-        { name: 'Non-Motor Insurance Investments', value: '€780M', budget: '33% of total' },
-        { name: 'Corporate & Other', value: '€420M', budget: '17% of total' }
+        { name: 'Motor Insurance Operations', value: `${cs()}1.2B`, budget: '50% of total' },
+        { name: 'Non-Motor Insurance Investments', value: `${cs()}780M`, budget: '33% of total' },
+        { name: 'Corporate & Other', value: `${cs()}420M`, budget: '17% of total' }
       ],
       pendingAlerts: [
-        { id: 'fin-1', title: 'Budget Reallocation Request', severity: 'warning', description: 'Non-Motor requesting €45M from contingency', dueDate: '10 days', actionLabel: 'Review Request', agent: 'FinOps Agent' },
+        { id: 'fin-1', title: 'Budget Reallocation Request', severity: 'warning', description: `Non-Motor requesting ${cs()}45M from contingency`, dueDate: '10 days', actionLabel: 'Review Request', agent: 'FinOps Agent' },
         { id: 'fin-2', title: 'Quarterly Budget Review', severity: 'info', description: 'Q1 close-out variance analysis pending', dueDate: '5 days', actionLabel: 'Schedule Review', agent: 'FinOps Agent' }
       ],
-      insight: '€2.4B total portfolio budget with strong allocation discipline. Contingency reserves healthy at €180M.',
+      insight: `${cs()}2.4B total portfolio budget with strong allocation discipline. Contingency reserves healthy at ${cs()}180M.`,
       summary: 'Budget allocation on track. FinOps Agent monitoring reallocation request from Non-Motor Insurance segment.'
     },
     'finops-spend': {
       label: 'YTD Spend',
       category: 'VRO',
       metrics: {
-        'YTD Spend': '€892M',
+        'YTD Spend': `${cs()}892M`,
         'Budget Utilization': '37%',
-        'Monthly Run Rate': '€148M',
-        'Projected EOY': '€2.2B',
-        'Variance': '-€200M under'
+        'Monthly Run Rate': `${cs()}148M`,
+        'Projected EOY': `${cs()}2.2B`,
+        'Variance': `-${cs()}200M under`
       },
       projectBreakdown: [
-        { name: 'Capital Projects', value: '€580M', budget: '65% of spend' },
-        { name: 'Operating Expenses', value: '€312M', budget: '35% of spend' }
+        { name: 'Capital Projects', value: `${cs()}580M`, budget: '65% of spend' },
+        { name: 'Operating Expenses', value: `${cs()}312M`, budget: '35% of spend' }
       ],
       pendingAlerts: [
         { id: 'spend-1', title: 'Capital Spend Acceleration', severity: 'info', description: 'Platform modernization projects need Q2 spend ramp-up', dueDate: 'Q2 2026', actionLabel: 'Review Schedule', agent: 'FinOps Agent' }
       ],
-      insight: 'YTD spend at €892M with healthy utilization rate. Projected to finish €200M under budget.',
+      insight: `YTD spend at ${cs()}892M with healthy utilization rate. Projected to finish ${cs()}200M under budget.`,
       summary: 'Spending discipline strong across all segments. FinOps Agent tracking monthly run rates.'
     },
     'finops-forecast': {
       label: 'Forecast',
       category: 'VRO',
       metrics: {
-        'Current Forecast': '€2.2B',
-        'Original Budget': '€2.4B',
-        'Favorable Variance': '€200M',
+        'Current Forecast': `${cs()}2.2B`,
+        'Original Budget': `${cs()}2.4B`,
+        'Favorable Variance': `${cs()}200M`,
         'Confidence Level': '87%',
-        'Risk Adjustment': '-€50M'
+        'Risk Adjustment': `-${cs()}50M`
       },
       projectBreakdown: [
-        { name: 'Committed Spend', value: '€1.8B', budget: '82% of forecast' },
-        { name: 'Planned Spend', value: '€320M', budget: '14% of forecast' },
-        { name: 'Contingency', value: '€80M', budget: '4% of forecast' }
+        { name: 'Committed Spend', value: `${cs()}1.8B`, budget: '82% of forecast' },
+        { name: 'Planned Spend', value: `${cs()}320M`, budget: '14% of forecast' },
+        { name: 'Contingency', value: `${cs()}80M`, budget: '4% of forecast' }
       ],
       pendingAlerts: [
         { id: 'fore-1', title: 'Forecast Model Update', severity: 'info', description: 'Incorporate Q1 actuals into projection', dueDate: '3 days', actionLabel: 'Run Update', agent: 'FinOps Agent' }
       ],
-      insight: 'Forecast showing €200M favorable variance. High confidence at 87% based on committed spend.',
+      insight: `Forecast showing ${cs()}200M favorable variance. High confidence at 87% based on committed spend.`,
       summary: 'Financial outlook positive. FinOps Agent recommends updating model with Q1 actuals.'
     },
     'finops-savings': {
       label: 'Savings Identified',
       category: 'VRO',
       metrics: {
-        'Total Savings': '€67M',
-        'Realized': '€42M',
-        'In Progress': '€18M',
-        'Identified': '€7M',
+        'Total Savings': `${cs()}67M`,
+        'Realized': `${cs()}42M`,
+        'In Progress': `${cs()}18M`,
+        'Identified': `${cs()}7M`,
         'ROI': '340%'
       },
       projectBreakdown: [
-        { name: 'Procurement Optimization', value: '€28M', budget: 'Realized' },
-        { name: 'Process Automation', value: '€22M', budget: 'In Progress' },
-        { name: 'Vendor Consolidation', value: '€17M', budget: 'Identified' }
+        { name: 'Procurement Optimization', value: `${cs()}28M`, budget: 'Realized' },
+        { name: 'Process Automation', value: `${cs()}22M`, budget: 'In Progress' },
+        { name: 'Vendor Consolidation', value: `${cs()}17M`, budget: 'Identified' }
       ],
       pendingAlerts: [
         { id: 'save-1', title: 'Vendor Consolidation Opportunity', severity: 'info', description: '3 overlapping contracts identified', dueDate: '30 days', actionLabel: 'Review Contracts', agent: 'FinOps Agent' }
       ],
-      insight: '€67M in savings identified with 63% already realized. Vendor consolidation next opportunity.',
+      insight: `${cs()}67M in savings identified with 63% already realized. Vendor consolidation next opportunity.`,
       summary: 'Strong savings performance with 340% ROI. FinOps Agent tracking pipeline of opportunities.'
     },
     'finops-profit': {
       label: 'Group Profit',
       category: 'VRO',
       metrics: {
-        'Total Profit': '€8.2B',
-        'Motor Insurance': '€4.8B',
-        'Non-Motor Insurance': '€2.9B',
+        'Total Profit': `${cs()}8.2B`,
+        'Motor Insurance': `${cs()}4.8B`,
+        'Non-Motor Insurance': `${cs()}2.9B`,
         'YoY Growth': '+12%',
         'Margin': '18.5%'
       },
       projectBreakdown: [
-        { name: 'Motor Insurance', value: '€4.8B', budget: '59% of profit' },
-        { name: 'Non-Motor Insurance', value: '€2.9B', budget: '35% of profit' },
-        { name: 'Corporate & Other', value: '€500M', budget: '6% of profit' }
+        { name: 'Motor Insurance', value: `${cs()}4.8B`, budget: '59% of profit' },
+        { name: 'Non-Motor Insurance', value: `${cs()}2.9B`, budget: '35% of profit' },
+        { name: 'Corporate & Other', value: `${cs()}500M`, budget: '6% of profit' }
       ],
       pendingAlerts: [
         { id: 'profit-1', title: 'Q1 Earnings Prep', severity: 'info', description: 'Board presentation materials due for review', dueDate: '12 days', actionLabel: 'Review Materials', agent: 'FinOps Agent' }
       ],
-      insight: '€8.2B group profit with strong 12% YoY growth. Motor Insurance segment leading contribution.',
+      insight: `${cs()}8.2B group profit with strong 12% YoY growth. Motor Insurance segment leading contribution.`,
       summary: 'Profitability on track. VRO Agent monitoring value creation across all segments.'
     },
     'ocm-readiness': {
@@ -1460,40 +1464,40 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'Complete': '8/12',
         'In Progress': '3',
         'At Risk': '1',
-        'Value Delivered': '€86M',
-        'Remaining Value': '€42M'
+        'Value Delivered': `${cs()}86M`,
+        'Remaining Value': `${cs()}42M`
       },
       projectBreakdown: [
-        { name: 'Workflow Automation', value: 'Complete', budget: '€32M value' },
-        { name: 'Data Platform', value: 'Complete', budget: '€28M value' },
-        { name: 'Customer Portal', value: 'In Progress', budget: '€18M value' },
-        { name: 'Field Mobility', value: 'At Risk', budget: '€8M value' }
+        { name: 'Workflow Automation', value: 'Complete', budget: `${cs()}32M value` },
+        { name: 'Data Platform', value: 'Complete', budget: `${cs()}28M value` },
+        { name: 'Customer Portal', value: 'In Progress', budget: `${cs()}18M value` },
+        { name: 'Field Mobility', value: 'At Risk', budget: `${cs()}8M value` }
       ],
       pendingAlerts: [
         { id: 'init-1', title: 'Field Mobility at Risk', severity: 'critical', description: 'Device procurement delays impacting rollout', dueDate: '30 days', actionLabel: 'Expedite Procurement', agent: 'TMO Agent' }
       ],
-      insight: '8 of 12 initiatives complete delivering €86M in value. Field Mobility at risk.',
+      insight: `8 of 12 initiatives complete delivering ${cs()}86M in value. Field Mobility at risk.`,
       summary: '67% initiative completion rate. TMO Agent escalating Field Mobility procurement issue.'
     },
     'tmo-value': {
       label: 'Value Impact',
       category: 'VRO',
       metrics: {
-        'Total Value': '€128M',
-        'Realized': '€86M',
-        'Projected': '€42M',
-        'Cost Savings': '€62M',
-        'Revenue Impact': '€66M'
+        'Total Value': `${cs()}128M`,
+        'Realized': `${cs()}86M`,
+        'Projected': `${cs()}42M`,
+        'Cost Savings': `${cs()}62M`,
+        'Revenue Impact': `${cs()}66M`
       },
       projectBreakdown: [
-        { name: 'Operational Efficiency', value: '€48M', budget: 'Realized' },
-        { name: 'Customer Experience', value: '€38M', budget: 'Realized' },
-        { name: 'New Capabilities', value: '€42M', budget: 'Projected' }
+        { name: 'Operational Efficiency', value: `${cs()}48M`, budget: 'Realized' },
+        { name: 'Customer Experience', value: `${cs()}38M`, budget: 'Realized' },
+        { name: 'New Capabilities', value: `${cs()}42M`, budget: 'Projected' }
       ],
       pendingAlerts: [
         { id: 'value-1', title: 'Projected Value Validation', severity: 'info', description: 'Q2 value realization tracking due', dueDate: '21 days', actionLabel: 'Schedule Review', agent: 'VRO Agent' }
       ],
-      insight: '€128M total value impact with 67% already realized. On track to exceed targets.',
+      insight: `${cs()}128M total value impact with 67% already realized. On track to exceed targets.`,
       summary: 'Value realization exceeding expectations. VRO Agent validating projected value pipeline.'
     },
     'tmo-at-risk': {
@@ -1504,19 +1508,19 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
         'Critical': '1',
         'High': '1',
         'Medium': '1',
-        'Value at Risk': '€12M'
+        'Value at Risk': `${cs()}12M`
       },
       projectBreakdown: [
-        { name: 'Field Mobility', value: 'Critical', budget: '€8M at risk' },
-        { name: 'Analytics Rollout', value: 'High', budget: '€3M at risk' },
-        { name: 'Training Platform', value: 'Medium', budget: '€1M at risk' }
+        { name: 'Field Mobility', value: 'Critical', budget: `${cs()}8M at risk` },
+        { name: 'Analytics Rollout', value: 'High', budget: `${cs()}3M at risk` },
+        { name: 'Training Platform', value: 'Medium', budget: `${cs()}1M at risk` }
       ],
       pendingAlerts: [
         { id: 'atrisk-1', title: 'Field Mobility Critical', severity: 'critical', description: 'Device shortage blocking Phase 2 rollout', dueDate: 'Immediate', actionLabel: 'Emergency Meeting', agent: 'TMO Agent' },
         { id: 'atrisk-2', title: 'Analytics Rollout Delayed', severity: 'warning', description: 'Data quality issues in 2 regions', dueDate: '14 days', actionLabel: 'Assign Data Team', agent: 'TMO Agent' },
         { id: 'atrisk-3', title: 'Training Platform Upgrade', severity: 'info', description: 'Vendor timeline slipped by 2 weeks', dueDate: '30 days', actionLabel: 'Negotiate Timeline', agent: 'Planning Agent' }
       ],
-      insight: '3 items at risk with €12M value exposure. Field Mobility is most critical.',
+      insight: `3 items at risk with ${cs()}12M value exposure. Field Mobility is most critical.`,
       summary: 'Risk exposure manageable. TMO Agent coordinating recovery actions across all at-risk items.'
     }
   };
@@ -1558,15 +1562,15 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
   const resolvedEntityId = parsedMetricName ? (metricLabelToKey[parsedMetricName.toLowerCase()] || parsedEntityId) : parsedEntityId;
 
   const actionNarratives: Record<string, string> = {
-    'current-roi': 'Accelerate Claims Automation and Customer Portal rollouts — these two initiatives account for 77% of portfolio returns. Redirect €2.1M from underperforming Digital Workplace workstreams into Claims Digitalization, where every €1 invested is returning €1.64.',
-    'net-present-value': 'Lock in the Longevity Model Upgrade gains by completing UAT this quarter — it alone contributes €12.4M of the €36.25M NPV. Delay risks a 15% NPV erosion due to discount rate sensitivity. Bring the API Gateway integration forward to capture an additional €3M in projected savings.',
+    'current-roi': `Accelerate Claims Automation and Customer Portal rollouts — these two initiatives account for 77% of portfolio returns. Redirect ${cs()}2.1M from underperforming Digital Workplace workstreams into Claims Digitalization, where every ${cs()}1 invested is returning ${cs()}1.64.`,
+    'net-present-value': `Lock in the Longevity Model Upgrade gains by completing UAT this quarter — it alone contributes ${cs()}12.4M of the ${cs()}36.25M NPV. Delay risks a 15% NPV erosion due to discount rate sensitivity. Bring the API Gateway integration forward to capture an additional ${cs()}3M in projected savings.`,
     'timeline-progress': 'Resolve the 3 integration blockers holding up Phase 2 completion: data migration validation, vendor API access, and environment provisioning. Run parallel workstreams for integration testing to recover the 6% schedule variance before Phase 3 kickoff.',
-    'budget-utilization': 'Reallocate €1.2M surplus from Infrastructure (running 5.6% under budget) into the Analytics and Digital portfolios, which have the highest marginal ROI. Close out 2 completed vendor contracts to release committed but unspent funds.',
+    'budget-utilization': `Reallocate ${cs()}1.2M surplus from Infrastructure (running 5.6% under budget) into the Analytics and Digital portfolios, which have the highest marginal ROI. Close out 2 completed vendor contracts to release committed but unspent funds.`,
     'cycle-time': 'Reduce the Testing & QA bottleneck (4.8 days of the 19-day cycle) by implementing automated regression suites and parallel test execution. Target: bring total cycle time from 19 to 14 days by end of Q2, with Code Review streamlined through async review tooling.',
     'flow-efficiency': 'Maintain the 69% flow efficiency — already 19 points above target. Focus optimization on the Testing phase (62% efficiency) by reducing handoff wait times between Development and QA. Deploy automated deployment pipelines to keep Deployment at its current 82% efficiency.',
     'throughput': 'Close the 14-item gap to target by scaling the team with 2 additional feature squads and investing in CI/CD automation. Shift 30% of bug-fix capacity to proactive tech-debt reduction, which has shown a 1.4x multiplier effect on feature throughput in prior sprints.',
     'wip-items': 'Hold WIP at 9 items — within the 12-item limit and approaching the 8-item target. Use the 3 available slots strategically for high-priority PI objectives only. Avoid starting new low-priority items until at least 2 current items move to deployment.',
-    'vro-metric-001': 'Push Strategic ROI from 84% to the 85% target by accelerating the Customer Experience Platform (currently +€8.7M vs €12.1M budget). The remaining 1% gap can be closed by completing 2 delayed CX features that together unlock €1.8M in projected value.',
+    'vro-metric-001': `Push Strategic ROI from 84% to the 85% target by accelerating the Customer Experience Platform (currently +${cs()}8.7M vs ${cs()}12.1M budget). The remaining 1% gap can be closed by completing 2 delayed CX features that together unlock ${cs()}1.8M in projected value.`,
     'vro-metric-002': 'Improve delivery predictability from 80% to 90% by reducing scope volatility in the 6 amber-status projects. Implement stricter PI commitment protocols — the 3 red projects (58% predictability) need dedicated Scrum Masters and weekly executive check-ins.',
     'vro-metric-003': 'Focus on Objective 4 (78%) which is pulling down the 88% overall OKR achievement. Assign a dedicated cross-functional team to the 3 lagging Key Results. The other 3 objectives are exceeding targets and can be maintained with current resource levels.',
     'vro-metric-004': 'Intervene immediately on the 3 red-status projects (13% of portfolio) dragging success rate to 61%. Assign TMO recovery leads, reset milestones, and escalate vendor-related blockers. Converting just 2 amber projects to green would lift the rate to 70%.',
@@ -1574,17 +1578,17 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     'governance-decisions': 'Complete the Environmental Compliance Audit review within 4 days to maintain the 87% on-time governance rate. Queue the next cycle decisions early to avoid end-of-quarter bottlenecks.',
     'governance-pending': 'Prioritize the Environmental Compliance Audit (due in 4 days) — regulatory submission deadline is non-negotiable. Begin Regulatory Attestation scheduling now to avoid last-minute resource conflicts.',
     'governance-compliance': 'Close the Solvency II reporting gap (91% vs 95% target) by completing the risk data integration project. ANIA Standards (89%) need a dedicated compliance workstream in Q2 to reach target.',
-    'governance-high-risks': 'Accelerate the remaining 15% of the Catastrophe Event Exposure mitigation plan — this is the €1.2B exposure item. Assign dedicated resources to the Regulatory Audit Finding remediation (data access controls) before the 30-day regulatory deadline.',
+    'governance-high-risks': `Accelerate the remaining 15% of the Catastrophe Event Exposure mitigation plan — this is the ${cs()}1.2B exposure item. Assign dedicated resources to the Regulatory Audit Finding remediation (data access controls) before the 30-day regulatory deadline.`,
     'governance-cro': 'Resolve the 2 executive escalations this week: Claims Reliability decision (3-day deadline) and Vendor Contract renegotiation (7-day deadline). Schedule the CRO quarterly risk review for February to maintain governance cadence.',
     'planning-phase': 'Secure 3 senior developers for Phase 4 (Testing) preparation — resource request due in 14 days. Follow up on the external API access dependency with the vendor to unblock integration work in the current Development phase.',
     'planning-progress': 'Address the 5% schedule variance in Corporate Projects (61% complete vs 72% for Motor). Conduct a recovery planning session with the 3 delayed project leads. Motor Insurance is ahead and can serve as a template for process improvements.',
-    'planning-budget': 'Reallocate a portion of the €8M underspend from Digital Expansion (48% spent) to Technology Investments (55% spent) where ROI is proven. Resolve vendor delays causing the Digital Expansion budget lag.',
+    'planning-budget': `Reallocate a portion of the ${cs()}8M underspend from Digital Expansion (48% spent) to Technology Investments (55% spent) where ROI is proven. Resolve vendor delays causing the Digital Expansion budget lag.`,
     'planning-deadlines': 'Escalate the System Cutover (due in 35 days, at risk due to integration testing delays) to the TMO for recovery planning. Close the Vendor Contract negotiation (14 days) to unblock downstream work. Document lessons from the Q1 missed milestone.',
     'planning-projects': 'Focus recovery efforts on the 2 red-status projects: Legacy Migration (data validation blocker) and Customer Portal (vendor resource gap). The 4 amber projects need weekly status reviews to prevent further deterioration.',
-    'finops-budget': 'Review the €300M unallocated budget against the pipeline of approved but unfunded initiatives. Prioritize allocation to initiatives with the highest strategic alignment scores from the VRO.',
-    'finops-spend': 'Ramp up Digital Expansion spend in Q2 — currently at 48% utilization versus the 65% plan. The €200M projected underspend signals vendor delivery delays that need executive escalation to avoid carrying unspent capital into Q4.',
-    'finops-forecast': 'Update the forecast model with Q1 actuals within 3 days to maintain 87% confidence level. The €200M favorable variance is mostly from timing — committed spend at €1.8B will accelerate in H2, so the true savings are closer to €80M.',
-    'finops-savings': 'Execute the 3 overlapping vendor contracts consolidation (€17M identified savings) within 30 days. Procurement Optimization (€28M realized) proves the playbook works — apply the same approach to Process Automation to convert the €18M in-progress savings to realized.',
+    'finops-budget': `Review the ${cs()}300M unallocated budget against the pipeline of approved but unfunded initiatives. Prioritize allocation to initiatives with the highest strategic alignment scores from the VRO.`,
+    'finops-spend': `Ramp up Digital Expansion spend in Q2 — currently at 48% utilization versus the 65% plan. The ${cs()}200M projected underspend signals vendor delivery delays that need executive escalation to avoid carrying unspent capital into Q4.`,
+    'finops-forecast': `Update the forecast model with Q1 actuals within 3 days to maintain 87% confidence level. The ${cs()}200M favorable variance is mostly from timing — committed spend at ${cs()}1.8B will accelerate in H2, so the true savings are closer to ${cs()}80M.`,
+    'finops-savings': `Execute the 3 overlapping vendor contracts consolidation (${cs()}17M identified savings) within 30 days. Procurement Optimization (${cs()}28M realized) proves the playbook works — apply the same approach to Process Automation to convert the ${cs()}18M in-progress savings to realized.`,
     'finops-profit': 'Prepare Q1 earnings board materials (due in 12 days) highlighting the 12% YoY growth and Motor Insurance contribution at 59% of total profit. Flag the Corporate segment (6% of profit) as an area for strategic review to improve margin contribution.',
     'ocm-readiness': 'Address the Cultural Adoption gap (62%) through targeted field interventions — this is the weakest dimension dragging overall readiness to 72%. Schedule town halls in the 3 lowest-scoring regions and deploy change champions from the Leadership group (89% aligned) to mentor field teams.',
     'ocm-training': 'Send completion reminders to the 298 employees who haven\'t started mandatory Process Change Training. Prioritize the 890 in-progress enrollees to finish within 21 days. Compliance Training (98%) shows the model works when deadlines are enforced.',
@@ -1593,9 +1597,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     'ocm-staff': 'Increase change support capacity for the 3,200 high-impact employees — the current 1:85 support ratio is stretched thin for this group. Motor Insurance Operations (9,200 impacted staff, 56% of total) needs dedicated OCM resources during the peak transition period.',
     'tmo-adoption': 'Launch a targeted mobile app adoption campaign for field crews — at 65%, it\'s the lowest adoption category and 20 points below target. Digital Workflows (82%) show strong adoption when training is role-specific, so replicate that approach for mobile.',
     'tmo-users': 'Identify 150 additional power user candidates from the 8,900 daily active users to grow the power user base from 1,850 to 2,000. Focus on Motor Insurance users (8,100 total) where daily engagement is highest and power user conversion potential is strongest.',
-    'tmo-initiatives': 'Expedite device procurement for the Field Mobility initiative (Critical, €8M at risk) — this is the only at-risk item blocking the initiative portfolio. The 8 completed initiatives (€86M delivered) demonstrate strong execution capability when supply chain is secure.',
-    'tmo-value': 'Validate the €42M projected value pipeline in the Q2 review (due in 21 days). The €86M already realized (67% of total) provides a strong foundation. Focus validation on New Capabilities (€42M projected) which has the highest uncertainty.',
-    'tmo-at-risk': 'Convene an emergency meeting on the Field Mobility device shortage (Critical, €8M at risk) — this is the highest-value risk item. Assign a dedicated data quality team to the Analytics Rollout issues in 2 regions (€3M at risk). Negotiate the Training Platform vendor timeline slip (€1M at risk).',
+    'tmo-initiatives': `Expedite device procurement for the Field Mobility initiative (Critical, ${cs()}8M at risk) — this is the only at-risk item blocking the initiative portfolio. The 8 completed initiatives (${cs()}86M delivered) demonstrate strong execution capability when supply chain is secure.`,
+    'tmo-value': `Validate the ${cs()}42M projected value pipeline in the Q2 review (due in 21 days). The ${cs()}86M already realized (67% of total) provides a strong foundation. Focus validation on New Capabilities (${cs()}42M projected) which has the highest uncertainty.`,
+    'tmo-at-risk': `Convene an emergency meeting on the Field Mobility device shortage (Critical, ${cs()}8M at risk) — this is the highest-value risk item. Assign a dedicated data quality team to the Analytics Rollout issues in 2 regions (${cs()}3M at risk). Negotiate the Training Platform vendor timeline slip (${cs()}1M at risk).`,
   };
 
   const metricToProjects: Record<string, string[]> = {
@@ -1900,7 +1904,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-emerald-700">€{Math.round(enrichedProject.budget.spent * 0.6)}m</span>
+                                <span className="text-sm font-bold text-emerald-700">${cs()}{Math.round(enrichedProject.budget.spent * 0.6)}m</span>
                               </div>
                               <Progress value={60} className="h-1.5 mt-1" />
                             </div>
@@ -1971,7 +1975,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-teal-700">€{portfolioData.valueRealized}m</span>
+                                <span className="text-sm font-bold text-teal-700">${cs()}{portfolioData.valueRealized}m</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Programs</span>

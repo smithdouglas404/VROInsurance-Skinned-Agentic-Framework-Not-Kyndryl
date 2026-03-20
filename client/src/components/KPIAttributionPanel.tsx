@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 interface DbKpi {
   id: string;
@@ -54,7 +58,7 @@ const SEED_KPIS = [
     baselineValue: '9171',
     targetValue: '10600',
     currentValue: '9850',
-    unit: '€m',
+    unit: `${cs()}m`,
     trend: 'up',
     description: 'Total gross written premiums across Non-Life and Life segments',
     dataSource: 'Consolidated Financial Report',
@@ -93,7 +97,7 @@ const SEED_KPIS = [
     baselineValue: '9.2',
     targetValue: '10.6',
     currentValue: '9.8',
-    unit: '€B',
+    unit: `${cs()}B`,
     trend: 'up',
     description: 'Non-Life GWP growth toward Strategic Plan target',
     dataSource: 'Strategic Plan',
@@ -195,10 +199,10 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
     initiative: 'AI/ML Motor Pricing Engine',
     kpiImpact: [
       { kpi: 'Combined Ratio', contribution: '-1.8pp', confidence: 92 },
-      { kpi: 'Non-Life Premium Growth', contribution: '+€320M', confidence: 88 },
+      { kpi: 'Non-Life Premium Growth', contribution: `+${cs()}320M`, confidence: 88 },
       { kpi: 'Telematics Penetration', contribution: '+6%', confidence: 85 }
     ],
-    totalValue: '€580M',
+    totalValue: `${cs()}580M`,
     evidenceStrength: 'strong'
   },
   {
@@ -208,16 +212,16 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
       { kpi: 'Customer Retention Rate', contribution: '+2.1%', confidence: 85 },
       { kpi: 'Combined Ratio', contribution: '-0.8pp', confidence: 82 }
     ],
-    totalValue: '€420M',
+    totalValue: `${cs()}420M`,
     evidenceStrength: 'strong'
   },
   {
     initiative: 'Enterprise Portal Distribution Platform',
     kpiImpact: [
-      { kpi: 'Non-Life Premium Growth', contribution: '+€280M', confidence: 88 },
+      { kpi: 'Non-Life Premium Growth', contribution: `+${cs()}280M`, confidence: 88 },
       { kpi: 'Customer Self-Service Rate', contribution: '+12%', confidence: 78 }
     ],
-    totalValue: '€350M',
+    totalValue: `${cs()}350M`,
     evidenceStrength: 'moderate'
   }
 ];
@@ -340,10 +344,10 @@ export function KPIAttributionPanel() {
   const formatValueWithUnit = (value: string | null, unit: string | null): string => {
     if (!value) return '—';
     const u = unit || '';
-    if (u === '€m' || u === '€M') return `€${value}M`;
-    if (u === '€B') return `€${value}B`;
+    if (u === `${cs()}m` || u === `${cs()}M`) return `${cs()}${value}M`;
+    if (u === `${cs()}B`) return `${cs()}${value}B`;
     if (u === '%') return `${value}%`;
-    if (u.startsWith('€')) return `€${value}${u.slice(1).toUpperCase()}`;
+    if (u.startsWith(`${cs()}`)) return `${cs()}${value}${u.slice(1).toUpperCase()}`;
     return `${value}${u}`;
   };
 

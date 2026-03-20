@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // Insurance Group Consolidated Financial Data - 9M25 Actuals with Strategic Plan Targets
 // Sources: 9M25 Consolidated Results (7 Nov 2025)
 //          Enterprise Corporate Presentation December 2025
@@ -6,9 +10,9 @@ export const lgAnnualReportData = {
   prtVolume: { 
     actual2023: 15.1,
     baseline2024: 15.6,
-    actual2025: 16.9,   // 9M25 annualized: €12,644m × 4/3
+    actual2025: 16.9,   // 9M25 annualized: ${cs()}12,644m × 4/3
     target2027: 18.0,
-    unit: "€bn", 
+    unit: `${cs()}bn`, 
     source: "9M25 Consolidated Results (7 Nov 2025), p.5" 
   },
   combinedRatio: {
@@ -24,7 +28,7 @@ export const lgAnnualReportData = {
     baseline2024: 35, 
     actual2025: 110, 
     target2027: 200, 
-    unit: "€m", 
+    unit: `${cs()}m`, 
     source: "Enterprise Corporate Presentation December 2025, p.34" 
   },
   claimsSettlement: { 
@@ -48,7 +52,7 @@ export const lgAnnualReportData = {
     baseline2024: 165, 
     actual2025: 240, 
     target2027: 350, 
-    unit: "€m", 
+    unit: `${cs()}m`, 
     source: "Enterprise Corporate Presentation December 2025, p.45" 
   },
   benefitsRealization: { 
@@ -70,9 +74,9 @@ export const lgAnnualReportData = {
   operatingProfit: {
     actual2023: 1331,
     baseline2024: 1119,
-    actual2025: 1448,   // 9M25: €1,086m annualized ×4/3
-    target2027: 1267,   // €3.8bn cumulative / 3 years
-    unit: "€m",
+    actual2025: 1448,   // 9M25: ${cs()}1,086m annualized ×4/3
+    target2027: 1267,   // ${cs()}3.8bn cumulative / 3 years
+    unit: `${cs()}m`,
     source: "9M25 Consolidated Results (7 Nov 2025), p.5"
   }
 };
@@ -81,7 +85,7 @@ export const lgAnnualReportData = {
 // Source: Regulatory Italian Insurance Data 2024, ANIA Industry Report
 export interface IndustryCompetitor {
   name: string;
-  prtVolume2024: number;  // GWP (€bn)
+  prtVolume2024: number;  // GWP (${cs()}bn)
   transactions2024: number;
   marketShare: number;  // %
   notableDeals: string[];
@@ -94,7 +98,7 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 16.9,
     transactions2024: 12.8,
     marketShare: 18.0,
-    notableDeals: ["Partner Bankssurance €1.2bn", "Health Platform Health €890m", "Linear Direct €650m"],
+    notableDeals: [`Partner Bankssurance ${cs()}1.2bn`, `Health Platform Health ${cs()}890m`, `Linear Direct ${cs()}650m`],
     strengths: ["Italian market leader", "Largest agency network", "Integrated bancassurance model"]
   },
   {
@@ -102,7 +106,7 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 14.8,
     transactions2024: 11.5,
     marketShare: 17.5,
-    notableDeals: ["Cattolica integration €2.1bn", "Pan-European life portfolio €1.8bn"],
+    notableDeals: [`Cattolica integration ${cs()}2.1bn`, `Pan-European life portfolio ${cs()}1.8bn`],
     strengths: ["Global presence", "Strong life insurance", "Diversified portfolio"]
   },
   {
@@ -110,7 +114,7 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 8.2,
     transactions2024: 6.4,
     marketShare: 9.7,
-    notableDeals: ["Corporate motor fleet €580m", "Industrial risk portfolio €420m"],
+    notableDeals: [`Corporate motor fleet ${cs()}580m`, `Industrial risk portfolio ${cs()}420m`],
     strengths: ["German parent backing", "Corporate segment leader", "Advanced analytics"]
   },
   {
@@ -118,7 +122,7 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 7.5,
     transactions2024: 8.2,
     marketShare: 8.9,
-    notableDeals: ["Poste Vita savings €3.5bn", "PostePay protection €280m"],
+    notableDeals: [`Poste Vita savings ${cs()}3.5bn`, `PostePay protection ${cs()}280m`],
     strengths: ["Largest distribution network", "Mass market reach", "Digital-first approach"]
   },
   {
@@ -126,7 +130,7 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 5.2,
     transactions2024: 4.1,
     marketShare: 6.1,
-    notableDeals: ["SME package €350m", "Agricultural insurance €220m"],
+    notableDeals: [`SME package ${cs()}350m`, `Agricultural insurance ${cs()}220m`],
     strengths: ["Regional expertise", "Mutual heritage", "Swiss reinsurance backing"]
   },
   {
@@ -134,21 +138,21 @@ export const industryBenchmarks: IndustryCompetitor[] = [
     prtVolume2024: 4.1,
     transactions2024: 3.5,
     marketShare: 4.8,
-    notableDeals: ["Piemonte motor portfolio €280m", "Group health schemes €180m"],
+    notableDeals: [`Piemonte motor portfolio ${cs()}280m`, `Group health schemes ${cs()}180m`],
     strengths: ["Mutual structure", "Regional loyalty", "Conservative underwriting"]
   }
 ];
 
 // Italian Insurance Market Totals
 export const ukPrtMarketData = {
-  totalVolume2023: 129,  // €bn - Italian insurance GWP 2023
-  totalVolume2024: 151.4,  // €bn - Italian insurance GWP 2024 (up 17.3%)
+  totalVolume2023: 129,  // ${cs()}bn - Italian insurance GWP 2023
+  totalVolume2024: 151.4,  // ${cs()}bn - Italian insurance GWP 2024 (up 17.3%)
   totalTransactions2024: 85,  // Policies in force (millions)
-  avgDealSize2024: 1730,  // €m average premium per company
-  largeDeals2024: 12,  // Companies with GWP over €3bn
+  avgDealSize2024: 1730,  // ${cs()}m average premium per company
+  largeDeals2024: 12,  // Companies with GWP over ${cs()}3bn
   marketGrowthRate: 17.3,  // % actual 2024 growth
-  projectedVolume2025: 168,  // €bn estimated (based on 14.5% growth in Q1 2025)
-  unit: "€bn",
+  projectedVolume2025: 168,  // ${cs()}bn estimated (based on 14.5% growth in Q1 2025)
+  unit: `${cs()}bn`,
   source: "Regulatory/ANIA Italian Insurance Market Data 2024, 9M25 Consolidated Results (7 Nov 2025)"
 };
 
@@ -166,7 +170,7 @@ export const lgYearOverYearData = [
 // Source: 9M25 Consolidated Results (7 Nov 2025)
 // ============================================================================
 
-// Segment Operating Profit (€m)
+// Segment Operating Profit (${cs()}m)
 // Source: 9M25 Consolidated Results (7 Nov 2025)
 export interface DivisionalProfit {
   division: string;
@@ -185,13 +189,13 @@ export const divisionalProfitData: DivisionalProfit[] = [
 ];
 
 export const groupFinancials = {
-  coreOperatingProfit: { value2023: 757, value2024: 1086, change: 43.5, unit: "€m" },
-  totalOperatingProfit: { value2023: 792, value2024: 1086, change: 37.1, unit: "€m" },
-  dividendPerShare: { value2023: 0.37, value2024: 0.46, change: 24, unit: "€" },
+  coreOperatingProfit: { value2023: 757, value2024: 1086, change: 43.5, unit: `${cs()}m` },
+  totalOperatingProfit: { value2023: 792, value2024: 1086, change: 37.1, unit: `${cs()}m` },
+  dividendPerShare: { value2023: 0.37, value2024: 0.46, change: 24, unit: `${cs()}` },
   coreEPSGrowth: { value2024: 37.1, unit: "%" },
   solvencyIICoverage: { value2024: 220, unit: "%" },
-  netSurplusGeneration: { value2023: 8133, value2024: 9938, unit: "€m" },
-  operationalSurplusGeneration: { value2023: 9628, value2024: 10230, unit: "€m" },
+  netSurplusGeneration: { value2023: 8133, value2024: 9938, unit: `${cs()}m` },
+  operationalSurplusGeneration: { value2023: 9628, value2024: 10230, unit: `${cs()}m` },
   source: "9M25 Consolidated Results (7 Nov 2025), Group Highlights p.5"
 };
 
@@ -214,11 +218,11 @@ export const aumBreakdown: AUMSegment[] = [
 
 // Italian Insurance Market Distribution
 export const globalPRTData = {
-  totalGlobal2024: 60.1,  // €bn insurance investments at 30/9/2025
-  motorGWP2024: 3.3,     // Motor premiums 9M25: €3,301m
-  nonMotorGWP2024: 2.6,  // Non-Motor excl Health: €2,559m
-  healthGWP2024: 0.9,    // Health: €923m
-  lifeGWP2024: 5.9,      // Life: €5,862m
+  totalGlobal2024: 60.1,  // ${cs()}bn insurance investments at 30/9/2025
+  motorGWP2024: 3.3,     // Motor premiums 9M25: ${cs()}3,301m
+  nonMotorGWP2024: 2.6,  // Non-Motor excl Health: ${cs()}2,559m
+  healthGWP2024: 0.9,    // Health: ${cs()}923m
+  lifeGWP2024: 5.9,      // Life: ${cs()}5,862m
   combinedRatio2024: 93.5,  // 9M25 actual
   solvencyII2024: 220,      // Group
   solvencyIIInsurance: 265,  // Insurance Group
@@ -235,13 +239,13 @@ export interface StrategicTarget {
 }
 
 export const strategicTargets2027: StrategicTarget[] = [
-  { metric: "Non-Life Premiums", current2024: 9.0, target2028: "10.6", unit: "€bn", progress: 68 },
+  { metric: "Non-Life Premiums", current2024: 9.0, target2028: "10.6", unit: `${cs()}bn`, progress: 68 },
   { metric: "Combined Ratio", current2024: 93.5, target2028: "92.0", unit: "%", progress: 85 },
-  { metric: "Motor Premium", current2024: 4.4, target2028: "4.9", unit: "€bn", progress: 82 },
-  { metric: "Health Premium", current2024: 1.2, target2028: "1.4", unit: "€bn", progress: 79 },
-  { metric: "Life New Business Value", current2024: 0.23, target2028: "1.0", unit: "€bn", progress: 23 },
-  { metric: "Cumulative Net Profit (2025-27)", current2024: 1.1, target2028: "3.8", unit: "€bn", progress: 29 },
-  { metric: "Cumulative Dividends", current2024: 0.46, target2028: "2.2", unit: "€bn", progress: 21 },
+  { metric: "Motor Premium", current2024: 4.4, target2028: "4.9", unit: `${cs()}bn`, progress: 82 },
+  { metric: "Health Premium", current2024: 1.2, target2028: "1.4", unit: `${cs()}bn`, progress: 79 },
+  { metric: "Life New Business Value", current2024: 0.23, target2028: "1.0", unit: `${cs()}bn`, progress: 23 },
+  { metric: "Cumulative Net Profit (2025-27)", current2024: 1.1, target2028: "3.8", unit: `${cs()}bn`, progress: 29 },
+  { metric: "Cumulative Dividends", current2024: 0.46, target2028: "2.2", unit: `${cs()}bn`, progress: 21 },
   { metric: "Solvency II Ratio", current2024: 220, target2028: "240+", unit: "%", progress: 88 }
 ];
 
@@ -249,12 +253,12 @@ export const strategicTargets2027: StrategicTarget[] = [
 export const climateMetrics = {
   ghgIntensityReduction: { current: 42, target2030: 46.2, unit: "%" },
   temperatureAlignment: { current: 2.1, target: 1.5, unit: "°C" },
-  sdgInvestments: { current: 1.5, unit: "€bn" },
+  sdgInvestments: { current: 1.5, unit: `${cs()}bn` },
   esgPremiumsCoverage: { current: 28, target: 40, unit: "%" },
   nzaoaEngagements: { current: 20, unit: "companies" },
   scope1Emissions: { current: 12500, unit: "tCO2e" },
   scope2Emissions: { current: 8200, unit: "tCO2e" },
-  portfolioCarbonIntensity: { current: 52, unit: "tCO2e/€m" },
+  portfolioCarbonIntensity: { current: 52, unit: `tCO2e/${cs()}m` },
   coalExclusion: { target: 2025 },
   netZeroTarget: { target: 2050 },
   source: "Enterprise Climate Change Strategy Feb 2025"
@@ -277,11 +281,11 @@ export const riskGovernance = {
 export const shareholderReturns = {
   buyback2024Completed: 180,
   buybackAnnounced: 350,
-  capitalInvestment: 1000,  // €1.0bn excess capital after dividends
+  capitalInvestment: 1000,  // ${cs()}1.0bn excess capital after dividends
   totalReturnTarget2024_27: 2200,
   dividendGrowth2025Plus: 10,
-  organicCapitalGeneration: 3600,  // €3.6bn over plan period
-  excessCapitalTarget: 1000,       // €1.0bn residual
+  organicCapitalGeneration: 3600,  // ${cs()}3.6bn over plan period
+  excessCapitalTarget: 1000,       // ${cs()}1.0bn residual
   source: "Enterprise Corporate Presentation December 2025, 2025-2027 Strategic Plan"
 };
 
@@ -313,15 +317,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "anomaly",
     severity: "high",
     title: "Motor Combined Ratio Tracking Below 2027 Target",
-    description: "Motor CoR at 94.2% (loss ratio 71.0%, expense ratio 23.2%) is tracking 0.8pp below the 2027 strategic target of 95%. This outperformance is driven by improved claims settlement speed (76% fast-track rate) and frequency reduction from 3.4m telematics boxes. However, atmospheric events account for 6.1% of the loss ratio and present upside risk. MTPL premiums at €2,438m (+3.7%) and Other Motor at €863m (+6.1%) show strong pricing discipline. Retention at 84% MTPL remains a monitoring point vs 88% Non-Motor.",
+    description: `Motor CoR at 94.2% (loss ratio 71.0%, expense ratio 23.2%) is tracking 0.8pp below the 2027 strategic target of 95%. This outperformance is driven by improved claims settlement speed (76% fast-track rate) and frequency reduction from 3.4m telematics boxes. However, atmospheric events account for 6.1% of the loss ratio and present upside risk. MTPL premiums at ${cs()}2,438m (+3.7%) and Other Motor at ${cs()}863m (+6.1%) show strong pricing discipline. Retention at 84% MTPL remains a monitoring point vs 88% Non-Motor.`,
     kpi: "Combined Ratio",
     detectedAt: "2 hours ago",
-    predictedImpact: "At current trajectory, FY25 Motor CoR will finish at ~93.8%, generating €42m additional underwriting profit vs plan",
+    predictedImpact: `At current trajectory, FY25 Motor CoR will finish at ~93.8%, generating ${cs()}42m additional underwriting profit vs plan`,
     actionRecommended: "Lock in frequency gains by accelerating Smart Move telematics rollout to remaining 2.1m unequipped Motor policies. Review atmospheric event reinsurance program ahead of Q4 storm season. Consider targeted MTPL retention campaign in regions below 82%.",
     status: "active",
     timeToDetect: "2 hours",
     pmoDetectTime: "2-3 weeks",
-    valueSaved: "€42m underwriting profit protection",
+    valueSaved: `${cs()}42m underwriting profit protection`,
     valueSavedMillions: 42
   },
   {
@@ -329,15 +333,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "prediction",
     severity: "medium",
     title: "Health Segment Growth Exceeding Strategic Plan CAGR",
-    description: "Health premiums at €923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of €1.4bn. Health Platform, with €844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.",
+    description: `Health premiums at ${cs()}923m (+12.7% YoY) are growing significantly faster than the 7.7% CAGR required to reach the 2027 target of ${cs()}1.4bn. Health Platform, with ${cs()}844m in premiums and 51 owned medical centres, is the primary growth engine. The Health CoR at 87.7% is the best-performing segment — 5.8pp below the group average of 93.5%. Corporate health schemes (+15.2%) are driving demand, supported by Italy's aging population (23.5% over 65) creating structural tailwinds.`,
     kpi: "Health Premium Growth",
     detectedAt: "Yesterday",
-    predictedImpact: "At current growth rate, Health will reach €1.4bn target by end 2026 — one year early. This creates capacity to raise the 2027 target to €1.6bn (+€200m upside)",
+    predictedImpact: `At current growth rate, Health will reach ${cs()}1.4bn target by end 2026 — one year early. This creates capacity to raise the 2027 target to ${cs()}1.6bn (+${cs()}200m upside)`,
     actionRecommended: "Commission strategic review of 2027 Health target uplift. Evaluate capacity expansion for Health Platform medical centres (3 new centres in underserved regions). Pilot Health Services corporate wellness product for SME segment (<50 employees).",
     status: "acknowledged",
     timeToDetect: "Continuous monitoring",
     pmoDetectTime: "Quarterly business review",
-    valueSaved: "€200m upside capture opportunity",
+    valueSaved: `${cs()}200m upside capture opportunity`,
     valueSavedMillions: 200
   },
   {
@@ -345,15 +349,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "threshold",
     severity: "high",
     title: "Life CSM Roll-Forward: Release Exceeding New Business",
-    description: "The Contractual Service Margin stands at €2,619m (up from €2,426m FY24, +7.9%). However, the 9M25 roll-forward shows NB CSM of +€173m being offset by CSM release of -€211m — a net consumption of €38m before adjustments. Economic variances (+€195m from interest rates) and return on CSM (+€64m) are compensating, but the organic NB generation must accelerate. Unit-Linked premiums (+48.1% to €667m) and Pension products (+53.9% to €1,602m) are driving mix shift away from traditional guaranteed products.",
+    description: `The Contractual Service Margin stands at ${cs()}2,619m (up from ${cs()}2,426m FY24, +7.9%). However, the 9M25 roll-forward shows NB CSM of +${cs()}173m being offset by CSM release of -${cs()}211m — a net consumption of ${cs()}38m before adjustments. Economic variances (+${cs()}195m from interest rates) and return on CSM (+${cs()}64m) are compensating, but the organic NB generation must accelerate. Unit-Linked premiums (+48.1% to ${cs()}667m) and Pension products (+53.9% to ${cs()}1,602m) are driving mix shift away from traditional guaranteed products.`,
     kpi: "CSM Adequacy",
     detectedAt: "3 days ago",
-    predictedImpact: "If NB CSM generation stays at €173m/9M run-rate (€231m annualized), the €1.0bn cumulative NBV target for 2025-2027 requires acceleration to €350m+/year by 2027",
+    predictedImpact: `If NB CSM generation stays at ${cs()}173m/9M run-rate (${cs()}231m annualized), the ${cs()}1.0bn cumulative NBV target for 2025-2027 requires acceleration to ${cs()}350m+/year by 2027`,
     actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — Arca Vita+AVI contributing 43.6% of Life premiums via Partner's 3,000 branches.",
     status: "active",
     timeToDetect: "Real-time IFRS 17 monitoring",
     pmoDetectTime: "Quarterly actuarial review",
-    valueSaved: "€38m CSM preservation + NBV acceleration",
+    valueSaved: `${cs()}38m CSM preservation + NBV acceleration`,
     valueSavedMillions: 38
   },
   {
@@ -361,15 +365,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "risk",
     severity: "critical",
     title: "Solvency II Excess Capital: Optimization Opportunity",
-    description: "Group Solvency II at 220% (Insurance Group 265%) with excess capital of €6,502m over the SCR of €5,438m. Own Funds of €11,940m include Tier 1 at €7,474m, Tier 2 at €3,178m (including €3,250m subordinated debt at 4.22% avg cost), and Tier 3 at €1,287m. The capital position is comfortable but presents optimization opportunities. Insurance SCR of €3,060m is dominated by Non-Life underwriting risk, while financial SCR of €2,377m reflects the €60.1bn investment portfolio (equities + alternatives at 10.8% of portfolio).",
+    description: `Group Solvency II at 220% (Insurance Group 265%) with excess capital of ${cs()}6,502m over the SCR of ${cs()}5,438m. Own Funds of ${cs()}11,940m include Tier 1 at ${cs()}7,474m, Tier 2 at ${cs()}3,178m (including ${cs()}3,250m subordinated debt at 4.22% avg cost), and Tier 3 at ${cs()}1,287m. The capital position is comfortable but presents optimization opportunities. Insurance SCR of ${cs()}3,060m is dominated by Non-Life underwriting risk, while financial SCR of ${cs()}2,377m reflects the ${cs()}60.1bn investment portfolio (equities + alternatives at 10.8% of portfolio).`,
     kpi: "Solvency Ratio",
     detectedAt: "1 hour ago",
-    predictedImpact: "€400m of excess capital could be redeployed into higher-yielding alternatives without breaching 200% floor — incremental yield of +12bps = €72m/year",
-    actionRecommended: "Model Solvency II sensitivity for +2pp shift from government bonds to infrastructure debt. Review Tier 2 debt maturity profile — €500m maturing 2026 presents refinancing opportunity at lower spread. Evaluate share buyback program within €1.0bn excess capital target.",
+    predictedImpact: `${cs()}400m of excess capital could be redeployed into higher-yielding alternatives without breaching 200% floor — incremental yield of +12bps = ${cs()}72m/year`,
+    actionRecommended: `Model Solvency II sensitivity for +2pp shift from government bonds to infrastructure debt. Review Tier 2 debt maturity profile — ${cs()}500m maturing 2026 presents refinancing opportunity at lower spread. Evaluate share buyback program within ${cs()}1.0bn excess capital target.`,
     status: "active",
     timeToDetect: "4 hours",
     pmoDetectTime: "Quarterly capital review",
-    valueSaved: "€72m incremental investment income",
+    valueSaved: `${cs()}72m incremental investment income`,
     valueSavedMillions: 72
   },
   {
@@ -377,15 +381,15 @@ export const proactiveAlerts: ProactiveAlert[] = [
     type: "prediction",
     severity: "medium",
     title: "Nat Cat Exposure: Atmospheric Events Trend Monitoring",
-    description: "Atmospheric events account for 6.1% of the Non-Life loss ratio (up from 5.4% in FY24). With €1,018m in Fire/Property premiums and €485m in Accident premiums exposed to weather-related claims, the portfolio faces growing climate risk. Italy experienced 3 major flood events and 2 severe hailstorm episodes in 9M25. The parametric insurance product under development (Project EPIC-NM-203) aims to address this exposure, but trigger calibration remains in analysis phase.",
+    description: `Atmospheric events account for 6.1% of the Non-Life loss ratio (up from 5.4% in FY24). With ${cs()}1,018m in Fire/Property premiums and ${cs()}485m in Accident premiums exposed to weather-related claims, the portfolio faces growing climate risk. Italy experienced 3 major flood events and 2 severe hailstorm episodes in 9M25. The parametric insurance product under development (Project EPIC-NM-203) aims to address this exposure, but trigger calibration remains in analysis phase.`,
     kpi: "Nat Cat Loss Ratio Impact",
     detectedAt: "6 hours ago",
-    predictedImpact: "Each +1pp in atmospheric event impact = ~€68m additional claims. Q4 storm season could add 0.5-1.5pp to full-year loss ratio",
+    predictedImpact: `Each +1pp in atmospheric event impact = ~${cs()}68m additional claims. Q4 storm season could add 0.5-1.5pp to full-year loss ratio`,
     actionRecommended: "Activate catastrophe reserve acceleration program for Q4. Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty limits — current attachment point may need raising given 2025 frequency. Accelerate parametric product development for flood coverage.",
     status: "active",
     timeToDetect: "6 hours",
     pmoDetectTime: "After loss event occurs",
-    valueSaved: "€68m reserve protection per 1pp",
+    valueSaved: `${cs()}68m reserve protection per 1pp`,
     valueSavedMillions: 68
   },
   {
@@ -396,12 +400,12 @@ export const proactiveAlerts: ProactiveAlert[] = [
     description: "DORA (Digital Operational Resilience Act) compliance deadline was January 2025. Post-implementation audit by Regulatory expected Q1 2026. Current readiness assessment shows 78% completion across ICT risk management, incident reporting, and third-party oversight requirements. Telematics Division (3.4m telematics devices, core platform operations) is the primary entity requiring certification. 3 critical vendors still pending ICT concentration risk assessments.",
     kpi: "Regulatory Compliance Score",
     detectedAt: "Yesterday",
-    predictedImpact: "Non-compliance risk: potential supervisory measures from Regulatory, plus reputational impact. Estimated remediation cost if deadline missed: €15-25m",
+    predictedImpact: `Non-compliance risk: potential supervisory measures from Regulatory, plus reputational impact. Estimated remediation cost if deadline missed: ${cs()}15-25m`,
     actionRecommended: "Engage Big4 for DORA gap assessment. Prioritize ICT third-party risk register completion for 3 critical vendors. Schedule Regulatory liaison meeting to clarify audit scope. Allocate dedicated DORA compliance team from Telematics Division (8 FTEs).",
     status: "acknowledged",
     timeToDetect: "Continuous regulatory monitoring",
     pmoDetectTime: "When Regulatory notification received",
-    valueSaved: "€25m regulatory risk avoidance",
+    valueSaved: `${cs()}25m regulatory risk avoidance`,
     valueSavedMillions: 25
   }
 ];
@@ -429,7 +433,7 @@ export const aiMonitoringValue = {
     { stat: "50-70%", description: "faster claims processing with automation", source: "McKinsey Insurance 2024" },
     { stat: "30%", description: "reduction in claims operational costs", source: "PwC Insurance Trends" },
     { stat: "18 days", description: "faster claims settlement (Generali case study)", source: "Generali Innovation Report" },
-    { stat: "€75m+", description: "saved annually through proactive monitoring", source: "Insurance Group 2024" }
+    { stat: `${cs()}75m+`, description: "saved annually through proactive monitoring", source: "Insurance Group 2024" }
   ],
   capabilities: [
     { name: "Anomaly Detection", description: "ML identifies deviations from normal claims patterns", icon: "alert-triangle" },
@@ -442,12 +446,12 @@ export const aiMonitoringValue = {
 
 // Legacy accessors for backward compatibility
 export const lgAnnualReportDataLegacy = {
-  prtVolume: { baseline: 14.2, target: 17.5, unit: "€bn", source: "9M25 Consolidated Results (7 Nov 2025), p.5" },
+  prtVolume: { baseline: 14.2, target: 17.5, unit: `${cs()}bn`, source: "9M25 Consolidated Results (7 Nov 2025), p.5" },
   combinedRatio: { baseline: 93.5, target: 92.0, unit: "%", source: "9M25 Consolidated Results (7 Nov 2025), p.14" },
-  costSavings: { baseline: 0, target: 150, unit: "€m", source: "9M25 Consolidated Results (7 Nov 2025), p.34" },
+  costSavings: { baseline: 0, target: 150, unit: `${cs()}m`, source: "9M25 Consolidated Results (7 Nov 2025), p.34" },
   cycleTime: { baseline: 35, target: 15, unit: "days", source: "9M25 Consolidated Results (7 Nov 2025), Claims Operations" },
   governanceRisk: { baseline: "High", target: "Low", source: "9M25 Consolidated Results (7 Nov 2025), p.78" },
-  digitalInvestment: { baseline: 165, target: 280, unit: "€m", source: "9M25 Consolidated Results (7 Nov 2025), p.45" },
+  digitalInvestment: { baseline: 165, target: 280, unit: `${cs()}m`, source: "9M25 Consolidated Results (7 Nov 2025), p.45" },
   benefitsRealization: { baseline: 42, target: 85, unit: "%", source: "9M25 Consolidated Results (7 Nov 2025), p.52" },
   overheadReduction: { baseline: 120, target: 30, unit: "hrs/mo", source: "VRO Strategy Document" }
 };
@@ -499,7 +503,7 @@ export const scenarios: Scenario[] = [
         designTarget: 15.5, 
         activateTarget: 16.5, 
         measureTarget: 17.5, 
-        unit: "€bn",
+        unit: `${cs()}bn`,
         source: "9M25 Consolidated Results (7 Nov 2025), p.5"
       },
       { 
@@ -522,7 +526,7 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["speed", "planning", "certainty", "visibility"],
-    expectedROI: "€55m annual value",
+    expectedROI: `${cs()}55m annual value`,
     timeframe: "12-18 months",
     riskLevel: "Medium"
   },
@@ -556,7 +560,7 @@ export const scenarios: Scenario[] = [
         designTarget: 45, 
         activateTarget: 100, 
         measureTarget: 150, 
-        unit: "€m",
+        unit: `${cs()}m`,
         source: "9M25 Consolidated Results (7 Nov 2025), p.34"
       },
       { 
@@ -570,7 +574,7 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["efficiency", "visibility", "agility", "consistency"],
-    expectedROI: "€150m cost savings",
+    expectedROI: `${cs()}150m cost savings`,
     timeframe: "18-24 months",
     riskLevel: "Low"
   },
@@ -618,7 +622,7 @@ export const scenarios: Scenario[] = [
       }
     ],
     challenges: ["agility", "consistency", "certainty", "prioritization"],
-    expectedROI: "Risk mitigation + €35m efficiency",
+    expectedROI: `Risk mitigation + ${cs()}35m efficiency`,
     timeframe: "12 months",
     riskLevel: "Low"
   }

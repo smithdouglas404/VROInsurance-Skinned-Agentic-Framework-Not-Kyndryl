@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { 
   BarChart, 
   Bar, 
@@ -35,6 +36,9 @@ import {
 import { Info } from "lucide-react";
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatValueInMillions } from "@/lib/formatters";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 type DataMode = "VRO" | "PMO";
 
@@ -163,7 +167,7 @@ export function ValueRealizationChart({ mode, refreshKey }: ChartProps) {
           </Badge>
         </div>
         <CardDescription className="flex items-center gap-2">
-          Forecasted benefits vs. actual realized value (€M)
+          Forecasted benefits vs. actual realized value (${cs()}M)
           <Citation citation={citations.premiumGrowth} />
         </CardDescription>
       </CardHeader>

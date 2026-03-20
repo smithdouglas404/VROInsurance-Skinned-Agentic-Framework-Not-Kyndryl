@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -46,6 +47,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
 import { useCompanyConfig } from "@/lib/company-config-context";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 interface Feature { id: string; name: string; description?: string; status?: string; storyPoints?: number; acceptanceCriteria?: string; stories?: Story[]; [key: string]: any; }
 interface Story { id: string; name: string; description?: string; status?: string; storyPoints?: number; tasks?: Task[]; [key: string]: any; }
 interface Task { id: string; name: string; description?: string; status?: string; assignee?: string; [key: string]: any; }
@@ -1082,17 +1086,17 @@ export default function ProjectDetailPage() {
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span>Total Budget</span>
-                    <span className="font-bold text-lg">€{(project.financials.budget / 1000000).toFixed(2)}M</span>
+                    <span className="font-bold text-lg">${cs()}{(project.financials.budget / 1000000).toFixed(2)}M</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
                     <span>Spent to Date</span>
-                    <span className="font-bold text-blue-700">€{(project.financials.spent / 1000000).toFixed(2)}M</span>
+                    <span className="font-bold text-blue-700">${cs()}{(project.financials.spent / 1000000).toFixed(2)}M</span>
                   </div>
                   <div className={`flex justify-between items-center p-3 rounded-lg ${forecastVariance > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
                     <span>Forecast at Completion</span>
                     <div className="text-right">
                       <span className={`font-bold ${forecastVariance > 0 ? 'text-red-700' : 'text-green-700'}`}>
-                        €{(project.financials.forecast / 1000000).toFixed(2)}M
+                        ${cs()}{(project.financials.forecast / 1000000).toFixed(2)}M
                       </span>
                       <p className="text-xs text-gray-500">
                         {forecastVariance > 0 ? '+' : ''}{forecastVariance}% variance
@@ -1103,19 +1107,19 @@ export default function ProjectDetailPage() {
                   <div className="pt-4 border-t space-y-3">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Labor Cost</span>
-                      <span>€{(project.financials.laborCost / 1000000).toFixed(2)}M</span>
+                      <span>${cs()}{(project.financials.laborCost / 1000000).toFixed(2)}M</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Vendor Cost</span>
-                      <span>€{(project.financials.vendorCost / 1000000).toFixed(2)}M</span>
+                      <span>${cs()}{(project.financials.vendorCost / 1000000).toFixed(2)}M</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Infrastructure</span>
-                      <span>€{(project.financials.infrastructureCost / 1000000).toFixed(2)}M</span>
+                      <span>${cs()}{(project.financials.infrastructureCost / 1000000).toFixed(2)}M</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Contingency</span>
-                      <span>€{(project.financials.contingency / 1000000).toFixed(2)}M</span>
+                      <span>${cs()}{(project.financials.contingency / 1000000).toFixed(2)}M</span>
                     </div>
                   </div>
                 </CardContent>

@@ -1,4 +1,8 @@
+import { getActiveCurrencySymbol } from './utils';
 import type { EnrichedProject } from "./projects";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 let cachedProjects: EnrichedProject[] | null = null;
 let cacheTimestamp = 0;
@@ -74,7 +78,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     budget: {
       spent: parseInt(p.budgetSpent) || 0,
       total: parseInt(p.budgetTotal) || 0,
-      unit: p.budgetUnit || "€m",
+      unit: p.budgetUnit || `${cs()}m`,
     },
     timeline: { elapsed: 0, total: 0, unit: "months" },
     deliverables: { completed: 0, total: 0 },

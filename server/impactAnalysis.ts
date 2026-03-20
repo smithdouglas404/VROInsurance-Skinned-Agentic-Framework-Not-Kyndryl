@@ -4,7 +4,9 @@
 // Reads data from PostgreSQL database via storage interface
 // ============================================================
 
-import { storage } from "./storage";
+import { storage, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 export interface ImpactAnalysisRequest {
   changeType: 'delay' | 'resource' | 'scope' | 'budget';
@@ -146,11 +148,11 @@ export async function analyzeImpact(request: ImpactAnalysisRequest): Promise<Imp
   // Estimate cost impact based on entity type
   let directCostImpact = 0;
   if (request.entityType === 'epic') {
-    directCostImpact = delayDays * 15000; // ~€15K/day for epic-level work
+    directCostImpact = delayDays * 15000; // ~${cs()}15K/day for epic-level work
   } else if (request.entityType === 'feature') {
-    directCostImpact = delayDays * 5000; // ~€5K/day for feature-level work
+    directCostImpact = delayDays * 5000; // ~${cs()}5K/day for feature-level work
   } else if (request.entityType === 'project') {
-    directCostImpact = delayDays * 25000; // ~€25K/day for project-level work
+    directCostImpact = delayDays * 25000; // ~${cs()}25K/day for project-level work
   }
   
   // Estimate cascade impacts

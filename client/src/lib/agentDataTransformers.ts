@@ -1,5 +1,9 @@
+import { getActiveCurrencySymbol } from './utils';
 import { DataMode, SimulationMultipliers } from '../contexts/SimulationContext';
 import { formatValueInMillions } from './formatters';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export type { DataMode, SimulationMultipliers };
 
@@ -174,8 +178,8 @@ export function getSavingsOpportunitiesFromProjects(mode: DataMode, data: AgentD
 
   return data.projects.slice(0, 6).map((project, i) => {
     const fin = financialMap.get(project.id);
-    const roiMatch = project.expectedROI.match(/€?(\d+(?:\.\d+)?)/);
-    const baseRoi = roiMatch ? parseFloat(roiMatch[1]) : 5 + i * 2;
+    const roiMatch = project.expectedROI.match(/[\d.]+/);
+    const baseRoi = roiMatch ? parseFloat(roiMatch[0]) : 5 + i * 2;
 
     const baseConfidence = 50 + (project.status === 'green' ? 40 : project.status === 'amber' ? 20 : 0);
     const confidence = Math.min(100, baseConfidence + (mode === 'VRO' ? VRO_MULTIPLIERS.confidenceBoost : 0));
@@ -634,8 +638,8 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
 
   return data.projects.map((project, i) => {
     const fin = financialMap.get(project.id);
-    const roiMatch = project.expectedROI.match(/€?(\d+(?:\.\d+)?)/);
-    const roiValue = roiMatch ? parseFloat(roiMatch[1]) : 25;
+    const roiMatch = project.expectedROI.match(/[\d.]+/);
+    const roiValue = roiMatch ? parseFloat(roiMatch[0]) : 25;
 
     const baseProgress = project.progress > 0 ? project.progress : (project.status === 'green' ? 60 : project.status === 'amber' ? 35 : 10);
     const progress = Math.min(100, Math.max(0, baseProgress + mult.progressBoost));
@@ -825,10 +829,10 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
       keyResults: okr.keyResults.map((kr, j) => {
         const krProgress = Math.min(100, Math.max(0, kr.progress + mult.progressBoost));
         const formatWithUnit = (value: number, unit: string): string => {
-          if (unit === '€m' || unit === '€M' || unit === '$m' || unit === '$M') {
-            return `€${value}M`;
-          } else if (unit.startsWith('€') || unit.startsWith('$')) {
-            return `€${value}${unit.slice(1).toUpperCase()}`;
+          if (unit === `${cs()}m` || unit === `${cs()}M` || unit === '$m' || unit === '$M') {
+            return `${cs()}${value}M`;
+          } else if (unit.startsWith(`${cs()}`) || unit.startsWith('$')) {
+            return `${cs()}${value}${unit.slice(1).toUpperCase()}`;
           }
           return `${value}${unit}`;
         };

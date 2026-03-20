@@ -1,3 +1,6 @@
+import { getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 const DNB_BASE = "https://plus.dnb.com/v1";
 const DNB_AUTH_URL = "https://plus.dnb.com/v2/token";
 const DNB_TIMEOUT_MS = 15000;
@@ -299,7 +302,7 @@ export function buildDnbContext(data: DnbCompanyData): string {
     const f = data.financials;
     const lines = [`FINANCIAL DATA (Source: D&B):`, ];
     if (f.revenue) {
-      const sym = f.revenueCurrency === "EUR" ? "€" : f.revenueCurrency === "GBP" ? "£" : "$";
+      const sym = f.revenueCurrency === "EUR" ? `${cs()}` : f.revenueCurrency === "GBP" ? "£" : "$";
       const rev = f.revenue >= 1e9 ? `${(f.revenue / 1e9).toFixed(1)}B` : `${(f.revenue / 1e6).toFixed(0)}M`;
       lines.push(`- Revenue: ${sym}${rev}`);
     }

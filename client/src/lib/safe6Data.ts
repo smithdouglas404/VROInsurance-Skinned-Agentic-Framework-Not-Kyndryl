@@ -1,9 +1,10 @@
 // ============================================================
 // COMPLETE SAFe 6.0 SAMPLE DATA
 // Insurance Group 2025-2027 Strategic Plan "Stronger, Faster, Better"
-// All financials in Euros (€)
+// All financials in Euros (${cs()})
 // ============================================================
 
+import { getActiveCurrencySymbol } from './utils';
 import type {
   SAFe6Portfolio,
   StrategicTheme,
@@ -25,6 +26,9 @@ import type {
   OKRAlignment,
   ARTKPI
 } from './safe6Model';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 // ===================== STRATEGIC THEMES =====================
 // Insurance Group 2025-2027 Strategic Guidelines
@@ -60,7 +64,7 @@ export const strategicThemes: StrategicTheme[] = [
   {
     id: 'theme-better-tech',
     name: 'Better Tech & People Skills',
-    description: 'Tech platform evolution, AI/GenAI scale-up across the value chain, 400 new tech hires, and €500m technology investment over 2025-2027',
+    description: `Tech platform evolution, AI/GenAI scale-up across the value chain, 400 new tech hires, and ${cs()}500m technology investment over 2025-2027`,
     timeHorizon: '3-year',
     budgetAllocation: 20,
     status: 'active',
@@ -75,7 +79,7 @@ export const valueStreams: ValueStream[] = [
   {
     id: 'vs-motor-insurance',
     name: 'Motor Insurance Operations',
-    description: 'MTPL and Motor Property insurance operations including underwriting, pricing, claims management, and fraud detection — €4.4bn growing to €4.9bn by 2027',
+    description: `MTPL and Motor Property insurance operations including underwriting, pricing, claims management, and fraud detection — ${cs()}4.4bn growing to ${cs()}4.9bn by 2027`,
     type: 'operational',
     owner: 'Giacomo Carbonari',
     linkedARTs: ['art-motor'],
@@ -85,7 +89,7 @@ export const valueStreams: ValueStream[] = [
   {
     id: 'vs-nonmotor-insurance',
     name: 'Non-Motor Insurance Operations',
-    description: 'Property, General Liability, and Nat Cat insurance operations including risk assessment, claims settlement, and reinsurance — €3.7bn growing to €4.2bn by 2027',
+    description: `Property, General Liability, and Nat Cat insurance operations including risk assessment, claims settlement, and reinsurance — ${cs()}3.7bn growing to ${cs()}4.2bn by 2027`,
     type: 'operational',
     owner: 'Federica Mantovani',
     linkedARTs: ['art-nonmotor'],
@@ -95,7 +99,7 @@ export const valueStreams: ValueStream[] = [
   {
     id: 'vs-life-health',
     name: 'Life & Health Insurance',
-    description: 'Life savings, protection, unit-linked products via distribution channels, and health insurance via Digital Health and Santagostino — growing to €1.4bn health and €7.4bn life by 2027',
+    description: `Life savings, protection, unit-linked products via distribution channels, and health insurance via Digital Health and Santagostino — growing to ${cs()}1.4bn health and ${cs()}7.4bn life by 2027`,
     type: 'development',
     owner: 'Sergio Pedranzini',
     linkedARTs: ['art-health'],
@@ -105,7 +109,7 @@ export const valueStreams: ValueStream[] = [
   {
     id: 'vs-distribution-tech',
     name: 'Distribution & Technology',
-    description: 'Omnichannel distribution across 3,700 agencies, bancassurance channels, digital platforms, and technology infrastructure supporting €500m tech investment plan',
+    description: `Omnichannel distribution across 3,700 agencies, bancassurance channels, digital platforms, and technology infrastructure supporting ${cs()}500m tech investment plan`,
     type: 'development',
     owner: 'Roberto Fiorini',
     linkedARTs: ['art-digital'],
@@ -128,7 +132,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
     keyResults: [
       { id: 'kr-prof-1', description: 'Reduce Non-Life CoR from 93.6% to 92.0%', targetValue: 92.0, currentValue: 93.6, unit: '%', confidence: 78, status: 'on-track' },
       { id: 'kr-prof-2', description: 'Achieve Motor CoR of 95% through AI-driven pricing', targetValue: 95.0, currentValue: 96.2, unit: '%', confidence: 72, status: 'on-track' },
-      { id: 'kr-prof-3', description: 'Grow consolidated net profit to €3.8bn cumulative 2025-2027', targetValue: 3800, currentValue: 1250, unit: '€m', confidence: 80, status: 'on-track' }
+      { id: 'kr-prof-3', description: `Grow consolidated net profit to ${cs()}3.8bn cumulative 2025-2027`, targetValue: 3800, currentValue: 1250, unit: `${cs()}m`, confidence: 80, status: 'on-track' }
     ],
     linkedEpics: ['epic-natcat-claims'],
     linkedKPIs: ['kpi-nonlife-cor', 'kpi-motor-premium']
@@ -142,7 +146,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
     status: 'on-track',
     keyResults: [
       { id: 'kr-off-1', description: 'Achieve 75% customer digital engagement rate across all channels', targetValue: 75, currentValue: 52, unit: '%', confidence: 70, status: 'on-track' },
-      { id: 'kr-off-2', description: 'Grow health segment premium to €1.4bn via Digital Health and Santagostino', targetValue: 1400, currentValue: 980, unit: '€m', confidence: 75, status: 'on-track' },
+      { id: 'kr-off-2', description: `Grow health segment premium to ${cs()}1.4bn via Digital Health and Santagostino`, targetValue: 1400, currentValue: 980, unit: `${cs()}m`, confidence: 75, status: 'on-track' },
       { id: 'kr-off-3', description: 'Launch 5 beyond-insurance service bundles integrated with core products', targetValue: 5, currentValue: 2, unit: 'bundles', confidence: 65, status: 'at-risk' }
     ],
     linkedEpics: ['epic-health-platform'],
@@ -151,12 +155,12 @@ export const portfolioOKRs: PortfolioOKR[] = [
   {
     id: 'okr-portfolio-distribution',
     level: 'portfolio',
-    objective: 'Grow agency Non-Life premium to €8.3bn with +3.9% CAGR through omnichannel agency model',
+    objective: `Grow agency Non-Life premium to ${cs()}8.3bn with +3.9% CAGR through omnichannel agency model`,
     owner: 'Claudio Sposito — Head of Distribution',
     quarter: '2027-Q4',
     status: 'at-risk',
     keyResults: [
-      { id: 'kr-dist-1', description: 'Increase agency Non-Life premium from €7.2bn to €8.3bn', targetValue: 8300, currentValue: 7450, unit: '€m', confidence: 68, status: 'at-risk' },
+      { id: 'kr-dist-1', description: `Increase agency Non-Life premium from ${cs()}7.2bn to ${cs()}8.3bn`, targetValue: 8300, currentValue: 7450, unit: `${cs()}m`, confidence: 68, status: 'at-risk' },
       { id: 'kr-dist-2', description: 'Achieve 90% agency CRM adoption rate across 3,700 agents', targetValue: 90, currentValue: 62, unit: '%', confidence: 60, status: 'at-risk' },
       { id: 'kr-dist-3', description: 'Boost bancassurance productivity by 20% through digital tools', targetValue: 20, currentValue: 8, unit: '%', confidence: 55, status: 'at-risk' }
     ],
@@ -166,7 +170,7 @@ export const portfolioOKRs: PortfolioOKR[] = [
   {
     id: 'okr-portfolio-tech',
     level: 'portfolio',
-    objective: 'Deploy AI solutions across entire insurance value chain with €500m technology investment',
+    objective: `Deploy AI solutions across entire insurance value chain with ${cs()}500m technology investment`,
     owner: 'Roberto Fiorini — Head of Technology',
     quarter: '2027-Q4',
     status: 'on-track',
@@ -205,12 +209,12 @@ export const portfolioKPIs: PortfolioKPI[] = [
   {
     id: 'kpi-motor-premium',
     name: 'Motor Premium Income',
-    description: 'Gross written premium for Motor insurance (MTPL + Motor Property) — target €4.9bn by 2027',
+    description: `Gross written premium for Motor insurance (MTPL + Motor Property) — target ${cs()}4.9bn by 2027`,
     category: 'financial',
     targetValue: 4900,
     currentValue: 4400,
     previousValue: 4250,
-    unit: '€m',
+    unit: `${cs()}m`,
     trend: 'up',
     frequency: 'quarterly',
     linkedValueStreams: ['vs-motor-insurance'],
@@ -267,7 +271,7 @@ export const portfolioEpics: PortfolioEpic[] = [
     name: 'AI-Powered Nat Cat Claims Model',
     description: 'Deploy AI/ML-powered natural catastrophe claims assessment, automated settlement, and predictive exposure modeling across Non-Motor and Motor lines',
     epicHypothesis: 'By deploying AI-powered Nat Cat claims models, we reduce claims processing time by 60% and improve loss ratio by 2 percentage points',
-    businessOutcome: 'Reduce Nat Cat claims settlement cycle from 45 days to 18 days, improve CoR by 1.5pp, and save €120m in annual claims leakage',
+    businessOutcome: `Reduce Nat Cat claims settlement cycle from 45 days to 18 days, improve CoR by 1.5pp, and save ${cs()}120m in annual claims leakage`,
     leadingIndicators: ['Claims cycle time reduction', 'AI model accuracy rate', 'Automated settlement ratio'],
     mvp: 'AI triage model for flood and hail claims with automated damage assessment from photos',
     status: 'implementing',
@@ -288,8 +292,8 @@ export const portfolioEpics: PortfolioEpic[] = [
     id: 'epic-health-platform',
     name: 'Phygital Health Platform',
     description: 'Build integrated phygital health ecosystem combining Digital Health digital health services, Santagostino clinics network, and modular health insurance products',
-    epicHypothesis: 'An integrated phygital health platform will grow health premium to €1.4bn and increase cross-sell rate by 25%',
-    businessOutcome: 'Grow health premium from €980m to €1.4bn, onboard 500K new health customers, achieve 85% digital booking rate',
+    epicHypothesis: `An integrated phygital health platform will grow health premium to ${cs()}1.4bn and increase cross-sell rate by 25%`,
+    businessOutcome: `Grow health premium from ${cs()}980m to ${cs()}1.4bn, onboard 500K new health customers, achieve 85% digital booking rate`,
     leadingIndicators: ['Health premium growth rate', 'Digital booking adoption', 'Cross-sell conversion rate'],
     mvp: 'Modular health product configurator with Digital Health digital booking integration',
     status: 'implementing',
@@ -311,7 +315,7 @@ export const portfolioEpics: PortfolioEpic[] = [
     name: 'Agency CRM Modernization',
     description: 'Modernize CRM platform for 3,700 agencies with omnichannel capabilities, AI-powered lead scoring, and integrated bancassurance tooling',
     epicHypothesis: 'A modernized agency CRM will boost agent productivity by 30% and increase Non-Life premium per agent by 15%',
-    businessOutcome: 'Achieve 90% CRM adoption across all agencies, increase premium per agent by €450K, and reduce policy issuance time by 50%',
+    businessOutcome: `Achieve 90% CRM adoption across all agencies, increase premium per agent by ${cs()}450K, and reduce policy issuance time by 50%`,
     leadingIndicators: ['CRM adoption rate', 'Agent productivity metrics', 'Policy issuance cycle time'],
     mvp: 'Unified agent dashboard with customer 360 view and AI-powered next-best-action recommendations',
     status: 'implementing',
@@ -612,7 +616,7 @@ export const features: Feature[] = [
     epicId: 'epic-natcat-claims',
     title: 'AI/ML Motor Pricing Engine',
     description: 'AI/ML-powered motor pricing engine with telematics integration, 50+ rating variables, and real-time risk scoring for motor portfolio',
-    benefitHypothesis: 'AI-driven pricing will reduce Motor CoR by 1.2pp and improve quote-to-bind ratio by 20%, generating €85m additional premium',
+    benefitHypothesis: `AI-driven pricing will reduce Motor CoR by 1.2pp and improve quote-to-bind ratio by 20%, generating ${cs()}85m additional premium`,
     acceptanceCriteria: ['Price motor policies in <2 seconds with 50+ risk variables', 'Integrate telematics driving score for usage-based pricing', 'Regulatory compliance for all pricing outputs'],
     wsjfScore: 32,
     status: 'implementing',
@@ -647,7 +651,7 @@ export const features: Feature[] = [
     epicId: 'epic-natcat-claims',
     title: 'Nat Cat Claims Settlement Automation',
     description: 'Automated Nat Cat claims triage and settlement using AI photo damage assessment, satellite imagery, and predictive loss modeling for property and motor claims',
-    benefitHypothesis: 'Automating Nat Cat claims will reduce settlement time by 60% and claims handling expense ratio by 3pp, saving €45m annually',
+    benefitHypothesis: `Automating Nat Cat claims will reduce settlement time by 60% and claims handling expense ratio by 3pp, saving ${cs()}45m annually`,
     acceptanceCriteria: ['AI damage assessment from photos with 90%+ accuracy', 'Automated triage for flood, hail, and earthquake claims', 'Integration with reinsurance reporting systems'],
     wsjfScore: 30,
     status: 'implementing',
@@ -782,7 +786,7 @@ export const stories: Story[] = [
     title: 'AI Photo Damage Assessment for Hail Claims',
     description: 'Implement computer vision model to assess vehicle and property damage from policyholder-submitted photos for hail-related Nat Cat claims',
     userStory: 'As a claims adjuster, I want AI to automatically assess damage severity from photos so that I can fast-track hail claims and reduce settlement time',
-    acceptanceCriteria: ['Classify damage severity (minor/moderate/severe/total loss) with 90%+ accuracy', 'Estimate repair cost from photos within ±15% of actual', 'Auto-route claims above €10K threshold to senior adjuster'],
+    acceptanceCriteria: ['Classify damage severity (minor/moderate/severe/total loss) with 90%+ accuracy', 'Estimate repair cost from photos within ±15% of actual', `Auto-route claims above ${cs()}10K threshold to senior adjuster`],
     storyPoints: 18,
     status: 'in-progress',
     priority: 'critical',
@@ -1143,7 +1147,7 @@ export const financialSnapshots: FinancialSnapshot[] = [
     projectedROI: 285,
     roiConfidence: 78,
     paybackMonths: 8,
-    currency: '€'
+    currency: `${cs()}`
   },
   {
     id: 'fin-snap-nonmotor-q1',
@@ -1173,7 +1177,7 @@ export const financialSnapshots: FinancialSnapshot[] = [
     projectedROI: 320,
     roiConfidence: 72,
     paybackMonths: 10,
-    currency: '€'
+    currency: `${cs()}`
   }
 ];
 
@@ -1193,9 +1197,9 @@ export const riskRegister: RiskRegisterEntry[] = [
     riskScore: 9,
     status: 'mitigating',
     owner: 'Chief Risk Officer',
-    mitigationPlan: 'Increase reinsurance cover by €200m, accelerate AI claims triage deployment, implement geographical exposure limits in underwriting guidelines',
+    mitigationPlan: `Increase reinsurance cover by ${cs()}200m, accelerate AI claims triage deployment, implement geographical exposure limits in underwriting guidelines`,
     contingencyPlan: 'Activate emergency claims task force, invoke Cat XL reinsurance layer, suspend new business in affected provinces temporarily',
-    triggerConditions: ['Nat Cat losses exceed €150m in a single quarter', 'Claims backlog exceeds 10,000 open claims', 'Reinsurance capacity utilization exceeds 85%'],
+    triggerConditions: [`Nat Cat losses exceed ${cs()}150m in a single quarter`, 'Claims backlog exceeds 10,000 open claims', 'Reinsurance capacity utilization exceeds 85%'],
     financialExposure: 45000000,
     scheduleExposureDays: 60,
     identifiedDate: '2024-11-15',
@@ -1216,7 +1220,7 @@ export const riskRegister: RiskRegisterEntry[] = [
     status: 'analyzing',
     owner: 'Luca Zaccherini — CFO',
     mitigationPlan: 'Maintain solvency ratio above 200% with dynamic hedging, optimize capital allocation across business lines, accelerate de-risking in Life savings portfolio',
-    contingencyPlan: 'Defer €50m of non-critical tech investments to 2028, issue subordinated debt instrument, reduce dividend payout ratio',
+    contingencyPlan: `Defer ${cs()}50m of non-critical tech investments to 2028, issue subordinated debt instrument, reduce dividend payout ratio`,
     triggerConditions: ['Solvency ratio drops below 180%', 'Regulator issues adverse stress test results', 'Interest rate volatility exceeds 200bps'],
     financialExposure: 85000000,
     scheduleExposureDays: 90,

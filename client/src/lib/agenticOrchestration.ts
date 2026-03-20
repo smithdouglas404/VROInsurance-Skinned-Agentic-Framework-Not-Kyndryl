@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // Agentic Orchestration Layer
 // AI-driven prediction, alerting, collaboration, and governance
 
@@ -113,7 +117,7 @@ export const liveAIAlerts: AIAlert[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 5), // 5 min ago
     source: "Portfolio Analytics Engine",
     dataPoints: [
-      { label: "Pricing Opportunity", value: "€180m", trend: "up" },
+      { label: "Pricing Opportunity", value: `${cs()}180m`, trend: "up" },
       { label: "Combined Ratio", value: "94.2%", trend: "up" },
       { label: "Regional Risk Score", value: "Low", trend: "flat" },
     ],
@@ -131,14 +135,14 @@ export const liveAIAlerts: AIAlert[] = [
     status: "acknowledged",
     title: "Nat Cat Model Calibration Alert",
     message: "Flood risk model projections indicate 2.3% deviation vs current reserving basis for Emilia-Romagna region",
-    insight: "If sustained, this represents €120m additional reserve requirement across property and casualty book",
+    insight: `If sustained, this represents ${cs()}120m additional reserve requirement across property and casualty book`,
     prediction: "65% probability trend continues based on climate pattern trajectory",
     confidence: 0.72,
     targetPersona: "cro",
     timestamp: new Date(Date.now() - 1000 * 60 * 45), // 45 min ago
     source: "Catastrophe Modelling System",
     dataPoints: [
-      { label: "Reserve Impact", value: "€120m", trend: "up" },
+      { label: "Reserve Impact", value: `${cs()}120m`, trend: "up" },
       { label: "Model Deviation", value: "2.3%", trend: "up" },
       { label: "Confidence Band", value: "±0.8%", trend: "flat" },
     ],
@@ -156,7 +160,7 @@ export const liveAIAlerts: AIAlert[] = [
     status: "pending",
     title: "Claims Cost Inflation Alert",
     message: "Motor repair cost inflation accelerating: average claim cost up 8% YTD vs 5% forecast",
-    insight: "Revenue impact of €45m if trend continues. Offset partially by premium increases across motor portfolio (+6%)",
+    insight: `Revenue impact of ${cs()}45m if trend continues. Offset partially by premium increases across motor portfolio (+6%)`,
     prediction: "Claims cost pressure likely to stabilize Q3 as supply chain normalizes",
     confidence: 0.68,
     targetPersona: "cfo",
@@ -164,7 +168,7 @@ export const liveAIAlerts: AIAlert[] = [
     source: "Claims Analytics Platform",
     dataPoints: [
       { label: "Cost Inflation", value: "+8%", trend: "up" },
-      { label: "Margin Impact", value: "€45m", trend: "down" },
+      { label: "Margin Impact", value: `${cs()}45m`, trend: "down" },
       { label: "Premium Growth", value: "+6%", trend: "up" },
     ],
     suggestedActions: [
@@ -230,15 +234,15 @@ export const liveAIAlerts: AIAlert[] = [
     status: "pending",
     title: "Partner Distribution Integration Milestone",
     message: "Major integration governance checkpoint: partner distribution channel milestone approaching",
-    insight: "€500m distribution GWP target on track. Capital allocation decision required for distribution expansion",
+    insight: `${cs()}500m distribution GWP target on track. Capital allocation decision required for distribution expansion`,
     prediction: "Market conditions optimal for expanded product rollout within 48 hours of milestone completion",
     confidence: 0.88,
     targetPersona: "ceo",
     timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 min ago
     source: "Integration Management Office",
     dataPoints: [
-      { label: "GWP Target", value: "€500m", trend: "up" },
-      { label: "Channel Integration", value: "€320m", trend: "up" },
+      { label: "GWP Target", value: `${cs()}500m`, trend: "up" },
+      { label: "Channel Integration", value: `${cs()}320m`, trend: "up" },
       { label: "Completion Status", value: "95%", trend: "up" },
     ],
     suggestedActions: [
@@ -276,7 +280,7 @@ export const collaborationThreads: CollaborationThread[] = [
       {
         id: "msg-003",
         personaId: "cfo",
-        content: "Confirmed. We have €2bn capacity with current capital position.",
+        content: `Confirmed. We have ${cs()}2bn capacity with current capital position.`,
         timestamp: new Date(Date.now() - 1000 * 60 * 2),
         isAI: false,
       },

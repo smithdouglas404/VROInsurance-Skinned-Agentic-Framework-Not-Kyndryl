@@ -1,4 +1,8 @@
+import { getActiveCurrencySymbol } from './utils';
 import { pmoProjects, vroPrograms, type SAFePortfolioStage } from './buPrograms';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export interface ProjectKPI {
   id: string;
@@ -78,7 +82,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Motor Fraud Detection AI Platform",
     bu: "Motor Insurance",
     status: "green" as const,
-    budget: { spent: 1.4, total: 2.1, unit: "€m" },
+    budget: { spent: 1.4, total: 2.1, unit: `${cs()}m` },
     timeline: { elapsed: 7, total: 11, unit: "months" },
     deliverables: { completed: 9, total: 14 },
     risks: ["Training data bias in claims fraud patterns", "Integration with existing SIU workflow"],
@@ -96,7 +100,7 @@ export const EXPANDED_PMO_PROJECTS = [
     },
     safeStage: "implementing" as const,
     aiSignals: [
-      { type: "opportunity" as const, message: "Network graph analysis identifying 3 new fraud rings — potential €4.2m savings", confidence: 88, dataSource: "Claims fraud analytics" }
+      { type: "opportunity" as const, message: `Network graph analysis identifying 3 new fraud rings — potential ${cs()}4.2m savings`, confidence: 88, dataSource: "Claims fraud analytics" }
     ],
     proactiveActions: [
       { id: "pa-mot-ext-001", action: "Expand fraud model training dataset with 2024 staged collision patterns", impact: "15% improvement in detection accuracy", urgency: "this-week" as const, type: "accelerate" as const }
@@ -108,7 +112,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Motor Digital Claims FNOL",
     bu: "Motor Insurance",
     status: "green" as const,
-    budget: { spent: 0.6, total: 0.9, unit: "€m" },
+    budget: { spent: 0.6, total: 0.9, unit: `${cs()}m` },
     timeline: { elapsed: 5, total: 8, unit: "months" },
     deliverables: { completed: 7, total: 10 },
     risks: ["Mobile app adoption rate uncertainty", "Photo AI damage assessment accuracy for complex collisions"],
@@ -138,7 +142,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Property Parametric Insurance Platform",
     bu: "Non-Motor Insurance",
     status: "amber" as const,
-    budget: { spent: 1.8, total: 2.5, unit: "€m" },
+    budget: { spent: 1.8, total: 2.5, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 10, unit: "months" },
     deliverables: { completed: 6, total: 12 },
     risks: ["Parametric trigger calibration for Italian flood/earthquake zones", "Reinsurance treaty alignment with parametric payouts"],
@@ -151,7 +155,7 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-NM-203",
       epicName: "Parametric Product Innovation",
       epicProgress: 48,
-      okr: { objective: "Launch 3 parametric insurance products", keyResult: "Achieve €30m GWP from parametric lines within 18 months", progress: 40 },
+      okr: { objective: "Launch 3 parametric insurance products", keyResult: `Achieve ${cs()}30m GWP from parametric lines within 18 months`, progress: 40 },
       piTrend: [{ pi: "PI 24.2", velocity: 36, predictability: 68 }, { pi: "PI 24.3", velocity: 38, predictability: 70 }, { pi: "PI 24.4", velocity: 40, predictability: 73 }, { pi: "PI 25.1", velocity: 42, predictability: 75 }]
     },
     safeStage: "analyzing" as const,
@@ -168,7 +172,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "SME Cyber Insurance Product Launch",
     bu: "Non-Motor Insurance",
     status: "green" as const,
-    budget: { spent: 0.5, total: 0.8, unit: "€m" },
+    budget: { spent: 0.5, total: 0.8, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 7, unit: "months" },
     deliverables: { completed: 6, total: 9 },
     risks: ["Cyber risk modeling uncertainty for Italian SME segment", "Claims frequency data scarcity"],
@@ -198,7 +202,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "AI Wellness & Prevention Platform",
     bu: "Health Insurance",
     status: "green" as const,
-    budget: { spent: 0.9, total: 1.4, unit: "€m" },
+    budget: { spent: 0.9, total: 1.4, unit: `${cs()}m` },
     timeline: { elapsed: 5, total: 9, unit: "months" },
     deliverables: { completed: 7, total: 12 },
     risks: ["GDPR compliance for AI-driven health recommendations", "Healthcare provider API integration complexity"],
@@ -228,7 +232,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Telehealth Claims Integration",
     bu: "Health Insurance",
     status: "amber" as const,
-    budget: { spent: 0.7, total: 1.1, unit: "€m" },
+    budget: { spent: 0.7, total: 1.1, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 8, unit: "months" },
     deliverables: { completed: 4, total: 10 },
     risks: ["Telehealth provider onboarding pace", "Real-time claims adjudication complexity for virtual consultations"],
@@ -258,7 +262,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Agency Performance Analytics Dashboard",
     bu: "Agency Network",
     status: "green" as const,
-    budget: { spent: 0.4, total: 0.7, unit: "€m" },
+    budget: { spent: 0.4, total: 0.7, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 6, unit: "months" },
     deliverables: { completed: 7, total: 9 },
     risks: ["Data integration across 12 legacy agency systems", "Agent privacy concerns with performance tracking"],
@@ -288,7 +292,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Agent Mobile App & Digital Toolkit",
     bu: "Agency Network",
     status: "amber" as const,
-    budget: { spent: 0.8, total: 1.3, unit: "€m" },
+    budget: { spent: 0.8, total: 1.3, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 10, unit: "months" },
     deliverables: { completed: 6, total: 12 },
     risks: ["App store approval delays for iOS/Android", "Field agent connectivity in rural areas"],
@@ -318,7 +322,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Distribution Life-Non-Life Cross-Sell Engine",
     bu: "Distribution",
     status: "green" as const,
-    budget: { spent: 0.9, total: 1.5, unit: "€m" },
+    budget: { spent: 0.9, total: 1.5, unit: `${cs()}m` },
     timeline: { elapsed: 5, total: 8, unit: "months" },
     deliverables: { completed: 7, total: 11 },
     risks: ["Partner branch staff training on cross-sell workflows", "Data sharing agreements between bank and insurance entities"],
@@ -331,7 +335,7 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-BA-503",
       epicName: "Integrated Distribution Revenue",
       epicProgress: 64,
-      okr: { objective: "Achieve €120m cross-sell revenue from distribution channel", keyResult: "Increase policies-per-bank-customer ratio from 1.2 to 2.0", progress: 58 },
+      okr: { objective: `Achieve ${cs()}120m cross-sell revenue from distribution channel`, keyResult: "Increase policies-per-bank-customer ratio from 1.2 to 2.0", progress: 58 },
       piTrend: [{ pi: "PI 24.3", velocity: 44, predictability: 78 }, { pi: "PI 24.4", velocity: 47, predictability: 81 }, { pi: "PI 25.1", velocity: 50, predictability: 84 }, { pi: "PI 25.2", velocity: 52, predictability: 86 }]
     },
     safeStage: "implementing" as const,
@@ -339,7 +343,7 @@ export const EXPANDED_PMO_PROJECTS = [
       { type: "opportunity" as const, message: "ML next-best-product model showing 28% higher conversion vs manual branch recommendations", confidence: 87, dataSource: "Distribution analytics" }
     ],
     proactiveActions: [
-      { id: "pa-ba-ext-001", action: "Scale ML recommendation engine to all 1,500 partner branches ahead of schedule", impact: "Capture €25m additional cross-sell revenue", urgency: "this-month" as const, type: "accelerate" as const }
+      { id: "pa-ba-ext-001", action: "Scale ML recommendation engine to all 1,500 partner branches ahead of schedule", impact: `Capture ${cs()}25m additional cross-sell revenue`, urgency: "this-month" as const, type: "accelerate" as const }
     ],
     trendData: [{ week: "W24", value: 50 }, { week: "W25", value: 55 }, { week: "W26", value: 60 }, { week: "W27", value: 64 }, { week: "W28", value: 68 }]
   },
@@ -348,7 +352,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Embedded Insurance for Digital Banking",
     bu: "Distribution",
     status: "amber" as const,
-    budget: { spent: 0.3, total: 0.6, unit: "€m" },
+    budget: { spent: 0.3, total: 0.6, unit: `${cs()}m` },
     timeline: { elapsed: 3, total: 8, unit: "months" },
     deliverables: { completed: 3, total: 10 },
     risks: ["Partner digital banking API readiness", "PSD2/Open Banking compliance for embedded flows"],
@@ -366,7 +370,7 @@ export const EXPANDED_PMO_PROJECTS = [
     },
     safeStage: "funnel" as const,
     aiSignals: [
-      { type: "insight" as const, message: "European embedded insurance market projected to reach €30B by 2028 — strategic opportunity for early positioning", confidence: 78, dataSource: "Market research" }
+      { type: "insight" as const, message: `European embedded insurance market projected to reach ${cs()}30B by 2028 — strategic opportunity for early positioning`, confidence: 78, dataSource: "Market research" }
     ],
     proactiveActions: [
       { id: "pa-ba-ext-002", action: "Engage partner digital banking team for API readiness assessment", impact: "Unblock integration timeline", urgency: "this-week" as const, type: "investigate" as const }
@@ -378,7 +382,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Motor Reinsurance Optimization",
     bu: "Motor Insurance",
     status: "green" as const,
-    budget: { spent: 0.3, total: 0.5, unit: "€m" },
+    budget: { spent: 0.3, total: 0.5, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 8, unit: "months" },
     deliverables: { completed: 8, total: 10 },
     risks: ["Reinsurer capacity constraints in European motor market"],
@@ -391,12 +395,12 @@ export const EXPANDED_PMO_PROJECTS = [
       epicId: "EPIC-MOT-105",
       epicName: "Reinsurance Portfolio Optimization",
       epicProgress: 80,
-      okr: { objective: "Reduce net retention volatility by 20%", keyResult: "Achieve €15m annual reinsurance cost savings", progress: 75 },
+      okr: { objective: "Reduce net retention volatility by 20%", keyResult: `Achieve ${cs()}15m annual reinsurance cost savings`, progress: 75 },
       piTrend: [{ pi: "PI 24.3", velocity: 50, predictability: 84 }, { pi: "PI 24.4", velocity: 53, predictability: 86 }, { pi: "PI 25.1", velocity: 55, predictability: 88 }, { pi: "PI 25.2", velocity: 58, predictability: 90 }]
     },
     safeStage: "done" as const,
     aiSignals: [
-      { type: "insight" as const, message: "Optimized treaty structure delivering €12m savings — on track to exceed €15m target", confidence: 93, dataSource: "Reinsurance analytics" }
+      { type: "insight" as const, message: `Optimized treaty structure delivering ${cs()}12m savings — on track to exceed ${cs()}15m target`, confidence: 93, dataSource: "Reinsurance analytics" }
     ],
     proactiveActions: [
       { id: "pa-mot-ext-003", action: "Document reinsurance optimization methodology for Non-Motor application", impact: "Extend savings model to property lines", urgency: "this-month" as const, type: "accelerate" as const }
@@ -408,7 +412,7 @@ export const EXPANDED_PMO_PROJECTS = [
     name: "Regulatory Internal Model Enhancement",
     bu: "Non-Motor Insurance",
     status: "amber" as const,
-    budget: { spent: 1.2, total: 1.8, unit: "€m" },
+    budget: { spent: 1.2, total: 1.8, unit: `${cs()}m` },
     timeline: { elapsed: 8, total: 14, unit: "months" },
     deliverables: { completed: 7, total: 16 },
     risks: ["Regulatory internal model approval timeline", "Correlation assumptions for multi-peril scenarios"],
@@ -462,7 +466,7 @@ export const PROJECT_KPIS: Record<string, ProjectKPI[]> = {
   ],
   "pmo-banca-001": [
     { id: "kpi-ba-001-1", name: "Partner Branch Onboarding", value: 380, target: 1500, unit: "branches", weight: 0.30, trend: "up", lastUpdated: new Date() },
-    { id: "kpi-ba-001-2", name: "Non-Life GWP via Distribution", value: 180, target: 500, unit: "€m", weight: 0.30, trend: "up", lastUpdated: new Date() },
+    { id: "kpi-ba-001-2", name: "Non-Life GWP via Distribution", value: 180, target: 500, unit: `${cs()}m`, weight: 0.30, trend: "up", lastUpdated: new Date() },
     { id: "kpi-ba-001-3", name: "Platform Usability (NPS)", value: 52, target: 75, unit: "NPS", weight: 0.20, trend: "up", lastUpdated: new Date() },
     { id: "kpi-ba-001-4", name: "Branch Staff Training Completion", value: 45, target: 90, unit: "%", weight: 0.20, trend: "up", lastUpdated: new Date() }
   ]
@@ -523,10 +527,10 @@ export const OKRS: OKR[] = [
   },
   {
     id: "okr-005",
-    objective: "Scale Partner Distribution to €500m Non-Life GWP",
+    objective: `Scale Partner Distribution to ${cs()}500m Non-Life GWP`,
     keyResults: [
       { id: "kr-005-1", description: "Onboard 1,500 partner branches on platform", progress: 25, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-1"], calculationMethod: "Branches onboarded / target branches * 100" },
-      { id: "kr-005-2", description: "Achieve €500m Non-Life GWP via distribution", progress: 36, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-2"], calculationMethod: "Current GWP / target GWP * 100" },
+      { id: "kr-005-2", description: `Achieve ${cs()}500m Non-Life GWP via distribution`, progress: 36, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-2"], calculationMethod: "Current GWP / target GWP * 100" },
       { id: "kr-005-3", description: "Reach 75+ branch staff platform NPS", progress: 69, target: 100, unit: "%", contributingKPIs: ["kpi-ba-001-3"], calculationMethod: "Current NPS / target NPS * 100" }
     ],
     overallProgress: 43,

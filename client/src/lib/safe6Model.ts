@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // ============================================================
 // COMPLETE SAFe 6.0 DATA MODEL
 // From Portfolio (PPM) Level down to Tasks with full traceability
@@ -385,7 +389,7 @@ export interface FinancialSnapshot {
   roiConfidence: number;
   paybackMonths: number;
   
-  currency: '€';
+  currency: string;
 }
 
 // ===================== CROSS-CUTTING: RISK =====================

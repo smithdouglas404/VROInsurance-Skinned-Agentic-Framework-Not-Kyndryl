@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -8,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 interface AgentMessage {
   id: string;
@@ -37,7 +41,7 @@ const agentMessages: AgentMessage[] = [
     toColor: 'bg-blue-500',
     direction: 'incoming',
     message: 'Digital Platform milestone delay detected - Customer Portal launch pushed by 10 days',
-    impact: '-€450K',
+    impact: `-${cs()}450K`,
     impactType: 'negative',
     delay: '+10 days',
     confidence: 82,
@@ -53,7 +57,7 @@ const agentMessages: AgentMessage[] = [
     toColor: 'bg-blue-500',
     direction: 'incoming',
     message: 'Retail division adoption velocity below target - training completion at 68%',
-    impact: '-€180K',
+    impact: `-${cs()}180K`,
     impactType: 'negative',
     confidence: 75,
     timestamp: '5 min ago'

@@ -1,4 +1,8 @@
+import { getActiveCurrencySymbol } from './utils';
 import { pmoProjects, vroPrograms, riskIssues, buPortfolios } from './buPrograms';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export type SimulationEventType = 
   | 'ai_alert' 
@@ -64,13 +68,13 @@ const POSITIVE_EVENTS: EventTemplate[] = [
       },
       {
         title: 'Synergy Opportunity Identified',
-        message: 'Potential €2.5m synergy identified with {entity}',
+        message: `Potential ${cs()}2.5m synergy identified with {entity}`,
         detail: 'Cross-functional analysis reveals shared capabilities that could be leveraged. Collaboration between teams could unlock significant efficiency gains.',
         source: 'Synergy Detection'
       },
       {
         title: 'Cost Savings Detected',
-        message: '{entity} showing potential for €1.8m operational savings',
+        message: `{entity} showing potential for ${cs()}1.8m operational savings`,
         detail: 'AI analysis of vendor contracts and operational metrics indicates optimization opportunities. Quick wins available within current PI.',
         source: 'Cost Intelligence'
       }
@@ -83,7 +87,7 @@ const POSITIVE_EVENTS: EventTemplate[] = [
     templates: [
       {
         title: 'Value Milestone Achieved',
-        message: '{entity} achieved €5m value milestone ahead of schedule',
+        message: `{entity} achieved ${cs()}5m value milestone ahead of schedule`,
         detail: 'Cumulative value realization has crossed significant threshold. ROI tracking shows 23% above initial projections. Success pattern captured for replication.',
         source: 'Value Tracking'
       },
@@ -286,7 +290,7 @@ export function generateSimulationEvent(): SimulationEvent {
   
   const message = template.message.replace('{entity}', entity.name);
   
-  const impactValues = ['€2.5m savings', '15% efficiency gain', '3-week acceleration', '€8m risk mitigation', '12% ROI improvement'];
+  const impactValues = [`${cs()}2.5m savings`, '15% efficiency gain', '3-week acceleration', `${cs()}8m risk mitigation`, '12% ROI improvement'];
   const timeframes = ['immediate', 'this week', 'next 2 weeks', 'this PI', 'Q4 2024'];
   
   return {
@@ -308,7 +312,7 @@ export function generateSimulationEvent(): SimulationEvent {
     metrics: {
       impact: getRandomItem(impactValues),
       timeframe: getRandomItem(timeframes),
-      value: Math.random() > 0.5 ? `€${(Math.random() * 10 + 1).toFixed(1)}m` : undefined
+      value: Math.random() > 0.5 ? `${cs()}${(Math.random() * 10 + 1).toFixed(1)}m` : undefined
     },
     actions: ACTIONS_BY_TYPE[eventCategory.type],
     citations: [getRandomItem(CITATIONS), getRandomItem(CITATIONS)],

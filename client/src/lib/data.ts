@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from './utils';
 import { 
   Zap, 
   Target, 
@@ -8,6 +9,9 @@ import {
   TrendingDown, 
   ListFilter 
 } from "lucide-react";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export type Theme = "Automation" | "Governance" | "Data & Insights" | "Value" | "Speed" | "Efficiency";
 
@@ -200,7 +204,7 @@ export const challenges: Challenge[] = [
     solution: "Automated data collection + Automated classification + Automated reporting.",
     mechanism: ["Automation of routine tasks", "Reallocation of effort"],
     metrics: [
-      { label: "Cost of Portfolio Management", before: "€2.4M", after: "€0.8M" },
+      { label: "Cost of Portfolio Management", before: `${cs()}2.4M`, after: `${cs()}0.8M` },
       { label: "Automation Rate", before: "15%", after: "85%" }
     ],
     vroMetrics: [

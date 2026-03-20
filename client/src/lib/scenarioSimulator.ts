@@ -1,7 +1,11 @@
+import { getActiveCurrencySymbol } from './utils';
 import { toast } from 'sonner';
 import { notifyAction } from './backgroundAgentMonitor';
 import { recordMemory, delegateTask, addTaskToQueue } from './agentOrchestrator';
 import type { AgentType } from './dataHub';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 export interface SimulatedScenario {
   id: string;
@@ -108,7 +112,7 @@ const FINANCIAL_SCENARIOS: ScenarioTemplate[] = [
     domain: 'financial',
     severity: 'critical',
     titleTemplate: 'Funding Request Needed',
-    descriptionTemplate: '{project} requires additional €{amount}M to complete Phase 2',
+    descriptionTemplate: `{project} requires additional ${cs()}{amount}M to complete Phase 2`,
     agentId: 'finops',
     actionTemplate: 'Funding request drafted',
     impactTemplate: 'Business case updated, sponsor briefing scheduled'
@@ -164,7 +168,7 @@ function interpolateTemplate(template: string): string {
   return template
     .replace('{project}', randomChoice(PROJECT_NAMES))
     .replace('{team}', randomChoice(TEAM_NAMES))
-    .replace('{dependency}', `${randomChoice(['API Gateway', 'Data Lake', 'Auth Service', 'Payment Gateway'])}`)
+    .replace('{dependency}', randomChoice(['API Gateway', 'Data Lake', 'Auth Service', 'Payment Gateway']))
     .replace('{days}', String(randomInt(2, 14)))
     .replace('{percent}', String(randomInt(5, 25)))
     .replace('{count}', String(randomInt(3, 12)))

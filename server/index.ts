@@ -5,7 +5,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startAgentSimulation } from "./agentSimulation";
 import { startSyncScheduler } from "./syncScheduler";
-import { storage } from "./storage";
+import { storage, warmCurrencyCache } from "./storage";
 import { setupWebSocket } from "./websocket";
 import { log } from "./log";
 import { seedAllData } from "./seedData";
@@ -63,7 +63,8 @@ app.use((req, res, next) => {
   registerMCPServer(app);
   await registerRoutes(httpServer, app);
 
-  // Seed all data from lgData.ts into PostgreSQL
+  await warmCurrencyCache();
+
   try {
     await seedAllData();
   } catch (e: any) {

@@ -1,4 +1,7 @@
 import { PDFParse } from "pdf-parse";
+import { getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 const SCRAPE_TIMEOUT_MS = 6000;
 const MAX_PDF_TEXT_LENGTH = 50000;
@@ -279,13 +282,14 @@ function extractFinancialHighlightsFromHtml(html: string): string[] {
     .replace(/&amp;/gi, "&")
     .replace(/\s+/g, " ");
 
+  const currChars = `€$£S/.${cs()}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const financialPatterns = [
-    /(?:revenue|ricavi|chiffre d'affaires|umsatz|turnover|ingresos|receita|ventas netas|facturación)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
-    /(?:net income|net profit|utile netto|résultat net|nettogewinn|reingewinn|utilidad neta|lucro líquido|ganancia neta)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
-    /(?:total assets|attivo totale|total actif|bilanzsumme|activos totales|ativos totais)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
-    /(?:combined ratio|solvency ratio|roe|roa|ratio combinado|índice combinado)[:\s]+[\d,\.]+\s*%/gi,
-    /(?:gross written premiums?|gwp|premi lordi|primes brutes|primas brutas|primas emitidas|prêmios emitidos)[:\s]+[€$£S\/\.]*\s?[\d,\.]+\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?/gi,
-    /(?:employees|dipendenti|collaborateurs|mitarbeiter|empleados|colaboradores|funcionários)[:\s]+[\d,\.]+/gi,
+    new RegExp(`(?:revenue|ricavi|chiffre d'affaires|umsatz|turnover|ingresos|receita|ventas netas|facturación)[:\\s]+[${currChars}]*\\s?[\\d,.]+\\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?`, 'gi'),
+    new RegExp(`(?:net income|net profit|utile netto|résultat net|nettogewinn|reingewinn|utilidad neta|lucro líquido|ganancia neta)[:\\s]+[${currChars}]*\\s?[\\d,.]+\\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?`, 'gi'),
+    new RegExp(`(?:total assets|attivo totale|total actif|bilanzsumme|activos totales|ativos totais)[:\\s]+[${currChars}]*\\s?[\\d,.]+\\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?`, 'gi'),
+    /(?:combined ratio|solvency ratio|roe|roa|ratio combinado|índice combinado)[:\s]+[\d,.]+\s*%/gi,
+    new RegExp(`(?:gross written premiums?|gwp|premi lordi|primes brutes|primas brutas|primas emitidas|prêmios emitidos)[:\\s]+[${currChars}]*\\s?[\\d,.]+\\s*(?:million|billion|mln|bln|mrd|m|b|bn|millones|mil millones)?`, 'gi'),
+    /(?:employees|dipendenti|collaborateurs|mitarbeiter|empleados|colaboradores|funcionários)[:\s]+[\d,.]+/gi,
   ];
 
   for (const pattern of financialPatterns) {

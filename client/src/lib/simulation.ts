@@ -1,4 +1,8 @@
+import { getActiveCurrencySymbol } from './utils';
 import { addMonths, format, subMonths } from "date-fns";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 // Utility to generate random number within range
 const random = (min: number, max: number) => Math.random() * (max - min) + min;
@@ -36,7 +40,7 @@ const getMonths = (count: number) => {
 
 export const generatePremiumGrowthData = () => {
   const months = getMonths(12);
-  const rawData = generateTrend(12, 17.5, 12, 1); // Growing towards €10.6B Non-Life premium target
+  const rawData = generateTrend(12, 17.5, 12, 1); // Growing towards ${cs()}10.6B Non-Life premium target
   
   return months.map((month, i) => ({
     month,
@@ -202,7 +206,7 @@ export const generatePMOStats = () => ({
 // ============ UNIPOL CONSOLIDATED INTERIM FINANCIAL REPORT H1 2025 CITATIONS ============
 export const citations = {
   premiumGrowth: {
-    value: "€10.6B premiums",
+    value: `${cs()}10.6B premiums`,
     source: "Enterprise Consolidated Interim Financial Report H1 2025, p.12",
     context: "Non-Life premium target 2027"
   },
@@ -217,12 +221,12 @@ export const citations = {
     context: "Identified as ongoing concern requiring governance"
   },
   costEfficiency: {
-    value: "€150m",
+    value: `${cs()}150m`,
     source: "Enterprise Consolidated Interim Financial Report H1 2025, p.23",
     context: "Digital efficiency savings target"
   },
   digitalInvestment: {
-    value: "€200m",
+    value: `${cs()}200m`,
     source: "Enterprise Consolidated Interim Financial Report H1 2025, p.34",
     context: "Digital transformation investment"
   }

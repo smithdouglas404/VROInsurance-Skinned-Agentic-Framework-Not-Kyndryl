@@ -2668,7 +2668,7 @@ function getCurrencySymbol(currency?: string): string {
     SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
     MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
     ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", CLP: "CL$", COP: "CO$",
-    ARS: "AR$", PEN: "S/.", EGP: "E\u00A3", NGN: "\u20A6",
+    ARS: "AR$", PEN: "S/ ", EGP: "E\u00A3", NGN: "\u20A6",
   };
   return symbols[(currency || "USD").toUpperCase()] || currency || "$";
 }

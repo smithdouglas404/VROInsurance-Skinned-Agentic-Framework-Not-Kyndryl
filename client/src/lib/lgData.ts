@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // ============================================================================
 // DEFAULT REFERENCE DATA - Fallback dataset used when no white-label config is active.
 // This data is overridden by company-specific research via the White-Label Wizard.
@@ -7,15 +11,15 @@
 export const lgCompanyOverview = {
   yearsOfHistory: 61,
   employees: 16200,
-  adjustedOperatingProfit: { value: 1086, unit: "€m", year: 2025, period: "9M25" },
-  totalGroupPremiums: { value: 12645, unit: "€m", period: "9M25" },
-  nonLifePremiums: { value: 6783, unit: "€m", period: "9M25" },
-  lifePremiums: { value: 5862, unit: "€m", period: "9M25" },
-  groupNetResult: { value: 1086, unit: "€m", period: "9M25" },
-  assetsUnderManagement: { value: 80, unit: "€bn" },
+  adjustedOperatingProfit: { value: 1086, unit: `${cs()}m`, year: 2025, period: "9M25" },
+  totalGroupPremiums: { value: 12645, unit: `${cs()}m`, period: "9M25" },
+  nonLifePremiums: { value: 6783, unit: `${cs()}m`, period: "9M25" },
+  lifePremiums: { value: 5862, unit: `${cs()}m`, period: "9M25" },
+  groupNetResult: { value: 1086, unit: `${cs()}m`, period: "9M25" },
+  assetsUnderManagement: { value: 80, unit: `${cs()}bn` },
   proprietaryAssets: { value: 16.9, unit: "m customers" },
-  totalInvestments: { value: 74728, unit: "€m", period: "H1 2025" },
-  shareholdersEquity: { value: 9402, unit: "€m", period: "H1 2025" },
+  totalInvestments: { value: 74728, unit: `${cs()}m`, period: "H1 2025" },
+  shareholdersEquity: { value: 9402, unit: `${cs()}m`, period: "H1 2025" },
   solvencyII: { consolidated: 220, insuranceGroup: 265, unit: "%", period: "9M25" },
   combinedRatio: { value: 93.5, motorCoR: 94.2, nonMotorCoR: 92.9, unit: "%", period: "9M25" },
   fortune200: false,
@@ -26,10 +30,10 @@ export const lgCompanyOverview = {
   strategicPlan: {
     name: "Stronger|Faster|Better",
     period: "2025-2027",
-    cumulativeProfit: { value: 3.8, unit: "€bn", target: true },
-    nonLifePremiums2027: { value: 10.6, unit: "€bn", target: true },
+    cumulativeProfit: { value: 3.8, unit: `${cs()}bn`, target: true },
+    nonLifePremiums2027: { value: 10.6, unit: `${cs()}bn`, target: true },
     combinedRatio2027: { value: 92, unit: "%", target: true },
-    cumulativeDividends: { value: 2.2, unit: "€bn", target: true },
+    cumulativeDividends: { value: 2.2, unit: `${cs()}bn`, target: true },
     dividendCAGR: { value: 10, unit: "%", target: true },
   },
   ceo: "Chief Executive Officer",
@@ -119,17 +123,17 @@ export const segments: SegmentData[] = [
     profit2023: 380,
     profit2024: 410,
     changePercent: 7.9,
-    description: "Italy's #1 motor insurer with 10M+ policies. 9M25: Motor GWP €4,860m (annualized), Combined Ratio 94.2%. Strategic focus: ML pricing engine, Smart Move telematics scaling to 10M connected vehicles, claims digitalization.",
+    description: `Italy's #1 motor insurer with 10M+ policies. 9M25: Motor GWP ${cs()}4,860m (annualized), Combined Ratio 94.2%. Strategic focus: ML pricing engine, Smart Move telematics scaling to 10M connected vehicles, claims digitalization.`,
     color: "#183A56",
     kpis: [
-      { name: "Motor GWP (9M25 ann.)", value2023: 4820, value2024: 5100, target2025: 5400, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Motor GWP (9M25 ann.)", value2023: 4820, value2024: 5100, target2025: 5400, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Motor Combined Ratio", value2023: 95.8, value2024: 94.2, target2025: 92, unit: "%", trend: "down", status: "at-risk" },
       { name: "Motor Loss Ratio", value2023: 68.5, value2024: 66.8, target2025: 65, unit: "%", trend: "down", status: "on-track" },
       { name: "MTPL Retention Rate", value2023: 82, value2024: 84, target2025: 87, unit: "%", trend: "up", status: "on-track" },
       { name: "Telematics Policies", value2023: 7.2, value2024: 8.5, target2025: 10, unit: "m", trend: "up", status: "on-track" },
-      { name: "Average Premium (MTPL)", value2023: 380, value2024: 402, target2025: 420, unit: "€", trend: "up", status: "on-track" },
+      { name: "Average Premium (MTPL)", value2023: 380, value2024: 402, target2025: 420, unit: `${cs()}`, trend: "up", status: "on-track" },
       { name: "Claims Frequency (MTPL)", value2023: 5.8, value2024: 5.5, target2025: 5.2, unit: "%", trend: "down", status: "on-track" },
-      { name: "Bodily Injury Avg Cost", value2023: 18200, value2024: 19100, target2025: 18500, unit: "€", trend: "up", status: "at-risk" }
+      { name: "Bodily Injury Avg Cost", value2023: 18200, value2024: 19100, target2025: 18500, unit: `${cs()}`, trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
@@ -158,7 +162,7 @@ export const segments: SegmentData[] = [
         id: "motor-ai-pricing",
         name: "AI/ML Motor Pricing Engine",
         description: "Deploy advanced machine learning models for dynamic motor pricing leveraging telematics data, driving behavior, and claims history",
-        expectedROI: "€120m annual premium optimization",
+        expectedROI: `${cs()}120m annual premium optimization`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "High impact: ML pricing models show 12% improvement in loss ratio prediction accuracy in pilot phase",
@@ -170,7 +174,7 @@ export const segments: SegmentData[] = [
         id: "motor-telematics",
         name: "Smart Move Telematics Integration",
         description: "Expand Connected Platform Smart Move platform to cover 70% of motor portfolio with real-time driving behavior analytics",
-        expectedROI: "€85m claims reduction",
+        expectedROI: `${cs()}85m claims reduction`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Current penetration at 60% — accelerate rollout to capture remaining fleet segments",
@@ -182,7 +186,7 @@ export const segments: SegmentData[] = [
         id: "motor-claims-automation",
         name: "Claims Settlement Automation",
         description: "Automate end-to-end claims processing using computer vision for damage assessment and NLP for document extraction",
-        expectedROI: "€65m operational savings",
+        expectedROI: `${cs()}65m operational savings`,
         priority: "high",
         status: "proposed",
         aiRecommendation: "Computer vision models achieving 89% accuracy on vehicle damage classification — ready for production pilot",
@@ -204,13 +208,13 @@ export const segments: SegmentData[] = [
     profit2023: 145,
     profit2024: 168,
     changePercent: 15.9,
-    description: "Property, casualty, Nat Cat, agriculture, and specialty lines. 9M25: Non-Motor GWP €1,923m (annualized), CoR 92.9%. Leading Nat Cat coverage with mandatory enterprise coverage (DDL 1182). Advanced risk mapping across Italian territory.",
+    description: `Property, casualty, Nat Cat, agriculture, and specialty lines. 9M25: Non-Motor GWP ${cs()}1,923m (annualized), CoR 92.9%. Leading Nat Cat coverage with mandatory enterprise coverage (DDL 1182). Advanced risk mapping across Italian territory.`,
     color: "#2E7D32",
     kpis: [
-      { name: "Non-Motor GWP (9M25 ann.)", value2023: 2800, value2024: 3150, target2025: 3500, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Non-Motor GWP (9M25 ann.)", value2023: 2800, value2024: 3150, target2025: 3500, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Non-Motor Combined Ratio", value2023: 95.8, value2024: 94.2, target2025: 93, unit: "%", trend: "down", status: "on-track" },
       { name: "Nat Cat Exposure Coverage", value2023: 62, value2024: 71, target2025: 85, unit: "%", trend: "up", status: "at-risk" },
-      { name: "Nat Cat SCR", value2023: 500, value2024: 600, target2025: 650, unit: "€m", trend: "up", status: "at-risk" },
+      { name: "Nat Cat SCR", value2023: 500, value2024: 600, target2025: 650, unit: `${cs()}m`, trend: "up", status: "at-risk" },
       { name: "Property Retention Rate", value2023: 86, value2024: 88, target2025: 90, unit: "%", trend: "up", status: "on-track" },
       { name: "SME Policies", value2023: 420, value2024: 465, target2025: 520, unit: "k", trend: "up", status: "on-track" }
     ],
@@ -220,7 +224,7 @@ export const segments: SegmentData[] = [
         keyResults: [
           { result: "Property portfolio de-risking completion", progress: 45, target: 80, unit: "%" },
           { result: "Exposure concentration reduction", progress: 30, target: 50, unit: "%" },
-          { result: "Nat Cat reinsurance optimization", progress: 600, target: 650, unit: "€m" }
+          { result: "Nat Cat reinsurance optimization", progress: 600, target: 650, unit: `${cs()}m` }
         ],
         owner: "Federica Mantovani",
         dueDate: "Q4 2027"
@@ -241,7 +245,7 @@ export const segments: SegmentData[] = [
         id: "nonmotor-natcat-model",
         name: "Nat Cat Claims Settlement Model",
         description: "AI-powered claims assessment and settlement for natural catastrophe events using satellite imagery, IoT sensors, and predictive analytics",
-        expectedROI: "€95m claims efficiency",
+        expectedROI: `${cs()}95m claims efficiency`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Satellite-based damage models reducing assessment time by 60% in flood event simulations",
@@ -253,7 +257,7 @@ export const segments: SegmentData[] = [
         id: "nonmotor-product-design",
         name: "Product Design Engineering Platform",
         description: "Modular product configuration platform enabling rapid design of parametric and SME insurance products",
-        expectedROI: "€45m new premium from product innovation",
+        expectedROI: `${cs()}45m new premium from product innovation`,
         priority: "medium",
         status: "proposed",
         aiRecommendation: "Parametric insurance products showing strong demand in SME segment — prioritize modular platform build",
@@ -265,10 +269,10 @@ export const segments: SegmentData[] = [
         id: "nonmotor-derisking",
         name: "De-risking & Exposure Management",
         description: "Portfolio-level exposure management platform with real-time Nat Cat accumulation monitoring and automated reinsurance optimization",
-        expectedROI: "€150m capital efficiency improvement",
+        expectedROI: `${cs()}150m capital efficiency improvement`,
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Current Nat Cat SCR at €600m — exposure management can reduce capital requirement by 15%",
+        aiRecommendation: `Current Nat Cat SCR at ${cs()}600m — exposure management can reduce capital requirement by 15%`,
         dependencies: [
           { projectId: "nonmotor-natcat-model", projectName: "Nat Cat Claims Settlement Model", type: "blocked-by", health: "green", description: "Requires Nat Cat model outputs for exposure calibration" }
         ]
@@ -287,10 +291,10 @@ export const segments: SegmentData[] = [
     profit2023: 85,
     profit2024: 98,
     changePercent: 15.3,
-    description: "Italy's leading integrated health ecosystem. 9M25: Health GWP €680m (annualized). Combining Health Platform, Digital Health welfare, and Santagostino clinics into 6,000+ provider phygital health network with modular coverage.",
+    description: `Italy's leading integrated health ecosystem. 9M25: Health GWP ${cs()}680m (annualized). Combining Health Platform, Digital Health welfare, and Santagostino clinics into 6,000+ provider phygital health network with modular coverage.`,
     color: "#C8102E",
     kpis: [
-      { name: "Health GWP (9M25 ann.)", value2023: 680, value2024: 785, target2025: 900, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Health GWP (9M25 ann.)", value2023: 680, value2024: 785, target2025: 900, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Provider Network Size", value2023: 4800, value2024: 6200, target2025: 8000, unit: "providers", trend: "up", status: "on-track" },
       { name: "Claims Digital Rate", value2023: 45, value2024: 62, target2025: 80, unit: "%", trend: "up", status: "on-track" },
       { name: "NPS Score", value2023: 68, value2024: 72, target2025: 75, unit: "score", trend: "up", status: "on-track" },
@@ -324,7 +328,7 @@ export const segments: SegmentData[] = [
         id: "health-phygital",
         name: "Phygital Health Offering Platform",
         description: "Integrated physical-digital health platform combining telemedicine, in-person care, and insurance coverage with modular product design",
-        expectedROI: "€180m new health premium",
+        expectedROI: `${cs()}180m new health premium`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Phygital health model showing 35% higher retention vs traditional health insurance — accelerate rollout",
@@ -336,7 +340,7 @@ export const segments: SegmentData[] = [
         id: "health-sisalute",
         name: "Digital Health-Santagostino Integration",
         description: "Integrate Digital Health corporate welfare platform with Santagostino healthcare clinics for seamless patient-to-policyholder journey",
-        expectedROI: "€55m operational synergy",
+        expectedROI: `${cs()}55m operational synergy`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Integration enables cross-selling to 2.5m Digital Health corporate welfare users — high conversion potential",
@@ -348,7 +352,7 @@ export const segments: SegmentData[] = [
         id: "health-virtual-care",
         name: "Virtual Care & Care Manager",
         description: "AI-powered virtual care platform with personalized care management, triage, and prevention recommendations",
-        expectedROI: "€40m healthcare cost optimization",
+        expectedROI: `${cs()}40m healthcare cost optimization`,
         priority: "medium",
         status: "proposed",
         aiRecommendation: "AI triage reducing unnecessary ER visits by 28% in pilot — ready for scale deployment",
@@ -370,21 +374,21 @@ export const segments: SegmentData[] = [
     profit2023: 195,
     profit2024: 220,
     changePercent: 12.8,
-    description: "Life insurance, savings, and pension products. 9M25: Life GWP €5,862m, shifting to capital-light unit-linked and protection products per Strategic Plan. Distributed through agency and Partner Bank distribution channels.",
+    description: `Life insurance, savings, and pension products. 9M25: Life GWP ${cs()}5,862m, shifting to capital-light unit-linked and protection products per Strategic Plan. Distributed through agency and Partner Bank distribution channels.`,
     color: "#1565C0",
     kpis: [
-      { name: "Life GWP (9M25)", value2023: 5200, value2024: 5650, target2025: 6100, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Life GWP (9M25)", value2023: 5200, value2024: 5650, target2025: 6100, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Capital-Light Mix", value2023: 32, value2024: 38, target2025: 45, unit: "%", trend: "up", status: "on-track" },
       { name: "Solvency II Ratio", value2023: 218, value2024: 222, target2025: 220, unit: "%", trend: "stable", status: "on-track" },
-      { name: "New Business Value", value2023: 600, value2024: 750, target2025: 1000, unit: "€m", trend: "up", status: "on-track" },
+      { name: "New Business Value", value2023: 600, value2024: 750, target2025: 1000, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Protection Mix", value2023: 25, value2024: 28, target2025: 35, unit: "%", trend: "up", status: "at-risk" },
       { name: "Unit-Linked Share", value2023: 30, value2024: 35, target2025: 40, unit: "%", trend: "up", status: "on-track" }
     ],
     okrs: [
       {
-        objective: "Grow Life New Business Value to €1.0bn by 2027",
+        objective: `Grow Life New Business Value to ${cs()}1.0bn by 2027`,
         keyResults: [
-          { result: "New Business Value growth", progress: 0.75, target: 1.0, unit: "€bn" },
+          { result: "New Business Value growth", progress: 0.75, target: 1.0, unit: `${cs()}bn` },
           { result: "Unit-linked product share of new sales", progress: 35, target: 45, unit: "%" },
           { result: "Protection product penetration", progress: 28, target: 35, unit: "%" }
         ],
@@ -395,7 +399,7 @@ export const segments: SegmentData[] = [
         objective: "Shift portfolio toward capital-light products",
         keyResults: [
           { result: "Capital-light products as % of new business", progress: 40, target: 60, unit: "%" },
-          { result: "Solvency II capital release", progress: 120, target: 200, unit: "€m" },
+          { result: "Solvency II capital release", progress: 120, target: 200, unit: `${cs()}m` },
           { result: "Average guarantee rate reduction", progress: 1.2, target: 0.8, unit: "%" }
         ],
         owner: "Sergio Pedranzini",
@@ -407,7 +411,7 @@ export const segments: SegmentData[] = [
         id: "life-capital-light",
         name: "Capital-Light Product Suite",
         description: "Design and launch new generation of unit-linked, hybrid, and protection-focused life products with reduced capital requirements",
-        expectedROI: "€200m Solvency II capital release",
+        expectedROI: `${cs()}200m Solvency II capital release`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Capital-light products generating 40% higher NBV margin vs traditional guaranteed — accelerate product migration",
@@ -419,7 +423,7 @@ export const segments: SegmentData[] = [
         id: "life-distribution",
         name: "Distribution Life Offering Enhancement",
         description: "Redesign life product range for distribution channel with digital onboarding, simplified underwriting, and modular coverage",
-        expectedROI: "€150m incremental premium",
+        expectedROI: `${cs()}150m incremental premium`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Distribution life sales growing at 18% YoY — enhanced product suite can accelerate to 25%",
@@ -431,7 +435,7 @@ export const segments: SegmentData[] = [
         id: "life-protection-bundling",
         name: "Protection Bundling Platform",
         description: "Cross-sell engine bundling life protection with health, motor, and property coverage for holistic family protection packages",
-        expectedROI: "€75m cross-sell revenue",
+        expectedROI: `${cs()}75m cross-sell revenue`,
         priority: "medium",
         status: "proposed",
         aiRecommendation: "Bundled protection packages showing 2.3x higher customer lifetime value — prioritize platform development",
@@ -466,10 +470,10 @@ export const segments: SegmentData[] = [
     ],
     okrs: [
       {
-        objective: "Grow agency Non-Life premium to €8.3bn (+3.9% CAGR)",
+        objective: `Grow agency Non-Life premium to ${cs()}8.3bn (+3.9% CAGR)`,
         keyResults: [
-          { result: "Non-Life premium through agency channel", progress: 7.4, target: 8.3, unit: "€bn" },
-          { result: "Premium per agent growth", progress: 2.0, target: 2.2, unit: "€m" },
+          { result: "Non-Life premium through agency channel", progress: 7.4, target: 8.3, unit: `${cs()}bn` },
+          { result: "Premium per agent growth", progress: 2.0, target: 2.2, unit: `${cs()}m` },
           { result: "Multi-product policy ratio", progress: 1.8, target: 2.5, unit: "products/customer" }
         ],
         owner: "Claudio Sposito",
@@ -491,7 +495,7 @@ export const segments: SegmentData[] = [
         id: "agency-crm",
         name: "Agency CRM Modernization",
         description: "Deploy next-generation CRM platform with AI-driven lead scoring, customer lifecycle management, and real-time portfolio analytics for all 3,700+ agents",
-        expectedROI: "€90m productivity improvement",
+        expectedROI: `${cs()}90m productivity improvement`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Pilot agents with new CRM showing 22% higher conversion rates — accelerate full network deployment",
@@ -503,7 +507,7 @@ export const segments: SegmentData[] = [
         id: "agency-specialist",
         name: "Insurance Family Specialist Program",
         description: "Train and deploy 1,800 insurance family specialists across the agency network for comprehensive protection advisory and cross-selling",
-        expectedROI: "€110m cross-sell premium",
+        expectedROI: `${cs()}110m cross-sell premium`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Family specialists achieving 2.5x cross-sell ratio vs generalist agents — expand program rapidly",
@@ -516,7 +520,7 @@ export const segments: SegmentData[] = [
         id: "agency-sales-tool",
         name: "Sales Capacity Allocation Tool",
         description: "AI-powered sales capacity optimization tool allocating agent effort across product lines, customer segments, and geographic territories",
-        expectedROI: "€35m efficiency gain",
+        expectedROI: `${cs()}35m efficiency gain`,
         priority: "medium",
         status: "proposed",
         aiRecommendation: "ML-based allocation models showing 18% improvement in premium per agent-hour in simulation",
@@ -538,20 +542,20 @@ export const segments: SegmentData[] = [
     profit2023: 120,
     profit2024: 142,
     changePercent: 18.3,
-    description: "Insurance distribution through Partner Bank Banca and banking partners. 9M25: Distribution GWP €1,720m (annualized). Distribution Platform platform enabling 10,000+ bank advisors. Target: double Non-Life to €1.0bn by 2027.",
+    description: `Insurance distribution through Partner Bank Banca and banking partners. 9M25: Distribution GWP ${cs()}1,720m (annualized). Distribution Platform platform enabling 10,000+ bank advisors. Target: double Non-Life to ${cs()}1.0bn by 2027.`,
     color: "#424242",
     kpis: [
-      { name: "Distribution GWP (9M25 ann.)", value2023: 1450, value2024: 1720, target2025: 2100, unit: "€m", trend: "up", status: "on-track" },
-      { name: "Non-Life Bank GWP", value2023: 480, value2024: 620, target2025: 800, unit: "€m", trend: "up", status: "on-track" },
+      { name: "Distribution GWP (9M25 ann.)", value2023: 1450, value2024: 1720, target2025: 2100, unit: `${cs()}m`, trend: "up", status: "on-track" },
+      { name: "Non-Life Bank GWP", value2023: 480, value2024: 620, target2025: 800, unit: `${cs()}m`, trend: "up", status: "on-track" },
       { name: "Active Bank Advisors", value2023: 4200, value2024: 6800, target2025: 10000, unit: "advisors", trend: "up", status: "at-risk" },
       { name: "Distribution Platform Platform Adoption", value2023: 0, value2024: 40, target2025: 90, unit: "%", trend: "up", status: "at-risk" },
       { name: "Partner Bank Branch Activation", value2023: 0, value2024: 280, target2025: 1500, unit: "branches", trend: "up", status: "at-risk" }
     ],
     okrs: [
       {
-        objective: "Double Non-Life distribution premium to €1.0bn by 2027 (+24% CAGR)",
+        objective: `Double Non-Life distribution premium to ${cs()}1.0bn by 2027 (+24% CAGR)`,
         keyResults: [
-          { result: "Non-Life distribution premium", progress: 0.5, target: 1.0, unit: "€bn" },
+          { result: "Non-Life distribution premium", progress: 0.5, target: 1.0, unit: `${cs()}bn` },
           { result: "Distribution Platform platform deployment", progress: 40, target: 90, unit: "%" },
           { result: "Partner Bank Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
         ],
@@ -564,7 +568,7 @@ export const segments: SegmentData[] = [
         id: "banca-uniport",
         name: "Distribution Platform",
         description: "Digital distribution platform enabling seamless insurance product distribution through banking channels with embedded underwriting and instant policy issuance",
-        expectedROI: "€250m incremental premium",
+        expectedROI: `${cs()}250m incremental premium`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Distribution Platform at 40% adoption — banks with full deployment showing 3x Non-Life conversion vs legacy systems",
@@ -577,7 +581,7 @@ export const segments: SegmentData[] = [
         id: "banca-bper-crosssell",
         name: "Partner Bank Non-Life Cross-Sell Program",
         description: "Targeted cross-sell program leveraging Partner Bank banking customer data to identify and convert Non-Life insurance opportunities",
-        expectedROI: "€130m new premium from Partner Bank network",
+        expectedROI: `${cs()}130m new premium from Partner Bank network`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "Partner Bank customer base of 5m+ with only 8% Non-Life penetration — massive untapped opportunity",
@@ -599,7 +603,7 @@ export const segments: SegmentData[] = [
     profit2023: 78,
     profit2024: 85,
     changePercent: 9.0,
-    description: "Group-level functions: IT transformation, IFRS17/Solvency II compliance, DORA digital operational resilience, enterprise data platform, and AI/ML center of excellence. 9M25: €170m+ tech investment, 170,000 training hours in digital/AI.",
+    description: `Group-level functions: IT transformation, IFRS17/Solvency II compliance, DORA digital operational resilience, enterprise data platform, and AI/ML center of excellence. 9M25: ${cs()}170m+ tech investment, 170,000 training hours in digital/AI.`,
     color: "#6B7280",
     kpis: [
       { name: "IT Spend Ratio", value2023: 4.2, value2024: 4.5, target2025: 4.8, unit: "%", trend: "up", status: "on-track" },
@@ -645,16 +649,16 @@ export const segments: SegmentData[] = [
         id: "corp-data-platform",
         name: "Enterprise Data Platform",
         description: "Unified data lake and analytics platform connecting all divisions, enabling AI/ML at scale, real-time portfolio analytics, and regulatory reporting",
-        expectedROI: "€40m operational efficiency + enabling AI/ML value creation",
+        expectedROI: `${cs()}40m operational efficiency + enabling AI/ML value creation`,
         priority: "high",
         status: "in-progress",
-        aiRecommendation: "Data platform enabling 15+ AI models — each model averaging €3-5m annual value. Critical infrastructure investment."
+        aiRecommendation: `Data platform enabling 15+ AI models — each model averaging ${cs()}3-5m annual value. Critical infrastructure investment.`
       },
       {
         id: "corp-ai-coe",
         name: "AI/ML Center of Excellence",
         description: "Enterprise AI capability with model governance, MLOps platform, and generative AI deployment across underwriting, claims, and customer engagement",
-        expectedROI: "€80m AI-driven efficiency gains across Group",
+        expectedROI: `${cs()}80m AI-driven efficiency gains across Group`,
         priority: "high",
         status: "in-progress",
         aiRecommendation: "GenAI pilots showing 60% time reduction in underwriting — ready for enterprise-wide deployment"
@@ -681,7 +685,7 @@ export const climateData = {
     scope12Target: { value: 46.2, unit: "%", by: 2030, baseYear: 2019 },
     customersServed: { value: 16.9, unit: "m customers", description: "Total customers served across Group" },
     esgPremiumsTarget: { value: 40, unit: "%", current: 28, description: "Direct premiums from ESG products target" },
-    sdgInvestments: { value: 1800, unit: "€m", current: 1500, description: "SDG thematic investment target" },
+    sdgInvestments: { value: 1800, unit: `${cs()}m`, current: 1500, description: "SDG thematic investment target" },
     financedEmissionsReduction: { value: 50, baseYear: 2022, description: "NZAOA carbon intensity reduction by 2030" },
     netZeroTargetYear: 2050,
     sbtiValidated: true,
@@ -704,7 +708,7 @@ export const climateData = {
     portfolioTemperature: { current: 2.1, target: 1.5, unit: "°C", description: "Investment portfolio temperature alignment" },
     nzaoaCarbonIntensity: { target: 50, unit: "%", by: 2030, baseYear: 2022, progress: 36, description: "NZAOA listed equities/bonds carbon intensity reduction" },
     esgPremiums: { target: 40, unit: "%", current: 28, by: 2027, description: "Direct premiums from ESG products" },
-    sdgInvestments: { target: 1800, unit: "€m", current: 1500, by: 2027, description: "SDG thematic investments increase" },
+    sdgInvestments: { target: 1800, unit: `${cs()}m`, current: 1500, by: 2027, description: "SDG thematic investments increase" },
     coalExclusion: { value: 100, unit: "%", description: "Coal and unconventional mining excluded from underwriting" },
     source: "Company Climate Change Strategy Feb 2025"
   },
@@ -769,7 +773,7 @@ export const riskData = {
       subRisks: [
         {
           name: "Nat Cat claims exposure",
-          description: "Increasing frequency and severity of natural catastrophe events (floods, hail, earthquakes) across Italian territory. SCR Nat Cat at €600m+ with mandatory enterprise coverage creating new exposures.",
+          description: `Increasing frequency and severity of natural catastrophe events (floods, hail, earthquakes) across Italian territory. SCR Nat Cat at ${cs()}600m+ with mandatory enterprise coverage creating new exposures.`,
           severity: "high",
           trend: "worsening"
         },
@@ -820,7 +824,7 @@ export const riskData = {
         },
         {
           name: "Mandatory Nat Cat coverage",
-          description: "New Italian mandatory enterprise Nat Cat coverage legislation creating both opportunities (€600m+ SCR) and compliance challenges for product design and pricing.",
+          description: `New Italian mandatory enterprise Nat Cat coverage legislation creating both opportunities (${cs()}600m+ SCR) and compliance challenges for product design and pricing.`,
           severity: "high",
           trend: "volatile"
         }
@@ -835,7 +839,7 @@ export const riskData = {
       subRisks: [
         {
           name: "Interest rate sensitivity",
-          description: "€80bn+ AUM sensitivity to interest rate movements impacting investment returns and life product guarantees. Duration gap management critical for Solvency II ratio.",
+          description: `${cs()}80bn+ AUM sensitivity to interest rate movements impacting investment returns and life product guarantees. Duration gap management critical for Solvency II ratio.`,
           severity: "high",
           trend: "volatile"
         },
@@ -988,10 +992,10 @@ export const aiAlerts: AIAlert[] = [
     type: "prediction",
     severity: "warning",
     title: "Motor CoR 94.2% — Tracking Toward ~95% Target",
-    description: "9M25 Motor Combined Ratio at 94.2%, close to the 2027 Strategic Plan target of ~95% (from 100.0% in 2024). Bodily injury severity accelerating at +4.9% YoY. Motor premium income target €4.9bn (+4.2% CAGR). Overall Non-Life CoR target 92.0%.",
+    description: `9M25 Motor Combined Ratio at 94.2%, close to the 2027 Strategic Plan target of ~95% (from 100.0% in 2024). Bodily injury severity accelerating at +4.9% YoY. Motor premium income target ${cs()}4.9bn (+4.2% CAGR). Overall Non-Life CoR target 92.0%.`,
     metric: "Motor Combined Ratio",
     value: "94.2% (9M25)",
-    prediction: "Motor CoR tracking ahead of ~95% target. Group Non-Life CoR at 92.9% vs 92.0% target (-1.6pp improvement needed). Each 1pp CoR improvement = ~€50m profit uplift.",
+    prediction: `Motor CoR tracking ahead of ~95% target. Group Non-Life CoR at 92.9% vs 92.0% target (-1.6pp improvement needed). Each 1pp CoR improvement = ~${cs()}50m profit uplift.`,
     recommendation: "Accelerate Smart Move telematics rollout to remaining 30% of motor portfolio. Deploy ML pricing engine to all MTPL segments. Leverage 6bn Unibox journeys and 130+ pricing variables.",
     targetPersona: "Motor CEO - Enrico San Pietro",
     division: "Motor Insurance",
@@ -1009,11 +1013,11 @@ export const aiAlerts: AIAlert[] = [
     id: "alert-2",
     type: "prediction",
     severity: "warning",
-    title: "Nat Cat Exposure — €2.8B Aggregate at Risk",
+    title: `Nat Cat Exposure — ${cs()}2.8B Aggregate at Risk`,
     description: "9M25 Non-Motor CoR at 92.9% but climate models show increasing flood/hail frequency in Po Valley and Northern Italy. DDL 1182 mandatory Nat Cat coverage creates both opportunity and concentration risk.",
     metric: "Nat Cat Exposure",
-    value: "€650m SCR (9M25)",
-    prediction: "Climate models project 25% more severe weather events in Northern Italy by 2028. Reinsurance costs likely +15% at next treaty renewal. Mandatory enterprise Nat Cat coverage = €3-5B new addressable market.",
+    value: `${cs()}650m SCR (9M25)`,
+    prediction: `Climate models project 25% more severe weather events in Northern Italy by 2028. Reinsurance costs likely +15% at next treaty renewal. Mandatory enterprise Nat Cat coverage = ${cs()}3-5B new addressable market.`,
     recommendation: "Commission urgent Nat Cat model recalibration with 2023 Emilia-Romagna flood data. Pre-negotiate reinsurance capacity. Launch parametric products for DDL 1182 compliance.",
     targetPersona: "CRO - Chief Risk Officer",
     division: "Non-Motor Insurance",
@@ -1032,10 +1036,10 @@ export const aiAlerts: AIAlert[] = [
     type: "anomaly",
     severity: "warning",
     title: "Distribution Platform Adoption 40% — Partner Bank Ramp-Up Behind Plan",
-    description: "9M25: Distribution digital platform at 40% vs 90% target. Only 280 of 1,500 Partner Bank branches activated. Non-Life bank GWP €620m on €800m target. Change management gaps identified.",
+    description: `9M25: Distribution digital platform at 40% vs 90% target. Only 280 of 1,500 Partner Bank branches activated. Non-Life bank GWP ${cs()}620m on ${cs()}800m target. Change management gaps identified.`,
     metric: "Distribution Platform Adoption",
     value: "40% vs 90% target",
-    prediction: "At current activation rate of 30 branches/month, full Partner Bank rollout extends to Q3 2027 — 6 months behind plan. €180m Non-Life GWP at risk if not accelerated to 100 branches/month.",
+    prediction: `At current activation rate of 30 branches/month, full Partner Bank rollout extends to Q3 2027 — 6 months behind plan. ${cs()}180m Non-Life GWP at risk if not accelerated to 100 branches/month.`,
     recommendation: "Deploy dedicated Distribution Platform training squads to top-50 underperforming Partner Bank branches. Launch gamification incentive. Simplify Non-Life product shelf UX based on branch feedback.",
     targetPersona: "Distribution CEO - Isabella Fumagalli",
     division: "Distribution",
@@ -1053,11 +1057,11 @@ export const aiAlerts: AIAlert[] = [
     id: "alert-4",
     type: "recommendation",
     severity: "success",
-    title: "Health Ecosystem Exceeding Growth — €785m GWP",
-    description: "9M25: Health GWP growing +15.3% YoY to €785m (annualized). Health Platform digital health users showing 22% lower claims costs. 2.5m Digital Health welfare users with only 12% health insurance penetration.",
+    title: `Health Ecosystem Exceeding Growth — ${cs()}785m GWP`,
+    description: `9M25: Health GWP growing +15.3% YoY to ${cs()}785m (annualized). Health Platform digital health users showing 22% lower claims costs. 2.5m Digital Health welfare users with only 12% health insurance penetration.`,
     metric: "Health GWP Growth",
-    value: "€785m (+15.3% YoY)",
-    prediction: "Phygital health model scaling faster than plan. If Digital Health-Santagostino integration completed by Q2 2026, health GWP could reach €1.1B by 2027 — exceeding €900m target by 22%.",
+    value: `${cs()}785m (+15.3% YoY)`,
+    prediction: `Phygital health model scaling faster than plan. If Digital Health-Santagostino integration completed by Q2 2026, health GWP could reach ${cs()}1.1B by 2027 — exceeding ${cs()}900m target by 22%.`,
     recommendation: "Accelerate Digital Health-Santagostino integration. Launch targeted health insurance campaigns to 2.5m corporate welfare users. Expand provider network to 8,000.",
     targetPersona: "Health CEO - Roberto Giay",
     division: "Health Insurance",
@@ -1079,7 +1083,7 @@ export const aiAlerts: AIAlert[] = [
     description: "9M25: 1,600 Insurance Family Specialists achieving 2.5x cross-sell ratio vs generalist agents. Policies per household up from 2.1 to 2.3. CRM adoption at 58% — below 85% target.",
     metric: "Specialist Performance",
     value: "2.5x cross-sell ratio",
-    prediction: "Full specialist program (1,800) + CRM rollout could lift policies/household to 2.8 by 2026. Each 0.1 increase = ~€30m incremental premium. CRM adoption below 85% target risks limiting upside.",
+    prediction: `Full specialist program (1,800) + CRM rollout could lift policies/household to 2.8 by 2026. Each 0.1 increase = ~${cs()}30m incremental premium. CRM adoption below 85% target risks limiting upside.`,
     recommendation: "Accelerate specialist recruitment to 1,800. Launch agency CRM champion program to boost adoption from 58% to 80%+. Deploy mobile-first CRM for field agents.",
     targetPersona: "Agency CEO - Giacomo Campora",
     division: "Agency Network",
@@ -1142,10 +1146,10 @@ export const aiAlerts: AIAlert[] = [
     type: "recommendation",
     severity: "success",
     title: "Life Capital-Light Shift Accelerating — 38% Mix",
-    description: "9M25: Capital-light products (unit-linked + protection) now 38% of life mix, up from 32% in 2023. Life GWP €5,862m strong. New Business Value improving with higher-margin product shift.",
+    description: `9M25: Capital-light products (unit-linked + protection) now 38% of life mix, up from 32% in 2023. Life GWP ${cs()}5,862m strong. New Business Value improving with higher-margin product shift.`,
     metric: "Capital-Light Mix",
     value: "38% (target 45%)",
-    prediction: "Capital-light mix on trajectory to reach 45% by FY2026, releasing ~€200m Solvency II capital. Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps.",
+    prediction: `Capital-light mix on trajectory to reach 45% by FY2026, releasing ~${cs()}200m Solvency II capital. Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps.`,
     recommendation: "Accelerate protection product bundling with motor/health. Launch PIR-compliant investment products via distribution. Target 50% capital-light mix by 2027.",
     targetPersona: "Life Insurance - Carlo Cimbri",
     division: "Life Insurance",

@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { storage } from "./storage";
+import { storage, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -176,11 +178,11 @@ Do NOT read these as lists. Cherry-pick the most interesting facts that connect 
 ═══════════════════════════════════════════════════════════════
 
 COMPANY: ${companyName}
-  Net Result: €${profit}m | Investments: €${assets}m | Equity: €${equity}m
+  Net Result: ${cs()}${profit}m | Investments: ${cs()}${assets}m | Equity: ${cs()}${equity}m
   Employees: ${companyData?.employees || 'N/A'} | CEO: ${companyData?.ceo || 'N/A'}
   ESG Ratings: Sustainalytics ${companyData?.sustainalyticsRating || 'N/A'}, MSCI ${companyData?.msciRating || 'N/A'}
 
-TRANSFORMATION SCALE: ${projects.length} active projects, ${divisions.length} divisions, €${(totalBudget / 1000000).toFixed(1)}M budget across ${epics.length} epics
+TRANSFORMATION SCALE: ${projects.length} active projects, ${divisions.length} divisions, ${cs()}${(totalBudget / 1000000).toFixed(1)}M budget across ${epics.length} epics
   Health snapshot: ${greenProjects} on track, ${amberProjects} at risk, ${redProjects} in trouble
 
 PROJECTS IN TROUBLE (dig into WHY — these are stories):
@@ -192,7 +194,7 @@ ${starProjects.slice(0, 5).map(p => `  • ${p.name} [${p.status}] — Division:
 DIVISIONS — look for contrasts, winners vs. laggards:
 ${divisions.slice(0, 7).map(d => {
   const divProfit = d.profit2024 || 0;
-  const formatted = divProfit >= 1000 ? `€${(divProfit/1000).toFixed(1)}B` : `€${divProfit}M`;
+  const formatted = divProfit >= 1000 ? `${cs()}${(divProfit/1000).toFixed(1)}B` : `${cs()}${divProfit}M`;
   const trend = (d.changePercent || 0) >= 0 ? `+${d.changePercent || 0}%` : `${d.changePercent || 0}%`;
   return `  • ${d.name}: ${formatted} | ${trend} YoY`;
 }).join('\n')}

@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { storage, getActiveConfigId } from "./storage";
+import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -171,15 +173,15 @@ ${companyName} — ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 Data Source: PostgreSQL Database (Real-time) | Financial Source: ${dataSource}
 
 GROUP FINANCIAL HIGHLIGHTS (from database):
-- Group Net Result: €${profit}m
-- Total Investments: €${assets}m
-- Shareholders' Equity: €${equity}m
+- Group Net Result: ${cs()}${profit}m
+- Total Investments: ${cs()}${assets}m
+- Shareholders' Equity: ${cs()}${equity}m
 - Employees: ${companyData?.employees || 'N/A'}
 - CEO: ${companyData?.ceo || 'N/A'}
 - ESG Ratings: Sustainalytics ${companyData?.sustainalyticsRating || 'N/A'} (${companyData?.sustainalyticsPercentile || 'N/A'}th percentile) | MSCI ${companyData?.msciRating || 'N/A'}
 
 PORTFOLIO OVERVIEW:
-- Total Portfolio Budget: €${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
+- Total Portfolio Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
 - Active Projects: ${projects.length} across ${divisions.length} divisions
 - Project Health: ${greenProjects} Green | ${amberProjects} Amber | ${redProjects} Red
 
@@ -197,7 +199,7 @@ ${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | 
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
-${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: €${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status}`).join('\n')}
+${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: ${cs()}${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status}`).join('\n')}
 
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
@@ -205,7 +207,7 @@ ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${
 BUSINESS SEGMENTS (from database):
 ${divisions.slice(0, 7).map(d => {
   const divProfit = d.profit2024 || 0;
-  const formatted = divProfit >= 1000 ? `€${(divProfit/1000).toFixed(1)}B` : `€${divProfit}M`;
+  const formatted = divProfit >= 1000 ? `${cs()}${(divProfit/1000).toFixed(1)}B` : `${cs()}${divProfit}M`;
   return `  • ${d.name}: ${formatted} premiums/profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
 }).join('\n')}
 
@@ -273,7 +275,7 @@ Generate a JSON response with this exact structure:
   "keyRisks": [
     {
       "title": "Risk title",
-      "impact": "Quantified impact (e.g., '€2.5M potential value leakage')",
+      "impact": "Quantified impact (e.g., ${cs()}2.5M potential value leakage)",
       "mitigation": "Recommended mitigation action",
       "severity": "high" | "medium" | "low",
       "linkedEntity": "Related project display name",
@@ -283,7 +285,7 @@ Generate a JSON response with this exact structure:
   "opportunities": [
     {
       "title": "Opportunity title",
-      "potentialValue": "Quantified value (e.g., '€4M acceleration opportunity')",
+      "potentialValue": "Quantified value (e.g., ${cs()}4M acceleration opportunity)",
       "action": "Specific action to capture value",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-telematics')"

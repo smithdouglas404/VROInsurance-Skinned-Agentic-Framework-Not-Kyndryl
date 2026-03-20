@@ -9,7 +9,7 @@ function getSymbol(): string {
     PLN: "z\u0142", CZK: "K\u010D", HUF: "Ft", TRY: "\u20BA", ZAR: "R",
     SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
     MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
-    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", PEN: "S/", COP: "COL$",
+    ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", PEN: "S/ ", COP: "COL$",
     CLP: "CLP$", ARS: "AR$", PYG: "\u20B2", UYU: "$U", BOB: "Bs",
   };
   return symbols[currency.toUpperCase()] || currency;
@@ -118,17 +118,16 @@ export function formatValueWithUnit(value: number, unit: string): string {
   const sym = getSymbol();
   const lcUnit = unit.toLowerCase();
 
-  if (lcUnit === '€m' || lcUnit === '$m' || lcUnit === 'gbp m' || lcUnit.endsWith('m') && (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£'))) {
-    return fmtPrefix(sym, `${value}M`);
-  }
-  if (lcUnit === '€bn' || lcUnit === '€b' || lcUnit === '$bn' || lcUnit === '$b' || lcUnit === '£bn' || lcUnit === '£b') {
-    return fmtPrefix(sym, `${value}B`);
-  }
-  if (lcUnit === '€k' || lcUnit === '$k' || lcUnit === '£k') {
-    return fmtPrefix(sym, `${value}K`);
-  }
-  if (unit.startsWith('€') || unit.startsWith('$') || unit.startsWith('£')) {
-    return fmtPrefix(sym, `${value}${unit.slice(1).toUpperCase()}`);
+  const currencyPrefixes = ['€', '$', '£', '¥', '₹', 'S/', 'R$'];
+  const hasCurrencyPrefix = currencyPrefixes.some(p => unit.startsWith(p));
+  if (hasCurrencyPrefix || lcUnit === 'gbp m') {
+    const prefixLen = currencyPrefixes.find(p => unit.startsWith(p))?.length || 1;
+    const suffix = hasCurrencyPrefix ? unit.slice(prefixLen).toLowerCase().trim() : unit.slice(4).toLowerCase().trim();
+    if (suffix === 'm') return fmtPrefix(sym, `${value}M`);
+    if (suffix === 'bn' || suffix === 'b') return fmtPrefix(sym, `${value}B`);
+    if (suffix === 'k') return fmtPrefix(sym, `${value}K`);
+    if (suffix === '') return fmtPrefix(sym, `${value}`);
+    return fmtPrefix(sym, `${value}${suffix.toUpperCase()}`);
   }
   const needsSpace = unit && !unit.startsWith('%') && !unit.startsWith('x');
   return `${value}${needsSpace ? ' ' : ''}${unit}`;

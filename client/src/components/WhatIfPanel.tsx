@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,6 +16,9 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import yaml from 'js-yaml';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 interface WhatIfPanelProps {
   yamlCode: string;
@@ -152,8 +156,8 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
     if (wouldHaveBeenEligible > 1000) complianceNotes.push(`Large customer expansion (${wouldHaveBeenEligible.toLocaleString()}) requires capacity review.`);
     
     const revenueImpact = eligibilityChange > 0 
-      ? `+€${Math.round(eligibilityChange * 125000).toLocaleString()} annual premium`
-      : `${eligibilityChange < 0 ? '-' : ''}€${Math.abs(Math.round(eligibilityChange * 125000)).toLocaleString()} annual premium`;
+      ? `+${cs()}${Math.round(eligibilityChange * 125000).toLocaleString()} annual premium`
+      : `${eligibilityChange < 0 ? '-' : ''}${cs()}${Math.abs(Math.round(eligibilityChange * 125000)).toLocaleString()} annual premium`;
 
     return { 
       eligibilityChange, 
@@ -164,7 +168,7 @@ export function WhatIfPanel({ yamlCode, policyName }: WhatIfPanelProps) {
       historicalImpact: {
         wouldHaveBeenEligible,
         additionalClaims,
-        claimsValue: `€${claimsValue.toLocaleString()}`
+        claimsValue: `${cs()}${claimsValue.toLocaleString()}`
       }
     };
   }, [maxAge, minAge, survivalDays, terminalMonths, includeTerminalIllness, originalValues]);

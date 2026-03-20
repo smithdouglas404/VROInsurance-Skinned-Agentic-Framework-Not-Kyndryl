@@ -8,6 +8,9 @@ import {
 } from "@shared/schema";
 import { eq, sql, isNull, and } from "drizzle-orm";
 import { askPerplexityDirect, QuotaExhaustedError } from "./perplexityClient";
+import { getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 interface HealingRule {
   table: string;
@@ -109,7 +112,7 @@ const HEALING_RULES: HealingRule[] = [
     computeFn: (row, ctx) => {
       if (row.budgetTotal && row.budgetTotal !== "0" && row.budgetTotal !== "$0") return null;
       const base = ctx.revenueInM * 0.005 + Math.random() * ctx.revenueInM * 0.01;
-      return `${ctx.currency === "EUR" ? "€" : "$"}${Math.round(base * 10) / 10}M`;
+      return `${ctx.currency === "EUR" ? `${cs()}` : "$"}${Math.round(base * 10) / 10}M`;
     },
   },
   {

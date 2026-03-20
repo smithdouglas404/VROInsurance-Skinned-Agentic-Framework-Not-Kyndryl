@@ -115,6 +115,81 @@ export async function getActiveConfigId(): Promise<string> {
 export function invalidateConfigCache() {
   cachedConfigId = null;
   cachedConfigIdTime = 0;
+  cachedCurrencySymbol = null;
+  cachedCurrencySymbolTime = 0;
+}
+
+let cachedCurrencySymbol: string | null = null;
+let cachedCurrencySymbolTime = 0;
+
+export async function warmCurrencyCache(): Promise<void> {
+  try {
+    const active = await db.select().from(whiteLabelConfigs)
+      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .orderBy(desc(whiteLabelConfigs.appliedAt))
+      .limit(1);
+    const row = active[0];
+    const currency = (row && typeof row === 'object' && 'currency' in row) ? String(row.currency) : "USD";
+    cachedCurrencySymbol = SERVER_CURRENCY_SYMBOLS[currency.toUpperCase()] || currency;
+    cachedCurrencySymbolTime = Date.now();
+  } catch {
+    cachedCurrencySymbol = "$";
+    cachedCurrencySymbolTime = Date.now();
+  }
+}
+
+export function getServerCurrencySymbol(): string {
+  if (cachedCurrencySymbol && Date.now() - cachedCurrencySymbolTime < 30000) {
+    return cachedCurrencySymbol;
+  }
+  warmCurrencyCache();
+  return cachedCurrencySymbol || "$";
+}
+
+const SERVER_CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: "$", EUR: "\u20AC", GBP: "\u00A3", JPY: "\u00A5", CNY: "\u00A5",
+  CHF: "CHF", CAD: "CA$", AUD: "A$", INR: "\u20B9", KRW: "\u20A9",
+  BRL: "R$", MXN: "MX$", SEK: "kr", NOK: "kr", DKK: "kr",
+  PLN: "z\u0142", CZK: "K\u010D", HUF: "Ft", TRY: "\u20BA", ZAR: "R",
+  SGD: "S$", HKD: "HK$", TWD: "NT$", THB: "\u0E3F", IDR: "Rp",
+  MYR: "RM", PHP: "\u20B1", VND: "\u20AB", AED: "AED", SAR: "SAR",
+  ILS: "\u20AA", RUB: "\u20BD", NZD: "NZ$", CLP: "CL$", COP: "CO$",
+  ARS: "AR$", PEN: "S/ ", EGP: "E\u00A3", NGN: "\u20A6",
+};
+
+export async function getActiveCurrencySymbol(): Promise<string> {
+  try {
+    const active = await db.select().from(whiteLabelConfigs)
+      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .orderBy(desc(whiteLabelConfigs.appliedAt))
+      .limit(1);
+    const row = active[0];
+    const currency = (row && typeof row === 'object' && 'currency' in row) ? String(row.currency) : "USD";
+    return SERVER_CURRENCY_SYMBOLS[currency.toUpperCase()] || currency;
+  } catch {
+    return "$";
+  }
+}
+
+export async function getActiveCurrencyCode(): Promise<string> {
+  try {
+    const active = await db.select().from(whiteLabelConfigs)
+      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .orderBy(desc(whiteLabelConfigs.appliedAt))
+      .limit(1);
+    const row = active[0];
+    return (row && typeof row === 'object' && 'currency' in row) ? String(row.currency) : "USD";
+  } catch {
+    return "USD";
+  }
+}
+
+export function getCurrencySymbolForCode(code: string): string {
+  return SERVER_CURRENCY_SYMBOLS[code.toUpperCase()] || code;
+}
+
+export function serverLocalizeText(text: string, currencySymbol: string): string {
+  return text.replace(/\u20AC/g, currencySymbol);
 }
 
 export interface IStorage {
@@ -918,7 +993,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 3165,
         profit2024: 3301,
         changePercent: 4.3,
-        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.",
+        description: `Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL ${cs}2,438m + Motor Other Damage ${cs}863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.`,
         color: "#1E40AF"
       },
       {
@@ -928,7 +1003,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2504,
         profit2024: 2560,
         changePercent: 4.8,
-        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.",
+        description: `Property, liability, and specialty lines excl. Health. Fire/Property ${cs}1,018m, General TPL ${cs}518m, Accident ${cs}485m, Other ${cs}538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.`,
         color: "#059669"
       },
       {
@@ -938,7 +1013,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 819,
         profit2024: 923,
         changePercent: 12.7,
-        description: "Integrated health ecosystem: Health Platform €844m + Enterprise Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.",
+        description: `Integrated health ecosystem: Health Platform ${cs}844m + Enterprise Ass. Health ${cs}30m + Arca Health ${cs}48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.`,
         color: "#DC2626"
       },
       {
@@ -948,7 +1023,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 1078,
         profit2024: 1249,
         changePercent: 15.9,
-        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. Source: Enterprise 9M25 Results.",
+        description: `2,400+ exclusive agencies distributing ${cs}1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Italy's largest exclusive agency network. Source: Enterprise 9M25 Results.`,
         color: "#EA580C"
       },
       {
@@ -958,7 +1033,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2361,
         profit2024: 2564,
         changePercent: 8.5,
-        description: "Distribution channel €2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.",
+        description: `Distribution channel ${cs}2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni ${cs}257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.`,
         color: "#0891B2"
       }
     ];
@@ -970,7 +1045,7 @@ export class DatabaseStorage implements IStorage {
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
       { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: `${cs}3,165m`, value2024: `${cs}3,301m`, target2025: `${cs}4,900m (2027)`, unit: `${cs}m`, trend: "up", status: "on-track" },
       { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
       { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
@@ -982,8 +1057,8 @@ export class DatabaseStorage implements IStorage {
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
       { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: `${cs}2,504m`, value2024: `${cs}2,560m`, target2025: `${cs}4,200m (2027)`, unit: `${cs}m`, trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: `${cs}1,001m`, value2024: `${cs}1,018m`, target2025: "+1.7% YoY", unit: `${cs}m`, trend: "up", status: "on-track" },
       { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
@@ -1046,8 +1121,8 @@ export class DatabaseStorage implements IStorage {
         projectId: 'motor-claims-001',
         projectName: 'Motor Insurance Claims Platform Modernization',
         confidence: '0.95',
-        suggestedAction: 'Reallocate €2M from contingency reserve and renegotiate platform vendor contracts.',
-        impact: 'Without intervention, project will exceed budget by €8M by Q2.',
+        suggestedAction: `Reallocate ${cs}2M from contingency reserve and renegotiate platform vendor contracts.`,
+        impact: `Without intervention, project will exceed budget by ${cs}8M by Q2.`,
         status: 'pending',
         agentSource: 'FinOps Agent',
         isAutonomous: 'true',
@@ -1119,12 +1194,12 @@ export class DatabaseStorage implements IStorage {
         type: 'budget',
         severity: 'medium',
         title: '[Agent Self Approved] Cloud Infrastructure Optimization',
-        description: 'FinOps Agent autonomously renegotiated AWS reserved instances for claims analytics, saving €120K/quarter.',
+        description: `FinOps Agent autonomously renegotiated AWS reserved instances for claims analytics, saving ${cs}120K/quarter.`,
         projectId: 'corp-data-001',
         projectName: 'Enterprise Enterprise Data Platform',
         confidence: '0.96',
         suggestedAction: 'Applied 3-year reserved instance commitment for claims data processing workloads.',
-        impact: 'Annual savings of €480K with no service impact.',
+        impact: `Annual savings of ${cs}480K with no service impact.`,
         status: 'approved',
         agentSource: 'FinOps Agent',
         isAutonomous: 'true',
@@ -1389,7 +1464,7 @@ export class DatabaseStorage implements IStorage {
 
     const demoMessages = [
       // Discussion 1: Budget reallocation
-      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Current spend rate on Motor Insurance Claims Platform Modernization is 18% above forecast. Q1 burn rate at €127M vs €107M planned. Recommend immediate cost review.' },
+      { discussionId: 'disc-001', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: `Current spend rate on Motor Insurance Claims Platform Modernization is 18% above forecast. Q1 burn rate at ${cs}127M vs ${cs}107M planned. Recommend immediate cost review.` },
       { discussionId: 'disc-001', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Accelerated timeline is driving the overspend. We pulled forward 3 workstreams to meet claims platform milestone dates. This was approved in December steering committee.' },
       { discussionId: 'disc-001', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'recommendation', content: 'Based on velocity data, we can absorb 60% of the overspend through efficiency gains in PI-4. Remaining 40% needs budget reallocation from contingency.' },
       { discussionId: 'disc-001', agentId: 'governance', agentName: 'Governance Agent', messageType: 'question', content: 'What is the risk to other portfolio projects if we reallocate contingency? Need approval threshold analysis.' },
@@ -1399,12 +1474,12 @@ export class DatabaseStorage implements IStorage {
       { discussionId: 'disc-002', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'API Platform team blocking 3 downstream teams: Claims Analytics, Underwriting Platform, and Customer Portal. Total of 34 story points blocked.' },
       { discussionId: 'disc-002', agentId: 'tmo', agentName: 'TMO Agent', messageType: 'analysis', content: 'API team is at 110% capacity utilization. Cannot absorb additional work without impacting their own commitments.' },
       { discussionId: 'disc-002', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Recommend temporary resource augmentation. Have identified 2 contractors with relevant API experience available within 2 weeks.' },
-      { discussionId: 'disc-002', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Contractor augmentation would cost €85K for 8-week engagement. Cost of delay to downstream teams is estimated at €240K in opportunity cost.' },
+      { discussionId: 'disc-002', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: `Contractor augmentation would cost ${cs}85K for 8-week engagement. Cost of delay to downstream teams is estimated at ${cs}240K in opportunity cost.` },
       { discussionId: 'disc-002', agentId: 'governance', agentName: 'Governance Agent', messageType: 'action', content: 'Escalating to Portfolio Steering Committee for emergency resource approval. ROI clearly supports intervention.' },
       
       // Discussion 3: Claims season preparedness (resolved)
       { discussionId: 'disc-003', agentId: 'planning', agentName: 'Planning Agent', messageType: 'analysis', content: 'Claims surge season starts June 1. Current claims hardening progress at 67%. Need to accelerate critical path activities.' },
-      { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: 'Acceleration requires €12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.' },
+      { discussionId: 'disc-003', agentId: 'finops', agentName: 'FinOps Agent', messageType: 'analysis', content: `Acceleration requires ${cs}12M additional investment. Propose 15% contingency increase funded from FY25 CapEx reserve.` },
       { discussionId: 'disc-003', agentId: 'ocm', agentName: 'OCM Agent', messageType: 'recommendation', content: 'Phased resource deployment recommended: Critical circuits first (May), secondary circuits (July), tertiary (September).' },
       { discussionId: 'disc-003', agentId: 'governance', agentName: 'Governance Agent', messageType: 'agreement', content: 'Approved phased approach with 15% contingency. Aligns with Regulatory regulatory requirements for claims resilience.' },
       
@@ -2033,7 +2108,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 3165,
         profit2024: 3301,
         changePercent: 4.3,
-        description: "Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL €2,438m + Motor Other Damage €863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.",
+        description: `Italy's largest motor insurer with 10M+ policies and ~84% MTPL retention. MTPL ${cs}2,438m + Motor Other Damage ${cs}863m. CoR 94.2% (9M25). Source: Enterprise 9M25 Results.`,
         color: "#1E40AF"
       },
       {
@@ -2043,7 +2118,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2504,
         profit2024: 2560,
         changePercent: 4.8,
-        description: "Property, liability, and specialty lines excl. Health. Fire/Property €1,018m, General TPL €518m, Accident €485m, Other €538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.",
+        description: `Property, liability, and specialty lines excl. Health. Fire/Property ${cs}1,018m, General TPL ${cs}518m, Accident ${cs}485m, Other ${cs}538m. CoR 94.6% (9M25). Source: Enterprise 9M25 Results.`,
         color: "#059669"
       },
       {
@@ -2053,7 +2128,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 819,
         profit2024: 923,
         changePercent: 12.7,
-        description: "Integrated health ecosystem: Health Platform €844m + Enterprise Ass. Health €30m + Arca Health €48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.",
+        description: `Integrated health ecosystem: Health Platform ${cs}844m + Enterprise Ass. Health ${cs}30m + Arca Health ${cs}48m. CoR 87.7% (9M25). ~11m Health customers. Source: Enterprise 9M25 Results.`,
         color: "#DC2626"
       },
       {
@@ -2063,7 +2138,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 1078,
         profit2024: 1249,
         changePercent: 15.9,
-        description: "2,400+ exclusive agencies distributing €1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Source: Enterprise 9M25 Results.",
+        description: `2,400+ exclusive agencies distributing ${cs}1,249m Life premiums (+15.9% YoY). 1,800 Insurance Family Specialists. Source: Enterprise 9M25 Results.`,
         color: "#EA580C"
       },
       {
@@ -2073,7 +2148,7 @@ export class DatabaseStorage implements IStorage {
         profit2023: 2361,
         profit2024: 2564,
         changePercent: 8.5,
-        description: "Distribution channel €2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni €257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.",
+        description: `Distribution channel ${cs}2,564m Life premiums (+8.5% YoY) via Partner Bank. Arca Assicurazioni ${cs}257m Non-Life (+11.6%). Source: Enterprise 9M25 Results.`,
         color: "#0891B2"
       }
     ];
@@ -2085,7 +2160,7 @@ export class DatabaseStorage implements IStorage {
     // Seed KPIs for Motor Insurance
     const motorKpis: InsertDivisionKpi[] = [
       { divisionId: "motor-insurance", name: "Combined Ratio", value2023: "102.6%", value2024: "94.2%", target2025: "~95% (2027)", unit: "%", trend: "up", status: "on-track" },
-      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: "€3,165m", value2024: "€3,301m", target2025: "€4,900m (2027)", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "motor-insurance", name: "Motor Premiums (9M25)", value2023: `${cs}3,165m`, value2024: `${cs}3,301m`, target2025: `${cs}4,900m (2027)`, unit: `${cs}m`, trend: "up", status: "on-track" },
       { divisionId: "motor-insurance", name: "Loss Ratio (Motor)", value2023: "80.4%", value2024: "71.0%", target2025: "<70%", unit: "%", trend: "up", status: "on-track" },
       { divisionId: "motor-insurance", name: "MTPL Retention", value2023: "~83%", value2024: "~84%", target2025: ">85%", unit: "%", trend: "up", status: "on-track" }
     ];
@@ -2097,8 +2172,8 @@ export class DatabaseStorage implements IStorage {
     // Seed KPIs for Non-Motor Insurance
     const nonMotorKpis: InsertDivisionKpi[] = [
       { divisionId: "non-motor-insurance", name: "Combined Ratio (excl. Health)", value2023: "86.1%", value2024: "94.6%", target2025: "~90% (2027)", unit: "%", trend: "down", status: "at-risk" },
-      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: "€2,504m", value2024: "€2,560m", target2025: "€4,200m (2027)", unit: "€m", trend: "up", status: "on-track" },
-      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: "€1,001m", value2024: "€1,018m", target2025: "+1.7% YoY", unit: "€m", trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Non-Motor Premiums (excl. Health)", value2023: `${cs}2,504m`, value2024: `${cs}2,560m`, target2025: `${cs}4,200m (2027)`, unit: `${cs}m`, trend: "up", status: "on-track" },
+      { divisionId: "non-motor-insurance", name: "Fire/Property Premiums", value2023: `${cs}1,001m`, value2024: `${cs}1,018m`, target2025: "+1.7% YoY", unit: `${cs}m`, trend: "up", status: "on-track" },
       { divisionId: "non-motor-insurance", name: "Non-Motor Retention", value2023: "~87%", value2024: "~88%", target2025: ">88%", unit: "%", trend: "up", status: "on-track" }
     ];
 
@@ -2243,12 +2318,12 @@ export class DatabaseStorage implements IStorage {
       yearsOfHistory: 100,
       employees: 16800,
       adjustedOperatingProfitValue: 24753,
-      adjustedOperatingProfitUnit: "€m",
+      adjustedOperatingProfitUnit: `${cs}m`,
       adjustedOperatingProfitYear: 2024,
       assetsUnderManagementValue: 80,
-      assetsUnderManagementUnit: "€bn",
+      assetsUnderManagementUnit: `${cs}bn`,
       proprietaryAssetsValue: 16,
-      proprietaryAssetsUnit: "€bn",
+      proprietaryAssetsUnit: `${cs}bn`,
       fortune200: true,
       ceo: "Carlo Cimbri",
       cfo: "Matteo Laterza",
@@ -2264,7 +2339,7 @@ export class DatabaseStorage implements IStorage {
     const climateData: InsertClimateMetric[] = [
       // Headline metrics
       { category: "headline", metricName: "Operational Footprint Reduction", value: 42, unit: "%", description: "CO2 emissions reduction since 2019", baseYear: 2019 },
-      { category: "headline", metricName: "ESG Investment Portfolio", value: 8.5, unit: "€bn", description: "Sustainable investment portfolio value" },
+      { category: "headline", metricName: "ESG Investment Portfolio", value: 8.5, unit: `${cs}bn`, description: "Sustainable investment portfolio value" },
       { category: "headline", metricName: "Green Insurance Products", value: 15, unit: "products", description: "Sustainability-linked insurance offerings" },
       { category: "headline", metricName: "Net Zero Target Year", value: 2040, unit: "year", description: "Target year for net zero operations" },
       // Operational metrics
@@ -2275,13 +2350,13 @@ export class DatabaseStorage implements IStorage {
       { category: "operational", metricName: "Remote Assessments", value: 78, unit: "%", description: "Claims assessed remotely via digital tools" },
       // Targets
       { category: "targets", metricName: "Carbon Intensity Reduction", value: 42, targetValue: 55, unit: "%", targetYear: 2025, baseYear: 2019, progress: 76 },
-      { category: "targets", metricName: "ESG Portfolio Growth", value: 8.5, targetValue: 12, unit: "€bn", targetYear: 2030, progress: 71 },
+      { category: "targets", metricName: "ESG Portfolio Growth", value: 8.5, targetValue: 12, unit: `${cs}bn`, targetYear: 2030, progress: 71 },
       // Sustainable products
       { category: "cleanEnergy", metricName: "Green Motor Policies", value: 850000, unit: "policies", description: "EV and hybrid vehicle insurance policies" },
       { category: "cleanEnergy", metricName: "Sustainable Property Insurance", value: 420000, unit: "policies", description: "Green building and energy-efficient home policies" },
       { category: "cleanEnergy", metricName: "Climate Risk Assessments", value: 25, unit: "assessments", description: "Regional climate risk assessment studies" },
       // Social
-      { category: "nature", metricName: "Community Investments", value: 45, unit: "€m", description: "Community development and social initiatives" },
+      { category: "nature", metricName: "Community Investments", value: 45, unit: `${cs}m`, description: "Community development and social initiatives" },
       { category: "nature", metricName: "Road Safety Programs", value: 18, unit: "programs", description: "Road safety and accident prevention initiatives" }
     ];
 
@@ -2305,7 +2380,7 @@ export class DatabaseStorage implements IStorage {
     // Seed enterprise risks
     const riskItems: InsertEnterpriseRisk[] = [
       // Operational risks
-      { categoryId: "operational", name: "Natural catastrophe exposure", description: "Italian territory exposed to earthquakes, floods, and extreme weather events. Catastrophe claims can exceed €1B per major event.", severity: "high", trend: "worsening" },
+      { categoryId: "operational", name: "Natural catastrophe exposure", description: `Italian territory exposed to earthquakes, floods, and extreme weather events. Catastrophe claims can exceed ${cs}1B per major event.`, severity: "high", trend: "worsening" },
       { categoryId: "operational", name: "Claims processing transformation", description: "Digital claims platform migration across 5 business segments faces execution risks including integration delays and data migration challenges.", severity: "high", trend: "stable" },
       { categoryId: "operational", name: "IT infrastructure reliability", description: "Critical dependence on core policy administration, claims, and underwriting systems. System outages directly impact customer service and agent operations.", severity: "high", trend: "improving" },
       { categoryId: "operational", name: "Fraud management", description: "Insurance fraud detection and prevention requires continuous investment in AI/ML capabilities and investigation teams.", severity: "medium", trend: "stable" },
@@ -2645,7 +2720,7 @@ export class DatabaseStorage implements IStorage {
 
     const defaultMetrics: InsertVroMetric[] = [
       { metricKey: 'current-roi', label: 'Current ROI', value: '64', unit: '%', color: 'text-[#D50032]', source: 'VRO Financial Analysis', category: 'vro', sortOrder: 1 },
-      { metricKey: 'net-present-value', label: 'Net Present Value', value: '€36.25', unit: 'M', color: 'text-[#0072CE]', source: '5-year projection', category: 'vro', sortOrder: 2 },
+      { metricKey: 'net-present-value', label: 'Net Present Value', value: `${cs}36.25`, unit: 'M', color: 'text-[#0072CE]', source: '5-year projection', category: 'vro', sortOrder: 2 },
       { metricKey: 'timeline-progress', label: 'Timeline Progress', value: '69', unit: '%', color: 'text-[#00A651]', source: 'Value Stream Mapping', category: 'vro', sortOrder: 3 },
       { metricKey: 'budget-utilization', label: 'Budget Utilization', value: '94', unit: '%', color: 'text-[#FFD700]', source: 'FinOps Tracking', category: 'vro', sortOrder: 4 },
     ];

@@ -3,9 +3,13 @@
 // Merges pmoProjects, vroPrograms, riskIssues, buPortfolios with live events
 // ============================================================================
 
+import { getActiveCurrencySymbol } from './utils';
 import type { PMOProject, VROProgram, RiskIssue, BUPortfolio } from './buPrograms';
 import { SimulationEvent } from './liveSimulation';
 import { formatValueInMillions, formatValueWithUnit } from './formatters';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 let _pmoProjects: PMOProject[] = [];
 let _vroPrograms: VROProgram[] = [];
@@ -139,10 +143,10 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
     { fromAgent: 'ocm', toAgent: 'tmo', messageType: 'alert_forward', entity: 'Claims Lifecycle Management', message: 'Stakeholder resistance detected in Operations division - change plan adjustment needed', priority: 'high' },
     
     // FinOps ↔ VRO: Financial-Value Integration
-    { fromAgent: 'finops', toAgent: 'integrated-management', messageType: 'data_sync', entity: 'Motor Pricing Intelligence', message: 'Budget variance analysis complete - €2.1m under forecast, ROI improving', priority: 'low' },
-    { fromAgent: 'finops', toAgent: 'integrated-management', messageType: 'alert_forward', entity: 'Claims Automation Platform', message: 'Cost overrun detected - €450k above baseline, value at risk', priority: 'critical' },
+    { fromAgent: 'finops', toAgent: 'integrated-management', messageType: 'data_sync', entity: 'Motor Pricing Intelligence', message: `Budget variance analysis complete - ${cs()}2.1m under forecast, ROI improving`, priority: 'low' },
+    { fromAgent: 'finops', toAgent: 'integrated-management', messageType: 'alert_forward', entity: 'Claims Automation Platform', message: `Cost overrun detected - ${cs()}450k above baseline, value at risk`, priority: 'critical' },
     { fromAgent: 'integrated-management', toAgent: 'finops', messageType: 'recommendation', entity: 'Portfolio Optimization', message: 'Low-ROI projects identified - recommend cost reallocation to high-value initiatives', priority: 'high' },
-    { fromAgent: 'finops', toAgent: 'planning', messageType: 'data_sync', entity: 'Q4 Budget', message: 'Forecast updated - €3.2m available for new initiatives', priority: 'medium' },
+    { fromAgent: 'finops', toAgent: 'planning', messageType: 'data_sync', entity: 'Q4 Budget', message: `Forecast updated - ${cs()}3.2m available for new initiatives`, priority: 'medium' },
     
     // OKR ↔ Multiple Agents: Strategy Alignment
     { fromAgent: 'okr', toAgent: 'integrated-management', messageType: 'data_sync', entity: 'OKR-001', message: 'Key Result "Reduce claims settlement cycle time" progress calculated at 68% from project KPIs', priority: 'medium' },
@@ -152,9 +156,9 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
     
     // Governance ↔ Multiple Agents: Risk & Compliance
     { fromAgent: 'governance', toAgent: 'integrated-management', messageType: 'alert_forward', entity: 'Non-Motor Product Factory', message: 'Compliance checkpoint pending - requires sign-off before Phase 3', priority: 'high' },
-    { fromAgent: 'governance', toAgent: 'integrated-management', messageType: 'action_request', entity: 'Risk Assessment', message: 'High-value program requires governance review - €250M threshold exceeded', priority: 'high' },
+    { fromAgent: 'governance', toAgent: 'integrated-management', messageType: 'action_request', entity: 'Risk Assessment', message: `High-value program requires governance review - ${cs()}250M threshold exceeded`, priority: 'high' },
     { fromAgent: 'governance', toAgent: 'finops', messageType: 'recommendation', entity: 'Audit Findings', message: 'Cost allocation audit complete - 3 remediation items identified', priority: 'medium' },
-    { fromAgent: 'integrated-management', toAgent: 'governance', messageType: 'data_sync', entity: 'Telematics Connected Insurance', message: 'Value realization at €150M - governance review triggered', priority: 'medium' },
+    { fromAgent: 'integrated-management', toAgent: 'governance', messageType: 'data_sync', entity: 'Telematics Connected Insurance', message: `Value realization at ${cs()}150M - governance review triggered`, priority: 'medium' },
     { fromAgent: 'integrated-management', toAgent: 'governance', messageType: 'status_update', entity: 'Regulatory Compliance Project', message: 'Milestone achieved - ready for compliance validation', priority: 'medium' },
     
     // Planning ↔ Multiple Agents: Capacity & Resources
@@ -403,16 +407,16 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
       relatedAgents.push('integrated-management', 'finops');
       calculationMethod = 'Sum of discounted cash flows across all projects (8% discount rate, 5-year horizon)';
       projectBreakdown = [
-        { project: 'Claims', bu: 'Insurance', value: '€12.5M', contribution: '34%', status: 'On Track' },
-        { project: 'Partner Distribution Platform', bu: 'Distribution', value: '€14.2M', contribution: '39%', status: 'On Track' },
-        { project: 'Customer', bu: 'Corporate & Other', value: '€5.8M', contribution: '16%', status: 'At Risk' },
-        { project: 'AI Powered Pricing', bu: 'Insurance', value: '€3.75M', contribution: '11%', status: 'On Track' }
+        { project: 'Claims', bu: 'Insurance', value: `${cs()}12.5M`, contribution: '34%', status: 'On Track' },
+        { project: 'Partner Distribution Platform', bu: 'Distribution', value: `${cs()}14.2M`, contribution: '39%', status: 'On Track' },
+        { project: 'Customer', bu: 'Corporate & Other', value: `${cs()}5.8M`, contribution: '16%', status: 'At Risk' },
+        { project: 'AI Powered Pricing', bu: 'Insurance', value: `${cs()}3.75M`, contribution: '11%', status: 'On Track' }
       ];
       metrics = {
-        'Total NPV': '€36.25M',
-        'Target NPV': '€50M',
-        'Baseline (2024)': '€0',
-        'Target (2026)': '€50M',
+        'Total NPV': `${cs()}36.25M`,
+        'Target NPV': `${cs()}50M`,
+        'Baseline (2024)': `${cs()}0`,
+        'Target (2026)': `${cs()}50M`,
         'Discount Rate': '8%',
         'Time Horizon': '5 years',
         'Progress to Target': '73%'
@@ -447,18 +451,18 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
       relatedAgents.push('integrated-management', 'finops');
       calculationMethod = 'Total spend across all projects as percentage of allocated budget';
       projectBreakdown = [
-        { project: 'Claims', bu: 'Insurance', value: '€10.8M / €11.2M', contribution: '26%', status: '96%' },
-        { project: 'Partner Distribution Platform', bu: 'Distribution', value: '€15.4M / €16.5M', contribution: '37%', status: '93%' },
-        { project: 'Customer', bu: 'Corporate & Other', value: '€9.2M / €10.0M', contribution: '22%', status: '92%' },
-        { project: 'AI Powered Pricing', bu: 'Insurance', value: '€5.8M / €6.1M', contribution: '14%', status: '95%' }
+        { project: 'Claims', bu: 'Insurance', value: `${cs()}10.8M / ${cs()}11.2M`, contribution: '26%', status: '96%' },
+        { project: 'Partner Distribution Platform', bu: 'Distribution', value: `${cs()}15.4M / ${cs()}16.5M`, contribution: '37%', status: '93%' },
+        { project: 'Customer', bu: 'Corporate & Other', value: `${cs()}9.2M / ${cs()}10.0M`, contribution: '22%', status: '92%' },
+        { project: 'AI Powered Pricing', bu: 'Insurance', value: `${cs()}5.8M / ${cs()}6.1M`, contribution: '14%', status: '95%' }
       ];
       metrics = {
-        'Total Utilized': '€41.2M',
-        'Total Budget': '€43.8M',
+        'Total Utilized': `${cs()}41.2M`,
+        'Total Budget': `${cs()}43.8M`,
         'Utilization Rate': '94%',
-        'Baseline (2024)': '€0',
-        'Target (2026)': '€41.2M',
-        'Remaining': '€2.6M',
+        'Baseline (2024)': `${cs()}0`,
+        'Target (2026)': `${cs()}41.2M`,
+        'Remaining': `${cs()}2.6M`,
         'Variance': '+6% efficiency gain'
       };
       relatedEntities = Object.values(PROJECT_BREAKDOWNS).map(p => ({ type: 'project', id: p.id, name: p.name }));
@@ -1121,7 +1125,7 @@ function getGuidanceDrilldown(guidanceId: string, events: SimulationEvent[]): En
         'Identify backup platform vendors for Nat Cat Model Recalibration',
         'Update risk register with Governance Agent findings'
       ],
-      metrics: { 'Risk Reduction': '67%', 'Cost Avoided': '€23M', 'Vendor Alternatives': '3 identified', 'Review Status': 'In Progress' }
+      metrics: { 'Risk Reduction': '67%', 'Cost Avoided': `${cs()}23M`, 'Vendor Alternatives': '3 identified', 'Review Status': 'In Progress' }
     },
     'gd-003': {
       title: 'Cross-Group Knowledge Share',
@@ -1145,7 +1149,7 @@ function getGuidanceDrilldown(guidanceId: string, events: SimulationEvent[]): En
         'Run automated compliance audit on Regulatory Reporting Platform',
         'Add Regulatory compliance checkpoint to project templates'
       ],
-      metrics: { 'Compliance Gap': '23%', 'Delay Risk': '2-3 weeks', 'Projects Affected': '6', 'Remediation Cost': '€450K' }
+      metrics: { 'Compliance Gap': '23%', 'Delay Risk': '2-3 weeks', 'Projects Affected': '6', 'Remediation Cost': `${cs()}450K` }
     }
   };
   
@@ -1294,7 +1298,7 @@ function getBlockerDrilldown(blockerId: string, events: SimulationEvent[]): Enti
     'blocker-legacy': {
       title: 'Legacy Policy Platform Integration Delays',
       description: 'Integration with legacy policy administration systems causing 2-4 week delays due to limited API availability and batch processing constraints.',
-      impact: '4 projects affected, €12M cost impact',
+      impact: `4 projects affected, ${cs()}12M cost impact`,
       affectedProjects: ['Agency CRM Modernization', 'Claims Resilience Program', 'Claims Operations Center'],
       mitigations: ['Implement API gateway layer', 'Parallel processing queues', 'Policy platform modernization roadmap']
     },

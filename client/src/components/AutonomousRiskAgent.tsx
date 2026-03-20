@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useCompanyConfig } from '@/lib/company-config-context';
@@ -20,6 +21,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { routeToCommandCenter, createAgentActionFromRisk } from '@/lib/commandCenterBridge';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 interface RiskIntervention {
   id: string;
@@ -72,7 +76,7 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
     const interventions: Record<string, { intervention: string; impact: string; confidence: number; agentSource: string }> = {
       'Natural catastrophe and severe weather exposure': {
         intervention: 'Activate catastrophe reserve acceleration for Q4 storm season. Atmospheric events at 6.1% of Non-Life loss ratio (up from 5.4% FY24). Pre-position 200 additional claims adjusters in Northern Italy flood zones. Review reinsurance excess-of-loss treaty — current attachment point may need raising given 2025 frequency trends. Accelerate parametric flood product pilot (EPIC-NM-203).',
-        impact: 'Each +1pp atmospheric event impact = ~€68m additional claims. Protect €703m Non-Life pre-tax result',
+        impact: `Each +1pp atmospheric event impact = ~${cs()}68m additional claims. Protect ${cs()}703m Non-Life pre-tax result`,
         confidence: 92,
         agentSource: 'Catastrophe Risk Agent'
       },
@@ -101,8 +105,8 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'ESG Compliance Agent'
       },
       'Transition risk in investment portfolio': {
-        intervention: 'Carbon-intensive assets in €74.7bn investment portfolio facing stranded asset risk. Portfolio temperature alignment at 2.1°C vs 1.5°C Paris target. NZAOA commitment requires progressive decarbonization. Screen portfolio for high-carbon exposures and develop transition pathway.',
-        impact: 'Align investment portfolio with Paris Agreement. Reduce stranded asset exposure by €500m',
+        intervention: `Carbon-intensive assets in ${cs()}74.7bn investment portfolio facing stranded asset risk. Portfolio temperature alignment at 2.1°C vs 1.5°C Paris target. NZAOA commitment requires progressive decarbonization. Screen portfolio for high-carbon exposures and develop transition pathway.`,
+        impact: `Align investment portfolio with Paris Agreement. Reduce stranded asset exposure by ${cs()}500m`,
         confidence: 78,
         agentSource: 'Sustainable Investment Agent'
       },
@@ -114,13 +118,13 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Project execution and development': {
         intervention: 'Multi-year digital transformation running concurrently across 4 pillars — Enterprise Portal bancassurance platform, Agency CRM (2,400 agencies), Health Services health integration, Smart Move telematics (10M devices). Prioritize critical-path dependencies between Enterprise Portal API layer and agency CRM data model. Establish cross-pillar integration testing cadence.',
-        impact: 'Protect €180m combined transformation budget. Prevent 3-6 month delays that would push benefits realization beyond 2027 plan horizon',
+        impact: `Protect ${cs()}180m combined transformation budget. Prevent 3-6 month delays that would push benefits realization beyond 2027 plan horizon`,
         confidence: 86,
         agentSource: 'Delivery Assurance Agent'
       },
       'Equipment and infrastructure reliability': {
         intervention: 'Core PASS insurance platform and claims management systems serve 16.9M customers. Legacy dependencies across Enterprise, Arca, Linear entities create single points of failure. Accelerate data centre disaster recovery certification for DORA compliance. Implement active-active failover for claims processing pipeline.',
-        impact: 'Ensure 99.95% platform availability. Avoid €2-5m/day revenue impact from major outage',
+        impact: `Ensure 99.95% platform availability. Avoid ${cs()}2-5m/day revenue impact from major outage`,
         confidence: 88,
         agentSource: 'Infrastructure Resilience Agent'
       },
@@ -132,55 +136,55 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Reinsurance programme adequacy': {
         intervention: 'Reinsurance market hardening — cession costs up 8-12% at Jan 2025 renewal. Excess-of-loss attachment points may need recalibration given Nat Cat frequency trends. Review retrocession capacity for Italian catastrophe risks. Model alternative risk transfer (cat bonds) for peak exposures.',
-        impact: 'Protect €703m Non-Life pre-tax result. Optimize reinsurance spend vs retained risk appetite',
+        impact: `Protect ${cs()}703m Non-Life pre-tax result. Optimize reinsurance spend vs retained risk appetite`,
         confidence: 84,
         agentSource: 'Reinsurance Strategy Agent'
       },
       'Partner bancassurance integration risk': {
         intervention: 'Partner system integration complexity exceeding initial estimates. Distribution at 44% of Life but only 5% of Non-Life distribution. API-first integration approach needed for product cross-sell. Add dedicated integration testing sprints and Partner-side UAT coordination.',
-        impact: 'Achieve €1.0bn NL bancassurance target. Prevent integration delays from impacting 2026 product launches',
+        impact: `Achieve ${cs()}1.0bn NL bancassurance target. Prevent integration delays from impacting 2026 product launches`,
         confidence: 82,
         agentSource: 'Partnership Integration Agent'
       },
       'Claims inflation and reserving risk': {
         intervention: 'Bodily injury severity rising with medical cost inflation and judicial trends. Motor frequency recovering post-COVID. Health claims cost exceeding CPI. Review IBNR adequacy and case reserve development factors. Stress-test reserves under +2pp loss ratio scenario.',
-        impact: 'Protect reserve adequacy for €2.2bn cumulative dividend target. Avoid adverse reserve development charge',
+        impact: `Protect reserve adequacy for ${cs()}2.2bn cumulative dividend target. Avoid adverse reserve development charge`,
         confidence: 87,
         agentSource: 'Actuarial Reserving Agent'
       },
       'Cybersecurity threats': {
         intervention: 'Insurance sector cyber attacks increasing 34% YoY. 16.9M customer records and telematics data requiring GDPR and DORA protection. SOC operations monitoring 24/7 but DORA ICT concentration risk assessment pending for 3 critical vendors. Conduct red team exercise on claims portal.',
-        impact: 'Prevent potential €50-100m breach impact. Maintain DORA compliance ahead of Regulatory audit',
+        impact: `Prevent potential ${cs()}50-100m breach impact. Maintain DORA compliance ahead of Regulatory audit`,
         confidence: 90,
         agentSource: 'Cyber Security Agent'
       },
       'Motor loss ratio volatility': {
         intervention: 'Motor CoR currently at 100% vs 95% target by 2027. MTPL pricing calibration needed in high-frequency regions. Accelerate Smart Move telematics data integration into pricing models. Review bodily injury case reserves for inflation adequacy.',
-        impact: 'Close 5pp CoR gap = ~€210m underwriting profit improvement. Protect path to 92% Group combined ratio',
+        impact: `Close 5pp CoR gap = ~${cs()}210m underwriting profit improvement. Protect path to 92% Group combined ratio`,
         confidence: 85,
         agentSource: 'Motor Underwriting Agent'
       },
       'Nat Cat claims exposure': {
-        intervention: 'Italian mandatory enterprise Nat Cat coverage (DDL 1182) creating both opportunity and exposure. SCR Nat Cat at €600m+. Accelerate parametric flood product development. Enhance catastrophe modelling for hydrogeological risk in Northern Italy.',
-        impact: 'Capture mandatory Nat Cat market opportunity while managing peak exposure. Protect €703m Non-Life result',
+        intervention: `Italian mandatory enterprise Nat Cat coverage (DDL 1182) creating both opportunity and exposure. SCR Nat Cat at ${cs()}600m+. Accelerate parametric flood product development. Enhance catastrophe modelling for hydrogeological risk in Northern Italy.`,
+        impact: `Capture mandatory Nat Cat market opportunity while managing peak exposure. Protect ${cs()}703m Non-Life result`,
         confidence: 83,
         agentSource: 'Catastrophe Risk Agent'
       },
       'Interest rate sensitivity': {
-        intervention: '€80bn+ AUM with duration mismatch +0.3y (assets 5.2y vs liabilities 5.8y). ECB rate path uncertain. Review ALM strategy and consider duration extension via infrastructure debt. Stress-test Solvency II ratio under -50bps and +100bps scenarios.',
-        impact: 'Protect 222% Solvency II ratio. Optimize €6,502m excess capital allocation',
+        intervention: `${cs()}80bn+ AUM with duration mismatch +0.3y (assets 5.2y vs liabilities 5.8y). ECB rate path uncertain. Review ALM strategy and consider duration extension via infrastructure debt. Stress-test Solvency II ratio under -50bps and +100bps scenarios.`,
+        impact: `Protect 222% Solvency II ratio. Optimize ${cs()}6,502m excess capital allocation`,
         confidence: 80,
         agentSource: 'ALM Risk Agent'
       },
       'Italian sovereign spread': {
         intervention: 'Significant BTP holdings creating spread sensitivity. BTP-Bund spread widening impacts own funds and Solvency II ratio. Review government bond allocation (29.4% of portfolio). Consider gradual diversification toward European corporate credit.',
-        impact: 'Each +50bps spread = ~€800m Solvency II impact. Protect 222% ratio buffer',
+        impact: `Each +50bps spread = ~${cs()}800m Solvency II impact. Protect 222% ratio buffer`,
         confidence: 78,
         agentSource: 'Market Risk Agent'
       },
       'Mandatory Nat Cat coverage': {
-        intervention: 'DDL 1182 mandatory enterprise Nat Cat insurance creates €600m+ market opportunity. Product design, pricing, and distribution readiness required ahead of enforcement. Coordinate with reinsurers on capacity. Build parametric product options for SME segment.',
-        impact: 'First-mover advantage in mandatory Nat Cat market. Target €200m+ GWP from new mandatory line',
+        intervention: `DDL 1182 mandatory enterprise Nat Cat insurance creates ${cs()}600m+ market opportunity. Product design, pricing, and distribution readiness required ahead of enforcement. Coordinate with reinsurers on capacity. Build parametric product options for SME segment.`,
+        impact: `First-mover advantage in mandatory Nat Cat market. Target ${cs()}200m+ GWP from new mandatory line`,
         confidence: 81,
         agentSource: 'Product Development Agent'
       },
@@ -191,8 +195,8 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
         agentSource: 'Regulatory Affairs Agent'
       },
       'Interest rate exposure': {
-        intervention: '€80bn+ AUM sensitivity to rate movements. Duration mismatch management through ALM optimization. ECB rate path creates reinvestment risk for €60.1bn investment portfolio. Consider liability-driven investment overlay.',
-        impact: 'Protect investment income contribution to €3.8bn cumulative profit target',
+        intervention: `${cs()}80bn+ AUM sensitivity to rate movements. Duration mismatch management through ALM optimization. ECB rate path creates reinvestment risk for ${cs()}60.1bn investment portfolio. Consider liability-driven investment overlay.`,
+        impact: `Protect investment income contribution to ${cs()}3.8bn cumulative profit target`,
         confidence: 79,
         agentSource: 'Investment Risk Agent'
       },
@@ -204,13 +208,13 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'Health claims cost inflation': {
         intervention: 'Rising healthcare costs impacting health insurance profitability. Medical inflation exceeding general CPI. Health Platform proprietary network provides cost control advantage. Expand preventive care programmes to reduce claims frequency.',
-        impact: 'Protect Health segment 87.7% CoR. Enable premium growth to €1.4-1.6bn by 2027',
+        impact: `Protect Health segment 87.7% CoR. Enable premium growth to ${cs()}1.4-1.6bn by 2027`,
         confidence: 83,
         agentSource: 'Health Underwriting Agent'
       },
       'Life guarantee exposure': {
-        intervention: 'Legacy guaranteed life products with above-market guarantees creating reinvestment risk. CSM at €2,619m. Accelerate shift to unit-linked and capital-light products. Unit-Linked mix currently at 11.4% of premiums with +48.1% growth.',
-        impact: 'Protect CSM and accelerate toward €1.0bn cumulative NBV target',
+        intervention: `Legacy guaranteed life products with above-market guarantees creating reinvestment risk. CSM at ${cs()}2,619m. Accelerate shift to unit-linked and capital-light products. Unit-Linked mix currently at 11.4% of premiums with +48.1% growth.`,
+        impact: `Protect CSM and accelerate toward ${cs()}1.0bn cumulative NBV target`,
         confidence: 82,
         agentSource: 'Life Actuarial Agent'
       },
@@ -246,13 +250,13 @@ function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: 
       },
       'InsurTech disruption': {
         intervention: 'Digital-native insurers and embedded insurance models threatening traditional distribution. Generali and Allianz deploying similar ML pricing engines. Accelerate Linear digital channel and API-based embedded insurance partnerships.',
-        impact: 'Protect market share in younger demographics. Increase digital channel from €207m Linear base',
+        impact: `Protect market share in younger demographics. Increase digital channel from ${cs()}207m Linear base`,
         confidence: 74,
         agentSource: 'Innovation Agent'
       },
       'Real estate valuation': {
         intervention: 'Property investment portfolio exposed to Italian commercial real estate dynamics. Valuation adjustments impacting own funds. Review portfolio composition and consider selective disposals of underperforming assets.',
-        impact: 'Protect own funds from adverse valuation movements. Optimize real estate allocation within €60.1bn portfolio',
+        impact: `Protect own funds from adverse valuation movements. Optimize real estate allocation within ${cs()}60.1bn portfolio`,
         confidence: 73,
         agentSource: 'Real Estate Agent'
       },

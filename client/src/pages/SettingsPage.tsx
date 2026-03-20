@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,9 @@ import { usePortfolioMetrics } from "@/hooks/usePortfolioMetrics";
 import { useExportJobs, useCreateExportJob } from "@/hooks/useExportJobs";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 function WidgetConfiguration() {
   const { data: widgets, isLoading, refetch } = useDashboardWidgets(undefined, true);
@@ -374,7 +378,7 @@ function PortfolioStats() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Total ROI Value</CardDescription>
-            <CardTitle className="text-2xl">€{metrics?.financial.totalRoiValue}M</CardTitle>
+            <CardTitle className="text-2xl">${cs()}{metrics?.financial.totalRoiValue}M</CardTitle>
           </CardHeader>
         </Card>
         <Card>

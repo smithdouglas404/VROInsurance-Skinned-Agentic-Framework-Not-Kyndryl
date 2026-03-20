@@ -1,3 +1,7 @@
+import { getActiveCurrencySymbol } from './utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 // ============================================================================
 // UNIPOL ASSICURAZIONI BUSINESS UNIT PROGRAMS - PMO vs VRO DIFFERENTIATION
 // Source: Enterprise Consolidated Interim Financial Report H1 2025, Risk Management Supplement, Climate Report
@@ -146,7 +150,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Motor ML Pricing Engine",
     bu: "Motor Insurance",
     status: "amber",
-    budget: { spent: 1.9, total: 2.8, unit: "€m" },
+    budget: { spent: 1.9, total: 2.8, unit: `${cs()}m` },
     timeline: { elapsed: 8, total: 12, unit: "months" },
     deliverables: { completed: 7, total: 14 },
     risks: ["Regulatory regulatory timeline uncertainty for ML-based pricing", "Telematics data quality below 90% threshold", "Legacy tariff engine decommissioning complexity"],
@@ -180,7 +184,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Telematics Platform Rollout",
     bu: "Motor Insurance",
     status: "green",
-    budget: { spent: 0.8, total: 1.2, unit: "€m" },
+    budget: { spent: 0.8, total: 1.2, unit: `${cs()}m` },
     timeline: { elapsed: 5, total: 9, unit: "months" },
     deliverables: { completed: 7, total: 10 },
     risks: ["OBD-II device supplier lead time for scaled deployment", "Mobile app store approval delays for companion app"],
@@ -203,7 +207,7 @@ export const pmoProjects: PMOProject[] = [
     ],
     proactiveActions: [
       { id: "pa-004", action: "Expand pilot to 25,000 policies ahead of schedule based on positive claims data", impact: "Accelerate value realization by 2 months", urgency: "this-week", type: "accelerate" },
-      { id: "pa-005", action: "Negotiate volume discount with OBD-II device supplier for scaled rollout", impact: "€0.3m device cost savings", urgency: "this-month", type: "accelerate" }
+      { id: "pa-005", action: "Negotiate volume discount with OBD-II device supplier for scaled rollout", impact: `${cs()}0.3m device cost savings`, urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W22", value: 58 }, { week: "W23", value: 63 }, { week: "W24", value: 68 }, { week: "W25", value: 72 }, { week: "W26", value: 76 }]
   },
@@ -212,10 +216,10 @@ export const pmoProjects: PMOProject[] = [
     name: "Nat Cat Model Recalibration",
     bu: "Non-Motor Insurance",
     status: "red",
-    budget: { spent: 3.8, total: 3.5, unit: "€m" },
+    budget: { spent: 3.8, total: 3.5, unit: `${cs()}m` },
     timeline: { elapsed: 14, total: 16, unit: "months" },
     deliverables: { completed: 10, total: 18 },
-    risks: ["Post-2023 Emilia-Romagna flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", "Budget overrun of €0.3m — projected to widen without scope control"],
+    risks: ["Post-2023 Emilia-Romagna flood data calibration incomplete", "Reinsurance treaty renegotiation pending new model outputs", "Vendor dependency on catastrophe model provider", `Budget overrun of ${cs()}0.3m — projected to widen without scope control`],
     nextMilestone: "Catastrophe model validation with 2023 flood data - Week 32",
     safe: {
       velocity: 35,
@@ -230,9 +234,9 @@ export const pmoProjects: PMOProject[] = [
     },
     safeStage: "implementing",
     aiSignals: [
-      { type: "warning", message: "Nat Cat exposure concentrated in Po Valley — €2.8B aggregate exposure without adequate model coverage", confidence: 93, dataSource: "Exposure analytics" },
+      { type: "warning", message: `Nat Cat exposure concentrated in Po Valley — ${cs()}2.8B aggregate exposure without adequate model coverage`, confidence: 93, dataSource: "Exposure analytics" },
       { type: "warning", message: "Model calibration drift detected — flood severity estimates 18% below observed 2023 losses", confidence: 88, dataSource: "Actuarial validation" },
-      { type: "prediction", message: "Budget projected to overrun by additional €0.5m without immediate scope control", confidence: 91, dataSource: "Financial tracking" }
+      { type: "prediction", message: `Budget projected to overrun by additional ${cs()}0.5m without immediate scope control`, confidence: 91, dataSource: "Financial tracking" }
     ],
     proactiveActions: [
       { id: "pa-006", action: "Escalate to CUO — executive steering on Nat Cat model scope and budget", impact: "Contain further overrun", urgency: "immediate", type: "escalate" },
@@ -246,7 +250,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Non-Motor Product Design Platform",
     bu: "Non-Motor Insurance",
     status: "green",
-    budget: { spent: 0.6, total: 0.9, unit: "€m" },
+    budget: { spent: 0.6, total: 0.9, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 10, unit: "months" },
     deliverables: { completed: 5, total: 12 },
     risks: ["Integration with legacy policy admin system", "Product configuration complexity for property/casualty lines"],
@@ -264,11 +268,11 @@ export const pmoProjects: PMOProject[] = [
     },
     safeStage: "portfolio-backlog",
     aiSignals: [
-      { type: "opportunity", message: "Parametric insurance products could capture €45m new market segment", confidence: 79, dataSource: "Market research" },
+      { type: "opportunity", message: `Parametric insurance products could capture ${cs()}45m new market segment`, confidence: 79, dataSource: "Market research" },
       { type: "insight", message: "API-first architecture enabling 40% faster product configuration than legacy", confidence: 91, dataSource: "Platform analytics" }
     ],
     proactiveActions: [
-      { id: "pa-009", action: "Prioritize parametric Nat Cat product as first modular launch", impact: "€45m new revenue opportunity", urgency: "this-month", type: "accelerate" },
+      { id: "pa-009", action: "Prioritize parametric Nat Cat product as first modular launch", impact: `${cs()}45m new revenue opportunity`, urgency: "this-month", type: "accelerate" },
       { id: "pa-010", action: "Engage legacy system team for API integration sprint", impact: "Avoid 4-week delay", urgency: "this-week", type: "mitigate" }
     ],
     trendData: [{ week: "W20", value: 28 }, { week: "W21", value: 34 }, { week: "W22", value: 38 }, { week: "W23", value: 42 }, { week: "W24", value: 46 }]
@@ -278,7 +282,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Health Platform Health Platform Expansion",
     bu: "Health Insurance",
     status: "green",
-    budget: { spent: 1.1, total: 1.8, unit: "€m" },
+    budget: { spent: 1.1, total: 1.8, unit: `${cs()}m` },
     timeline: { elapsed: 6, total: 12, unit: "months" },
     deliverables: { completed: 7, total: 14 },
     risks: ["Healthcare provider network integration complexity", "GDPR health data processing compliance for expanded ecosystem"],
@@ -310,7 +314,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Agency CRM Modernization",
     bu: "Agency Network",
     status: "amber",
-    budget: { spent: 1.5, total: 2.5, unit: "€m" },
+    budget: { spent: 1.5, total: 2.5, unit: `${cs()}m` },
     timeline: { elapsed: 8, total: 14, unit: "months" },
     deliverables: { completed: 8, total: 16 },
     risks: ["Agent adoption resistance to new CRM across 2,500 agencies", "Data migration from 12 legacy systems", "Training rollout logistics across distributed agency network"],
@@ -344,7 +348,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Partner Bankssurance Integration",
     bu: "Distribution",
     status: "amber",
-    budget: { spent: 2.8, total: 4.0, unit: "€m" },
+    budget: { spent: 2.8, total: 4.0, unit: `${cs()}m` },
     timeline: { elapsed: 10, total: 16, unit: "months" },
     deliverables: { completed: 10, total: 18 },
     risks: ["Partner IT integration timeline dependency for 1,500 branches", "Non-Life product shelf configuration complexity", "Bank branch staff training readiness across distributed network"],
@@ -357,19 +361,19 @@ export const pmoProjects: PMOProject[] = [
       epicId: "EPIC-BA-501",
       epicName: "Distribution Scaling Engine",
       epicProgress: 46,
-      okr: { objective: "Achieve €500m Non-Life GWP via bancassurance", keyResult: "Onboard 1,500 Partner branches on Enterprise Portal platform", progress: 40 },
+      okr: { objective: `Achieve ${cs()}500m Non-Life GWP via bancassurance`, keyResult: "Onboard 1,500 Partner branches on Enterprise Portal platform", progress: 40 },
       piTrend: [{ pi: "PI 24.2", velocity: 37, predictability: 70 }, { pi: "PI 24.3", velocity: 39, predictability: 72 }, { pi: "PI 24.4", velocity: 42, predictability: 74 }, { pi: "PI 25.1", velocity: 44, predictability: 76 }]
     },
     safeStage: "implementing",
     aiSignals: [
       { type: "warning", message: "Partner IT integration timeline at risk — API gateway delivery slipping 3 weeks", confidence: 86, dataSource: "Integration monitoring" },
-      { type: "opportunity", message: "Home insurance bundling at bank mortgage origination could drive €80m additional GWP", confidence: 83, dataSource: "Distribution analytics" },
+      { type: "opportunity", message: `Home insurance bundling at bank mortgage origination could drive ${cs()}80m additional GWP`, confidence: 83, dataSource: "Distribution analytics" },
       { type: "prediction", message: "Branch staff NPS for platform usability trending below 60 — UX improvement needed before scale", confidence: 79, dataSource: "User feedback analytics" }
     ],
     proactiveActions: [
       { id: "pa-016", action: "Escalate Partner API gateway delivery to joint steering committee", impact: "Prevent 3-week pilot delay", urgency: "immediate", type: "escalate" },
       { id: "pa-017", action: "Deploy simplified UX for Non-Life product shelf based on branch feedback", impact: "Improve staff NPS to 75+", urgency: "this-week", type: "mitigate" },
-      { id: "pa-018", action: "Design mortgage-linked home insurance bundle for Partner launch", impact: "€80m additional GWP opportunity", urgency: "this-month", type: "accelerate" }
+      { id: "pa-018", action: "Design mortgage-linked home insurance bundle for Partner launch", impact: `${cs()}80m additional GWP opportunity`, urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W26", value: 36 }, { week: "W27", value: 40 }, { week: "W28", value: 43 }, { week: "W29", value: 45 }, { week: "W30", value: 47 }]
   },
@@ -378,7 +382,7 @@ export const pmoProjects: PMOProject[] = [
     name: "AI Claims Automation",
     bu: "Distribution",
     status: "green",
-    budget: { spent: 0.7, total: 1.0, unit: "€m" },
+    budget: { spent: 0.7, total: 1.0, unit: `${cs()}m` },
     timeline: { elapsed: 4, total: 8, unit: "months" },
     deliverables: { completed: 5, total: 10 },
     risks: ["AI model accuracy validation for edge-case claims", "Integration with existing claims management workflow"],
@@ -397,7 +401,7 @@ export const pmoProjects: PMOProject[] = [
     safeStage: "implementing",
     aiSignals: [
       { type: "insight", message: "AI triage model achieving 88% accuracy on motor claims — exceeding 85% target threshold", confidence: 93, dataSource: "Claims analytics" },
-      { type: "opportunity", message: "Extending AI automation to non-motor claims could yield additional €2m annual savings", confidence: 80, dataSource: "Process mining analytics" }
+      { type: "opportunity", message: `Extending AI automation to non-motor claims could yield additional ${cs()}2m annual savings`, confidence: 80, dataSource: "Process mining analytics" }
     ],
     proactiveActions: [
       { id: "pa-019", action: "Expand AI claims model training dataset with non-motor claims data", impact: "Enable cross-line claims automation", urgency: "this-week", type: "accelerate" },
@@ -410,7 +414,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Capital-Light Product Suite",
     bu: "Life Insurance",
     status: "amber",
-    budget: { spent: 4.2, total: 9.0, unit: "€m" },
+    budget: { spent: 4.2, total: 9.0, unit: `${cs()}m` },
     timeline: { elapsed: 10, total: 18, unit: "months" },
     deliverables: { completed: 62, total: 100 },
     nextMilestone: "Protection bundling engine - Q4 2025",
@@ -438,11 +442,11 @@ export const pmoProjects: PMOProject[] = [
     },
     aiSignals: [
       { type: "prediction", message: "9M25: Capital-light mix at 38%, on trajectory to 45% by FY26. Each 1pp shift improves NBV margin by ~15bps.", confidence: 87, dataSource: "9M25 Results + Product Analytics" },
-      { type: "opportunity", message: "PIR-compliant products showing strong demand — €500M addressable asset opportunity via bancassurance", confidence: 82, dataSource: "Partner Distribution Data" }
+      { type: "opportunity", message: `PIR-compliant products showing strong demand — ${cs()}500M addressable asset opportunity via bancassurance`, confidence: 82, dataSource: "Partner Distribution Data" }
     ],
     proactiveActions: [
       { id: "pa-life-001", action: "Accelerate protection bundling with motor and health products", impact: "Achieve 20% protection attach rate", urgency: "this-month", type: "accelerate" },
-      { id: "pa-life-002", action: "Launch PIR investment products via Partner bancassurance channel", impact: "Capture €500M PIR asset opportunity", urgency: "this-week", type: "accelerate" }
+      { id: "pa-life-002", action: "Launch PIR investment products via Partner bancassurance channel", impact: `Capture ${cs()}500M PIR asset opportunity`, urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 36 }, { week: "W30", value: 37 }, { week: "W31", value: 37 }, { week: "W32", value: 38 }]
   },
@@ -451,7 +455,7 @@ export const pmoProjects: PMOProject[] = [
     name: "DORA Compliance Program",
     bu: "Corporate & Holding",
     status: "red",
-    budget: { spent: 6.8, total: 12.0, unit: "€m" },
+    budget: { spent: 6.8, total: 12.0, unit: `${cs()}m` },
     timeline: { elapsed: 14, total: 18, unit: "months" },
     deliverables: { completed: 62, total: 100 },
     nextMilestone: "Full DORA compliance - Q4 2025",
@@ -492,7 +496,7 @@ export const pmoProjects: PMOProject[] = [
     name: "Enterprise Data Platform",
     bu: "Corporate & Holding",
     status: "amber",
-    budget: { spent: 8.5, total: 18.0, unit: "€m" },
+    budget: { spent: 8.5, total: 18.0, unit: `${cs()}m` },
     timeline: { elapsed: 12, total: 24, unit: "months" },
     deliverables: { completed: 55, total: 100 },
     nextMilestone: "Health & Life data integration - Q4 2025",
@@ -519,11 +523,11 @@ export const pmoProjects: PMOProject[] = [
       piTrend: [{ pi: "PI 24.2", velocity: 45, predictability: 72 }, { pi: "PI 24.3", velocity: 48, predictability: 75 }, { pi: "PI 24.4", velocity: 52, predictability: 78 }, { pi: "PI 25.1", velocity: 55, predictability: 80 }]
     },
     aiSignals: [
-      { type: "insight", message: "9M25: Data platform enabling 15 AI models in production — each model averaging €3-5m annual value", confidence: 85, dataSource: "AI CoE Analytics" },
-      { type: "opportunity", message: "Unified customer data view could enable €120m cross-sell opportunity across Motor/Health/Life", confidence: 78, dataSource: "Customer Analytics Pilot" }
+      { type: "insight", message: `9M25: Data platform enabling 15 AI models in production — each model averaging ${cs()}3-5m annual value`, confidence: 85, dataSource: "AI CoE Analytics" },
+      { type: "opportunity", message: `Unified customer data view could enable ${cs()}120m cross-sell opportunity across Motor/Health/Life`, confidence: 78, dataSource: "Customer Analytics Pilot" }
     ],
     proactiveActions: [
-      { id: "pa-corp-003", action: "Prioritize Health data integration to enable cross-sell analytics", impact: "Unlock €120m cross-sell pipeline", urgency: "this-month", type: "accelerate" },
+      { id: "pa-corp-003", action: "Prioritize Health data integration to enable cross-sell analytics", impact: `Unlock ${cs()}120m cross-sell pipeline`, urgency: "this-month", type: "accelerate" },
       { id: "pa-corp-004", action: "Deploy real-time portfolio analytics dashboard for executive team", impact: "Enable data-driven strategic decisions", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 48 }, { week: "W29", value: 50 }, { week: "W30", value: 52 }, { week: "W31", value: 53 }, { week: "W32", value: 55 }]
@@ -540,11 +544,11 @@ export const vroPrograms: VROProgram[] = [
     name: "Motor Portfolio Profitability",
     bu: "Motor Insurance",
     valueStatus: "accelerating",
-    expectedROI: "€85m CoR improvement",
+    expectedROI: `${cs()}85m CoR improvement`,
     roiValue: 85,
     valueRealized: 32,
     strategicAlignment: 94,
-    aiInsight: "ML pricing engine detecting 4 micro-segments with adverse selection — early intervention preventing €18m reserve deterioration",
+    aiInsight: `ML pricing engine detecting 4 micro-segments with adverse selection — early intervention preventing ${cs()}18m reserve deterioration`,
     prediction: "Motor CoR trending to 93.5% by Q4 if ML pricing deployed to remaining MTPL portfolio — recommend accelerating rollout",
     keyOutcomes: [
       { outcome: "Motor Combined Ratio", progress: 95.2, target: 93.0, unit: "%" },
@@ -565,11 +569,11 @@ export const vroPrograms: VROProgram[] = [
       piTrend: [{ pi: "PI 24.2", velocity: 48, predictability: 84 }, { pi: "PI 24.3", velocity: 52, predictability: 87 }, { pi: "PI 24.4", velocity: 55, predictability: 90 }, { pi: "PI 25.2", velocity: 58, predictability: 92 }]
     },
     aiSignals: [
-      { type: "opportunity", message: "4 micro-segments with adverse selection identified — €18m reserve gap preventable", confidence: 92, dataSource: "ML pricing model" },
+      { type: "opportunity", message: `4 micro-segments with adverse selection identified — ${cs()}18m reserve gap preventable`, confidence: 92, dataSource: "ML pricing model" },
       { type: "prediction", message: "CoR trending to 93.5% by Q4 with full ML deployment", confidence: 87, dataSource: "Actuarial analytics" }
     ],
     proactiveActions: [
-      { id: "vpa-001", action: "Intervene on 4 flagged micro-segments with repricing immediately", impact: "Prevent €18m reserve deterioration", urgency: "immediate", type: "mitigate" },
+      { id: "vpa-001", action: "Intervene on 4 flagged micro-segments with repricing immediately", impact: `Prevent ${cs()}18m reserve deterioration`, urgency: "immediate", type: "mitigate" },
       { id: "vpa-002", action: "Accelerate ML pricing rollout to remaining MTPL book", impact: "Achieve 93% CoR 2 months early", urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 22 }, { week: "W29", value: 25 }, { week: "W30", value: 28 }, { week: "W31", value: 30 }, { week: "W32", value: 32 }]
@@ -579,12 +583,12 @@ export const vroPrograms: VROProgram[] = [
     name: "Telematics Value Realization",
     bu: "Motor Insurance",
     valueStatus: "on-track",
-    expectedROI: "€42m premium uplift",
+    expectedROI: `${cs()}42m premium uplift`,
     roiValue: 42,
     valueRealized: 16,
     strategicAlignment: 88,
     aiInsight: "Connected policyholders showing 15% lower claims frequency — UBI pricing discount justified and driving retention",
-    prediction: "Telematics penetration at 18% — if accelerated to 30% by year-end, €42m premium uplift achievable ahead of schedule",
+    prediction: `Telematics penetration at 18% — if accelerated to 30% by year-end, ${cs()}42m premium uplift achievable ahead of schedule`,
     keyOutcomes: [
       { outcome: "Telematics penetration", progress: 18, target: 30, unit: "% of motor book" },
       { outcome: "Claims frequency reduction", progress: 15, target: 20, unit: "% for UBI" },
@@ -618,16 +622,16 @@ export const vroPrograms: VROProgram[] = [
     name: "Nat Cat Risk Intelligence",
     bu: "Non-Motor Insurance",
     valueStatus: "at-risk",
-    expectedROI: "€120m risk reduction",
+    expectedROI: `${cs()}120m risk reduction`,
     roiValue: 120,
     valueRealized: 28,
     strategicAlignment: 90,
-    aiInsight: "Po Valley flood exposure at €2.8B aggregate — model underestimating severity by 18% based on 2023 Emilia-Romagna data",
+    aiInsight: `Po Valley flood exposure at ${cs()}2.8B aggregate — model underestimating severity by 18% based on 2023 Emilia-Romagna data`,
     prediction: "Climate models project 25% increase in severe weather events in Northern Italy by 2028 — reinsurance costs likely to rise 15%",
     keyOutcomes: [
       { outcome: "Nat Cat reserve adequacy", progress: 78, target: 95, unit: "% confidence" },
       { outcome: "Claims settlement automation", progress: 42, target: 80, unit: "%" },
-      { outcome: "Reinsurance optimization", progress: 15, target: 40, unit: "€m savings" }
+      { outcome: "Reinsurance optimization", progress: 15, target: 40, unit: `${cs()}m savings` }
     ],
     collaborators: ["Giovanni Ferrara", "Riassicurazione", "Direzione Sinistri"],
     riskMitigation: "Satellite imagery and IoT sensors deployed across high-risk zones for real-time monitoring",
@@ -647,7 +651,7 @@ export const vroPrograms: VROProgram[] = [
       { type: "prediction", message: "Northern Italy severe weather events +25% by 2028 — reinsurance repricing likely", confidence: 86, dataSource: "Climate risk model" }
     ],
     proactiveActions: [
-      { id: "vpa-005", action: "Commission urgent model recalibration with 2023 flood data", impact: "Close €120m exposure gap", urgency: "immediate", type: "mitigate" },
+      { id: "vpa-005", action: "Commission urgent model recalibration with 2023 flood data", impact: `Close ${cs()}120m exposure gap`, urgency: "immediate", type: "mitigate" },
       { id: "vpa-006", action: "Pre-negotiate reinsurance capacity before treaty renewal", impact: "Lock in favorable terms", urgency: "this-week", type: "mitigate" }
     ],
     trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 32 }, { week: "W30", value: 30 }, { week: "W31", value: 29 }, { week: "W32", value: 28 }]
@@ -657,7 +661,7 @@ export const vroPrograms: VROProgram[] = [
     name: "Portfolio Optimization Engine",
     bu: "Non-Motor Insurance",
     valueStatus: "on-track",
-    expectedROI: "€65m portfolio efficiency",
+    expectedROI: `${cs()}65m portfolio efficiency`,
     roiValue: 65,
     valueRealized: 22,
     strategicAlignment: 86,
@@ -686,7 +690,7 @@ export const vroPrograms: VROProgram[] = [
       { type: "insight", message: "Bundled policies showing 25% higher retention — validates bundling strategy", confidence: 92, dataSource: "Retention analytics" }
     ],
     proactiveActions: [
-      { id: "vpa-007", action: "Launch targeted motor-to-home cross-sell campaign for top 100K prospects", impact: "€22m incremental GWP", urgency: "this-week", type: "accelerate" },
+      { id: "vpa-007", action: "Launch targeted motor-to-home cross-sell campaign for top 100K prospects", impact: `${cs()}22m incremental GWP`, urgency: "this-week", type: "accelerate" },
       { id: "vpa-008", action: "Introduce digital bundle configurator for agency portal", impact: "Increase bundle penetration to 30%", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 16 }, { week: "W29", value: 18 }, { week: "W30", value: 19 }, { week: "W31", value: 21 }, { week: "W32", value: 22 }]
@@ -696,14 +700,14 @@ export const vroPrograms: VROProgram[] = [
     name: "Health Ecosystem Revenue Growth",
     bu: "Health Insurance",
     valueStatus: "accelerating",
-    expectedROI: "€200m revenue growth by 2027",
+    expectedROI: `${cs()}200m revenue growth by 2027`,
     roiValue: 200,
     valueRealized: 58,
     strategicAlignment: 96,
     aiInsight: "Phygital health platform users showing 22% lower claims costs and 3x higher retention — ecosystem model validated",
     prediction: "Health insurance market growing 12% annually — Enterprise positioned to capture 25% share of incremental market with current platform investments",
     keyOutcomes: [
-      { outcome: "Health GWP growth", progress: 58, target: 200, unit: "€m" },
+      { outcome: "Health GWP growth", progress: 58, target: 200, unit: `${cs()}m` },
       { outcome: "Platform active users", progress: 280000, target: 500000, unit: "" },
       { outcome: "Claims cost reduction", progress: 18, target: 25, unit: "% for digital users" }
     ],
@@ -717,7 +721,7 @@ export const vroPrograms: VROProgram[] = [
       epicId: "EPIC-VRO-HI-01",
       epicName: "Health Ecosystem Acceleration",
       epicProgress: 68,
-      okr: { objective: "Achieve €200m Health GWP by 2027", keyResult: "500,000 active platform users", progress: 56 },
+      okr: { objective: `Achieve ${cs()}200m Health GWP by 2027`, keyResult: "500,000 active platform users", progress: 56 },
       piTrend: [{ pi: "PI 24.2", velocity: 52, predictability: 85 }, { pi: "PI 24.3", velocity: 55, predictability: 88 }, { pi: "PI 24.4", velocity: 58, predictability: 91 }, { pi: "PI 25.2", velocity: 62, predictability: 93 }]
     },
     aiSignals: [
@@ -726,7 +730,7 @@ export const vroPrograms: VROProgram[] = [
     ],
     proactiveActions: [
       { id: "vpa-009", action: "Accelerate Health Platform network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
-      { id: "vpa-010", action: "Launch corporate wellness package for SME segment", impact: "€35m incremental revenue", urgency: "this-month", type: "accelerate" }
+      { id: "vpa-010", action: "Launch corporate wellness package for SME segment", impact: `${cs()}35m incremental revenue`, urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 42 }, { week: "W29", value: 46 }, { week: "W30", value: 50 }, { week: "W31", value: 54 }, { week: "W32", value: 58 }]
   },
@@ -735,12 +739,12 @@ export const vroPrograms: VROProgram[] = [
     name: "Distribution Productivity",
     bu: "Agency Network",
     valueStatus: "on-track",
-    expectedROI: "€150m premium growth",
+    expectedROI: `${cs()}150m premium growth`,
     roiValue: 150,
     valueRealized: 48,
     strategicAlignment: 88,
-    aiInsight: "Top-quartile digitized agencies achieving 35% higher productivity — scaling best practices could unlock €150m premium growth across network",
-    prediction: "CRM adoption correlated with 22% higher cross-sell rates — full network rollout projected to add €45m incremental premium by 2027",
+    aiInsight: `Top-quartile digitized agencies achieving 35% higher productivity — scaling best practices could unlock ${cs()}150m premium growth across network`,
+    prediction: `CRM adoption correlated with 22% higher cross-sell rates — full network rollout projected to add ${cs()}45m incremental premium by 2027`,
     keyOutcomes: [
       { outcome: "Agency productivity uplift", progress: 18, target: 35, unit: "% improvement" },
       { outcome: "Digital quotation rate", progress: 62, target: 85, unit: "%" },
@@ -764,7 +768,7 @@ export const vroPrograms: VROProgram[] = [
       { type: "opportunity", message: "Mobile CRM adoption driving 22% higher cross-sell — prioritize mobile features", confidence: 85, dataSource: "Usage analytics" }
     ],
     proactiveActions: [
-      { id: "vpa-011", action: "Deploy best-practice playbook to bottom-quartile agencies", impact: "€40m incremental premium", urgency: "this-week", type: "accelerate" },
+      { id: "vpa-011", action: "Deploy best-practice playbook to bottom-quartile agencies", impact: `${cs()}40m incremental premium`, urgency: "this-week", type: "accelerate" },
       { id: "vpa-012", action: "Launch mobile-first CRM features for field agents", impact: "22% cross-sell improvement", urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 38 }, { week: "W30", value: 42 }, { week: "W31", value: 45 }, { week: "W32", value: 48 }]
@@ -774,14 +778,14 @@ export const vroPrograms: VROProgram[] = [
     name: "Distribution Non-Life Ramp-Up",
     bu: "Distribution",
     valueStatus: "accelerating",
-    expectedROI: "€500m Non-Life premium by 2027",
+    expectedROI: `${cs()}500m Non-Life premium by 2027`,
     roiValue: 500,
     valueRealized: 120,
     strategicAlignment: 97,
     aiInsight: "Partner pilot branches achieving 3.2 policies per customer vs 1.8 network average — Non-Life attachment rate proving bancassurance thesis",
-    prediction: "Full Partner network rollout could generate €500m Non-Life GWP by 2027 — current trajectory supports €420m, acceleration needed",
+    prediction: `Full Partner network rollout could generate ${cs()}500m Non-Life GWP by 2027 — current trajectory supports ${cs()}420m, acceleration needed`,
     keyOutcomes: [
-      { outcome: "Non-Life bancassurance GWP", progress: 120, target: 500, unit: "€m" },
+      { outcome: "Non-Life bancassurance GWP", progress: 120, target: 500, unit: `${cs()}m` },
       { outcome: "Partner branch activation", progress: 280, target: 1500, unit: "branches" },
       { outcome: "Policies per banking customer", progress: 1.8, target: 3.0, unit: "" }
     ],
@@ -795,15 +799,15 @@ export const vroPrograms: VROProgram[] = [
       epicId: "EPIC-VRO-BA-01",
       epicName: "Distribution Scale-Up",
       epicProgress: 45,
-      okr: { objective: "Achieve €500m Non-Life bancassurance GWP", keyResult: "Activate 1,500 Partner branches", progress: 35 },
+      okr: { objective: `Achieve ${cs()}500m Non-Life bancassurance GWP`, keyResult: "Activate 1,500 Partner branches", progress: 35 },
       piTrend: [{ pi: "PI 24.2", velocity: 45, predictability: 78 }, { pi: "PI 24.3", velocity: 48, predictability: 80 }, { pi: "PI 24.4", velocity: 52, predictability: 84 }, { pi: "PI 25.2", velocity: 55, predictability: 86 }]
     },
     aiSignals: [
       { type: "insight", message: "Partner pilot: 3.2 policies/customer vs 1.8 average — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
-      { type: "prediction", message: "Current trajectory: €420m by 2027 — need acceleration for €500m target", confidence: 82, dataSource: "Revenue forecasting" }
+      { type: "prediction", message: `Current trajectory: ${cs()}420m by 2027 — need acceleration for ${cs()}500m target`, confidence: 82, dataSource: "Revenue forecasting" }
     ],
     proactiveActions: [
-      { id: "vpa-013", action: "Accelerate Partner branch activation to 100/month cadence", impact: "Close €80m gap to €500m target", urgency: "immediate", type: "accelerate" },
+      { id: "vpa-013", action: "Accelerate Partner branch activation to 100/month cadence", impact: `Close ${cs()}80m gap to ${cs()}500m target`, urgency: "immediate", type: "accelerate" },
       { id: "vpa-014", action: "Deploy mortgage-linked insurance bundles at Partner origination points", impact: "Increase policies/customer to 2.5", urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 85 }, { week: "W29", value: 92 }, { week: "W30", value: 100 }, { week: "W31", value: 110 }, { week: "W32", value: 120 }]
@@ -813,11 +817,11 @@ export const vroPrograms: VROProgram[] = [
     name: "AI Scale-Up Value",
     bu: "Distribution",
     valueStatus: "on-track",
-    expectedROI: "€80m efficiency gains",
+    expectedROI: `${cs()}80m efficiency gains`,
     roiValue: 80,
     valueRealized: 25,
     strategicAlignment: 90,
-    aiInsight: "AI-powered claims automation reducing average handling time by 42% — scaling to full claims portfolio would unlock €80m in operational efficiency",
+    aiInsight: `AI-powered claims automation reducing average handling time by 42% — scaling to full claims portfolio would unlock ${cs()}80m in operational efficiency`,
     prediction: "Generative AI adoption in underwriting could reduce policy issuance time by 60% — pilot results support enterprise-wide deployment",
     keyOutcomes: [
       { outcome: "Claims automation rate", progress: 45, target: 75, unit: "%" },
@@ -834,7 +838,7 @@ export const vroPrograms: VROProgram[] = [
       epicId: "EPIC-VRO-TECH-01",
       epicName: "AI-Driven Enterprise Efficiency",
       epicProgress: 48,
-      okr: { objective: "Achieve €80m AI-driven efficiency gains", keyResult: "75% claims automation rate", progress: 45 },
+      okr: { objective: `Achieve ${cs()}80m AI-driven efficiency gains`, keyResult: "75% claims automation rate", progress: 45 },
       piTrend: [{ pi: "PI 24.2", velocity: 42, predictability: 78 }, { pi: "PI 24.3", velocity: 44, predictability: 80 }, { pi: "PI 24.4", velocity: 47, predictability: 83 }, { pi: "PI 25.1", velocity: 50, predictability: 85 }]
     },
     aiSignals: [
@@ -842,8 +846,8 @@ export const vroPrograms: VROProgram[] = [
       { type: "opportunity", message: "GenAI underwriting pilot showing 60% time reduction — enterprise deployment recommended", confidence: 81, dataSource: "Innovation Lab" }
     ],
     proactiveActions: [
-      { id: "vpa-015", action: "Scale claims automation to full motor and health portfolios", impact: "€35m additional efficiency", urgency: "this-week", type: "accelerate" },
-      { id: "vpa-016", action: "Expand GenAI underwriting pilot to Non-Motor lines", impact: "€20m underwriting cost savings", urgency: "this-month", type: "accelerate" }
+      { id: "vpa-015", action: "Scale claims automation to full motor and health portfolios", impact: `${cs()}35m additional efficiency`, urgency: "this-week", type: "accelerate" },
+      { id: "vpa-016", action: "Expand GenAI underwriting pilot to Non-Motor lines", impact: `${cs()}20m underwriting cost savings`, urgency: "this-month", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 18 }, { week: "W29", value: 20 }, { week: "W30", value: 22 }, { week: "W31", value: 24 }, { week: "W32", value: 25 }]
   },
@@ -852,15 +856,15 @@ export const vroPrograms: VROProgram[] = [
     name: "Capital-Light Transformation Value",
     bu: "Life Insurance",
     valueStatus: "on-track",
-    expectedROI: "€200m capital release",
+    expectedROI: `${cs()}200m capital release`,
     roiValue: 200,
     valueRealized: 38,
     strategicAlignment: 92,
-    aiInsight: "9M25: Capital-light mix at 38% (target 45%). Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps and releases ~€30m Solvency II capital.",
-    prediction: "Capital-light mix on trajectory to reach 45% by FY2026, releasing ~€200m Solvency II capital. Protection bundling with motor/health could accelerate to 50% by 2027.",
+    aiInsight: `9M25: Capital-light mix at 38% (target 45%). Each 1pp shift from guaranteed to unit-linked improves NBV margin by ~15bps and releases ~${cs()}30m Solvency II capital.`,
+    prediction: `Capital-light mix on trajectory to reach 45% by FY2026, releasing ~${cs()}200m Solvency II capital. Protection bundling with motor/health could accelerate to 50% by 2027.`,
     keyOutcomes: [
       { outcome: "Capital-light product mix", progress: 38, target: 50, unit: "%" },
-      { outcome: "New Business Value growth", progress: 750, target: 1000, unit: "€m" },
+      { outcome: "New Business Value growth", progress: 750, target: 1000, unit: `${cs()}m` },
       { outcome: "Protection attach rate on motor", progress: 12, target: 20, unit: "%" }
     ],
     collaborators: ["Life Product ART", "Distribution Team", "Investment Management"],
@@ -877,12 +881,12 @@ export const vroPrograms: VROProgram[] = [
       piTrend: [{ pi: "PI 24.2", velocity: 44, predictability: 76 }, { pi: "PI 24.3", velocity: 47, predictability: 78 }, { pi: "PI 24.4", velocity: 50, predictability: 80 }, { pi: "PI 25.1", velocity: 52, predictability: 82 }]
     },
     aiSignals: [
-      { type: "prediction", message: "9M25: Capital-light shift accelerating — 38% mix will release ~€200m Solvency II capital by FY2026", confidence: 87, dataSource: "9M25 Results + ALM Analytics" },
-      { type: "opportunity", message: "PIR products via Partner could capture €500M asset flows — strong retail investor demand", confidence: 82, dataSource: "Partner Distribution + Market Data" }
+      { type: "prediction", message: `9M25: Capital-light shift accelerating — 38% mix will release ~${cs()}200m Solvency II capital by FY2026`, confidence: 87, dataSource: "9M25 Results + ALM Analytics" },
+      { type: "opportunity", message: `PIR products via Partner could capture ${cs()}500M asset flows — strong retail investor demand`, confidence: 82, dataSource: "Partner Distribution + Market Data" }
     ],
     proactiveActions: [
-      { id: "vpa-life-001", action: "Launch protection bundling with motor and health products", impact: "Achieve 20% protection attach rate = €120m NBV", urgency: "this-month", type: "accelerate" },
-      { id: "vpa-life-002", action: "Expand PIR product range via bancassurance channel", impact: "Capture €500M addressable asset opportunity", urgency: "this-week", type: "accelerate" }
+      { id: "vpa-life-001", action: "Launch protection bundling with motor and health products", impact: `Achieve 20% protection attach rate = ${cs()}120m NBV`, urgency: "this-month", type: "accelerate" },
+      { id: "vpa-life-002", action: "Expand PIR product range via bancassurance channel", impact: `Capture ${cs()}500M addressable asset opportunity`, urgency: "this-week", type: "accelerate" }
     ],
     trendData: [{ week: "W28", value: 35 }, { week: "W29", value: 36 }, { week: "W30", value: 37 }, { week: "W31", value: 37 }, { week: "W32", value: 38 }]
   },
@@ -954,7 +958,7 @@ export const riskIssues: RiskIssue[] = [
     severity: "critical",
     trend: "worsening",
     description: "Increasing frequency and severity of natural catastrophe events in Italy, particularly floods in the Po Valley and Emilia-Romagna, hailstorms in Northern Italy, and seismic risk.",
-    exposure: "€2.8B aggregate Nat Cat exposure",
+    exposure: `${cs()}2.8B aggregate Nat Cat exposure`,
     mitigation: "Reinsurance program, Nat Cat modelling, geographic diversification, parametric products",
     owner: "Giovanni Ferrara",
     aiAlert: "2023 Emilia-Romagna floods exceeded model predictions by 18% — recalibration in progress",
@@ -996,7 +1000,7 @@ export const riskIssues: RiskIssue[] = [
     severity: "high",
     trend: "stable",
     description: "Intense price competition in Italian MTPL market, regulatory pressure on premium levels, and inflation-driven claims cost increases affecting Combined Ratio targets.",
-    exposure: "€4.2B Motor GWP",
+    exposure: `${cs()}4.2B Motor GWP`,
     mitigation: "ML pricing engine, telematics-based pricing, claims cost management, portfolio segmentation",
     owner: "Marco Bianchi",
     lastReview: "2025-12-12",
@@ -1023,7 +1027,7 @@ export const riskIssues: RiskIssue[] = [
     severity: "medium",
     trend: "stable",
     description: "Interest rate volatility, credit spread widening, and real estate valuation risk affecting investment portfolio returns and asset-liability matching.",
-    exposure: "€65B investment portfolio",
+    exposure: `${cs()}65B investment portfolio`,
     mitigation: "ALM framework, hedging programs, credit risk monitoring, real estate diversification",
     owner: "Direzione Investimenti",
     lastReview: "2025-12-14",
@@ -1036,7 +1040,7 @@ export const riskIssues: RiskIssue[] = [
     severity: "high",
     trend: "worsening",
     description: "Rising repair costs, parts inflation, and healthcare cost increases driving claims severity upward across motor and health lines.",
-    exposure: "€3.8B annual claims spend",
+    exposure: `${cs()}3.8B annual claims spend`,
     mitigation: "Preferred repair network, healthcare provider SLAs, claims triage AI, fraud detection",
     owner: "Direzione Sinistri",
     aiAlert: "Motor repair costs +8% YoY — above 5% budget assumption",
@@ -1116,7 +1120,7 @@ export const buPortfolios: BUPortfolio[] = [
     velocity: 52,
     predictability: 88,
     flowEfficiency: 74,
-    topAISignal: { type: "opportunity", message: "ML pricing engine detecting adverse selection micro-segments — €18m reserve gap preventable", confidence: 92, dataSource: "ML pricing model" },
+    topAISignal: { type: "opportunity", message: `ML pricing engine detecting adverse selection micro-segments — ${cs()}18m reserve gap preventable`, confidence: 92, dataSource: "ML pricing model" },
     topAction: { id: "port-mot-001", action: "Accelerate ML pricing deployment to full MTPL portfolio", impact: "Achieve 93% CoR", urgency: "immediate", type: "accelerate" },
     okrs: [
       { objective: "Achieve 93% Motor Combined Ratio", progress: 68, status: "on-track" },
@@ -1142,7 +1146,7 @@ export const buPortfolios: BUPortfolio[] = [
     predictability: 72,
     flowEfficiency: 60,
     topAISignal: { type: "warning", message: "Nat Cat model severity estimates 18% below observed losses — recalibration required", confidence: 93, dataSource: "Actuarial validation" },
-    topAction: { id: "port-nm-001", action: "Commission urgent Nat Cat model recalibration", impact: "Close €120m exposure gap", urgency: "immediate", type: "escalate" },
+    topAction: { id: "port-nm-001", action: "Commission urgent Nat Cat model recalibration", impact: `Close ${cs()}120m exposure gap`, urgency: "immediate", type: "escalate" },
     okrs: [
       { objective: "Achieve 95% Nat Cat reserve confidence", progress: 35, status: "behind" },
       { objective: "Launch 12 modular insurance products", progress: 42, status: "on-track" }
@@ -1169,7 +1173,7 @@ export const buPortfolios: BUPortfolio[] = [
     topAISignal: { type: "insight", message: "Digital health users showing 22% lower claims costs — ecosystem economics proven at scale", confidence: 95, dataSource: "Claims analytics" },
     topAction: { id: "port-hi-001", action: "Accelerate Health Platform network expansion to 3,000 providers", impact: "Drive platform adoption to 400K users", urgency: "this-week", type: "accelerate" },
     okrs: [
-      { objective: "Achieve €200m Health GWP by 2027", progress: 56, status: "on-track" },
+      { objective: `Achieve ${cs()}200m Health GWP by 2027`, progress: 56, status: "on-track" },
       { objective: "500,000 active health platform users", progress: 56, status: "on-track" }
     ]
   },
@@ -1217,9 +1221,9 @@ export const buPortfolios: BUPortfolio[] = [
     predictability: 85,
     flowEfficiency: 72,
     topAISignal: { type: "insight", message: "Partner pilot branches achieving 3.2 policies/customer — bancassurance thesis validated", confidence: 94, dataSource: "Distribution analytics" },
-    topAction: { id: "port-ba-001", action: "Accelerate Partner branch activation to 100/month cadence", impact: "Close gap to €500m GWP target", urgency: "immediate", type: "accelerate" },
+    topAction: { id: "port-ba-001", action: "Accelerate Partner branch activation to 100/month cadence", impact: `Close gap to ${cs()}500m GWP target`, urgency: "immediate", type: "accelerate" },
     okrs: [
-      { objective: "Achieve €500m Non-Life bancassurance GWP", progress: 35, status: "on-track" },
+      { objective: `Achieve ${cs()}500m Non-Life bancassurance GWP`, progress: 35, status: "on-track" },
       { objective: "Activate 1,500 Partner branches on Enterprise Portal", progress: 19, status: "at-risk" }
     ]
   }

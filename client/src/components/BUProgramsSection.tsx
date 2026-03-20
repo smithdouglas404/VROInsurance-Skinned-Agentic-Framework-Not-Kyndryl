@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
@@ -20,6 +21,9 @@ import {
 } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer, Tooltip, AreaChart, Area, XAxis, YAxis, BarChart, Bar } from "recharts";
 import { formatValueInMillions } from "@/lib/formatters";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 type DataMode = "VRO" | "PMO";
 
@@ -1399,7 +1403,7 @@ const AGENT_ALERTS: Omit<LiveAgentAlert, 'projectId' | 'timestamp'>[] = [
   { agentName: 'TMO Agent', message: 'Regulatory Reg. 40 compliance filing deadline in 3 weeks — data validation 72% complete', type: 'update' },
   { agentName: 'Governance Agent', message: 'DORA ICT third-party risk assessment completed for 62% of critical vendors', type: 'action' },
   { agentName: 'OKR Agent', message: 'Telematics penetration reached 40% — on trajectory to 45% target by Q4', type: 'insight' },
-  { agentName: 'Planning Agent', message: 'Solvency II SCR optimization sprint delivered €45m capital efficiency gain', type: 'update' },
+  { agentName: 'Planning Agent', message: `Solvency II SCR optimization sprint delivered ${cs()}45m capital efficiency gain`, type: 'update' },
   { agentName: 'OCM Agent', message: 'Enterprise Portal agency platform adoption at 40% — accelerating rollout to 2,200 agents', type: 'action' },
   { agentName: 'Integrated Management', message: 'Reinsurance XoL program renewal — market hardening may impact placement terms', type: 'warning' },
 ];

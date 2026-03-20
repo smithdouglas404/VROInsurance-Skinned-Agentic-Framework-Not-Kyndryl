@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { storage } from "./storage";
+import { storage, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -31,7 +33,7 @@ Value Streams (${valueStreams.length}):
 ${valueStreams.map(vs => `  - ${vs.name}: Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'}`).join('\n')}
 
 Portfolio Epics (${epics.length}):
-${epics.map(e => `  - ${e.name}: €${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status || 'active'}`).join('\n')}
+${epics.map(e => `  - ${e.name}: ${cs()}${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status || 'active'}`).join('\n')}
 `;
 
   const artSummary = `
@@ -44,7 +46,7 @@ ${arts.map(art => `  - ${art.name}: ${art.teamCount || 0} teams | Velocity: ${ar
 BUSINESS SEGMENTS:
 ${divisions.slice(0, 6).map(d => {
   const profit = d.profit2024 || 0;
-  const formatted = profit >= 1000 ? `€${(profit/1000).toFixed(1)}B` : `€${profit}M`;
+  const formatted = profit >= 1000 ? `${cs()}${(profit/1000).toFixed(1)}B` : `${cs()}${profit}M`;
   return `  - ${d.name}: ${formatted} profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
 }).join('\n')}
 `;
@@ -67,13 +69,13 @@ async function buildProjectContext(): Promise<string> {
 PROJECT: ${p.name} (ID: ${p.id})
 - Division: ${p.divisionId || 'N/A'}
 - Status: ${(p.status || 'unknown').toUpperCase()} | Priority: ${p.priority || 'medium'} | Stage: ${p.safeStage || 'funnel'}
-- Budget: €${parseFloat(p.budgetTotal || '0').toFixed(1)}${p.budgetUnit || 'M'} | Spent: €${parseFloat(p.budgetSpent || '0').toFixed(1)}${p.budgetUnit || 'M'}
+- Budget: ${cs()}${parseFloat(p.budgetTotal || '0').toFixed(1)}${p.budgetUnit || 'M'} | Spent: ${cs()}${parseFloat(p.budgetSpent || '0').toFixed(1)}${p.budgetUnit || 'M'}
 `).join('\n');
 
   return `
 PORTFOLIO SUMMARY (${projects.length} Projects):
-- Total Budget: €${(totalBudget / 1000000).toFixed(1)}M
-- Total Spent: €${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
+- Total Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M
+- Total Spent: ${cs()}${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
 - Status: ${greenCount} Green, ${amberCount} Amber, ${redCount} Red
 - At-Risk Projects: ${atRiskProjects.length}
 

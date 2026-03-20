@@ -1,7 +1,9 @@
 import { db } from "./db";
 import { projects as projectsTable, divisions as divisionsTable, divisionKpis, divisionOkrs, risks as risksTable, milestones as milestonesTable, projectFinancials, strategicThemes as stTable, valueStreams as vsTable, epics as epicsTable, features as featuresTable, stories as storiesTable, tasks as tasksTable, arts as artsTable, teams as teamsTable, enterpriseRisks as enterpriseRisksTable, enterpriseRiskCategories as enterpriseRiskCategoriesTable } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { getActiveConfigId } from "./storage";
+import { getActiveConfigId, getServerCurrencySymbol } from './storage';
+
+function cs() { return getServerCurrencySymbol(); }
 
 interface AISignal { type: string; message: string; confidence: number; dataSource: string; }
 interface ProactiveAction { id: string; action: string; impact: string; urgency: string; type: string; isAutonomous?: boolean; }
@@ -112,7 +114,7 @@ export async function getPortfolioData() {
       name: p.name,
       bu: div?.name ?? '',
       status: (p.status === 'red' || p.status === 'amber' || p.status === 'green') ? p.status : 'green',
-      budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? '€m' },
+      budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? `${cs()}m` },
       timeline: { elapsed: p.timelineElapsed ?? 0, total: p.timelineTotal ?? 0, unit: 'months' },
       deliverables: { completed: p.deliverablesDone ?? 0, total: p.deliverablesTotal ?? 0 },
       scope: p.scopeDelivered ? { delivered: p.scopeDelivered, total: p.scopeTotal ?? 0, unit: p.scopeUnit ?? 'features' } : undefined,

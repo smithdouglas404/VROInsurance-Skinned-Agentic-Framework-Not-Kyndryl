@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -45,6 +46,9 @@ import { formatValueInMillions } from "@/lib/formatters";
 
 import { cssVar } from "@/lib/designTokens";
 
+function cs() { return getActiveCurrencySymbol(); }
+
+
 const UNI_BLUE = cssVar.brandPrimary;
 const UNI_GREEN = cssVar.brandSecondary;
 
@@ -54,8 +58,8 @@ function CorporateKPIs() {
       label: "Total Premiums", 
       value: lgAnnualReportData.prtVolume.actual2025,
       unit: lgAnnualReportData.prtVolume.unit,
-      baseline: `2024: €${lgAnnualReportData.prtVolume.baseline2024}bn`,
-      target: `Target: €${lgAnnualReportData.prtVolume.target2027}bn`,
+      baseline: `2024: ${cs()}${lgAnnualReportData.prtVolume.baseline2024}bn`,
+      target: `Target: ${cs()}${lgAnnualReportData.prtVolume.target2027}bn`,
       progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2027) * 100),
       color: "text-[var(--color-brand-primary)]",
       source: lgAnnualReportData.prtVolume.source
@@ -73,7 +77,7 @@ function CorporateKPIs() {
     { 
       label: "Cost Savings", 
       value: lgAnnualReportData.costSavings.actual2025,
-      unit: "€m",
+      unit: `${cs()}m`,
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.costSavings.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.costSavings.target2027)}`,
       progress: Math.round((lgAnnualReportData.costSavings.actual2025 / lgAnnualReportData.costSavings.target2027) * 100),
@@ -83,7 +87,7 @@ function CorporateKPIs() {
     { 
       label: "Digital Investment", 
       value: lgAnnualReportData.digitalInvestment.actual2025,
-      unit: "€m",
+      unit: `${cs()}m`,
       baseline: `2024: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.baseline2024)}`,
       target: `Target: ${formatValueInMillions(lgAnnualReportData.digitalInvestment.target2027)}`,
       progress: Math.round((lgAnnualReportData.digitalInvestment.actual2025 / lgAnnualReportData.digitalInvestment.target2027) * 100),
@@ -188,7 +192,7 @@ function DivisionalProfitChart() {
               <BarChart3 size={18} className="text-[var(--color-brand-primary)]" />
               Operating Profit by Division
             </CardTitle>
-            <CardDescription>2023 vs 2024 comparison (€m)</CardDescription>
+            <CardDescription>2023 vs 2024 comparison (${cs()}m)</CardDescription>
           </div>
           <Badge className="bg-green-100 text-green-700">+6% Core Growth</Badge>
         </div>
@@ -241,9 +245,9 @@ function AUMBreakdownChart() {
               <PieChartIcon size={18} className="text-[var(--color-brand-secondary)]" />
               Assets Under Management
             </CardTitle>
-            <CardDescription>Key AUM segments (€bn)</CardDescription>
+            <CardDescription>Key AUM segments (${cs()}bn)</CardDescription>
           </div>
-          <Badge variant="outline" className="text-xs">€1.1tn Total (vs €1.2tn 2023)</Badge>
+          <Badge variant="outline" className="text-xs">${cs()}1.1tn Total (vs ${cs()}1.2tn 2023)</Badge>
         </div>
       </CardHeader>
       <CardContent>
@@ -264,7 +268,7 @@ function AUMBreakdownChart() {
                 ))}
               </Pie>
               <RechartsTooltip 
-                formatter={(value: number) => [`€${value}bn`, '']}
+                formatter={(value: number) => [`${cs()}${value}bn`, '']}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -299,7 +303,7 @@ function GlobalPRTChart() {
           <Globe size={18} className="text-[var(--color-brand-primary)]" />
           Insurance Portfolio 2024
         </CardTitle>
-        <CardDescription>€{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
+        <CardDescription>${cs()}{globalPRTData.totalGlobal2024}bn total investment portfolio</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">
@@ -307,7 +311,7 @@ function GlobalPRTChart() {
             <div key={i}>
               <div className="flex justify-between text-sm mb-1">
                 <span>{d.region}</span>
-                <span className="font-medium">€{d.value}bn</span>
+                <span className="font-medium">${cs()}{d.value}bn</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-3">
                 <div 
@@ -402,7 +406,7 @@ function ClimateMetricsCard() {
             <p className="text-[10px] text-muted-foreground">Target: 1.5°C Paris</p>
           </div>
           <div className="p-3 bg-purple-50 rounded-lg text-center">
-            <span className="text-xl font-bold text-purple-700">€{climateMetrics.sdgInvestments.current}bn</span>
+            <span className="text-xl font-bold text-purple-700">${cs()}{climateMetrics.sdgInvestments.current}bn</span>
             <p className="text-xs text-purple-600">SDG Thematic Investments</p>
           </div>
           <div className="p-3 bg-amber-50 rounded-lg text-center">
@@ -434,7 +438,7 @@ function ShareholderReturnsCard() {
       </CardHeader>
       <CardContent>
         <div className="text-center mb-4">
-          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">€{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
+          <span className="text-3xl font-bold text-[var(--color-brand-primary)]">${cs()}{(shareholderReturns.totalReturnTarget2024_27 / 1000).toFixed(0)}bn+</span>
           <p className="text-sm text-muted-foreground">Total Return Target (40% of market cap)</p>
         </div>
         <div className="space-y-2">
@@ -505,7 +509,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <MetricCard 
           title="Core Operating Profit" 
-          value={`€${mode === "VRO" ? coreOperatingProfit.value2024 : Math.round(coreOperatingProfit.value2024 * pmoMultiplier)}`}
+          value={`${cs()}${mode === "VRO" ? coreOperatingProfit.value2024 : Math.round(coreOperatingProfit.value2024 * pmoMultiplier)}`}
           change={mode === "VRO" ? coreOperatingProfit.change : Math.round(coreOperatingProfit.change * pmoMultiplier)}
           unit="m"
           icon={TrendingUp}

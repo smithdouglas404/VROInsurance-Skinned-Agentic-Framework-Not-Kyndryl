@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sliders, RefreshCw, Users, Clock, DollarSign, Target } from 'lucide-react';
@@ -6,6 +7,9 @@ import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 interface ScenarioParam {
   id: string;
@@ -39,7 +43,7 @@ export function ScenarioParameters() {
       value: 125,
       min: 50,
       max: 200,
-      unit: '€M',
+      unit: `${cs()}M`,
       description: 'Budget changes require Governance approval',
       affectsAgents: ['VRO', 'Governance', 'FinOps']
     },
@@ -135,7 +139,7 @@ export function ScenarioParameters() {
                     <span className="text-sm font-medium text-gray-700">{param.label}</span>
                   </div>
                   <span className="text-sm font-bold text-[var(--color-brand-primary)]">
-                    {param.id === 'investment' ? '€' : ''}{param.value}{param.id === 'investment' ? 'M' : param.unit === '%' ? '%' : ` ${param.unit}`}
+                    {param.id === 'investment' ? `${cs()}` : ''}{param.value}{param.id === 'investment' ? 'M' : param.unit === '%' ? '%' : ` ${param.unit}`}
                   </span>
                 </div>
                 

@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage, getActiveConfigId } from "./storage";
+import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
@@ -42,6 +42,8 @@ import multer from "multer";
 import { PDFParse } from "pdf-parse";
 import * as fs from "fs";
 import * as path from "path";
+
+function cs() { return getServerCurrencySymbol(); }
 
 async function parsePdfBuffer(buffer: Buffer): Promise<{ text: string; numpages: number; info: any }> {
   const parser = new PDFParse({ data: buffer });
@@ -1020,7 +1022,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           templateData.budget = {
             spent: parseFloat(dbProject.budgetSpent as string) || 0,
             total: parseFloat(dbProject.budgetTotal as string) || 0,
-            unit: dbProject.budgetUnit || '€m',
+            unit: dbProject.budgetUnit || `${cs()}m`,
           };
         }
         
@@ -1115,7 +1117,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         epicProgress: projectData.safe?.epicProgress?.toString(),
         budgetSpent: projectData.budget?.spent?.toString(),
         budgetTotal: projectData.budget?.total?.toString(),
-        budgetUnit: projectData.budget?.unit || '€m'
+        budgetUnit: projectData.budget?.unit || `${cs()}m`
       });
 
       // Store features, stories, tasks
@@ -2008,8 +2010,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           projectId: 'proj-climate-analytics',
           projectName: 'Climate Transition Analytics',
           confidence: '0.92',
-          suggestedAction: 'Reallocate €450K from contingency reserve and accelerate Phase 2 deliverables to recover timeline.',
-          impact: 'Without intervention, project NPV decreases by €2.1M and TCFD compliance deadline at risk.',
+          suggestedAction: `Reallocate ${cs()}450K from contingency reserve and accelerate Phase 2 deliverables to recover timeline.`,
+          impact: `Without intervention, project NPV decreases by ${cs()}2.1M and TCFD compliance deadline at risk.`,
           status: 'pending',
           agentSource: 'FinOps Agent'
         },
@@ -2022,7 +2024,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           projectName: 'Motor Pricing Engine',
           confidence: '0.87',
           suggestedAction: 'Deploy additional actuarial resources and implement parallel testing tracks.',
-          impact: 'Delay may result in €1.8M penalty and reputational risk with regulator.',
+          impact: `Delay may result in ${cs()}1.8M penalty and reputational risk with regulator.`,
           status: 'pending',
           agentSource: 'TMO Agent'
         },
@@ -2035,7 +2037,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           projectName: 'Enterprise Data Platform',
           confidence: '0.94',
           suggestedAction: 'Escalate to Architecture Board and implement temporary data bridge solution.',
-          impact: '€3.2M in blocked project value across portfolio.',
+          impact: `${cs()}3.2M in blocked project value across portfolio.`,
           status: 'pending',
           agentSource: 'Integrated Management Agent'
         },
@@ -2096,7 +2098,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           discussionId: discussion.id,
           agentId: 'finops',
           agentName: 'FinOps Agent',
-          content: 'Yes, creating critical intervention now. Recommending the €450K contingency reallocation pathway.',
+          content: `Yes, creating critical intervention now. Recommending the ${cs()}450K contingency reallocation pathway.`,
           messageType: 'action'
         }
       ];
@@ -2188,7 +2190,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             epicProgress: projectData.safe?.epicProgress?.toString(),
             budgetSpent: projectData.budget?.spent?.toString(),
             budgetTotal: projectData.budget?.total?.toString(),
-            budgetUnit: projectData.budget?.unit || '€m'
+            budgetUnit: projectData.budget?.unit || `${cs()}m`
           });
           
           // Create features/stories/tasks if present
@@ -3415,7 +3417,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         owner: 'Carlo Cimbri - Chairman & CEO',
         status: 'active',
         budgetAllocation: '8500',
-        budgetUnit: '€M',
+        budgetUnit: `${cs()}M`,
         fiscalYear: '2025'
       });
 
@@ -3882,8 +3884,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const companyName = companyOverview?.companyName || "Insurance Group";
       const employees = companyOverview?.employees || 16000;
       const currency = (companyOverview as any)?.currency || "USD";
-      const currencySymbolMap: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', PEN: 'S/', BRL: 'R$' };
-      const cs = currencySymbolMap[currency] || '$';
+      const currSym = cs();
       const lookup: Record<string, any> = {};
       for (const m of metrics) {
         const key = `${m.category}:${m.metricName || m.name}`;
@@ -3923,13 +3924,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       res.json({
         currency,
-        currencySymbol: cs,
+        currencySymbol: currSym,
         headline: {
           operationalFootprintReduction: { value: hFoot?.value ?? 42, unit: "%", baseYear: hFoot?.baseYear || 2019, description: hFoot?.description || "Scope 1&2 emissions reduction progress" },
           scope12Target: { value: scope12TargetVal, unit: "%", by: scope12By, baseYear: scope12BaseYear },
           customersServed: { value: hCust?.value ?? Math.round(employees / 1000 * 2 * 10) / 10, unit: hCust?.unit || "m customers" },
           esgPremiumsTarget: { value: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28 },
-          sdgInvestments: { value: tSdg?.targetValue || hSdg?.value || 1800, unit: `${cs}m`, current: hSdg?.value || tSdg?.value || 1500 },
+          sdgInvestments: { value: tSdg?.targetValue || hSdg?.value || 1800, unit: `${cs()}m`, current: hSdg?.value || tSdg?.value || 1500 },
           financedEmissionsReduction: { value: hFinanced?.value ?? 50, baseYear: hFinanced?.baseYear || 2022 },
           transitionFinance: { value: 1.5 },
           netZeroTargetYear: 2050,
@@ -3951,7 +3952,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           portfolioTemperature: { current: tTemp?.value ?? 2.1, target: tTemp?.targetValue || 1.5, unit: "°C" },
           nzaoaCarbonIntensity: { target: tNzaoa?.targetValue || 50, unit: "%", by: tNzaoa?.targetYear || 2030, baseYear: tNzaoa?.baseYear || 2022, progress: tNzaoa?.progress ?? tNzaoa?.value ?? 36 },
           esgPremiums: { target: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28, by: tEsg?.targetYear || 2027 },
-          sdgInvestments: { target: tSdg?.targetValue || 1800, unit: `${cs}m`, current: tSdg?.value || hSdg?.value || 1500, by: tSdg?.targetYear || 2027 },
+          sdgInvestments: { target: tSdg?.targetValue || 1800, unit: `${cs()}m`, current: tSdg?.value || hSdg?.value || 1500, by: tSdg?.targetYear || 2027 },
           coalExclusion: { value: tCoal?.value ?? 100, unit: "%", description: tCoal?.description || "Coal and unconventional mining excluded from underwriting" },
           source: tCarbon?.source || `${companyName} Climate & Sustainability Strategy 2025`
         },
@@ -5347,7 +5348,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           totalSpent,
           budgetUtilization: Math.round(budgetUtilization),
           totalRoiValue,
-          budgetUnit: projects[0]?.budgetUnit || '€m',
+          budgetUnit: projects[0]?.budgetUnit || `${cs()}m`,
         },
         performance: {
           avgPredictability: Math.round(avgPredictability),

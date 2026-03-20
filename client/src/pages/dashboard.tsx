@@ -1,3 +1,4 @@
+import { getActiveCurrencySymbol } from '../lib/utils';
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as LinkIcon, FileText, ArrowRight, RefreshCw, Play, Pause, Download, TrendingDown, Brain, BarChart3, Building2, AlertCircle, Briefcase, AlertOctagon, PieChart, FileCode, Zap, Settings, Network, ChevronDown, CheckCircle2, AlertTriangle as AlertTriangleIcon, XCircle } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
@@ -59,6 +60,9 @@ import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 
 import { cssVar } from "@/lib/designTokens";
+
+function cs() { return getActiveCurrencySymbol(); }
+
 
 const NEE = {
   blue: cssVar.brandPrimary,
@@ -248,15 +252,15 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
     { 
       id: "net-present-value",
       label: "Net Present Value", 
-      value: "€36.25",
+      value: `${cs()}36.25`,
       unit: "M",
-      baseline: "€0",
-      target: "€50M",
+      baseline: `${cs()}0`,
+      target: `${cs()}50M`,
       icon: Activity, 
       color: "text-[var(--color-brand-primary)]",
       source: "5-year projection",
       progress: 73,
-      delta: "+€60K"
+      delta: `+${cs()}60K`
     },
     { 
       id: "timeline-progress",
@@ -276,13 +280,13 @@ function LGReportStats({ mode, onDrillDown }: { mode: "VRO" | "PMO"; onDrillDown
       label: "Budget Utilization", 
       value: "94",
       unit: "%",
-      baseline: "€0",
-      target: "€41.2M",
+      baseline: `${cs()}0`,
+      target: `${cs()}41.2M`,
       icon: Target, 
       color: "text-[#FFD700]",
       source: "FinOps Tracking",
       progress: 94,
-      delta: "€41.2M spent, +6% over"
+      delta: `${cs()}41.2M spent, +6% over`
     },
   ];
 
