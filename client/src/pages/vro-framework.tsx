@@ -504,7 +504,6 @@ export default function VROFramework() {
             </div>
             <div className="flex-1">
               <h1 className="text-2xl font-bold text-gray-900">VRO Agentic Framework</h1>
-              <p className="text-gray-500">Enterprise Agentic Architecture</p>
             </div>
           </div>
           
