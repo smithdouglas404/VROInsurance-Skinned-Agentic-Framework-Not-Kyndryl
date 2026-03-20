@@ -29,11 +29,32 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttempts = useRef(0);
+  const isClosingRef = useRef(false);
   const queryClient = useQueryClient();
+
+  const startHeartbeat = useCallback(() => {
+    if (heartbeatIntervalRef.current) {
+      clearInterval(heartbeatIntervalRef.current);
+    }
+    heartbeatIntervalRef.current = setInterval(() => {
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: 'ping' }));
+      }
+    }, 25000);
+  }, []);
+
+  const stopHeartbeat = useCallback(() => {
+    if (heartbeatIntervalRef.current) {
+      clearInterval(heartbeatIntervalRef.current);
+      heartbeatIntervalRef.current = null;
+    }
+  }, []);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
+    isClosingRef.current = false;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
@@ -41,12 +62,18 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     ws.onopen = () => {
       setIsConnected(true);
       reconnectAttempts.current = 0;
+      startHeartbeat();
       console.log('[WebSocket] Connected to real-time notifications');
     };
 
     ws.onmessage = (event) => {
       try {
         const message: WebSocketMessage = JSON.parse(event.data);
+
+        if (message.type === 'pong') {
+          return;
+        }
+
         setLastMessage(message);
 
         if (message.type === 'notification') {
@@ -87,6 +114,12 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
     ws.onclose = () => {
       setIsConnected(false);
+      stopHeartbeat();
+
+      if (isClosingRef.current) {
+        return;
+      }
+
       console.log('[WebSocket] Disconnected, attempting reconnect...');
       
       const backoffDelay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
@@ -102,12 +135,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     };
 
     wsRef.current = ws;
-  }, [queryClient]);
+  }, [queryClient, startHeartbeat, stopHeartbeat]);
 
   useEffect(() => {
     connect();
 
     return () => {
+      isClosingRef.current = true;
+      stopHeartbeat();
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
@@ -115,7 +150,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         wsRef.current.close();
       }
     };
-  }, [connect]);
+  }, [connect, stopHeartbeat]);
 
   const sendMessage = useCallback((message: object) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
