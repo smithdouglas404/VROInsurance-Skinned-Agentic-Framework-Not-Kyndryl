@@ -370,10 +370,9 @@ export default function SegmentPage() {
     );
   }
 
-  // Filter alerts by division name - check both exact match and segment name mappings
   const divisionAlerts = aiAlerts.filter(a => {
     if (a.division === division.name) return true;
-    // Also check if alert division matches any of the segment name mappings
+    if (a.division === division.id) return true;
     const mappedNames = segmentNameMapping[segmentKey] || [];
     return mappedNames.includes(a.division);
   });
@@ -647,7 +646,17 @@ export default function SegmentPage() {
             )}
 
             {/* Data Sources Citation */}
-            {(segmentDataSources[segmentKey] || []).length > 0 && (
+            {(() => {
+              const hardcodedSources = segmentDataSources[segmentKey] || [];
+              const dynamicSources: { source: string; reference: string }[] = hardcodedSources.length > 0
+                ? hardcodedSources
+                : [
+                    ...(divisionKpis.length > 0 ? [{ source: `${division.name} KPI Tracking`, reference: `${divisionKpis.length} KPIs monitored — performance metrics, targets, and trend analysis` }] : []),
+                    ...(divisionOkrs.length > 0 ? [{ source: `${division.name} OKR Framework`, reference: `${divisionOkrs.length} strategic objectives with key results tracking` }] : []),
+                    ...(segmentProjects.length > 0 ? [{ source: `${division.name} Project Portfolio`, reference: `${segmentProjects.length} active projects — status, milestones, and resource data` }] : []),
+                    ...(division.description ? [{ source: `${companyName} ${strategicPlanPeriod} Strategic Plan`, reference: division.description }] : []),
+                  ];
+              return dynamicSources.length > 0 ? (
               <Card className="bg-slate-50 border-slate-200">
                 <CardContent className="py-4">
                   <div className="flex items-start gap-3">
@@ -657,7 +666,7 @@ export default function SegmentPage() {
                     <div className="flex-1">
                       <h4 className="text-sm font-semibold text-slate-700 mb-2">Data Sources for {division.name}</h4>
                       <div className="space-y-1.5">
-                        {(segmentDataSources[segmentKey] || []).map((ds, idx) => (
+                        {dynamicSources.map((ds, idx) => (
                           <div key={idx} className="flex items-start gap-2">
                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 flex-shrink-0" />
                             <div>
@@ -674,7 +683,8 @@ export default function SegmentPage() {
                   </div>
                 </CardContent>
               </Card>
-            )}
+              ) : null;
+            })()}
 
             {divisionAlerts.length > 0 && (
               <Card className="border-l-4" style={{ borderLeftColor: division.color || '#666' }}>

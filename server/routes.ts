@@ -3625,8 +3625,27 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/ai-alerts", async (_req, res) => {
     try {
+      interface AIAlertResponse {
+        id: number | string;
+        type: string;
+        severity: string;
+        title: string;
+        description: string;
+        metric: string;
+        value: string;
+        prediction: string;
+        recommendation: string;
+        targetPersona: string;
+        division: string;
+        timestamp: Date;
+        confidence: number;
+        source: string;
+        actions: { label: string; type: string }[];
+        notifications: { recipient: string; channel: string }[];
+      }
+
       const allAlerts = await storage.getAlerts();
-      const aiAlerts = allAlerts
+      const dbAlerts: AIAlertResponse[] = allAlerts
         .filter(a => {
           if (!a.metadata) return false;
           try {
@@ -3655,7 +3674,118 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             notifications: meta.notifications || [],
           };
         });
-      res.json(aiAlerts);
+
+      const coveredDivisions = new Set(dbAlerts.map(a => a.division));
+
+      const divisions = await storage.getDivisions();
+      const uncoveredDivisions = divisions.filter(d => !coveredDivisions.has(d.name) && !coveredDivisions.has(d.id));
+
+      const generatedAlerts: AIAlertResponse[] = [];
+      let alertIdx = 0;
+
+      if (uncoveredDivisions.length > 0) {
+        const allKpis = await storage.getKpis();
+        const allOkrs = await storage.getOkrs();
+
+        for (const div of uncoveredDivisions) {
+          const divKpis = allKpis.filter(k => k.businessUnitId === div.id);
+          const divOkrs = allOkrs.filter(o => o.businessUnitId === div.id);
+
+          const underperformingKpis = divKpis.filter(k => {
+            const current = parseFloat(String(k.currentValue || '0'));
+            const target = parseFloat(String(k.targetValue || '0'));
+            if (!target) return false;
+            return current / target < 0.85;
+          });
+
+          if (underperformingKpis.length > 0) {
+            const kpi = underperformingKpis[0];
+            const current = parseFloat(String(kpi.currentValue || '0'));
+            const target = parseFloat(String(kpi.targetValue || '0'));
+            const pct = target ? Math.round((current / target) * 100) : 0;
+            const confidence = 78 + (pct % 15);
+            generatedAlerts.push({
+              id: `gen-${div.id}-kpi-${alertIdx++}`,
+              type: 'prediction',
+              severity: pct < 70 ? 'critical' : 'warning',
+              title: `${kpi.name} Below Target`,
+              description: `${kpi.name} is at ${pct}% of target for ${div.name}. Current: ${current}, Target: ${target}.`,
+              metric: kpi.name,
+              value: `${current}`,
+              prediction: `At current trajectory, ${kpi.name} may end the period at ${Math.round(current * 1.05)}\u2013${Math.round(current * 1.15)}, still below the ${target} target.`,
+              recommendation: `Review resource allocation and operational bottlenecks for ${div.name}. Consider accelerating key initiatives to close the ${Math.round(target - current)} gap.`,
+              targetPersona: 'Division Head',
+              division: div.name,
+              timestamp: new Date(),
+              confidence,
+              source: 'KPI Analytics Engine',
+              actions: [
+                { label: 'View KPI Details', type: 'primary' },
+                { label: 'Request Analysis', type: 'secondary' },
+              ],
+              notifications: [],
+            });
+          }
+
+          const laggingOkrs = divOkrs.filter(o => {
+            const progress = parseFloat(String(o.overallProgress || '0'));
+            return progress > 0 && progress < 60;
+          });
+
+          if (laggingOkrs.length > 0) {
+            const okr = laggingOkrs[0];
+            const progress = parseFloat(String(okr.overallProgress || '0'));
+            const confidence = 72 + (Math.round(progress) % 18);
+            generatedAlerts.push({
+              id: `gen-${div.id}-okr-${alertIdx++}`,
+              type: 'recommendation',
+              severity: progress < 30 ? 'critical' : 'warning',
+              title: `OKR Progress Behind Schedule`,
+              description: `"${okr.objective}" for ${div.name} is at ${Math.round(progress)}% progress, which is behind the expected pace.`,
+              metric: 'OKR Progress',
+              value: `${Math.round(progress)}%`,
+              prediction: `Without intervention, this objective may reach only ${Math.round(progress * 1.3)}\u2013${Math.round(progress * 1.6)}% by end of period.`,
+              recommendation: `Prioritize key results under "${okr.objective}" and consider removing blockers. A focused sprint could help close the gap for ${div.name}.`,
+              targetPersona: 'Portfolio Manager',
+              division: div.name,
+              timestamp: new Date(),
+              confidence,
+              source: 'OKR Analytics Engine',
+              actions: [
+                { label: 'View OKR Details', type: 'primary' },
+                { label: 'Escalate', type: 'secondary' },
+              ],
+              notifications: [],
+            });
+          }
+
+          if (underperformingKpis.length === 0 && laggingOkrs.length === 0 && (divKpis.length > 0 || divOkrs.length > 0)) {
+            generatedAlerts.push({
+              id: `gen-${div.id}-info-${alertIdx++}`,
+              type: 'recommendation',
+              severity: 'info',
+              title: `${div.name} Performance On Track`,
+              description: `${div.name} division metrics are progressing well. ${divKpis.length} KPIs and ${divOkrs.length} OKRs are within expected ranges.`,
+              metric: 'Overall Performance',
+              value: 'On Track',
+              prediction: `Based on current trends, ${div.name} is projected to meet or exceed targets for this period.`,
+              recommendation: `Continue monitoring and consider opportunities to accelerate high-performing initiatives within ${div.name}.`,
+              targetPersona: 'Division Head',
+              division: div.name,
+              timestamp: new Date(),
+              confidence: 85 + (divKpis.length % 10),
+              source: 'Performance Analytics Engine',
+              actions: [
+                { label: 'View Dashboard', type: 'primary' },
+                { label: 'Export Report', type: 'secondary' },
+              ],
+              notifications: [],
+            });
+          }
+        }
+      }
+
+      res.json([...dbAlerts, ...generatedAlerts]);
     } catch (error: any) {
       console.error("Get AI alerts error:", error);
       res.status(500).json({ error: "Failed to get AI alerts" });

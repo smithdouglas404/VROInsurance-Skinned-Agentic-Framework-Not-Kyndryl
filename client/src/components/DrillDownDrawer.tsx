@@ -1937,7 +1937,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                               <span className="text-xs font-bold text-purple-700">SAFe 6.0 | {enrichedProject.safe.currentPI}</span>
                             </div>
                             <Badge variant="outline" className="text-[10px] bg-purple-100 border-purple-300 text-purple-700">
-                              {enrichedProject.safe.epicId}
+                              {enrichedProject.safe.epicName || 'Epic'}
                             </Badge>
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-center">

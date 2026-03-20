@@ -409,7 +409,7 @@ function ProjectDetailModal({
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium text-sm">{safeData?.epicName || "EPIC Progress"}</span>
-                      <Badge className="bg-blue-600 text-white">{safeData?.epicId}</Badge>
+                      <Badge className="bg-blue-600 text-white">{safeData?.epicName || 'Epic'}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mb-2">EPIC Completion</p>
                     <Progress value={safeData?.epicProgress || 60} className="h-1.5" />
@@ -791,7 +791,7 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
               <span className="text-[9px] font-semibold text-blue-700 flex items-center gap-1">
                 <GitBranch size={10} /> SAFe 6.0 | {project.safe.currentPI}
               </span>
-              <Badge className="text-[8px] bg-blue-600 text-white">{project.safe.epicId}</Badge>
+              <Badge className="text-[8px] bg-blue-600 text-white">{project.safe.epicName || 'Epic'}</Badge>
             </div>
             <div className="grid grid-cols-3 gap-1 text-center">
               <div>
@@ -959,7 +959,7 @@ function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onVie
               <span className="text-[9px] font-semibold text-teal-700 flex items-center gap-1">
                 <GitBranch size={10} /> SAFe 6.0 | {program.safe.currentPI}
               </span>
-              <Badge className="text-[8px] bg-teal-600 text-white">{program.safe.epicId}</Badge>
+              <Badge className="text-[8px] bg-teal-600 text-white">{program.safe.epicName || 'Epic'}</Badge>
             </div>
             <div className="grid grid-cols-3 gap-1 text-center">
               <div>
@@ -1282,7 +1282,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
               <span className="text-[9px] font-semibold text-purple-700 flex items-center gap-1">
                 <GitBranch size={10} /> SAFe 6.0 | {project.safe.currentPI}
               </span>
-              <Badge className="text-[8px] bg-purple-600 text-white">{project.safe.epicId}</Badge>
+              <Badge className="text-[8px] bg-purple-600 text-white">{project.safe.epicName || 'Epic'}</Badge>
             </div>
             <div className="grid grid-cols-3 gap-1 text-center">
               <div>

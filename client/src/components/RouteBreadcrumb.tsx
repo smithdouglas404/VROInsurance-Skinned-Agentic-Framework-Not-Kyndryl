@@ -37,6 +37,11 @@ interface ParentRoute {
   href: string;
 }
 
+const intermediateRoutes: Record<string, string> = {
+  'segment': '/dashboard?tab=portfolios',
+  'division': '/dashboard?tab=portfolios',
+};
+
 const routeParents: Record<string, ParentRoute[]> = {
   '/white-label': [
     { label: 'Settings', href: '/settings' },
@@ -69,7 +74,8 @@ export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbPr
     segments.forEach((seg) => {
       currentPath += `/${seg}`;
       const label = labelOverrides?.[seg] || routeLabels[seg] || seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' ');
-      crumbs.push({ label, href: currentPath });
+      const href = intermediateRoutes[seg] && currentPath !== location ? intermediateRoutes[seg] : currentPath;
+      crumbs.push({ label, href });
     });
   }
 
