@@ -67,8 +67,6 @@ export function SideNotificationPanel() {
     return () => clearInterval(interval);
   }, [dismissedIds, isHomePage]);
 
-  if (isHomePage) return null;
-
   const handleDismiss = async (id: string) => {
     setDismissedIds(prev => { const next = new Set(Array.from(prev)); next.add(id); return next; });
     setNotifications(prev => prev.filter(n => n.id !== id));
@@ -98,15 +96,6 @@ export function SideNotificationPanel() {
     }
   };
 
-  useEffect(() => {
-    if (notifications.length === 0 && isOpen) {
-      setIsOpen(false);
-    }
-  }, [notifications.length]);
-
-  if (notifications.length === 0) return null;
-
-  const criticalCount = notifications.filter(n => n.severity === 'critical').length;
   const panelRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -128,6 +117,16 @@ export function SideNotificationPanel() {
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }
   }, [isOpen, handleClickOutside]);
+
+  useEffect(() => {
+    if (notifications.length === 0 && isOpen) {
+      setIsOpen(false);
+    }
+  }, [notifications.length]);
+
+  if (isHomePage || notifications.length === 0) return null;
+
+  const criticalCount = notifications.filter(n => n.severity === 'critical').length;
 
   const handleNotificationKeyDown = (e: React.KeyboardEvent, notification: Notification) => {
     if (e.key === 'Enter' || e.key === ' ') {
