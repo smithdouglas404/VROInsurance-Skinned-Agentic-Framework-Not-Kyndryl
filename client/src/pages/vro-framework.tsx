@@ -7,7 +7,8 @@ import {
   ArrowLeft, Bot, Zap, Brain, RefreshCw, FileText, 
   Target, GitBranch, Layers, Link2, Calendar, DollarSign,
   CheckCircle2, AlertTriangle, TrendingUp, Shield, Users,
-  Sparkles, Activity, BarChart3, FileCode, Lightbulb
+  Sparkles, Activity, BarChart3, FileCode, Lightbulb,
+  Database, Server, Workflow, ClipboardList, Plug
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -245,6 +246,86 @@ const integrationAgents = [
     dataInputs: ['Alert events', 'User preferences'],
     outputs: ['Notifications', 'Action responses'],
     integratesWith: ['All Agents', 'OCM Agent']
+  },
+  {
+    id: 'sap-connector',
+    name: 'SAP Connector',
+    category: 'ERP',
+    icon: Server,
+    color: 'bg-sky-600',
+    description: 'Integrates with SAP S/4HANA and SAP BW for financial planning, resource management, and enterprise data synchronization.',
+    responsibilities: [
+      'Financial actuals and forecast sync',
+      'Resource and cost center mapping',
+      'Procurement and vendor data integration'
+    ],
+    dataInputs: ['GL actuals', 'Cost centers', 'Purchase orders'],
+    outputs: ['Budget variances', 'Resource allocations', 'Financial reports'],
+    integratesWith: ['FinOps Agent', 'Governance Agent']
+  },
+  {
+    id: 'databricks-connector',
+    name: 'Databricks Connector',
+    category: 'Data & AI',
+    icon: Database,
+    color: 'bg-red-600',
+    description: 'Connects to Databricks Lakehouse for advanced analytics, ML model serving, and large-scale data processing pipelines.',
+    responsibilities: [
+      'Delta Lake data ingestion',
+      'ML model serving and monitoring',
+      'Notebook-driven analytics pipelines'
+    ],
+    dataInputs: ['Raw data streams', 'Feature stores', 'ML experiments'],
+    outputs: ['Trained models', 'Analytics datasets', 'Predictions'],
+    integratesWith: ['Risk Agent', 'Value Realization Agent']
+  },
+  {
+    id: 'snowflake-connector',
+    name: 'Snowflake Connector',
+    category: 'Data Warehouse',
+    icon: Database,
+    color: 'bg-cyan-500',
+    description: 'Integrates with Snowflake for cloud data warehousing, secure data sharing, and cross-functional analytics.',
+    responsibilities: [
+      'Data warehouse query federation',
+      'Secure data sharing across divisions',
+      'Time-travel and audit trail queries'
+    ],
+    dataInputs: ['Portfolio metrics', 'Claims data', 'Operational KPIs'],
+    outputs: ['Curated datasets', 'Executive dashboards', 'Compliance reports'],
+    integratesWith: ['PMO Agent', 'FinOps Agent']
+  },
+  {
+    id: 'planview-connector',
+    name: 'Planview Connector',
+    category: 'PPM',
+    icon: ClipboardList,
+    color: 'bg-indigo-500',
+    description: 'Synchronizes with Planview for enterprise portfolio and project management, capacity planning, and strategic alignment.',
+    responsibilities: [
+      'Portfolio and program synchronization',
+      'Capacity and demand management',
+      'Strategic roadmap alignment'
+    ],
+    dataInputs: ['Project plans', 'Resource demand', 'Strategic themes'],
+    outputs: ['Capacity forecasts', 'Aligned roadmaps', 'Investment analysis'],
+    integratesWith: ['Planning Agent', 'PMO Agent']
+  },
+  {
+    id: 'mcp-servers-connector',
+    name: 'Other MCP Servers',
+    category: 'Extensibility',
+    icon: Plug,
+    color: 'bg-gray-600',
+    description: 'Connects to additional MCP-compliant servers for extensible agent capabilities including custom tools, domain-specific data sources, and third-party AI services.',
+    responsibilities: [
+      'Dynamic tool discovery and registration',
+      'Custom data source integration',
+      'Third-party AI service orchestration'
+    ],
+    dataInputs: ['MCP server endpoints', 'Tool schemas', 'Auth credentials'],
+    outputs: ['Extended agent capabilities', 'Custom tool results', 'Federated data'],
+    integratesWith: ['All Agents', 'MCP Gateway']
   }
 ];
 
