@@ -42,7 +42,7 @@ const AGENT_NAMES: Record<AgentType, string> = {
 
 export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>) => ActionScenario> = {
   reduceBudget: (params) => ({
-    id: `budget-reduction-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Reduce ${params.projectName} budget by ${params.percentage}%`,
     confirmMessage: `Budget for ${params.projectName} will be reduced from €${params.currentBudget}M to €${params.newBudget}M. This may impact timeline and scope.`,
     actions: [
@@ -56,7 +56,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   increaseBudget: (params) => ({
-    id: `budget-increase-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Increase ${params.projectName} budget by ${params.percentage}%`,
     confirmMessage: `Budget for ${params.projectName} will be increased from €${params.currentBudget}M to €${params.newBudget}M. This requires portfolio approval.`,
     actions: [
@@ -70,7 +70,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   extendTimeline: (params) => ({
-    id: `timeline-extension-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Extend ${params.projectName} timeline by ${params.weeks} weeks`,
     confirmMessage: `${params.projectName} end date will be extended by ${params.weeks} weeks. Dependencies will be recalculated.`,
     actions: [
@@ -84,7 +84,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   markPriority: (params) => ({
-    id: `priority-change-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Mark ${params.projectName} as ${params.priority} priority`,
     confirmMessage: `${params.projectName} will be marked as ${params.priority} priority. This affects resource allocation and visibility.`,
     actions: [
@@ -97,7 +97,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   accelerateProject: (params) => ({
-    id: `accelerate-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Accelerate ${params.projectName} delivery`,
     confirmMessage: `${params.projectName} will be accelerated. Additional resources may be required.`,
     actions: [
@@ -109,7 +109,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   pauseProject: (params) => ({
-    id: `pause-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Pause ${params.projectName}`,
     confirmMessage: `${params.projectName} will be paused. All active work will be suspended.`,
     actions: [
@@ -122,7 +122,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   addResource: (params) => ({
-    id: `resource-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Add ${params.resourceType || 'developer'} to ${params.projectName}`,
     confirmMessage: `A new ${params.resourceType || 'developer'} will be assigned to ${params.projectName}.`,
     actions: [
@@ -134,7 +134,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   escalateRisk: (params) => ({
-    id: `escalate-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Escalate ${params.riskName} to leadership`,
     confirmMessage: `${params.riskName} will be escalated to executive leadership for review.`,
     actions: [
@@ -146,7 +146,7 @@ export const SCENARIO_TEMPLATES: Record<string, (params: Record<string, string>)
   }),
 
   updateForecast: (params) => ({
-    id: `forecast-${Date.now()}`,
+    id: crypto.randomUUID(),
     trigger: `Update ${params.projectName} Q${params.quarter || '2'} forecast`,
     confirmMessage: `${params.projectName} forecast will be updated with latest actuals and projections.`,
     actions: [

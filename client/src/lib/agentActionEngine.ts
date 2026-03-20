@@ -104,7 +104,7 @@ let recentActionKeys: Map<string, number> = new Map(); // Track recent actions t
 const DEDUP_WINDOW_MS = 60000; // 60 second window to prevent duplicate actions
 
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return crypto.randomUUID();
 }
 
 function isDuplicateAction(agentId: AgentType, actionType: ActionType, targetEntityId: string): boolean {

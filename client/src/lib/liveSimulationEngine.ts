@@ -71,7 +71,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newVelocity - oldVelocity) >= 1) {
         newChanges.push({
-          id: `change-${Date.now()}-${project.id}-vel`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'project',
           entityName: project.name,
@@ -94,7 +94,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newPredictability - oldPredictability) >= 1) {
         newChanges.push({
-          id: `change-${Date.now()}-${project.id}-pred`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'project',
           entityName: project.name,
@@ -120,7 +120,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newProgress - oldProgress) >= 1) {
         newChanges.push({
-          id: `change-${Date.now()}-${project.id}-okr`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'okr',
           entityName: project.name,
@@ -154,7 +154,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newProgress - oldProgress) >= 1) {
         newChanges.push({
-          id: `change-${Date.now()}-${okr.id}-kr${krIndex}`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'okr',
           entityName: okr.objective.substring(0, 30),
@@ -190,7 +190,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newValue - oldValue) >= 0.1) {
         newChanges.push({
-          id: `change-${Date.now()}-${projectId}-kpi${kpiIndex}`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'kpi',
           entityName: kpi.name,
@@ -215,7 +215,7 @@ export function simulateDataUpdate(prevState: SimulationState): SimulationState 
       
       if (Math.abs(newValue - oldValue) >= 1) {
         newChanges.push({
-          id: `change-${Date.now()}-${metric.id}`,
+          id: crypto.randomUUID(),
           timestamp: new Date(),
           type: 'metric',
           entityName: metric.name,

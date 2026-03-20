@@ -178,7 +178,7 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
   messageTemplates.forEach((template, index) => {
     messages.push({
       ...template,
-      id: `cam-${index}-${Date.now()}`,
+      id: `cam-${index}-${crypto.randomUUID()}`,
       timestamp: new Date(now.getTime() - Math.random() * 30 * 60 * 1000) // Random time in last 30 mins
     });
   });
@@ -189,7 +189,7 @@ export function generateCrossAgentMessages(events: SimulationEvent[]): CrossAgen
     const toAgents = getRelatedAgents(fromAgent);
     if (toAgents.length > 0) {
       messages.push({
-        id: `cam-event-${index}-${Date.now()}`,
+        id: `cam-event-${index}-${crypto.randomUUID()}`,
         timestamp: event.timestamp,
         fromAgent,
         toAgent: toAgents[0],

@@ -255,7 +255,7 @@ function getRandomItem<T>(arr: T[]): T {
 }
 
 function generateEventId(): string {
-  return `evt-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return crypto.randomUUID();
 }
 
 export function generateSimulationEvent(): SimulationEvent {
@@ -402,7 +402,7 @@ export class SimulationEngine {
   
   pushEvent(event: Partial<SimulationEvent> & { title: string; message: string }): SimulationEvent {
     const fullEvent: SimulationEvent = {
-      id: `cascade-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      id: crypto.randomUUID(),
       type: event.type || 'action_required',
       priority: event.priority || 'high',
       timestamp: event.timestamp || new Date(),

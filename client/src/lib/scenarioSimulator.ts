@@ -176,7 +176,7 @@ export function generateRandomScenario(): SimulatedScenario {
   const template = randomChoice(allScenarios);
   
   return {
-    id: `scenario-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    id: crypto.randomUUID(),
     domain: template.domain,
     severity: template.severity,
     title: interpolateTemplate(template.titleTemplate),
@@ -199,7 +199,7 @@ export function generateDomainScenario(domain: 'governance' | 'ocm' | 'financial
   const template = randomChoice(scenarios[domain]);
   
   return {
-    id: `scenario-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    id: crypto.randomUUID(),
     domain: template.domain,
     severity: template.severity,
     title: interpolateTemplate(template.titleTemplate),
