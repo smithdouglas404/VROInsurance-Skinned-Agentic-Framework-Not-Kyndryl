@@ -102,7 +102,7 @@ function CorporateKPIs() {
         <Building2 className="h-4 w-4 text-gray-500" />
         <span className="text-sm font-medium text-gray-600">Corporate KPIs (9M25 Consolidated Results)</span>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-4">
         {kpis.map((kpi, i) => (
           <div
             key={i}
@@ -506,7 +506,7 @@ export function BusinessPerformanceSection({ mode = "VRO" }: { mode?: DataMode }
 
       {mode === "VRO" && <CorporateKPIs />}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-4">
         <MetricCard 
           title="Core Operating Profit" 
           value={`${cs()}${mode === "VRO" ? coreOperatingProfit.value2024 : Math.round(coreOperatingProfit.value2024 * pmoMultiplier)}`}

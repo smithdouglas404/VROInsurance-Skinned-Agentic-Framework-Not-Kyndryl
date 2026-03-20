@@ -4,6 +4,7 @@ import { X, AlertTriangle, AlertCircle, ChevronRight, ChevronLeft, Bell } from '
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { useLocation } from 'wouter';
+import { useFloatingPanels } from '@/contexts/FloatingPanelContext';
 
 interface Notification {
   id: string;
@@ -22,9 +23,15 @@ export function SideNotificationPanel() {
   const [location] = useLocation();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpenLocal] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const isHomePage = location === '/';
+  const { chatOpen, setNotificationPanelOpen } = useFloatingPanels();
+
+  const setIsOpen = (open: boolean) => {
+    setIsOpenLocal(open);
+    setNotificationPanelOpen(open);
+  };
 
   useEffect(() => {
     if (isHomePage) return;
@@ -85,6 +92,12 @@ export function SideNotificationPanel() {
     }
   };
 
+  useEffect(() => {
+    if (notifications.length === 0 && isOpen) {
+      setIsOpen(false);
+    }
+  }, [notifications.length]);
+
   if (notifications.length === 0) return null;
 
   const criticalCount = notifications.filter(n => n.severity === 'critical').length;
@@ -95,10 +108,11 @@ export function SideNotificationPanel() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`
-          fixed right-0 top-24 z-50 p-2 rounded-l-lg shadow-lg transition-all
+          fixed right-0 top-24 z-40 md:z-50 p-2 rounded-l-lg shadow-lg transition-all
           ${criticalCount > 0 
             ? 'bg-red-500 hover:bg-red-600' 
             : 'bg-amber-500 hover:bg-amber-600'}
+          ${chatOpen ? 'max-md:hidden' : ''}
         `}
         data-testid="notification-flyout-toggle"
       >
@@ -113,11 +127,11 @@ export function SideNotificationPanel() {
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ x: 320 }}
+            initial={{ x: "100%" }}
             animate={{ x: 0 }}
-            exit={{ x: 320 }}
+            exit={{ x: "100%" }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed right-0 top-20 bottom-0 w-80 bg-white shadow-2xl z-40 border-l border-gray-200 overflow-hidden"
+            className="fixed right-0 top-20 bottom-0 w-[calc(100vw-3rem)] max-w-80 bg-white shadow-2xl z-40 border-l border-gray-200 overflow-hidden"
           >
             <div className="p-3 border-b bg-gray-50 flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 text-sm">Critical Alerts</h3>

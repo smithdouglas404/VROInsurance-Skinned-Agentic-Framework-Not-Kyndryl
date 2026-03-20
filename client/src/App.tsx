@@ -1,4 +1,5 @@
 import { useState, Component, type ErrorInfo, type ReactNode } from "react";
+import { FloatingPanelProvider } from "@/contexts/FloatingPanelContext";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -134,7 +135,7 @@ function GlobalAIOverlay() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm" data-testid="global-ai-overlay">
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96" data-testid="global-ai-overlay">
       <AnimatePresence>
         {isExpanded && (
           <motion.div
@@ -144,6 +145,16 @@ function GlobalAIOverlay() {
             transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
             className="bg-white rounded-lg shadow-xl border border-gray-200 overflow-hidden max-h-[400px] overflow-y-auto"
           >
+            <div className="flex items-center justify-end p-2 border-b border-gray-100 sm:hidden">
+              <button
+                onClick={(e) => { e.stopPropagation(); setIsExpanded(false); }}
+                className="p-1 rounded hover:bg-gray-100 text-gray-500"
+                data-testid="button-close-ai-overlay"
+                aria-label="Close AI overlay"
+              >
+                <X size={16} />
+              </button>
+            </div>
             <CrossAgentActivityFeed compact={false} maxItems={8} />
           </motion.div>
         )}
@@ -261,10 +272,12 @@ function App() {
                   <PageContextProvider>
                     <SidebarProvider>
                     <TooltipProvider>
-                      <SideNotificationPanel />
-                      <LiveEventDrawer />
-                      <ConditionalAskPMChat />
-                      <Router />
+                      <FloatingPanelProvider>
+                        <SideNotificationPanel />
+                        <LiveEventDrawer />
+                        <ConditionalAskPMChat />
+                        <Router />
+                      </FloatingPanelProvider>
                     </TooltipProvider>
                     </SidebarProvider>
                   </PageContextProvider>

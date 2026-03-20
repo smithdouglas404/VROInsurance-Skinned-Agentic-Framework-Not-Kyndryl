@@ -377,7 +377,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       {mobileOpen && (
         <div className="fixed inset-0 z-[60] md:hidden" data-testid="sidebar-mobile-overlay">
           <div className="absolute inset-0 bg-black/40" onClick={closeMobile} />
-          <aside className="absolute left-0 top-0 h-full w-72 bg-white shadow-xl flex flex-col animate-in slide-in-from-left duration-200">
+          <aside className="absolute left-0 top-0 h-full w-[calc(100vw-3rem)] max-w-72 bg-white shadow-xl flex flex-col animate-in slide-in-from-left duration-200">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
               <span className="text-sm font-semibold text-gray-700">Navigation</span>
               <button

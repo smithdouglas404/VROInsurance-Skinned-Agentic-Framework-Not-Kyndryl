@@ -25,6 +25,7 @@ import { useLocation } from "wouter";
 import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
 import { parseActionIntent, buildScenario, dispatchAgentCascade, type ActionScenario } from "@/lib/agentCascade";
 import { emitAgentIntervention } from "@/lib/commandCenterBridge";
+import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
 
 interface Message {
   id: string;
@@ -40,7 +41,12 @@ export function AskPMChat() {
   const [, setLocation] = useLocation();
   const { context } = usePageContext();
   const { data: projects = [] } = useEnrichedProjects();
-  const [isOpen, setIsOpen] = useState(false);
+  const { notificationPanelOpen, setChatOpen } = useFloatingPanels();
+  const [isOpen, setIsOpenLocal] = useState(false);
+  const setIsOpen = (open: boolean) => {
+    setIsOpenLocal(open);
+    setChatOpen(open);
+  };
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -260,7 +266,7 @@ export function AskPMChat() {
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         whileHover={{ scale: 1.05 }}
-        className="fixed bottom-20 right-4 z-40 bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-shadow"
+        className={`fixed bottom-20 right-4 z-[45] bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ${notificationPanelOpen ? 'max-md:right-auto max-md:left-4' : ''}`}
         onClick={() => setIsOpen(true)}
         data-testid="button-open-ask-pm"
       >
@@ -279,7 +285,7 @@ export function AskPMChat() {
       className={`fixed z-50 ${
         isExpanded 
           ? 'inset-4' 
-          : 'bottom-20 right-4 w-[420px] h-[600px]'
+          : `bottom-20 right-4 w-[calc(100vw-2rem)] max-w-[420px] h-[min(600px,calc(100vh-6rem))] ${notificationPanelOpen ? 'max-md:right-auto max-md:left-4' : ''}`
       } transition-all duration-300`}
     >
       <Card className="h-full flex flex-col shadow-2xl border-purple-200">

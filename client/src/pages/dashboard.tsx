@@ -102,7 +102,7 @@ function VROMetricsSummaryLive() {
         </div>
         <span className="text-xs text-gray-400">Updated: {state.lastUpdate.toLocaleTimeString()}</span>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-5 gap-3">
         {metrics.map((metric, i) => {
           const isPulsing = state.pulsingMetrics.includes(`vro-${metric.id}`);
           const isOnTarget = metric.currentValue >= metric.targetValue * 0.9;
