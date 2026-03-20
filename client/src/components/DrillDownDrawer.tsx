@@ -1773,7 +1773,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black z-40"
+              className="fixed inset-0 bg-black z-[55]"
               onClick={handleClose}
             />
             <motion.div
@@ -1781,7 +1781,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-50 overflow-y-auto"
+              className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[60] overflow-y-auto"
             >
               <div className="sticky top-0 bg-white border-b z-10 pt-2">
                 <div className="flex items-center justify-between px-4 pb-3 pt-2">
@@ -1835,7 +1835,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.5 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black z-40"
+            className="fixed inset-0 bg-black z-[55]"
             onClick={handleClose}
           />
           <motion.div
@@ -1843,7 +1843,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-50 overflow-y-auto"
+            className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[60] overflow-y-auto"
           >
             <div className="sticky top-0 bg-white border-b z-10 pt-2">
               <div className="flex items-center justify-between px-4 pb-3 pt-2">

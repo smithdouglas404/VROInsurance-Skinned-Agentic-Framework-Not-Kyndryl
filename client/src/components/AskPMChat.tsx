@@ -41,12 +41,18 @@ export function AskPMChat() {
   const [, setLocation] = useLocation();
   const { context } = usePageContext();
   const { data: projects = [] } = useEnrichedProjects();
-  const { notificationPanelOpen, setChatOpen } = useFloatingPanels();
+  const { notificationPanelOpen, chatOpen: chatOpenCtx, setChatOpen } = useFloatingPanels();
   const [isOpen, setIsOpenLocal] = useState(false);
   const setIsOpen = (open: boolean) => {
     setIsOpenLocal(open);
     setChatOpen(open);
   };
+
+  useEffect(() => {
+    if (!chatOpenCtx && isOpen) {
+      setIsOpenLocal(false);
+    }
+  }, [chatOpenCtx]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");

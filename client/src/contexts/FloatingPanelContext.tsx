@@ -15,15 +15,25 @@ const FloatingPanelContext = createContext<FloatingPanelState>({
 });
 
 export function FloatingPanelProvider({ children }: { children: ReactNode }) {
-  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const [notificationPanelOpen, setNotificationPanelOpenRaw] = useState(false);
+  const [chatOpen, setChatOpenRaw] = useState(false);
+
+  const setNotificationPanelOpen = useCallback((open: boolean) => {
+    setNotificationPanelOpenRaw(open);
+    if (open) setChatOpenRaw(false);
+  }, []);
+
+  const setChatOpen = useCallback((open: boolean) => {
+    setChatOpenRaw(open);
+    if (open) setNotificationPanelOpenRaw(false);
+  }, []);
 
   return (
     <FloatingPanelContext.Provider value={{
       notificationPanelOpen,
       chatOpen,
-      setNotificationPanelOpen: useCallback((open: boolean) => setNotificationPanelOpen(open), []),
-      setChatOpen: useCallback((open: boolean) => setChatOpen(open), []),
+      setNotificationPanelOpen,
+      setChatOpen,
     }}>
       {children}
     </FloatingPanelContext.Provider>

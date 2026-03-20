@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, AlertTriangle, AlertCircle, ChevronRight, ChevronLeft, Bell } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -26,12 +26,18 @@ export function SideNotificationPanel() {
   const [isOpen, setIsOpenLocal] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const isHomePage = location === '/';
-  const { chatOpen, setNotificationPanelOpen } = useFloatingPanels();
+  const { chatOpen, notificationPanelOpen: notifOpenCtx, setNotificationPanelOpen } = useFloatingPanels();
 
   const setIsOpen = (open: boolean) => {
     setIsOpenLocal(open);
     setNotificationPanelOpen(open);
   };
+
+  useEffect(() => {
+    if (!notifOpenCtx && isOpen) {
+      setIsOpenLocal(false);
+    }
+  }, [notifOpenCtx]);
 
   useEffect(() => {
     if (isHomePage) return;
@@ -101,11 +107,40 @@ export function SideNotificationPanel() {
   if (notifications.length === 0) return null;
 
   const criticalCount = notifications.filter(n => n.severity === 'critical').length;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  const handleClickOutside = useCallback((e: MouseEvent) => {
+    const target = e.target as Node;
+    if (
+      panelRef.current &&
+      !panelRef.current.contains(target) &&
+      toggleRef.current &&
+      !toggleRef.current.contains(target)
+    ) {
+      setIsOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [isOpen, handleClickOutside]);
+
+  const handleNotificationKeyDown = (e: React.KeyboardEvent, notification: Notification) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleView(notification);
+    }
+  };
 
   return (
     <>
       {/* Flyout Toggle Button */}
       <button
+        ref={toggleRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`
           fixed right-0 top-24 z-40 md:z-50 p-2 rounded-l-lg shadow-lg transition-all
@@ -115,6 +150,8 @@ export function SideNotificationPanel() {
           ${chatOpen ? 'max-md:hidden' : ''}
         `}
         data-testid="notification-flyout-toggle"
+        aria-label={`${isOpen ? 'Close' : 'Open'} notifications panel. ${notifications.length} alerts, ${criticalCount} critical.`}
+        aria-expanded={isOpen}
       >
         <div className="flex items-center gap-1 text-white">
           {isOpen ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -127,17 +164,22 @@ export function SideNotificationPanel() {
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            ref={panelRef}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
             className="fixed right-0 top-20 bottom-0 w-[calc(100vw-3rem)] max-w-80 bg-white shadow-2xl z-40 border-l border-gray-200 overflow-hidden"
+            role="region"
+            aria-label="Critical alerts panel"
           >
             <div className="p-3 border-b bg-gray-50 flex items-center justify-between">
               <h3 className="font-semibold text-gray-800 text-sm">Critical Alerts</h3>
               <button 
                 onClick={() => setIsOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
+                aria-label="Close notifications panel"
+                data-testid="notification-panel-close"
               >
                 <X size={18} />
               </button>
@@ -149,11 +191,16 @@ export function SideNotificationPanel() {
                   key={notification.id}
                   className={`
                     p-3 border-b border-gray-100 cursor-pointer hover:brightness-95 transition-all
+                    focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-500
                     ${notification.severity === 'critical' 
                       ? 'bg-red-50' 
                       : 'bg-amber-50'}
                   `}
                   onClick={() => handleView(notification)}
+                  onKeyDown={(e) => handleNotificationKeyDown(e, notification)}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${notification.severity} alert: ${notification.title}. ${notification.projectName}. Press Enter to view details.`}
                   data-testid={`flyout-notification-${notification.id}`}
                 >
                   <div className="flex items-start gap-2">
@@ -193,6 +240,7 @@ export function SideNotificationPanel() {
                             handleDismiss(notification.id);
                           }}
                           className="text-xs text-gray-400 hover:text-gray-600"
+                          aria-label={`Dismiss alert: ${notification.title}`}
                         >
                           Dismiss
                         </button>

@@ -471,7 +471,7 @@ export default function VROFramework() {
     setPageContext({
       pageType: 'framework',
       entityId: 'vro-framework',
-      entityName: 'VRO Agentic Framework',
+      entityName: 'Value Realization Agentic Framework',
       breadcrumb: ['Dashboard', 'VRO Framework']
     });
   }, [setPageContext]);
@@ -503,7 +503,7 @@ export default function VROFramework() {
               <Bot className="h-8 w-8 text-blue-600" />
             </div>
             <div className="flex-1">
-              <h1 className="text-2xl font-bold text-gray-900">VRO Agentic Framework</h1>
+              <h1 className="text-2xl font-bold text-gray-900">Value Realization Agentic Framework</h1>
             </div>
           </div>
           
