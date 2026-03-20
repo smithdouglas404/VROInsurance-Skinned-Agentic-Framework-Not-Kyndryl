@@ -250,13 +250,16 @@ export async function generateExecutiveInsights(forceRefresh = false): Promise<E
   const companyOverview = await storage.getCompanyOverview();
   const companyName = companyOverview?.companyName || "the company";
 
+  const currencySymbol = cs();
   const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for ${companyName}.
 
 All company financials, division data, KPIs, strategic themes, and project details are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any financial figures not present in the context.
 
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
+
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
-2. QUANTIFIED - Include specific numbers, percentages, and financial impacts
+2. QUANTIFIED - Include specific numbers, percentages, and financial impacts using ${currencySymbol} symbol
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
 5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
