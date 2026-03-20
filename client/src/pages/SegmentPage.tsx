@@ -654,6 +654,45 @@ export default function SegmentPage() {
               </div>
             )}
 
+            {divisionAlerts.length > 0 && (
+              <Card className="border-l-4" style={{ borderLeftColor: division.color || '#666' }}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Lightbulb className="h-5 w-5 text-amber-500" />
+                    AI Insights for {division.name}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {divisionAlerts.slice(0, 2).map(alert => (
+                      <div key={alert.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                        <AlertTriangle className={`h-5 w-5 mt-0.5 ${alert.severity === "critical" ? "text-red-500" : alert.severity === "warning" ? "text-amber-500" : "text-blue-500"}`} />
+                        <div className="flex-1">
+                          <p className="font-medium">{alert.title}</p>
+                          <p className="text-sm text-gray-600 mt-1">{alert.description}</p>
+                          <div className="flex gap-2 mt-2">
+                            {alert.actions.map((action, i) => (
+                              <Button 
+                                key={i} 
+                                size="sm" 
+                                variant={action.type === "primary" ? "default" : "outline"} 
+                                style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
+                                onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
+                                data-testid={`alert-action-${alert.id}-${i}`}
+                              >
+                                {action.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                        <Badge variant="outline">{alert.confidence}% confidence</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Data Sources Citation */}
             {(() => {
               const hardcodedSources = segmentDataSources[segmentKey] || [];
@@ -694,45 +733,6 @@ export default function SegmentPage() {
               </Card>
               ) : null;
             })()}
-
-            {divisionAlerts.length > 0 && (
-              <Card className="border-l-4" style={{ borderLeftColor: division.color || '#666' }}>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Lightbulb className="h-5 w-5 text-amber-500" />
-                    AI Insights for {division.name}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {divisionAlerts.slice(0, 2).map(alert => (
-                      <div key={alert.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                        <AlertTriangle className={`h-5 w-5 mt-0.5 ${alert.severity === "critical" ? "text-red-500" : alert.severity === "warning" ? "text-amber-500" : "text-blue-500"}`} />
-                        <div className="flex-1">
-                          <p className="font-medium">{alert.title}</p>
-                          <p className="text-sm text-gray-600 mt-1">{alert.description}</p>
-                          <div className="flex gap-2 mt-2">
-                            {alert.actions.map((action, i) => (
-                              <Button 
-                                key={i} 
-                                size="sm" 
-                                variant={action.type === "primary" ? "default" : "outline"} 
-                                style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                                onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
-                                data-testid={`alert-action-${alert.id}-${i}`}
-                              >
-                                {action.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                        <Badge variant="outline">{alert.confidence}% confidence</Badge>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
           </TabsContent>
 
           <TabsContent value="outcomes" className="space-y-6">

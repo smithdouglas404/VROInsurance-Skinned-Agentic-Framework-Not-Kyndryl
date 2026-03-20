@@ -3861,6 +3861,94 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         });
       }
 
+      for (const div of divisions) {
+        const divProjects = allProjects.filter(p => p.divisionId === div.id);
+        const divAtRisk = divProjects.filter(p => p.status === 'at-risk' || p.status === 'delayed');
+        const divKpis = allKpis.filter(k => k.businessUnitId === div.id);
+        const divOkrs = allOkrs.filter(o => o.businessUnitId === div.id);
+
+        if (divAtRisk.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-risk-${div.id}-${alertIdx++}`,
+            type: 'prediction',
+            severity: divAtRisk.length >= 2 ? 'critical' : 'warning',
+            title: `${divAtRisk.length} ${div.name} Project${divAtRisk.length === 1 ? '' : 's'} Require Attention`,
+            description: `${divAtRisk.length} of ${divProjects.length} projects in ${div.name} are at risk or delayed: ${divAtRisk.map(p => p.name).slice(0, 3).join(', ')}${divAtRisk.length > 3 ? ` and ${divAtRisk.length - 3} more` : ''}.`,
+            metric: 'Division Delivery Health',
+            value: `${divAtRisk.length}/${divProjects.length} at risk`,
+            prediction: `Without intervention, delivery delays in ${div.name} could cascade into cross-division dependencies affecting next PI planning cycle.`,
+            recommendation: `Conduct focused review of at-risk initiatives in ${div.name}. Assess resource gaps, blockers, and scope trade-off options.`,
+            targetPersona: 'Division Lead / RTE',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 85,
+            source: 'Division Analytics Engine',
+            actions: [
+              { label: 'View Projects', type: 'primary' },
+              { label: 'Schedule Review', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
+
+        const laggingDivOkrs = divOkrs.filter(o => {
+          const progress = parseFloat(String(o.overallProgress || '0'));
+          return progress > 0 && progress < 50;
+        });
+        if (laggingDivOkrs.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-okr-${div.id}-${alertIdx++}`,
+            type: 'recommendation',
+            severity: 'warning',
+            title: `${div.name} — ${laggingDivOkrs.length} OKR${laggingDivOkrs.length === 1 ? '' : 's'} Below Target`,
+            description: `${laggingDivOkrs.length} strategic objectives in ${div.name} are below 50% progress. Focus resources on highest-impact key results to recover trajectory.`,
+            metric: 'OKR Progress',
+            value: `${laggingDivOkrs.length} lagging`,
+            prediction: `Current trajectory indicates ${laggingDivOkrs.length} objectives at risk of missing quarter-end targets without resource reallocation.`,
+            recommendation: `Review key result ownership and blockers. Consider cross-team resource sharing to accelerate delivery on critical objectives.`,
+            targetPersona: 'Division Lead / LACE',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 81,
+            source: 'OKR Analytics Engine',
+            actions: [
+              { label: 'View OKR Status', type: 'primary' },
+              { label: 'Schedule Triage', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
+
+        const offTrackKpis = divKpis.filter(k => {
+          const actual = parseFloat(String(k.actual || '0'));
+          const target = parseFloat(String(k.target || '0'));
+          return target > 0 && actual < target * 0.8;
+        });
+        if (offTrackKpis.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-kpi-${div.id}-${alertIdx++}`,
+            type: 'recommendation',
+            severity: offTrackKpis.length >= 3 ? 'critical' : 'warning',
+            title: `${div.name} — ${offTrackKpis.length} KPI${offTrackKpis.length === 1 ? '' : 's'} Off Track`,
+            description: `${offTrackKpis.length} performance indicators in ${div.name} are more than 20% below target: ${offTrackKpis.map(k => k.name).slice(0, 3).join(', ')}${offTrackKpis.length > 3 ? ` and ${offTrackKpis.length - 3} more` : ''}.`,
+            metric: 'KPI Health',
+            value: `${offTrackKpis.length} off track`,
+            prediction: `Sustained KPI underperformance in ${div.name} impacts value realization targets and may trigger escalation to investment committee.`,
+            recommendation: `Investigate root causes for off-track KPIs. Align corrective actions with project milestones and OKR key results.`,
+            targetPersona: 'Division Lead / FinOps',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 83,
+            source: 'KPI Analytics Engine',
+            actions: [
+              { label: 'View KPI Dashboard', type: 'primary' },
+              { label: 'Export Analysis', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
+      }
+
       const allInsights = [...dbAlerts, ...generatedAlerts];
       const severityOrder: Record<string, number> = { critical: 0, high: 1, warning: 2, medium: 3, info: 4, low: 5, success: 6 };
       allInsights.sort((a, b) => (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4));
@@ -3873,7 +3961,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return true;
       });
 
-      res.json(deduped.slice(0, 8));
+      res.json(deduped);
     } catch (error: any) {
       console.error("Get AI alerts error:", error);
       res.status(500).json({ error: "Failed to get AI alerts" });
