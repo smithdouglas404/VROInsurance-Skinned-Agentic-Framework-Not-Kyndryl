@@ -181,7 +181,7 @@ export function GuidedTour({ tour, isOpen, onClose, onComplete, onStepChange, in
                   </div>
                   <CardTitle className="text-base">{step?.title}</CardTitle>
                 </div>
-                <Button variant="ghost" size="icon" onClick={handleSkip} data-testid="tour-close">
+                <Button variant="ghost" size="icon" onClick={handleSkip} data-testid="tour-close" aria-label="Close tour">
                   <X className="w-4 h-4" />
                 </Button>
               </div>

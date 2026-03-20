@@ -174,7 +174,7 @@ function ActivityDetailFlyout({
                   <Badge className={cn(PRIORITY_COLORS[item.priority])}>
                     {item.priority}
                   </Badge>
-                  <Button variant="ghost" size="icon" onClick={onClose}>
+                  <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close panel">
                     <X size={20} />
                   </Button>
                 </div>
@@ -298,7 +298,7 @@ function ActivityDetailFlyout({
                       <Badge variant="outline" className="text-xs">{entity.type}</Badge>
                       <span className="font-mono text-xs text-gray-500">{entity.id}</span>
                       <span className="text-sm flex-1">{entity.name}</span>
-                      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs">
+                      <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-label="Open external link">
                         <ExternalLink className="h-3 w-3" />
                       </Button>
                     </div>

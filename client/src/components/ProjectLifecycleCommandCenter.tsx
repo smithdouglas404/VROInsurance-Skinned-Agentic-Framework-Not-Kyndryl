@@ -443,6 +443,7 @@ export function ProjectLifecycleCommandCenter({ onDrillDown }: Props) {
                 size="sm" 
                 onClick={fetchAIInsight}
                 disabled={isLoadingInsight}
+                aria-label="Refresh AI insight"
               >
                 <RefreshCw size={14} className={cn(isLoadingInsight && "animate-spin")} />
               </Button>

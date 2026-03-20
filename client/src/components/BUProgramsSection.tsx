@@ -84,7 +84,7 @@ function ViewFullDetailsButton({ projectId, onClose }: { projectId: string; onCl
         <ExternalLink size={14} />
         View Full Details
       </Button>
-      <Button variant="ghost" size="icon" onClick={onClose} data-testid="button-close-project-flyout">
+      <Button variant="ghost" size="icon" onClick={onClose} data-testid="button-close-project-flyout" aria-label="Close project flyout">
         <X className="h-5 w-5" />
       </Button>
     </div>

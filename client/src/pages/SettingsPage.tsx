@@ -110,6 +110,7 @@ function WidgetConfiguration() {
                   onClick={() => handleMoveUp(index)}
                   disabled={index === 0}
                   data-testid={`button-move-up-${widget.widgetKey}`}
+                  aria-label="Move widget up"
                 >
                   <ArrowUp className="h-3 w-3" />
                 </Button>
@@ -120,6 +121,7 @@ function WidgetConfiguration() {
                   onClick={() => handleMoveDown(index)}
                   disabled={index === (widgets?.length || 0) - 1}
                   data-testid={`button-move-down-${widget.widgetKey}`}
+                  aria-label="Move widget down"
                 >
                   <ArrowDown className="h-3 w-3" />
                 </Button>
@@ -140,6 +142,7 @@ function WidgetConfiguration() {
                 size="icon"
                 onClick={() => handleToggleVisibility(widget.id, widget.isVisible || false)}
                 data-testid={`button-toggle-${widget.widgetKey}`}
+                aria-label={widget.isVisible ? "Hide widget" : "Show widget"}
               >
                 {widget.isVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4 text-gray-400" />}
               </Button>
@@ -291,6 +294,7 @@ function APIKeySettings() {
               className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
               onClick={() => setShowKey(!showKey)}
               data-testid="button-toggle-key-visibility"
+              aria-label={showKey ? "Hide API key" : "Show API key"}
             >
               {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
@@ -576,6 +580,7 @@ export default function SettingsPage() {
           onClick={() => setLocation('/dashboard')}
           className="mr-2"
           data-testid="button-back"
+          aria-label="Go back to dashboard"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>

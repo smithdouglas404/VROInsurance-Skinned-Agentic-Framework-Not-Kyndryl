@@ -75,11 +75,14 @@ function MilestoneCard({ milestone, mode }: { milestone: TransformedMilestone, m
         className="p-4 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`milestone-${milestone.name.toLowerCase().replace(/\s+/g, '-')}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             {expanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
-            <div className={`w-3 h-3 rounded-full ${getStatusColor(milestone.status)}`} />
+            <div className={`w-3 h-3 rounded-full ${getStatusColor(milestone.status)}`} aria-hidden="true" />
             <span className="font-semibold">{milestone.name}</span>
           </div>
           <Badge variant={
@@ -162,6 +165,9 @@ function DeadlineCard({ deadline, mode }: { deadline: TransformedDeadline, mode:
         className="p-3 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`deadline-${deadline.task.toLowerCase().replace(/\s+/g, '-')}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

@@ -57,6 +57,7 @@ function WidgetWrapper({ widget, children, isEditMode, onRemove }: WidgetWrapper
                   e.stopPropagation();
                   onRemove();
                 }}
+                aria-label="Remove widget"
               >
                 <X className="h-3 w-3" />
               </Button>

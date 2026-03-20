@@ -114,6 +114,7 @@ export function AlertsFlyout({ isOpen, onClose }: AlertsFlyoutProps) {
                   onClick={onClose}
                   className="text-white hover:bg-white/20"
                   data-testid="close-alerts-flyout"
+                  aria-label="Close alerts"
                 >
                   <X size={20} />
                 </Button>

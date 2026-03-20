@@ -402,6 +402,7 @@ export default function AgentCommandCenterPage() {
               size="icon"
               onClick={() => setLocation('/dashboard')}
               data-testid="button-back-dashboard"
+              aria-label="Go back to dashboard"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -871,6 +872,7 @@ export default function AgentCommandCenterPage() {
                       size="icon"
                       onClick={handleRefreshDiscussions}
                       data-testid="btn-refresh-discussion"
+                      aria-label="Refresh discussions"
                     >
                       <RotateCcw className="h-4 w-4" />
                     </Button>

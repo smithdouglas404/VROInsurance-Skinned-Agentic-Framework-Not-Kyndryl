@@ -202,7 +202,7 @@ function ActivityDetailFlyout({
                     <p className="text-sm text-gray-500">{item.agentName} • {item.timestamp.toLocaleString()}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={onClose}>
+                <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close timeline">
                   <X size={20} />
                 </Button>
               </div>

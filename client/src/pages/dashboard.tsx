@@ -729,6 +729,9 @@ function DashboardContent() {
                           style={{ borderLeftColor: segment.color || '#666', borderLeftWidth: '4px' }}
                           data-testid={`card-segment-${segment.id}`}
                           onClick={() => handleDrillDown("segment", segment.id)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", segment.id); } }}
                         >
                           <div className="flex items-center justify-between">
                             <div>
@@ -765,6 +768,9 @@ function DashboardContent() {
                             style={{ borderLeftColor: div.color || '#666', borderLeftWidth: '4px' }}
                             onClick={() => handleDrillDown("segment", div.id)}
                             data-testid={`card-division-${div.id}`}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", div.id); } }}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3">
@@ -799,6 +805,9 @@ function DashboardContent() {
                                     style={{ borderLeftColor: seg.color || div.color || '#666', borderLeftWidth: '3px' }}
                                     data-testid={`card-segment-${seg.id}`}
                                     onClick={() => handleDrillDown("segment", seg.id)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", seg.id); } }}
                                   >
                                     <p className="text-xs font-medium">{seg.name}</p>
                                     {hasFinancialData(seg.profit2024) ? (
@@ -822,6 +831,9 @@ function DashboardContent() {
                 className="p-3 rounded-lg border border-green-200 bg-green-50 hover:shadow-md transition-all cursor-pointer group" 
                 data-testid="card-sustainability"
                 onClick={() => handleDrillDown("sustainability", "sustainability-overview")}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("sustainability", "sustainability-overview"); } }}
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -840,6 +852,9 @@ function DashboardContent() {
                 className="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:shadow-md transition-all cursor-pointer group" 
                 data-testid="card-risk"
                 onClick={() => handleDrillDown("risk", "risk-overview")}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("risk", "risk-overview"); } }}
               >
                 <div className="flex items-center justify-between">
                   <div>

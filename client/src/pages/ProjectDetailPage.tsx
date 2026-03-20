@@ -409,6 +409,7 @@ export default function ProjectDetailPage() {
                 setLocation(`/segment/${segmentId}`);
               }} 
               data-testid="button-back"
+              aria-label="Go back"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
@@ -417,7 +418,8 @@ export default function ProjectDetailPage() {
                 <h1 className="text-2xl font-bold text-gray-900" data-testid="text-project-name">
                   {project.name}
                 </h1>
-                <div className={`w-3 h-3 rounded-full ${statusColors[project.status]}`} />
+                <div className={`w-3 h-3 rounded-full ${statusColors[project.status]}`} aria-hidden="true" />
+                <span className="sr-only">Status: {project.status}</span>
                 <Badge className={priorityColors[project.priority]}>
                   {project.priority.toUpperCase()}
                 </Badge>
@@ -462,7 +464,7 @@ export default function ProjectDetailPage() {
                   <h3 className="font-semibold text-purple-900">AI Executive Summary</h3>
                   {summaryLoading && <Loader2 className="h-4 w-4 animate-spin text-purple-600" />}
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setShowSummary(false)}>
+                <Button variant="ghost" size="icon" onClick={() => setShowSummary(false)} aria-label="Close summary">
                   <X className="h-4 w-4" />
                 </Button>
               </div>

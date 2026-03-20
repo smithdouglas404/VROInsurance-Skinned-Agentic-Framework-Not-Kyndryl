@@ -75,6 +75,9 @@ function GovernanceItemCard({ item, mode }: { item: TransformedGovernanceItem, m
         className="p-4 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`governance-item-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
@@ -142,6 +145,9 @@ function RiskCategoryCard({ category }: { category: any }) {
         className="p-4 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`risk-category-${category.id}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">

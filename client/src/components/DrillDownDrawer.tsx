@@ -1787,7 +1787,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                 <div className="flex items-center justify-between px-4 pb-3 pt-2">
                   <div className="flex items-center gap-2">
                     {hasHistory && (
-                      <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back">
+                      <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back" aria-label="Go back">
                         <ArrowLeft size={18} />
                       </Button>
                     )}
@@ -1799,7 +1799,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                       <p className="text-sm text-gray-500">ID: {String(internalEntityId).slice(0, 20)}</p>
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={handleClose}>
+                  <Button variant="ghost" size="icon" onClick={handleClose} aria-label="Close drawer">
                     <X size={20} />
                   </Button>
                 </div>
@@ -1849,7 +1849,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
               <div className="flex items-center justify-between px-4 pb-3 pt-2">
                 <div className="flex items-center gap-2">
                   {hasHistory && (
-                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back">
+                    <Button variant="ghost" size="icon" onClick={handleBack} className="h-8 w-8" data-testid="drilldown-back" aria-label="Go back">
                       <ArrowLeft size={18} />
                     </Button>
                   )}
@@ -1861,7 +1861,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                     <p className="text-sm text-gray-500">{displayData.bu}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={handleClose}>
+                <Button variant="ghost" size="icon" onClick={handleClose} aria-label="Close drawer">
                   <X size={20} />
                 </Button>
               </div>

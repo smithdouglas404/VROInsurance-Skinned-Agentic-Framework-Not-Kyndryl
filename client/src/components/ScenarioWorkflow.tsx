@@ -57,7 +57,7 @@ export function ScenarioWorkflow({ onScenarioChange, initialScenario, initialSta
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon">
+              <Button variant="ghost" size="icon" aria-label="Scenario information">
                 <Info size={20} className="text-muted-foreground" />
               </Button>
             </TooltipTrigger>

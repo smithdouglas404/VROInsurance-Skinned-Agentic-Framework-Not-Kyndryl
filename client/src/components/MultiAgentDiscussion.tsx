@@ -213,6 +213,7 @@ export function MultiAgentDiscussion() {
               size="icon"
               onClick={() => setIsPlaying(!isPlaying)}
               data-testid="button-toggle-discussion"
+              aria-label={isPlaying ? "Pause discussion" : "Play discussion"}
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
@@ -221,10 +222,11 @@ export function MultiAgentDiscussion() {
               size="icon"
               onClick={handleRestart}
               data-testid="button-restart-discussion"
+              aria-label="Restart discussion"
             >
               <RotateCcw className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setExpanded(!expanded)}>
+            <Button variant="ghost" size="icon" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Collapse discussion" : "Expand discussion"}>
               {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </Button>
           </div>

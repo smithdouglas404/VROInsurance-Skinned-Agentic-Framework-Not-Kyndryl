@@ -311,6 +311,7 @@ export function AskPMChat() {
                 className="h-8 w-8 text-white hover:bg-white/20"
                 onClick={() => setIsExpanded(!isExpanded)}
                 data-testid="button-toggle-expand"
+                aria-label={isExpanded ? "Minimize chat" : "Maximize chat"}
               >
                 {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </Button>
@@ -320,6 +321,7 @@ export function AskPMChat() {
                 className="h-8 w-8 text-white hover:bg-white/20"
                 onClick={() => setIsOpen(false)}
                 data-testid="button-close-ask-pm"
+                aria-label="Close chat"
               >
                 <X className="h-4 w-4" />
               </Button>

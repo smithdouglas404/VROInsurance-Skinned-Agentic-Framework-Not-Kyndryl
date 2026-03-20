@@ -155,7 +155,7 @@ export function ChallengeCard({ challenge, index, onDrillDown }: ChallengeCardPr
                     <h2 className="text-xl font-bold">{challenge.title}</h2>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} data-testid="button-close-flyout">
+                <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} data-testid="button-close-flyout" aria-label="Close flyout">
                   <X className="h-5 w-5" />
                 </Button>
               </div>

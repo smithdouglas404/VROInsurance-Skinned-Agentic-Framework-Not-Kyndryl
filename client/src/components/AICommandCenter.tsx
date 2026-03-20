@@ -108,6 +108,9 @@ function AlertCard({ alert, alertStatus, onDiscuss, onAction }: AlertCardProps) 
         className="p-4 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`alert-expand-${alert.id}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">

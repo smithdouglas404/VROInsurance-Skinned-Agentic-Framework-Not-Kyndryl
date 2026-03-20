@@ -57,6 +57,7 @@ export function HelpMenu() {
             variant="ghost" 
             className="rounded-full relative"
             data-testid="help-menu-trigger"
+            aria-label="Help menu"
           >
             <HelpCircle className="h-5 w-5 text-muted-foreground" />
             {tutorialStats.completed < tutorialStats.total && (
@@ -128,6 +129,7 @@ export function HelpMenu() {
                     className="h-6 w-6 shrink-0"
                     onClick={(e) => handleResetTutorial(e, tutorial.id)}
                     data-testid={`reset-tutorial-${tutorial.id}`}
+                    aria-label="Reset tutorial"
                   >
                     <RotateCcw className="w-3 h-3" />
                   </Button>

@@ -73,6 +73,7 @@ export default function RiskCenter() {
                 className="text-white hover:bg-slate-700" 
                 onClick={() => navigate('/dashboard')}
                 data-testid="button-back"
+                aria-label="Go back to dashboard"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>

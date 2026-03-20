@@ -441,6 +441,7 @@ export default function SegmentPage() {
               size="icon" 
               onClick={() => setLocation(`/dashboard?tab=${fromTab}`)} 
               data-testid="button-back"
+              aria-label="Go back to dashboard"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>

@@ -58,6 +58,9 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
         className="p-4 cursor-pointer hover:bg-gray-50 transition-colors"
         onClick={() => setExpanded(!expanded)}
         data-testid={`objective-toggle-${objective.id}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -214,6 +217,9 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
         className="p-4 cursor-pointer hover:bg-orange-50/50 transition-colors"
         onClick={() => setExpanded(!expanded)}
         data-testid={`enterprise-okr-toggle-${okr.id}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">

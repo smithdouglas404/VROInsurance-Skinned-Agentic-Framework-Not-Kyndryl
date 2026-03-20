@@ -374,7 +374,7 @@ export function PageAgentWizard({ context, agentName = 'AI Agent', onDrillDown }
                     <p className="text-xs text-muted-foreground">AI-powered insights</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setChatOpen(false)}>
+                <Button variant="ghost" size="icon" onClick={() => setChatOpen(false)} aria-label="Close chat">
                   <X className="h-5 w-5" />
                 </Button>
               </div>

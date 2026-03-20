@@ -737,6 +737,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                     size="icon"
                     onClick={() => setIsDiscussionPlaying(!isDiscussionPlaying)}
                     data-testid="button-toggle-discussion"
+                    aria-label={isDiscussionPlaying ? "Pause discussion" : "Play discussion"}
                   >
                     {isDiscussionPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                   </Button>
@@ -745,6 +746,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                     size="icon"
                     onClick={handleRestartDiscussion}
                     data-testid="button-restart-discussion"
+                    aria-label="Restart discussion"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </Button>

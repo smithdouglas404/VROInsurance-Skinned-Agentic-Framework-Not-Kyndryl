@@ -121,7 +121,7 @@ export function NotificationsDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative rounded-full" data-testid="button-notifications">
+        <Button variant="ghost" size="icon" className="relative rounded-full" data-testid="button-notifications" aria-label="Notifications">
           <Bell className="h-5 w-5 text-muted-foreground" />
           {unreadCount > 0 && (
             <Badge 

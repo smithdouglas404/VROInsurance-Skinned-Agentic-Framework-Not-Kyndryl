@@ -59,6 +59,9 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
         className="p-3 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`adoption-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
@@ -115,6 +118,9 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
         className="p-4 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`initiative-toggle-${initiative.id}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">

@@ -76,6 +76,9 @@ export function AIAlertTicker() {
           className="flex-1 min-w-0 h-6 overflow-hidden relative cursor-pointer hover:opacity-80 transition-opacity"
           onClick={handleEventClick}
           data-testid="alert-ticker-content"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleEventClick(); } }}
         >
           <AnimatePresence mode="wait">
             <motion.div

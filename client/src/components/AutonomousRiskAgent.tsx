@@ -487,7 +487,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
               </Badge>
             )}
           </CardTitle>
-          <Button variant="ghost" size="icon" onClick={() => setExpanded(!expanded)}>
+          <Button variant="ghost" size="icon" onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Collapse risk agent" : "Expand risk agent"}>
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </Button>
         </div>
