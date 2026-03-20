@@ -39,6 +39,7 @@ interface ParentRoute {
 const intermediateRoutes: Record<string, string> = {
   'segment': '/dashboard?tab=portfolios',
   'division': '/dashboard?tab=portfolios',
+  'project': '/dashboard?tab=portfolios',
 };
 
 const routeParents: Record<string, ParentRoute[]> = {
