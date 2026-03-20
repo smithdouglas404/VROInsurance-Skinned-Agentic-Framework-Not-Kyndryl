@@ -3,7 +3,7 @@ import {
   Repeat, Calculator, Target, 
   Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot,
-  Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu
+  Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAllAgentsSummary } from '@/hooks/useAgentData';
@@ -331,6 +331,28 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         </div>
       </div>
 
+      <div className="px-2 py-1 border-t border-gray-200">
+        {(() => {
+          const switchLink = (
+            <Link href="/" onClick={closeMobile} aria-label="Switch Company">
+              <div className="w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3 hover:bg-gray-100 text-gray-700" data-testid="nav-switch-company">
+                <ArrowLeftRight className="h-4 w-4 text-gray-500 flex-shrink-0" />
+                {!collapsed && <span className="text-sm font-medium">Switch Company</span>}
+              </div>
+            </Link>
+          );
+          if (collapsed) {
+            return (
+              <Tooltip>
+                <TooltipTrigger asChild>{switchLink}</TooltipTrigger>
+                <TooltipContent side="right">Switch Company</TooltipContent>
+              </Tooltip>
+            );
+          }
+          return switchLink;
+        })()}
+      </div>
+
       <div className="p-3 border-t border-gray-100">
         <Link href="/vro-framework" onClick={closeMobile} aria-label="Navigate to VRO Framework">
           <div className="px-3 py-2 rounded-lg bg-gradient-to-r from-purple-50 to-blue-50 border border-purple-100 cursor-pointer hover:shadow-sm transition-all" data-testid="sidebar-framework-link">
@@ -512,6 +534,15 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
             </div>
           </Link>
         </div>
+      </div>
+
+      <div className="px-2 py-1 border-t border-gray-200">
+        <Link href="/" onClick={closeMobile} aria-label="Switch Company">
+          <div className="w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3 hover:bg-gray-100 text-gray-700" data-testid="nav-mobile-switch-company">
+            <ArrowLeftRight className="h-4 w-4 text-gray-500 flex-shrink-0" />
+            <span className="text-sm font-medium">Switch Company</span>
+          </div>
+        </Link>
       </div>
 
       <div className="p-3 border-t border-gray-100">
