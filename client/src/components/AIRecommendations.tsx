@@ -45,70 +45,70 @@ type AgentType = 'integrated-management' | 'tmo' | 'finops' | 'governance' | 'ok
 const vroRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Combined Ratio Optimization Path',
-    confidence: 94,
-    description: `Non-Life combined ratio trending favorably at 93.5% (9M25). Non-Motor excl Health segment at 94.6% presents the primary optimization opportunity across the ${cs()}8.2bn portfolio.`,
-    actionLabel: 'Launch Pricing Review',
+    title: 'Combined Ratio Optimization — Auto/Health/P&C',
+    confidence: 93,
+    description: `Non-Life combined ratio at 94.2% across the ${cs()}2.8bn Ramos Generales portfolio. Auto loss ratio trending at 56% vs ≤55% target, while Health (Pacífico Salud) medical loss ratio at 82% needs attention.`,
+    actionLabel: 'Launch Underwriting Review',
     type: 'savings',
-    impact: '92.8% FY25 CoR target',
+    impact: '≤93% FY26 CoR target',
     actionType: 'accelerate',
-    prediction: 'At 93.5% CoR (9M25), the portfolio is trending toward 92.8% FY25 — beating the 92% 2027 target ahead of schedule. Motor at 94.2% and Health at 87.7% are the key drivers.',
-    actionNarrative: `Accelerate Non-Motor pricing review in Fire/Property (${cs()}1,018m portfolio). The Non-Motor excl Health CoR at 94.6% is the weakest segment — 2.6pp above target. Focus underwriting discipline on General TPL (${cs()}518m) where loss development is adverse.`,
+    prediction: `At 94.2% CoR, the Ramos Generales portfolio is 1.2pp above target. Auto at 56% loss ratio (vs ≤55% target) and Property/Fire at 58% are the primary pressure points. SOAT profitability stable but volume-dependent.`,
+    actionNarrative: `Accelerate underwriting review across Auto (${cs()}680m portfolio) and Property/Fire (${cs()}420m). Tighten pricing on high-frequency Auto segments. Deploy predictive analytics for SME (Pyme) risk selection to reduce loss ratio by 2-3pp.`,
     notificationOptions: [
-      { label: 'Send to CUO', recipient: 'Chief Underwriting Officer', type: 'alert', icon: 'bell' },
-      { label: 'Email Actuarial Committee', recipient: 'Actuarial Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Pricing Review', recipient: 'Pricing & Reserving Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Suscripción', recipient: 'Gerente de Suscripción', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité Técnico', recipient: 'Comité Técnico de Seguros', type: 'email', icon: 'mail' },
+      { label: 'Schedule Pricing Review', recipient: 'Equipo de Pricing y Reservas', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Health Segment Value Acceleration',
-    confidence: 96,
-    description: `Health premiums growing at 12.7% YoY to ${cs()}923m, significantly outpacing the 7.7% CAGR needed for 2027 targets. Health Platform network expansion and corporate demand driving structural growth.`,
-    actionLabel: 'Commission Strategic Review',
+    title: 'Credicorp Bancassurance via BCP/Yape',
+    confidence: 91,
+    description: `Embedded insurance distribution through Yape (15M+ users) and BCP branch network reaching only 8% penetration. "Seguros para Todos" micro-insurance already reached 3M+ people — structural upside remains.`,
+    actionLabel: 'Activate Yape Integration',
     type: 'opportunity',
-    impact: `${cs()}1.4bn target — 1yr early`,
+    impact: `${cs()}450m embedded insurance target`,
     actionType: 'accelerate',
-    prediction: `Health premiums at ${cs()}923m (+12.7%) will reach ${cs()}1.4bn target by end 2026 — one year early. Health Platform's 51 medical centres and corporate health demand create structural tailwind.`,
-    actionNarrative: `Commission strategic review of 2027 Health target uplift to ${cs()}1.6bn. Evaluate 3 new Health Platform medical centres in Puglia, Sardegna, and Calabria. Pilot Health Services corporate wellness for SME segment.`,
+    prediction: `BCP/Yape embedded insurance at 8% penetration of eligible users. With Yape's 15M+ active users, each 1% penetration uplift represents ~${cs()}30m in micro-premium volume. "Seguros para Todos" products from ${cs()}1 create massive addressable market.`,
+    actionNarrative: `Accelerate Yape embedded insurance integration — launch 3 new micro-products (daily travel, device protection, micro-life) by Q2 2026. Train 400 BCP branch advisors on Pacífico product cross-sell. Target 12% Yape penetration by year-end.`,
     notificationOptions: [
-      { label: 'Send to Head of Health', recipient: 'Head of Health Business', type: 'alert', icon: 'bell' },
-      { label: 'Email Strategy Committee', recipient: 'Strategy Committee', type: 'email', icon: 'mail' },
-      { label: 'Notify Health Platform CEO', recipient: 'Health Platform CEO', type: 'alert', icon: 'bell' }
+      { label: 'Send to Gerente de Canales Digitales', recipient: 'Gerente de Canales Digitales', type: 'alert', icon: 'bell' },
+      { label: 'Email Equipo BCP-Pacífico', recipient: 'Equipo de Alianza BCP-Pacífico', type: 'email', icon: 'mail' },
+      { label: 'Schedule Channel Review', recipient: 'Comité de Distribución', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Investment Yield Enhancement',
-    confidence: 89,
-    description: 'Running yield at 4.3% with duration mismatch of +0.3y creating reinvestment opportunity. Alternative investments at 5.6% of portfolio present uplift potential to 7.2%.',
+    title: 'Investment Portfolio Yield Optimization',
+    confidence: 88,
+    description: `Investment portfolio yield at 5.1% with solvency ratio at 1.25x (vs 1.3-1.5x internal target). Duration management opportunity in Peruvian sovereign bonds and infrastructure credits.`,
     actionLabel: 'Review Asset Allocation',
     type: 'savings',
-    impact: `+${cs()}72m/year incremental yield`,
+    impact: `+${cs()}35m/year incremental yield`,
     actionType: 'investigate',
-    prediction: 'Running yield at 4.3% with total yield 5.5% (coupons 4.3% + gains 1.3%). Duration mismatch of +0.3y (assets 5.2y vs liabilities 5.8y) creates reinvestment opportunity.',
-    actionNarrative: `Review alternative investments allocation (currently 5.6%, ${cs()}3.4bn) for uplift to 7.2%. Focus on infrastructure debt and private credit where yields exceed 6.5%. Evaluate IT Government bond allocation (29.4%) for diversification.`,
+    prediction: `Portfolio yield at 5.1% with 1.25x solvency ratio providing adequate buffer above SBS minimum. Peruvian sovereign allocation at 32% could be partially rebalanced to infrastructure debt and private credit at 6.5%+ yields.`,
+    actionNarrative: `Review ${cs()}200m reallocation from low-yield sovereigns to infrastructure debt (roads, ports, mining infrastructure). Evaluate green bond opportunities aligned with Credicorp 2025-2030 sustainability strategy. Expected incremental yield: +${cs()}35m/year.`,
     notificationOptions: [
-      { label: 'Send Alert to CIO', recipient: 'Chief Investment Officer', type: 'alert', icon: 'bell' },
-      { label: 'Email Investment Committee', recipient: 'Investment Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Portfolio Review', recipient: 'Portfolio Management Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Inversiones', recipient: 'Gerente de Inversiones', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Inversiones', recipient: 'Comité de Inversiones', type: 'email', icon: 'mail' },
+      { label: 'Schedule Portfolio Review', recipient: 'Equipo de Gestión de Portafolio', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '4',
-    title: 'Distribution Channel Acceleration',
-    confidence: 85,
-    description: `Distribution Non-Life at 5% of distribution vs 88% agents. Partner Bank integration tracking at 18% CAGR vs 24% needed for ${cs()}1.0bn NL bancassurance target.`,
-    actionLabel: 'Activate Partner Bank Expansion',
+    title: '"Seguros para Todos" Micro-Insurance Growth',
+    confidence: 90,
+    description: `Micro-insurance reaching 3M+ people through Yape ecosystem with products from ${cs()}1. Penetration in provinces outside Lima at only 12% — massive underserved market of 18M+ Peruvians.`,
+    actionLabel: 'Expand Provincial Coverage',
     type: 'opportunity',
-    impact: `${cs()}1.0bn NL bancassurance target`,
+    impact: '5M people target by 2027',
     actionType: 'accelerate',
-    prediction: `Distribution NL at 5% of distribution vs 88% agents. With Partner Bank's 3,000 branches, the ${cs()}1.0bn NL bancassurance target requires 24% CAGR — current pace is tracking at 18%.`,
-    actionNarrative: 'Increase Partner Bank product penetration rate. Launch co-branded Non-Motor products for Partner Bank branch network. Train 500 additional Partner Bank advisors on Enterprise underwriting requirements by Q2 2026.',
+    prediction: `"Seguros para Todos" at 3M+ beneficiaries growing 35% YoY. Provincial penetration at 12% vs 22% in Lima. Each 1% provincial uplift adds ~180K new insured lives. Yape's expanding rural footprint enables low-cost distribution.`,
+    actionNarrative: `Expand "Seguros para Todos" to 8 additional provinces via Yape agent network. Launch simplified health micro-product for agricultural workers. Partner with MiBanco for bundled credit-life micro-insurance. Target 5M people reached by 2027.`,
     notificationOptions: [
-      { label: 'Notify Head of Distribution', recipient: 'Head of Distribution', type: 'alert', icon: 'bell' },
-      { label: 'Email Partner Bank Partnership Team', recipient: 'Partner Bank Partnership Team', type: 'email', icon: 'mail' },
-      { label: 'Schedule Channel Review', recipient: 'Distribution Strategy Board', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Inclusión', recipient: 'Gerente de Inclusión Financiera', type: 'alert', icon: 'bell' },
+      { label: 'Email Equipo Yape Seguros', recipient: 'Equipo Yape Seguros', type: 'email', icon: 'mail' },
+      { label: 'Schedule Expansion Planning', recipient: 'Comité de Estrategia', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -116,53 +116,53 @@ const vroRecommendations: Recommendation[] = [
 const tmoRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Claims Settlement Speed Optimization',
-    confidence: 91,
-    description: 'Fast-track settlement rate at 76% (9M25) with 26-day average cycle. Digital FNOL project advancing to drive sub-20-day settlement by Q2 2026.',
-    actionLabel: 'Deploy Photo AI Assessment',
+    title: 'Digital Claims Acceleration — Auto FNOL',
+    confidence: 92,
+    description: `50% of minor auto claims already declared in <5 minutes via digital FNOL. Average claims cycle at 22 days — opportunity to push sub-15-day settlement for 70% of Auto portfolio (${cs()}680m).`,
+    actionLabel: 'Deploy AI Damage Assessment',
     type: 'opportunity',
-    impact: '18-day settlement target',
+    impact: '15-day settlement target',
     actionType: 'accelerate',
-    prediction: '76% fast-track settlement rate (9M25) with 26-day average cycle. Digital FNOL project (EPIC-MOT-104) at 70% completion will drive settlement to 18 days by Q2 2026.',
-    actionNarrative: 'Accelerate Photo AI damage assessment deployment — currently 87% accurate on minor collisions. Expand to hail and flood damage scenarios to cover 40% of non-collision events.',
+    prediction: '50% digital FNOL for minor auto claims already achieved. Extending AI photo assessment to medium-severity claims could push digital coverage to 70%. Average cycle reduction from 22 to 15 days would free adjuster capacity by 30%.',
+    actionNarrative: 'Deploy AI photo damage assessment for medium-severity auto claims (currently limited to minor). Integrate with SBS-compliant automated payout workflow. Target 70% digital FNOL coverage and 15-day average settlement by Q3 2026.',
     notificationOptions: [
-      { label: 'Send to Head of Claims', recipient: 'Head of Claims Operations', type: 'alert', icon: 'bell' },
-      { label: 'Email Claims Ops Committee', recipient: 'Claims Operations Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Sprint Review', recipient: 'Digital Claims Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Siniestros', recipient: 'Gerente de Siniestros', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Operaciones', recipient: 'Comité de Operaciones de Siniestros', type: 'email', icon: 'mail' },
+      { label: 'Schedule Sprint Review', recipient: 'Equipo de Siniestros Digitales', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Telematics Smart Move Platform Scaling',
-    confidence: 93,
-    description: `3.4m telematics boxes deployed via Telematics Division covering ~34% of 10m insured vehicles. Each 1m additional boxes reduces Motor frequency by ~2.3%, worth ${cs()}18m in claims savings.`,
-    actionLabel: 'Scale Telematics Rollout',
+    title: 'Telemedicine & Virtual Health Scaling',
+    confidence: 89,
+    description: `Pacífico Salud telemedicine consultations growing 28% YoY, but only 15% of routine consultations are virtual. Oncology network and EPS coverage for 420K+ new members demand capacity scaling.`,
+    actionLabel: 'Scale Telemedicine Platform',
     type: 'savings',
-    impact: `${cs()}18m per 1m boxes deployed`,
+    impact: `${cs()}12m/year operational savings`,
     actionType: 'accelerate',
-    prediction: `3.4m telematics boxes deployed (Telematics Division). Coverage at ~34% of 10m insured vehicles. Each additional 1m boxes reduces Motor frequency by ~2.3%, worth ${cs()}18m in claims savings.`,
-    actionNarrative: 'Accelerate Smart Move rollout to remaining 6.6m unequipped vehicles. Priority: Young drivers (<25) where frequency reduction is 3.2x the average fleet. Commission Telematics Division for 500K box production run Q1 2026.',
+    prediction: `Telemedicine at 15% of routine consultations vs 30% target. Each 5% shift to virtual reduces per-consultation cost by ${cs()}45. With 420K new Salud members in 2024, physical network capacity under pressure — virtual scaling is critical.`,
+    actionNarrative: `Scale telemedicine platform to handle 30% of routine consultations by Q4 2026. Integrate oncology screening triage via telehealth. Deploy AI symptom checker to route 40% of inquiries before physician consultation. Expected savings: ${cs()}12m/year.`,
     notificationOptions: [
-      { label: 'Notify Telematics Division CTO', recipient: 'Telematics Division CTO', type: 'alert', icon: 'bell' },
-      { label: 'Email Motor Underwriting', recipient: 'Motor Underwriting Team', type: 'email', icon: 'mail' },
-      { label: 'Schedule Tech Review', recipient: 'Telematics Division Board', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Salud Digital', recipient: 'Gerente de Salud Digital', type: 'alert', icon: 'bell' },
+      { label: 'Email Equipo de Telemedicina', recipient: 'Equipo de Telemedicina', type: 'email', icon: 'mail' },
+      { label: 'Schedule Capacity Review', recipient: 'Comité de Salud', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Health Services Health Platform Enhancement',
-    confidence: 88,
-    description: `Health Services managing ${cs()}844m Health Platform portfolio through 51 centres. Digital health services growing 23% YoY with Italy's aging demographics creating 15-year structural demand.`,
-    actionLabel: 'Integrate AI Triage',
-    type: 'opportunity',
-    impact: '23% digital health growth',
+    title: 'SOAT Operational Efficiency',
+    confidence: 86,
+    description: `SOAT (mandatory traffic insurance) processing 850K+ policies with high administrative cost ratio of 28%. Digital issuance at 40% — below 65% target for this standardized product.`,
+    actionLabel: 'Automate SOAT Workflow',
+    type: 'savings',
+    impact: '65% digital issuance target',
     actionType: 'accelerate',
-    prediction: `Health Services managing ${cs()}844m Health Platform portfolio through 51 centres. Digital health services growing 23% YoY. Italy's aging population (23.5% over 65) creates 15-year structural demand.`,
-    actionNarrative: 'Integrate Health Services AI triage with Health Platform claims system. Pilot telehealth consultations to reduce in-centre wait times. Launch chronic disease management program for 65+ segment.',
+    prediction: 'SOAT digital issuance at 40% vs 65% target. Administrative cost ratio at 28% — 8pp above benchmark for a standardized mandatory product. Full automation could reduce cost ratio to 18%, improving margins by 10pp.',
+    actionNarrative: `Automate end-to-end SOAT issuance and renewal workflow via Yape and BCP channels. Deploy straight-through processing for renewals (currently 60% of SOAT volume). Target 65% digital issuance and ${cs()}8m cost reduction by H2 2026.`,
     notificationOptions: [
-      { label: 'Send to Health Services Director', recipient: 'Health Services Managing Director', type: 'alert', icon: 'bell' },
-      { label: 'Email Health Innovation Team', recipient: 'Health Innovation Team', type: 'email', icon: 'mail' },
-      { label: 'Notify Health Platform Board', recipient: 'Health Platform Board of Directors', type: 'alert', icon: 'bell' }
+      { label: 'Send to Gerente de Operaciones', recipient: 'Gerente de Operaciones', type: 'alert', icon: 'bell' },
+      { label: 'Email Equipo SOAT', recipient: 'Equipo de Operaciones SOAT', type: 'email', icon: 'mail' },
+      { label: 'Schedule Automation Review', recipient: 'Comité de Transformación Digital', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -170,53 +170,53 @@ const tmoRecommendations: Recommendation[] = [
 const finopsRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Solvency II Capital Optimization',
-    confidence: 95,
-    description: `Excess capital ${cs()}6,502m over SCR ${cs()}5,438m with Solvency ratio at 220%. ${cs()}400m redeployable from low-yield government bonds to higher-yielding infrastructure debt.`,
+    title: 'SBS Solvency Capital Optimization',
+    confidence: 94,
+    description: `Solvency ratio at 1.25x vs SBS minimum requirement. Internal target range of 1.3-1.5x indicates ${cs()}180m of capital that could be optimized through portfolio rebalancing without breaching thresholds.`,
     actionLabel: 'Model Capital Reallocation',
     type: 'savings',
-    impact: `+${cs()}72m/year from reallocation`,
+    impact: `+${cs()}28m/year from reallocation`,
     actionType: 'accelerate',
-    prediction: `Excess capital ${cs()}6,502m over SCR ${cs()}5,438m. Solvency ratio at 220% (Insurance 265%) — well above 200% operational floor. ${cs()}400m redeployable without breaching threshold.`,
-    actionNarrative: `Model reallocation of ${cs()}400m from low-yield government bonds (29.4% of portfolio at ~3.2%) to infrastructure debt (current alternatives 5.6%). Expected incremental yield: +12bps = ${cs()}72m/year.`,
+    prediction: `Solvency ratio at 1.25x — comfortable above SBS minimum but below internal 1.3x floor. ${cs()}180m redeployable from low-yield Peruvian sovereigns to infrastructure debt and private credit without breaching SBS thresholds.`,
+    actionNarrative: `Model reallocation of ${cs()}180m from sovereign bonds (32% of portfolio at ~4.8%) to infrastructure credits (mining, ports, roads at 6.5%+). Align with Credicorp sustainable finance mandate. Expected incremental yield: +${cs()}28m/year.`,
     notificationOptions: [
-      { label: 'Send Alert to CFO', recipient: 'Chief Financial Officer', type: 'alert', icon: 'bell' },
-      { label: 'Email Capital Committee', recipient: 'Capital Management Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule ORSA Review', recipient: 'ORSA Steering Group', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente Financiero', recipient: 'Gerente Financiero', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Capital', recipient: 'Comité de Gestión de Capital', type: 'email', icon: 'mail' },
+      { label: 'Schedule SBS Review', recipient: 'Equipo de Cumplimiento SBS', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Reinsurance Cost Optimization',
-    confidence: 87,
-    description: 'Nat Cat claims at 6.1% of loss ratio, up from 5.4% FY24. Treaty renewal in Jan 2026 facing +8-12% market hardening on catastrophe excess-of-loss.',
-    actionLabel: 'Evaluate ILS Alternatives',
+    title: 'Reinsurance — Seismic/El Niño Exposure',
+    confidence: 88,
+    description: `Catastrophe exposure concentrated in seismic and El Niño flood risk — ${cs()}350m aggregate cat exposure. Treaty renewal facing +10-15% hardening on LatAm catastrophe excess-of-loss.`,
+    actionLabel: 'Evaluate Cat Bond Alternatives',
     type: 'risk',
-    impact: `${cs()}500m cat exposure review`,
+    impact: `${cs()}350m cat exposure review`,
     actionType: 'investigate',
-    prediction: 'Nat Cat claims at 6.1% of loss ratio, up from 5.4% FY24. Reinsurance treaty renewal in Jan 2026 — market hardening expected +8-12% on catastrophe excess-of-loss.',
-    actionNarrative: `Evaluate ILS (Insurance-Linked Securities) as alternative to traditional reinsurance for ${cs()}500m of cat exposure. Review aggregate deductible structure to optimize risk retention vs cost.`,
+    prediction: `Seismic risk (Lima, Arequipa corridors) and El Niño flood exposure represent ${cs()}350m aggregate cat exposure. Reinsurance treaty renewal facing +10-15% market hardening. Peru's seismic history demands robust catastrophe program.`,
+    actionNarrative: `Evaluate catastrophe bond (cat bond) as alternative to traditional reinsurance for ${cs()}150m of seismic exposure. Review El Niño flood aggregate deductible structure. Model parametric triggers for faster claims settlement post-earthquake.`,
     notificationOptions: [
-      { label: 'Notify Head of Reinsurance', recipient: 'Head of Reinsurance', type: 'alert', icon: 'bell' },
-      { label: 'Email Risk Committee', recipient: 'Risk Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Treaty Review', recipient: 'Reinsurance Treaty Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Reaseguro', recipient: 'Gerente de Reaseguro', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Riesgos', recipient: 'Comité de Riesgos', type: 'email', icon: 'mail' },
+      { label: 'Schedule Treaty Review', recipient: 'Equipo de Reaseguro', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Subordinated Debt Management',
-    confidence: 90,
-    description: `${cs()}3,250m subordinated debt at 4.22% avg cost. ${cs()}500m tranche maturing 2026 — refinancing at current spreads would save ~45bps = ${cs()}2.3m/year.`,
-    actionLabel: 'Prepare Refinancing Roadshow',
+    title: 'Capital Management & Debt Optimization',
+    confidence: 89,
+    description: `${cs()}850m subordinated debt at 5.8% avg cost. ${cs()}200m tranche maturing 2026 — refinancing at current Peruvian spreads would save ~35bps = ${cs()}7m/year for a ~${cs()}6.85bn revenue insurer.`,
+    actionLabel: 'Prepare Refinancing Strategy',
     type: 'savings',
-    impact: `${cs()}2.3m/year savings`,
+    impact: `${cs()}7m/year savings`,
     actionType: 'accelerate',
-    prediction: `${cs()}3,250m subordinated debt outstanding at 4.22% avg cost. ${cs()}500m tranche maturing 2026 — refinancing at current spreads would save ~45bps = ${cs()}2.3m/year.`,
-    actionNarrative: `Prepare ${cs()}500m Tier 2 refinancing roadshow for H1 2026. Evaluate green bond format for ${cs()}250m tranche to attract ESG-focused investors at tighter spread.`,
+    prediction: `${cs()}850m subordinated debt outstanding at 5.8% avg cost. ${cs()}200m tranche maturing 2026 — refinancing at current spreads would save ~35bps = ${cs()}7m/year. Credicorp group credit rating supports favorable terms.`,
+    actionNarrative: `Prepare ${cs()}200m refinancing strategy for H1 2026 leveraging Credicorp group rating. Evaluate green/sustainable bond format for ${cs()}100m tranche aligned with Credicorp 2025-2030 sustainability strategy to attract ESG investors at tighter spread.`,
     notificationOptions: [
-      { label: 'Send to Group Treasurer', recipient: 'Group Treasurer', type: 'alert', icon: 'bell' },
-      { label: 'Email Finance Committee', recipient: 'Finance Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Rating Agency Meeting', recipient: 'Investor Relations', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Tesorero', recipient: 'Tesorero Corporativo', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité Financiero', recipient: 'Comité Financiero', type: 'email', icon: 'mail' },
+      { label: 'Schedule Rating Review', recipient: 'Relaciones con Inversionistas', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -224,53 +224,53 @@ const finopsRecommendations: Recommendation[] = [
 const governanceRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Regulatory Authority Regulatory Compliance',
-    confidence: 92,
-    description: 'DORA compliance at 78% with Regulatory post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment.',
-    actionLabel: 'Engage DORA Gap Assessment',
+    title: 'SBS Regulatory Compliance & Examination Readiness',
+    confidence: 91,
+    description: 'SBS (Superintendencia de Banca y Seguros) on-site examination expected Q2 2026. Cybersecurity resolution compliance at 82% — 3 critical gaps in data protection and incident response protocols.',
+    actionLabel: 'Engage SBS Gap Assessment',
     type: 'risk',
     impact: 'Supervisory measures risk',
     actionType: 'escalate',
-    prediction: 'DORA compliance at 78%. Regulatory post-implementation audit expected Q1 2026. 3 critical vendors pending ICT concentration risk assessment. Non-compliance risk: potential supervisory measures.',
-    actionNarrative: 'Engage Big4 for DORA gap assessment within 2 weeks. Complete ICT third-party risk register for 3 critical vendors. Schedule Regulatory liaison meeting. Allocate 8 FTEs from Telematics Division.',
+    prediction: 'SBS on-site examination expected Q2 2026. Cybersecurity compliance at 82% with 3 critical gaps. Recent SOAT data incident (0.5% database affected) heightens regulatory scrutiny. Non-compliance risk: potential sanctions and corrective action plan.',
+    actionNarrative: 'Engage external auditor for SBS examination readiness assessment within 3 weeks. Close 3 cybersecurity gaps (incident response, data encryption, vendor risk). Prepare remediation evidence for SOAT data incident. Brief Comité de Riesgos on regulatory exposure.',
     notificationOptions: [
-      { label: 'Escalate to CCO', recipient: 'Chief Compliance Officer', type: 'escalation', icon: 'alert-triangle' },
-      { label: 'Email Regulatory Affairs', recipient: 'Regulatory Affairs Team', type: 'email', icon: 'mail' },
-      { label: 'Notify Regulatory Liaison', recipient: 'Regulatory Liaison Officer', type: 'alert', icon: 'bell' }
+      { label: 'Escalate to Gerente de Cumplimiento', recipient: 'Gerente de Cumplimiento', type: 'escalation', icon: 'alert-triangle' },
+      { label: 'Email Asuntos Regulatorios', recipient: 'Equipo de Asuntos Regulatorios', type: 'email', icon: 'mail' },
+      { label: 'Notify Enlace SBS', recipient: 'Oficial de Enlace SBS', type: 'alert', icon: 'bell' }
     ]
   },
   {
     id: '2',
-    title: 'IFRS 17 CSM Disclosure Enhancement',
-    confidence: 88,
-    description: `CSM at ${cs()}2,619m with NB +${cs()}173m offset by release -${cs()}211m. IFRS 17 disclosure requirements increasing for FY25 annual report.`,
+    title: 'IFRS 17 Implementation — Life/Annuities Portfolio',
+    confidence: 89,
+    description: `IFRS 17 transition for Life/Annuities portfolio (Pacífico is #1 in annuities). CSM calculation methodology for Rentas Vitalicias requires SBS alignment and Directorio attestation.`,
     actionLabel: 'Pre-prepare FY25 Package',
     type: 'risk',
-    impact: 'Board attestation required',
+    impact: 'Directorio attestation required',
     actionType: 'mitigate',
-    prediction: `CSM at ${cs()}2,619m with NB +${cs()}173m offset by release -${cs()}211m. IFRS 17 disclosure requirements increasing for FY25 annual report. Actuarial assumption changes need Board attestation.`,
-    actionNarrative: 'Pre-prepare FY25 IFRS 17 disclosure package. Review CSM sensitivity analysis for interest rate and mortality assumption changes. Update actuarial governance framework for quarterly CSM sign-off.',
+    prediction: `IFRS 17 CSM calculation for Rentas Vitalicias (annuities) — Pacífico's market-leading position makes this the largest Life reserve portfolio requiring transition. SBS and SMV disclosure requirements increasing for FY25. Actuarial assumption changes need Directorio attestation.`,
+    actionNarrative: 'Pre-prepare FY25 IFRS 17 disclosure package for Life/Annuities. Review CSM sensitivity for Peruvian interest rate and longevity assumptions. Coordinate with SBS and SMV on transition timeline. Update actuarial governance for quarterly CSM sign-off by Comité Actuarial.',
     notificationOptions: [
-      { label: 'Send to Chief Actuary', recipient: 'Chief Actuary', type: 'alert', icon: 'bell' },
-      { label: 'Email Audit Committee', recipient: 'Audit Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule Board Briefing', recipient: 'Board of Directors', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Actuario Jefe', recipient: 'Actuario Jefe', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Auditoría', recipient: 'Comité de Auditoría', type: 'email', icon: 'mail' },
+      { label: 'Schedule Directorio Briefing', recipient: 'Directorio', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'ESG/Sustainability Reporting',
-    confidence: 85,
-    description: `CSRD first full reporting year 2025. Double materiality assessment required. ${cs()}3.2bn sustainable investment portfolio needs taxonomy alignment verification.`,
-    actionLabel: 'Commission CSRD Readiness',
+    title: 'ESG/Sustainability Reporting — Credicorp Strategy',
+    confidence: 86,
+    description: `Credicorp 2025-2030 sustainability strategy requires enhanced ESG reporting. Financed emissions at ~329K tCO2e need reduction pathway. GRI/SASB alignment and 10+ years of sustainability reporting history to build on.`,
+    actionLabel: 'Commission ESG Readiness Review',
     type: 'risk',
-    impact: `${cs()}3.2bn taxonomy alignment`,
+    impact: '329K tCO2e emissions pathway',
     actionType: 'investigate',
-    prediction: `CSRD (Corporate Sustainability Reporting Directive) first full reporting year 2025. Double materiality assessment required. ${cs()}3.2bn sustainable investment portfolio needs taxonomy alignment verification.`,
-    actionNarrative: `Commission external assurance provider for CSRD readiness. Complete double materiality assessment by Q4 2025. Map ${cs()}3.2bn sustainable investments to EU Taxonomy classification.`,
+    prediction: `Credicorp 2025-2030 sustainability strategy mandates enhanced ESG metrics for all subsidiaries. Pacífico's financed emissions at ~329K tCO2e (Scope 1+2) require reduction pathway. GRI/SASB-aligned reporting needs TCFD climate risk integration for investment and underwriting portfolios.`,
+    actionNarrative: `Commission ESG readiness review aligned with Credicorp sustainability targets. Map investment portfolio to climate risk scenarios (seismic, El Niño, water stress in Andean regions). Develop financed emissions reduction roadmap from 329K tCO2e baseline. Prepare for board-level sustainability committee reporting.`,
     notificationOptions: [
-      { label: 'Notify Head of Sustainability', recipient: 'Head of Sustainability', type: 'alert', icon: 'bell' },
-      { label: 'Email Board Risk Committee', recipient: 'Board Risk Committee', type: 'email', icon: 'mail' },
-      { label: 'Schedule ESG Workshop', recipient: 'ESG Steering Group', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Sostenibilidad', recipient: 'Gerente de Sostenibilidad', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Riesgos', recipient: 'Comité de Riesgos del Directorio', type: 'email', icon: 'mail' },
+      { label: 'Schedule ESG Workshop', recipient: 'Comité de Sostenibilidad Credicorp', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -278,53 +278,53 @@ const governanceRecommendations: Recommendation[] = [
 const okrRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Motor CoR vs 2027 Target',
+    title: 'Auto Loss Ratio vs ≤55% Target',
     confidence: 91,
-    description: 'Motor CoR at 94.2% (9M25) already beating 95% 2027 target by 0.8pp. Atmospheric events (6.1%) and Q4 seasonality present upside risk to FY25 outcome.',
+    description: 'Auto loss ratio at 56% — 1pp above ≤55% target. Digital FNOL (50% minor claims in <5 min) improving claims efficiency, but frequency in Lima metro remains elevated.',
     actionLabel: 'Set Stretch Target',
     type: 'opportunity',
-    impact: '93.5% stretch target 2026',
+    impact: '54% stretch target 2026',
     actionType: 'accelerate',
-    prediction: 'Motor CoR at 94.2% (9M25) vs 95% 2027 target — already beating target by 0.8pp. However, atmospheric events (6.1%) and Q4 seasonality present upside risk to FY25.',
-    actionNarrative: 'Set stretch target of 93.5% for Motor CoR 2026. Cascade to regional underwriting teams with sub-KRs: Lombardia 92%, Veneto 93%, Campania 95%. Link 20% of underwriting bonus to CoR KR.',
+    prediction: 'Auto loss ratio at 56% vs ≤55% target — nearly on track. Digital FNOL driving claims efficiency gains. Lima metro frequency elevated but pricing adjustments taking effect. Provincial loss ratio already at 52%.',
+    actionNarrative: 'Set stretch target of 54% Auto loss ratio for 2026. Cascade to regional teams with sub-KRs: Lima 55%, Arequipa 52%, Trujillo 53%. Link 20% of underwriting bonus to loss ratio KR. Deploy telematics pricing for young driver segment.',
     notificationOptions: [
-      { label: 'Send to CUO', recipient: 'Chief Underwriting Officer', type: 'alert', icon: 'bell' },
-      { label: 'Email Regional UW Heads', recipient: 'Regional Underwriting Heads', type: 'email', icon: 'mail' },
-      { label: 'Schedule OKR Cascade Workshop', recipient: 'OKR Steering Group', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Suscripción', recipient: 'Gerente de Suscripción Auto', type: 'alert', icon: 'bell' },
+      { label: 'Email Gerentes Regionales', recipient: 'Gerentes Regionales de Suscripción', type: 'email', icon: 'mail' },
+      { label: 'Schedule OKR Cascade Workshop', recipient: 'Comité de OKRs', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Health Premium CAGR Tracking',
+    title: 'Health Segment Growth — 420K New Members',
     confidence: 93,
-    description: `Health at ${cs()}923m annualized vs ${cs()}1.4bn 2027 target. Current 12.7% growth significantly exceeds 7.7% CAGR needed. Key Results tracking ahead of plan.`,
+    description: `Pacífico Salud added 420K new insured members in 2024, growing at 18% YoY. Oncology network and telemedicine expansion driving structural growth. NPS improvement of +10 points targeted.`,
     actionLabel: 'Uplift 2026 KR',
     type: 'opportunity',
-    impact: `KR uplift to ${cs()}1.2bn`,
+    impact: '500K new members 2026 target',
     actionType: 'accelerate',
-    prediction: `Health at ${cs()}923m annualized vs ${cs()}1.4bn 2027 target. Current 12.7% growth exceeds 7.7% CAGR needed. Key Results on track: corporate schemes +15.2%, Health Services centres utilization at 78%.`,
-    actionNarrative: `Uplift 2026 KR from ${cs()}1.1bn to ${cs()}1.2bn. Add new KR: Digital health consultations to reach 50K/month by Q4 2026. Align Health Platform and Health Services OKRs for joint health ecosystem objective.`,
+    prediction: `Salud at 420K new members in 2024, exceeding 350K target by 20%. Oncology screening rate at 35% — below 50% target. Telemedicine at 15% of consultations vs 30% KR. Corporate health schemes growing 22% YoY.`,
+    actionNarrative: `Uplift 2026 KR from 400K to 500K new Salud members. Add new KR: Oncology screening rate to 50% by Q4 2026. Align telemedicine KR with digital transformation OKR — target 30% virtual consultations. NPS improvement KR: +10 points in Health.`,
     notificationOptions: [
-      { label: 'Notify Head of Health', recipient: 'Head of Health Business', type: 'alert', icon: 'bell' },
-      { label: 'Email OKR Steering Group', recipient: 'OKR Steering Group', type: 'email', icon: 'mail' },
-      { label: 'Schedule KR Review', recipient: 'Health Business Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Salud', recipient: 'Gerente de Pacífico Salud', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de OKRs', recipient: 'Comité de OKRs', type: 'email', icon: 'mail' },
+      { label: 'Schedule KR Review', recipient: 'Equipo de Salud', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Life NBV Acceleration Required',
-    confidence: 86,
-    description: `NBV at ${cs()}231m annualized (9M25) vs ${cs()}1.0bn cumulative 2025-27 target. Requires acceleration to ${cs()}350m+/year. Unit-Linked and Pension channels show highest margins.`,
-    actionLabel: 'Set UL Mix KR',
-    type: 'risk',
-    impact: `${cs()}350m+/year required`,
-    actionType: 'mitigate',
-    prediction: `NBV at ${cs()}231m annualized (9M25) vs ${cs()}1.0bn cumulative 2025-27 target. Requires acceleration to ${cs()}350m+/year. Unit-Linked +48.1% and Pension +53.9% are highest-margin channels.`,
-    actionNarrative: `Set Q1 2026 KR: Unit-Linked mix to reach 15% of Life premiums (from 11.4%). Cascade bancassurance KR: Partner Bank Life sales to reach ${cs()}1.5bn in FY26. Train 200 Arca Vita advisors on UL product suite.`,
+    title: 'Life/Investment-Linked Product Penetration',
+    confidence: 87,
+    description: `Individual Life grew +58.6% in 2024 driven by investment-linked products. Credit Life (Desgravamen) +27% from higher consumer credit penetration. Bancassurance via BCP remains the key distribution lever.`,
+    actionLabel: 'Set Investment-Linked KR',
+    type: 'opportunity',
+    impact: '+40% investment-linked growth target',
+    actionType: 'accelerate',
+    prediction: `Individual Life at +58.6% growth, significantly ahead of 25% target. Investment-linked products are the primary driver — Peruvian middle class increasingly seeking private savings vehicles. BCP bancassurance channel delivering 65% of new Life sales.`,
+    actionNarrative: `Set Q1 2026 KR: Investment-linked products to reach 20% of Life premiums (from 14%). Cascade bancassurance KR: BCP Life sales to grow 30% in FY26. Launch digital Life quote-and-bind via Yape for micro-life products. Train 200 BCP advisors on investment-linked suite.`,
     notificationOptions: [
-      { label: 'Send to Head of Life', recipient: 'Head of Life Business', type: 'alert', icon: 'bell' },
-      { label: 'Email Distribution Director', recipient: 'Distribution Director', type: 'email', icon: 'mail' },
-      { label: 'Schedule Product Strategy Meeting', recipient: 'Life Product Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Vida', recipient: 'Gerente de Vida', type: 'alert', icon: 'bell' },
+      { label: 'Email Gerente de Distribución', recipient: 'Gerente de Distribución', type: 'email', icon: 'mail' },
+      { label: 'Schedule Product Strategy Meeting', recipient: 'Equipo de Producto Vida', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -332,53 +332,53 @@ const okrRecommendations: Recommendation[] = [
 const planningRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Data Science Capacity Build-Out',
+    title: 'Digital Transformation Talent Build-Out',
     confidence: 88,
-    description: 'Strategic plan targets 600 data scientists/AI experts by 2027. Current headcount ~280 with 320 net additions needed over 24 months in competitive Italian tech market.',
-    actionLabel: 'Launch DS Academy',
+    description: 'Strategic target of 70% AI-assisted transactions by 2027 requires significant digital talent scaling. Current AI/data team at ~80 FTEs — need 150+ net additions in competitive Peruvian tech market.',
+    actionLabel: 'Launch Digital Academy',
     type: 'risk',
-    impact: '320 hires needed by 2027',
+    impact: '150+ digital hires by 2027',
     actionType: 'escalate',
-    prediction: 'Strategic plan targets 600 data scientists/AI experts by 2027. Current headcount ~280. Requires 320 net additions over 24 months — challenging in competitive Italian tech market.',
-    actionNarrative: 'Launch dedicated data science academy with 3 Italian university partnerships (Politecnico di Milano, Bologna, Sapienza). Offer 50 graduate scholarships with 3-year employment commitment. Target 80 hires by Q2 2026.',
+    prediction: '70% AI-assisted transactions target by 2027 requires ~230 AI/data professionals. Current headcount ~80. Requires 150+ net additions over 24 months — challenging given Lima tech market competition from fintechs and banks.',
+    actionNarrative: 'Launch Pacífico Digital Academy with 3 Peruvian university partnerships (PUCP, UNI, Universidad de Lima). Offer 30 graduate scholarships with 3-year employment commitment. Leverage Credicorp group tech talent pipeline. Target 50 hires by Q2 2026.',
     notificationOptions: [
-      { label: 'Notify CHRO', recipient: 'Chief Human Resources Officer', type: 'alert', icon: 'bell' },
-      { label: 'Email Talent Acquisition', recipient: 'Talent Acquisition Team', type: 'email', icon: 'mail' },
-      { label: 'Schedule University Partnerships', recipient: 'University Relations', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de RRHH', recipient: 'Gerente de Recursos Humanos', type: 'alert', icon: 'bell' },
+      { label: 'Email Adquisición de Talento', recipient: 'Equipo de Adquisición de Talento', type: 'email', icon: 'mail' },
+      { label: 'Schedule University Partnerships', recipient: 'Relaciones Universitarias', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Actuarial Model Modernization',
+    title: 'Actuarial Model Modernization — IFRS 17',
     confidence: 90,
-    description: `IFRS 17 and Solvency II require increasingly sophisticated actuarial models. ~120 actuaries managing ${cs()}40.1bn Life reserves with model run times averaging 4 hours.`,
+    description: `IFRS 17 requires sophisticated actuarial models for Life reserves (Pacífico is #1 in annuities). Current model run times averaging 3.5 hours limit scenario analysis for SBS and SMV reporting.`,
     actionLabel: 'Procure Cloud Platform',
     type: 'opportunity',
-    impact: '4hr → 30min model runs',
+    impact: '3.5hr → 25min model runs',
     actionType: 'accelerate',
-    prediction: `IFRS 17 and Solvency II require increasingly sophisticated actuarial models. Current team of ~120 actuaries managing ${cs()}40.1bn Life reserves and ${cs()}6.8bn Non-Life portfolio. Model run times averaging 4 hours limit scenario analysis frequency.`,
-    actionNarrative: `Procure cloud-based actuarial platform to reduce model run time from 4 hours to 30 minutes. Enable daily CSM monitoring (currently monthly). Budget ${cs()}8m for 18-month modernization program.`,
+    prediction: `IFRS 17 transition demands faster actuarial modeling for Rentas Vitalicias (annuities) and Life reserves. Current team of ~45 actuaries with model run times of 3.5 hours limiting scenario analysis. SBS requires quarterly solvency reporting with increasing granularity.`,
+    actionNarrative: `Procure cloud-based actuarial platform to reduce model run time from 3.5 hours to 25 minutes. Enable daily CSM monitoring for Life/Annuities (currently monthly). Budget ${cs()}5m for 18-month modernization. Align with Credicorp group IT infrastructure.`,
     notificationOptions: [
-      { label: 'Send to Chief Actuary', recipient: 'Chief Actuary', type: 'alert', icon: 'bell' },
-      { label: 'Email IT Architecture Board', recipient: 'IT Architecture Board', type: 'email', icon: 'mail' },
-      { label: 'Schedule RFP Kickoff', recipient: 'Procurement Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Actuario Jefe', recipient: 'Actuario Jefe', type: 'alert', icon: 'bell' },
+      { label: 'Email Comité de Arquitectura TI', recipient: 'Comité de Arquitectura TI', type: 'email', icon: 'mail' },
+      { label: 'Schedule RFP Kickoff', recipient: 'Equipo de Adquisiciones', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Agency Network Digital Enablement',
-    confidence: 84,
-    description: '1,800 agency points handling 88% of distribution. Agent digital adoption at 45% — below 70% target. Each +10% adoption reduces issuance time by 35%.',
-    actionLabel: 'Deploy Digital Dashboard',
+    title: 'BCP/Yape Embedded Insurance Channel Expansion',
+    confidence: 85,
+    description: `BCP branch network (1,800+ locations) and Yape (15M+ users) represent massive embedded insurance distribution opportunity. Current insurance penetration at 8% — well below 20% potential.`,
+    actionLabel: 'Deploy Embedded Insurance Roadmap',
     type: 'opportunity',
-    impact: '35% faster policy issuance',
+    impact: '20% Yape penetration target',
     actionType: 'accelerate',
-    prediction: '1,800 agency points handling 88% of distribution. Agent digital adoption at 45% — below 70% target. Each +10% digital adoption reduces policy issuance time by 35% and improves cross-sell by 12%.',
-    actionNarrative: `Deploy Agent Digital Dashboard to remaining 990 agencies by Q2 2026. Pilot AI-assisted underwriting recommendations for top 200 agencies. Budget ${cs()}3.5m for device refresh and connectivity.`,
+    prediction: `BCP/Yape embedded insurance at 8% penetration. Each 1% uplift = ~${cs()}30m in premium volume. "Seguros para Todos" products from ${cs()}1 create frictionless digital distribution. BCP branch advisors need insurance product training — current certification at 35%.`,
+    actionNarrative: `Deploy 18-month embedded insurance roadmap: Phase 1 (Q1-Q2 2026) — 5 new Yape micro-products. Phase 2 (Q3-Q4 2026) — BCP branch insurance kiosks in top 200 locations. Budget ${cs()}8m for platform integration and advisor training. Target 15% penetration by year-end.`,
     notificationOptions: [
-      { label: 'Notify Head of Distribution', recipient: 'Head of Distribution', type: 'alert', icon: 'bell' },
-      { label: 'Email Agency Relations', recipient: 'Agency Relations Team', type: 'email', icon: 'mail' },
-      { label: 'Schedule Pilot Kickoff', recipient: 'Digital Transformation Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Gerente de Canales', recipient: 'Gerente de Canales Digitales', type: 'alert', icon: 'bell' },
+      { label: 'Email Equipo BCP Alianza', recipient: 'Equipo de Alianza BCP', type: 'email', icon: 'mail' },
+      { label: 'Schedule Roadmap Kickoff', recipient: 'Comité de Transformación Digital', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -386,53 +386,53 @@ const planningRecommendations: Recommendation[] = [
 const ocmRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'Partner Bank Integration Change Management',
+    title: 'BCP Branch Insurance Sales Training & Adoption',
     confidence: 87,
-    description: 'Partner Distribution integration affecting 3,000 branch staff. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
+    description: 'BCP branch network integration affecting 5,000+ branch staff selling Pacífico products. Insurance certification completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100.',
     actionLabel: 'Activate Training Bootcamp',
     type: 'risk',
-    impact: '42% vs 70% training target',
+    impact: '35% vs 70% training target',
     actionType: 'escalate',
-    prediction: 'Partner Distribution integration affecting 3,000 branch staff selling Enterprise products. Training completion at 42% — below 70% Q4 2025 target. Product knowledge scores averaging 62/100.',
-    actionNarrative: 'Activate intensive 2-week training bootcamp for 500 Partner Bank advisors in Q1 2026. Deploy digital learning platform with insurance product certification. Pair top 100 Partner Bank performers with Enterprise agency mentors.',
+    prediction: 'BCP branch insurance integration affecting 5,000+ branch advisors selling Pacífico products. Training completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100. Insurance cross-sell rate at only 3% of banking interactions.',
+    actionNarrative: 'Activate intensive 2-week insurance training bootcamp for 800 BCP advisors in Q1 2026. Deploy Credicorp digital learning platform with Pacífico product certification. Pair top 150 BCP performers with Pacífico underwriting mentors. Set 8% cross-sell target.',
     notificationOptions: [
-      { label: 'Send to Head of Distribution', recipient: 'Head of Distribution', type: 'alert', icon: 'bell' },
-      { label: 'Email Partner Bank Training Director', recipient: 'Partner Bank Training Director', type: 'email', icon: 'mail' },
-      { label: 'Schedule Joint Steering', recipient: 'Partner Bank-Enterprise Steering Committee', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Distribución', recipient: 'Gerente de Distribución', type: 'alert', icon: 'bell' },
+      { label: 'Email Director de Capacitación BCP', recipient: 'Director de Capacitación BCP', type: 'email', icon: 'mail' },
+      { label: 'Schedule Joint Steering', recipient: 'Comité Directivo BCP-Pacífico', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '2',
-    title: 'Digital Claims Adoption Resistance',
-    confidence: 82,
-    description: 'Digital FNOL adoption at 35% vs 60% target. Agent resistance driven by perceived disintermediation with 28% of agents concerned about reduced claims role.',
-    actionLabel: 'Launch Champion Program',
+    title: 'Digital FNOL Adoption — Broker Resistance',
+    confidence: 83,
+    description: 'Digital FNOL adoption at 50% for minor claims but only 20% for broker-submitted claims. Traditional broker resistance driven by perceived disintermediation — 32% of brokers concerned about reduced role.',
+    actionLabel: 'Launch Broker Champion Program',
     type: 'risk',
-    impact: '35% vs 60% adoption gap',
+    impact: '20% vs 50% broker adoption gap',
     actionType: 'mitigate',
-    prediction: 'Digital FNOL adoption at 35% vs 60% target. Agent resistance driven by perceived disintermediation. Survey shows 28% of agents concerned about reduced role in claims process.',
-    actionNarrative: 'Reframe digital FNOL as agent empowerment tool — show agents how digital intake frees 4 hours/week for value-added client advisory. Launch agent champion program with 50 early adopters.',
+    prediction: 'Digital FNOL at 50% for direct customers but only 20% for broker channel. Traditional brokers resist digital intake — survey shows 32% concerned about reduced claims advisory role. Broker channel represents 45% of P&C premiums.',
+    actionNarrative: 'Reframe digital FNOL as broker empowerment tool — demonstrate how digital intake frees 5 hours/week for client advisory and retention. Launch broker champion program with 30 early adopters in Lima. Provide broker portal with real-time claims tracking dashboard.',
     notificationOptions: [
-      { label: 'Notify Change Management Lead', recipient: 'Change Management Lead', type: 'alert', icon: 'bell' },
-      { label: 'Email Agent Council', recipient: 'Agent Council', type: 'email', icon: 'mail' },
-      { label: 'Schedule Roadshow Planning', recipient: 'Change Communications Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Notify Líder de Gestión del Cambio', recipient: 'Líder de Gestión del Cambio', type: 'alert', icon: 'bell' },
+      { label: 'Email Consejo de Corredores', recipient: 'Consejo de Corredores', type: 'email', icon: 'mail' },
+      { label: 'Schedule Roadshow Planning', recipient: 'Equipo de Comunicación del Cambio', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
     id: '3',
-    title: 'Health Platform Health Ecosystem Change',
+    title: '"Seguros para Todos" Distribution Change Management',
     confidence: 85,
-    description: 'Health Platform expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026 with Health Services digital platform requiring workflow redesign for 2,400 health professionals.',
+    description: `"Seguros para Todos" micro-insurance expansion via Yape ecosystem requires change management for 2,000+ Yape agents transitioning from payments-only to insurance distribution across 8 provinces.`,
     actionLabel: 'Deploy Readiness Assessment',
     type: 'risk',
-    impact: '2,400 staff workflow redesign',
+    impact: '2,000+ agent workflow redesign',
     actionType: 'investigate',
-    prediction: 'Health Platform expanding from 51 to 54+ medical centres. 180 new clinical staff joining in 2026. Integration with Health Services digital platform requires workflow redesign for 2,400 health professionals.',
-    actionNarrative: 'Deploy change readiness assessment across all 51 centres. Identify 12 change champions (1 per region). Launch Health Services-Health Platform joint operating model workshops. Create clinical-digital bridge training program.',
+    prediction: '"Seguros para Todos" expansion requires Yape agents in provinces to understand and sell micro-insurance products. Current product knowledge at basic level — agents trained only on payment services. Cultural shift needed from transactional to advisory interactions.',
+    actionNarrative: 'Deploy change readiness assessment across 8 target provinces. Identify 16 change champions (2 per province) from top-performing Yape agents. Launch simplified insurance product training via mobile learning app. Create incentive structure linking micro-insurance sales to Yape agent commissions.',
     notificationOptions: [
-      { label: 'Send to Health Platform COO', recipient: 'Health Platform COO', type: 'alert', icon: 'bell' },
-      { label: 'Email Clinical Directors', recipient: 'Clinical Directors Network', type: 'email', icon: 'mail' },
-      { label: 'Schedule Readiness Assessment', recipient: 'Health Operations Team', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Yape Seguros', recipient: 'Gerente de Yape Seguros', type: 'alert', icon: 'bell' },
+      { label: 'Email Gerentes Provinciales', recipient: 'Gerentes Provinciales Yape', type: 'email', icon: 'mail' },
+      { label: 'Schedule Readiness Assessment', recipient: 'Equipo de Operaciones Yape', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -459,28 +459,28 @@ const typeConfig = {
 };
 
 const actionMessages: Record<string, { title: string; description: string }> = {
-  'Launch Pricing Review': { title: 'Pricing Review Initiated', description: 'Non-Motor pricing review launched for Fire/Property and General TPL segments.' },
-  'Commission Strategic Review': { title: 'Strategic Review Commissioned', description: 'Health segment 2027 target uplift review initiated. Health Platform expansion analysis underway.' },
-  'Review Asset Allocation': { title: 'Asset Allocation Review Started', description: 'Alternative investments uplift analysis in progress. Infrastructure debt evaluation initiated.' },
-  'Activate Partner Bank Expansion': { title: 'Partner Bank Expansion Activated', description: 'Co-branded product launch and advisor training program initiated for Partner Bank network.' },
-  'Deploy Photo AI Assessment': { title: 'Photo AI Deployment Started', description: 'AI damage assessment expanding to hail and flood scenarios. 87% accuracy on minor collisions.' },
-  'Scale Telematics Rollout': { title: 'Telematics Scaling Initiated', description: 'Smart Move rollout accelerated. 500K box production commissioned from Telematics Division.' },
-  'Integrate AI Triage': { title: 'AI Triage Integration Started', description: 'Health Services-Health Platform claims system integration initiated. Telehealth pilot planned.' },
-  'Model Capital Reallocation': { title: 'Capital Model Running', description: `${cs()}400m reallocation model initiated. Infrastructure debt yield analysis in progress.` },
-  'Evaluate ILS Alternatives': { title: 'ILS Evaluation Started', description: `Insurance-Linked Securities analysis for ${cs()}500m cat exposure initiated.` },
-  'Prepare Refinancing Roadshow': { title: 'Roadshow Preparation Started', description: `${cs()}500m Tier 2 refinancing roadshow being prepared for H1 2026.` },
-  'Engage DORA Gap Assessment': { title: 'DORA Assessment Engaged', description: 'Big4 DORA gap assessment engagement initiated. ICT risk register compilation started.' },
-  'Pre-prepare FY25 Package': { title: 'IFRS 17 Package Started', description: 'FY25 disclosure package preparation initiated. CSM sensitivity analysis underway.' },
-  'Commission CSRD Readiness': { title: 'CSRD Readiness Commissioned', description: 'External assurance provider engagement for CSRD readiness initiated.' },
-  'Set Stretch Target': { title: 'Stretch Target Set', description: 'Motor CoR 93.5% stretch target cascaded to regional underwriting teams.' },
-  'Uplift 2026 KR': { title: 'KR Uplift Approved', description: `Health KR uplifted to ${cs()}1.2bn. Digital health consultation KR added.` },
-  'Set UL Mix KR': { title: 'UL Mix KR Set', description: 'Unit-Linked 15% mix target set for Q1 2026. Partner Bank Life sales KR cascaded.' },
-  'Launch DS Academy': { title: 'DS Academy Launched', description: 'Data science academy with university partnerships initiated. 50 scholarships planned.' },
-  'Procure Cloud Platform': { title: 'Cloud Platform RFP Initiated', description: `Actuarial cloud platform procurement started. ${cs()}8m budget allocated.` },
-  'Deploy Digital Dashboard': { title: 'Digital Dashboard Deployment Started', description: 'Agent Digital Dashboard rollout to 990 agencies initiated.' },
-  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive bootcamp for 500 Partner Bank advisors scheduled for Q1 2026.' },
-  'Launch Champion Program': { title: 'Champion Program Launched', description: 'Digital FNOL agent champion program initiated with 50 early adopters.' },
-  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 51 Health Platform centres initiated.' }
+  'Launch Underwriting Review': { title: 'Underwriting Review Initiated', description: 'Auto and Property/Fire underwriting review launched across Ramos Generales portfolio. Predictive analytics deployment for SME risk selection underway.' },
+  'Activate Yape Integration': { title: 'Yape Integration Activated', description: 'Embedded insurance integration with Yape accelerated. 3 new micro-products and BCP advisor training program initiated.' },
+  'Review Asset Allocation': { title: 'Asset Allocation Review Started', description: 'Peruvian sovereign rebalancing analysis in progress. Infrastructure debt and green bond evaluation initiated.' },
+  'Expand Provincial Coverage': { title: 'Provincial Expansion Launched', description: '"Seguros para Todos" expansion to 8 additional provinces via Yape agent network initiated.' },
+  'Deploy AI Damage Assessment': { title: 'AI Damage Assessment Deployed', description: 'AI photo damage assessment extended to medium-severity auto claims. SBS-compliant automated payout workflow integration underway.' },
+  'Scale Telemedicine Platform': { title: 'Telemedicine Scaling Initiated', description: 'Telemedicine platform scaling to 30% of routine consultations. AI symptom checker deployment planned.' },
+  'Automate SOAT Workflow': { title: 'SOAT Automation Started', description: 'End-to-end SOAT issuance automation via Yape and BCP channels initiated. Straight-through processing for renewals underway.' },
+  'Model Capital Reallocation': { title: 'Capital Model Running', description: `${cs()}180m reallocation model initiated. Infrastructure credit yield analysis aligned with Credicorp sustainability mandate.` },
+  'Evaluate Cat Bond Alternatives': { title: 'Cat Bond Evaluation Started', description: `Catastrophe bond analysis for ${cs()}150m seismic exposure initiated. El Niño flood parametric triggers under review.` },
+  'Prepare Refinancing Strategy': { title: 'Refinancing Strategy Started', description: `${cs()}200m refinancing strategy being prepared for H1 2026 leveraging Credicorp group rating.` },
+  'Engage SBS Gap Assessment': { title: 'SBS Assessment Engaged', description: 'External auditor engaged for SBS examination readiness. Cybersecurity gap remediation and SOAT incident evidence preparation underway.' },
+  'Pre-prepare FY25 Package': { title: 'IFRS 17 Package Started', description: 'FY25 IFRS 17 disclosure package for Life/Annuities preparation initiated. CSM sensitivity analysis for Rentas Vitalicias underway.' },
+  'Commission ESG Readiness Review': { title: 'ESG Readiness Review Commissioned', description: 'Credicorp-aligned ESG readiness review initiated. Financed emissions reduction roadmap from 329K tCO2e baseline in development.' },
+  'Set Stretch Target': { title: 'Stretch Target Set', description: 'Auto loss ratio 54% stretch target cascaded to regional underwriting teams across Lima, Arequipa, and Trujillo.' },
+  'Uplift 2026 KR': { title: 'KR Uplift Approved', description: 'Salud KR uplifted to 500K new members. Oncology screening and telemedicine KRs added.' },
+  'Set Investment-Linked KR': { title: 'Investment-Linked KR Set', description: 'Investment-linked products 20% mix target set for Q1 2026. BCP bancassurance Life sales KR cascaded.' },
+  'Launch Digital Academy': { title: 'Digital Academy Launched', description: 'Pacífico Digital Academy with Peruvian university partnerships initiated. 30 scholarships planned via Credicorp pipeline.' },
+  'Procure Cloud Platform': { title: 'Cloud Platform RFP Initiated', description: `Actuarial cloud platform procurement started. ${cs()}5m budget allocated for IFRS 17 model modernization.` },
+  'Deploy Embedded Insurance Roadmap': { title: 'Embedded Insurance Roadmap Deployed', description: 'BCP/Yape embedded insurance 18-month roadmap launched. Phase 1: 5 new Yape micro-products by Q2 2026.' },
+  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive insurance bootcamp for 800 BCP advisors scheduled for Q1 2026. Credicorp digital learning platform deployed.' },
+  'Launch Broker Champion Program': { title: 'Broker Champion Program Launched', description: 'Digital FNOL broker champion program initiated with 30 early adopters in Lima. Broker portal with real-time claims tracking planned.' },
+  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 8 target provinces initiated for "Seguros para Todos" Yape agent transition.' }
 };
 
 const recommendationsByAgent: Record<AgentType, Recommendation[]> = {
