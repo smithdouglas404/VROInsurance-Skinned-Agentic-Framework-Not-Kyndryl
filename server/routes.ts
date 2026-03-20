@@ -3677,117 +3677,203 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           };
         });
 
-      const coveredDivisions = new Set(dbAlerts.map(a => a.division));
-
       const divisions = await storage.getDivisions();
-      const uncoveredDivisions = divisions.filter(d => !coveredDivisions.has(d.name) && !coveredDivisions.has(d.id));
+      const allProjects = await storage.getProjects();
+      const allKpis = await storage.getKpis();
+      const allOkrs = await storage.getOkrs();
+      const allRisks = await storage.getEnterpriseRisks();
 
       const generatedAlerts: AIAlertResponse[] = [];
       let alertIdx = 0;
 
-      if (uncoveredDivisions.length > 0) {
-        const allKpis = await storage.getKpis();
-        const allOkrs = await storage.getOkrs();
+      const atRiskProjects = allProjects.filter(p => p.status === 'at-risk' || p.status === 'delayed');
+      const activeProjects = allProjects.filter(p => p.status === 'active' || p.status === 'at-risk' || p.status === 'delayed');
 
-        for (const div of uncoveredDivisions) {
-          const divKpis = allKpis.filter(k => k.businessUnitId === div.id);
-          const divOkrs = allOkrs.filter(o => o.businessUnitId === div.id);
-
-          const underperformingKpis = divKpis.filter(k => {
-            const current = parseFloat(String(k.currentValue || '0'));
-            const target = parseFloat(String(k.targetValue || '0'));
-            if (!target) return false;
-            return current / target < 0.85;
-          });
-
-          if (underperformingKpis.length > 0) {
-            const kpi = underperformingKpis[0];
-            const current = parseFloat(String(kpi.currentValue || '0'));
-            const target = parseFloat(String(kpi.targetValue || '0'));
-            const pct = target ? Math.round((current / target) * 100) : 0;
-            const confidence = 78 + (pct % 15);
-            generatedAlerts.push({
-              id: `gen-${div.id}-kpi-${alertIdx++}`,
-              type: 'prediction',
-              severity: pct < 70 ? 'critical' : 'warning',
-              title: `${kpi.name} Below Target`,
-              description: `${kpi.name} is at ${pct}% of target for ${div.name}. Current: ${current}, Target: ${target}.`,
-              metric: kpi.name,
-              value: `${current}`,
-              prediction: `At current trajectory, ${kpi.name} may end the period at ${Math.round(current * 1.05)}\u2013${Math.round(current * 1.15)}, still below the ${target} target.`,
-              recommendation: `Review resource allocation and operational bottlenecks for ${div.name}. Consider accelerating key initiatives to close the ${Math.round(target - current)} gap.`,
-              targetPersona: 'Division Head',
-              division: div.name,
-              timestamp: new Date(),
-              confidence,
-              source: 'KPI Analytics Engine',
-              actions: [
-                { label: 'View KPI Details', type: 'primary' },
-                { label: 'Request Analysis', type: 'secondary' },
-              ],
-              notifications: [],
-            });
-          }
-
-          const laggingOkrs = divOkrs.filter(o => {
-            const progress = parseFloat(String(o.overallProgress || '0'));
-            return progress > 0 && progress < 60;
-          });
-
-          if (laggingOkrs.length > 0) {
-            const okr = laggingOkrs[0];
-            const progress = parseFloat(String(okr.overallProgress || '0'));
-            const confidence = 72 + (Math.round(progress) % 18);
-            generatedAlerts.push({
-              id: `gen-${div.id}-okr-${alertIdx++}`,
-              type: 'recommendation',
-              severity: progress < 30 ? 'critical' : 'warning',
-              title: `OKR Progress Behind Schedule`,
-              description: `"${okr.objective}" for ${div.name} is at ${Math.round(progress)}% progress, which is behind the expected pace.`,
-              metric: 'OKR Progress',
-              value: `${Math.round(progress)}%`,
-              prediction: `Without intervention, this objective may reach only ${Math.round(progress * 1.3)}\u2013${Math.round(progress * 1.6)}% by end of period.`,
-              recommendation: `Prioritize key results under "${okr.objective}" and consider removing blockers. A focused sprint could help close the gap for ${div.name}.`,
-              targetPersona: 'Portfolio Manager',
-              division: div.name,
-              timestamp: new Date(),
-              confidence,
-              source: 'OKR Analytics Engine',
-              actions: [
-                { label: 'View OKR Details', type: 'primary' },
-                { label: 'Escalate', type: 'secondary' },
-              ],
-              notifications: [],
-            });
-          }
-
-          if (underperformingKpis.length === 0 && laggingOkrs.length === 0 && (divKpis.length > 0 || divOkrs.length > 0)) {
-            generatedAlerts.push({
-              id: `gen-${div.id}-info-${alertIdx++}`,
-              type: 'recommendation',
-              severity: 'info',
-              title: `${div.name} Performance On Track`,
-              description: `${div.name} division metrics are progressing well. ${divKpis.length} KPIs and ${divOkrs.length} OKRs are within expected ranges.`,
-              metric: 'Overall Performance',
-              value: 'On Track',
-              prediction: `Based on current trends, ${div.name} is projected to meet or exceed targets for this period.`,
-              recommendation: `Continue monitoring and consider opportunities to accelerate high-performing initiatives within ${div.name}.`,
-              targetPersona: 'Division Head',
-              division: div.name,
-              timestamp: new Date(),
-              confidence: 85 + (divKpis.length % 10),
-              source: 'Performance Analytics Engine',
-              actions: [
-                { label: 'View Dashboard', type: 'primary' },
-                { label: 'Export Report', type: 'secondary' },
-              ],
-              notifications: [],
-            });
-          }
-        }
+      if (atRiskProjects.length > 0) {
+        const divNames = [...new Set(atRiskProjects.map(p => {
+          const div = divisions.find(d => d.id === p.divisionId);
+          return div?.name || 'Unknown';
+        }))].join(', ');
+        generatedAlerts.push({
+          id: `gen-portfolio-risk-${alertIdx++}`,
+          type: 'prediction',
+          severity: 'critical',
+          title: `${atRiskProjects.length} Projects At Risk or Delayed`,
+          description: `Portfolio delivery risk elevated — ${atRiskProjects.length} of ${activeProjects.length} active projects flagged across ${divNames}. Combined budget exposure requires executive attention.`,
+          metric: 'Portfolio Health',
+          value: `${Math.round((atRiskProjects.length / Math.max(activeProjects.length, 1)) * 100)}% at risk`,
+          prediction: `If unresolved, ${atRiskProjects.length} delayed/at-risk projects could cascade into PI planning dependencies, impacting next quarter delivery targets across divisions.`,
+          recommendation: `Convene portfolio review with division leads from ${divNames}. Prioritize resource reallocation to critical-path items and consider scope trade-offs for lower-priority initiatives.`,
+          targetPersona: 'CTO / Portfolio Director',
+          division: 'Enterprise',
+          timestamp: new Date(),
+          confidence: 88,
+          source: 'Portfolio Analytics Engine',
+          actions: [
+            { label: 'View At-Risk Projects', type: 'primary' },
+            { label: 'Schedule Review', type: 'secondary' },
+          ],
+          notifications: [
+            { recipient: 'Portfolio Director', channel: 'email' },
+            { recipient: 'CTO', channel: 'teams' },
+          ],
+        });
       }
 
-      res.json([...dbAlerts, ...generatedAlerts]);
+      const criticalRisks = allRisks.filter(r => r.severity === 'critical' || r.severity === 'high');
+      if (criticalRisks.length > 0) {
+        const topRisk = criticalRisks[0];
+        generatedAlerts.push({
+          id: `gen-enterprise-risk-${alertIdx++}`,
+          type: 'prediction',
+          severity: 'critical',
+          title: `${criticalRisks.length} High-Severity Enterprise Risks Active`,
+          description: `Enterprise risk register shows ${criticalRisks.length} critical/high risks requiring mitigation. Top concern: "${topRisk.title || topRisk.description || 'Unmitigated risk'}".`,
+          metric: 'Enterprise Risk',
+          value: `${criticalRisks.length} critical`,
+          prediction: `Unmitigated risks compound over time — probability of impact increases 15-20% per quarter without active mitigation plans. Board visibility recommended.`,
+          recommendation: `Activate risk response plans for top ${Math.min(3, criticalRisks.length)} risks. Assign named risk owners and establish weekly mitigation tracking cadence.`,
+          targetPersona: 'CRO / Risk Committee',
+          division: 'Enterprise',
+          timestamp: new Date(),
+          confidence: 91,
+          source: 'Enterprise Risk Engine',
+          actions: [
+            { label: 'Open Risk Center', type: 'primary' },
+            { label: 'Generate Risk Report', type: 'secondary' },
+          ],
+          notifications: [
+            { recipient: 'Chief Risk Officer', channel: 'email' },
+          ],
+        });
+      }
+
+      const underperformingKpis = allKpis.filter(k => {
+        const current = parseFloat(String(k.currentValue || '0'));
+        const target = parseFloat(String(k.targetValue || '0'));
+        return target > 0 && (current / target) < 0.85;
+      });
+      const totalKpis = allKpis.filter(k => parseFloat(String(k.targetValue || '0')) > 0);
+      if (underperformingKpis.length > 0 && totalKpis.length > 0) {
+        const worstKpi = underperformingKpis.reduce((worst, k) => {
+          const wPct = parseFloat(String(worst.currentValue || '0')) / parseFloat(String(worst.targetValue || '1'));
+          const kPct = parseFloat(String(k.currentValue || '0')) / parseFloat(String(k.targetValue || '1'));
+          return kPct < wPct ? k : worst;
+        });
+        const worstPct = Math.round((parseFloat(String(worstKpi.currentValue || '0')) / parseFloat(String(worstKpi.targetValue || '1'))) * 100);
+        const affectedDivs = [...new Set(underperformingKpis.map(k => {
+          const div = divisions.find(d => d.id === k.businessUnitId);
+          return div?.name;
+        }).filter(Boolean))];
+        const kpiDivLabel = affectedDivs.length > 0 ? affectedDivs.join(', ') : 'multiple divisions';
+        generatedAlerts.push({
+          id: `gen-kpi-portfolio-${alertIdx++}`,
+          type: 'prediction',
+          severity: 'warning',
+          title: `${underperformingKpis.length} of ${totalKpis.length} KPIs Below 85% Target`,
+          description: `Cross-portfolio KPI analysis: ${underperformingKpis.length} metrics underperforming across ${kpiDivLabel}. Lowest: "${worstKpi.name}" at ${worstPct}% of target.`,
+          metric: 'KPI Portfolio Health',
+          value: `${Math.round(((totalKpis.length - underperformingKpis.length) / totalKpis.length) * 100)}% on track`,
+          prediction: `At current trajectory, ${underperformingKpis.length} KPIs will miss end-of-period targets. Cascading effect on OKR achievement likely if not corrected within 4-6 weeks.`,
+          recommendation: `Focus intervention on lowest-performing KPIs. "${worstKpi.name}" at ${worstPct}% requires immediate root-cause analysis and corrective action plan.`,
+          targetPersona: 'Division Heads',
+          division: kpiDivLabel,
+          timestamp: new Date(),
+          confidence: 84,
+          source: 'KPI Analytics Engine',
+          actions: [
+            { label: 'View KPI Dashboard', type: 'primary' },
+            { label: 'Export Analysis', type: 'secondary' },
+          ],
+          notifications: [],
+        });
+      }
+
+      const laggingOkrs = allOkrs.filter(o => {
+        const progress = parseFloat(String(o.overallProgress || '0'));
+        return progress > 0 && progress < 50;
+      });
+      const onTrackOkrs = allOkrs.filter(o => parseFloat(String(o.overallProgress || '0')) >= 50);
+      if (laggingOkrs.length > 0) {
+        const affectedDivs = [...new Set(laggingOkrs.map(o => {
+          const div = divisions.find(d => d.id === o.businessUnitId);
+          return div?.name;
+        }).filter(Boolean))];
+        generatedAlerts.push({
+          id: `gen-okr-portfolio-${alertIdx++}`,
+          type: 'recommendation',
+          severity: laggingOkrs.length > 2 ? 'critical' : 'warning',
+          title: `Strategic Objectives at Risk — ${laggingOkrs.length} OKRs Below 50%`,
+          description: `${laggingOkrs.length} strategic objectives lagging behind expected pace across ${affectedDivs.join(', ')}. ${onTrackOkrs.length} OKRs on track. Portfolio-level prioritization needed.`,
+          metric: 'OKR Achievement',
+          value: `${laggingOkrs.length} lagging`,
+          prediction: `Without reallocation, ${laggingOkrs.length} objectives risk missing Q-end targets. Cross-division resource sharing could recover 2-3 objectives within remaining timeline.`,
+          recommendation: `Conduct OKR triage session: identify which objectives can realistically be recovered vs. which should be descoped. Focus resources on highest-value outcomes.`,
+          targetPersona: 'LACE / Portfolio Management',
+          division: affectedDivs.join(', '),
+          timestamp: new Date(),
+          confidence: 82,
+          source: 'OKR Analytics Engine',
+          actions: [
+            { label: 'View OKR Status', type: 'primary' },
+            { label: 'Schedule Triage', type: 'secondary' },
+          ],
+          notifications: [],
+        });
+      }
+
+      const projectsByDiv: Record<string, typeof allProjects> = {};
+      for (const p of activeProjects) {
+        const divId = p.divisionId || 'unknown';
+        if (!projectsByDiv[divId]) projectsByDiv[divId] = [];
+        projectsByDiv[divId].push(p);
+      }
+      const overloadedDivs = Object.entries(projectsByDiv)
+        .filter(([, projs]) => projs.length >= 4)
+        .map(([divId, projs]) => ({
+          div: divisions.find(d => d.id === divId),
+          count: projs.length,
+          atRisk: projs.filter(p => p.status === 'at-risk' || p.status === 'delayed').length,
+        }))
+        .filter(d => d.div);
+      if (overloadedDivs.length > 0) {
+        const top = overloadedDivs.sort((a, b) => b.count - a.count)[0];
+        generatedAlerts.push({
+          id: `gen-capacity-${alertIdx++}`,
+          type: 'recommendation',
+          severity: 'warning',
+          title: `Resource Capacity Concern — ${overloadedDivs.length} Division${overloadedDivs.length === 1 ? '' : 's'} Overloaded`,
+          description: `${overloadedDivs.map(d => `${d.div!.name} (${d.count} projects, ${d.atRisk} at risk)`).join('; ')}. High concurrent project load increases delivery risk.`,
+          metric: 'Resource Utilization',
+          value: `${top.count} concurrent`,
+          prediction: `Divisions running ${top.count}+ concurrent initiatives historically see 35-40% higher delay rates. Recommend sequencing lower-priority work.`,
+          recommendation: `Review portfolio prioritization using WSJF scoring. Consider deferring 1-2 lower-value initiatives to create capacity for critical-path delivery.`,
+          targetPersona: 'Portfolio Director / RTE',
+          division: overloadedDivs.map(d => d.div!.name).join(', '),
+          timestamp: new Date(),
+          confidence: 79,
+          source: 'Capacity Planning Engine',
+          actions: [
+            { label: 'View Resource Map', type: 'primary' },
+            { label: 'WSJF Prioritization', type: 'secondary' },
+          ],
+          notifications: [],
+        });
+      }
+
+      const allInsights = [...dbAlerts, ...generatedAlerts];
+      const severityOrder: Record<string, number> = { critical: 0, high: 1, warning: 2, medium: 3, info: 4, low: 5, success: 6 };
+      allInsights.sort((a, b) => (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4));
+      
+      const seen = new Set<string>();
+      const deduped = allInsights.filter(a => {
+        const key = a.title;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      res.json(deduped.slice(0, 8));
     } catch (error: any) {
       console.error("Get AI alerts error:", error);
       res.status(500).json({ error: "Failed to get AI alerts" });

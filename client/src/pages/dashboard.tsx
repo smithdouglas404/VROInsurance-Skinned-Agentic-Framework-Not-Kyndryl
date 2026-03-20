@@ -613,14 +613,14 @@ function DashboardContent() {
               storageKey="overview-ai-alerts"
               defaultExpanded={true}
               icon={<Brain className="h-4 w-4 text-purple-600" />}
-              title="AI Agent Alerts"
+              title="Portfolio Insights"
               badge={<Badge variant="outline" className="text-xs">{aiAlerts.filter(a => a.severity === 'critical' || a.severity === 'warning').length} Active</Badge>}
-              summary={`${aiAlerts.filter(a => a.severity === 'critical').length} critical, ${aiAlerts.filter(a => a.severity === 'warning').length} warnings`}
+              summary={`Most significant findings across the portfolio`}
               data-testid="collapsible-ai-alerts"
             >
               <div className="space-y-3" data-testid="critical-alerts-section">
                 <p className="text-sm text-muted-foreground">
-                  100% {companyName} data — all sourced from actuals. AI agents continuously analyze financial results, regulatory deadlines, and operational KPIs.
+                  Cross-portfolio analysis — AI agents surface the most impactful insights from projects, risks, KPIs, and strategic objectives across all divisions.
                 </p>
                 <div className="space-y-3">
                   {aiAlerts.slice(0, 5).map(alert => (
