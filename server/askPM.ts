@@ -121,9 +121,13 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
   
   const companyName = companyData?.companyName || 'Insurance Group';
   
+  const currencySymbol = cs();
+  
   const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 
 All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context.
+
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 
 Your role is to:
 1. Answer questions about projects, dependencies, status, and financials
@@ -160,7 +164,11 @@ ${safeContext}${contextHint}`;
     });
 
     const textContent = message.content.find(block => block.type === 'text');
-    return textContent ? textContent.text : 'I could not generate a response. Please try again.';
+    let responseText = textContent ? textContent.text : 'I could not generate a response. Please try again.';
+    if (currencySymbol !== '€') {
+      responseText = responseText.replace(/€/g, currencySymbol);
+    }
+    return responseText;
   } catch (error: any) {
     console.error('Anthropic API error:', error);
     throw new Error(`Failed to get AI response: ${error.message}`);

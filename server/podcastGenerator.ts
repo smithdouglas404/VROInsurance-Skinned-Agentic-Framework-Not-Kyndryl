@@ -211,7 +211,10 @@ ARTs: ${arts.map(art => `${art.name} (${art.teamCount || 0} teams, vel ${art.vel
 }
 
 async function generatePodcastScript(context: string): Promise<PodcastScript> {
+  const currencySymbol = cs();
   const systemPrompt = `You write podcast scripts that sound like Google NotebookLM's famous audio overviews — two people genuinely DISCOVERING information together, reacting with real surprise and curiosity, and making complex things feel simple through analogies and "aha!" moments.
+
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 
 This podcast is called "The Transformation Wire" — it covers ${companyName}'s strategic transformation program.
 
@@ -329,7 +332,8 @@ ${context}`,
     throw new Error("Failed to parse podcast script from AI response");
   }
 
-  const parsed = JSON.parse(jsonMatch[0]);
+  const replaceCurrency = (text: string) => currencySymbol !== '€' ? text.replace(/€/g, currencySymbol) : text;
+  const parsed = JSON.parse(replaceCurrency(jsonMatch[0]));
   const rawLines = parsed.lines.map((l: any) => ({
     speaker: (l.speaker === "host" || l.speaker === "Elise" || l.speaker === "elise") ? "host" as const : "analyst" as const,
     text: l.text,

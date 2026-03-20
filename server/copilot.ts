@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Express } from 'express';
+import { getServerCurrencySymbol } from './storage';
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -23,7 +24,11 @@ export function registerCoPilotRoutes(app: Express) {
     try {
       const context: DrilldownContext = req.body;
       
+      const currencySymbol = getServerCurrencySymbol();
+      
       const systemPrompt = `You are an AI agent co-pilot for a Enterprise Transformation Office dashboard. Your role is to analyze data and provide insights as if you are the ${context.agentId.toUpperCase()} Agent.
+
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 
 Your personality traits:
 - Professional but approachable
@@ -73,15 +78,16 @@ Analyze these metrics for any issues (low confidence, at-risk items, budget over
 
       const content = message.content[0];
       if (content.type === 'text') {
+        const replaceCurrency = (text: string) => currencySymbol !== '€' ? text.replace(/€/g, currencySymbol) : text;
         try {
           const jsonMatch = content.text.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
-            const insights = JSON.parse(jsonMatch[0]);
+            const insights = JSON.parse(replaceCurrency(jsonMatch[0]));
             res.json(insights);
           } else {
             res.json({
               greeting: "I'm analyzing the data for you.",
-              situation: content.text.slice(0, 200),
+              situation: replaceCurrency(content.text.slice(0, 200)),
               concerns: [],
               recommendations: ["Continue monitoring metrics"],
               questions: ["Would you like me to drill deeper?"]
@@ -90,7 +96,7 @@ Analyze these metrics for any issues (low confidence, at-risk items, budget over
         } catch {
           res.json({
             greeting: "I'm here to help you understand this data.",
-            situation: content.text.slice(0, 200),
+            situation: replaceCurrency(content.text.slice(0, 200)),
             concerns: [],
             recommendations: ["Review the metrics carefully"],
             questions: ["What aspect would you like to explore?"]
@@ -109,8 +115,11 @@ Analyze these metrics for any issues (low confidence, at-risk items, budget over
   app.post('/api/copilot/page-summary', async (req, res) => {
     try {
       const context = req.body;
+      const currencySymbol = getServerCurrencySymbol();
       
       const systemPrompt = `You are an AI agent wizard for a Enterprise Transformation Office application. Your role is to provide a comprehensive page-level summary that helps users understand what they're looking at.
+
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 
 Your personality traits:
 - Professional and authoritative
@@ -157,10 +166,11 @@ Analyze the overall state of this page. Identify any concerns (alerts, risks, at
 
       const content = message.content[0];
       if (content.type === 'text') {
+        const replaceCurrency = (text: string) => currencySymbol !== '€' ? text.replace(/€/g, currencySymbol) : text;
         try {
           const jsonMatch = content.text.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
-            const insights = JSON.parse(jsonMatch[0]);
+            const insights = JSON.parse(replaceCurrency(jsonMatch[0]));
             res.json(insights);
           } else {
             res.json({ fallback: true });
@@ -178,8 +188,11 @@ Analyze the overall state of this page. Identify any concerns (alerts, risks, at
   app.post('/api/copilot/chat', async (req, res) => {
     try {
       const { question, context } = req.body;
+      const currencySymbol = getServerCurrencySymbol();
       
       const systemPrompt = `You are an AI co-pilot assistant for a Enterprise Transformation Office application. You are helpful, knowledgeable, and provide actionable advice.
+
+CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 
 Context:
 - Page: ${context?.pageName || 'Unknown'}
@@ -201,7 +214,11 @@ Respond conversationally but professionally. Be specific and actionable. Keep re
 
       const content = message.content[0];
       if (content.type === 'text') {
-        res.json({ response: content.text });
+        let responseText = content.text;
+        if (currencySymbol !== '€') {
+          responseText = responseText.replace(/€/g, currencySymbol);
+        }
+        res.json({ response: responseText });
       } else {
         res.json({ response: 'I apologize, I could not generate a response at this time.' });
       }
