@@ -1635,7 +1635,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDependencies(projectId: string): Promise<Dependency[]> {
-    return await db.select().from(dependencies).where(eq(dependencies.projectId, projectId));
+    const cfgId = await getActiveConfigId();
+    const [outgoing, incoming] = await Promise.all([
+      db.select().from(dependencies).where(and(eq(dependencies.projectId, projectId), eq(dependencies.configId, cfgId))),
+      db.select().from(dependencies).where(and(eq(dependencies.targetProjectId, projectId), eq(dependencies.configId, cfgId))),
+    ]);
+    const incomingMapped = incoming.map(d => ({
+      ...d,
+      id: `incoming-${d.id}`,
+      dependencyType: 'blocked-by',
+      name: d.name ? `[Incoming] ${d.name}` : '[Incoming dependency]',
+      targetProjectId: d.projectId,
+      projectId: projectId,
+    }));
+    return [...outgoing, ...incomingMapped];
   }
 
   async getAllDependencies(): Promise<Dependency[]> {

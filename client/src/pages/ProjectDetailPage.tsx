@@ -7,7 +7,8 @@ import { useDivision } from "@/hooks/useCompanyData";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  ArrowLeft, 
+  ArrowLeft,
+  ArrowRight,
   Target, 
   Users, 
   Calendar, 
@@ -440,7 +441,7 @@ export default function ProjectDetailPage() {
             <div className="text-right">
               <p className="text-sm text-gray-500">PI {project.currentPI} of {project.totalPIs}</p>
               <p className="text-2xl font-bold text-purple-600">
-                ${(project.financials.roi.projected / 1000000).toFixed(1)}M ROI
+                {cSym}{(project.financials.roi.projected / 1000000).toFixed(1)}M ROI
               </p>
             </div>
             <Button 
@@ -1050,12 +1051,15 @@ export default function ProjectDetailPage() {
                               dep.health === 'yellow' ? 'bg-amber-500' :
                               'bg-red-500'
                             }`} />
-                            <Badge variant="outline" className="text-xs uppercase">{dep.type.replace('-', ' ')}</Badge>
-                            <span className="font-semibold">{targetProject?.name || dep.name || dep.targetProjectId || 'External Dependency'}</span>
+                            <Badge variant="outline" className={`text-xs uppercase ${dep.type === 'blocked-by' ? 'border-orange-300 text-orange-700' : ''}`}>{dep.type.replace('-', ' ')}</Badge>
+                            <span className="font-semibold">{targetProject?.name || dep.name?.replace('[Incoming] ', '') || dep.targetProjectId || 'External Dependency'}</span>
                           </div>
                           <div className="text-xs text-gray-500 mb-2 flex items-center gap-1">
-                            <span>From:</span>
-                            <span className="font-medium text-blue-600">{project.name}</span>
+                            {dep.type === 'blocked-by' ? (
+                              <><ArrowLeft className="h-3 w-3" /><span>Depends on this project</span></>
+                            ) : (
+                              <><ArrowRight className="h-3 w-3" /><span>This project depends on</span></>
+                            )}
                           </div>
                           <p className="text-sm text-gray-700 mb-2">{dep.description}</p>
                           {dep.impactIfDelayed && (
@@ -1071,7 +1075,7 @@ export default function ProjectDetailPage() {
                             <div className="mt-2 flex items-center gap-2">
                               <DollarSign className="h-4 w-4 text-red-600" />
                               <span className="text-sm font-medium text-red-700">
-                                ${(dep.financialImpact / 1000000).toFixed(1)}M financial impact
+                                {cSym}{(dep.financialImpact / 1000000).toFixed(1)}M financial impact
                               </span>
                             </div>
                           )}
@@ -1146,7 +1150,7 @@ export default function ProjectDetailPage() {
                   <div className="p-4 bg-purple-50 rounded-lg text-center">
                     <p className="text-sm text-gray-600">Projected ROI</p>
                     <p className="text-2xl font-bold text-purple-700">
-                      ${(project.financials.roi.projected / 1000000).toFixed(1)}M
+                      {cSym}{(project.financials.roi.projected / 1000000).toFixed(1)}M
                     </p>
                   </div>
                   
