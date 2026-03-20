@@ -50,7 +50,7 @@ import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleComm
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { UnipolLogo } from "@/components/UnipolLogo";
-import { useAIAlerts, useClimateData } from "@/hooks/useUnipolData";
+import { useAIAlerts, useClimateData, useRiskData } from "@/hooks/useUnipolData";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
@@ -466,6 +466,7 @@ function DashboardContent() {
     const [activeTab, setActiveTab] = useState("overview");
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState<{type: string; id: string} | null>(null);
+  const [riskReportAlert, setRiskReportAlert] = useState<typeof aiAlerts[number] | null>(null);
   
   const { state, toggleLive, forceUpdate } = useSimulation();
   
@@ -473,6 +474,7 @@ function DashboardContent() {
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: climateData } = useClimateData();
+  const { data: riskData } = useRiskData();
   const { companyName } = useCompanyConfig();
 
   const emissionsReduction = climateData?.headline?.operationalFootprintReduction?.value
@@ -629,7 +631,38 @@ function DashboardContent() {
                       alert={alert}
                       accentColor={cssVar.brandPrimary}
                       onAction={(alertId, action) => {
-                        toast.success(`Action "${action}" triggered for alert ${alertId}`);
+                        const alertData = aiAlerts.find(a => a.id === alertId);
+                        if (action === 'Open Risk Center') {
+                          const category = alertData?.title?.toLowerCase().includes('credit') ? 'credit'
+                            : alertData?.title?.toLowerCase().includes('liquidity') ? 'liquidity'
+                            : alertData?.title?.toLowerCase().includes('market') ? 'market'
+                            : alertData?.title?.toLowerCase().includes('insurance') ? 'insurance'
+                            : '';
+                          navigate(`/risk${category ? `?highlight=${category}` : ''}`);
+                        } else if (action === 'Generate Risk Report') {
+                          if (alertData) setRiskReportAlert(alertData);
+                        } else if (action === 'View At-Risk Projects') {
+                          navigate('/dashboard/pmo');
+                        } else if (action === 'View KPI Dashboard') {
+                          navigate('/dashboard/finops');
+                        } else if (action === 'View OKR Status') {
+                          navigate('/dashboard/okr');
+                        } else if (action === 'View Resource Map') {
+                          navigate('/dashboard/planning');
+                        } else if (action === 'Schedule Review' || action === 'Schedule Triage') {
+                          if (alertData) setRiskReportAlert(alertData);
+                        } else if (action === 'Export Analysis') {
+                          if (alertData) setRiskReportAlert(alertData);
+                        } else if (action === 'WSJF Prioritization') {
+                          navigate('/dashboard/planning');
+                        } else {
+                          if (alertData) {
+                            setRiskReportAlert(alertData);
+                          } else {
+                            setDrillDownEntity({ type: 'alert-action', id: `${alertId}-${action}` });
+                            setDrillDownOpen(true);
+                          }
+                        }
                       }}
                       onNotify={(alertId, recipient, channel) => {
                         toast.success(`Notification sent to ${recipient} via ${channel}`);
@@ -935,6 +968,174 @@ function DashboardContent() {
           setDrillDownEntity({ type, id });
         }}
       />
+
+      <Sheet open={!!riskReportAlert} onOpenChange={(open) => { if (!open) setRiskReportAlert(null); }}>
+        <SheetContent className="sm:max-w-lg overflow-y-auto" data-testid="sheet-risk-report">
+          <SheetHeader>
+            <SheetTitle data-testid="text-risk-report-title">Risk Report</SheetTitle>
+          </SheetHeader>
+          {riskReportAlert && (
+            <div className="space-y-4 mt-4">
+              <div className="flex items-center gap-2">
+                <Badge variant={riskReportAlert.severity === 'critical' ? 'destructive' : 'secondary'} data-testid="badge-report-severity">
+                  {riskReportAlert.severity}
+                </Badge>
+                <Badge variant="outline" data-testid="badge-report-type">{riskReportAlert.type}</Badge>
+                <span className="text-sm text-muted-foreground ml-auto">Confidence: {riskReportAlert.confidence}%</span>
+              </div>
+
+              <div>
+                <h3 className="font-semibold text-lg" data-testid="text-report-alert-title">{riskReportAlert.title}</h3>
+                <p className="text-sm text-muted-foreground mt-1">{riskReportAlert.description}</p>
+              </div>
+
+              <div className="p-3 bg-purple-50 rounded-lg border border-purple-100">
+                <p className="text-xs font-semibold text-purple-700 uppercase tracking-wide mb-1">Prediction</p>
+                <p className="text-sm text-gray-800" data-testid="text-report-prediction">{riskReportAlert.prediction}</p>
+              </div>
+
+              <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
+                <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-1">Recommendation</p>
+                <p className="text-sm text-gray-800" data-testid="text-report-recommendation">{riskReportAlert.recommendation}</p>
+              </div>
+
+              <div className="p-3 bg-gray-50 rounded-lg border">
+                <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Key Metrics</p>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Metric:</span>
+                    <span className="ml-1 font-medium" data-testid="text-report-metric">{riskReportAlert.metric}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Value:</span>
+                    <span className="ml-1 font-medium" data-testid="text-report-value">{riskReportAlert.value}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Division:</span>
+                    <span className="ml-1 font-medium" data-testid="text-report-division">{riskReportAlert.division}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Target:</span>
+                    <span className="ml-1 font-medium" data-testid="text-report-target">{riskReportAlert.targetPersona}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Source:</span>
+                    <span className="ml-1 font-medium" data-testid="text-report-source">{riskReportAlert.source}</span>
+                  </div>
+                </div>
+              </div>
+
+              {riskData?.categories && (() => {
+                const severityCounts = { high: 0, medium: 0, low: 0 };
+                const relatedCategories: { name: string; severity: string; subRisks: { name: string; severity: string; trend: string }[] }[] = [];
+                const alertTitle = riskReportAlert.title.toLowerCase();
+                for (const cat of riskData.categories) {
+                  const matchesCategory = alertTitle.includes(cat.id) || alertTitle.includes(cat.name.toLowerCase().replace(' risk', ''));
+                  for (const sr of cat.subRisks || []) {
+                    if (sr.severity === 'high') severityCounts.high++;
+                    else if (sr.severity === 'medium') severityCounts.medium++;
+                    else severityCounts.low++;
+                  }
+                  if (matchesCategory) {
+                    relatedCategories.push({ name: cat.name, severity: cat.subRisks?.some((r: { name: string; severity: string; trend: string }) => r.severity === 'high') ? 'high' : 'medium', subRisks: cat.subRisks || [] });
+                  }
+                }
+                return (
+                  <>
+                    <div className="p-3 bg-amber-50 rounded-lg border border-amber-100" data-testid="section-severity-breakdown">
+                      <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-2">Enterprise Severity Breakdown</p>
+                      <div className="flex gap-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3 h-3 rounded-full bg-red-500" />
+                          <span className="text-sm font-medium">{severityCounts.high} High</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3 h-3 rounded-full bg-amber-500" />
+                          <span className="text-sm font-medium">{severityCounts.medium} Medium</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-3 h-3 rounded-full bg-green-500" />
+                          <span className="text-sm font-medium">{severityCounts.low} Low</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {relatedCategories.length > 0 && (
+                      <div className="p-3 bg-red-50 rounded-lg border border-red-100" data-testid="section-related-risks">
+                        <p className="text-xs font-semibold text-red-700 uppercase tracking-wide mb-2">Related Enterprise Risks</p>
+                        <div className="space-y-2">
+                          {relatedCategories.map((cat, ci) => (
+                            <div key={ci}>
+                              <p className="text-sm font-medium">{cat.name}</p>
+                              <div className="ml-3 mt-1 space-y-1">
+                                {cat.subRisks.slice(0, 4).map((sr, si) => (
+                                  <div key={si} className="flex items-center gap-2 text-xs">
+                                    <Badge variant={sr.severity === 'high' ? 'destructive' : 'secondary'} className="text-[10px] px-1.5 py-0">
+                                      {sr.severity}
+                                    </Badge>
+                                    <span className="text-gray-700">{sr.name}</span>
+                                    <span className={`text-[10px] ${sr.trend === 'worsening' ? 'text-red-500' : sr.trend === 'improving' ? 'text-green-500' : 'text-gray-400'}`}>
+                                      {sr.trend}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {relatedCategories.length === 0 && riskData.emergingRisks?.keyEmergingRisks?.length > 0 && (
+                      <div className="p-3 bg-red-50 rounded-lg border border-red-100" data-testid="section-emerging-risks">
+                        <p className="text-xs font-semibold text-red-700 uppercase tracking-wide mb-2">Key Emerging Risks</p>
+                        <div className="space-y-1">
+                          {riskData.emergingRisks.keyEmergingRisks.slice(0, 3).map((er: { name: string; impact: string; probability: string; horizon: string }, i: number) => (
+                            <div key={i} className="flex items-center gap-2 text-xs">
+                              <Badge variant={er.impact === 'high' ? 'destructive' : 'secondary'} className="text-[10px] px-1.5 py-0">
+                                {er.impact}
+                              </Badge>
+                              <span className="text-gray-700">{er.name}</span>
+                              <span className="text-gray-400">{er.horizon}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              <div className="flex gap-2 pt-2">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    const category = riskReportAlert.title?.toLowerCase().includes('credit') ? 'credit'
+                      : riskReportAlert.title?.toLowerCase().includes('liquidity') ? 'liquidity'
+                      : riskReportAlert.title?.toLowerCase().includes('market') ? 'market'
+                      : riskReportAlert.title?.toLowerCase().includes('insurance') ? 'insurance'
+                      : '';
+                    setRiskReportAlert(null);
+                    navigate(`/risk${category ? `?highlight=${category}` : ''}`);
+                  }}
+                  data-testid="button-report-open-risk-center"
+                >
+                  Open Risk Center
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setRiskReportAlert(null)}
+                  data-testid="button-report-close"
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

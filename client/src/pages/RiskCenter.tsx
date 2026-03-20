@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useLocation } from "wouter";
+import { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useSearch } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { usePageContext } from "@/contexts/PageContext";
 import { ArrowLeft, Shield, AlertTriangle, TrendingUp, CreditCard, Droplets, Settings, Eye, Users } from "lucide-react";
@@ -14,14 +14,32 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Responsi
 
 export default function RiskCenter() {
   const [, navigate] = useLocation();
+  const searchString = useSearch();
   const { setPageContext } = usePageContext();
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
+  const [highlightedCategory, setHighlightedCategory] = useState<string | null>(null);
+  const categoryRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: riskData = { categories: [], threeLines: [], overview: { largestExposures: [], cro: '' }, emergingRisks: { keyEmergingRisks: [], description: '' }, climateRiskCategories: [] } } = useRiskData();
   const { companyName } = useCompanyConfig();
 
-  // Update page context for Ask PM
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const highlight = params.get('highlight');
+    if (highlight) {
+      setHighlightedCategory(highlight);
+      setTimeout(() => {
+        const el = categoryRefs.current[highlight];
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+      const timer = setTimeout(() => setHighlightedCategory(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [searchString]);
+
   useEffect(() => {
     setPageContext({
       pageType: 'tool',
@@ -156,8 +174,9 @@ export default function RiskCenter() {
             <div className="grid grid-cols-1 gap-6">
               {riskData.categories.map((category) => (
                 <Card 
-                  key={category.id} 
-                  className="border-l-4 cursor-pointer hover:shadow-md transition-shadow" 
+                  key={category.id}
+                  ref={(el: HTMLDivElement | null) => { categoryRefs.current[category.id] = el; }}
+                  className={`border-l-4 cursor-pointer hover:shadow-md transition-all duration-500 ${highlightedCategory === category.id ? 'ring-2 ring-blue-400 shadow-lg' : ''}`}
                   style={{ borderLeftColor: category.color }}
                   onClick={() => handleDrillDown('risk-category', category.id)}
                   data-testid={`card-risk-category-${category.id}`}
