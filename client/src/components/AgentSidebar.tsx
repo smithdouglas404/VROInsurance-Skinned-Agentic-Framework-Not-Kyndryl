@@ -216,9 +216,9 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-2" aria-label="Dashboard navigation">
+      <nav className="flex-1 overflow-y-auto py-1.5" aria-label="Dashboard navigation">
         {!collapsed && (
-          <div className="px-3 mb-1">
+          <div className="px-3 mb-0.5">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
               Views
@@ -229,10 +229,10 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           {coreNavItems.map((item) => renderNavButton(item))}
         </div>
 
-        <div className="mx-3 my-3 border-t border-gray-200" />
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
         
         {!collapsed && (
-          <div className="px-3 mb-1">
+          <div className="px-3 mb-0.5">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               Agent Dashboards
@@ -305,7 +305,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           return agentLink;
         })}
 
-        <div className="mx-3 my-3 border-t border-gray-200" />
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
 
         {!collapsed && (
           <div className="px-3 mb-0.5">
@@ -443,8 +443,8 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
 
   return (
     <>
-      <nav className="flex-1 overflow-y-auto py-2">
-        <div className="px-3 mb-1">
+      <nav className="flex-1 overflow-y-auto py-1.5">
+        <div className="px-3 mb-0.5">
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
             Views
@@ -472,9 +472,9 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
           })}
         </div>
 
-        <div className="mx-3 my-3 border-t border-gray-200" />
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
 
-        <div className="px-3 mb-1">
+        <div className="px-3 mb-0.5">
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             Agent Dashboards
@@ -519,7 +519,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
           );
         })}
 
-        <div className="mx-3 my-3 border-t border-gray-200" />
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
 
         <div className="px-3 mb-0.5">
           <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
