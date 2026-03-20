@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link, useLocation } from 'wouter';
 import {
   Breadcrumb,
@@ -94,22 +93,24 @@ export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbPr
     <div className="px-4 md:px-8 py-2 bg-gray-50 border-b border-gray-100" data-testid="route-breadcrumb">
       <Breadcrumb>
         <BreadcrumbList>
-          {crumbs.map((crumb, i) => {
+          {crumbs.flatMap((crumb, i) => {
             const isLast = i === crumbs.length - 1;
-            return (
-              <React.Fragment key={crumb.href + i}>
-                {i > 0 && <BreadcrumbSeparator />}
-                <BreadcrumbItem>
-                  {isLast ? (
-                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                  ) : (
-                    <BreadcrumbLink asChild>
-                      <Link href={crumb.href}>{crumb.label}</Link>
-                    </BreadcrumbLink>
-                  )}
-                </BreadcrumbItem>
-              </React.Fragment>
+            const items = [];
+            if (i > 0) {
+              items.push(<BreadcrumbSeparator key={`sep-${i}`} />);
+            }
+            items.push(
+              <BreadcrumbItem key={crumb.href + i}>
+                {isLast ? (
+                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link href={crumb.href}>{crumb.label}</Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
             );
+            return items;
           })}
         </BreadcrumbList>
       </Breadcrumb>
