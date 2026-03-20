@@ -281,9 +281,9 @@ Generate a JSON response with this exact structure:
   "healthSummary": "2-3 sentence explanation of overall portfolio health",
   "keyRisks": [
     {
-      "title": "Risk title",
-      "impact": "Quantified impact (e.g., ${cs()}2.5M potential value leakage)",
-      "mitigation": "Recommended mitigation action",
+      "title": "Short risk title (max 8 words)",
+      "impact": "Quantified impact in 1 short sentence (e.g., '${cs()}2.5M potential value leakage')",
+      "mitigation": "Concise mitigation (max 12 words)",
       "severity": "high" | "medium" | "low",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-claims')"
@@ -291,17 +291,17 @@ Generate a JSON response with this exact structure:
   ],
   "opportunities": [
     {
-      "title": "Opportunity title",
-      "potentialValue": "Quantified value (e.g., ${cs()}4M acceleration opportunity)",
-      "action": "Specific action to capture value",
+      "title": "Short opportunity title (max 8 words)",
+      "potentialValue": "Quantified value in 1 short phrase (e.g., '${cs()}4M acceleration opportunity')",
+      "action": "Concise action to capture value (max 15 words)",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-telematics')"
     }
   ],
   "recommendations": [
     {
-      "action": "Specific action for leadership",
-      "rationale": "Why this matters now",
+      "action": "Concise action title (max 15 words, e.g. 'Convene Portfolio Strike Team for at-risk Claims and FinSol programs')",
+      "rationale": "Brief rationale (1 sentence, max 20 words)",
       "priority": "urgent" | "high" | "medium",
       "actionRef": "Reference like 'REVIEW_RISK:risk-id' or 'OPEN_PROJECT:project-id'"
     }

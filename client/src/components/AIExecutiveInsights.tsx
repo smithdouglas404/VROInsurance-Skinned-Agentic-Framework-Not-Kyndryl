@@ -409,13 +409,13 @@ export function AIExecutiveInsights() {
                   data-testid={`risk-card-${i}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
-                    <span className="text-sm font-medium text-gray-900">{risk.title}</span>
-                    <Badge className={`text-xs ${severityColors[risk.severity]} border`}>
+                    <span className="text-xs font-medium text-gray-900">{risk.title}</span>
+                    <Badge className={`text-[10px] ${severityColors[risk.severity]} border`}>
                       {risk.severity}
                     </Badge>
                   </div>
-                  <p className="text-xs text-red-600 font-medium mb-1">{risk.impact}</p>
-                  <p className="text-xs text-gray-600">{risk.mitigation}</p>
+                  <p className="text-[11px] text-red-600 font-medium mb-1 line-clamp-1">{risk.impact}</p>
+                  <p className="text-[11px] text-gray-600 line-clamp-1">{risk.mitigation}</p>
                   {risk.linkedEntity && (
                     <p className="text-xs mt-1 flex items-center gap-1">
                       <Shield className="h-3 w-3 text-gray-400" />
@@ -451,9 +451,9 @@ export function AIExecutiveInsights() {
                   onClick={() => handleOpportunityClick(opp)}
                   data-testid={`opportunity-card-${i}`}
                 >
-                  <span className="text-sm font-medium text-gray-900">{opp.title}</span>
-                  <p className="text-xs text-emerald-600 font-medium mt-1">{opp.potentialValue}</p>
-                  <p className="text-xs text-gray-600 mt-1">{opp.action}</p>
+                  <span className="text-xs font-medium text-gray-900">{opp.title}</span>
+                  <p className="text-[11px] text-emerald-600 font-medium mt-1">{opp.potentialValue}</p>
+                  <p className="text-[11px] text-gray-600 mt-1 line-clamp-1">{opp.action}</p>
                   {opp.linkedEntity && (
                     <p className="text-xs mt-1 flex items-center gap-1">
                       <Target className="h-3 w-3 text-gray-400" />
@@ -490,14 +490,14 @@ export function AIExecutiveInsights() {
                   data-testid={`recommendation-card-${i}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
-                    <span className="text-sm font-medium text-gray-900 group-hover:text-blue-700 transition-colors">
+                    <span className="text-xs font-medium text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-2">
                       {rec.action}
                     </span>
-                    <Badge className={`text-xs ${priorityColors[rec.priority]} shrink-0`}>
+                    <Badge className={`text-[10px] ${priorityColors[rec.priority]} shrink-0`}>
                       {rec.priority}
                     </Badge>
                   </div>
-                  <p className="text-xs text-gray-600">{rec.rationale}</p>
+                  <p className="text-[11px] text-gray-600 line-clamp-1">{rec.rationale}</p>
                   {rec.actionRef && (
                     <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
                       <ArrowUpRight className="h-3 w-3" />
