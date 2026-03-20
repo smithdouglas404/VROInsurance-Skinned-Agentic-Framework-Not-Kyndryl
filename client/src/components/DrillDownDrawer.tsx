@@ -1857,8 +1857,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                     <Badge variant="outline" className="mb-1 text-xs">
                       {internalEntityType.toUpperCase()}
                     </Badge>
-                    <h2 className="text-sm font-bold leading-snug">{displayData.entityName}</h2>
-                    <p className="text-xs text-gray-500">{displayData.bu}</p>
+                    <h2 className="text-lg font-bold">{displayData.entityName}</h2>
+                    <p className="text-sm text-gray-500">{displayData.bu}</p>
                   </div>
                 </div>
                 <Button variant="ghost" size="icon" onClick={handleClose}>
