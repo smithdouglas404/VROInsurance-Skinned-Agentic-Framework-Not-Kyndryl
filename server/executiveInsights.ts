@@ -323,7 +323,7 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
     const startTime = Date.now();
     
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const timeout = setTimeout(() => controller.abort(), 90000);
     
     let response;
     try {
@@ -353,11 +353,34 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
     } catch (parseErr) {
       const jsonMatch = cleanedJson.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        parsed = JSON.parse(jsonMatch[0]);
+        try {
+          parsed = JSON.parse(jsonMatch[0]);
+        } catch (innerErr) {
+          let repaired = jsonMatch[0];
+          const openBraces = (repaired.match(/\{/g) || []).length;
+          const closeBraces = (repaired.match(/\}/g) || []).length;
+          const openBrackets = (repaired.match(/\[/g) || []).length;
+          const closeBrackets = (repaired.match(/\]/g) || []).length;
+          repaired = repaired.replace(/,\s*([}\]])/g, '$1');
+          repaired = repaired.replace(/,\s*$/, '');
+          for (let i = 0; i < openBrackets - closeBrackets; i++) repaired += ']';
+          for (let i = 0; i < openBraces - closeBraces; i++) repaired += '}';
+          console.log('[ExecutiveInsights] Attempting JSON repair...');
+          parsed = JSON.parse(repaired);
+        }
       } else {
         throw parseErr;
       }
     }
+    
+    if (parsed.keyRisks && !Array.isArray(parsed.keyRisks)) parsed.keyRisks = [];
+    if (parsed.opportunities && !Array.isArray(parsed.opportunities)) parsed.opportunities = [];
+    if (parsed.recommendations && !Array.isArray(parsed.recommendations)) parsed.recommendations = [];
+    if (parsed.kpiHighlights && !Array.isArray(parsed.kpiHighlights)) parsed.kpiHighlights = [];
+    if (Array.isArray(parsed.keyRisks)) parsed.keyRisks = parsed.keyRisks.filter((r: any) => r && r.title);
+    if (Array.isArray(parsed.opportunities)) parsed.opportunities = parsed.opportunities.filter((o: any) => o && o.title);
+    if (Array.isArray(parsed.recommendations)) parsed.recommendations = parsed.recommendations.filter((r: any) => r && r.action);
+    if (Array.isArray(parsed.kpiHighlights)) parsed.kpiHighlights = parsed.kpiHighlights.filter((k: any) => k && k.name);
     
     const validated = ExecutiveInsightSchema.safeParse(parsed);
     if (!validated.success) {
