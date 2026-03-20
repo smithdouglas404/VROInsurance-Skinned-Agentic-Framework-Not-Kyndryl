@@ -304,12 +304,15 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           }
           return agentLink;
         })}
-      </nav>
 
-      <div className="border-t border-gray-200 pt-1 pb-1">
+        <div className="mx-3 my-3 border-t border-gray-200" />
+
         {!collapsed && (
           <div className="px-3 mb-0.5">
-            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Admin</span>
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+              Admin
+            </span>
           </div>
         )}
         <div className="px-2 space-y-1">
@@ -336,7 +339,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
             return linkEl;
           })}
         </div>
-      </div>
+      </nav>
 
       <div className="px-2 py-1 border-t border-gray-200">
         {(() => {
@@ -515,11 +518,14 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
             </Link>
           );
         })}
-      </nav>
 
-      <div className="border-t border-gray-200 pt-1 pb-1">
+        <div className="mx-3 my-3 border-t border-gray-200" />
+
         <div className="px-3 mb-0.5">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Admin</span>
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+            Admin
+          </span>
         </div>
         <div className="px-2 space-y-1">
           <Link href="/settings" onClick={closeMobile}>
@@ -535,7 +541,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
             </div>
           </Link>
         </div>
-      </div>
+      </nav>
 
       <div className="px-2 py-1 border-t border-gray-200">
         <Link href="/" onClick={closeMobile} aria-label="Switch Company">
