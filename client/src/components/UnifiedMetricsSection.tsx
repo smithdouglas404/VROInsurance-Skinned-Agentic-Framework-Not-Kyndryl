@@ -25,6 +25,17 @@ interface DashboardMetricsResponse {
   timestamp: string;
 }
 
+const PULSE_KEYFRAMES = `
+  @keyframes pulseRingBlue {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3), 0 0 8px rgba(59, 130, 246, 0.1); }
+    50% { box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.6), 0 0 20px rgba(59, 130, 246, 0.3); }
+  }
+  @keyframes pulseRingPurple {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.3), 0 0 8px rgba(147, 51, 234, 0.1); }
+    50% { box-shadow: 0 0 0 4px rgba(147, 51, 234, 0.6), 0 0 20px rgba(147, 51, 234, 0.3); }
+  }
+`;
+
 function MetricCard({ 
   metric, 
   prevValue,
@@ -46,42 +57,101 @@ function MetricCard({
   const TrendIcon = trend === 'up' ? TrendingUp : trend === 'down' ? TrendingDown : Activity;
   
   const domainColors = domain === 'VRO' 
-    ? { bg: 'bg-blue-50', border: 'border-blue-200', accent: 'text-blue-600', ring: 'ring-blue-400' }
-    : { bg: 'bg-purple-50', border: 'border-purple-200', accent: 'text-purple-600', ring: 'ring-purple-400' };
+    ? { 
+        bg: 'bg-blue-50', 
+        border: 'border-blue-200', 
+        accent: 'text-blue-600', 
+        ring: 'ring-blue-400',
+        pulseRing: 'shadow-[0_0_0_3px_rgba(59,130,246,0.5),0_0_12px_rgba(59,130,246,0.3)]',
+        flashBg: 'rgba(59, 130, 246, 0.15)',
+        pulseAnimation: 'pulseRingBlue 1.5s ease-in-out infinite',
+      }
+    : { 
+        bg: 'bg-purple-50', 
+        border: 'border-purple-200', 
+        accent: 'text-purple-600', 
+        ring: 'ring-purple-400',
+        pulseRing: 'shadow-[0_0_0_3px_rgba(147,51,234,0.5),0_0_12px_rgba(147,51,234,0.3)]',
+        flashBg: 'rgba(147, 51, 234, 0.15)',
+        pulseAnimation: 'pulseRingPurple 1.5s ease-in-out infinite',
+      };
   
+  const [isPulsing, setIsPulsing] = useState(false);
   const [showChange, setShowChange] = useState(false);
+  const [displayValue, setDisplayValue] = useState(metric.currentValue);
+  const animatingRef = useRef(false);
 
   useEffect(() => {
     if (hasChanged) {
+      setIsPulsing(true);
       setShowChange(true);
-      const timer = setTimeout(() => setShowChange(false), 4000);
-      return () => clearTimeout(timer);
+
+      if (animatingRef.current) return;
+      animatingRef.current = true;
+
+      const startVal = prevValue ?? metric.currentValue;
+      const endVal = metric.currentValue;
+      const steps = 15;
+      const stepDuration = 30;
+      let step = 0;
+
+      const interval = setInterval(() => {
+        step++;
+        const t = step / steps;
+        const eased = 1 - Math.pow(1 - t, 3);
+        setDisplayValue(Math.round(startVal + (endVal - startVal) * eased));
+        if (step >= steps) {
+          clearInterval(interval);
+          setDisplayValue(endVal);
+          animatingRef.current = false;
+        }
+      }, stepDuration);
+
+      const pulseTimer = setTimeout(() => setIsPulsing(false), 6000);
+      const changeTimer = setTimeout(() => setShowChange(false), 5000);
+      return () => {
+        clearTimeout(pulseTimer);
+        clearTimeout(changeTimer);
+        clearInterval(interval);
+        animatingRef.current = false;
+      };
+    } else {
+      setDisplayValue(metric.currentValue);
     }
   }, [hasChanged, metric.currentValue]);
 
   return (
     <motion.div
       animate={hasChanged ? { 
-        scale: [1, 1.02, 1], 
+        scale: [1, 1.04, 0.99, 1.01, 1],
+        backgroundColor: [
+          'transparent',
+          domainColors.flashBg,
+          domainColors.flashBg,
+          'transparent',
+        ],
       } : {}}
-      transition={{ duration: 0.5 }}
+      transition={{ duration: 0.8, ease: "easeOut" }}
       className={cn(
         `${domainColors.bg} ${domainColors.border} border rounded-lg p-4 transition-all hover:shadow-md cursor-pointer relative overflow-hidden`,
-        hasChanged && `ring-2 ${domainColors.ring} ring-opacity-50`
+        isPulsing && `ring-2 ${domainColors.ring} ring-opacity-75 ${domainColors.pulseRing}`,
       )}
+      style={isPulsing ? {
+        animation: domainColors.pulseAnimation,
+      } : undefined}
       data-testid={`metric-card-${metric.id}`}
       onClick={onClick}
     >
       <AnimatePresence>
         {showChange && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.3 }}
+            initial={{ opacity: 0, y: -10, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.8 }}
+            transition={{ duration: 0.4, type: "spring", stiffness: 200 }}
             className={cn(
-              "absolute top-1 right-1 px-2 py-0.5 rounded-md text-[10px] font-bold z-10 shadow-sm",
-              delta > 0 ? "bg-green-100 text-green-700 border border-green-300" : "bg-orange-100 text-orange-700 border border-orange-300"
+              "absolute top-1 right-1 px-2 py-0.5 rounded-md text-[10px] font-bold z-10 shadow-md",
+              delta > 0 ? "bg-green-100 text-green-700 border-2 border-green-400" : "bg-orange-100 text-orange-700 border-2 border-orange-400"
             )}
           >
             {prevValue} → {metric.currentValue} ({delta > 0 ? '+' : ''}{delta})
@@ -91,16 +161,32 @@ function MetricCard({
 
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-gray-700 truncate pr-2">{metric.name}</span>
-        <TrendIcon className={cn(
-          "h-4 w-4 flex-shrink-0",
-          trend === 'up' ? 'text-green-500' : trend === 'down' ? 'text-orange-500' : 'text-gray-400'
-        )} />
+        <motion.div
+          animate={isPulsing ? { rotate: [0, 15, -15, 0] } : {}}
+          transition={{ duration: 0.5 }}
+        >
+          <TrendIcon className={cn(
+            "h-4 w-4 flex-shrink-0",
+            trend === 'up' ? 'text-green-500' : trend === 'down' ? 'text-orange-500' : 'text-gray-400'
+          )} />
+        </motion.div>
       </div>
       
       <div className="flex items-baseline gap-1 mb-2">
-        <span className={cn("text-2xl font-bold", isOnTrack ? 'text-green-700' : 'text-gray-900')}>
-          {metric.currentValue}
-        </span>
+        <motion.span 
+          className={cn("text-2xl font-bold", isOnTrack ? 'text-green-700' : 'text-gray-900')}
+          animate={isPulsing ? { 
+            scale: [1, 1.15, 1],
+            color: trend === 'up' 
+              ? ['currentColor', '#059669', 'currentColor'] 
+              : trend === 'down' 
+                ? ['currentColor', '#ea580c', 'currentColor'] 
+                : undefined,
+          } : {}}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+        >
+          {displayValue}
+        </motion.span>
         <span className="text-sm text-gray-500">{metric.unit}</span>
       </div>
       
@@ -156,18 +242,14 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
     const allMetrics = [...data.vro, ...data.pmo];
     const currentMap = prevMetricsRef.current;
-    let anyChanged = false;
 
+    const snapshotForCards: Record<string, number> = {};
     for (const m of allMetrics) {
-      if (currentMap[m.id] !== undefined && currentMap[m.id] !== m.currentValue) {
-        anyChanged = true;
-        break;
+      if (currentMap[m.id] !== undefined) {
+        snapshotForCards[m.id] = currentMap[m.id];
       }
     }
-
-    if (anyChanged) {
-      setPrevValues({ ...currentMap });
-    }
+    setPrevValues(snapshotForCards);
 
     const newMap: Record<string, number> = {};
     for (const m of allMetrics) {
@@ -242,6 +324,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
   return (
     <div className="space-y-6">
+      <style>{PULSE_KEYFRAMES}</style>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
@@ -256,12 +339,12 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
         {isLive && (
           <div className="flex items-center gap-2">
             <motion.div
-              animate={{ scale: [1, 1.2, 1] }}
+              animate={{ scale: [1, 1.3, 1], opacity: [1, 0.7, 1] }}
               transition={{ repeat: Infinity, duration: 1.5 }}
               className="flex items-center gap-1"
             >
-              <span className="w-2 h-2 rounded-full bg-green-500" />
-              <span className="text-xs text-green-600 font-medium">LIVE</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]" />
+              <span className="text-xs text-green-600 font-bold">LIVE</span>
             </motion.div>
             <Database className="h-3 w-3 text-gray-400" />
             <span className="text-xs text-gray-400">DB: {lastUpdate.toLocaleTimeString()}</span>
