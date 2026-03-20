@@ -70,9 +70,180 @@ interface APIProject {
   budgetTotal: string;
 }
 
-function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: boolean): { intervention: string; impact: string; confidence: number; agentSource: string } {
+interface InterventionContext {
+  companyName: string;
+  currencySymbol: string;
+  isDefault: boolean;
+  regulatoryBody?: string;
+  industry: string;
+  strategicPlanPeriod: string;
+}
+
+const CATEGORY_KEYWORDS: Array<{
+  keywords: string[];
+  category: string;
+  agentSource: string;
+  baseConfidence: number;
+}> = [
+  { keywords: ['catastrophe', 'nat cat', 'weather', 'flood', 'storm', 'earthquake', 'hurricane', 'climate', 'seismic'], category: 'catastrophe', agentSource: 'Catastrophe Risk Agent', baseConfidence: 88 },
+  { keywords: ['cyber', 'data breach', 'information security', 'ransomware', 'phishing'], category: 'cyber', agentSource: 'Cyber Security Agent', baseConfidence: 87 },
+  { keywords: ['regulatory', 'compliance', 'conduct', 'supervisory', 'licensing', 'legal'], category: 'regulatory', agentSource: 'Regulatory Compliance Agent', baseConfidence: 85 },
+  { keywords: ['interest rate', 'rate sensitivity', 'alm', 'duration', 'yield'], category: 'interest_rate', agentSource: 'ALM Risk Agent', baseConfidence: 80 },
+  { keywords: ['credit', 'counterparty', 'default', 'reinsurance recov'], category: 'credit', agentSource: 'Credit Risk Agent', baseConfidence: 79 },
+  { keywords: ['operational', 'infrastructure', 'equipment', 'system', 'platform', 'outage', 'technology'], category: 'operational', agentSource: 'Infrastructure Resilience Agent', baseConfidence: 84 },
+  { keywords: ['reserve', 'reserving', 'liability', 'actuarial', 'ibnr', 'claims inflation'], category: 'reserving', agentSource: 'Actuarial Reserving Agent', baseConfidence: 82 },
+  { keywords: ['esg', 'sustainability', 'csrd', 'climate transition', 'carbon', 'green'], category: 'esg', agentSource: 'ESG Compliance Agent', baseConfidence: 80 },
+  { keywords: ['market', 'equity', 'spread', 'sovereign', 'investment', 'portfolio valuation'], category: 'market', agentSource: 'Market Risk Agent', baseConfidence: 78 },
+  { keywords: ['digital', 'transformation', 'innovation', 'insurtech', 'disruption'], category: 'digital', agentSource: 'Transformation Agent', baseConfidence: 81 },
+  { keywords: ['motor', 'auto', 'vehicle', 'mtpl', 'loss ratio'], category: 'motor', agentSource: 'Motor Underwriting Agent', baseConfidence: 83 },
+  { keywords: ['health', 'medical', 'healthcare'], category: 'health', agentSource: 'Health Underwriting Agent', baseConfidence: 82 },
+  { keywords: ['life', 'guarantee', 'annuity', 'mortality', 'longevity'], category: 'life', agentSource: 'Life Actuarial Agent', baseConfidence: 80 },
+  { keywords: ['talent', 'retention', 'workforce', 'skills', 'recruitment', 'human capital'], category: 'talent', agentSource: 'HR Strategy Agent', baseConfidence: 75 },
+  { keywords: ['reinsurance', 'cession', 'retrocession', 'treaty'], category: 'reinsurance', agentSource: 'Reinsurance Strategy Agent', baseConfidence: 82 },
+  { keywords: ['privacy', 'gdpr', 'data protection', 'personal data'], category: 'privacy', agentSource: 'Data Protection Agent', baseConfidence: 84 },
+  { keywords: ['model', 'ai', 'ml', 'algorithm', 'pricing model'], category: 'model', agentSource: 'Model Risk Agent', baseConfidence: 80 },
+  { keywords: ['real estate', 'property'], category: 'real_estate', agentSource: 'Real Estate Agent', baseConfidence: 73 },
+  { keywords: ['solvency', 'capital adequacy', 'capital management'], category: 'capital', agentSource: 'Capital Management Agent', baseConfidence: 77 },
+];
+
+function matchCategory(name: string, description: string, categoryId?: string): typeof CATEGORY_KEYWORDS[0] | null {
+  const text = (name + ' ' + description + ' ' + (categoryId || '')).toLowerCase();
+  for (const cat of CATEGORY_KEYWORDS) {
+    if (cat.keywords.some(kw => text.includes(kw))) return cat;
+  }
+  return null;
+}
+
+function generateDynamicIntervention(
+  er: EnterpriseRisk,
+  ctx: InterventionContext
+): { intervention: string; impact: string; confidence: number; agentSource: string } {
+  const match = matchCategory(er.name, er.description, er.categoryId);
+  const severity = (er.severity || 'medium').toLowerCase().trim();
+  const trend = (er.trend || 'stable').toLowerCase().trim();
+  const regBody = ctx.regulatoryBody || 'the regulator';
+  const sym = ctx.currencySymbol;
+
+  const severityBoost = severity === 'critical' ? 5 : severity === 'high' ? 2 : 0;
+  const trendBoost = trend === 'worsening' ? 3 : trend === 'stable' ? 0 : -2;
+
+  if (!match) {
+    return {
+      intervention: `Conduct comprehensive assessment of "${er.name}" exposure for ${ctx.companyName}. Engage cross-functional risk team to evaluate current controls and identify gaps. Develop action plan aligned with ${ctx.strategicPlanPeriod} strategic objectives.`,
+      impact: `Reduce ${ctx.companyName} exposure and strengthen risk management framework`,
+      confidence: Math.min(95, Math.max(60, 74 + severityBoost + trendBoost)),
+      agentSource: 'Enterprise Risk Agent'
+    };
+  }
+
+  const confidence = Math.min(95, Math.max(60, match.baseConfidence + severityBoost + trendBoost));
+  const trendLabel = trend === 'worsening' ? 'Trend is worsening — accelerated response recommended.' : trend === 'improving' ? 'Trend improving but continued vigilance required.' : '';
+
+  const templates: Record<string, { intervention: string; impact: string }> = {
+    catastrophe: {
+      intervention: `Review ${ctx.companyName} catastrophe exposure and reinsurance adequacy for "${er.name}". Assess claims reserves and pre-position response resources in high-exposure zones. Evaluate parametric transfer options and update catastrophe models. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} underwriting result (${sym}) from adverse catastrophe experience. Strengthen reinsurance programme resilience`
+    },
+    cyber: {
+      intervention: `Assess ${ctx.companyName} cybersecurity posture against "${er.name}". Conduct penetration testing on critical systems, review incident response procedures, and evaluate third-party vendor concentration risk. Ensure compliance with ${regBody} ICT resilience requirements. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} customer data and operational continuity. Avoid regulatory penalties (${sym}) and reputational damage`
+    },
+    regulatory: {
+      intervention: `Evaluate ${ctx.companyName} compliance position on "${er.name}". Conduct gap analysis against ${regBody} requirements. Engage regulatory affairs team for pre-emptive assessment and remediation planning. ${trendLabel}`,
+      impact: `Maintain ${ctx.companyName} regulatory standing. Avoid supervisory measures and protect operating licences`
+    },
+    interest_rate: {
+      intervention: `Review ${ctx.companyName} asset-liability duration profile in context of "${er.name}". Stress-test balance sheet under adverse rate scenarios. Evaluate hedging strategies and consider portfolio duration adjustments aligned with liability cashflows. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} solvency position and investment income (${sym}) from rate volatility`
+    },
+    credit: {
+      intervention: `Assess ${ctx.companyName} counterparty exposures related to "${er.name}". Review credit ratings, collateral adequacy, and concentration limits. Diversify exposure where single-name concentration exceeds risk appetite. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} recoverables (${sym}) and maintain credit quality of counterparty portfolio`
+    },
+    operational: {
+      intervention: `Evaluate ${ctx.companyName} operational resilience for "${er.name}". Review business continuity plans, system redundancy, and disaster recovery capabilities. Identify single points of failure and implement mitigation controls. ${trendLabel}`,
+      impact: `Ensure ${ctx.companyName} service continuity. Reduce operational disruption risk and protect revenue (${sym})`
+    },
+    reserving: {
+      intervention: `Commission reserve adequacy review for ${ctx.companyName} covering "${er.name}". Stress-test IBNR and case reserves under adverse development scenarios. Review actuarial assumptions for inflation and claims frequency trends. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} profitability (${sym}) from adverse reserve development. Maintain capital adequacy`
+    },
+    esg: {
+      intervention: `Assess ${ctx.companyName} ESG disclosure and sustainability compliance for "${er.name}". Review reporting readiness against ${regBody} sustainability requirements. Extend emissions measurement and engage assurance providers. ${trendLabel}`,
+      impact: `Ensure ${ctx.companyName} ESG compliance. Avoid regulatory sanctions and reputational risk from disclosure gaps`
+    },
+    market: {
+      intervention: `Review ${ctx.companyName} investment portfolio exposures related to "${er.name}". Assess mark-to-market sensitivity under stress scenarios. Evaluate hedging strategies and portfolio diversification to manage downside risk. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} own funds (${sym}) and solvency margin from adverse market movements`
+    },
+    digital: {
+      intervention: `Evaluate ${ctx.companyName} digital strategy and transformation risk for "${er.name}". Review programme dependencies, integration risks, and delivery milestones. Ensure cross-workstream coordination and testing cadence. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} transformation investment (${sym}). Prevent cascade delays across strategic initiatives`
+    },
+    motor: {
+      intervention: `Review ${ctx.companyName} motor portfolio performance related to "${er.name}". Assess pricing adequacy, claims frequency trends, and reserve development. Evaluate telematics data integration for improved risk selection. ${trendLabel}`,
+      impact: `Improve ${ctx.companyName} motor combined ratio. Protect underwriting profitability`
+    },
+    health: {
+      intervention: `Assess ${ctx.companyName} health portfolio exposure to "${er.name}". Review medical cost trends, claims frequency, and provider network effectiveness. Evaluate preventive care programmes to reduce loss ratio. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} health segment profitability. Manage medical cost inflation impact`
+    },
+    life: {
+      intervention: `Review ${ctx.companyName} life portfolio exposure to "${er.name}". Assess guarantee levels, reinvestment risk, and product mix optimization. Evaluate shift toward capital-light product structures. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} life earnings and capital position. Optimize product mix`
+    },
+    talent: {
+      intervention: `Assess ${ctx.companyName} workforce risk related to "${er.name}". Review talent pipeline, retention strategies, and succession planning for critical roles. Expand recruitment channels and invest in skills development. ${trendLabel}`,
+      impact: `Secure ${ctx.companyName} critical talent pipeline. Prevent knowledge loss and capability gaps`
+    },
+    reinsurance: {
+      intervention: `Evaluate ${ctx.companyName} reinsurance programme for "${er.name}". Review treaty terms, attachment points, and capacity adequacy. Assess alternative risk transfer options and model peak exposures. ${trendLabel}`,
+      impact: `Optimize ${ctx.companyName} reinsurance programme. Balance retained risk against cost efficiency`
+    },
+    privacy: {
+      intervention: `Review ${ctx.companyName} data protection posture for "${er.name}". Conduct data processing impact assessments, review third-party agreements, and ensure compliance with ${regBody} privacy requirements. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} against data protection penalties. Maintain customer trust`
+    },
+    model: {
+      intervention: `Assess ${ctx.companyName} model risk exposure for "${er.name}". Establish independent model validation framework, document model governance procedures, and ensure algorithmic fairness and explainability standards. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} pricing integrity. Ensure regulatory compliance on AI/ML model usage`
+    },
+    real_estate: {
+      intervention: `Review ${ctx.companyName} real estate investment exposure for "${er.name}". Assess valuation assumptions, market dynamics, and portfolio composition. Consider selective repositioning of underperforming assets. ${trendLabel}`,
+      impact: `Protect ${ctx.companyName} own funds (${sym}) from adverse property valuation movements`
+    },
+    capital: {
+      intervention: `Evaluate ${ctx.companyName} capital adequacy position for "${er.name}". Prepare impact assessment for evolving solvency requirements. Review capital allocation efficiency and optimize excess capital deployment. ${trendLabel}`,
+      impact: `Maintain ${ctx.companyName} solvency ratio under evolving regulatory framework. Optimize capital allocation`
+    },
+  };
+
+  const tmpl = templates[match.category];
+  if (!tmpl) {
+    return {
+      intervention: `Conduct comprehensive assessment of "${er.name}" exposure for ${ctx.companyName}. Engage cross-functional risk team to evaluate current controls. ${trendLabel}`,
+      impact: `Reduce ${ctx.companyName} exposure and strengthen risk management framework`,
+      confidence,
+      agentSource: match.agentSource
+    };
+  }
+
+  return {
+    intervention: tmpl.intervention,
+    impact: tmpl.impact,
+    confidence,
+    agentSource: match.agentSource
+  };
+}
+
+function generateIntervention(risk: EnterpriseRisk | ProjectRisk, isEnterprise: boolean, ctx?: InterventionContext): { intervention: string; impact: string; confidence: number; agentSource: string } {
   if (isEnterprise) {
     const er = risk as EnterpriseRisk;
+
+    if (ctx && !ctx.isDefault) {
+      return generateDynamicIntervention(er, ctx);
+    }
+
     const interventions: Record<string, { intervention: string; impact: string; confidence: number; agentSource: string }> = {
       'Natural catastrophe and severe weather exposure': {
         intervention: 'Activate catastrophe reserve acceleration for Q4 storm season. Atmospheric events at 6.1% of Non-Life loss ratio (up from 5.4% FY24). Pre-position 200 additional claims adjusters in high-exposure flood zones. Review reinsurance excess-of-loss treaty — current attachment point may need raising given 2025 frequency trends. Accelerate parametric flood product pilot (EPIC-NM-203).',
@@ -308,9 +479,19 @@ interface AutonomousRiskAgentProps {
 }
 
 export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgentProps) {
+  const companyConfig = useCompanyConfig();
   const [localStatuses, setLocalStatuses] = useState<Record<string, RiskIntervention['status']>>({});
   const [expanded, setExpanded] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+
+  const interventionCtx = useMemo((): InterventionContext => ({
+    companyName: companyConfig.companyName,
+    currencySymbol: companyConfig.currencySymbol,
+    isDefault: companyConfig.isDefault,
+    regulatoryBody: companyConfig.regulatoryBody,
+    industry: companyConfig.industry,
+    strategicPlanPeriod: companyConfig.strategicPlanPeriod,
+  }), [companyConfig.companyName, companyConfig.currencySymbol, companyConfig.isDefault, companyConfig.regulatoryBody, companyConfig.industry, companyConfig.strategicPlanPeriod]);
 
   const { data: enterpriseRisks = [], isLoading: loadingEnterprise } = useQuery<EnterpriseRisk[]>({
     queryKey: ['enterprise-risks'],
@@ -344,7 +525,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
       .filter(er => er.severity === 'high' || er.trend === 'worsening')
       .slice(0, 3)
       .forEach(er => {
-        const { intervention, impact, confidence, agentSource } = generateIntervention(er, true);
+        const { intervention, impact, confidence, agentSource } = generateIntervention(er, true, interventionCtx);
         items.push({
           id: `enterprise-${er.id}`,
           projectId: '',
@@ -387,7 +568,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
     });
 
     return items;
-  }, [enterpriseRisks, projects, localStatuses]);
+  }, [enterpriseRisks, projects, localStatuses, interventionCtx]);
 
   const handleApprove = useCallback(async (riskId: string) => {
     setProcessingId(riskId);
@@ -492,7 +673,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
           </Button>
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          AI agents continuously monitor your portfolio and propose interventions based on 9M25 financial data, Solvency II reporting, and Regulatory regulatory requirements
+          AI agents continuously monitor your portfolio and propose interventions based on {companyConfig.isDefault ? '9M25 financial data, Solvency II reporting, and Regulatory regulatory requirements' : `${companyConfig.companyName} financial data, ${companyConfig.regulatoryBody || 'regulatory'} reporting, and ${companyConfig.industry || 'industry'} requirements`}
         </p>
       </CardHeader>
       
@@ -532,7 +713,7 @@ export function AutonomousRiskAgent({ onNavigateToProject }: AutonomousRiskAgent
                           <div className="flex items-center gap-2">
                             <p className="text-xs text-gray-500">Detected by {risk.agentSource}</p>
                             {risk.source === 'enterprise' && (
-                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">9M25 Risk Factor</Badge>
+                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">{companyConfig.isDefault ? '9M25 Risk Factor' : 'Enterprise Risk Factor'}</Badge>
                             )}
                             {getTrendBadge(risk.trend)}
                           </div>
