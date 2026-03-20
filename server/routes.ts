@@ -3947,6 +3947,87 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             notifications: [],
           });
         }
+
+        const onTrackKpis = divKpis.filter(k => {
+          const actual = parseFloat(String(k.actual || '0'));
+          const target = parseFloat(String(k.target || '0'));
+          return target > 0 && actual >= target * 0.9;
+        });
+        const completedProjects = divProjects.filter(p => p.status === 'completed');
+        const activeProj = divProjects.filter(p => p.status === 'active');
+        const healthyOkrs = divOkrs.filter(o => parseFloat(String(o.overallProgress || '0')) >= 50);
+
+        if (divAtRisk.length === 0 && divProjects.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-health-${div.id}-${alertIdx++}`,
+            type: 'success',
+            severity: 'success',
+            title: `${div.name} — Portfolio On Track`,
+            description: `All ${divProjects.length} projects in ${div.name} are progressing as planned. ${completedProjects.length > 0 ? `${completedProjects.length} completed, ` : ''}${activeProj.length} active with no delivery concerns.`,
+            metric: 'Division Health',
+            value: `${divProjects.length} healthy`,
+            prediction: `Current trajectory supports on-time delivery of PI objectives. Maintain focus on dependency management to preserve momentum.`,
+            recommendation: `Continue monitoring velocity and capacity. Consider accelerating high-value features to capture early benefits.`,
+            targetPersona: 'Division Lead / RTE',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 90,
+            source: 'Division Analytics Engine',
+            actions: [
+              { label: 'View Projects', type: 'primary' },
+              { label: 'Capacity Report', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
+
+        if (onTrackKpis.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-kpi-positive-${div.id}-${alertIdx++}`,
+            type: 'success',
+            severity: 'success',
+            title: `${div.name} — ${onTrackKpis.length} KPI${onTrackKpis.length === 1 ? '' : 's'} Meeting Target`,
+            description: `${onTrackKpis.length} of ${divKpis.length} KPIs in ${div.name} are within 10% of target or exceeding expectations: ${onTrackKpis.map(k => k.name).slice(0, 3).join(', ')}${onTrackKpis.length > 3 ? ` and ${onTrackKpis.length - 3} more` : ''}.`,
+            metric: 'KPI Performance',
+            value: `${onTrackKpis.length}/${divKpis.length} on track`,
+            prediction: `Strong KPI performance supports continued value delivery. Sustaining current pace positions the division well for next quarter targets.`,
+            recommendation: `Document best practices from high-performing initiatives. Share learnings across divisions through community of practice.`,
+            targetPersona: 'Division Lead / FinOps',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 88,
+            source: 'KPI Analytics Engine',
+            actions: [
+              { label: 'View KPI Dashboard', type: 'primary' },
+              { label: 'Share Insights', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
+
+        if (healthyOkrs.length > 0) {
+          generatedAlerts.push({
+            id: `gen-div-okr-positive-${div.id}-${alertIdx++}`,
+            type: 'success',
+            severity: 'info',
+            title: `${div.name} — ${healthyOkrs.length} OKR${healthyOkrs.length === 1 ? '' : 's'} Progressing Well`,
+            description: `${healthyOkrs.length} strategic objectives in ${div.name} are at or above 50% progress, on pace to meet quarter-end targets.`,
+            metric: 'OKR Progress',
+            value: `${healthyOkrs.length} on track`,
+            prediction: `Sustained OKR momentum indicates strong strategic alignment. Continue current execution cadence.`,
+            recommendation: `Leverage OKR momentum to drive cross-functional collaboration. Consider stretch targets for top-performing objectives.`,
+            targetPersona: 'Division Lead / LACE',
+            division: div.name,
+            timestamp: new Date(),
+            confidence: 86,
+            source: 'OKR Analytics Engine',
+            actions: [
+              { label: 'View OKR Status', type: 'primary' },
+              { label: 'Plan Review', type: 'secondary' },
+            ],
+            notifications: [],
+          });
+        }
       }
 
       const allInsights = [...dbAlerts, ...generatedAlerts];

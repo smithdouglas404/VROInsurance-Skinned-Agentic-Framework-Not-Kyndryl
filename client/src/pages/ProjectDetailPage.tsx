@@ -337,6 +337,8 @@ export default function ProjectDetailPage() {
     setSummaryLoading(true);
     setShowSummary(true);
     try {
+      const budget = project.financials?.budget ?? 0;
+      const roiProjected = project.financials?.roi?.projected ?? 0;
       const response = await fetch('/api/ai/executive-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -347,9 +349,9 @@ export default function ProjectDetailPage() {
             status: project.status,
             priority: project.priority,
             bu: project.bu,
-            budget: (project.financials.budget / 1000000).toFixed(1),
+            budget: (budget / 1000000).toFixed(1),
             budgetUtilization,
-            roi: (project.financials.roi.projected / 1000000).toFixed(1),
+            roi: (roiProjected / 1000000).toFixed(1),
             currentPI: project.currentPI,
             totalPIs: project.totalPIs,
             risks: project.aiRecommendations?.join(', ') || 'None identified',
@@ -357,6 +359,12 @@ export default function ProjectDetailPage() {
           }
         })
       });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        console.error('Executive summary API error:', response.status, errData);
+        setExecutiveSummary('Failed to generate summary. Please try again.');
+        return;
+      }
       const data = await response.json();
       if (data.summary) {
         setExecutiveSummary(data.summary);

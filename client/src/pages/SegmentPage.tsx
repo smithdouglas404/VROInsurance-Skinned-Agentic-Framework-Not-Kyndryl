@@ -2,7 +2,7 @@ import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useMemo, useEffect } from "react";
 import { useParams, Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
-import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText, AlertCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, TrendingUp, TrendingDown, Target, AlertTriangle, Lightbulb, Users, ChevronRight, Link2, ArrowRight, Filter, GitBranch, Sparkles, Zap, Activity, ExternalLink, FileText, AlertCircle, RefreshCw, CheckCircle2 } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -654,44 +654,56 @@ export default function SegmentPage() {
               </div>
             )}
 
-            {divisionAlerts.length > 0 && (
-              <Card className="border-l-4" style={{ borderLeftColor: division.color || '#666' }}>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Lightbulb className="h-5 w-5 text-amber-500" />
-                    AI Insights for {division.name}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {divisionAlerts.slice(0, 2).map(alert => (
-                      <div key={alert.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+            <Card className="border-l-4" style={{ borderLeftColor: division.color || '#666' }}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Lightbulb className="h-5 w-5 text-amber-500" />
+                  AI Insights for {division.name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {divisionAlerts.length > 0 ? divisionAlerts.slice(0, 3).map(alert => (
+                    <div key={alert.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                      {alert.severity === "success" ? (
+                        <CheckCircle2 className="h-5 w-5 mt-0.5 text-green-500" />
+                      ) : alert.severity === "info" ? (
+                        <Lightbulb className="h-5 w-5 mt-0.5 text-blue-500" />
+                      ) : (
                         <AlertTriangle className={`h-5 w-5 mt-0.5 ${alert.severity === "critical" ? "text-red-500" : alert.severity === "warning" ? "text-amber-500" : "text-blue-500"}`} />
-                        <div className="flex-1">
-                          <p className="font-medium">{alert.title}</p>
-                          <p className="text-sm text-gray-600 mt-1">{alert.description}</p>
-                          <div className="flex gap-2 mt-2">
-                            {alert.actions.map((action, i) => (
-                              <Button 
-                                key={i} 
-                                size="sm" 
-                                variant={action.type === "primary" ? "default" : "outline"} 
-                                style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                                onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
-                                data-testid={`alert-action-${alert.id}-${i}`}
-                              >
-                                {action.label}
-                              </Button>
-                            ))}
-                          </div>
+                      )}
+                      <div className="flex-1">
+                        <p className="font-medium">{alert.title}</p>
+                        <p className="text-sm text-gray-600 mt-1">{alert.description}</p>
+                        <div className="flex gap-2 mt-2">
+                          {alert.actions.map((action, i) => (
+                            <Button 
+                              key={i} 
+                              size="sm" 
+                              variant={action.type === "primary" ? "default" : "outline"} 
+                              style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
+                              onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
+                              data-testid={`alert-action-${alert.id}-${i}`}
+                            >
+                              {action.label}
+                            </Button>
+                          ))}
                         </div>
-                        <Badge variant="outline">{alert.confidence}% confidence</Badge>
                       </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+                      <Badge variant="outline">{alert.confidence}% confidence</Badge>
+                    </div>
+                  )) : (
+                    <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                      <CheckCircle2 className="h-5 w-5 mt-0.5 text-green-500" />
+                      <div className="flex-1">
+                        <p className="font-medium">{division.name} — No Issues Detected</p>
+                        <p className="text-sm text-gray-600 mt-1">All monitored metrics for {division.name} are within expected parameters. Continue current execution cadence.</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Data Sources Citation */}
             {(() => {
