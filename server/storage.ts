@@ -320,6 +320,8 @@ export interface IStorage {
   getSourceSystem(id: string): Promise<SourceSystem | undefined>;
   createSourceSystem(ss: InsertSourceSystem): Promise<SourceSystem>;
   updateSourceSystemStatus(id: string, status: string): Promise<void>;
+  updateSourceSystem(id: string, updates: Partial<InsertSourceSystem>): Promise<void>;
+  updateMcpAdapter(id: string, updates: Partial<InsertMcpAdapter>): Promise<void>;
   getMcpAdapters(sourceSystemId?: string): Promise<McpAdapter[]>;
   createMcpAdapter(adapter: InsertMcpAdapter): Promise<McpAdapter>;
   getFieldMappings(sourceSystemId?: string): Promise<FieldMapping[]>;
@@ -1935,6 +1937,14 @@ export class DatabaseStorage implements IStorage {
 
   async updateSourceSystemStatus(id: string, status: string): Promise<void> {
     await db.update(sourceSystems).set({ status, lastConnectedAt: new Date() }).where(eq(sourceSystems.id, id));
+  }
+
+  async updateSourceSystem(id: string, updates: Partial<InsertSourceSystem>): Promise<void> {
+    await db.update(sourceSystems).set({ ...updates, updatedAt: new Date() }).where(eq(sourceSystems.id, id));
+  }
+
+  async updateMcpAdapter(id: string, updates: Partial<InsertMcpAdapter>): Promise<void> {
+    await db.update(mcpAdapters).set(updates).where(eq(mcpAdapters.id, id));
   }
 
   async getMcpAdapters(sourceSystemId?: string): Promise<McpAdapter[]> {

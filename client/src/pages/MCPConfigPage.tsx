@@ -755,7 +755,7 @@ export default function MCPConfigPage() {
                           </div>
                           
                           <div className="grid grid-cols-3 gap-4">
-                            {sourceSystems?.sourceSystems?.slice(0, 6).map((system) => (
+                            {sourceSystems?.sourceSystems?.filter((s: SourceSystem) => s.status !== 'inactive').map((system) => (
                               <button
                                 key={system.id}
                                 onClick={() => {

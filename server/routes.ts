@@ -4557,24 +4557,36 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       // Source system definitions
       const sourceSystemsData: { name: string; type: string; status?: string; capabilities?: string }[] = [
-        { name: "Jira Cloud", type: "jira", status: "active", capabilities: JSON.stringify(["issues", "sprints", "boards", "epics"]) },
-        { name: "Azure DevOps", type: "azure-devops", status: "active", capabilities: JSON.stringify(["work-items", "iterations", "pipelines"]) },
-        { name: "ServiceNow SPM", type: "servicenow", status: "active", capabilities: JSON.stringify(["demands", "portfolios", "projects"]) },
-        { name: "Confluence", type: "confluence", status: "active", capabilities: JSON.stringify(["pages", "spaces", "comments"]) },
-        { name: "SharePoint", type: "sharepoint", status: "inactive", capabilities: JSON.stringify(["files", "folders", "lists"]) },
-        { name: "Jira Align (SAFe)", type: "jira-align", status: "inactive", capabilities: JSON.stringify(["portfolios", "arts", "pis", "epics"]) },
-        { name: "Tempo Timesheets", type: "tempo", status: "inactive", capabilities: JSON.stringify(["worklogs", "teams", "capacity"]) }
+        { name: "Databricks", type: "databricks", status: "active", capabilities: JSON.stringify(["datasets", "notebooks", "pipelines", "warehouses"]) },
+        { name: "Planview", type: "planview", status: "active", capabilities: JSON.stringify(["portfolios", "programs", "projects", "resources", "financials"]) },
+        { name: "Jira Align (SAFe)", type: "jira-align", status: "active", capabilities: JSON.stringify(["portfolios", "arts", "pis", "epics", "value-streams"]) },
+        { name: "SAP PPM", type: "sap-ppm", status: "active", capabilities: JSON.stringify(["projects", "portfolios", "resources", "financials", "wbs"]) },
+        { name: "Oracle Primavera P6", type: "oracle-primavera", status: "active", capabilities: JSON.stringify(["projects", "activities", "resources", "schedules", "baselines"]) },
+        { name: "Microsoft Project", type: "ms-project", status: "active", capabilities: JSON.stringify(["projects", "tasks", "resources", "timelines", "portfolios"]) },
+        { name: "Clarity PPM", type: "clarity-ppm", status: "active", capabilities: JSON.stringify(["portfolios", "projects", "resources", "financials", "demands"]) },
+        { name: "Rally (Broadcom)", type: "rally", status: "active", capabilities: JSON.stringify(["portfolios", "features", "stories", "iterations", "releases"]) },
+        { name: "ServiceNow SPM", type: "servicenow", status: "active", capabilities: JSON.stringify(["demands", "portfolios", "projects", "resources", "financials"]) }
       ];
 
       // Create source systems only if they don't exist (idempotent by type)
       const existingSystemTypes = new Set(existingSystems.map(s => s.type));
       const allSystems: { id: string; type: string }[] = existingSystems.map(s => ({ id: s.id, type: s.type }));
       
+      const validTypes = new Set(sourceSystemsData.map(s => s.type));
       for (const ss of sourceSystemsData) {
         if (!existingSystemTypes.has(ss.type)) {
           const created = await storage.createSourceSystem(ss);
           allSystems.push({ id: created.id, type: ss.type });
           systemsSeeded++;
+        } else {
+          const existing = existingSystems.find(s => s.type === ss.type)!;
+          await storage.updateSourceSystem(existing.id, { name: ss.name, status: ss.status, capabilities: ss.capabilities });
+        }
+      }
+
+      for (const existing of existingSystems) {
+        if (!validTypes.has(existing.type) && existing.status !== 'inactive') {
+          await storage.updateSourceSystemStatus(existing.id, 'inactive');
         }
       }
 
@@ -4584,33 +4596,116 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Create MCP adapters for each source system
       const adaptersData = [
         {
-          sourceSystemId: getSystemId("jira"),
-          name: "Jira MCP Adapter",
-          adapterType: "jira-mcp",
-          version: "1.2.0",
-          serverUrl: "mcp://jira.atlassian.com",
+          sourceSystemId: getSystemId("databricks"),
+          name: "Databricks MCP Adapter",
+          adapterType: "databricks-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://accounts.cloud.databricks.com",
           status: "active",
           supportedTools: JSON.stringify([
-            "jira_create_issue", "jira_update_issue", "jira_get_issue", "jira_search_issues",
-            "jira_get_sprint", "jira_create_sprint", "jira_move_issues_to_sprint",
-            "jira_get_board", "jira_get_epics", "jira_link_issues"
+            "db_query_dataset", "db_run_notebook", "db_get_pipeline",
+            "db_list_warehouses", "db_get_catalog", "db_execute_sql"
           ]),
-          supportedResources: JSON.stringify(["issues", "projects", "sprints", "boards", "epics"]),
+          supportedResources: JSON.stringify(["datasets", "notebooks", "pipelines", "warehouses", "catalogs"]),
           healthStatus: "healthy"
         },
         {
-          sourceSystemId: getSystemId("azure-devops"),
-          name: "Azure DevOps MCP Adapter",
-          adapterType: "azure-devops-mcp",
-          version: "1.1.0",
-          serverUrl: "mcp://dev.azure.com",
+          sourceSystemId: getSystemId("planview"),
+          name: "Planview MCP Adapter",
+          adapterType: "planview-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://planview.com",
           status: "active",
           supportedTools: JSON.stringify([
-            "ado_create_work_item", "ado_update_work_item", "ado_get_work_item", "ado_query_work_items",
-            "ado_get_iteration", "ado_create_iteration", "ado_get_backlog",
-            "ado_create_pipeline", "ado_get_builds"
+            "pv_get_portfolio", "pv_get_program", "pv_get_project",
+            "pv_get_resources", "pv_get_financials", "pv_update_project"
           ]),
-          supportedResources: JSON.stringify(["work-items", "iterations", "backlogs", "pipelines", "builds"]),
+          supportedResources: JSON.stringify(["portfolios", "programs", "projects", "resources", "financials"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("jira-align"),
+          name: "Jira Align MCP Adapter (SAFe)",
+          adapterType: "jira-align-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://jiraalign.com",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "align_get_portfolio", "align_get_value_stream", "align_get_art",
+            "align_get_pi", "align_create_epic", "align_get_features",
+            "align_sync_safe_hierarchy"
+          ]),
+          supportedResources: JSON.stringify(["portfolios", "value-streams", "arts", "pis", "epics", "features"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("sap-ppm"),
+          name: "SAP PPM MCP Adapter",
+          adapterType: "sap-ppm-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://sap.com/ppm",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "sap_get_project", "sap_get_portfolio", "sap_get_resources",
+            "sap_get_financials", "sap_get_wbs", "sap_update_project"
+          ]),
+          supportedResources: JSON.stringify(["projects", "portfolios", "resources", "financials", "wbs"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("oracle-primavera"),
+          name: "Oracle Primavera P6 MCP Adapter",
+          adapterType: "oracle-primavera-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://primavera.oracle.com",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "p6_get_project", "p6_get_activities", "p6_get_resources",
+            "p6_get_schedule", "p6_get_baselines", "p6_update_activity"
+          ]),
+          supportedResources: JSON.stringify(["projects", "activities", "resources", "schedules", "baselines"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("ms-project"),
+          name: "Microsoft Project MCP Adapter",
+          adapterType: "ms-project-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://project.microsoft.com",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "msp_get_project", "msp_get_tasks", "msp_get_resources",
+            "msp_get_timeline", "msp_get_portfolio", "msp_update_task"
+          ]),
+          supportedResources: JSON.stringify(["projects", "tasks", "resources", "timelines", "portfolios"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("clarity-ppm"),
+          name: "Clarity PPM MCP Adapter",
+          adapterType: "clarity-ppm-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://clarity.broadcom.com",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "clarity_get_portfolio", "clarity_get_project", "clarity_get_resources",
+            "clarity_get_financials", "clarity_get_demands", "clarity_update_project"
+          ]),
+          supportedResources: JSON.stringify(["portfolios", "projects", "resources", "financials", "demands"]),
+          healthStatus: "healthy"
+        },
+        {
+          sourceSystemId: getSystemId("rally"),
+          name: "Rally (Broadcom) MCP Adapter",
+          adapterType: "rally-mcp",
+          version: "1.0.0",
+          serverUrl: "mcp://rally1.rallydev.com",
+          status: "active",
+          supportedTools: JSON.stringify([
+            "rally_get_portfolio", "rally_get_features", "rally_get_stories",
+            "rally_get_iterations", "rally_get_releases", "rally_update_story"
+          ]),
+          supportedResources: JSON.stringify(["portfolios", "features", "stories", "iterations", "releases"]),
           healthStatus: "healthy"
         },
         {
@@ -4627,75 +4722,31 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           ]),
           supportedResources: JSON.stringify(["demands", "portfolios", "projects", "resources", "financials"]),
           healthStatus: "healthy"
-        },
-        {
-          sourceSystemId: getSystemId("confluence"),
-          name: "Confluence MCP Adapter",
-          adapterType: "confluence-mcp",
-          version: "1.0.0",
-          serverUrl: "mcp://confluence.atlassian.com",
-          status: "active",
-          supportedTools: JSON.stringify([
-            "confluence_create_page", "confluence_update_page", "confluence_get_page",
-            "confluence_search", "confluence_get_space", "confluence_add_comment"
-          ]),
-          supportedResources: JSON.stringify(["pages", "spaces", "comments", "attachments"]),
-          healthStatus: "healthy"
-        },
-        {
-          sourceSystemId: getSystemId("sharepoint"),
-          name: "SharePoint MCP Adapter",
-          adapterType: "sharepoint-mcp",
-          version: "1.0.0",
-          serverUrl: "mcp://sharepoint.microsoft.com",
-          status: "inactive",
-          supportedTools: JSON.stringify([
-            "sp_upload_file", "sp_get_file", "sp_create_folder",
-            "sp_search_files", "sp_get_list_items", "sp_create_list_item"
-          ]),
-          supportedResources: JSON.stringify(["files", "folders", "lists", "sites"]),
-          healthStatus: "unknown"
-        },
-        {
-          sourceSystemId: getSystemId("jira-align"),
-          name: "Jira Align MCP Adapter (SAFe)",
-          adapterType: "jira-align-mcp",
-          version: "1.0.0",
-          serverUrl: "mcp://jiraalign.com",
-          status: "inactive",
-          supportedTools: JSON.stringify([
-            "align_get_portfolio", "align_get_value_stream", "align_get_art",
-            "align_get_pi", "align_create_epic", "align_get_features",
-            "align_sync_safe_hierarchy"
-          ]),
-          supportedResources: JSON.stringify(["portfolios", "value-streams", "arts", "pis", "epics", "features"]),
-          healthStatus: "unknown"
-        },
-        {
-          sourceSystemId: getSystemId("tempo"),
-          name: "Tempo Timesheets MCP Adapter",
-          adapterType: "tempo-mcp",
-          version: "1.0.0",
-          serverUrl: "mcp://tempo.io",
-          status: "inactive",
-          supportedTools: JSON.stringify([
-            "tempo_log_time", "tempo_get_worklogs", "tempo_get_team_schedule",
-            "tempo_get_capacity", "tempo_create_plan"
-          ]),
-          supportedResources: JSON.stringify(["worklogs", "teams", "plans", "capacity"]),
-          healthStatus: "unknown"
         }
       ];
 
-      // Create adapters only if they don't exist (idempotent by adapterType)
       const existingAdapterTypes = new Set(existingAdapters.map(a => a.adapterType));
       const allAdapters: { id: string; type: string }[] = existingAdapters.map(a => ({ id: a.id, type: a.adapterType }));
+      const validAdapterTypes = new Set(adaptersData.map(a => a.adapterType));
       
       for (const adapter of adaptersData) {
         if (!existingAdapterTypes.has(adapter.adapterType)) {
           const created = await storage.createMcpAdapter(adapter);
           allAdapters.push({ id: created.id, type: adapter.adapterType });
           adaptersSeeded++;
+        } else {
+          const existing = existingAdapters.find(a => a.adapterType === adapter.adapterType)!;
+          await storage.updateMcpAdapter(existing.id, {
+            name: adapter.name, status: adapter.status, serverUrl: adapter.serverUrl,
+            supportedTools: adapter.supportedTools, supportedResources: adapter.supportedResources,
+            healthStatus: adapter.healthStatus, sourceSystemId: adapter.sourceSystemId
+          });
+        }
+      }
+
+      for (const existing of existingAdapters) {
+        if (!validAdapterTypes.has(existing.adapterType) && existing.status !== 'inactive') {
+          await storage.updateMcpAdapter(existing.id, { status: 'inactive' });
         }
       }
 
@@ -4706,27 +4757,27 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const existingJobNames = new Set(existingSyncJobs.map(j => j.name));
       const syncJobsData = [
         {
-          name: "Jira Daily Sync",
-          description: "Full bidirectional sync of epics, features, stories, and sprints with Jira",
-          mcpAdapterId: getAdapterId("jira-mcp"),
-          sourceSystemId: getSystemId("jira"),
+          name: "Databricks Daily Sync",
+          description: "Daily sync of datasets and pipeline outputs from Databricks",
+          mcpAdapterId: getAdapterId("databricks-mcp"),
+          sourceSystemId: getSystemId("databricks"),
           syncType: "incremental",
-          syncDirection: "bidirectional",
-          cronExpression: "0 6 * * *", // Daily at 6 AM
+          syncDirection: "inbound",
+          cronExpression: "0 6 * * *",
           isEnabled: "true",
-          entityTypes: JSON.stringify(["epic", "feature", "story", "task", "sprint"]),
-          conflictResolutionStrategy: "last_write_wins"
+          entityTypes: JSON.stringify(["dataset", "pipeline", "notebook"]),
+          conflictResolutionStrategy: "source_wins"
         },
         {
-          name: "Azure DevOps Hourly Sync",
-          description: "Incremental sync of work items and iterations with Azure DevOps",
-          mcpAdapterId: getAdapterId("azure-devops-mcp"),
-          sourceSystemId: getSystemId("azure-devops"),
+          name: "Planview Portfolio Sync",
+          description: "Bidirectional sync of portfolios, programs, and financials with Planview",
+          mcpAdapterId: getAdapterId("planview-mcp"),
+          sourceSystemId: getSystemId("planview"),
           syncType: "incremental",
           syncDirection: "bidirectional",
-          cronExpression: "0 * * * *", // Every hour
+          cronExpression: "0 */4 * * *",
           isEnabled: "true",
-          entityTypes: JSON.stringify(["epic", "feature", "story", "task"]),
+          entityTypes: JSON.stringify(["portfolio", "program", "project", "financial"]),
           conflictResolutionStrategy: "last_write_wins"
         },
         {
@@ -4736,9 +4787,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           sourceSystemId: getSystemId("servicenow"),
           syncType: "full",
           syncDirection: "inbound",
-          cronExpression: "0 2 * * 0", // Sundays at 2 AM
+          cronExpression: "0 2 * * 0",
           isEnabled: "true",
-          entityTypes: JSON.stringify(["portfolio", "epic", "resource"]),
+          entityTypes: JSON.stringify(["portfolio", "demand", "resource"]),
           conflictResolutionStrategy: "source_wins"
         }
       ];
@@ -4754,22 +4805,22 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const existingWebhookPaths = new Set(existingWebhooks.map(w => w.endpointPath));
       const webhooksData = [
         {
-          name: "Jira Issue Webhook",
-          description: "Receives real-time issue updates from Jira",
-          sourceSystemId: getSystemId("jira"),
-          mcpAdapterId: getAdapterId("jira-mcp"),
-          endpointPath: "/webhooks/jira/issues",
+          name: "Planview Portfolio Webhook",
+          description: "Receives portfolio and project updates from Planview",
+          sourceSystemId: getSystemId("planview"),
+          mcpAdapterId: getAdapterId("planview-mcp"),
+          endpointPath: "/webhooks/planview/portfolios",
           isEnabled: "true",
-          eventTypes: JSON.stringify(["issue_created", "issue_updated", "issue_deleted", "sprint_started", "sprint_closed"])
+          eventTypes: JSON.stringify(["portfolio.updated", "project.created", "project.updated", "resource.changed"])
         },
         {
-          name: "Azure DevOps Work Item Webhook",
-          description: "Receives work item change notifications from Azure DevOps",
-          sourceSystemId: getSystemId("azure-devops"),
-          mcpAdapterId: getAdapterId("azure-devops-mcp"),
-          endpointPath: "/webhooks/azure-devops/workitems",
+          name: "Jira Align SAFe Webhook",
+          description: "Receives SAFe hierarchy updates from Jira Align",
+          sourceSystemId: getSystemId("jira-align"),
+          mcpAdapterId: getAdapterId("jira-align-mcp"),
+          endpointPath: "/webhooks/jira-align/safe",
           isEnabled: "true",
-          eventTypes: JSON.stringify(["workitem.created", "workitem.updated", "workitem.deleted"])
+          eventTypes: JSON.stringify(["epic.created", "epic.updated", "pi.started", "pi.closed", "feature.updated"])
         },
         {
           name: "ServiceNow Demand Webhook",
