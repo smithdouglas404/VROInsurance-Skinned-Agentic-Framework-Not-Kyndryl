@@ -306,9 +306,9 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         })}
       </nav>
 
-      <div className="border-t border-gray-200 py-2">
+      <div className="border-t border-gray-200 pt-1 pb-1">
         {!collapsed && (
-          <div className="px-3 mb-1">
+          <div className="px-3 mb-0.5">
             <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Admin</span>
           </div>
         )}
@@ -517,8 +517,8 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
         })}
       </nav>
 
-      <div className="border-t border-gray-200 py-2">
-        <div className="px-3 mb-1">
+      <div className="border-t border-gray-200 pt-1 pb-1">
+        <div className="px-3 mb-0.5">
           <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Admin</span>
         </div>
         <div className="px-2 space-y-1">
