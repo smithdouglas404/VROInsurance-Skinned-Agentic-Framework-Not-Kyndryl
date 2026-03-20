@@ -451,6 +451,18 @@ export function AskPMChat() {
           </ScrollArea>
 
           <div className="p-4 border-t bg-gray-50">
+            {messages.length > 0 && !isLoading && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full mb-2 text-purple-600 border-purple-200 hover:bg-purple-50"
+                onClick={() => { setMessages([]); setPendingAction(null); }}
+                data-testid="button-new-chat"
+              >
+                <RotateCcw className="h-3 w-3 mr-2" />
+                New Chat
+              </Button>
+            )}
             <div className="flex gap-2">
               <Input
                 ref={inputRef}

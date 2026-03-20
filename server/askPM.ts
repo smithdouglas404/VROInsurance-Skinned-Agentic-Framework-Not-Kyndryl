@@ -168,6 +168,12 @@ ${safeContext}${contextHint}`;
     if (currencySymbol !== '€') {
       responseText = responseText.replace(/€/g, currencySymbol);
     }
+    if (currencySymbol !== '$') {
+      responseText = responseText.replace(/\$/g, currencySymbol);
+    }
+    if (currencySymbol !== '£') {
+      responseText = responseText.replace(/£/g, currencySymbol);
+    }
     return responseText;
   } catch (error: any) {
     console.error('Anthropic API error:', error);
