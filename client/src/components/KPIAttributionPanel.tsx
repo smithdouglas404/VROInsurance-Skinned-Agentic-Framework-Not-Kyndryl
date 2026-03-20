@@ -50,7 +50,7 @@ interface AttributionAnalysis {
   evidenceStrength: 'strong' | 'moderate' | 'weak';
 }
 
-const SEED_KPIS = [
+const DEFAULT_SEED_KPIS = [
   {
     id: 'kpi-001',
     name: 'Total Premium Income',
@@ -131,7 +131,90 @@ const SEED_KPIS = [
   }
 ];
 
-const AI_SUGGESTED_KPIS = [
+function getNonDefaultSeedKpis(currencySymbol: string) {
+  return [
+    {
+      id: 'kpi-001',
+      name: 'Net Written Premiums',
+      category: 'financial',
+      baselineValue: '4200',
+      targetValue: '5100',
+      currentValue: '4680',
+      unit: `${currencySymbol}m`,
+      trend: 'up',
+      description: 'Total net written premiums across Life, P&C, and Health segments',
+      dataSource: 'Annual Report & Financial Statements',
+      dataSourceDate: '2025-06-30',
+    },
+    {
+      id: 'kpi-002',
+      name: 'Customer Retention Rate',
+      category: 'customer',
+      baselineValue: '85',
+      targetValue: '92',
+      currentValue: '88.5',
+      unit: '%',
+      trend: 'up',
+      description: 'Policyholder renewal rate across all business lines',
+      dataSource: 'Operational Dashboard',
+      dataSourceDate: '2025-03-01',
+    },
+    {
+      id: 'kpi-003',
+      name: 'Claims Processing Time',
+      category: 'operational',
+      baselineValue: '90',
+      targetValue: '30',
+      currentValue: '52',
+      unit: 'days',
+      trend: 'up',
+      description: 'Average time from claim filing to resolution',
+      dataSource: 'Claims Management System',
+      dataSourceDate: '2025-06-30',
+    },
+    {
+      id: 'kpi-004',
+      name: 'Premium Growth Rate',
+      category: 'strategic',
+      baselineValue: '6.5',
+      targetValue: '12.0',
+      currentValue: '9.2',
+      unit: '%',
+      trend: 'up',
+      description: 'Year-over-year growth in gross written premiums',
+      dataSource: 'Financial Planning Report',
+      dataSourceDate: '2025-03-01',
+    },
+    {
+      id: 'kpi-005',
+      name: 'Loss Ratio',
+      category: 'financial',
+      baselineValue: '68.5',
+      targetValue: '60.0',
+      currentValue: '63.8',
+      unit: '%',
+      trend: 'up',
+      description: 'Incurred losses as a percentage of earned premiums',
+      dataSource: 'Annual Report & Financial Statements',
+      dataSourceDate: '2025-09-30',
+    },
+    {
+      id: 'kpi-006',
+      name: 'Digital Adoption Rate',
+      category: 'strategic',
+      baselineValue: '18',
+      targetValue: '45',
+      currentValue: '29',
+      unit: '%',
+      trend: 'up',
+      description: 'Percentage of customers using digital channels for policy management and claims',
+      dataSource: 'Digital Transformation Report',
+      dataSourceDate: '2025-09-30',
+    }
+  ];
+}
+
+const DEFAULT_AI_SUGGESTED_KPIS = [
   {
     id: 'kpi-suggested-telematics',
     name: 'Telematics Penetration Rate',
@@ -194,7 +277,70 @@ const AI_SUGGESTED_KPIS = [
   }
 ];
 
-const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
+const NON_DEFAULT_AI_SUGGESTED_KPIS = [
+  {
+    id: 'kpi-suggested-claims-frequency',
+    name: 'Claims Frequency Rate',
+    rationale: 'Critical for underwriting profitability and risk portfolio management',
+    reasoning: 'Claims frequency directly impacts loss ratios and reserve adequacy. Monitoring frequency trends by line of business enables proactive pricing adjustments and early identification of emerging risk patterns in the portfolio.',
+    confidence: 91,
+    category: 'operational',
+    baselineValue: '12.5',
+    targetValue: '9.0',
+    currentValue: '10.8',
+    unit: '%',
+    dataSource: 'Claims Management System',
+    dataSourceDate: '2025-03-01',
+    description: 'Number of claims per 100 active policies across all business lines',
+  },
+  {
+    id: 'kpi-suggested-mobile-engagement',
+    name: 'Mobile App Engagement Rate',
+    rationale: 'Leading indicator for digital channel adoption and customer retention',
+    reasoning: 'Mobile engagement drives lower servicing costs and higher retention. Growing smartphone penetration creates opportunity for digital-first insurance distribution and self-service claims filing.',
+    confidence: 84,
+    category: 'customer',
+    baselineValue: '15',
+    targetValue: '40',
+    currentValue: '24',
+    unit: '%',
+    dataSource: 'Digital Transformation Report',
+    dataSourceDate: '2025-03-01',
+    description: 'Percentage of policyholders actively using the mobile app monthly',
+  },
+  {
+    id: 'kpi-suggested-expense-ratio',
+    name: 'Expense Ratio',
+    rationale: 'Measures operational efficiency and cost management effectiveness',
+    reasoning: 'Expense ratio reduction is critical for competitive pricing. Digital process automation and channel optimization are key levers. Tracking enables benchmarking against regional peers and identifying cost reduction opportunities.',
+    confidence: 89,
+    category: 'financial',
+    baselineValue: '38.5',
+    targetValue: '30.0',
+    currentValue: '34.2',
+    unit: '%',
+    dataSource: 'Annual Report & Financial Statements',
+    dataSourceDate: '2025-06-30',
+    description: 'Operating expenses as a percentage of net earned premiums',
+  },
+  {
+    id: 'kpi-suggested-microinsurance',
+    name: 'Microinsurance Penetration',
+    rationale: 'Aligns with market expansion and financial inclusion strategy',
+    reasoning: 'Microinsurance products address the large underserved population segment. Growing this metric supports premium volume targets while building brand presence in emerging customer segments.',
+    confidence: 78,
+    category: 'strategic',
+    baselineValue: '3.2',
+    targetValue: '12.0',
+    currentValue: '5.8',
+    unit: '%',
+    dataSource: 'Product Development Report',
+    dataSourceDate: '2025-09-30',
+    description: 'Percentage of total policies issued as microinsurance products',
+  }
+];
+
+const DEFAULT_ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
   {
     initiative: 'AI/ML Motor Pricing Engine',
     kpiImpact: [
@@ -226,10 +372,49 @@ const ATTRIBUTION_ANALYSIS: AttributionAnalysis[] = [
   }
 ];
 
+function getNonDefaultAttributionAnalysis(currencySymbol: string): AttributionAnalysis[] {
+  return [
+    {
+      initiative: 'Digital Claims Platform',
+      kpiImpact: [
+        { kpi: 'Claims Processing Time', contribution: '-28 days', confidence: 90 },
+        { kpi: 'Customer Retention Rate', contribution: '+2.8%', confidence: 86 },
+        { kpi: 'Expense Ratio', contribution: '-2.1pp', confidence: 83 }
+      ],
+      totalValue: `${currencySymbol}85M`,
+      evidenceStrength: 'strong'
+    },
+    {
+      initiative: 'Mobile-First Distribution Channel',
+      kpiImpact: [
+        { kpi: 'Digital Adoption Rate', contribution: '+8%', confidence: 88 },
+        { kpi: 'Premium Growth Rate', contribution: '+1.5pp', confidence: 82 },
+        { kpi: 'Mobile App Engagement', contribution: '+11%', confidence: 79 }
+      ],
+      totalValue: `${currencySymbol}62M`,
+      evidenceStrength: 'strong'
+    },
+    {
+      initiative: 'Microinsurance Product Launch',
+      kpiImpact: [
+        { kpi: 'Net Written Premiums', contribution: `+${currencySymbol}120M`, confidence: 85 },
+        { kpi: 'Microinsurance Penetration', contribution: '+2.6%', confidence: 80 }
+      ],
+      totalValue: `${currencySymbol}45M`,
+      evidenceStrength: 'moderate'
+    }
+  ];
+}
+
 export function KPIAttributionPanel() {
   const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('tracking');
   const queryClient = useQueryClient();
+  const { isDefault, currencySymbol } = useCompanyConfig();
+
+  const SEED_KPIS = isDefault ? DEFAULT_SEED_KPIS : getNonDefaultSeedKpis(currencySymbol);
+  const AI_SUGGESTED_KPIS = isDefault ? DEFAULT_AI_SUGGESTED_KPIS : NON_DEFAULT_AI_SUGGESTED_KPIS;
+  const ATTRIBUTION_ANALYSIS = isDefault ? DEFAULT_ATTRIBUTION_ANALYSIS : getNonDefaultAttributionAnalysis(currencySymbol);
 
   const { data: dbKpis = [], isLoading, isError: isKpiError, error: kpiError, refetch: refetchKpis } = useQuery<DbKpi[]>({
     queryKey: ['kpis'],
@@ -574,9 +759,10 @@ export function KPIAttributionPanel() {
                       </Badge>
                     </div>
                     <p className="text-sm text-blue-700 mt-1">
-                      Based on multivariate analysis, Motor Claims Digitalization shows the highest
-                      attribution certainty (85-90%) due to clear temporal correlation between deployment milestones
-                      and combined ratio improvements. Source: 9M25 claims data cross-referenced with project milestone dates.
+                      {isDefault
+                        ? 'Based on multivariate analysis, Motor Claims Digitalization shows the highest attribution certainty (85-90%) due to clear temporal correlation between deployment milestones and combined ratio improvements. Source: 9M25 claims data cross-referenced with project milestone dates.'
+                        : `Based on multivariate analysis, ${ATTRIBUTION_ANALYSIS[0]?.initiative || 'Digital Claims Platform'} shows the highest attribution certainty (86-90%) due to clear temporal correlation between deployment milestones and operational metric improvements. Source: latest financial and operational data cross-referenced with project milestone dates.`
+                      }
                     </p>
                   </div>
                 </div>
