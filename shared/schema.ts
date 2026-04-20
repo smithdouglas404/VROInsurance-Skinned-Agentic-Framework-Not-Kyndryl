@@ -677,6 +677,39 @@ export const insertInterventionSchema = createInsertSchema(interventions).omit({
 export type InsertIntervention = z.infer<typeof insertInterventionSchema>;
 export type Intervention = typeof interventions.$inferSelect;
 
+export const businessCases = pgTable("business_cases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category"),
+  divisionId: text("division_id"),
+  divisionName: text("division_name"),
+  status: text("status").default("draft"),
+  riskLevel: text("risk_level").default("medium"),
+  investment: text("investment"),
+  expectedRoi: text("expected_roi"),
+  npv: text("npv"),
+  irr: text("irr"),
+  paybackPeriod: text("payback_period"),
+  aiScore: text("ai_score"),
+  goNoGoScore: text("go_no_go_score"),
+  healthFlags: text("health_flags").array(),
+  competitiveContext: text("competitive_context"),
+  regulatoryImpact: text("regulatory_impact"),
+  nextMilestone: text("next_milestone"),
+  source: text("source"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBusinessCaseSchema = createInsertSchema(businessCases).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertBusinessCase = z.infer<typeof insertBusinessCaseSchema>;
+export type BusinessCase = typeof businessCases.$inferSelect;
+
 // Agent Discussions - Multi-agent collaboration threads
 export const agentDiscussions = pgTable("agent_discussions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

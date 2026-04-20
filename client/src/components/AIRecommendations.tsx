@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { executeAction, ActionType } from '@/lib/agentActionEngine';
 import { AgentType as AgentTypeFromHub } from '@/lib/dataHub';
@@ -516,13 +517,87 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   const isDefault = (companyConfig as any)?.isDefault ?? true;
   // White-label tenants (RIMAC, Pacífico, etc.) must not see hardcoded UnipolSai/Pacífico
   // demo recommendations. Render an empty state until DB-driven recommendations exist.
+  // For white-label tenants, fetch live interventions from the DB and render them as
+  // recommendation cards instead of showing UnipolSai/Pacífico hardcoded fixtures.
+  const { data: tenantInterventionsData, isLoading: isLoadingTenantRecs } = useQuery<{ interventions: any[] }>({
+    queryKey: ['/api/interventions', { agent: effectiveAgent, tenant: 'white-label' }],
+    queryFn: async () => {
+      const r = await fetch('/api/interventions');
+      if (!r.ok) throw new Error('Failed to load interventions');
+      return r.json();
+    },
+    enabled: !isDefault,
+    staleTime: 30_000,
+  });
+
   if (!isDefault) {
+    if (isLoadingTenantRecs) {
+      return (
+        <EmptyCard className="border-dashed">
+          <EmptyCardContent className="p-8 text-center text-sm text-muted-foreground flex items-center justify-center gap-2" data-testid="loading-ai-recommendations">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading recommendations…
+          </EmptyCardContent>
+        </EmptyCard>
+      );
+    }
+    const list = (tenantInterventionsData?.interventions || []) as any[];
+    if (list.length === 0) {
+      return (
+        <EmptyCard className="border-dashed">
+          <EmptyCardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-ai-recommendations">
+            No AI recommendations yet. The agent will surface insights here as it processes your data.
+          </EmptyCardContent>
+        </EmptyCard>
+      );
+    }
+    const sevToType = (sev: string): 'risk' | 'opportunity' | 'savings' => {
+      const s = (sev || '').toLowerCase();
+      if (s === 'critical' || s === 'high') return 'risk';
+      if (s === 'medium') return 'opportunity';
+      return 'savings';
+    };
+    const sevToActionType = (sev: string): 'mitigate' | 'accelerate' | 'investigate' | 'escalate' => {
+      const s = (sev || '').toLowerCase();
+      if (s === 'critical') return 'escalate';
+      if (s === 'high') return 'mitigate';
+      if (s === 'medium') return 'accelerate';
+      return 'investigate';
+    };
+    const tenantRecs: Recommendation[] = list.slice(0, 12).map((iv: any) => ({
+      id: iv.id,
+      title: iv.title || 'Recommendation',
+      confidence: typeof iv.confidence === 'number' ? Math.round(iv.confidence * 100) : 80,
+      description: iv.description || iv.suggestedAction || iv.impact || '',
+      actionLabel: iv.suggestedAction ? (iv.suggestedAction.length > 40 ? iv.suggestedAction.slice(0, 38) + '…' : iv.suggestedAction) : 'Review',
+      type: sevToType(iv.severity),
+      impact: iv.impact || undefined,
+      actionType: sevToActionType(iv.severity),
+      prediction: iv.description || iv.impact || '',
+      actionNarrative: iv.suggestedAction || 'Investigate the underlying signal and route to the responsible owner.',
+      notificationOptions: [
+        { label: 'Send to Owner', recipient: iv.projectName || 'Project Owner', type: 'alert', icon: 'bell' },
+      ],
+    }));
     return (
-      <EmptyCard className="border-dashed">
-        <EmptyCardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-ai-recommendations">
-          AI recommendations for this tenant will appear here once the agent has produced insights from your data.
-        </EmptyCardContent>
-      </EmptyCard>
+      <div className="space-y-3" data-testid="db-driven-recommendations">
+        {tenantRecs.map((rec) => (
+          <EmptyCard key={rec.id}>
+            <EmptyCardContent className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Badge variant={rec.type === 'risk' ? 'destructive' : 'secondary'} className="text-[10px]">{rec.type.toUpperCase()}</Badge>
+                    <Badge variant="outline" className="text-[10px]">Confidence {rec.confidence}%</Badge>
+                  </div>
+                  <div className="font-medium text-sm" data-testid={`rec-title-${rec.id}`}>{rec.title}</div>
+                  {rec.description && <div className="text-xs text-muted-foreground mt-1 line-clamp-3">{rec.description}</div>}
+                  {rec.impact && <div className="text-[11px] text-amber-700 mt-2">Impact: {rec.impact}</div>}
+                </div>
+              </div>
+            </EmptyCardContent>
+          </EmptyCard>
+        ))}
+      </div>
     );
   }
   const recommendations = recommendationsByAgent[effectiveAgent] || vroRecommendations;

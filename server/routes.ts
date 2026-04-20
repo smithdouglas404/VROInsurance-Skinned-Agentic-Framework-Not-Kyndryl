@@ -1809,6 +1809,26 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Intervention management endpoints with database persistence
+  app.get("/api/business-cases", async (_req, res) => {
+    try {
+      const cases = await storage.getBusinessCases();
+      res.json({ businessCases: cases });
+    } catch (error: any) {
+      console.error("Get business cases error:", error);
+      res.status(500).json({ error: "Failed to get business cases" });
+    }
+  });
+
+  app.post("/api/business-cases", isAuthenticated, async (req, res) => {
+    try {
+      const created = await storage.createBusinessCase(req.body || {});
+      res.json({ businessCase: created });
+    } catch (error: any) {
+      console.error("Create business case error:", error);
+      res.status(500).json({ error: "Failed to create business case" });
+    }
+  });
+
   app.get("/api/interventions", async (req, res) => {
     try {
       const status = req.query.status as string | undefined;

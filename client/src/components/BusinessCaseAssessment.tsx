@@ -1,6 +1,7 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState } from 'react';
 import { useCompanyConfig } from '../lib/company-config-context';
+import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FileText, Brain, CheckCircle2, AlertTriangle, TrendingUp, 
@@ -472,14 +473,91 @@ export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
-  // White-label tenants must not see hardcoded Pacífico/UnipolSai demo business cases.
+
+  // For white-label tenants, load business cases from the DB.
+  const { data: tenantBcData, isLoading: isLoadingBc } = useQuery<{ businessCases: any[] }>({
+    queryKey: ['/api/business-cases', { tenant: 'white-label' }],
+    queryFn: async () => {
+      const r = await fetch('/api/business-cases');
+      if (!r.ok) throw new Error('Failed to load business cases');
+      return r.json();
+    },
+    enabled: !isDefault,
+    staleTime: 30_000,
+  });
+
   if (!isDefault) {
+    if (isLoadingBc) {
+      return (
+        <Card className="border-dashed">
+          <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="loading-business-cases">
+            Loading business cases…
+          </CardContent>
+        </Card>
+      );
+    }
+    const list = (tenantBcData?.businessCases || []) as any[];
+    if (list.length === 0) {
+      return (
+        <Card className="border-dashed">
+          <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
+            No business cases yet for this tenant. Create one to get started.
+          </CardContent>
+        </Card>
+      );
+    }
+    const statusBadgeColor = (s: string) => {
+      const v = (s || '').toLowerCase();
+      if (v === 'approved') return 'bg-green-100 text-green-800 border-green-200';
+      if (v === 'review') return 'bg-amber-100 text-amber-800 border-amber-200';
+      if (v === 'rejected') return 'bg-red-100 text-red-800 border-red-200';
+      if (v === 'deferred') return 'bg-purple-100 text-purple-800 border-purple-200';
+      return 'bg-blue-100 text-blue-800 border-blue-200';
+    };
+    const riskBadgeColor = (r: string) => {
+      const v = (r || '').toLowerCase();
+      if (v === 'low') return 'text-green-700 bg-green-50 border-green-200';
+      if (v === 'medium') return 'text-amber-700 bg-amber-50 border-amber-200';
+      if (v === 'high') return 'text-red-700 bg-red-50 border-red-200';
+      if (v === 'critical') return 'text-red-800 bg-red-100 border-red-300';
+      return 'text-gray-700 bg-gray-50 border-gray-200';
+    };
     return (
-      <Card className="border-dashed">
-        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
-          Business cases for this tenant will appear here once they are created or ingested.
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="db-driven-business-cases">
+        {list.map((bc: any) => (
+          <Card key={bc.id} className="hover:shadow-md transition-shadow">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className={cn('text-[10px] uppercase border', statusBadgeColor(bc.status))}>{bc.status || 'draft'}</Badge>
+                  {bc.category && <Badge variant="outline" className="text-[10px]">{bc.category}</Badge>}
+                </div>
+                {bc.aiScore && (
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-green-700 leading-none" data-testid={`text-score-${bc.id}`}>{bc.aiScore}</div>
+                    <div className="text-[10px] text-muted-foreground">AI Score</div>
+                  </div>
+                )}
+              </div>
+              <div className="font-semibold text-sm mb-1" data-testid={`text-name-${bc.id}`}>{bc.name}</div>
+              {bc.description && <div className="text-xs text-muted-foreground line-clamp-3 mb-3">{bc.description}</div>}
+              <div className="grid grid-cols-2 gap-2 text-xs mb-3">
+                {bc.investment && <div><span className="text-muted-foreground">Invest:</span> <span className="font-medium">{bc.investment}</span></div>}
+                {bc.expectedRoi && <div><span className="text-muted-foreground">ROI:</span> <span className="font-medium text-green-700">{bc.expectedRoi}</span></div>}
+                {bc.npv && <div><span className="text-muted-foreground">NPV:</span> <span className="font-medium">{bc.npv}</span></div>}
+                {bc.paybackPeriod && <div><span className="text-muted-foreground">Payback:</span> <span className="font-medium">{bc.paybackPeriod}</span></div>}
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t">
+                <Badge variant="outline" className={cn('text-[10px] border', riskBadgeColor(bc.riskLevel))}>{(bc.riskLevel || 'medium')} risk</Badge>
+                <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                  {bc.irr && <span>IRR: {bc.irr}</span>}
+                  {bc.goNoGoScore && <span>Go/No-Go: {bc.goNoGoScore}</span>}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     );
   }
   const BUSINESS_CASES = getBusinessCases(divisions);

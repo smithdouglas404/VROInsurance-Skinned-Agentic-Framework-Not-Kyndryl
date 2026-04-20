@@ -70,7 +70,7 @@ import {
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
   type PodcastRecord, type InsertPodcast,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
-  agentMemory, agentPatterns, agentTaskQueue, interventions, agentDiscussions, discussionMessages,
+  agentMemory, agentPatterns, agentTaskQueue, interventions, businessCases, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
   okrs, keyResults, kpis,
   portfolios, valueStreams, arts, teams, programIncrements, epics, capabilities, sprints, strategicThemes,
@@ -226,6 +226,8 @@ export interface IStorage {
   updateAgentTaskStatus(taskId: string, status: string): Promise<void>;
   
   getInterventions(status?: string): Promise<Intervention[]>;
+  getBusinessCases(): Promise<any[]>;
+  createBusinessCase(bc: any): Promise<any>;
   createIntervention(intervention: InsertIntervention): Promise<Intervention>;
   updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention>;
   
@@ -821,6 +823,19 @@ export class DatabaseStorage implements IStorage {
 
   async createIntervention(intervention: InsertIntervention): Promise<Intervention> {
     const result = await db.insert(interventions).values(intervention).returning();
+    return result[0];
+  }
+
+  async getBusinessCases(): Promise<any[]> {
+    const cfgId = await getActiveConfigId();
+    return await db.select().from(businessCases)
+      .where(eq(businessCases.configId, cfgId))
+      .orderBy(desc(businessCases.createdAt));
+  }
+
+  async createBusinessCase(bc: any): Promise<any> {
+    const cfgId = await getActiveConfigId();
+    const result = await db.insert(businessCases).values({ ...bc, configId: bc.configId || cfgId }).returning();
     return result[0];
   }
 
