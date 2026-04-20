@@ -473,6 +473,11 @@ export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
   const [dbSelectedCase, setDbSelectedCase] = useState<any | null>(null);
+  const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);
+  const [activeTab, setActiveTab] = useState('cases');
+  const [detailTab, setDetailTab] = useState('investment');
+  const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
+  const [votes, setVotes] = useState<Record<string, Record<number, 'up' | 'down'>>>({});
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
@@ -651,6 +656,35 @@ export function BusinessCaseAssessment() {
                     </div>
                   </div>
 
+                  {(dbSelectedCase.sponsor || dbSelectedCase.score != null || dbSelectedCase.strategicAlignment != null || dbSelectedCase.governanceStage) && (
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3" data-testid="section-governance-summary">
+                      {dbSelectedCase.sponsor && (
+                        <div className="border rounded-md p-3 md:col-span-2">
+                          <div className="text-[10px] uppercase text-muted-foreground mb-1">Sponsor</div>
+                          <div className="text-sm font-medium">{dbSelectedCase.sponsor}</div>
+                        </div>
+                      )}
+                      {dbSelectedCase.score != null && (
+                        <div className="border rounded-md p-3">
+                          <div className="text-[10px] uppercase text-muted-foreground mb-1">Score</div>
+                          <div className="text-sm font-semibold">{dbSelectedCase.score}/100</div>
+                        </div>
+                      )}
+                      {dbSelectedCase.strategicAlignment != null && (
+                        <div className="border rounded-md p-3">
+                          <div className="text-[10px] uppercase text-muted-foreground mb-1">Strategic Alignment</div>
+                          <div className="text-sm font-semibold">{dbSelectedCase.strategicAlignment}/100</div>
+                        </div>
+                      )}
+                      {dbSelectedCase.governanceStage && (
+                        <div className="border rounded-md p-3 md:col-span-4">
+                          <div className="text-[10px] uppercase text-muted-foreground mb-1">Governance Stage</div>
+                          <div className="text-sm font-medium">{dbSelectedCase.governanceStage}</div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {Array.isArray(dbSelectedCase.healthFlags) && dbSelectedCase.healthFlags.length > 0 && (
                     <div>
                       <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Health Flags</div>
@@ -662,10 +696,172 @@ export function BusinessCaseAssessment() {
                     </div>
                   )}
 
-                  {dbSelectedCase.competitiveContext && (
-                    <div>
-                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-1">Competitive Context</div>
-                      <p className="text-sm">{dbSelectedCase.competitiveContext}</p>
+                  {Array.isArray(dbSelectedCase.benefitCategories) && dbSelectedCase.benefitCategories.length > 0 && (
+                    <div data-testid="section-benefit-categories">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Benefit Categories</div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {dbSelectedCase.benefitCategories.map((b: any, i: number) => (
+                          <div key={i} className="border rounded-md p-2.5 flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium truncate">{b.label}</div>
+                              <Badge variant="outline" className="text-[10px] mt-1 capitalize">{(b.type || '').replace('-', ' ')}</Badge>
+                            </div>
+                            <div className="text-sm font-semibold text-green-700 shrink-0">
+                              {typeof b.value === 'number' ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(b.value) : b.value}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.investmentBreakdown) && dbSelectedCase.investmentBreakdown.length > 0 && (
+                    <div data-testid="section-investment-breakdown">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Investment Breakdown</div>
+                      <div className="overflow-x-auto border rounded-md">
+                        <table className="w-full text-xs">
+                          <thead className="bg-muted/50">
+                            <tr>
+                              <th className="text-left p-2 font-medium">Category</th>
+                              <th className="text-right p-2 font-medium">CAPEX</th>
+                              <th className="text-right p-2 font-medium">OPEX</th>
+                              <th className="text-right p-2 font-medium">Year 1</th>
+                              <th className="text-right p-2 font-medium">Year 2</th>
+                              <th className="text-right p-2 font-medium">Year 3</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {dbSelectedCase.investmentBreakdown.map((row: any, i: number) => (
+                              <tr key={i} className="border-t">
+                                <td className="p-2">{row.category}</td>
+                                <td className="text-right p-2">{typeof row.capex === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(row.capex) : row.capex}</td>
+                                <td className="text-right p-2">{typeof row.opex === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(row.opex) : row.opex}</td>
+                                <td className="text-right p-2">{typeof row.year1 === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(row.year1) : row.year1}</td>
+                                <td className="text-right p-2">{typeof row.year2 === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(row.year2) : row.year2}</td>
+                                <td className="text-right p-2">{typeof row.year3 === 'number' ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(row.year3) : row.year3}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.goNoGoCriteria) && dbSelectedCase.goNoGoCriteria.length > 0 && (
+                    <div data-testid="section-go-no-go">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Go/No-Go Criteria</div>
+                      <div className="space-y-2">
+                        {dbSelectedCase.goNoGoCriteria.map((c: any, i: number) => {
+                          const status = (c.status || '').toLowerCase();
+                          const statusColor = status === 'met' ? 'bg-green-50 text-green-800 border-green-200'
+                            : status === 'partial' ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : status === 'not-met' ? 'bg-red-50 text-red-800 border-red-200'
+                            : 'bg-gray-50 text-gray-700 border-gray-200';
+                          return (
+                            <div key={i} className="border rounded-md p-3">
+                              <div className="flex items-start justify-between gap-3 mb-1.5">
+                                <div className="text-sm font-medium flex-1 min-w-0">{c.criterion}</div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <Badge variant="outline" className={cn('text-[10px] border', statusColor)}>{c.status}</Badge>
+                                  {c.weight != null && <span className="text-[10px] text-muted-foreground">Weight {c.weight}%</span>}
+                                  {c.score != null && <span className="text-[10px] font-semibold">{c.score}/100</span>}
+                                </div>
+                              </div>
+                              {c.evidence && <div className="text-xs text-muted-foreground">{c.evidence}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.stakeholderFeedback) && dbSelectedCase.stakeholderFeedback.length > 0 && (
+                    <div data-testid="section-stakeholder-feedback">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Stakeholder Feedback</div>
+                      <div className="space-y-2">
+                        {dbSelectedCase.stakeholderFeedback.map((s: any, i: number) => {
+                          const vote = (s.vote || '').toLowerCase();
+                          const voteColor = vote === 'approve' ? 'bg-green-50 text-green-800 border-green-200'
+                            : vote === 'reject' ? 'bg-red-50 text-red-800 border-red-200'
+                            : vote === 'defer' ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-gray-50 text-gray-700 border-gray-200';
+                          return (
+                            <div key={i} className="border rounded-md p-3">
+                              <div className="flex items-start justify-between gap-3 mb-1.5">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-medium">{s.name}</div>
+                                  <div className="text-[10px] text-muted-foreground">{s.role}{s.division ? ` · ${s.division}` : ''}{s.date ? ` · ${s.date}` : ''}</div>
+                                </div>
+                                <Badge variant="outline" className={cn('text-[10px] uppercase border shrink-0', voteColor)}>{s.vote || 'pending'}</Badge>
+                              </div>
+                              {s.comment && <div className="text-xs italic text-muted-foreground">"{s.comment}"</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.pipelineSchedule) && dbSelectedCase.pipelineSchedule.length > 0 && (
+                    <div data-testid="section-pipeline-schedule">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Pipeline Schedule</div>
+                      <div className="space-y-2">
+                        {dbSelectedCase.pipelineSchedule.map((p: any, i: number) => (
+                          <div key={i} className="border rounded-md p-3">
+                            <div className="flex items-start justify-between gap-3 mb-1.5">
+                              <div className="text-sm font-semibold flex-1 min-w-0">{p.phase}</div>
+                              {p.confidence != null && (
+                                <Badge variant="outline" className="text-[10px] shrink-0">Confidence {p.confidence}%</Badge>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground mb-2">{p.plannedStart} → {p.plannedEnd}</div>
+                            {Array.isArray(p.dependencies) && p.dependencies.length > 0 && (
+                              <div className="text-xs mb-1"><span className="font-medium">Dependencies:</span> {p.dependencies.join(' · ')}</div>
+                            )}
+                            {Array.isArray(p.resourceConflicts) && p.resourceConflicts.length > 0 && (
+                              <div className="text-xs mb-1"><span className="font-medium">Resource Conflicts:</span> {p.resourceConflicts.join(' · ')}</div>
+                            )}
+                            {Array.isArray(p.riskFactors) && p.riskFactors.length > 0 && (
+                              <div className="text-xs"><span className="font-medium">Risk Factors:</span> {p.riskFactors.join(' · ')}</div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.aiRecommendations) && dbSelectedCase.aiRecommendations.length > 0 && (
+                    <div data-testid="section-ai-recommendations">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">AI Recommendations</div>
+                      <div className="space-y-2">
+                        {dbSelectedCase.aiRecommendations.map((r: any, i: number) => {
+                          const type = (r.type || '').toLowerCase();
+                          const typeColor = type === 'opportunity' ? 'bg-green-50 text-green-800 border-green-200'
+                            : type === 'risk' ? 'bg-red-50 text-red-800 border-red-200'
+                            : type === 'improvement' ? 'bg-blue-50 text-blue-800 border-blue-200'
+                            : 'bg-gray-50 text-gray-700 border-gray-200';
+                          return (
+                            <div key={i} className="border rounded-md p-3">
+                              <div className="flex items-start justify-between gap-3 mb-1">
+                                <Badge variant="outline" className={cn('text-[10px] uppercase border shrink-0', typeColor)}>{r.type}</Badge>
+                                {r.impact && <div className="text-xs font-semibold text-right shrink-0">{r.impact}</div>}
+                              </div>
+                              {r.text && <div className="text-xs text-muted-foreground">{r.text}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {Array.isArray(dbSelectedCase.linkedProjects) && dbSelectedCase.linkedProjects.length > 0 && (
+                    <div data-testid="section-linked-projects">
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Linked Projects</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {dbSelectedCase.linkedProjects.map((p: string, i: number) => (
+                          <Badge key={i} variant="outline" className="text-[10px]">{p}</Badge>
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -695,12 +891,6 @@ export function BusinessCaseAssessment() {
     );
   }
   const BUSINESS_CASES = getBusinessCases(divisions);
-  
-  const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);
-  const [activeTab, setActiveTab] = useState('cases');
-  const [detailTab, setDetailTab] = useState('investment');
-  const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
-  const [votes, setVotes] = useState<Record<string, Record<number, 'up' | 'down'>>>({});
 
   const handleVote = (caseId: string, recIdx: number, direction: 'up' | 'down') => {
     setVotes(prev => ({

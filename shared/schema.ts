@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -699,6 +699,17 @@ export const businessCases = pgTable("business_cases", {
   regulatoryImpact: text("regulatory_impact"),
   nextMilestone: text("next_milestone"),
   source: text("source"),
+  sponsor: text("sponsor"),
+  score: integer("score"),
+  strategicAlignment: integer("strategic_alignment"),
+  governanceStage: text("governance_stage"),
+  benefitCategories: jsonb("benefit_categories"),
+  investmentBreakdown: jsonb("investment_breakdown"),
+  goNoGoCriteria: jsonb("go_no_go_criteria"),
+  stakeholderFeedback: jsonb("stakeholder_feedback"),
+  pipelineSchedule: jsonb("pipeline_schedule"),
+  aiRecommendations: jsonb("ai_recommendations"),
+  linkedProjects: text("linked_projects").array(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
