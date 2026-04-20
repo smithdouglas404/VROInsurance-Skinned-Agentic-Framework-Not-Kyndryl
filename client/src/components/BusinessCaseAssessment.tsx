@@ -472,6 +472,7 @@ function formatCurrency(value: number): string {
 export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
+  const [dbSelectedCase, setDbSelectedCase] = useState<any | null>(null);
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
@@ -523,40 +524,173 @@ export function BusinessCaseAssessment() {
       return 'text-gray-700 bg-gray-50 border-gray-200';
     };
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="db-driven-business-cases">
-        {list.map((bc: any) => (
-          <Card key={bc.id} className="hover:shadow-md transition-shadow">
-            <CardContent className="p-4">
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className={cn('text-[10px] uppercase border', statusBadgeColor(bc.status))}>{bc.status || 'draft'}</Badge>
-                  {bc.category && <Badge variant="outline" className="text-[10px]">{bc.category}</Badge>}
-                </div>
-                {bc.aiScore && (
-                  <div className="text-right">
-                    <div className="text-2xl font-bold text-green-700 leading-none" data-testid={`text-score-${bc.id}`}>{bc.aiScore}</div>
-                    <div className="text-[10px] text-muted-foreground">AI Score</div>
-                  </div>
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" data-testid="db-driven-business-cases">
+          {list.map((bc: any) => {
+            const isSelected = dbSelectedCase?.id === bc.id;
+            return (
+              <Card
+                key={bc.id}
+                className={cn(
+                  'hover:shadow-md transition-all cursor-pointer border-2',
+                  isSelected ? 'border-[var(--color-brand-primary)] shadow-lg' : 'border-transparent hover:border-gray-200'
                 )}
-              </div>
-              <div className="font-semibold text-sm mb-1" data-testid={`text-name-${bc.id}`}>{bc.name}</div>
-              {bc.description && <div className="text-xs text-muted-foreground line-clamp-3 mb-3">{bc.description}</div>}
-              <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                {bc.investment && <div><span className="text-muted-foreground">Invest:</span> <span className="font-medium">{bc.investment}</span></div>}
-                {bc.expectedRoi && <div><span className="text-muted-foreground">ROI:</span> <span className="font-medium text-green-700">{bc.expectedRoi}</span></div>}
-                {bc.npv && <div><span className="text-muted-foreground">NPV:</span> <span className="font-medium">{bc.npv}</span></div>}
-                {bc.paybackPeriod && <div><span className="text-muted-foreground">Payback:</span> <span className="font-medium">{bc.paybackPeriod}</span></div>}
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t">
-                <Badge variant="outline" className={cn('text-[10px] border', riskBadgeColor(bc.riskLevel))}>{(bc.riskLevel || 'medium')} risk</Badge>
-                <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                  {bc.irr && <span>IRR: {bc.irr}</span>}
-                  {bc.goNoGoScore && <span>Go/No-Go: {bc.goNoGoScore}</span>}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                onClick={() => setDbSelectedCase(isSelected ? null : bc)}
+                data-testid={`card-business-case-${bc.id}`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className={cn('text-[10px] uppercase border', statusBadgeColor(bc.status))}>{bc.status || 'draft'}</Badge>
+                      {bc.category && <Badge variant="outline" className="text-[10px]">{bc.category}</Badge>}
+                    </div>
+                    {bc.aiScore && (
+                      <div className="text-right">
+                        <div className="text-2xl font-bold text-green-700 leading-none" data-testid={`text-score-${bc.id}`}>{bc.aiScore}</div>
+                        <div className="text-[10px] text-muted-foreground">AI Score</div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="font-semibold text-sm mb-1" data-testid={`text-name-${bc.id}`}>{bc.name}</div>
+                  {bc.description && <div className="text-xs text-muted-foreground line-clamp-3 mb-3">{bc.description}</div>}
+                  <div className="grid grid-cols-2 gap-2 text-xs mb-3">
+                    {bc.investment && <div><span className="text-muted-foreground">Invest:</span> <span className="font-medium">{bc.investment}</span></div>}
+                    {bc.expectedRoi && <div><span className="text-muted-foreground">ROI:</span> <span className="font-medium text-green-700">{bc.expectedRoi}</span></div>}
+                    {bc.npv && <div><span className="text-muted-foreground">NPV:</span> <span className="font-medium">{bc.npv}</span></div>}
+                    {bc.paybackPeriod && <div><span className="text-muted-foreground">Payback:</span> <span className="font-medium">{bc.paybackPeriod}</span></div>}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t">
+                    <Badge variant="outline" className={cn('text-[10px] border', riskBadgeColor(bc.riskLevel))}>{(bc.riskLevel || 'medium')} risk</Badge>
+                    <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                      {bc.irr && <span>IRR: {bc.irr}</span>}
+                      {bc.goNoGoScore && <span>Go/No-Go: {bc.goNoGoScore}</span>}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        <AnimatePresence>
+          {dbSelectedCase && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              data-testid="business-case-detail-panel"
+            >
+              <Card className="border-2 border-[var(--color-brand-primary)]">
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <Badge variant="outline" className={cn('text-[10px] uppercase border', statusBadgeColor(dbSelectedCase.status))}>{dbSelectedCase.status || 'draft'}</Badge>
+                        {dbSelectedCase.category && <Badge variant="outline" className="text-[10px]">{dbSelectedCase.category}</Badge>}
+                        {dbSelectedCase.divisionName && <Badge variant="outline" className="text-[10px]">{dbSelectedCase.divisionName}</Badge>}
+                      </div>
+                      <CardTitle className="text-lg" data-testid="text-detail-name">{dbSelectedCase.name}</CardTitle>
+                      {dbSelectedCase.description && (
+                        <p className="text-sm text-muted-foreground pt-1.5">{dbSelectedCase.description}</p>
+                      )}
+                    </div>
+                    <div className="flex items-start gap-3 shrink-0">
+                      {dbSelectedCase.aiScore && (
+                        <div className="text-right">
+                          <div className="text-3xl font-bold text-green-700 leading-none">{dbSelectedCase.aiScore}</div>
+                          <div className="text-[10px] text-muted-foreground">AI Score</div>
+                        </div>
+                      )}
+                      <Button variant="ghost" size="sm" onClick={() => setDbSelectedCase(null)} data-testid="button-close-detail">
+                        <XCircle className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {dbSelectedCase.investment && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">Investment</div>
+                        <div className="text-sm font-semibold">{dbSelectedCase.investment}</div>
+                      </div>
+                    )}
+                    {dbSelectedCase.expectedRoi && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">Expected ROI</div>
+                        <div className="text-sm font-semibold text-green-700">{dbSelectedCase.expectedRoi}</div>
+                      </div>
+                    )}
+                    {dbSelectedCase.npv && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">NPV</div>
+                        <div className="text-sm font-semibold">{dbSelectedCase.npv}</div>
+                      </div>
+                    )}
+                    {dbSelectedCase.irr && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">IRR</div>
+                        <div className="text-sm font-semibold">{dbSelectedCase.irr}</div>
+                      </div>
+                    )}
+                    {dbSelectedCase.paybackPeriod && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">Payback</div>
+                        <div className="text-sm font-semibold">{dbSelectedCase.paybackPeriod}</div>
+                      </div>
+                    )}
+                    {dbSelectedCase.goNoGoScore && (
+                      <div className="border rounded-md p-3">
+                        <div className="text-[10px] uppercase text-muted-foreground mb-1">Go/No-Go</div>
+                        <div className="text-sm font-semibold">{dbSelectedCase.goNoGoScore}</div>
+                      </div>
+                    )}
+                    <div className="border rounded-md p-3">
+                      <div className="text-[10px] uppercase text-muted-foreground mb-1">Risk</div>
+                      <Badge variant="outline" className={cn('text-[10px] border', riskBadgeColor(dbSelectedCase.riskLevel))}>{(dbSelectedCase.riskLevel || 'medium')}</Badge>
+                    </div>
+                  </div>
+
+                  {Array.isArray(dbSelectedCase.healthFlags) && dbSelectedCase.healthFlags.length > 0 && (
+                    <div>
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-2">Health Flags</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {dbSelectedCase.healthFlags.map((flag: string, i: number) => (
+                          <Badge key={i} variant="outline" className="text-[10px]">{flag}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {dbSelectedCase.competitiveContext && (
+                    <div>
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-1">Competitive Context</div>
+                      <p className="text-sm">{dbSelectedCase.competitiveContext}</p>
+                    </div>
+                  )}
+
+                  {dbSelectedCase.regulatoryImpact && (
+                    <div>
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-1">Regulatory Impact</div>
+                      <p className="text-sm">{dbSelectedCase.regulatoryImpact}</p>
+                    </div>
+                  )}
+
+                  {dbSelectedCase.nextMilestone && (
+                    <div>
+                      <div className="text-xs font-semibold uppercase text-muted-foreground mb-1">Next Milestone</div>
+                      <p className="text-sm">{dbSelectedCase.nextMilestone}</p>
+                    </div>
+                  )}
+
+                  {dbSelectedCase.source && (
+                    <div className="text-[10px] text-muted-foreground border-t pt-2">Source: {dbSelectedCase.source}</div>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
