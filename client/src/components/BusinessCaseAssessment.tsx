@@ -135,7 +135,7 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
         { name: 'Chief Actuary', role: 'Chief Actuary', division: 'Enterprise', vote: 'defer', comment: 'Actuarial model needs 2 more iterations. Coastal flood correlation matrix shows 7.2% variance — must get below 5% before go-live.', date: '2026-03-14' },
         { name: 'CTO', role: 'CTO', division: 'Enterprise', vote: 'approve', comment: 'Technical architecture is sound. IoT integration layer can leverage existing telemetry infrastructure from Telematics project.', date: '2026-03-12' },
         { name: 'CFO', role: 'CFO', division: 'Enterprise', vote: 'pending', comment: '', date: '' },
-        { name: 'Head of Distribution', role: 'Head of Distribution', division: div1, vote: 'approve', comment: 'Brokers are already asking for parametric products. Competitive gap vs Rimac — we need to launch by Q3.', date: '2026-03-13' },
+        { name: 'Head of Distribution', role: 'Head of Distribution', division: div1, vote: 'approve', comment: 'Brokers are already asking for parametric products. Competitive gap vs Generali and Allianz Italia — we need to launch by Q3.', date: '2026-03-13' },
       ],
       pipelineSchedule: [
         { phase: 'Phase 1: Earthquake Parametric MVP', plannedStart: '2026-04-01', plannedEnd: '2026-08-30', dependencies: ['IVASS regulatory approval', 'Reinsurance treaty finalization'], resourceConflicts: ['Shares 3 data engineers with Claims Excellence Program'], riskFactors: ['IVASS approval timeline uncertain', 'IoT vendor onboarding'], confidence: 72 },
@@ -146,12 +146,12 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
         { type: 'opportunity', text: 'Bundle with micro-insurance for Welfare Italia — 340K underserved households in earthquake-prone zones represent untapped premium pool', impact: `+${cs()}8.2M Year 2 premium` },
         { type: 'risk', text: 'Actuarial model variance at 7.2% exceeds 5% threshold — coastal flood correlation requires additional 18 months of satellite data calibration', impact: `${cs()}2.1M reserve risk` },
         { type: 'improvement', text: 'Integrate with existing Telematics IoT infrastructure to reduce sensor deployment cost by 35% and accelerate Phase 1 by 6 weeks', impact: `${cs()}1.3M CAPEX savings` },
-        { type: 'opportunity', text: 'First-mover advantage in Alpine parametric market — Rimac and La Positiva have no announced plans; 12-month competitive window', impact: 'Market leadership' },
+        { type: 'opportunity', text: 'First-mover advantage in Italian parametric market — Generali and Allianz Italia have no announced plans; 12-month competitive window', impact: 'Market leadership' },
       ],
       linkedProjects: ['Claims Excellence Program', 'Innovation and Inclusive Products', 'Welfare Italia Expansion'],
       governanceStage: 'Investment Committee',
       nextMilestone: 'Board Capital Allocation Review — Mar 28',
-      competitiveContext: 'No Italian insurer currently offers parametric products. Rimac exploring traditional cat bonds only. First-mover advantage estimated at 12-18 months.',
+      competitiveContext: 'No Italian insurer currently offers parametric products at scale. Generali exploring traditional cat bonds only. First-mover advantage estimated at 12-18 months.',
       regulatoryImpact: 'IVASS regulatory sandbox framework (Regolamento IVASS N° 2429-2021) expanded in 2024 to allow innovative insurance products including parametric triggers. Pre-filing submitted Dec 2025.',
     },
     {
@@ -205,12 +205,12 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
       aiRecommendations: [
         { type: 'opportunity', text: 'Expand fraud detection to include provider network analytics in health claims — estimated 4.2% of health claims have billing irregularities', impact: `+${cs()}6.8M fraud savings` },
         { type: 'improvement', text: 'Add explainability layer for regulatory audits — IVASS increasingly requiring model interpretability for automated decisions', impact: 'Regulatory compliance' },
-        { type: 'opportunity', text: 'License fraud detection models to La Positiva and other non-competing insurers as SaaS revenue stream', impact: `+${cs()}2.4M annual licensing` },
+        { type: 'opportunity', text: 'License fraud detection models to Reale Mutua and other non-competing insurers as SaaS revenue stream', impact: `+${cs()}2.4M annual licensing` },
       ],
       linkedProjects: ['Claims Excellence Program', 'AI Health Claims Processing', 'Cloud Migration Program'],
       governanceStage: 'Execution',
       nextMilestone: 'Phase 1 Motor STP Go-Live — Apr 15',
-      competitiveContext: 'Rimac invested €5M in claims automation in 2025 but achieved only 31% STP. Our pilot at 58% STP demonstrates superior model performance.',
+      competitiveContext: 'Generali invested €5M in claims automation in 2025 but achieved only 31% STP. Our pilot at 58% STP demonstrates superior model performance.',
       regulatoryImpact: 'Automated claims decisions require audit trail per IVASS risk management framework and GDPR (Regolamento UE 2016/679) data protection requirements. Explainability module addresses regulatory compliance.',
     },
     {
@@ -260,7 +260,7 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
       pipelineSchedule: [
         { phase: 'Phase 1: Core Platform & Term Life MVP', plannedStart: '2026-06-01', plannedEnd: '2026-11-30', dependencies: ['IVASS micro-premium sandbox approval', 'Satispay API integration'], resourceConflicts: ['Mobile developers shared with Productive Channels Digitalization'], riskFactors: ['IVASS regulatory timeline', 'Fintech partnership commercial terms'], confidence: 62 },
         { phase: 'Phase 2: Savings & Investment-Linked Products', plannedStart: '2027-01-01', plannedEnd: '2027-06-30', dependencies: ['Phase 1 product-market fit validation', 'SMV investment product approval'], resourceConflicts: ['Actuarial team stretched across 3 product launches'], riskFactors: ['Investment product regulation complexity', 'Market volatility impact on AUM'], confidence: 50 },
-        { phase: 'Phase 3: Satispay B Integration & Embedded Insurance', plannedStart: '2027-07-01', plannedEnd: '2027-12-31', dependencies: ['Phase 2 success metrics', 'Satispay B commercial agreement'], resourceConflicts: ['Innovation and Inclusive Products overlap'], riskFactors: ['Competitor response from Rimac digital products', 'Fintech regulatory changes'], confidence: 40 },
+        { phase: 'Phase 3: Satispay B Integration & Embedded Insurance', plannedStart: '2027-07-01', plannedEnd: '2027-12-31', dependencies: ['Phase 2 success metrics', 'Satispay B commercial agreement'], resourceConflicts: ['Innovation and Inclusive Products overlap'], riskFactors: ['Competitor response from Generali digital products', 'Fintech regulatory changes'], confidence: 40 },
       ],
       aiRecommendations: [
         { type: 'risk', text: 'IVASS micro-premium regulatory sandbox has no guaranteed timeline — 40% chance of 6+ month delay based on historical IVASS sandbox decisions', impact: '6-month delay risk' },
@@ -271,7 +271,7 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
       linkedProjects: ['Distribution Channel Expansion', 'Productive Channels Digitalization', 'Innovation and Inclusive Products'],
       governanceStage: 'Investment Committee',
       nextMilestone: 'IVASS Sandbox Decision — Apr 15',
-      competitiveContext: 'Rimac offers digital life products (Vida Plus, FlexiVida) through their top-rated mobile app with ~1.8M customers. Interseguro growing rapidly (+3.2pp market share in 2024). Digital-first window narrowing.',
+      competitiveContext: 'Poste Vita offers digital life products (PostaPrevidenza, PostaFuturo) through their top-rated mobile app with ~1.8M customers. Intesa Sanpaolo Vita growing rapidly (+3.2pp market share in 2024). Digital-first window narrowing.',
       regulatoryImpact: 'IVASS regulatory sandbox (Regolamento IVASS N° 2429-2021, expanded 2024) allows testing innovative insurance products. Micro-premium life product application submitted Jan 2026.',
     },
     {
@@ -390,7 +390,7 @@ function getBusinessCases(divisions: string[]): BusinessCase[] {
       linkedProjects: ['Welfare Italia Expansion', 'Parametric Catastrophe Insurance Platform', 'Distribution Channel Expansion'],
       governanceStage: 'Review & Approval',
       nextMilestone: 'REJECTED — Revisit Q1 2027 pending IVASS framework',
-      competitiveContext: 'Rimac partnered with Satispay B for travel insurance (limited scope). No insurer has embedded micro-insurance in Satispay. First-mover window exists but cannot be captured without regulatory clarity.',
+      competitiveContext: 'Allianz Italia partnered with another fintech for travel insurance (limited scope). No insurer has embedded micro-insurance in Satispay. First-mover window exists but cannot be captured without regulatory clarity.',
       regulatoryImpact: 'BLOCKER: IVASS micro-insurance framework not finalized. No regulatory sandbox timeline. Cannot proceed without Regolamento IVASS — investment committee will not approve capital allocation.',
     },
     {

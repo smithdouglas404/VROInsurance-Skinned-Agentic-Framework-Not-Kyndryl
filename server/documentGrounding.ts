@@ -112,7 +112,7 @@ YOUR ROLE: Be the source of truth that overrides any prior AI guesses. Only extr
 
 CRITICAL RULES:
 1. For executives: Extract the CURRENT CEO, CFO, CRO/Chief Risk Officer, COO, and Chairman exactly as written. Look in "Leadership", "Management", "Board of Directors", "Letter from the CEO" sections. Include the verbatim source quote.
-2. For each financial KPI: Use the EXACT figures and units from the document (e.g., "S/ 6,128M", "EUR 14.6 billion"). Include current and prior year.
+2. For each financial KPI: Use the EXACT figures and units from the document (e.g., "USD 1.65B", "EUR 14.6 billion"). Include current and prior year.
 3. For climate metrics: Extract scope 1/2/3 emissions, renewable energy %, water consumption, etc. with units and base/target years.
 4. For policies: Extract regulatory frameworks the company is subject to (e.g., SBS, IFRS 17, Solvency II, GDPR, TCFD).
 5. For capabilities: Extract strategic capabilities, platforms, or programs explicitly named in the strategy section.
@@ -145,15 +145,15 @@ ${docSummaries}
 Extract authoritative facts as a JSON object with this EXACT structure:
 {
   "executives": [{"title":"CEO","name":"Full Name","since":"2018","sourceQuote":"verbatim quote"}],
-  "companyFacts": {"employees":2617,"revenue":"S/ 6,128M","currency":"PEN","ticker":"RIMAC1.LM","headquarters":"Lima, Peru","founded":"1896","fiscalYear":"FY2024","regulatoryBody":"SBS","tagline":"...","competitors":["Pacífico","Mapfre"]},
-  "financialKpis": [{"name":"Net Profit","value2024":"S/ 287M","value2023":"S/ 245M","unit":"PEN","category":"financial","sourceQuote":"..."}],
+  "companyFacts": {"employees":0,"revenue":"<value with currency>","currency":"<ISO code>","ticker":"<exchange.symbol>","headquarters":"<city, country>","founded":"<year>","fiscalYear":"<FYxxxx>","regulatoryBody":"<primary regulator>","tagline":"<official tagline>","competitors":["<competitor 1>","<competitor 2>"]},
+  "financialKpis": [{"name":"<KPI name>","value2024":"<value>","value2023":"<value>","unit":"<unit>","category":"financial","sourceQuote":"<verbatim quote>"}],
   "climateMetrics": [{"category":"operational","name":"Scope 1+2 Emissions","value":1234,"unit":"tCO2e","baseYear":2020,"targetValue":617,"targetYear":2030}],
-  "policies": [{"name":"SBS Solvency Requirements","provider":"Superintendencia de Banca","description":"..."}],
+  "policies": [{"name":"<policy name>","provider":"<issuing body>","description":"<short description>"}],
   "capabilities": [{"name":"Digital Claims Platform","description":"...","type":"business","owner":"COO"}],
   "challenges": [{"title":"Climate Risk Pricing","problem":"...","solution":"...","mechanism":"...","metrics":"..."}],
   "externalInfluences": [{"type":"regulatory","name":"IFRS 17 Adoption","description":"...","impact":"high"}],
   "enterpriseRisks": [{"category":"strategic","name":"Climate Transition Risk","description":"...","severity":"high","trend":"worsening"}],
-  "executiveQuotes": [{"speaker":"Fernando Ríos Sarmiento","role":"CEO","quote":"...","topic":"Digital Transformation"}]
+  "executiveQuotes": [{"speaker":"<full name>","role":"<title>","quote":"<verbatim quote>","topic":"<topic>"}]
 }
 
 Return ONLY the JSON object. No markdown, no commentary. If a section has no extractable facts, return an empty array [].`;
