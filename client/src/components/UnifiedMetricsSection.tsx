@@ -133,7 +133,8 @@ function MetricCard({
       } : {}}
       transition={{ duration: 0.8, ease: "easeOut" }}
       className={cn(
-        `${domainColors.bg} ${domainColors.border} border rounded-lg p-4 transition-all hover:shadow-md cursor-pointer relative overflow-hidden`,
+        `${domainColors.bg} ${domainColors.border} border rounded-lg p-4 transition-all relative overflow-hidden`,
+        onClick && 'hover:shadow-md cursor-pointer',
         isPulsing && `ring-2 ${domainColors.ring} ring-opacity-75 ${domainColors.pulseRing}`,
       )}
       style={isPulsing ? {
@@ -363,12 +364,11 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
           </div>
           <div className="grid grid-cols-2 gap-3">
             {vroMetrics.map((metric) => (
-              <MetricCard 
+              <MetricCard
                 key={metric.id}
                 metric={metric}
                 prevValue={prevValues[metric.id]}
                 domain="VRO"
-                onClick={() => onDrillDown?.('metric', `${metric.id}::${metric.name}`)}
               />
             ))}
           </div>
@@ -384,12 +384,11 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
           </div>
           <div className="grid grid-cols-2 gap-3">
             {pmoMetrics.map((metric) => (
-              <MetricCard 
+              <MetricCard
                 key={metric.id}
                 metric={metric}
                 prevValue={prevValues[metric.id]}
                 domain="PMO"
-                onClick={() => onDrillDown?.('metric', `${metric.id}::${metric.name}`)}
               />
             ))}
           </div>
