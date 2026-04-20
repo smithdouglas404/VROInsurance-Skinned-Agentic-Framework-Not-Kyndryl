@@ -62,18 +62,18 @@ const vroRecommendations: Recommendation[] = [
   },
   {
     id: '2',
-    title: 'Credicorp Bancassurance via BCP/Yape',
+    title: 'Parent Group Bancassurance via Bank & Wallet',
     confidence: 91,
-    description: `Embedded insurance distribution through Yape (15M+ users) and BCP branch network reaching only 8% penetration. "Seguros para Todos" micro-insurance already reached 3M+ people — structural upside remains.`,
-    actionLabel: 'Activate Yape Integration',
+    description: `Embedded insurance distribution through Digital Wallet Partner (15M+ users) and Bancassurance Partner branch network reaching only 8% penetration. "Seguros para Todos" micro-insurance already reached 3M+ people — structural upside remains.`,
+    actionLabel: 'Activate Digital Wallet Integration',
     type: 'opportunity',
     impact: `${cs()}450m embedded insurance target`,
     actionType: 'accelerate',
-    prediction: `BCP/Yape embedded insurance at 8% penetration of eligible users. With Yape's 15M+ active users, each 1% penetration uplift represents ~${cs()}30m in micro-premium volume. "Seguros para Todos" products from ${cs()}1 create massive addressable market.`,
-    actionNarrative: `Accelerate Yape embedded insurance integration — launch 3 new micro-products (daily travel, device protection, micro-life) by Q2 2026. Train 400 BCP branch advisors on Pacífico product cross-sell. Target 12% Yape penetration by year-end.`,
+    prediction: `Bank & Wallet embedded insurance at 8% penetration of eligible users. With Digital Wallet Partner's 15M+ active users, each 1% penetration uplift represents ~${cs()}30m in micro-premium volume. "Seguros para Todos" products from ${cs()}1 create massive addressable market.`,
+    actionNarrative: `Accelerate Digital Wallet Partner embedded insurance integration — launch 3 new micro-products (daily travel, device protection, micro-life) by Q2 2026. Train 400 Bancassurance Partner branch advisors on Pacífico product cross-sell. Target 12% Digital Wallet Partner penetration by year-end.`,
     notificationOptions: [
       { label: 'Send to Gerente de Canales Digitales', recipient: 'Gerente de Canales Digitales', type: 'alert', icon: 'bell' },
-      { label: 'Email Equipo BCP-Pacífico', recipient: 'Equipo de Alianza BCP-Pacífico', type: 'email', icon: 'mail' },
+      { label: 'Email Equipo Bancassurance Partner-Pacífico', recipient: 'Equipo de Alianza Bancassurance Partner-Pacífico', type: 'email', icon: 'mail' },
       { label: 'Schedule Channel Review', recipient: 'Comité de Distribución', type: 'meeting', icon: 'calendar' }
     ]
   },
@@ -87,7 +87,7 @@ const vroRecommendations: Recommendation[] = [
     impact: `+${cs()}35m/year incremental yield`,
     actionType: 'investigate',
     prediction: `Portfolio yield at 6.5% with 1.52x solvency ratio providing adequate buffer above SBS minimum. Peruvian sovereign allocation at 32% could be partially rebalanced to infrastructure debt and private credit at 7.5%+ yields.`,
-    actionNarrative: `Review ${cs()}200m reallocation from low-yield sovereigns to infrastructure debt (roads, ports, mining infrastructure). Evaluate green bond opportunities aligned with Credicorp 2025-2030 sustainability strategy. Expected incremental yield: +${cs()}35m/year.`,
+    actionNarrative: `Review ${cs()}200m reallocation from low-yield sovereigns to infrastructure debt (roads, ports, mining infrastructure). Evaluate green bond opportunities aligned with Parent Group 2025-2030 sustainability strategy. Expected incremental yield: +${cs()}35m/year.`,
     notificationOptions: [
       { label: 'Send to Gerente de Inversiones', recipient: 'Gerente de Inversiones', type: 'alert', icon: 'bell' },
       { label: 'Email Comité de Inversiones', recipient: 'Comité de Inversiones', type: 'email', icon: 'mail' },
@@ -98,16 +98,16 @@ const vroRecommendations: Recommendation[] = [
     id: '4',
     title: '"Seguros para Todos" Micro-Insurance Growth',
     confidence: 90,
-    description: `Micro-insurance reaching 3M+ people through Yape ecosystem with products from ${cs()}1. Penetration in provinces outside Lima at only 12% — massive underserved market of 18M+ Peruvians.`,
+    description: `Micro-insurance reaching 3M+ people through Digital Wallet Partner ecosystem with products from ${cs()}1. Penetration in provinces outside Lima at only 12% — massive underserved market of 18M+ Peruvians.`,
     actionLabel: 'Expand Provincial Coverage',
     type: 'opportunity',
     impact: '5M people target by 2027',
     actionType: 'accelerate',
-    prediction: `"Seguros para Todos" at 3M+ beneficiaries growing 35% YoY. Provincial penetration at 12% vs 22% in Lima. Each 1% provincial uplift adds ~180K new insured lives. Yape's expanding rural footprint enables low-cost distribution.`,
-    actionNarrative: `Expand "Seguros para Todos" to 8 additional provinces via Yape agent network. Launch simplified health micro-product for agricultural workers. Partner with MiBanco for bundled credit-life micro-insurance. Target 5M people reached by 2027.`,
+    prediction: `"Seguros para Todos" at 3M+ beneficiaries growing 35% YoY. Provincial penetration at 12% vs 22% in Lima. Each 1% provincial uplift adds ~180K new insured lives. Digital Wallet Partner's expanding rural footprint enables low-cost distribution.`,
+    actionNarrative: `Expand "Seguros para Todos" to 8 additional provinces via Digital Wallet agent network. Launch simplified health micro-product for agricultural workers. Partner with MiBanco for bundled credit-life micro-insurance. Target 5M people reached by 2027.`,
     notificationOptions: [
       { label: 'Notify Gerente de Inclusión', recipient: 'Gerente de Inclusión Financiera', type: 'alert', icon: 'bell' },
-      { label: 'Email Equipo Yape Seguros', recipient: 'Equipo Yape Seguros', type: 'email', icon: 'mail' },
+      { label: 'Email Equipo Digital Wallet Insurance', recipient: 'Equipo Digital Wallet Insurance', type: 'email', icon: 'mail' },
       { label: 'Schedule Expansion Planning', recipient: 'Comité de Estrategia', type: 'meeting', icon: 'calendar' }
     ]
   }
@@ -158,7 +158,7 @@ const tmoRecommendations: Recommendation[] = [
     impact: '65% digital issuance target',
     actionType: 'accelerate',
     prediction: 'SOAT digital issuance at 40% vs 65% target. Administrative cost ratio at 28% — 8pp above benchmark for a standardized mandatory product. Full automation could reduce cost ratio to 18%, improving margins by 10pp.',
-    actionNarrative: `Automate end-to-end SOAT issuance and renewal workflow via Yape and BCP channels. Deploy straight-through processing for renewals (currently 60% of SOAT volume). Target 65% digital issuance and ${cs()}8m cost reduction by H2 2026.`,
+    actionNarrative: `Automate end-to-end SOAT issuance and renewal workflow via Digital Wallet Partner and bancassurance channels. Deploy straight-through processing for renewals (currently 60% of SOAT volume). Target 65% digital issuance and ${cs()}8m cost reduction by H2 2026.`,
     notificationOptions: [
       { label: 'Send to Gerente de Operaciones', recipient: 'Gerente de Operaciones', type: 'alert', icon: 'bell' },
       { label: 'Email Equipo SOAT', recipient: 'Equipo de Operaciones SOAT', type: 'email', icon: 'mail' },
@@ -178,7 +178,7 @@ const finopsRecommendations: Recommendation[] = [
     impact: `+${cs()}28m/year from reallocation`,
     actionType: 'accelerate',
     prediction: `Solvency ratio at 1.52x — comfortable above SBS minimum and within internal 1.4-1.6x target range. ${cs()}180m redeployable from low-yield Peruvian sovereigns to infrastructure debt and private credit without breaching SBS thresholds.`,
-    actionNarrative: `Model reallocation of ${cs()}180m from sovereign bonds (32% of portfolio at ~4.8%) to infrastructure credits (mining, ports, roads at 7.5%+). Align with Credicorp sustainable finance mandate. Expected incremental yield: +${cs()}28m/year.`,
+    actionNarrative: `Model reallocation of ${cs()}180m from sovereign bonds (32% of portfolio at ~4.8%) to infrastructure credits (mining, ports, roads at 7.5%+). Align with Parent Group sustainable finance mandate. Expected incremental yield: +${cs()}28m/year.`,
     notificationOptions: [
       { label: 'Send to Gerente Financiero', recipient: 'Gerente Financiero', type: 'alert', icon: 'bell' },
       { label: 'Email Comité de Capital', recipient: 'Comité de Gestión de Capital', type: 'email', icon: 'mail' },
@@ -211,8 +211,8 @@ const finopsRecommendations: Recommendation[] = [
     type: 'savings',
     impact: `${cs()}5m/year savings`,
     actionType: 'accelerate',
-    prediction: `${cs()}570m subordinated debt outstanding at 6.0% avg cost (Second Subordinated Bond Program rated AA+.pe). Series 1A tranche maturing Nov 2026 at 6.97% — refinancing at current spreads would save ~35bps. Credicorp group credit rating supports favorable terms.`,
-    actionNarrative: `Prepare Series 1A refinancing strategy for H2 2026 leveraging Credicorp group rating. Evaluate green/sustainable bond format aligned with Credicorp 2025-2030 sustainability strategy to attract ESG investors at tighter spread.`,
+    prediction: `${cs()}570m subordinated debt outstanding at 6.0% avg cost (Second Subordinated Bond Program rated AA+.pe). Series 1A tranche maturing Nov 2026 at 6.97% — refinancing at current spreads would save ~35bps. Parent Group group credit rating supports favorable terms.`,
+    actionNarrative: `Prepare Series 1A refinancing strategy for H2 2026 leveraging Parent Group group rating. Evaluate green/sustainable bond format aligned with Parent Group 2025-2030 sustainability strategy to attract ESG investors at tighter spread.`,
     notificationOptions: [
       { label: 'Send to Tesorero', recipient: 'Tesorero Corporativo', type: 'alert', icon: 'bell' },
       { label: 'Email Comité Financiero', recipient: 'Comité Financiero', type: 'email', icon: 'mail' },
@@ -258,19 +258,19 @@ const governanceRecommendations: Recommendation[] = [
   },
   {
     id: '3',
-    title: 'ESG/Sustainability Reporting — Credicorp Strategy',
+    title: 'ESG/Sustainability Reporting — Parent Group Strategy',
     confidence: 86,
-    description: `Credicorp 2025-2030 sustainability strategy requires enhanced ESG reporting. Financed emissions at ~329K tCO2e need reduction pathway. GRI/SASB alignment and 10+ years of sustainability reporting history to build on.`,
+    description: `Parent Group 2025-2030 sustainability strategy requires enhanced ESG reporting. Financed emissions at ~329K tCO2e need reduction pathway. GRI/SASB alignment and 10+ years of sustainability reporting history to build on.`,
     actionLabel: 'Commission ESG Readiness Review',
     type: 'risk',
     impact: '329K tCO2e emissions pathway',
     actionType: 'investigate',
-    prediction: `Credicorp 2025-2030 sustainability strategy mandates enhanced ESG metrics for all subsidiaries. Pacífico's financed emissions at ~329K tCO2e (Scope 1+2) require reduction pathway. GRI/SASB-aligned reporting needs TCFD climate risk integration for investment and underwriting portfolios.`,
-    actionNarrative: `Commission ESG readiness review aligned with Credicorp sustainability targets. Map investment portfolio to climate risk scenarios (seismic, El Niño, water stress in Andean regions). Develop financed emissions reduction roadmap from 329K tCO2e baseline. Prepare for board-level sustainability committee reporting.`,
+    prediction: `Parent Group 2025-2030 sustainability strategy mandates enhanced ESG metrics for all subsidiaries. Pacífico's financed emissions at ~329K tCO2e (Scope 1+2) require reduction pathway. GRI/SASB-aligned reporting needs TCFD climate risk integration for investment and underwriting portfolios.`,
+    actionNarrative: `Commission ESG readiness review aligned with Parent Group sustainability targets. Map investment portfolio to climate risk scenarios (seismic, El Niño, water stress in Andean regions). Develop financed emissions reduction roadmap from 329K tCO2e baseline. Prepare for board-level sustainability committee reporting.`,
     notificationOptions: [
       { label: 'Notify Gerente de Sostenibilidad', recipient: 'Gerente de Sostenibilidad', type: 'alert', icon: 'bell' },
       { label: 'Email Comité de Riesgos', recipient: 'Comité de Riesgos del Directorio', type: 'email', icon: 'mail' },
-      { label: 'Schedule ESG Workshop', recipient: 'Comité de Sostenibilidad Credicorp', type: 'meeting', icon: 'calendar' }
+      { label: 'Schedule ESG Workshop', recipient: 'Comité de Sostenibilidad Parent Group', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -314,13 +314,13 @@ const okrRecommendations: Recommendation[] = [
     id: '3',
     title: 'Life/Investment-Linked Product Penetration',
     confidence: 87,
-    description: `Individual Life grew +58.6% in 2024 driven by investment-linked products. Credit Life (Desgravamen) +27% from higher consumer credit penetration. Bancassurance via BCP remains the key distribution lever.`,
+    description: `Individual Life grew +58.6% in 2024 driven by investment-linked products. Credit Life (Desgravamen) +27% from higher consumer credit penetration. Bancassurance via Bancassurance Partner remains the key distribution lever.`,
     actionLabel: 'Set Investment-Linked KR',
     type: 'opportunity',
     impact: '+40% investment-linked growth target',
     actionType: 'accelerate',
-    prediction: `Individual Life at +58.6% growth, significantly ahead of 25% target. Investment-linked products are the primary driver — Peruvian middle class increasingly seeking private savings vehicles. BCP bancassurance channel delivering 65% of new Life sales.`,
-    actionNarrative: `Set Q1 2026 KR: Investment-linked products to reach 20% of Life premiums (from 14%). Cascade bancassurance KR: BCP Life sales to grow 30% in FY26. Launch digital Life quote-and-bind via Yape for micro-life products. Train 200 BCP advisors on investment-linked suite.`,
+    prediction: `Individual Life at +58.6% growth, significantly ahead of 25% target. Investment-linked products are the primary driver — Peruvian middle class increasingly seeking private savings vehicles. bancassurance channel delivering 65% of new Life sales.`,
+    actionNarrative: `Set Q1 2026 KR: Investment-linked products to reach 20% of Life premiums (from 14%). Cascade bancassurance KR: Bancassurance Partner Life sales to grow 30% in FY26. Launch digital Life quote-and-bind via Digital Wallet Partner for micro-life products. Train 200 bancassurance advisors on investment-linked suite.`,
     notificationOptions: [
       { label: 'Send to Gerente de Vida', recipient: 'Gerente de Vida', type: 'alert', icon: 'bell' },
       { label: 'Email Gerente de Distribución', recipient: 'Gerente de Distribución', type: 'email', icon: 'mail' },
@@ -340,7 +340,7 @@ const planningRecommendations: Recommendation[] = [
     impact: '150+ digital hires by 2027',
     actionType: 'escalate',
     prediction: '70% AI-assisted transactions target by 2027 requires ~230 AI/data professionals. Current headcount ~80. Requires 150+ net additions over 24 months — challenging given Lima tech market competition from fintechs and banks.',
-    actionNarrative: 'Launch Pacífico Digital Academy with 3 Peruvian university partnerships (PUCP, UNI, Universidad de Lima). Offer 30 graduate scholarships with 3-year employment commitment. Leverage Credicorp group tech talent pipeline. Target 50 hires by Q2 2026.',
+    actionNarrative: 'Launch Pacífico Digital Academy with 3 Peruvian university partnerships (PUCP, UNI, Universidad de Lima). Offer 30 graduate scholarships with 3-year employment commitment. Leverage Parent Group group tech talent pipeline. Target 50 hires by Q2 2026.',
     notificationOptions: [
       { label: 'Notify Gerente de RRHH', recipient: 'Gerente de Recursos Humanos', type: 'alert', icon: 'bell' },
       { label: 'Email Adquisición de Talento', recipient: 'Equipo de Adquisición de Talento', type: 'email', icon: 'mail' },
@@ -357,7 +357,7 @@ const planningRecommendations: Recommendation[] = [
     impact: '3.5hr → 25min model runs',
     actionType: 'accelerate',
     prediction: `IFRS 17 transition demands faster actuarial modeling for Rentas Vitalicias (annuities) and Life reserves. Current team of ~45 actuaries with model run times of 3.5 hours limiting scenario analysis. SBS requires quarterly solvency reporting with increasing granularity.`,
-    actionNarrative: `Procure cloud-based actuarial platform to reduce model run time from 3.5 hours to 25 minutes. Enable daily CSM monitoring for Life/Annuities (currently monthly). Budget ${cs()}5m for 18-month modernization. Align with Credicorp group IT infrastructure.`,
+    actionNarrative: `Procure cloud-based actuarial platform to reduce model run time from 3.5 hours to 25 minutes. Enable daily CSM monitoring for Life/Annuities (currently monthly). Budget ${cs()}5m for 18-month modernization. Align with Parent Group group IT infrastructure.`,
     notificationOptions: [
       { label: 'Send to Actuario Jefe', recipient: 'Actuario Jefe', type: 'alert', icon: 'bell' },
       { label: 'Email Comité de Arquitectura TI', recipient: 'Comité de Arquitectura TI', type: 'email', icon: 'mail' },
@@ -366,18 +366,18 @@ const planningRecommendations: Recommendation[] = [
   },
   {
     id: '3',
-    title: 'BCP/Yape Embedded Insurance Channel Expansion',
+    title: 'Bank & Wallet Embedded Insurance Channel Expansion',
     confidence: 85,
-    description: `BCP service network (8,300+ touchpoints including 300+ branches) and Yape (15M+ users) represent massive embedded insurance distribution opportunity. Current insurance penetration at 8% — well below 20% potential.`,
+    description: `Bancassurance Partner service network (8,300+ touchpoints including 300+ branches) and Digital Wallet Partner (15M+ users) represent massive embedded insurance distribution opportunity. Current insurance penetration at 8% — well below 20% potential.`,
     actionLabel: 'Deploy Embedded Insurance Roadmap',
     type: 'opportunity',
-    impact: '20% Yape penetration target',
+    impact: '20% Digital Wallet Partner penetration target',
     actionType: 'accelerate',
-    prediction: `BCP/Yape embedded insurance at 8% penetration. Each 1% uplift = ~${cs()}30m in premium volume. "Seguros para Todos" products from ${cs()}1 create frictionless digital distribution. BCP branch advisors need insurance product training — current certification at 35%.`,
-    actionNarrative: `Deploy 18-month embedded insurance roadmap: Phase 1 (Q1-Q2 2026) — 5 new Yape micro-products. Phase 2 (Q3-Q4 2026) — BCP branch insurance kiosks in top 200 locations. Budget ${cs()}8m for platform integration and advisor training. Target 15% penetration by year-end.`,
+    prediction: `Bank & Wallet embedded insurance at 8% penetration. Each 1% uplift = ~${cs()}30m in premium volume. "Seguros para Todos" products from ${cs()}1 create frictionless digital distribution. Bancassurance Partner branch advisors need insurance product training — current certification at 35%.`,
+    actionNarrative: `Deploy 18-month embedded insurance roadmap: Phase 1 (Q1-Q2 2026) — 5 new digital wallet micro-products. Phase 2 (Q3-Q4 2026) — Bancassurance Partner branch insurance kiosks in top 200 locations. Budget ${cs()}8m for platform integration and advisor training. Target 15% penetration by year-end.`,
     notificationOptions: [
       { label: 'Notify Gerente de Canales', recipient: 'Gerente de Canales Digitales', type: 'alert', icon: 'bell' },
-      { label: 'Email Equipo BCP Alianza', recipient: 'Equipo de Alianza BCP', type: 'email', icon: 'mail' },
+      { label: 'Email Equipo Bancassurance Partner Alianza', recipient: 'Equipo de Alianza Bancassurance Partner', type: 'email', icon: 'mail' },
       { label: 'Schedule Roadmap Kickoff', recipient: 'Comité de Transformación Digital', type: 'meeting', icon: 'calendar' }
     ]
   }
@@ -386,19 +386,19 @@ const planningRecommendations: Recommendation[] = [
 const ocmRecommendations: Recommendation[] = [
   {
     id: '1',
-    title: 'BCP Branch Insurance Sales Training & Adoption',
+    title: 'Bancassurance Branch Insurance Sales Training & Adoption',
     confidence: 87,
-    description: 'BCP branch network integration affecting 5,000+ branch staff selling Pacífico products. Insurance certification completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100.',
+    description: 'Bancassurance Partner branch network integration affecting 5,000+ branch staff selling Pacífico products. Insurance certification completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100.',
     actionLabel: 'Activate Training Bootcamp',
     type: 'risk',
     impact: '35% vs 70% training target',
     actionType: 'escalate',
-    prediction: 'BCP branch insurance integration affecting 5,000+ branch advisors selling Pacífico products. Training completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100. Insurance cross-sell rate at only 3% of banking interactions.',
-    actionNarrative: 'Activate intensive 2-week insurance training bootcamp for 800 BCP advisors in Q1 2026. Deploy Credicorp digital learning platform with Pacífico product certification. Pair top 150 BCP performers with Pacífico underwriting mentors. Set 8% cross-sell target.',
+    prediction: 'Bancassurance Partner branch insurance integration affecting 5,000+ branch advisors selling Pacífico products. Training completion at 35% — below 70% Q2 2026 target. Product knowledge scores averaging 58/100. Insurance cross-sell rate at only 3% of banking interactions.',
+    actionNarrative: 'Activate intensive 2-week insurance training bootcamp for 800 bancassurance advisors in Q1 2026. Deploy Parent Group digital learning platform with Pacífico product certification. Pair top 150 Bancassurance Partner performers with Pacífico underwriting mentors. Set 8% cross-sell target.',
     notificationOptions: [
       { label: 'Send to Gerente de Distribución', recipient: 'Gerente de Distribución', type: 'alert', icon: 'bell' },
-      { label: 'Email Director de Capacitación BCP', recipient: 'Director de Capacitación BCP', type: 'email', icon: 'mail' },
-      { label: 'Schedule Joint Steering', recipient: 'Comité Directivo BCP-Pacífico', type: 'meeting', icon: 'calendar' }
+      { label: 'Email Director de Capacitación Bancassurance Partner', recipient: 'Director de Capacitación Bancassurance Partner', type: 'email', icon: 'mail' },
+      { label: 'Schedule Joint Steering', recipient: 'Comité Directivo Bancassurance Partner-Pacífico', type: 'meeting', icon: 'calendar' }
     ]
   },
   {
@@ -422,17 +422,17 @@ const ocmRecommendations: Recommendation[] = [
     id: '3',
     title: '"Seguros para Todos" Distribution Change Management',
     confidence: 85,
-    description: `"Seguros para Todos" micro-insurance expansion via Yape ecosystem requires change management for 2,000+ Yape agents transitioning from payments-only to insurance distribution across 8 provinces.`,
+    description: `"Seguros para Todos" micro-insurance expansion via Digital Wallet Partner ecosystem requires change management for 2,000+ Digital Wallet agents transitioning from payments-only to insurance distribution across 8 provinces.`,
     actionLabel: 'Deploy Readiness Assessment',
     type: 'risk',
     impact: '2,000+ agent workflow redesign',
     actionType: 'investigate',
-    prediction: '"Seguros para Todos" expansion requires Yape agents in provinces to understand and sell micro-insurance products. Current product knowledge at basic level — agents trained only on payment services. Cultural shift needed from transactional to advisory interactions.',
-    actionNarrative: 'Deploy change readiness assessment across 8 target provinces. Identify 16 change champions (2 per province) from top-performing Yape agents. Launch simplified insurance product training via mobile learning app. Create incentive structure linking micro-insurance sales to Yape agent commissions.',
+    prediction: '"Seguros para Todos" expansion requires Digital Wallet agents in provinces to understand and sell micro-insurance products. Current product knowledge at basic level — agents trained only on payment services. Cultural shift needed from transactional to advisory interactions.',
+    actionNarrative: 'Deploy change readiness assessment across 8 target provinces. Identify 16 change champions (2 per province) from top-performing Digital Wallet agents. Launch simplified insurance product training via mobile learning app. Create incentive structure linking micro-insurance sales to Digital Wallet agent commissions.',
     notificationOptions: [
-      { label: 'Send to Gerente de Yape Seguros', recipient: 'Gerente de Yape Seguros', type: 'alert', icon: 'bell' },
-      { label: 'Email Gerentes Provinciales', recipient: 'Gerentes Provinciales Yape', type: 'email', icon: 'mail' },
-      { label: 'Schedule Readiness Assessment', recipient: 'Equipo de Operaciones Yape', type: 'meeting', icon: 'calendar' }
+      { label: 'Send to Gerente de Digital Wallet Insurance', recipient: 'Gerente de Digital Wallet Insurance', type: 'alert', icon: 'bell' },
+      { label: 'Email Gerentes Provinciales', recipient: 'Gerentes Provinciales Digital Wallet', type: 'email', icon: 'mail' },
+      { label: 'Schedule Readiness Assessment', recipient: 'Equipo de Operaciones Digital Wallet', type: 'meeting', icon: 'calendar' }
     ]
   }
 ];
@@ -460,27 +460,27 @@ const typeConfig = {
 
 const actionMessages: Record<string, { title: string; description: string }> = {
   'Launch Underwriting Review': { title: 'Underwriting Review Initiated', description: 'Auto and Property/Fire underwriting review launched across Ramos Generales portfolio. Predictive analytics deployment for SME risk selection underway.' },
-  'Activate Yape Integration': { title: 'Yape Integration Activated', description: 'Embedded insurance integration with Yape accelerated. 3 new micro-products and BCP advisor training program initiated.' },
+  'Activate Digital Wallet Integration': { title: 'Digital Wallet Integration Activated', description: 'Embedded insurance integration with Digital Wallet Partner accelerated. 3 new micro-products and bancassurance advisor training program initiated.' },
   'Review Asset Allocation': { title: 'Asset Allocation Review Started', description: 'Peruvian sovereign rebalancing analysis in progress. Infrastructure debt and green bond evaluation initiated.' },
-  'Expand Provincial Coverage': { title: 'Provincial Expansion Launched', description: '"Seguros para Todos" expansion to 8 additional provinces via Yape agent network initiated.' },
+  'Expand Provincial Coverage': { title: 'Provincial Expansion Launched', description: '"Seguros para Todos" expansion to 8 additional provinces via Digital Wallet agent network initiated.' },
   'Deploy AI Damage Assessment': { title: 'AI Damage Assessment Deployed', description: 'AI photo damage assessment extended to medium-severity auto claims. SBS-compliant automated payout workflow integration underway.' },
   'Scale Telemedicine Platform': { title: 'Telemedicine Scaling Initiated', description: 'Telemedicine platform scaling to 30% of routine consultations. AI symptom checker deployment planned.' },
-  'Automate SOAT Workflow': { title: 'SOAT Automation Started', description: 'End-to-end SOAT issuance automation via Yape and BCP channels initiated. Straight-through processing for renewals underway.' },
-  'Model Capital Reallocation': { title: 'Capital Model Running', description: `${cs()}180m reallocation model initiated. Infrastructure credit yield analysis aligned with Credicorp sustainability mandate.` },
+  'Automate SOAT Workflow': { title: 'SOAT Automation Started', description: 'End-to-end SOAT issuance automation via Digital Wallet Partner and bancassurance channels initiated. Straight-through processing for renewals underway.' },
+  'Model Capital Reallocation': { title: 'Capital Model Running', description: `${cs()}180m reallocation model initiated. Infrastructure credit yield analysis aligned with Parent Group sustainability mandate.` },
   'Evaluate Cat Bond Alternatives': { title: 'Cat Bond Evaluation Started', description: `Catastrophe bond analysis for ${cs()}150m seismic exposure initiated. El Niño flood parametric triggers under review.` },
-  'Prepare Refinancing Strategy': { title: 'Refinancing Strategy Started', description: `Series 1A subordinated bond refinancing strategy being prepared for H2 2026 leveraging Credicorp group rating.` },
+  'Prepare Refinancing Strategy': { title: 'Refinancing Strategy Started', description: `Series 1A subordinated bond refinancing strategy being prepared for H2 2026 leveraging Parent Group group rating.` },
   'Engage SBS Gap Assessment': { title: 'SBS Assessment Engaged', description: 'External auditor engaged for SBS examination readiness. Cybersecurity gap remediation and SOAT incident evidence preparation underway.' },
   'Pre-prepare FY25 Package': { title: 'IFRS 17 Package Started', description: 'FY25 IFRS 17 disclosure package for Life/Annuities preparation initiated. CSM sensitivity analysis for Rentas Vitalicias underway.' },
-  'Commission ESG Readiness Review': { title: 'ESG Readiness Review Commissioned', description: 'Credicorp-aligned ESG readiness review initiated. Financed emissions reduction roadmap from 329K tCO2e baseline in development.' },
+  'Commission ESG Readiness Review': { title: 'ESG Readiness Review Commissioned', description: 'Parent Group-aligned ESG readiness review initiated. Financed emissions reduction roadmap from 329K tCO2e baseline in development.' },
   'Set Stretch Target': { title: 'Stretch Target Set', description: 'Auto loss ratio 54% stretch target cascaded to regional underwriting teams across Lima, Arequipa, and Trujillo.' },
   'Uplift 2026 KR': { title: 'KR Uplift Approved', description: 'Salud KR uplifted to 500K new members. Oncology screening and telemedicine KRs added.' },
-  'Set Investment-Linked KR': { title: 'Investment-Linked KR Set', description: 'Investment-linked products 20% mix target set for Q1 2026. BCP bancassurance Life sales KR cascaded.' },
-  'Launch Digital Academy': { title: 'Digital Academy Launched', description: 'Pacífico Digital Academy with Peruvian university partnerships initiated. 30 scholarships planned via Credicorp pipeline.' },
+  'Set Investment-Linked KR': { title: 'Investment-Linked KR Set', description: 'Investment-linked products 20% mix target set for Q1 2026. bancassurance Life sales KR cascaded.' },
+  'Launch Digital Academy': { title: 'Digital Academy Launched', description: 'Pacífico Digital Academy with Peruvian university partnerships initiated. 30 scholarships planned via Parent Group pipeline.' },
   'Procure Cloud Platform': { title: 'Cloud Platform RFP Initiated', description: `Actuarial cloud platform procurement started. ${cs()}5m budget allocated for IFRS 17 model modernization.` },
-  'Deploy Embedded Insurance Roadmap': { title: 'Embedded Insurance Roadmap Deployed', description: 'BCP/Yape embedded insurance 18-month roadmap launched. Phase 1: 5 new Yape micro-products by Q2 2026.' },
-  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive insurance bootcamp for 800 BCP advisors scheduled for Q1 2026. Credicorp digital learning platform deployed.' },
+  'Deploy Embedded Insurance Roadmap': { title: 'Embedded Insurance Roadmap Deployed', description: 'Bank & Wallet embedded insurance 18-month roadmap launched. Phase 1: 5 new digital wallet micro-products by Q2 2026.' },
+  'Activate Training Bootcamp': { title: 'Training Bootcamp Activated', description: '2-week intensive insurance bootcamp for 800 bancassurance advisors scheduled for Q1 2026. Parent Group digital learning platform deployed.' },
   'Launch Broker Champion Program': { title: 'Broker Champion Program Launched', description: 'Digital FNOL broker champion program initiated with 30 early adopters in Lima. Broker portal with real-time claims tracking planned.' },
-  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 8 target provinces initiated for "Seguros para Todos" Yape agent transition.' }
+  'Deploy Readiness Assessment': { title: 'Readiness Assessment Deployed', description: 'Change readiness assessment across 8 target provinces initiated for "Seguros para Todos" Digital Wallet agent transition.' }
 };
 
 const recommendationsByAgent: Record<AgentType, Recommendation[]> = {
