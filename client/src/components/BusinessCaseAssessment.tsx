@@ -472,7 +472,6 @@ function formatCurrency(value: number): string {
 export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
-  const [dbSelectedCase, setDbSelectedCase] = useState<any | null>(null);
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
 
   // For white-label tenants, load business cases from the DB.
