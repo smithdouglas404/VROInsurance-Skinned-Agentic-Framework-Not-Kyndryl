@@ -419,7 +419,7 @@ export default function OKRDashboard() {
           <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-progress')} data-testid="metric-progress">
+            <Card className="relative transition-shadow" data-testid="metric-progress">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -431,7 +431,7 @@ export default function OKRDashboard() {
                 <Progress value={liveData.metrics.avgConfidence || avgProgress} className="h-1.5 mt-2" />
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-value')} data-testid="metric-value">
+            <Card className="transition-shadow" data-testid="metric-value">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -443,7 +443,7 @@ export default function OKRDashboard() {
                 <p className="text-xs text-gray-500 mt-2">across all OKRs</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-ahead')} data-testid="metric-ahead">
+            <Card className="transition-shadow" data-testid="metric-ahead">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -455,7 +455,7 @@ export default function OKRDashboard() {
                 <p className="text-xs text-gray-500 mt-2">exceeding targets</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-on-track')} data-testid="metric-on-track">
+            <Card className="transition-shadow" data-testid="metric-on-track">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -467,7 +467,7 @@ export default function OKRDashboard() {
                 <p className="text-xs text-gray-500 mt-2">meeting targets</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-at-risk')} data-testid="metric-at-risk">
+            <Card className="relative transition-shadow" data-testid="metric-at-risk">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -479,7 +479,7 @@ export default function OKRDashboard() {
                 <p className="text-xs text-gray-500 mt-2">needs attention</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'okr-initiatives')} data-testid="metric-initiatives">
+            <Card className="transition-shadow" data-testid="metric-initiatives">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

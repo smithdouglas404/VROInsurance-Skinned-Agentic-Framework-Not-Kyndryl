@@ -359,7 +359,7 @@ export default function PlanningDashboard() {
           <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-phase')} data-testid="metric-phase">
+            <Card className="relative transition-shadow" data-testid="metric-phase">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -371,7 +371,7 @@ export default function PlanningDashboard() {
                 <p className="text-xs text-gray-500 mt-2">{currentPhase?.name.replace('Phase ', '').split(':')[1]?.trim() || 'Development'}</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-progress')} data-testid="metric-progress">
+            <Card className="transition-shadow" data-testid="metric-progress">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -383,7 +383,7 @@ export default function PlanningDashboard() {
                 <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-budget')} data-testid="metric-budget">
+            <Card className="transition-shadow" data-testid="metric-budget">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -395,7 +395,7 @@ export default function PlanningDashboard() {
                 <p className="text-xs text-gray-500 mt-2">of {cs()}{liveData.metrics.totalValue || totalBudget}M planned</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-deadlines')} data-testid="metric-deadlines">
+            <Card className="relative transition-shadow" data-testid="metric-deadlines">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -409,7 +409,7 @@ export default function PlanningDashboard() {
                 )}
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'planning-projects')} data-testid="metric-projects">
+            <Card className="transition-shadow" data-testid="metric-projects">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

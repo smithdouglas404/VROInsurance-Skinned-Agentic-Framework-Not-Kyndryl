@@ -323,7 +323,7 @@ export default function FinOpsDashboard() {
           <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-budget')} data-testid="metric-budget">
+            <Card className="relative transition-shadow" data-testid="metric-budget">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -335,7 +335,7 @@ export default function FinOpsDashboard() {
                 <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-spend')} data-testid="metric-spend">
+            <Card className="transition-shadow" data-testid="metric-spend">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -347,7 +347,7 @@ export default function FinOpsDashboard() {
                 <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-forecast')} data-testid="metric-forecast">
+            <Card className="relative transition-shadow" data-testid="metric-forecast">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -361,7 +361,7 @@ export default function FinOpsDashboard() {
                 </p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-savings')} data-testid="metric-savings">
+            <Card className="transition-shadow" data-testid="metric-savings">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -373,7 +373,7 @@ export default function FinOpsDashboard() {
                 <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'finops-profit')} data-testid="metric-profit">
+            <Card className="relative transition-shadow" data-testid="metric-profit">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

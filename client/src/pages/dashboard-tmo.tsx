@@ -431,7 +431,7 @@ export default function TMODashboard() {
           <ActionItemsPanel title="TMO Items Needing Attention" agentFilter="TMO" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-adoption')} data-testid="metric-adoption">
+            <Card className="relative transition-shadow" data-testid="metric-adoption">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -443,7 +443,7 @@ export default function TMODashboard() {
                 <Progress value={liveData.metrics.avgConfidence || avgAdoption} className="h-1.5 mt-2" />
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-users')} data-testid="metric-users">
+            <Card className="transition-shadow" data-testid="metric-users">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -455,7 +455,7 @@ export default function TMODashboard() {
                 <p className="text-xs text-gray-500 mt-2">across {divisions.length} divisions</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-initiatives')} data-testid="metric-initiatives">
+            <Card className="transition-shadow" data-testid="metric-initiatives">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -467,7 +467,7 @@ export default function TMODashboard() {
                 <p className="text-xs text-gray-500 mt-2">{completeInitiatives} complete</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-at-risk')} data-testid="metric-at-risk">
+            <Card className="relative transition-shadow" data-testid="metric-at-risk">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -481,7 +481,7 @@ export default function TMODashboard() {
                 <p className="text-xs text-gray-500 mt-2">{(liveData.metrics.atRiskProjects || atRiskInitiatives) > 0 ? 'Needs attention' : 'All healthy'}</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'tmo-employees')} data-testid="metric-employees">
+            <Card className="transition-shadow" data-testid="metric-employees">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

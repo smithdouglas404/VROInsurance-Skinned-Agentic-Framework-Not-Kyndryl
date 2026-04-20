@@ -378,7 +378,7 @@ export default function OCMDashboard() {
           <ActionItemsPanel title="OCM Items Needing Attention" agentFilter="OCM" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-readiness')} data-testid="metric-readiness">
+            <Card className="relative transition-shadow" data-testid="metric-readiness">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -390,7 +390,7 @@ export default function OCMDashboard() {
                 <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-training')} data-testid="metric-training">
+            <Card className="transition-shadow" data-testid="metric-training">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -402,7 +402,7 @@ export default function OCMDashboard() {
                 <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-sentiment')} data-testid="metric-sentiment">
+            <Card className="relative transition-shadow" data-testid="metric-sentiment">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -414,7 +414,7 @@ export default function OCMDashboard() {
                 <p className="text-xs text-gray-500 mt-2">positive groups</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-satisfaction')} data-testid="metric-satisfaction">
+            <Card className="transition-shadow" data-testid="metric-satisfaction">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -426,7 +426,7 @@ export default function OCMDashboard() {
                 <p className="text-xs text-gray-500 mt-2">training rating</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'ocm-staff')} data-testid="metric-staff">
+            <Card className="transition-shadow" data-testid="metric-staff">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>

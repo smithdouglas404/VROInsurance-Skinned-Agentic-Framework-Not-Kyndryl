@@ -333,7 +333,7 @@ export default function GovernanceDashboard() {
           <ActionItemsPanel title="Governance Items Needing Attention" agentFilter="Governance" />
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-decisions')} data-testid="metric-decisions">
+            <Card className="transition-shadow" data-testid="metric-decisions">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -345,7 +345,7 @@ export default function GovernanceDashboard() {
                 <Progress value={(completedCount / governanceItems.length) * 100} className="h-1.5 mt-2" />
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-pending')} data-testid="metric-pending">
+            <Card className="relative transition-shadow" data-testid="metric-pending">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -357,7 +357,7 @@ export default function GovernanceDashboard() {
                 <p className="text-xs text-gray-500 mt-2">{(liveData.metrics.pendingActions || pendingCount) > 0 ? 'Requires attention' : 'All clear'}</p>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-compliance')} data-testid="metric-compliance">
+            <Card className="transition-shadow" data-testid="metric-compliance">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -369,7 +369,7 @@ export default function GovernanceDashboard() {
                 <p className="text-xs text-gray-500 mt-2">Regulatory aligned</p>
               </CardContent>
             </Card>
-            <Card className="relative cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('metric', 'governance-high-risks')} data-testid="metric-high-risks">
+            <Card className="relative transition-shadow" data-testid="metric-high-risks">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
