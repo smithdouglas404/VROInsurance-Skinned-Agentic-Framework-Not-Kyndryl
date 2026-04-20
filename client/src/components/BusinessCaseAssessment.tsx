@@ -469,6 +469,86 @@ function formatCurrency(value: number): string {
   return `${sym} ${value}`;
 }
 
+function parseMoney(s: any): number {
+  if (typeof s === 'number') return s;
+  if (s == null) return 0;
+  const m = String(s).match(/([\d.,]+)\s*([MKBmkb])?/);
+  if (!m) return 0;
+  let n = parseFloat(m[1].replace(/,/g, ''));
+  const u = (m[2] || '').toLowerCase();
+  if (u === 'b') n *= 1_000_000_000;
+  else if (u === 'm') n *= 1_000_000;
+  else if (u === 'k') n *= 1_000;
+  return Math.round(n);
+}
+
+function normalizeDbBusinessCase(row: any): any {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || '',
+    bu: row.divisionName || 'Enterprise',
+    division: row.divisionName || 'Enterprise',
+    sponsor: row.sponsor || '—',
+    status: (row.status || 'review'),
+    score: typeof row.score === 'number' ? row.score : (row.aiScore ? parseInt(String(row.aiScore), 10) : 0),
+    totalInvestment: parseMoney(row.investment),
+    expectedRoi: row.expectedRoi || '',
+    npv: parseMoney(row.npv),
+    irr: row.irr || '',
+    paybackPeriod: row.paybackPeriod || '',
+    riskLevel: (row.riskLevel || 'medium'),
+    strategicAlignment: typeof row.strategicAlignment === 'number' ? row.strategicAlignment : 0,
+    benefitCategories: (Array.isArray(row.benefitCategories) ? row.benefitCategories : []).map((b: any) => ({
+      label: b?.label ?? '',
+      value: typeof b?.value === 'number' ? b.value : parseMoney(b?.value),
+      type: b?.type || 'capability',
+    })),
+    investmentBreakdown: (Array.isArray(row.investmentBreakdown) ? row.investmentBreakdown : []).map((r: any) => ({
+      category: r?.category ?? '',
+      capex: typeof r?.capex === 'number' ? r.capex : parseMoney(r?.capex),
+      opex: typeof r?.opex === 'number' ? r.opex : parseMoney(r?.opex),
+      year1: typeof r?.year1 === 'number' ? r.year1 : parseMoney(r?.year1),
+      year2: typeof r?.year2 === 'number' ? r.year2 : parseMoney(r?.year2),
+      year3: typeof r?.year3 === 'number' ? r.year3 : parseMoney(r?.year3),
+    })),
+    goNoGoCriteria: (Array.isArray(row.goNoGoCriteria) ? row.goNoGoCriteria : []).map((c: any) => ({
+      criterion: c?.criterion ?? '',
+      weight: typeof c?.weight === 'number' ? c.weight : 0,
+      score: typeof c?.score === 'number' ? c.score : 0,
+      status: c?.status || 'partial',
+      evidence: c?.evidence ?? '',
+    })),
+    stakeholderFeedback: (Array.isArray(row.stakeholderFeedback) ? row.stakeholderFeedback : []).map((s: any) => ({
+      name: s?.name ?? '',
+      role: s?.role ?? '',
+      division: s?.division ?? '',
+      vote: s?.vote || 'pending',
+      comment: s?.comment ?? '',
+      date: s?.date ?? '',
+    })),
+    pipelineSchedule: (Array.isArray(row.pipelineSchedule) ? row.pipelineSchedule : []).map((p: any) => ({
+      phase: p?.phase ?? '',
+      plannedStart: p?.plannedStart ?? '',
+      plannedEnd: p?.plannedEnd ?? '',
+      confidence: typeof p?.confidence === 'number' ? p.confidence : 0,
+      dependencies: Array.isArray(p?.dependencies) ? p.dependencies : [],
+      resourceConflicts: Array.isArray(p?.resourceConflicts) ? p.resourceConflicts : [],
+      riskFactors: Array.isArray(p?.riskFactors) ? p.riskFactors : [],
+    })),
+    aiRecommendations: (Array.isArray(row.aiRecommendations) ? row.aiRecommendations : []).map((r: any) => ({
+      type: r?.type || 'improvement',
+      text: r?.text ?? '',
+      impact: r?.impact ?? '',
+    })),
+    linkedProjects: Array.isArray(row.linkedProjects) ? row.linkedProjects.filter((x: any) => typeof x === 'string') : [],
+    governanceStage: row.governanceStage || 'Investment Committee',
+    nextMilestone: row.nextMilestone || '',
+    competitiveContext: row.competitiveContext || '',
+    regulatoryImpact: row.regulatoryImpact || '',
+  };
+}
+
 export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
   const isDefault = (companyConfig as any)?.isDefault ?? true;
@@ -492,26 +572,26 @@ export function BusinessCaseAssessment() {
     staleTime: 30_000,
   });
 
-  if (!isDefault) {
-    if (isLoadingBc) {
-      return (
-        <Card className="border-dashed">
-          <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="loading-business-cases">
-            Loading business cases…
-          </CardContent>
-        </Card>
-      );
-    }
-    const list = (tenantBcData?.businessCases || []) as any[];
-    if (list.length === 0) {
-      return (
-        <Card className="border-dashed">
-          <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
-            No business cases yet for this tenant. Create one to get started.
-          </CardContent>
-        </Card>
-      );
-    }
+  if (!isDefault && isLoadingBc) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="loading-business-cases">
+          Loading business cases…
+        </CardContent>
+      </Card>
+    );
+  }
+  if (!isDefault && (tenantBcData?.businessCases || []).length === 0) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
+          No business cases yet for this tenant. Create one to get started.
+        </CardContent>
+      </Card>
+    );
+  }
+  if (false as any) {
+    const list: any[] = [];
     const statusBadgeColor = (s: string) => {
       const v = (s || '').toLowerCase();
       if (v === 'approved') return 'bg-green-100 text-green-800 border-green-200';
@@ -890,7 +970,9 @@ export function BusinessCaseAssessment() {
       </div>
     );
   }
-  const BUSINESS_CASES = getBusinessCases(divisions);
+  const BUSINESS_CASES: BusinessCase[] = isDefault
+    ? getBusinessCases(divisions)
+    : ((tenantBcData?.businessCases || []) as any[]).map(normalizeDbBusinessCase) as BusinessCase[];
 
   const handleVote = (caseId: string, recIdx: number, direction: 'up' | 'down') => {
     setVotes(prev => ({
@@ -1224,16 +1306,22 @@ export function BusinessCaseAssessment() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 pt-2">
-                          <div className="bg-gray-50 rounded-lg p-3">
-                            <div className="text-xs font-medium text-muted-foreground mb-1">Competitive Context</div>
-                            <p className="text-xs">{selectedCase.competitiveContext}</p>
+                        {(selectedCase.competitiveContext || selectedCase.regulatoryImpact) && (
+                          <div className={`grid ${selectedCase.competitiveContext && selectedCase.regulatoryImpact ? 'grid-cols-2' : 'grid-cols-1'} gap-3 pt-2`}>
+                            {selectedCase.competitiveContext && (
+                              <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="text-xs font-medium text-muted-foreground mb-1">Competitive Context</div>
+                                <p className="text-xs">{selectedCase.competitiveContext}</p>
+                              </div>
+                            )}
+                            {selectedCase.regulatoryImpact && (
+                              <div className="bg-gray-50 rounded-lg p-3">
+                                <div className="text-xs font-medium text-muted-foreground mb-1">Regulatory Impact</div>
+                                <p className="text-xs">{selectedCase.regulatoryImpact}</p>
+                              </div>
+                            )}
                           </div>
-                          <div className="bg-gray-50 rounded-lg p-3">
-                            <div className="text-xs font-medium text-muted-foreground mb-1">Regulatory Impact</div>
-                            <p className="text-xs">{selectedCase.regulatoryImpact}</p>
-                          </div>
-                        </div>
+                        )}
                       </TabsContent>
 
                       <TabsContent value="gonogo" className="space-y-4">
