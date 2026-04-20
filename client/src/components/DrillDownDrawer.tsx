@@ -614,7 +614,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
   const safeDrilldown = safeEntity ? buildSAFeDrilldown(entityType, entityId, safeEntity, safeArrays) : null;
 
   // Look up registry content for actions, metrics, teams, agents, dependencies
-  const staticRegistryContent = isDefault ? getDrilldownContent(entityType, entityId) : null;
+  // Registry includes a universal fallback so this works for ALL clients (default and white-label)
+  const staticRegistryContent = getDrilldownContent(entityType, entityId);
 
   // Build registry content from insightData if provided (AI Executive Insights drill-downs)
   const insightRegistryContent: DrilldownContent | null = insightData ? {
