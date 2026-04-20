@@ -3064,7 +3064,17 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           `Review ${proj.features?.length || 2} feature milestones`,
         ]),
         riskMitigation: projStatus === "at-risk" ? "Resource reallocation and scope review recommended" : projStatus === "delayed" ? "Timeline recovery plan in progress" : "Standard risk monitoring active",
-        collaborators: JSON.stringify([research.ceo || "CEO", proj.features?.[0]?.name ? "Feature Lead" : "Project Manager"]),
+        collaborators: JSON.stringify((() => {
+          // Map collaborators to the matched division head when possible so
+          // projects don't all attribute to the CEO. Falls back to division
+          // name + role when no head is recorded for that division.
+          const matchedDiv = (research.divisions || []).find((d: any) => d.name === scopedDivisionName) || null;
+          const divHead = matchedDiv?.ceo && !/group/i.test(matchedDiv.ceo) ? matchedDiv.ceo : null;
+          const owner = divHead || research.ceo || "Division Head";
+          const divLabel = scopedDivisionName ? `${scopedDivisionName} Product Owner` : "Product Owner";
+          const featLead = proj.features?.[0]?.name ? `${scopedDivisionName || ''} Feature Lead`.trim() : "Project Manager";
+          return [owner, divLabel, featLead];
+        })()),
         epicId: matchedArt ? `${configId}-epic-${proj.id}` : null,
         epicName: proj.features?.[0]?.name || `${proj.name} Epic`,
         businessUnitId: scopedDivisionId,
