@@ -703,7 +703,42 @@ export default function SegmentPage() {
                               size="sm" 
                               variant={action.type === "primary" ? "default" : "outline"} 
                               style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                              onClick={() => handleDrillDown('alert-action', `${alert.id}-${action.label}`)}
+                              onClick={() => {
+                                const label = action.label;
+                                if (label === 'Open Risk Center') {
+                                  const cat = alert.title?.toLowerCase().includes('credit') ? 'credit'
+                                    : alert.title?.toLowerCase().includes('liquidity') ? 'liquidity'
+                                    : alert.title?.toLowerCase().includes('market') ? 'market'
+                                    : alert.title?.toLowerCase().includes('insurance') ? 'insurance'
+                                    : '';
+                                  setLocation(`/risk${cat ? `?highlight=${cat}` : ''}`);
+                                  return;
+                                }
+                                if (label === 'Generate Risk Report' || label === 'Export Analysis' || label === 'Schedule Review' || label === 'Schedule Triage') {
+                                  setRiskReportAlert(alert);
+                                  return;
+                                }
+                                if (label === 'View KPI Dashboard') { setLocation('/dashboard/finops'); return; }
+                                if (label === 'View OKR Status') { setLocation('/dashboard/okr'); return; }
+                                if (label === 'View Resource Map' || label === 'WSJF Prioritization' || label === 'Capacity Report') { setLocation('/dashboard/planning'); return; }
+                                if (label === 'View At-Risk Projects' || label === 'View Projects' || label === 'View Project') {
+                                  const desc = alert.description || '';
+                                  const afterColon = desc.split(/:\s*/).slice(1).join(': ');
+                                  const cleaned = afterColon.replace(/\s+and\s+\d+\s+more\.?\s*$/i, '').replace(/\.\s*$/, '');
+                                  const namesFromDesc = cleaned ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean) : [];
+                                  const matched = namesFromDesc
+                                    .map(n => enrichedProjects.find(p => p.name.toLowerCase() === n.toLowerCase()))
+                                    .filter((p): p is NonNullable<typeof p> => !!p);
+                                  if (matched.length === 1) {
+                                    handleDrillDown('project', matched[0].id);
+                                  } else {
+                                    const divisionId = (alert as any)?.divisionId || division.id;
+                                    setLocation(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                                  }
+                                  return;
+                                }
+                                setRiskReportAlert(alert);
+                              }}
                               data-testid={`alert-action-${alert.id}-${i}`}
                             >
                               {action.label}
