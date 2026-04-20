@@ -470,7 +470,18 @@ function formatCurrency(value: number): string {
 
 export function BusinessCaseAssessment() {
   const companyConfig = useCompanyConfig();
+  const isDefault = (companyConfig as any)?.isDefault ?? true;
   const divisions = companyConfig?.divisions?.map((d: { name: string }) => d.name) || ['Division A', 'Division B', 'Division C'];
+  // White-label tenants must not see hardcoded Pacífico/UnipolSai demo business cases.
+  if (!isDefault) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-business-cases">
+          Business cases for this tenant will appear here once they are created or ingested.
+        </CardContent>
+      </Card>
+    );
+  }
   const BUSINESS_CASES = getBusinessCases(divisions);
   
   const [selectedCase, setSelectedCase] = useState<BusinessCase | null>(null);

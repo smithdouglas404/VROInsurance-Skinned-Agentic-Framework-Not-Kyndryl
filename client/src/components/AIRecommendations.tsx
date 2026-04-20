@@ -14,6 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { executeAction, ActionType } from '@/lib/agentActionEngine';
 import { AgentType as AgentTypeFromHub } from '@/lib/dataHub';
 import { routeToCommandCenter, AgentAction } from '@/lib/commandCenterBridge';
+import { useCompanyConfig } from '../lib/company-config-context';
+import { Card as EmptyCard, CardContent as EmptyCardContent } from '@/components/ui/card';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -510,6 +512,19 @@ interface AIRecommendationsProps {
 
 export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendationsProps) {
   const effectiveAgent = agentType || 'integrated-management';
+  const companyConfig = useCompanyConfig();
+  const isDefault = (companyConfig as any)?.isDefault ?? true;
+  // White-label tenants (RIMAC, Pacífico, etc.) must not see hardcoded UnipolSai/Pacífico
+  // demo recommendations. Render an empty state until DB-driven recommendations exist.
+  if (!isDefault) {
+    return (
+      <EmptyCard className="border-dashed">
+        <EmptyCardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="empty-ai-recommendations">
+          AI recommendations for this tenant will appear here once the agent has produced insights from your data.
+        </EmptyCardContent>
+      </EmptyCard>
+    );
+  }
   const recommendations = recommendationsByAgent[effectiveAgent] || vroRecommendations;
   const displayLabel = agentLabels[effectiveAgent];
   const { setSelectedEvent } = useSimulation();

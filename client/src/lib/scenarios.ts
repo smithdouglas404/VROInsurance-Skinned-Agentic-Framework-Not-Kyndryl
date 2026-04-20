@@ -353,7 +353,7 @@ export const proactiveAlerts: ProactiveAlert[] = [
     kpi: "CSM Adequacy",
     detectedAt: "3 days ago",
     predictedImpact: `If NB CSM generation stays at ${cs()}173m/9M run-rate (${cs()}231m annualized), the ${cs()}1.0bn cumulative NBV target for 2025-2027 requires acceleration to ${cs()}350m+/year by 2027`,
-    actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — Arca Vita+AVI contributing 43.6% of Life premiums via Partner's 3,000 branches.",
+    actionRecommended: "Increase focus on high-margin Unit-Linked and Pension products where NB margins are highest. Review traditional Life pricing to ensure CSM accretion. Evaluate bancassurance channel capacity — partner channel contributing ~44% of Life premiums via the bank branch network.",
     status: "active",
     timeToDetect: "Real-time IFRS 17 monitoring",
     pmoDetectTime: "Quarterly actuarial review",
