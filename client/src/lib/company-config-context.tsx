@@ -1,6 +1,6 @@
 import { getActiveCurrencySymbol } from './utils';
-import { createContext, useContext, useEffect, ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef, ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
 
 function cs() { return getActiveCurrencySymbol(); }
@@ -244,6 +244,7 @@ function parseConfig(raw: any): CompanyConfig {
 const CompanyConfigContext = createContext<CompanyConfig>(DEFAULT_COMPANY_CONFIG);
 
 export function CompanyConfigProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const { data: activeConfig } = useQuery({
     queryKey: ["/api/white-label/active"],
     queryFn: async () => {
@@ -256,6 +257,21 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   });
 
   const config = activeConfig ? parseConfig(activeConfig) : DEFAULT_COMPANY_CONFIG;
+
+  // Invalidate all tenant-scoped caches when the active tenant changes,
+  // so every hook refetches with the new tenant's data instead of serving stale rows.
+  const prevTenantId = useRef<string | null>(null);
+  useEffect(() => {
+    if (prevTenantId.current !== null && prevTenantId.current !== config.id) {
+      queryClient.invalidateQueries({
+        predicate: (q) => {
+          const k = q.queryKey?.[0];
+          return typeof k !== "string" || k !== "/api/white-label/active";
+        },
+      });
+    }
+    prevTenantId.current = config.id;
+  }, [config.id, queryClient]);
 
   useEffect(() => {
     setCompanySlugForStorage(config.companySlug);
