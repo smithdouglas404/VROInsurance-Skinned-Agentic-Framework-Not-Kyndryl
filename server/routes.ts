@@ -6,7 +6,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
-import { whiteLabelConfigs } from "@shared/schema";
+import { whiteLabelConfigs, uploadedDocumentFiles } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -6751,40 +6751,57 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
 
       const configId = req.body.configId;
-      const documentTexts: Array<{ filename: string; text: string }> = [];
+      const newlyParsed: Array<{ filename: string; text: string; fileSize: number; pageCount?: number }> = [];
 
       for (const file of files) {
         try {
           const parsed = await parsePdfBuffer(file.buffer);
-          documentTexts.push({ filename: file.originalname, text: parsed.text });
+          newlyParsed.push({ filename: file.originalname, text: parsed.text, fileSize: file.size, pageCount: (parsed as any).numpages });
         } catch (parseErr) {
           console.error(`Failed to parse ${file.originalname}:`, parseErr);
-          documentTexts.push({ filename: file.originalname, text: `[Failed to parse PDF: ${file.originalname}]` });
+          newlyParsed.push({ filename: file.originalname, text: `[Failed to parse PDF: ${file.originalname}]`, fileSize: file.size });
         }
       }
 
       if (configId) {
         const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
         if (configs.length > 0) {
+          // Persist each newly uploaded file (append, do not replace)
+          for (const doc of newlyParsed) {
+            await db.insert(uploadedDocumentFiles).values({
+              configId,
+              filename: doc.filename,
+              text: doc.text,
+              fileSize: doc.fileSize,
+              pageCount: doc.pageCount,
+            });
+          }
+
+          // Re-load ALL accumulated files for this config (existing + new) for grounding
+          const allFiles = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
+          const allDocumentTexts = allFiles.map(f => ({ filename: f.filename, text: f.text }));
+
+          console.log(`[Upload] Config ${configId}: ${newlyParsed.length} new file(s), ${allDocumentTexts.length} total file(s) for grounding`);
+
           const existingResearch = JSON.parse(configs[0].aiResearchData || "{}");
-          const result = await analyzeUploadedDocuments(configs[0].companyName, existingResearch, documentTexts);
+          const result = await analyzeUploadedDocuments(configs[0].companyName, existingResearch, allDocumentTexts);
 
           await db.update(whiteLabelConfigs)
             .set({
               aiResearchData: JSON.stringify(result.updatedResearch),
-              uploadedDocuments: JSON.stringify(documentTexts.map(d => d.filename)),
+              uploadedDocuments: JSON.stringify(allDocumentTexts.map(d => d.filename)),
               updatedAt: new Date(),
             })
             .where(eq(whiteLabelConfigs.id, configId));
 
-          // Document Grounding: extract authoritative facts from PDFs
+          // Document Grounding: extract authoritative facts from ALL uploaded PDFs
           let groundedFacts;
           let groundingError;
           try {
             const { extractGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
-            groundedFacts = await extractGroundedFacts(configs[0].companyName, documentTexts);
+            groundedFacts = await extractGroundedFacts(configs[0].companyName, allDocumentTexts);
             await saveGroundedFacts(configId, groundedFacts);
-            console.log(`[Grounding] Extracted ${groundedFacts.executives.length} executives, ${groundedFacts.financialKpis.length} KPIs, ${groundedFacts.policies.length} policies, ${groundedFacts.climateMetrics.length} climate metrics, ${groundedFacts.enterpriseRisks.length} enterprise risks for ${configs[0].companyName}`);
+            console.log(`[Grounding] Extracted from ${allDocumentTexts.length} doc(s): ${groundedFacts.executives.length} executives, ${groundedFacts.financialKpis.length} KPIs, ${groundedFacts.policies.length} policies, ${groundedFacts.climateMetrics.length} climate metrics, ${groundedFacts.enterpriseRisks.length} enterprise risks for ${configs[0].companyName}`);
           } catch (groundErr: any) {
             groundingError = groundErr.message;
             console.error(`[Grounding] Failed to extract grounded facts: ${groundErr.message}`);
@@ -6801,13 +6818,73 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             groundedFacts,
             groundingError,
             reapplyResult,
+            uploadedFiles: allDocumentTexts.map(d => d.filename),
+            totalFileCount: allDocumentTexts.length,
           });
         }
       }
 
-      res.json({ documentTexts: documentTexts.map(d => ({ filename: d.filename, length: d.text.length })) });
+      res.json({ documentTexts: newlyParsed.map(d => ({ filename: d.filename, length: d.text.length })) });
     } catch (error: any) {
       console.error("Document upload error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // List all uploaded files for a config
+  app.get("/api/white-label/uploaded-files/:configId", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const files = await db.select({
+        id: uploadedDocumentFiles.id,
+        filename: uploadedDocumentFiles.filename,
+        fileSize: uploadedDocumentFiles.fileSize,
+        pageCount: uploadedDocumentFiles.pageCount,
+        uploadedAt: uploadedDocumentFiles.uploadedAt,
+      }).from(uploadedDocumentFiles)
+        .where(eq(uploadedDocumentFiles.configId, req.params.configId))
+        .orderBy(uploadedDocumentFiles.uploadedAt);
+      res.json({ files });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Delete a single uploaded file (and re-run grounding from remaining files)
+  app.delete("/api/white-label/uploaded-files/:configId/:fileId", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const { configId, fileId } = req.params;
+      await db.delete(uploadedDocumentFiles)
+        .where(and(eq(uploadedDocumentFiles.id, fileId), eq(uploadedDocumentFiles.configId, configId)));
+
+      const remaining = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
+      const filenames = remaining.map(f => f.filename);
+
+      await db.update(whiteLabelConfigs)
+        .set({ uploadedDocuments: JSON.stringify(filenames), updatedAt: new Date() })
+        .where(eq(whiteLabelConfigs.id, configId));
+
+      // Re-extract grounding from remaining files (or clear if none remain)
+      let groundedFacts = null;
+      if (remaining.length > 0) {
+        const cfgRows = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+        if (cfgRows.length) {
+          try {
+            const { extractGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
+            const docTexts = remaining.map(f => ({ filename: f.filename, text: f.text }));
+            groundedFacts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);
+            await saveGroundedFacts(configId, groundedFacts);
+          } catch (e: any) {
+            console.error(`[Grounding] Re-extract after delete failed: ${e.message}`);
+          }
+        }
+      } else {
+        await db.update(whiteLabelConfigs)
+          .set({ groundedFacts: null, updatedAt: new Date() })
+          .where(eq(whiteLabelConfigs.id, configId));
+      }
+
+      res.json({ success: true, remainingFiles: filenames, groundedFacts });
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
@@ -6856,19 +6933,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgRows = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
       if (!cfgRows.length) return res.status(404).json({ error: "Config not found" });
 
-      const filenames: string[] = JSON.parse(cfgRows[0].uploadedDocuments || "[]");
-      if (!filenames.length) {
+      // Load all persisted document texts for this config
+      const persistedFiles = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
+      if (!persistedFiles.length) {
         return res.status(400).json({ error: "No uploaded documents to ground from. Upload PDFs first." });
       }
-
-      // Re-extract from supplied document texts in body, or fail if none
-      const docTexts = req.body?.documentTexts;
-      if (!Array.isArray(docTexts) || docTexts.length === 0) {
-        return res.status(400).json({
-          error: "Document texts required. Re-upload PDFs to refresh grounding.",
-          previouslyUploaded: filenames,
-        });
-      }
+      const docTexts = persistedFiles.map(f => ({ filename: f.filename, text: f.text }));
 
       const { extractGroundedFacts, saveGroundedFacts, applyGroundedFactsToDashboard, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
       const facts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);

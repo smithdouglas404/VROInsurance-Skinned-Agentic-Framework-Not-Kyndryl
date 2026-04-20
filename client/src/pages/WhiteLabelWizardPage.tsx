@@ -593,6 +593,7 @@ export default function WhiteLabelWizardPage() {
               researchPercent={researchPercent}
               researchFindings={researchFindings}
               quotaRetryAt={quotaRetryAt}
+              configId={configId || undefined}
               quotaCountdown={quotaCountdown}
               quotaCheckCount={quotaCheckCount}
             />
@@ -1369,7 +1370,7 @@ function Step1CompanyInput({
 function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
   researchPolling, researchProgress, researchPercent, researchFindings,
-  quotaRetryAt, quotaCountdown, quotaCheckCount,
+  quotaRetryAt, quotaCountdown, quotaCheckCount, configId,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1384,7 +1385,28 @@ function Step2DocumentUpload({
   quotaRetryAt?: string | null;
   quotaCountdown?: string;
   quotaCheckCount?: number;
+  configId?: string;
 }) {
+  const queryClient = useQueryClient();
+  const { data: persistedData } = useQuery<{ files: Array<{ id: string; filename: string; fileSize: number; pageCount: number | null; uploadedAt: string }> }>({
+    queryKey: ['/api/white-label/uploaded-files', configId],
+    queryFn: async () => {
+      const r = await fetch(`/api/white-label/uploaded-files/${configId}`);
+      if (!r.ok) throw new Error('Failed to load files');
+      return r.json();
+    },
+    enabled: !!configId,
+  });
+  const persistedFiles = persistedData?.files || [];
+
+  const deleteFile = async (fileId: string) => {
+    if (!configId) return;
+    if (!confirm('Delete this file? Grounding will be re-extracted from remaining files.')) return;
+    const r = await fetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: 'DELETE' });
+    if (r.ok) {
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
+    }
+  };
   return (
     <motion.div
       key="step2"
@@ -1417,9 +1439,32 @@ function Step2DocumentUpload({
             />
           </label>
 
+          {persistedFiles.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-green-600" />
+                Already Saved ({persistedFiles.length}) — used in grounding
+              </h3>
+              {persistedFiles.map((f) => (
+                <div key={f.id} className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-4 py-3" data-testid={`persisted-file-${f.id}`}>
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-5 h-5 text-green-600" />
+                    <div>
+                      <p className="text-sm text-slate-900">{f.filename}</p>
+                      <p className="text-xs text-slate-500">{(f.fileSize / 1024 / 1024).toFixed(1)} MB · uploaded {new Date(f.uploadedAt).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                  <button onClick={() => deleteFile(f.id)} className="text-slate-400 hover:text-red-500" data-testid={`button-delete-persisted-${f.id}`}>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {uploadedFiles.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-sm font-medium text-slate-700">Uploaded Files ({uploadedFiles.length})</h3>
+              <h3 className="text-sm font-medium text-slate-700">Staged for Upload ({uploadedFiles.length})</h3>
               {uploadedFiles.map((file, i) => (
                 <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
                   <div className="flex items-center gap-3">

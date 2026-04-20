@@ -2051,6 +2051,23 @@ export const insertWhiteLabelConfigSchema = createInsertSchema(whiteLabelConfigs
   appliedAt: true,
 });
 
+export const uploadedDocumentFiles = pgTable("uploaded_document_files", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: varchar("config_id").notNull(),
+  filename: text("filename").notNull(),
+  text: text("text").notNull(),
+  fileSize: integer("file_size").notNull(),
+  pageCount: integer("page_count"),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+export const insertUploadedDocumentFileSchema = createInsertSchema(uploadedDocumentFiles).omit({
+  id: true,
+  uploadedAt: true,
+});
+export type InsertUploadedDocumentFile = z.infer<typeof insertUploadedDocumentFileSchema>;
+export type UploadedDocumentFile = typeof uploadedDocumentFiles.$inferSelect;
+
 export type InsertWhiteLabelConfig = z.infer<typeof insertWhiteLabelConfigSchema>;
 export type WhiteLabelConfig = typeof whiteLabelConfigs.$inferSelect;
 

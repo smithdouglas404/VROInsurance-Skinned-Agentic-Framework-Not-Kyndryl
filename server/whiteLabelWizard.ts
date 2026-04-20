@@ -7,7 +7,7 @@ import {
   projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
   portfolios, interventions, agentMemory,
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
-  risks, capabilities, researchJobs,
+  risks, capabilities, researchJobs, uploadedDocumentFiles,
 } from "@shared/schema";
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
@@ -2742,6 +2742,7 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(risks).where(cfgFilter(risks));
   await tx.delete(capabilities).where(cfgFilter(capabilities));
   await tx.delete(researchJobs).where(cfgFilter(researchJobs));
+  await tx.delete(uploadedDocumentFiles).where(cfgFilter(uploadedDocumentFiles));
 }
 
 export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
