@@ -2941,6 +2941,9 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const projectId = `${configId}-${proj.id}`;
       projectIdMap[proj.id] = projectId;
       const scopedDivisionId = proj.divisionId ? `${configId}-${proj.divisionId}` : null;
+      const scopedDivisionName = proj.divisionId
+        ? ((research.divisions || []).find((d: any) => d.id === proj.divisionId)?.name || null)
+        : null;
       const projStatus = proj.status || "active";
 
       const featureCount = proj.features?.length || 2;
