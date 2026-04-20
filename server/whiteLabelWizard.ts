@@ -7,7 +7,7 @@ import {
   projectFinancials, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable,
   portfolios, interventions, agentMemory,
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
-  risks, capabilities, researchJobs, uploadedDocumentFiles,
+  risks, capabilities, researchJobs, uploadedDocumentFiles, businessCases,
 } from "@shared/schema";
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
@@ -2745,6 +2745,217 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(uploadedDocumentFiles).where(cfgFilter(uploadedDocumentFiles));
 }
 
+function generateRichBusinessCases(
+  research: ResearchResult,
+  configId: string,
+  divisionIdMap: Record<string, string>,
+): Array<any> {
+  const projects = (research.projects || []).slice();
+  if (projects.length === 0) return [];
+
+  const priorityRank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
+  projects.sort((a, b) => (priorityRank[b.priority?.toLowerCase()] || 0) - (priorityRank[a.priority?.toLowerCase()] || 0));
+  const top = projects.slice(0, Math.min(6, projects.length));
+
+  const cs = research.currency === "EUR" ? "€" : research.currency === "GBP" ? "£" : research.currency === "PEN" ? "S/" : "$";
+  const fmtMoney = (n: number) => {
+    if (n >= 1_000_000) return `${cs} ${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1_000) return `${cs} ${(n / 1_000).toFixed(0)}K`;
+    return `${cs} ${n.toFixed(0)}`;
+  };
+  const parseBudget = (b: string, unit?: string): number => {
+    const m = String(b || "0").match(/([\d.,]+)/);
+    let n = m ? parseFloat(m[1].replace(/,/g, "")) : 0;
+    const u = (unit || b || "").toLowerCase();
+    if (u.includes("b") || u.includes("billion")) n *= 1_000_000_000;
+    else if (u.includes("m") || u.includes("million")) n *= 1_000_000;
+    else if (u.includes("k") || u.includes("thousand")) n *= 1_000;
+    return Math.round(n) || 1_500_000;
+  };
+
+  const ceo = research.ceo || "Chief Executive Officer";
+  const cfo = research.cfo || "Chief Financial Officer";
+  const cro = research.cro || "Chief Risk Officer";
+
+  const stageFromStatus = (status: string): string => {
+    switch ((status || "").toLowerCase()) {
+      case "completed": return "Benefits Realisation";
+      case "active": return "Approved — In Mobilization";
+      case "at-risk": return "Steering Committee Review";
+      case "delayed": return "Steering Committee Review";
+      case "planning": return "Investment Committee";
+      default: return "Investment Committee";
+    }
+  };
+  const statusFromProject = (s: string, forceReject: boolean): string => {
+    if (forceReject) return "rejected";
+    switch ((s || "").toLowerCase()) {
+      case "completed": case "active": return "approved";
+      case "at-risk": case "delayed": return "review";
+      default: return "review";
+    }
+  };
+  const riskFromProject = (s: string, priority: string): string => {
+    if (s === "at-risk" || s === "delayed") return "high";
+    if (priority === "critical") return "high";
+    if (priority === "high") return "medium";
+    return "low";
+  };
+
+  const rejectIdx = top.length >= 2 ? top.length - 1 : -1;
+  return top.map((p, idx) => {
+    const isRejected = idx === rejectIdx;
+    const division = research.divisions.find(d => d.id === p.divisionId) || research.divisions[0];
+    const divisionName = division?.name || "Enterprise";
+    const divisionHead = division?.head || ceo;
+    const totalBudget = parseBudget(p.budgetTotal, p.budgetUnit);
+    const score = 72 + ((idx * 7 + (p.priority === "critical" ? 12 : p.priority === "high" ? 8 : 3)) % 22);
+    const strategicAlignment = 78 + ((idx * 5 + (p.priority === "critical" ? 14 : 7)) % 19);
+    const roiPct = p.priority === "critical" ? 38 : p.priority === "high" ? 28 : 18;
+    const irrPct = (roiPct - 6 + (idx % 4)).toFixed(1);
+    const npvAmt = Math.round(totalBudget * (roiPct / 100) * 2.4);
+    const paybackMo = p.priority === "critical" ? 14 : p.priority === "high" ? 22 : 32;
+
+    const benefit_revenue = Math.round(totalBudget * 0.85);
+    const benefit_savings = Math.round(totalBudget * 0.55);
+    const benefit_risk = Math.round(totalBudget * 0.30);
+    const benefit_capability = Math.round(totalBudget * 0.25);
+
+    const cap1 = Math.round(totalBudget * 0.42);
+    const cap2 = Math.round(totalBudget * 0.28);
+    const cap3 = Math.round(totalBudget * 0.18);
+    const opx = Math.round(totalBudget * 0.10);
+    const y1 = cap1 + cap2 + opx;
+    const y2 = Math.round(opx * 1.3);
+    const y3 = Math.round(opx * 1.5);
+
+    const benefitCategories = [
+      { type: "revenue", label: `New ${divisionName} Revenue Streams (3-Year)`, value: benefit_revenue },
+      { type: "cost-savings", label: `Operational Efficiency in ${divisionName}`, value: benefit_savings },
+      { type: "risk-reduction", label: "Compliance & Operational Risk Mitigation", value: benefit_risk },
+      { type: "capability", label: "Future-State Platform Capabilities", value: benefit_capability },
+    ];
+
+    const investmentBreakdown = [
+      { category: `${p.name} — Platform & Technology`, capex: cap1, opex: opx, year1: y1, year2: y2, year3: y3 },
+      { category: "Implementation, Integration & Change Management", capex: cap2, opex: Math.round(opx * 0.6), year1: cap2, year2: Math.round(opx * 0.6), year3: Math.round(opx * 0.4) },
+      { category: "Training, Adoption & Capability Build", capex: cap3, opex: Math.round(opx * 0.5), year1: cap3, year2: Math.round(opx * 0.5), year3: Math.round(opx * 0.5) },
+      { category: "Contingency (12%)", capex: Math.round(totalBudget * 0.12), opex: 0, year1: Math.round(totalBudget * 0.12), year2: 0, year3: 0 },
+    ];
+
+    const goNoGoCriteria = [
+      { criterion: "Strategic alignment with corporate plan & sponsor mandate", weight: 25, score: Math.min(100, strategicAlignment + 5), status: "met", evidence: `Endorsed by ${divisionHead} as ${divisionName} priority initiative.` },
+      { criterion: "Financial viability — NPV positive, IRR above hurdle rate", weight: 20, score: roiPct >= 25 ? 90 : 70, status: roiPct >= 25 ? "met" : "partial", evidence: `Projected NPV ${fmtMoney(npvAmt)} over 3 years, IRR ${irrPct}%, payback ${paybackMo} months.` },
+      { criterion: "Regulatory & compliance approvals secured or in progress", weight: 20, score: p.status === "active" ? 85 : 70, status: p.status === "active" ? "met" : "partial", evidence: "Legal & compliance review complete; outstanding items tracked in governance log." },
+      { criterion: "Resource availability — funding, talent, infrastructure", weight: 20, score: p.status === "delayed" ? 55 : 80, status: p.status === "delayed" ? "partial" : "met", evidence: `Budget ${fmtMoney(totalBudget)} approved; cross-functional team identified across ${divisionName}.` },
+      { criterion: "Stakeholder consensus across executive sponsors", weight: 15, score: 78, status: "partial", evidence: `Executive Committee briefed; awaiting sign-off from ${cfo} on capital deployment schedule.` },
+    ];
+
+    const stakeholderFeedback = [
+      { name: ceo, role: "CEO", division: "Enterprise", vote: "approve", comment: `${p.name} aligns directly with our strategic priorities for ${divisionName}. Recommend fast-track approval.`, date: new Date(Date.now() - (3 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: cfo, role: "CFO", division: "Enterprise", vote: roiPct >= 25 ? "approve" : "defer", comment: roiPct >= 25 ? `Financials are strong — IRR of ${irrPct}% comfortably above hurdle. Recommend quarterly benefits tracking.` : `Want firmer evidence on benefits realisation timing before final approval. Request updated NPV sensitivity analysis.`, date: new Date(Date.now() - (4 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: cro, role: "CRO", division: "Enterprise", vote: p.status === "at-risk" ? "defer" : "approve", comment: p.status === "at-risk" ? "Risk profile elevated — recommend mitigation plan review before next milestone gate." : "Risk profile acceptable; standard governance controls sufficient.", date: new Date(Date.now() - (5 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: divisionHead, role: `Head of ${divisionName}`, division: divisionName, vote: "approve", comment: `Critical capability for ${divisionName}. Team is ready to execute and deliver against the planned milestones.`, date: new Date(Date.now() - (2 + idx) * 86400000).toISOString().slice(0, 10) },
+    ];
+
+    const startDate = p.startDate ? new Date(p.startDate) : new Date();
+    const endDate = p.endDate ? new Date(p.endDate) : new Date(startDate.getTime() + 18 * 30 * 86400000);
+    const totalMs = Math.max(1, endDate.getTime() - startDate.getTime());
+    const phaseDates = (frac0: number, frac1: number) => {
+      const s = new Date(startDate.getTime() + totalMs * frac0).toISOString().slice(0, 10);
+      const e = new Date(startDate.getTime() + totalMs * frac1).toISOString().slice(0, 10);
+      return { plannedStart: s, plannedEnd: e };
+    };
+
+    const pipelineSchedule = [
+      {
+        phase: "Discovery & Business Case Validation",
+        ...phaseDates(0, 0.15),
+        confidence: 90,
+        dependencies: ["Executive sponsor confirmation", "Initial budget allocation"],
+        resourceConflicts: [],
+        riskFactors: ["Competing demands for executive attention during planning cycle"],
+      },
+      {
+        phase: "Design, Architecture & Vendor Selection",
+        ...phaseDates(0.15, 0.40),
+        confidence: 78,
+        dependencies: ["Discovery sign-off", `${divisionName} requirements finalised`],
+        resourceConflicts: ["Architecture team shared with parallel transformation programs"],
+        riskFactors: ["Vendor selection complexity", "Technology integration scope creep"],
+      },
+      {
+        phase: "Build, Integration & Testing",
+        ...phaseDates(0.40, 0.80),
+        confidence: 70,
+        dependencies: ["Design approval", "Vendor contracts executed", "Test environments provisioned"],
+        resourceConflicts: ["Engineering capacity competing with BAU demand"],
+        riskFactors: ["Integration with legacy systems", "Data migration complexity"],
+      },
+      {
+        phase: "Rollout, Adoption & Benefits Tracking",
+        ...phaseDates(0.80, 1.0),
+        confidence: 65,
+        dependencies: ["UAT sign-off", "Change management readiness", "Training delivery"],
+        resourceConflicts: ["Field operations capacity during go-live"],
+        riskFactors: ["User adoption velocity", "Sustained executive sponsorship through realisation"],
+      },
+    ];
+
+    const aiRecommendations = [
+      { type: "improvement", text: `Accelerate ${p.name} by parallelising design and vendor selection — could compress timeline by 6-8 weeks.`, impact: "Schedule reduction, faster benefits realisation" },
+      { type: "risk", text: `Resource conflict identified between ${p.name} and other in-flight initiatives in ${divisionName}. Recommend explicit prioritisation by ${ceo}.`, impact: "Mitigates execution risk and team burnout" },
+      { type: "opportunity", text: `Cross-leverage capabilities built in ${p.name} for adjacent ${divisionName} initiatives — potential to multiply ROI by 1.4-1.7x.`, impact: "Portfolio-level value uplift" },
+    ];
+
+    const linkedProjects = [p.name, ...projects.filter(o => o.divisionId === p.divisionId && o.id !== p.id).slice(0, 2).map(o => o.name)];
+
+    const nextMilestone = (() => {
+      switch (p.status) {
+        case "completed": return "Benefits realisation review — Q2";
+        case "active": return "Mid-program steering committee review";
+        case "at-risk": return "Risk mitigation plan approval";
+        case "delayed": return "Re-baseline review with sponsor";
+        default: return "Investment committee approval";
+      }
+    })();
+
+    return {
+      configId,
+      name: p.name,
+      description: p.description || `Strategic ${divisionName} initiative aligned with the corporate transformation plan.`,
+      category: division?.name?.includes("Risk") ? "Risk" : division?.name?.includes("Health") || division?.name?.includes("Salud") ? "Health" : division?.name?.includes("Life") || division?.name?.includes("Vida") ? "Life" : "Strategic",
+      divisionId: divisionIdMap[p.divisionId] || null,
+      divisionName,
+      status: statusFromProject(p.status, isRejected),
+      riskLevel: isRejected ? "high" : riskFromProject(p.status, p.priority),
+      investment: fmtMoney(totalBudget),
+      expectedRoi: `${roiPct}%`,
+      npv: fmtMoney(npvAmt),
+      irr: `${irrPct}%`,
+      paybackPeriod: `${paybackMo} months`,
+      aiScore: String(score),
+      goNoGoScore: `${goNoGoCriteria.filter(c => c.status === "met").length}/${goNoGoCriteria.length}`,
+      healthFlags: null,
+      competitiveContext: null,
+      regulatoryImpact: `Aligned with applicable regulatory framework for ${divisionName}. Compliance review embedded in delivery checkpoints.`,
+      nextMilestone,
+      source: "wizard_auto",
+      sponsor: `${divisionHead} — Head of ${divisionName}`,
+      score,
+      strategicAlignment,
+      governanceStage: isRejected ? "Rejected — Investment Committee" : stageFromStatus(p.status),
+      benefitCategories,
+      investmentBreakdown,
+      goNoGoCriteria,
+      stakeholderFeedback,
+      pipelineSchedule,
+      aiRecommendations,
+      linkedProjects,
+    };
+  });
+}
+
 export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
   // PHASE 0: Document Grounding override — PDF facts win over Perplexity guesses
   let groundingOverrides: string[] = [];
@@ -4268,6 +4479,22 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       await tx.insert(agentMemory).values(entry).onConflictDoNothing();
     }
     console.log(`[WhiteLabel] Inserted ${agentMemoryEntries.length} agent memory entries`);
+
+    // ── Rich Business Cases — auto-generate from top projects ──
+    try {
+      const richCases = generateRichBusinessCases(research, configId, divisionIdMap);
+      if (richCases.length > 0) {
+        await tx.delete(businessCases).where(eq(businessCases.configId, configId));
+        for (const bc of richCases) {
+          await tx.insert(businessCases).values(bc);
+        }
+        const rejectedCount = richCases.filter(c => c.status === "rejected").length;
+        const approvedCount = richCases.filter(c => c.status === "approved").length;
+        console.log(`[WhiteLabel] Inserted ${richCases.length} rich business cases (${approvedCount} approved, ${rejectedCount} rejected, ${richCases.length - approvedCount - rejectedCount} in review)`);
+      }
+    } catch (bcErr: any) {
+      console.error(`[WhiteLabel] Business case generation failed (non-blocking): ${bcErr.message}`);
+    }
 
     await tx.update(whiteLabelConfigs)
       .set({ 
