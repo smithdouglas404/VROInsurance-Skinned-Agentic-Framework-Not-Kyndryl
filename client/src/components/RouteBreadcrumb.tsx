@@ -61,7 +61,7 @@ export function RouteBreadcrumb({ activeTab, labelOverrides }: RouteBreadcrumbPr
   const segments = location.split('/').filter(Boolean);
   if (segments.length === 0) return null;
 
-  const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/' }];
+  const crumbs: { label: string; href: string }[] = [{ label: 'Home', href: '/home' }];
 
   const parentOverride = routeParents[location];
   if (parentOverride) {
