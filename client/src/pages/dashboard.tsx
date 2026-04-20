@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Link, useLocation } from "wouter";
 import { useState, useEffect, useMemo } from "react";
 import { usePageContext } from "@/contexts/PageContext";
+import { useEnrichedProjects } from "@/hooks/useProjects";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -476,6 +477,7 @@ function DashboardContent() {
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
   const { data: aiAlerts = [] } = useAIAlerts();
+  const { data: dashboardEnrichedProjects = [] } = useEnrichedProjects();
   const { data: climateData } = useClimateData();
   const { data: riskData } = useRiskData();
 
@@ -643,8 +645,27 @@ function DashboardContent() {
                           navigate(`/risk${category ? `?highlight=${category}` : ''}`);
                         } else if (action === 'Generate Risk Report') {
                           if (alertData) setRiskReportAlert(alertData);
-                        } else if (action === 'View At-Risk Projects') {
-                          navigate('/dashboard/pmo');
+                        } else if (action === 'View At-Risk Projects' || action === 'View Projects' || action === 'View Project') {
+                          // Try to navigate directly to the specific project named in the alert.
+                          // Server description format: "...are at risk or delayed: <Name1>, <Name2> and N more."
+                          const desc = alertData?.description || '';
+                          const afterColon = desc.split(/:\s*/).slice(1).join(': ');
+                          const cleaned = afterColon
+                            .replace(/\s+and\s+\d+\s+more\.?\s*$/i, '')
+                            .replace(/\.\s*$/, '');
+                          const namesFromDesc = cleaned
+                            ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean)
+                            : [];
+                          const matched = namesFromDesc
+                            .map(n => dashboardEnrichedProjects.find(p => p.name.toLowerCase() === n.toLowerCase()))
+                            .filter((p): p is NonNullable<typeof p> => !!p);
+                          if (matched.length === 1) {
+                            navigate(`/project/${matched[0].id}`);
+                          } else {
+                            // Preserve division context when falling back to PMO list
+                            const divisionId = (alertData as any)?.divisionId;
+                            navigate(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                          }
                         } else if (action === 'View KPI Dashboard') {
                           navigate('/dashboard/finops');
                         } else if (action === 'View OKR Status') {
