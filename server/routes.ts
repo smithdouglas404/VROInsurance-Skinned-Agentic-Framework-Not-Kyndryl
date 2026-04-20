@@ -3892,7 +3892,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             id: `gen-div-risk-${div.id}-${alertIdx++}`,
             type: 'prediction',
             severity: divAtRisk.length >= 2 ? 'critical' : 'warning',
-            title: `${divAtRisk.length} ${div.name} Project${divAtRisk.length === 1 ? '' : 's'} Require Attention`,
+            title: `${divAtRisk.length} ${div.name} Project${divAtRisk.length === 1 ? '' : 's'} Require${divAtRisk.length === 1 ? 's' : ''} Attention`,
             description: `${divAtRisk.length} of ${divProjects.length} projects in ${div.name} are at risk or delayed: ${divAtRisk.map(p => p.name).slice(0, 3).join(', ')}${divAtRisk.length > 3 ? ` and ${divAtRisk.length - 3} more` : ''}.`,
             metric: 'Division Delivery Health',
             value: `${divAtRisk.length}/${divProjects.length} at risk`,
