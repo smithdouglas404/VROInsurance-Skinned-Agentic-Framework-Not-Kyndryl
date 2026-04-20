@@ -17,6 +17,17 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 
 **White-label dynamic override**: `company-config-context.tsx` calls `document.documentElement.style.setProperty()` to override CSS vars at runtime when a white-label config is active. All brand/semantic tokens are updated including hover states.
 
+## Recent Changes (Apr 2026)
+
+- **Document Grounding System (Apr 20 2026)**:
+  - **Problem**: White-label wizard's `applyWhiteLabel` only populated KPIs/risks/capabilities from Perplexity research; left policies, podcasts, capabilities, challenges, climate_metrics, enterprise_risks, and external-influence dependencies empty. Perplexity also returned wrong CEO for RIMAC (Mario Potestá → actually Fernando Ríos Sarmiento).
+  - **Solution**: Added `server/documentGrounding.ts` that extracts authoritative structured facts from uploaded annual report PDFs via Claude (executives, financial KPIs, climate metrics, policies, capabilities, challenges, external influences, enterprise risks, executive quotes).
+  - **Storage**: New `grounded_facts` JSON column on `white_label_configs` keeps PDF-extracted truth separate from Perplexity guesses.
+  - **Override Logic**: `overrideConfigWithGroundedFacts()` runs at apply Phase 0 — PDF data wins over Perplexity for CEO/CFO/CRO/employees/revenue/ticker/headquarters etc., patching both `white_label_configs` and `aiResearchData` blob downstream.
+  - **Insertion**: `applyGroundedFactsToDashboard()` runs at apply Phase Final — populates the 7 previously-empty tables with idempotent inserts (marked with `documentId='grounded-N'`, `externalSystem='grounded'`, `source='grounded'`, etc. for clean re-runs).
+  - **Endpoints**: `GET/POST /api/white-label/(extract-)grounded(-facts)/:id`. Auto-runs on PDF upload via `/api/white-label/upload-documents`.
+  - **Validated for RIMAC**: 6 policies, 6 capabilities, 2 climate metrics, 3 podcasts, 7 external influences inserted; CEO corrected to Fernando Ríos Sarmiento.
+
 ## Recent Changes (Mar 2026)
 
 - **Company-Agnostic Simulation Engine (Mar 19 2026)**:

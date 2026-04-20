@@ -6777,12 +6777,31 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             })
             .where(eq(whiteLabelConfigs.id, configId));
 
+          // Document Grounding: extract authoritative facts from PDFs
+          let groundedFacts;
+          let groundingError;
+          try {
+            const { extractGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
+            groundedFacts = await extractGroundedFacts(configs[0].companyName, documentTexts);
+            await saveGroundedFacts(configId, groundedFacts);
+            console.log(`[Grounding] Extracted ${groundedFacts.executives.length} executives, ${groundedFacts.financialKpis.length} KPIs, ${groundedFacts.policies.length} policies, ${groundedFacts.climateMetrics.length} climate metrics, ${groundedFacts.enterpriseRisks.length} enterprise risks for ${configs[0].companyName}`);
+          } catch (groundErr: any) {
+            groundingError = groundErr.message;
+            console.error(`[Grounding] Failed to extract grounded facts: ${groundErr.message}`);
+          }
+
           let reapplyResult;
           if (configs[0].appliedAt) {
             reapplyResult = await safeAutoReapply(configId);
           }
 
-          return res.json({ updatedResearch: result.updatedResearch, newQuestions: result.newQuestions, reapplyResult });
+          return res.json({
+            updatedResearch: result.updatedResearch,
+            newQuestions: result.newQuestions,
+            groundedFacts,
+            groundingError,
+            reapplyResult,
+          });
         }
       }
 
@@ -6816,6 +6835,51 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({ success: true, reapplyResult });
     } catch (error: any) {
       console.error("Config update error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Document Grounding endpoints — view and re-extract authoritative facts from uploaded PDFs
+  app.get("/api/white-label/grounded-facts/:id", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const { getGroundedFacts } = await import("./documentGrounding");
+      const facts = await getGroundedFacts(req.params.id);
+      res.json({ facts });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/extract-grounded/:id", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const configId = req.params.id;
+      const cfgRows = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+      if (!cfgRows.length) return res.status(404).json({ error: "Config not found" });
+
+      const filenames: string[] = JSON.parse(cfgRows[0].uploadedDocuments || "[]");
+      if (!filenames.length) {
+        return res.status(400).json({ error: "No uploaded documents to ground from. Upload PDFs first." });
+      }
+
+      // Re-extract from supplied document texts in body, or fail if none
+      const docTexts = req.body?.documentTexts;
+      if (!Array.isArray(docTexts) || docTexts.length === 0) {
+        return res.status(400).json({
+          error: "Document texts required. Re-upload PDFs to refresh grounding.",
+          previouslyUploaded: filenames,
+        });
+      }
+
+      const { extractGroundedFacts, saveGroundedFacts, applyGroundedFactsToDashboard, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
+      const facts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);
+      await saveGroundedFacts(configId, facts);
+
+      const overrideResult = await overrideConfigWithGroundedFacts(configId);
+      const insertResult = cfgRows[0].appliedAt ? await applyGroundedFactsToDashboard(configId) : { inserted: {} };
+
+      res.json({ success: true, facts, overridden: overrideResult.overridden, inserted: insertResult.inserted });
+    } catch (error: any) {
+      console.error("Extract grounded error:", error);
       res.status(500).json({ error: error.message });
     }
   });

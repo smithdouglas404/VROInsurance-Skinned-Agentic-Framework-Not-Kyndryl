@@ -2745,6 +2745,19 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
 }
 
 export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
+  // PHASE 0: Document Grounding override — PDF facts win over Perplexity guesses
+  let groundingOverrides: string[] = [];
+  try {
+    const { overrideConfigWithGroundedFacts } = await import("./documentGrounding");
+    const result = await overrideConfigWithGroundedFacts(configId);
+    groundingOverrides = result.overridden;
+    if (groundingOverrides.length > 0) {
+      console.log(`[ApplyWhiteLabel] Grounded fact overrides applied: ${groundingOverrides.join(", ")}`);
+    }
+  } catch (groundErr: any) {
+    console.error(`[ApplyWhiteLabel] Grounding override skipped: ${groundErr.message}`);
+  }
+
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
   
@@ -4267,9 +4280,28 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   const richAlertTotal = research.richAlerts?.length || 0;
   const compBenchTotal = research.competitorBenchmarks?.length || 0;
 
+  // PHASE FINAL: Apply grounded facts to populate the 8 tables that the wizard skips
+  let groundingInserted: Record<string, number> = {};
+  try {
+    const { applyGroundedFactsToDashboard } = await import("./documentGrounding");
+    const result = await applyGroundedFactsToDashboard(configId);
+    groundingInserted = result.inserted;
+    const totalGrounded = Object.values(groundingInserted).reduce((a, b) => a + b, 0);
+    if (totalGrounded > 0) {
+      console.log(`[ApplyWhiteLabel] Grounded data inserted: ${JSON.stringify(groundingInserted)}`);
+    }
+  } catch (groundErr: any) {
+    console.error(`[ApplyWhiteLabel] Grounded data insert failed (non-blocking): ${groundErr.message}`);
+  }
+
+  const groundingSummary = Object.entries(groundingInserted)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
+
   const applyResult = {
     success: true,
-    summary: `Successfully applied white-label configuration for ${research.companyName}. Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.`,
+    summary: `Successfully applied white-label configuration for ${research.companyName}.${groundingOverrides.length > 0 ? ` Grounded overrides: ${groundingOverrides.join(", ")}.` : ""}${groundingSummary ? ` Grounded data: ${groundingSummary}.` : ""} Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.`,
   };
 
   try {

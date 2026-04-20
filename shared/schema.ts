@@ -2026,6 +2026,7 @@ export const whiteLabelConfigs = pgTable("white_label_configs", {
   fiscalYear: text("fiscal_year"),
   aiResearchData: text("ai_research_data"),
   uploadedDocuments: text("uploaded_documents"),
+  groundedFacts: text("grounded_facts"),
   aiQuestions: text("ai_questions"),
   userAnswers: text("user_answers"),
   divisionsData: text("divisions_data"),
