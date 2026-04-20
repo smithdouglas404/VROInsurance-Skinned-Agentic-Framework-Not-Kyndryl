@@ -1549,6 +1549,9 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
 
   const resolveMetricConfig = () => {
     if (entityType !== 'metric') return null;
+    // Option C: Hardcoded metricConfigs only describe UnipolSai-specific metrics. For
+    // white-label tenants (RIMAC, Pacífico, etc.), do not fabricate metric dossiers.
+    if (!isDefault) return null;
     if (metricConfigs[parsedEntityId]) return metricConfigs[parsedEntityId];
     if (parsedMetricName) {
       const matchedKey = metricLabelToKey[parsedMetricName.toLowerCase()];

@@ -1,6 +1,7 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
+import { useCompanyConfig } from '@/lib/company-config-context';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -224,7 +225,10 @@ export default function FinOpsDashboard() {
     });
   }, [setPageContext]);
 
+  const { isDefault } = useCompanyConfig();
   const handleDrillDown = (entityType: string, entityId: string) => {
+    // Option C: hardcoded metric dossiers exist only for the default UnipolSai dashboard.
+    if (entityType === 'metric' && !isDefault) return;
     setDrillDownEntity({ type: entityType, id: entityId });
     setDrillDownOpen(true);
   };

@@ -91,7 +91,7 @@ export default function ProjectDetailPage() {
   const [drilldownEntityId, setDrilldownEntityId] = useState('');
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
-  const { currencySymbol: cSym } = useCompanyConfig();
+  const { currencySymbol: cSym, isDefault } = useCompanyConfig();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
@@ -492,9 +492,9 @@ export default function ProjectDetailPage() {
 
       <main className="container mx-auto px-4 py-6">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
-          <Card 
-            className="cursor-pointer hover:shadow-md transition-shadow hover:border-teal-300"
-            onClick={() => openDrilldown('kpi', 'budget-analysis')}
+          <Card
+            className={isDefault ? "cursor-pointer hover:shadow-md transition-shadow hover:border-teal-300" : ""}
+            onClick={isDefault ? () => openDrilldown('kpi', 'budget-analysis') : undefined}
             data-testid="card-kpi-budget"
           >
             <CardContent className="pt-4">
@@ -503,7 +503,7 @@ export default function ProjectDetailPage() {
                   <DollarSign className="h-4 w-4" />
                   <span className="text-sm">Budget</span>
                 </div>
-                <ExternalLink className="h-3 w-3 text-gray-400" />
+                {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}
               </div>
               <p className="text-2xl font-bold">{cSym}{(project.financials.budget / 1000000).toFixed(1)}M</p>
               <Progress value={budgetUtilization} className="h-2 mt-2" />
@@ -511,9 +511,9 @@ export default function ProjectDetailPage() {
             </CardContent>
           </Card>
 
-          <Card 
-            className="cursor-pointer hover:shadow-md transition-shadow hover:border-blue-300"
-            onClick={() => openDrilldown('kpi', 'velocity-metrics')}
+          <Card
+            className={isDefault ? "cursor-pointer hover:shadow-md transition-shadow hover:border-blue-300" : ""}
+            onClick={isDefault ? () => openDrilldown('kpi', 'velocity-metrics') : undefined}
             data-testid="card-kpi-velocity"
           >
             <CardContent className="pt-4">
@@ -522,16 +522,16 @@ export default function ProjectDetailPage() {
                   <Activity className="h-4 w-4" />
                   <span className="text-sm">Velocity</span>
                 </div>
-                <ExternalLink className="h-3 w-3 text-gray-400" />
+                {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}
               </div>
               <p className="text-2xl font-bold">{project.velocity}</p>
               <p className="text-xs text-gray-500 mt-1">story points/sprint</p>
             </CardContent>
           </Card>
 
-          <Card 
-            className="cursor-pointer hover:shadow-md transition-shadow hover:border-purple-300"
-            onClick={() => openDrilldown('kpi', 'resource-allocation')}
+          <Card
+            className={isDefault ? "cursor-pointer hover:shadow-md transition-shadow hover:border-purple-300" : ""}
+            onClick={isDefault ? () => openDrilldown('kpi', 'resource-allocation') : undefined}
             data-testid="card-kpi-resources"
           >
             <CardContent className="pt-4">
@@ -540,16 +540,16 @@ export default function ProjectDetailPage() {
                   <Users className="h-4 w-4" />
                   <span className="text-sm">Resources</span>
                 </div>
-                <ExternalLink className="h-3 w-3 text-gray-400" />
+                {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}
               </div>
               <p className="text-2xl font-bold">{project.totalFTE}</p>
               <p className="text-xs text-gray-500 mt-1">FTE allocated</p>
             </CardContent>
           </Card>
 
-          <Card 
-            className="cursor-pointer hover:shadow-md transition-shadow hover:border-green-300"
-            onClick={() => openDrilldown('kpi', 'quality-score')}
+          <Card
+            className={isDefault ? "cursor-pointer hover:shadow-md transition-shadow hover:border-green-300" : ""}
+            onClick={isDefault ? () => openDrilldown('kpi', 'quality-score') : undefined}
             data-testid="card-kpi-quality"
           >
             <CardContent className="pt-4">
@@ -558,7 +558,7 @@ export default function ProjectDetailPage() {
                   <Target className="h-4 w-4" />
                   <span className="text-sm">Quality Score</span>
                 </div>
-                <ExternalLink className="h-3 w-3 text-gray-400" />
+                {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}
               </div>
               <p className="text-2xl font-bold">{project.qualityScore}%</p>
               <Progress value={project.qualityScore} className="h-2 mt-2" />
@@ -618,46 +618,46 @@ export default function ProjectDetailPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div 
-                    className="cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors"
-                    onClick={() => openDrilldown('kpi', 'features-summary')}
+                  <div
+                    className={isDefault ? "cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors" : "p-2 -m-2"}
+                    onClick={isDefault ? () => openDrilldown('kpi', 'features-summary') : undefined}
                     data-testid="progress-features"
                   >
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="flex items-center gap-1">Features <ExternalLink className="h-3 w-3 text-gray-400" /></span>
+                      <span className="flex items-center gap-1">Features {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}</span>
                       <span>{project.features.filter(f => f.status === 'done').length}/{project.features.length}</span>
                     </div>
                     <Progress value={(project.features.filter(f => f.status === 'done').length / Math.max(1, project.features.length)) * 100} className="h-2" />
                   </div>
-                  <div 
-                    className="cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors"
-                    onClick={() => openDrilldown('kpi', 'stories-summary')}
+                  <div
+                    className={isDefault ? "cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors" : "p-2 -m-2"}
+                    onClick={isDefault ? () => openDrilldown('kpi', 'stories-summary') : undefined}
                     data-testid="progress-stories"
                   >
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="flex items-center gap-1">Stories <ExternalLink className="h-3 w-3 text-gray-400" /></span>
+                      <span className="flex items-center gap-1">Stories {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}</span>
                       <span>{completedStories}/{totalStories}</span>
                     </div>
                     <Progress value={(completedStories / Math.max(1, totalStories)) * 100} className="h-2" />
                   </div>
-                  <div 
-                    className="cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors"
-                    onClick={() => openDrilldown('kpi', 'tasks-summary')}
+                  <div
+                    className={isDefault ? "cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors" : "p-2 -m-2"}
+                    onClick={isDefault ? () => openDrilldown('kpi', 'tasks-summary') : undefined}
                     data-testid="progress-tasks"
                   >
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="flex items-center gap-1">Tasks <ExternalLink className="h-3 w-3 text-gray-400" /></span>
+                      <span className="flex items-center gap-1">Tasks {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}</span>
                       <span>{completedTasks}/{totalTasks}</span>
                     </div>
                     <Progress value={(completedTasks / Math.max(1, totalTasks)) * 100} className="h-2" />
                   </div>
-                  <div 
-                    className="cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors"
-                    onClick={() => openDrilldown('kpi', 'burndown-health')}
+                  <div
+                    className={isDefault ? "cursor-pointer hover:bg-gray-50 p-2 -m-2 rounded-lg transition-colors" : "p-2 -m-2"}
+                    onClick={isDefault ? () => openDrilldown('kpi', 'burndown-health') : undefined}
                     data-testid="progress-burndown"
                   >
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="flex items-center gap-1">Burndown Health <ExternalLink className="h-3 w-3 text-gray-400" /></span>
+                      <span className="flex items-center gap-1">Burndown Health {isDefault && <ExternalLink className="h-3 w-3 text-gray-400" />}</span>
                       <span>{project.burndownHealth}%</span>
                     </div>
                     <Progress value={project.burndownHealth} className="h-2" />
@@ -698,15 +698,15 @@ export default function ProjectDetailPage() {
                 <CardContent>
                   <ul className="space-y-3">
                     {project.vroInsights.map((insight, idx) => (
-                      <li 
-                        key={idx} 
-                        className="flex items-start gap-2 p-2 bg-blue-50 rounded-lg cursor-pointer hover:bg-blue-100 transition-colors"
-                        onClick={() => openDrilldown('kpi', `vro-insight-${idx}`)}
+                      <li
+                        key={idx}
+                        className={`flex items-start gap-2 p-2 bg-blue-50 rounded-lg ${isDefault ? "cursor-pointer hover:bg-blue-100 transition-colors" : ""}`}
+                        onClick={isDefault ? () => openDrilldown('kpi', `vro-insight-${idx}`) : undefined}
                         data-testid={`vro-insight-${idx}`}
                       >
                         <Sparkles className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
                         <span className="text-sm text-blue-800 flex-1">{insight}</span>
-                        <ExternalLink className="h-3 w-3 text-blue-400 mt-0.5 flex-shrink-0" />
+                        {isDefault && <ExternalLink className="h-3 w-3 text-blue-400 mt-0.5 flex-shrink-0" />}
                       </li>
                     ))}
                   </ul>
@@ -723,15 +723,15 @@ export default function ProjectDetailPage() {
                 <CardContent>
                   <ul className="space-y-3">
                     {project.pmoDataFeeds.map((feed, idx) => (
-                      <li 
-                        key={idx} 
-                        className="flex items-start gap-2 p-2 bg-green-50 rounded-lg cursor-pointer hover:bg-green-100 transition-colors"
-                        onClick={() => openDrilldown('kpi', `pmo-feed-${idx}`)}
+                      <li
+                        key={idx}
+                        className={`flex items-start gap-2 p-2 bg-green-50 rounded-lg ${isDefault ? "cursor-pointer hover:bg-green-100 transition-colors" : ""}`}
+                        onClick={isDefault ? () => openDrilldown('kpi', `pmo-feed-${idx}`) : undefined}
                         data-testid={`pmo-feed-${idx}`}
                       >
                         <CheckCircle className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
                         <span className="text-sm text-green-800 flex-1">{feed}</span>
-                        <ExternalLink className="h-3 w-3 text-green-400 mt-0.5 flex-shrink-0" />
+                        {isDefault && <ExternalLink className="h-3 w-3 text-green-400 mt-0.5 flex-shrink-0" />}
                       </li>
                     ))}
                   </ul>

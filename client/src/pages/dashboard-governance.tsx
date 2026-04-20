@@ -222,7 +222,9 @@ export default function GovernanceDashboard() {
     });
   }, [setPageContext]);
 
+  const { isDefault } = useCompanyConfig();
   const handleDrillDown = (entityType: string, entityId: string) => {
+    if (entityType === 'metric' && !isDefault) return;
     setDrillDownEntity({ type: entityType, id: entityId });
     setDrillDownOpen(true);
   };

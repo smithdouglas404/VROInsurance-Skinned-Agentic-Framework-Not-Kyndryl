@@ -1847,8 +1847,21 @@ export function getDrilldownContent(entityType: string, entityId: string): Drill
     return { ...extendedEntityContent[entityType](entityId), isFullDossier: true };
   }
 
-  // Universal fallback for any entity type - generates reasonable default content
-  // This prevents "Content Not Available" errors
+  // Option C: Use an ALLOWLIST of navigation-aid entity types where a generic soft summary
+  // is acceptable (it's only a label/nav helper, not data). For everything else — and that
+  // includes any DATA entity (kpi, metric, project, risk, capability, policy, climate-metric,
+  // enterprise-risk, okr, executive, podcast, dependency, financial, division, feature,
+  // story, task, milestone, resource, opportunity, etc.) — return null so we never fabricate
+  // numbers. Click affordances should be hidden by callers when no real data is available.
+  const NAV_ENTITY_TYPES = new Set([
+    'agent', 'dashboard', 'view', 'link', 'action',
+    'integration', 'alert', 'notification', 'navigation',
+  ]);
+  if (!NAV_ENTITY_TYPES.has(entityType)) {
+    return null;
+  }
+
+  // Soft fallback for navigation-aid entities (agent, dashboard, view, link, action, integration, alert, opportunity)
   const formattedTitle = entityId
     .replace(/-/g, ' ')
     .replace(/\b\w/g, l => l.toUpperCase())
@@ -1856,35 +1869,23 @@ export function getDrilldownContent(entityType: string, entityId: string): Drill
     .replace(/^Vro /, 'VRO ')
     .replace(/^Okr /, 'OKR ')
     .replace(/^Api /, 'API ');
-  
+
   const formattedType = entityType
     .replace(/-/g, ' ')
     .replace(/\b\w/g, l => l.toUpperCase());
 
   return {
     title: formattedTitle,
-    subtitle: `${formattedType} Details`,
-    description: `Detailed information and analytics for ${formattedTitle}. This ${formattedType.toLowerCase()} is being monitored by the VRO AI agents for continuous optimization and value tracking.`,
+    subtitle: formattedType,
+    description: `${formattedType} reference. Detailed analytics for this item are not configured for the current dashboard.`,
     level: 2 as DrilldownLevel,
     entityType,
     entityId,
     isFullDossier: true,
-    metrics: [
-      { label: 'Status', value: 'Active', trend: 'stable' as const },
-      { label: 'Health Score', value: '87%', trend: 'up' as const },
-      { label: 'Last Updated', value: 'Today', trend: 'stable' as const },
-      { label: 'Confidence', value: '92%', trend: 'up' as const }
-    ],
     actions: [
-      { id: `${entityType}-1`, label: 'View Details', type: 'navigate' as const, description: `Explore ${formattedType.toLowerCase()} details` },
-      { id: `${entityType}-2`, label: 'Run Analysis', type: 'investigate' as const, description: 'Execute AI-powered analysis' },
-      { id: `${entityType}-3`, label: 'Track Changes', type: 'navigate' as const, description: 'View historical changes' }
+      { id: `${entityType}-close`, label: 'Close', type: 'navigate' as const, description: 'Close this panel' }
     ],
-    relatedItems: [
-      { id: 'rel-1', name: 'Integrated Management Agent', type: 'Agent', entityType: 'agent', entityId: 'integrated-management', status: 'active' },
-      { id: 'rel-2', name: 'Value Dashboard', type: 'Dashboard', entityType: 'dashboard', entityId: 'value', status: 'active' }
-    ],
-    aiInsight: `The Integrated Management Agent is actively monitoring this ${formattedType.toLowerCase()} and will alert you to any significant changes or opportunities for optimization.`,
+    relatedItems: [],
     agentSource: 'integrated-management' as AgentType
   };
 }
