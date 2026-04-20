@@ -956,6 +956,7 @@ function CompanyCard({
   isReresearching?: boolean;
 }) {
   const currencySymbol = getCurrencySymbol(config.currency || "USD");
+  const [docsOpen, setDocsOpen] = useState(false);
 
   return (
     <div
@@ -1015,6 +1016,16 @@ function CompanyCard({
       </div>
 
       <div className="flex-shrink-0 flex items-center gap-2">
+        {isActive && (
+          <button
+            onClick={(e) => { e.stopPropagation(); setDocsOpen(true); }}
+            className="p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
+            title={`Manage documents for ${config.companyName}`}
+            data-testid={`button-documents-${config.id}`}
+          >
+            <FileText className="w-4 h-4" />
+          </button>
+        )}
         {onReresearch && (
           <button
             onClick={onReresearch}
@@ -1065,6 +1076,179 @@ function CompanyCard({
             )}
           </button>
         )}
+      </div>
+      {docsOpen && (
+        <DocumentsManagerModal
+          configId={config.id}
+          companyName={config.companyName}
+          onClose={() => setDocsOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function DocumentsManagerModal({ configId, companyName, onClose }: { configId: string; companyName: string; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [staged, setStaged] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<string>("");
+  const [result, setResult] = useState<{ totalFileCount?: number; groundedFacts?: any; reapplyResult?: any } | null>(null);
+
+  const { data: persistedData, isLoading } = useQuery<{ files: Array<{ id: string; filename: string; fileSize: number; pageCount: number | null; uploadedAt: string }> }>({
+    queryKey: ['/api/white-label/uploaded-files', configId],
+    queryFn: async () => {
+      const r = await fetch(`/api/white-label/uploaded-files/${configId}`);
+      if (!r.ok) throw new Error('Failed to load files');
+      return r.json();
+    },
+  });
+  const persisted = persistedData?.files || [];
+
+  const handleSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fs = Array.from(e.target.files || []);
+    setStaged(prev => [...prev, ...fs]);
+    e.target.value = "";
+  };
+
+  const handleUpload = async () => {
+    if (staged.length === 0) return;
+    setUploading(true);
+    setProgress(`Uploading ${staged.length} file(s)…`);
+    setResult(null);
+    try {
+      const fd = new FormData();
+      staged.forEach(f => fd.append("documents", f));
+      fd.append("configId", configId);
+      setProgress("Extracting grounded facts from all documents…");
+      const r = await fetch("/api/white-label/upload-documents", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Upload failed");
+      setResult(data);
+      setStaged([]);
+      setProgress(data.reapplyResult?.reapplied ? "Dashboard updated with new grounded data." : "Files saved and grounding refreshed.");
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/configs'] });
+    } catch (err: any) {
+      setProgress(`Error: ${err.message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async (fileId: string) => {
+    if (!confirm("Delete this file? Grounding will be re-extracted from remaining files.")) return;
+    setProgress("Deleting and re-extracting grounding…");
+    const r = await fetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: "DELETE" });
+    if (r.ok) {
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
+      setProgress("File removed. Grounding refreshed from remaining documents.");
+    } else {
+      setProgress("Delete failed.");
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+      data-testid="modal-documents"
+    >
+      <div
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col cursor-default"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between p-6 border-b border-slate-200">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Documents</h2>
+            <p className="text-sm text-slate-500 mt-0.5">{companyName}</p>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100" data-testid="button-close-documents">
+            <X className="w-5 h-5 text-slate-500" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+            Upload new annual reports, sustainability supplements, or strategic plans anytime. Each upload is appended and the grounding system re-extracts authoritative facts from <b>all</b> documents together.
+          </div>
+
+          <label className="block border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-blue-50/30">
+            <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+            <p className="text-sm text-slate-700 font-medium">Drop PDFs or click to add more</p>
+            <p className="text-xs text-slate-400 mt-0.5">PDF files up to 10MB each</p>
+            <input type="file" accept=".pdf" multiple onChange={handleSelect} className="hidden" data-testid="input-add-documents" />
+          </label>
+
+          {staged.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium text-slate-700">Staged ({staged.length})</h3>
+              {staged.map((f, i) => (
+                <div key={i} className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                    <span className="text-sm text-slate-900 truncate">{f.name}</span>
+                    <span className="text-xs text-slate-400 flex-shrink-0">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+                  </div>
+                  <button onClick={() => setStaged(prev => prev.filter((_, idx) => idx !== i))} className="text-slate-400 hover:text-red-500" disabled={uploading}>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={handleUpload}
+                disabled={uploading}
+                className="w-full mt-2 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                data-testid="button-upload-additional"
+              >
+                {uploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Processing…</> : <><Upload className="w-4 h-4" /> Upload & Re-ground</>}
+              </button>
+            </div>
+          )}
+
+          {progress && (
+            <div className={`text-sm rounded-lg px-3 py-2 ${progress.startsWith("Error") ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-700"}`} data-testid="text-docs-progress">
+              {progress}
+            </div>
+          )}
+
+          {result?.groundedFacts && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-xs text-green-900">
+              <b>Grounding refreshed</b> from {result.totalFileCount} document(s):{" "}
+              {result.groundedFacts.executives?.length || 0} executives,{" "}
+              {result.groundedFacts.financialKpis?.length || 0} KPIs,{" "}
+              {result.groundedFacts.policies?.length || 0} policies,{" "}
+              {result.groundedFacts.climateMetrics?.length || 0} climate metrics,{" "}
+              {result.groundedFacts.enterpriseRisks?.length || 0} enterprise risks.
+              {result.reapplyResult?.reapplied && " Dashboard re-applied automatically."}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-green-600" />
+              Saved Documents ({persisted.length})
+            </h3>
+            {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
+            {!isLoading && persisted.length === 0 && (
+              <p className="text-sm text-slate-400 italic">No documents uploaded yet for this client.</p>
+            )}
+            {persisted.map((f) => (
+              <div key={f.id} className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2" data-testid={`saved-doc-${f.id}`}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-green-600 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm text-slate-900 truncate">{f.filename}</p>
+                    <p className="text-xs text-slate-500">{(f.fileSize / 1024 / 1024).toFixed(1)} MB · {new Date(f.uploadedAt).toLocaleDateString()}</p>
+                  </div>
+                </div>
+                <button onClick={() => handleDelete(f.id)} className="text-slate-400 hover:text-red-500 flex-shrink-0" data-testid={`button-delete-saved-${f.id}`}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
