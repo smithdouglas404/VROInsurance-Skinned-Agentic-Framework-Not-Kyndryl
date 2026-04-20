@@ -1460,8 +1460,30 @@ export default function SegmentPage() {
                     } else if (actionLabel === 'Generate Risk Report' || actionLabel === 'Export Analysis') {
                       const alertData = divisionAlerts.find(a => a.id === alertId);
                       if (alertData) setRiskReportAlert(alertData);
-                    } else if (actionLabel === 'View At-Risk Projects') {
-                      setLocation('/dashboard/pmo');
+                    } else if (actionLabel === 'View At-Risk Projects' || actionLabel === 'View Projects' || actionLabel === 'View Project') {
+                      // Try to navigate directly to the specific project(s) named in the alert.
+                      // The server-generated description has the format:
+                      //   "X of Y projects in <Division> are at risk or delayed: <Name1>, <Name2> and N more."
+                      const alertData = divisionAlerts.find(a => a.id === alertId);
+                      const desc = alertData?.description || '';
+                      const afterColon = desc.split(/:\s*/).slice(1).join(': ');
+                      const cleaned = afterColon
+                        .replace(/\s+and\s+\d+\s+more\.?\s*$/i, '')
+                        .replace(/\.\s*$/, '');
+                      const namesFromDesc = cleaned
+                        ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean)
+                        : [];
+                      const matched = namesFromDesc
+                        .map(n => enrichedProjects.find(p => p.name.toLowerCase() === n.toLowerCase()))
+                        .filter((p): p is NonNullable<typeof p> => !!p);
+                      if (matched.length === 1) {
+                        // Exactly one project named — go straight to it
+                        handleDrillDown('project', matched[0].id);
+                      } else {
+                        // Zero or multiple — go to the PMO project list filtered by this division
+                        const divisionId = (alertData as any)?.divisionId || division.id;
+                        setLocation(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                      }
                     } else if (actionLabel === 'View KPI Dashboard') {
                       setLocation('/dashboard/finops');
                     } else if (actionLabel === 'View OKR Status') {
