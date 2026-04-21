@@ -31,8 +31,14 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   const sym = cs();
   let numValue: number;
   if (typeof value === 'string') {
-    const cleaned = value.replace(new RegExp(`[${sym.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')}\\$S\\/,]`, 'g'), '').trim();
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'not found') return '—';
+    const cleaned = trimmed.replace(new RegExp(`[${sym.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')}\\$S\\/,]`, 'g'), '').trim();
     numValue = parseFloat(cleaned);
+    if (isNaN(numValue)) {
+      const unitStr = unit || '';
+      return unitStr && !trimmed.toLowerCase().includes(unitStr.toLowerCase()) ? `${trimmed} ${unitStr}`.trim() : trimmed;
+    }
   } else {
     numValue = value ?? 0;
   }
@@ -515,8 +521,8 @@ export default function SegmentPage() {
                 <CardContent>
                   <p className="text-gray-700 mb-6" data-testid="text-description">{division.description}</p>
                   
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {divisionKpis.slice(0, 4).map((kpi, i) => (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4">
+                    {divisionKpis.map((kpi, i) => (
                       <div key={i} className="p-4 bg-gray-50 rounded-lg">
                         <p className="text-sm text-gray-500">{kpi.name}</p>
                         <p className="text-2xl font-bold" style={{ color: division.color || '#666' }}>
