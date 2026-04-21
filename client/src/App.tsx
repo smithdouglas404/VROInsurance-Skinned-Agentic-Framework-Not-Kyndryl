@@ -1,6 +1,6 @@
 import { useState, Component, type ErrorInfo, type ReactNode } from "react";
 import { FloatingPanelProvider } from "@/contexts/FloatingPanelContext";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -46,7 +46,7 @@ import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={WhiteLabelWizardPage} />
+      <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/white-label/new" component={WhiteLabelWizardPage} />
@@ -253,7 +253,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 
 function ConditionalAskPMChat() {
   const [location] = useLocation();
-  if (location === '/' || location === '/home') {
+  if (location === '/' || location === '/home' || location.startsWith('/white-label')) {
     return null;
   }
   return <AskPMChat />;

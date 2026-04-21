@@ -344,7 +344,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       <div className="px-2 py-1 border-t border-gray-200">
         {(() => {
           const switchLink = (
-            <Link href="/" onClick={closeMobile} aria-label="Switch Company">
+            <Link href="/white-label" onClick={closeMobile} aria-label="Switch Company">
               <div className="w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3 hover:bg-gray-100 text-gray-700" data-testid="nav-switch-company">
                 <ArrowLeftRight className="h-4 w-4 text-gray-500 flex-shrink-0" />
                 {!collapsed && <span className="text-sm font-medium">Switch Company</span>}
@@ -544,7 +544,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
       </nav>
 
       <div className="px-2 py-1 border-t border-gray-200">
-        <Link href="/" onClick={closeMobile} aria-label="Switch Company">
+        <Link href="/white-label" onClick={closeMobile} aria-label="Switch Company">
           <div className="w-full px-3 py-2 rounded-lg cursor-pointer transition-all text-left flex items-center gap-3 hover:bg-gray-100 text-gray-700" data-testid="nav-mobile-switch-company">
             <ArrowLeftRight className="h-4 w-4 text-gray-500 flex-shrink-0" />
             <span className="text-sm font-medium">Switch Company</span>

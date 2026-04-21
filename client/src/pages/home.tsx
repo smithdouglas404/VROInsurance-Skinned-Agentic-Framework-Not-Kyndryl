@@ -19,7 +19,7 @@ export default function Home() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="fixed top-0 left-0 right-0 h-16 border-b border-border bg-white flex items-center px-8 justify-between z-50">
         <div className="flex items-center gap-8">
-          <Link href="/">
+          <Link href="/home">
             <CompanyLogo size="md" className="cursor-pointer" />
           </Link>
         </div>
@@ -75,7 +75,7 @@ export default function Home() {
                 size="lg" 
                 variant="outline"
                 className="h-14 px-8 text-lg border-white/30 text-white hover:bg-white/10 hover:text-white"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/white-label')}
                 data-testid="button-switch-company"
               >
                 <ArrowLeftRight className="mr-2 h-5 w-5" /> Switch Company
