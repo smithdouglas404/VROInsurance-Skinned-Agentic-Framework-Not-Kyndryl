@@ -181,11 +181,11 @@ export default function SustainabilityPage() {
                   <Thermometer className="h-6 w-6 text-amber-600" />
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">ESG Premiums Target</p>
+                  <p className="text-sm text-gray-500">{companyName?.toLowerCase().includes('burns') ? 'Sustainable Backlog Target' : 'ESG Premiums Target'}</p>
                   <p className="text-2xl font-bold text-amber-600" data-testid="text-portfolio-temp">
                     {esgPremTarget}%
                   </p>
-                  <p className="text-xs text-gray-400">of total premiums by {esgPremBy}</p>
+                  <p className="text-xs text-gray-400">{companyName?.toLowerCase().includes('burns') ? `of project backlog by ${esgPremBy}` : `of total premiums by ${esgPremBy}`}</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
                 </div>
               </div>
@@ -230,18 +230,18 @@ export default function SustainabilityPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleDrillDown('role-carrier', 'carrier-001'); } }} onClick={(e) => { e.stopPropagation(); handleDrillDown('role-carrier', 'carrier-001'); }} data-testid="metric-role-carrier">
                     <Shield className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                    <p className="font-bold text-green-800">Risk Carrier</p>
-                    <p className="text-sm text-green-700 mt-1">Underwriting climate-resilient insurance products and managing physical risk exposure across the portfolio</p>
+                    <p className="font-bold text-green-800">{companyName?.toLowerCase().includes('burns') ? 'Resilience Engineer' : 'Risk Carrier'}</p>
+                    <p className="text-sm text-green-700 mt-1">{companyName?.toLowerCase().includes('burns') ? 'Designing climate-resilient infrastructure across power, water, transmission and federal facility programs' : 'Underwriting climate-resilient insurance products and managing physical risk exposure across the portfolio'}</p>
                   </div>
                   <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleDrillDown('role-manager', 'manager-001'); } }} onClick={(e) => { e.stopPropagation(); handleDrillDown('role-manager', 'manager-001'); }} data-testid="metric-role-manager">
                     <Target className="h-8 w-8 text-blue-600 mx-auto mb-2" />
-                    <p className="font-bold text-blue-800">Risk Manager</p>
-                    <p className="text-sm text-blue-700 mt-1">Helping clients reduce climate exposure through prevention, telematics, and eco-driving solutions</p>
+                    <p className="font-bold text-blue-800">{companyName?.toLowerCase().includes('burns') ? 'Decarbonization Advisor' : 'Risk Manager'}</p>
+                    <p className="text-sm text-blue-700 mt-1">{companyName?.toLowerCase().includes('burns') ? 'Helping clients reduce emissions through electrification, hydrogen, BESS, microgrids and carbon-capture solutions' : 'Helping clients reduce climate exposure through prevention, telematics, and eco-driving solutions'}</p>
                   </div>
                   <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleDrillDown('role-investor', 'investor-001'); } }} onClick={(e) => { e.stopPropagation(); handleDrillDown('role-investor', 'investor-001'); }} data-testid="metric-role-investor">
                     <Briefcase className="h-8 w-8 text-purple-600 mx-auto mb-2" />
-                    <p className="font-bold text-purple-800">Institutional Investor</p>
-                    <p className="text-sm text-purple-700 mt-1">Deploying {cs}{sdgTotal.toLocaleString()}M in SDG thematic investments and aligning portfolio to Net Zero by {climateData.headline.netZeroTargetYear}</p>
+                    <p className="font-bold text-purple-800">{companyName?.toLowerCase().includes('burns') ? 'Employee-Owner Steward' : 'Institutional Investor'}</p>
+                    <p className="text-sm text-purple-700 mt-1">{companyName?.toLowerCase().includes('burns') ? `Deploying ${cs}${sdgTotal.toLocaleString()}M in sustainable infrastructure backlog and aligning the ESOP portfolio to Net Zero by ${climateData.headline.netZeroTargetYear}` : `Deploying ${cs}${sdgTotal.toLocaleString()}M in SDG thematic investments and aligning portfolio to Net Zero by ${climateData.headline.netZeroTargetYear}`}</p>
                   </div>
                 </div>
               </CardContent>
@@ -260,7 +260,7 @@ export default function SustainabilityPage() {
               </div>
               <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown('commitment-esg', 'esg-premiums'); } }} onClick={() => handleDrillDown('commitment-esg', 'esg-premiums')} data-testid="metric-esg-premiums">
                 <p className="text-2xl font-bold text-amber-700">{esgPremTarget}%</p>
-                <p className="text-sm text-amber-600">ESG Premiums Target</p>
+                <p className="text-sm text-amber-600">{companyName?.toLowerCase().includes('burns') ? 'Sustainable Backlog Target' : 'ESG Premiums Target'}</p>
                 <p className="text-[9px] text-amber-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown('commitment-sdg', 'sdg-invest'); } }} onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">

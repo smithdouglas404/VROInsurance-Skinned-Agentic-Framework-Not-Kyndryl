@@ -21,6 +21,7 @@ import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
+import { useQuery } from '@tanstack/react-query';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { usePlanningData } from '@/hooks/useAgentDashboardData';
@@ -257,8 +258,11 @@ export default function PlanningDashboard() {
   const onTrackDeadlines = deadlines.filter(d => d.status === 'on-track' || d.status === 'complete').length;
   const atRiskDeadlines = deadlines.filter(d => d.status === 'at-risk').length;
 
+  const { data: projectsList = [] } = useQuery<Array<{ status?: string }>>({ queryKey: ['/api/projects'] });
   const allProjects = divisions.flatMap(d => d.potentialProjects);
-  const inProgressProjects = allProjects.filter(p => p.status === 'in-progress').length;
+  const fromDivisions = allProjects.filter(p => p.status === 'in-progress' || p.status === 'active' || p.status === 'at-risk').length;
+  const fromApi = projectsList.filter(p => ['in-progress','active','at-risk'].includes((p.status || '').toLowerCase())).length;
+  const inProgressProjects = fromDivisions || fromApi;
 
   if (isLoading) {
     return (

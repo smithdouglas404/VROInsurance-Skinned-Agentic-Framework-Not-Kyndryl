@@ -124,7 +124,13 @@ export default function RiskCenter() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-3 gap-4">
-                {riskData.threeLines.map((line) => (
+                {(companyName?.toLowerCase().includes('burns')
+                  ? [
+                      { line: 1, name: 'Global Practices', role: 'Project risk ownership within engineering practices', accountable: 'Managing day-to-day delivery, schedule, safety and quality risks across Power, Oil-Gas-Chemicals, Water, Transportation, Construction and Federal practices' },
+                      { line: 2, name: 'Enterprise Risk & Compliance', role: 'Independent oversight of enterprise risks and regulatory compliance', accountable: 'OSHA, FAR/DFARS, environmental permitting, ATO, SOC 2 and ESOP fiduciary oversight across the portfolio' },
+                      { line: 3, name: 'Internal Audit', role: 'Independent assurance and validation', accountable: 'Effectiveness of risk management framework, internal controls, and ESOP plan compliance' },
+                    ]
+                  : riskData.threeLines).map((line) => (
                   <div 
                     key={line.line} 
                     className={`p-4 rounded-lg cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all ${line.line === 1 ? "bg-blue-50 border-blue-200" : line.line === 2 ? "bg-amber-50 border-amber-200" : "bg-green-50 border-green-200"} border`}
