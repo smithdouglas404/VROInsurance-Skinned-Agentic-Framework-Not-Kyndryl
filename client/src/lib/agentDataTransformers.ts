@@ -225,8 +225,9 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
   const totalRisks = data.risks.length;
 
   const companyName = co.companyName || 'the company';
+  const isBurns = (companyName || '').toLowerCase().includes('burns');
 
-  const uniqueItemData = [
+  const insuranceItems = [
     {
       title: 'Regulatory Solvency Attestation',
       type: 'compliance' as const,
@@ -284,6 +285,96 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
       relatedRisks: 2
     }
   ];
+
+  // Burns & McDonnell — engineering / ESOP / federal-program governance items
+  const burnsItems = [
+    {
+      title: 'Annual ESOP Trustee Valuation Cycle',
+      type: 'compliance' as const,
+      owner: co.cfo || 'CFO',
+      priority: 'high' as const,
+      daysOffset: mode === 'VRO' ? -7 : 14,
+      aiStatusVRO: `AI-assisted ESOP fair-market valuation rollup complete. Backlog conversion, project gross margin and utilization assumptions validated against trailing 4 quarters across ${data.divisions.length} global practices. Independent trustee review on schedule.`,
+      aiStatusPMO: `Manual roll-up of practice P&Ls underway. Backlog conversion assumptions awaiting reconciliation between commercial and project controls. Trustee model still pending finance sign-off.`,
+      completionVRO: '3 days ahead of schedule',
+      completionPMO: 'On schedule',
+      statusVRO: 'complete' as const,
+      statusPMO: 'in-review' as const,
+      relatedRisks: Math.min(highRiskCount, 5)
+    },
+    {
+      title: 'NERC CIP / TSA Cybersecurity Compliance Attestation',
+      type: 'approval' as const,
+      owner: co.cro || 'VP, Enterprise Risk & Compliance',
+      priority: 'high' as const,
+      daysOffset: mode === 'VRO' ? -3 : 12,
+      aiStatusVRO: `Continuous control monitoring live across substation, transmission and pipeline programs. NERC CIP-013 supply-chain controls and TSA Pipeline Security Directives validated for all active client engagements.`,
+      aiStatusPMO: `Compliance team consolidating control evidence from project teams. Several engagements still awaiting documentation refresh from prior delivery phase.`,
+      completionVRO: '2 days ahead of schedule',
+      completionPMO: 'Delayed 8 days',
+      statusVRO: 'complete' as const,
+      statusPMO: 'pending' as const,
+      relatedRisks: Math.min(highRiskCount + 1, 7)
+    },
+    {
+      title: 'Federal Program ATO & DPA Title III Sourcing Review',
+      type: 'review' as const,
+      owner: 'VP, Federal Programs',
+      priority: 'high' as const,
+      daysOffset: mode === 'VRO' ? 2 : 22,
+      aiStatusVRO: `ATO posture monitored across active federal client programs. Defense Production Act Title III domestic-source verification automated for battery, transformer and switchgear long-leads. Cherry Point microgrid pursuit correctly flagged as gated until domestic cell capacity online.`,
+      aiStatusPMO: `Authority-to-Operate evidence packages compiled manually for each federal program. Long-lead sourcing risks under review per project; no enterprise-level visibility yet.`,
+      completionVRO: 'On schedule',
+      completionPMO: 'Delayed 11 days',
+      statusVRO: 'in-review' as const,
+      statusPMO: 'pending' as const,
+      relatedRisks: 4
+    },
+    {
+      title: 'USACE Section 408 / NEPA Permitting Stage-Gate Review',
+      type: 'decision' as const,
+      owner: 'VP, Federal Permitting',
+      priority: 'medium' as const,
+      daysOffset: mode === 'VRO' ? 5 : 27,
+      aiStatusVRO: `USACE Section 408 and NEPA stage-gate decisions for Houston Ship Channel Drainage and Mid-Atlantic HVDC pre-cleared by AI permit-precedent analysis. Critical-path interface with USACE districts active.`,
+      aiStatusPMO: `Permitting status being collected manually from project leads. Houston Ship Channel and HVDC schedule risk not yet escalated through normal governance cadence.`,
+      completionVRO: 'On schedule',
+      completionPMO: 'Delayed 14 days',
+      statusVRO: 'in-review' as const,
+      statusPMO: 'pending' as const,
+      relatedRisks: 3
+    },
+    {
+      title: 'Enterprise Project Investment Committee — Quarterly Capital Allocation',
+      type: 'approval' as const,
+      owner: co.ceo || 'CEO',
+      priority: 'high' as const,
+      daysOffset: mode === 'VRO' ? -1 : 18,
+      aiStatusVRO: `AI-prepared business case scorecards across 8 active investment cases. Two pursuits (Cherry Point Microgrid, Pipeline AI Predictive Maintenance) correctly recommended REJECT — combined $192M capital re-direction protects ESOP per-share value. ML talent re-deployment to Substation Digital Twin pre-staged.`,
+      aiStatusPMO: `Business cases compiled in spreadsheets from individual practice owners. Capital allocation decisions still rely on qualitative narrative; no portfolio-level NPV/IRR roll-up yet.`,
+      completionVRO: '1 day ahead of schedule',
+      completionPMO: 'Delayed 5 days',
+      statusVRO: 'complete' as const,
+      statusPMO: 'in-review' as const,
+      relatedRisks: 2
+    },
+    {
+      title: 'Self-Perform Craft Safety & TRIR Quarterly Review',
+      type: 'review' as const,
+      owner: 'VP, Construction Services',
+      priority: 'high' as const,
+      daysOffset: mode === 'VRO' ? 3 : 24,
+      aiStatusVRO: `TRIR trending at 0.62 vs 0.45 target across 8.4M annual self-perform craft hours. AI leading-indicator program (near-miss + behavior-based safety + heat-stress) actively reducing recordables on mega-project sites.`,
+      aiStatusPMO: `TRIR rollup compiled from monthly site reports. Leading indicators not yet integrated into central safety dashboard; trend response is reactive.`,
+      completionVRO: 'On schedule',
+      completionPMO: 'Delayed 7 days',
+      statusVRO: 'complete' as const,
+      statusPMO: 'in-review' as const,
+      relatedRisks: 5
+    }
+  ];
+
+  const uniqueItemData = isBurns ? burnsItems : insuranceItems;
 
   return uniqueItemData.map((item) => {
     const dueDate = new Date(today);
@@ -348,17 +439,43 @@ export function getChangeReadinessFromDivisions(mode: DataMode, data: AgentDashb
 
   const divCount = data.divisions.length;
 
+  const isBurns = (data.companyOverview.companyName || '').toLowerCase().includes('burns');
+  const unitLabel = isBurns ? 'global practices' : 'divisions';
+
+  // Burns & McDonnell — ESOP-firm flavored ADKAR insights focused on AI Project Delivery Platform rollout
+  const burnsInsightsVRO = [
+    `Employee-owners across ${divCount} global practices understand why the AI Project Delivery Platform protects ESOP per-share value — town halls and trustee briefings landed`,
+    `${divCount}-practice change-champion network actively pulling the AI Platform forward; resistance pockets concentrated in 2 senior craft cohorts`,
+    `Targeted role-based training paths live for engineers, project managers and craft supervisors — adoption telemetry feeding back into curriculum`,
+    `Productivity uplift measurable on instrumented design tasks (+12% vs baseline); deeper craft and federal-program adoption still maturing`,
+    `Quarterly ESOP-value-driver review tying utilization, gross margin and platform usage into sustainment cadence`,
+  ];
+  const burnsInsightsPMO = [
+    `Awareness uneven across ${divCount} practices — federal and craft cohorts under-served by current comms cadence`,
+    `Desire lagging where AI tools are perceived as billable-hour threats; needs ESOP-fiduciary framing`,
+    `Training delivered as classroom workshops; no role-based pathways yet`,
+    `Skill proficiency reported subjectively by practice leads; no telemetry`,
+    `No formal sustainment program; relying on local champions`,
+  ];
+
   return categories.map((cat, i) => {
     const score = mode === 'VRO' ? vroScores[i] : pmoScores[i];
+
+    let aiInsight: string;
+    if (isBurns) {
+      aiInsight = mode === 'VRO' ? burnsInsightsVRO[i] : burnsInsightsPMO[i];
+    } else {
+      aiInsight = mode === 'VRO'
+        ? `AI-driven ${cat.toLowerCase()} optimization tracking ${divCount} ${unitLabel}`
+        : `Manual ${cat.toLowerCase()} tracking across ${divCount} ${unitLabel}`;
+    }
 
     return {
       category: cat,
       score,
       target: targets[i],
       description: descriptions[i],
-      aiInsight: mode === 'VRO'
-        ? `AI-driven ${cat.toLowerCase()} optimization tracking ${divCount} divisions`
-        : `Manual ${cat.toLowerCase()} tracking across ${divCount} divisions`,
+      aiInsight,
       trend: mode === 'VRO' ? 8 + i * 2 : 2 + i
     };
   });
@@ -378,6 +495,8 @@ export function getStakeholderGroupsFromDivisions(mode: DataMode, data: AgentDas
   const divCount = data.divisions.length || 1;
   const baseStaff = Math.round(totalEmployees / divCount);
 
+  const isBurns = (data.companyOverview.companyName || '').toLowerCase().includes('burns');
+
   return data.divisions.map((div, i) => {
     const staff = Math.round(baseStaff * (0.7 + (i % 3) * 0.3));
     const vroBase = 70 + ((i * 7) % 25);
@@ -387,14 +506,23 @@ export function getStakeholderGroupsFromDivisions(mode: DataMode, data: AgentDas
     const sentiment: 'positive' | 'neutral' | 'mixed' | 'negative' =
       engagement > 82 ? 'positive' : engagement > 70 ? 'neutral' : engagement > 55 ? 'mixed' : 'negative';
 
+    let aiActions: string;
+    if (isBurns) {
+      aiActions = mode === 'VRO'
+        ? `AI Project Delivery Platform rollout sequenced for ${div.name}; ESOP-fiduciary framing reinforced quarterly with practice leadership`
+        : `Standard email cascades to ${div.name}; AI Platform adoption reported subjectively, no role-based pathway`;
+    } else {
+      aiActions = mode === 'VRO'
+        ? `AI-personalized change support with ${div.kpis.length} KPI alignment points`
+        : `Standard communication channels, ${div.kpis.length} KPIs tracked manually`;
+    }
+
     return {
       name: div.name,
       sentiment,
       engagement,
       count: staff,
-      aiActions: mode === 'VRO'
-        ? `AI-personalized change support with ${div.kpis.length} KPI alignment points`
-        : `Standard communication channels, ${div.kpis.length} KPIs tracked manually`,
+      aiActions,
       division: div.name
     };
   });
@@ -412,7 +540,9 @@ export interface TransformedTrainingProgram {
 
 export function getTrainingProgramsFromOKRs(mode: DataMode, data: AgentDashboardData): TransformedTrainingProgram[] {
   const divNames = data.divisions.map(d => d.name);
-  const trainingCatalog = [
+  const isBurns = (data.companyOverview.companyName || '').toLowerCase().includes('burns');
+
+  const insuranceCatalog = [
     { name: 'GenAI & LLM for Business Operations', enrolled: 1240, baseCompletion: 0.82, division: divNames[0] || 'Operations', vrSatisfaction: 4.6, pmoSatisfaction: 3.8 },
     { name: 'ICT Risk Management Certification', enrolled: 890, baseCompletion: 0.91, division: divNames[1] || 'Risk & Compliance', vrSatisfaction: 4.3, pmoSatisfaction: 3.5 },
     { name: 'Advanced Data Analytics & Automation', enrolled: 760, baseCompletion: 0.74, division: divNames[2] || 'Technology', vrSatisfaction: 4.5, pmoSatisfaction: 3.6 },
@@ -421,6 +551,20 @@ export function getTrainingProgramsFromOKRs(mode: DataMode, data: AgentDashboard
     { name: 'Distribution Channel Optimization', enrolled: 950, baseCompletion: 0.78, division: divNames[2] || 'Distribution', vrSatisfaction: 4.1, pmoSatisfaction: 3.2 },
     { name: 'SAFe 6.0 Agile Delivery', enrolled: 420, baseCompletion: 0.85, division: divNames[0] || 'Operations', vrSatisfaction: 4.7, pmoSatisfaction: 3.9 },
   ];
+
+  // Burns & McDonnell — ESOP firm / engineering / craft / federal-program training
+  const burnsCatalog = [
+    { name: 'Employee-Owner Onboarding & ESOP Fundamentals', enrolled: 2840, baseCompletion: 0.94, division: divNames[0] || 'Enterprise', vrSatisfaction: 4.7, pmoSatisfaction: 4.0 },
+    { name: 'AI Project Delivery Platform — Engineer Adoption', enrolled: 1860, baseCompletion: 0.78, division: divNames[1] || 'Power', vrSatisfaction: 4.6, pmoSatisfaction: 3.7 },
+    { name: 'NERC CIP-013 Supply-Chain Cybersecurity Certification', enrolled: 720, baseCompletion: 0.86, division: divNames[1] || 'Power', vrSatisfaction: 4.4, pmoSatisfaction: 3.5 },
+    { name: 'Self-Perform Craft Apprenticeship & OSHA 30 Pathway', enrolled: 1420, baseCompletion: 0.82, division: divNames[2] || 'Construction Services', vrSatisfaction: 4.5, pmoSatisfaction: 3.8 },
+    { name: 'NEPA & USACE Section 408 Permitting Mastery', enrolled: 380, baseCompletion: 0.74, division: divNames[3] || 'Federal & Military', vrSatisfaction: 4.5, pmoSatisfaction: 3.6 },
+    { name: 'Climate Resilience & Scenario Modeling for Engineers', enrolled: 540, baseCompletion: 0.71, division: divNames[2] || 'Water', vrSatisfaction: 4.4, pmoSatisfaction: 3.4 },
+    { name: 'Mass-Timber & Low-Carbon Materials for Building Engineering', enrolled: 290, baseCompletion: 0.68, division: divNames[3] || 'Manufacturing & Industrial', vrSatisfaction: 4.3, pmoSatisfaction: 3.3 },
+    { name: 'SAFe for Engineering — Mega-Project Program Increment Planning', enrolled: 610, baseCompletion: 0.83, division: divNames[0] || 'Enterprise', vrSatisfaction: 4.6, pmoSatisfaction: 3.7 },
+  ];
+
+  const trainingCatalog = isBurns ? burnsCatalog : insuranceCatalog;
 
   return trainingCatalog.slice(0, 5).map(prog => ({
     name: prog.name,
