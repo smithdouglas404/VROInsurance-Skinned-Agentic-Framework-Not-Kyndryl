@@ -760,10 +760,12 @@ function DashboardContent() {
               <div>
                 <h2 className="text-xl font-bold flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-purple-600" />
-                  Business Divisions & Segments
+                  {companyName?.toLowerCase().includes("burns") ? "Global Practices & Service Lines" : "Business Divisions & Segments"}
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Click any division or segment to view detailed projects and metrics
+                  {companyName?.toLowerCase().includes("burns")
+                    ? "Click any global practice or service line to view detailed projects and metrics"
+                    : "Click any division or segment to view detailed projects and metrics"}
                 </p>
               </div>
               {divisionsLoading ? (
