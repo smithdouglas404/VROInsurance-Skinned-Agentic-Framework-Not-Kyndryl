@@ -18,6 +18,7 @@ import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/use
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
 import { formatValueWithUnit } from '@/lib/formatters';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { useRiskData, useAIAlerts } from '@/hooks/useCompanyData';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -1770,6 +1771,21 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
   // Priority: metricDrilldown first (for configured metrics), then projectDrilldown, then drilldownData, then fallback
   const displayData = metricDrilldown || projectDrilldown || safeDrilldown || drilldownData || fallbackDrilldown;
   
+  // Rich drill-down for Governance & Risk entities (cards on /dashboard/governance)
+  const RISK_TYPES = new Set(['governance', 'risk-governance-framework', 'risk-category', 'sub-risk', 'emerging-risk', 'risk-alert', 'recommendation', 'action', 'alerts', 'climate-risk-category']);
+  if (isContentUnavailable && RISK_TYPES.has(internalEntityType)) {
+    return (
+      <RiskGovernanceDrilldown
+        isOpen={isOpen}
+        entityType={internalEntityType}
+        entityId={internalEntityId}
+        onClose={handleClose}
+        onBack={hasHistory ? handleBack : undefined}
+        onNavigate={handleInternalNavigate}
+      />
+    );
+  }
+
   // Show explicit unavailable state when no content source exists
   if (isContentUnavailable) {
     return (
@@ -2793,6 +2809,291 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                 </div>
               </Tabs>
             </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ============================================================================
+// Risk & Governance Drilldown Panel
+// Provides rich, DB-backed detail panels for cards on /dashboard/governance
+// ============================================================================
+function RiskGovernanceDrilldown({
+  isOpen,
+  entityType,
+  entityId,
+  onClose,
+  onBack,
+  onNavigate,
+}: {
+  isOpen: boolean;
+  entityType: string;
+  entityId: string;
+  onClose: () => void;
+  onBack?: () => void;
+  onNavigate: (type: string, id: string) => void;
+}) {
+  const { data: riskData = { categories: [], threeLines: [], overview: { largestExposures: [], cro: '' }, emergingRisks: { keyEmergingRisks: [], description: '' }, climateRiskCategories: [] } } = useRiskData() as any;
+  const { data: aiAlerts = [] } = useAIAlerts() as any;
+  const { companyName } = useCompanyConfig();
+
+  let title = 'Detail';
+  let subtitle = '';
+  let body: React.ReactNode = null;
+
+  const sevColor = (s: string) => s === 'high' || s === 'critical'
+    ? 'bg-red-100 text-red-700 border-red-200'
+    : s === 'medium' || s === 'warning'
+    ? 'bg-amber-100 text-amber-700 border-amber-200'
+    : 'bg-green-100 text-green-700 border-green-200';
+
+  if (entityType === 'governance' || entityType === 'risk-governance-framework') {
+    title = 'Enterprise Risk Governance Framework';
+    subtitle = `${companyName} — Three Lines of Defense`;
+    const lines = riskData.threeLines && riskData.threeLines.length
+      ? riskData.threeLines
+      : [
+          { line: 1, name: 'Business Segments', desc: 'Operational risk ownership within insurance business lines', detail: 'Managing day-to-day underwriting, claims, and distribution risks across core business segments' },
+          { line: 2, name: 'Risk Management, Compliance & Actuarial', desc: 'Independent oversight of enterprise risks and regulatory compliance', detail: 'Regulatory compliance, solvency reporting, actuarial validation, and anti-money laundering oversight' },
+          { line: 3, name: 'Internal Audit', desc: 'Independent assurance and validation', detail: 'Effectiveness of risk management framework, internal controls, and regulatory compliance' },
+        ];
+    body = (
+      <div className="space-y-3">
+        {lines.map((l: any, i: number) => (
+          <Card key={i} className="border-l-4" style={{ borderLeftColor: ['#3b82f6','#f59e0b','#10b981'][i] }}>
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-slate-800 text-white text-xs flex items-center justify-center font-semibold">{l.line || i + 1}</span>
+                <CardTitle className="text-base">{l.name}</CardTitle>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">{l.desc}</p>
+            </CardHeader>
+            <CardContent className="text-sm text-gray-700">{l.detail}</CardContent>
+          </Card>
+        ))}
+        <Card className="bg-slate-50">
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Active Risk Categories</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {riskData.categories.map((c: any) => (
+                <button key={c.id} onClick={() => onNavigate('risk-category', c.id)} className="text-xs px-2 py-1 rounded border bg-white hover:bg-slate-100" data-testid={`drill-cat-${c.id}`}>
+                  {c.name} <span className="text-muted-foreground">({c.subRisks?.length || 0})</span>
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  } else if (entityType === 'risk-category') {
+    const cat = riskData.categories.find((c: any) => c.id === entityId);
+    if (cat) {
+      title = cat.name;
+      subtitle = cat.subtitle || `${cat.subRisks?.length || 0} sub-risks tracked`;
+      const counts = (cat.subRisks || []).reduce((a: any, r: any) => { a[r.severity] = (a[r.severity] || 0) + 1; return a; }, {});
+      body = (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            {['high','medium','low'].map(sev => (
+              <Card key={sev}><CardContent className="py-3 text-center">
+                <div className={`text-2xl font-bold ${sev === 'high' ? 'text-red-600' : sev === 'medium' ? 'text-amber-600' : 'text-green-600'}`}>{counts[sev] || 0}</div>
+                <div className="text-xs text-muted-foreground capitalize">{sev} severity</div>
+              </CardContent></Card>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <h4 className="text-sm font-semibold text-muted-foreground">Sub-Risks</h4>
+            {(cat.subRisks || []).map((r: any, i: number) => (
+              <button key={i} onClick={() => onNavigate('sub-risk', `${cat.id}-${i}`)} className="w-full text-left p-3 border rounded hover:shadow-sm transition" data-testid={`drill-sub-${cat.id}-${i}`}>
+                <div className="flex justify-between items-start gap-2">
+                  <span className="font-medium text-sm">{r.name}</span>
+                  <div className="flex gap-1 shrink-0">
+                    <Badge className={`text-[10px] ${sevColor(r.severity)}`} variant="outline">{r.severity}</Badge>
+                    <Badge variant="outline" className={`text-[10px] ${r.trend === 'worsening' ? 'text-red-600' : r.trend === 'improving' ? 'text-green-600' : 'text-amber-600'}`}>{r.trend}</Badge>
+                  </div>
+                </div>
+                {r.description && <p className="text-xs text-muted-foreground mt-1">{r.description}</p>}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+  } else if (entityType === 'sub-risk') {
+    const [catId, idxStr] = entityId.split(/-(?=\d+$)/);
+    const cat = riskData.categories.find((c: any) => c.id === catId);
+    const sub = cat?.subRisks?.[parseInt(idxStr || '0', 10)];
+    if (sub) {
+      title = sub.name;
+      subtitle = `${cat.name} → Sub-Risk Detail`;
+      body = (
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <Badge className={sevColor(sub.severity)} variant="outline">Severity: {sub.severity}</Badge>
+            <Badge variant="outline" className={sub.trend === 'worsening' ? 'text-red-600' : sub.trend === 'improving' ? 'text-green-600' : 'text-amber-600'}>Trend: {sub.trend}</Badge>
+          </div>
+          {sub.description && <Card><CardContent className="pt-4 text-sm">{sub.description}</CardContent></Card>}
+          {sub.mitigation && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Mitigation</CardTitle></CardHeader><CardContent className="text-sm text-gray-700">{sub.mitigation}</CardContent></Card>}
+          {sub.owner && <div className="text-xs text-muted-foreground">Owner: <span className="font-medium text-gray-800">{sub.owner}</span></div>}
+          {sub.kri && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Key Risk Indicator</CardTitle></CardHeader><CardContent className="text-sm">{sub.kri}</CardContent></Card>}
+          <Button variant="outline" size="sm" onClick={() => onNavigate('risk-category', cat.id)}><ArrowLeft className="h-3 w-3 mr-1" />Back to {cat.name}</Button>
+        </div>
+      );
+    }
+  } else if (entityType === 'risk-alert') {
+    const alert = aiAlerts.find((a: any) => a.id === entityId);
+    if (alert) {
+      title = alert.title;
+      subtitle = `${alert.type} • Target: ${alert.targetPersona}`;
+      body = (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <Badge className={sevColor(alert.severity)} variant="outline">{alert.severity}</Badge>
+            <Badge variant="outline">Confidence: {alert.confidence}%</Badge>
+            <Badge variant="outline">{alert.type}</Badge>
+          </div>
+          <Card><CardContent className="pt-4 text-sm text-gray-700">{alert.description}</CardContent></Card>
+          {alert.recommendation && (
+            <Card className="bg-blue-50 border-blue-200">
+              <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Brain className="h-4 w-4 text-blue-600" />AI Recommendation</CardTitle></CardHeader>
+              <CardContent className="text-sm text-gray-800">{alert.recommendation}</CardContent>
+            </Card>
+          )}
+          {alert.actions?.length > 0 && (
+            <div>
+              <h4 className="text-sm font-semibold text-muted-foreground mb-2">Suggested Actions</h4>
+              <div className="space-y-2">
+                {alert.actions.map((act: any, i: number) => (
+                  <button key={i} onClick={() => onNavigate('action', `${alert.id}-action-${i}`)} className="w-full text-left p-3 border rounded hover:bg-slate-50 flex items-center justify-between" data-testid={`drill-action-${alert.id}-${i}`}>
+                    <span className="text-sm font-medium">{act.label}</span>
+                    <ChevronRight size={14} className="text-muted-foreground" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+  } else if (entityType === 'recommendation') {
+    const alertId = entityId.replace(/^rec-/, '');
+    const alert = aiAlerts.find((a: any) => a.id === alertId);
+    if (alert) {
+      title = 'AI Recommendation';
+      subtitle = alert.title;
+      body = (
+        <div className="space-y-3">
+          <Card className="bg-blue-50 border-blue-200">
+            <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Brain className="h-4 w-4 text-blue-600" />Recommended Action</CardTitle></CardHeader>
+            <CardContent className="text-sm text-gray-800">{alert.recommendation}</CardContent>
+          </Card>
+          <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Source Alert</CardTitle></CardHeader>
+            <CardContent className="text-sm">
+              <p className="text-gray-700 mb-2">{alert.description}</p>
+              <Button variant="outline" size="sm" onClick={() => onNavigate('risk-alert', alert.id)}>View full alert<ChevronRight className="h-3 w-3 ml-1" /></Button>
+            </CardContent>
+          </Card>
+          <div className="text-xs text-muted-foreground">Confidence: {alert.confidence}% • Target: {alert.targetPersona}</div>
+        </div>
+      );
+    }
+  } else if (entityType === 'action') {
+    const m = entityId.match(/^(.*)-action-(\d+)$/);
+    if (m) {
+      const alert = aiAlerts.find((a: any) => a.id === m[1]);
+      const act = alert?.actions?.[parseInt(m[2], 10)];
+      if (alert && act) {
+        title = act.label;
+        subtitle = `Action from: ${alert.title}`;
+        body = (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Badge variant={act.type === 'primary' ? 'default' : 'outline'}>{act.type || 'standard'}</Badge>
+              <Badge className={sevColor(alert.severity)} variant="outline">Triggered by: {alert.severity}</Badge>
+            </div>
+            {act.description && <Card><CardContent className="pt-4 text-sm">{act.description}</CardContent></Card>}
+            <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Context</CardTitle></CardHeader>
+              <CardContent className="text-sm text-gray-700">
+                <p className="mb-2">{alert.description}</p>
+                <p><span className="font-medium">Recommendation:</span> {alert.recommendation}</p>
+              </CardContent>
+            </Card>
+            <Button variant="outline" size="sm" onClick={() => onNavigate('risk-alert', alert.id)}><ArrowLeft className="h-3 w-3 mr-1" />Back to alert</Button>
+          </div>
+        );
+      }
+    }
+  } else if (entityType === 'emerging-risk') {
+    const er = riskData.emergingRisks?.keyEmergingRisks?.find((r: any) => r.name === entityId || r.id === entityId);
+    if (er) {
+      title = er.name;
+      subtitle = 'Emerging Risk';
+      body = (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            <Card><CardContent className="py-3 text-center"><div className="text-xs text-muted-foreground">Impact</div><div className={`font-semibold capitalize ${sevColor(er.impact).split(' ')[1]}`}>{er.impact}</div></CardContent></Card>
+            <Card><CardContent className="py-3 text-center"><div className="text-xs text-muted-foreground">Probability</div><div className={`font-semibold capitalize ${sevColor(er.probability).split(' ')[1]}`}>{er.probability}</div></CardContent></Card>
+            <Card><CardContent className="py-3 text-center"><div className="text-xs text-muted-foreground">Horizon</div><div className="font-semibold capitalize">{er.horizon}</div></CardContent></Card>
+          </div>
+          {er.description && <Card><CardContent className="pt-4 text-sm">{er.description}</CardContent></Card>}
+          {er.indicators && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Indicators</CardTitle></CardHeader><CardContent className="text-sm">{er.indicators}</CardContent></Card>}
+        </div>
+      );
+    }
+  } else if (entityType === 'alerts') {
+    title = 'AI Risk Alerts';
+    subtitle = `${aiAlerts.length} active`;
+    body = aiAlerts.length === 0 ? (
+      <Card><CardContent className="py-8 text-center text-muted-foreground">No active alerts</CardContent></Card>
+    ) : (
+      <div className="space-y-2">
+        {aiAlerts.map((a: any) => (
+          <button key={a.id} onClick={() => onNavigate('risk-alert', a.id)} className="w-full text-left p-3 border rounded hover:shadow-sm" data-testid={`drill-alert-${a.id}`}>
+            <div className="flex justify-between items-start">
+              <span className="font-medium text-sm">{a.title}</span>
+              <Badge className={sevColor(a.severity)} variant="outline">{a.severity}</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{a.description}</p>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  if (!body) {
+    body = (
+      <div className="py-12 text-center text-muted-foreground text-sm">
+        No additional detail available for this item.
+      </div>
+    );
+  }
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black z-[55]" onClick={onClose} />
+          <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 25, stiffness: 300 }} className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[60] overflow-y-auto" data-testid={`drilldown-${entityType}`}>
+            <div className="sticky top-0 bg-white border-b z-10 px-4 py-3 flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 flex-1 min-w-0">
+                {onBack && (
+                  <Button variant="ghost" size="icon" onClick={onBack} className="h-8 w-8 shrink-0" aria-label="Go back" data-testid="drilldown-back">
+                    <ArrowLeft size={18} />
+                  </Button>
+                )}
+                <div className="flex-1 min-w-0">
+                  <Badge variant="outline" className="mb-1 text-[10px] uppercase">{entityType.replace(/-/g, ' ')}</Badge>
+                  <h2 className="text-lg font-bold truncate" data-testid="drilldown-title">{title}</h2>
+                  {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+                </div>
+              </div>
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">
+                <X size={20} />
+              </Button>
+            </div>
+            <div className="p-4">{body}</div>
           </motion.div>
         </>
       )}
