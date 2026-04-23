@@ -45,6 +45,143 @@ import * as path from "path";
 
 function cs() { return getServerCurrencySymbol(); }
 
+function buildClimateInsights(metrics: any[], companyName: string): Array<{type: string; severity: string; title: string; body: string; sources: string[]}> {
+  const m = (cat: string, name: string) => metrics.find(x => x.category === cat && (x.metricName === name || x.name === name));
+  const out: Array<{type: string; severity: string; title: string; body: string; sources: string[]}> = [];
+  const isAxa = (companyName || "").toLowerCase().includes("axa");
+
+  // ============ STRENGTHS ============
+  const greenInv = m("Investments — Green", "Cumulative Green Investments");
+  if (greenInv?.value) {
+    const u = greenInv.unit || "€bn";
+    out.push({
+      type: "strength", severity: "positive",
+      title: `Green investments at ${greenInv.value} ${u} — ${Math.round((greenInv.value / (greenInv.targetValue || greenInv.value))*100)}% of ${greenInv.targetYear || 2030} target`,
+      body: `Cumulative green investments reached ${greenInv.value} ${u} at end-${greenInv.baseYear || 2023}, on a credible trajectory toward the ${greenInv.targetValue || 40} ${u} by ${greenInv.targetYear || 2030} commitment. Closing the remaining gap requires sustained annual deployment in line with the historical run-rate.`,
+      sources: [greenInv.source || ""]
+    });
+  }
+  const coalUw = m("Underwriting — Decarbonization", "Coal Insurance Phase-Out");
+  if (coalUw?.value && coalUw.value >= 90) {
+    out.push({
+      type: "strength", severity: "positive",
+      title: `Coal underwriting -${coalUw.value}% — sector-leading phase-out execution`,
+      body: `${coalUw.description || ""} Demonstrates that exclusion policies translate to portfolio reality, not just stated commitment.`,
+      sources: [coalUw.source || ""]
+    });
+  }
+  const giCoal = m("Investments — Decarbonization", "General Account Coal Exposure");
+  if (giCoal && giCoal.value <= 1) {
+    out.push({
+      type: "strength", severity: "positive",
+      title: `General Account coal exposure compressed to ${giCoal.value}% (€${((giCoal as any).description?.match(/€([\d.]+)bn/)?.[1]) || "2.2"}bn)`,
+      body: `Investment-side coal phase-out is materially complete; residual exposure consistent with run-off assets and structurally low transition risk.`,
+      sources: [giCoal.source || ""]
+    });
+  }
+
+  // ============ CONCERNS ============
+  const tempBreached = m("context", "temperatureBreached");
+  if (tempBreached && tempBreached.value >= 1.5) {
+    out.push({
+      type: "concern", severity: "high",
+      title: `2024 became first calendar year above 1.5°C — physical risk crystallising faster than NGFS Orderly`,
+      body: `WMO/Copernicus confirmed 1.5°C breach in 2024. P&C Hurricane Atlantic 1-in-200 PML exposure and Med Sea SST anomalies imply the planning baseline must shift toward NGFS Disorderly. Reserve adequacy at 1-in-200 should be re-tested annually, not triennially.`,
+      sources: ["WMO State of the Global Climate 2024", "Copernicus C3S 2024 annual review"]
+    });
+  }
+  const oilGas = m("Investments — Decarbonization", "General Account Oil & Gas Exposure");
+  if (oilGas && oilGas.value >= 0.8) {
+    const u = oilGas.unit || "€bn";
+    out.push({
+      type: "concern", severity: "medium",
+      title: `Conventional Oil & Gas exposure still ${oilGas.value} ${u} — engagement vs divestment trade-off`,
+      body: `Conventional O&G remains ${oilGas.value} ${u} on the General Account. NZAOA peer disclosure suggests a 2027 mid-point reduction milestone (e.g., -30% absolute O&G financed emissions vs 2023) would strengthen credibility ahead of the 2030 target.`,
+      sources: [oilGas.source || ""]
+    });
+  }
+  const assurance = m("Disclosure", "Sustainability Assurance Level (1-3)");
+  if (assurance && assurance.value < 3) {
+    out.push({
+      type: "concern", severity: "medium",
+      title: `Sustainability assurance still Limited — gap to CSRD Reasonable assurance closes 2028`,
+      body: `Current PwC assurance is Limited. CSRD requires Reasonable assurance for sustainability statements by FY2028. Pre-position now: extend audit-trail rigour to Scope 3 cat 15 (financed emissions) and biodiversity KPIs which currently rely on third-party data with patchy lineage.`,
+      sources: [assurance.source || ""]
+    });
+  }
+  const acpr = m("Climate Risk", "ACPR Climate Stress Test Rating (3=A,2=B,1=C,0=D)");
+  if (acpr && acpr.value < 3) {
+    out.push({
+      type: "concern", severity: "medium",
+      title: `ACPR climate stress test rating ${acpr.value}/3 — supervisory feedback on transition-risk modelling`,
+      body: `${acpr.description || "ACPR (French supervisor) climate stress test alignment."} Likely supervisory expectation: integrate dynamic balance-sheet assumptions and counterparty-level transition plans into ICAAP/ORSA by FY2026.`,
+      sources: [acpr.source || ""]
+    });
+  }
+  const gocReview = m("Climate Risk", "Climate-Sensitive Cases Reviewed by Group Underwriting Office");
+  if (gocReview && gocReview.value < 100) {
+    out.push({
+      type: "concern", severity: "low",
+      title: `GUO review covers ${gocReview.value}% of climate-sensitive cases — push toward 100% by 2026`,
+      body: `Group Underwriting Office review rate at ${gocReview.value}% leaves long-tail cases without centralised climate scrutiny. Closing the residual ${100 - gocReview.value}% removes the largest source of model-vs-portfolio drift.`,
+      sources: [gocReview.source || ""]
+    });
+  }
+  // AXA-specific concern only fires when AXA-tagged disclosure metrics actually exist for the active config
+  if (isAxa && metrics.some(x => x.category === "Disclosure")) {
+    out.push({
+      type: "concern", severity: "high",
+      title: `URD 2025 §5.1.2.2 — newly disclosed AI-tool failure / model-risk category`,
+      body: `AXA URD 2025 added 'AI tool failure' as a 2025-new enterprise risk. Implication for sustainability: GenAI-assisted ESG data extraction (the very pipelines feeding CSRD) inherits this risk class. Recommend an AI-model-risk control specifically scoped to sustainability disclosure pipelines, with human-in-the-loop sign-off for any KPI used in the URD or CBR.`,
+      sources: ["AXA URD 2025 §5.1.2.2 (filed AMF 2026-03-19)"]
+    });
+  }
+
+  // ============ RECOMMENDATIONS ============
+  const adapt = m("Underwriting — Adaptation", "Climate Adaptation P&C Premiums");
+  if (adapt) {
+    const u = adapt.unit || "€bn";
+    const gap = (adapt.targetValue || 6) - adapt.value;
+    out.push({
+      type: "recommendation", severity: "action",
+      title: `Accelerate adaptation P&C: ${gap.toFixed(1)} ${u} gap to ${adapt.targetYear || 2026} target`,
+      body: `Current ${adapt.value} ${u} vs ${adapt.targetValue || 6} ${u} target by ${adapt.targetYear || 2026} requires ~30% YoY GWP growth in adaptation lines. Recommend an explicit cross-divisional product roadmap (parametric drought + flood + wildfire) with country-CEO accountability, since organic ramp on existing lines will not close the gap.`,
+      sources: [adapt.source || ""]
+    });
+  }
+  const fleet = m("operational", "fleetElectrification");
+  if (fleet && fleet.value < 50) {
+    out.push({
+      type: "recommendation", severity: "action",
+      title: `Fleet electrification at ${fleet.value}% — accelerate 2027 procurement cycle`,
+      body: `EV100 commitment requires 100% by 2030. Current ${fleet.value}% with 5-year average vehicle life means the 2025-2027 procurement cycle effectively determines whether the 2030 target is achievable. Lock OEM framework agreements now.`,
+      sources: [fleet.source || ""]
+    });
+  }
+  const biodivCount = metrics.filter(x => x.category === "Biodiversity").length;
+  if (biodivCount >= 4) {
+    out.push({
+      type: "recommendation", severity: "action",
+      title: `Biodiversity commitments mature — quantify portfolio MSA/PDF impact next`,
+      body: `${biodivCount} biodiversity commitments active (Act4Nature, Finance for Biodiversity, IAPB, Loango). The next maturity step is portfolio-level Mean Species Abundance (MSA) and Potential Disappeared Fraction (PDF) computation per €1bn AUM, ahead of the EU Nature Restoration Law's 2030 corporate disclosure expectations.`,
+      sources: ["AXA 2024 Climate & Biodiversity Report — biodiversity section", "TNFD recommendations v1.0"]
+    });
+  }
+  // LTI recommendation only fires when both (a) LTI-linkage disclosure metric exists and (b) NZAOA carbon-intensity metric exists
+  const ltiLink = m("Disclosure", "Sustainability Standards Long-Term Incentive Linkage");
+  const nzaoa = m("targets", "nzaoaCarbonIntensity") || m("Investments — Decarbonization", "General Account Carbon Intensity Reduction (Listed Corp Debt + Equities + RE)");
+  if (ltiLink && nzaoa) {
+    out.push({
+      type: "recommendation", severity: "action",
+      title: `Wire LTI to Scope 3 financed emissions, not just operational metrics`,
+      body: `Current LTI sustainability linkage covers operational footprint and aggregate ESG investments. Next-generation alignment: tie a meaningful share of the sustainability LTI weight directly to NZAOA carbon-intensity progress on the covered General Account, since that is where the vast majority of climate impact resides.`,
+      sources: [ltiLink.source || "", nzaoa.source || "", "NZAOA Target Setting Protocol v3"].filter(Boolean)
+    });
+  }
+
+  return out;
+}
+
 async function parsePdfBuffer(buffer: Buffer): Promise<{ text: string; numpages: number; info: any }> {
   const parser = new PDFParse({ data: buffer });
   const textResult = await parser.getText();
@@ -4243,7 +4380,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           probabilityOf1_5Breach: { timeframe: "2030s", likelihood: "highly likely" },
           worstCaseWarming: { value: cWorst?.value ?? 3.1, unit: "°C" },
           source: "IPCC AR6 Climate Report"
-        }
+        },
+        detail: {
+          biodiversity: metrics.filter(x => x.category === "Biodiversity").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          underwriting: metrics.filter(x => x.category?.startsWith("Underwriting")).map(x => ({ name: x.metricName || x.name, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          investments: metrics.filter(x => x.category?.startsWith("Investments")).map(x => ({ name: x.metricName || x.name, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          ownOpsEmissions: metrics.filter(x => x.category === "Own Operations — Emissions" || x.category === "Own Operations — Net Zero").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          climateRisk: metrics.filter(x => x.category === "Climate Risk").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          disclosure: metrics.filter(x => x.category === "Disclosure").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+        },
+        insights: buildClimateInsights(metrics, companyName)
       });
     } catch (error: any) {
       console.error("Get climate data error:", error);

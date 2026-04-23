@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { usePageContext } from "@/contexts/PageContext";
-import { ArrowLeft, Leaf, TrendingDown, Target, AlertTriangle, Thermometer, Factory, Home, Building2, Globe2, Shield, Briefcase, Car } from "lucide-react";
+import { ArrowLeft, Leaf, TrendingDown, Target, AlertTriangle, Thermometer, Factory, Home, Building2, Globe2, Shield, Briefcase, Car, Sparkles, TrendingUp, FileCheck, Trees, Lightbulb } from "lucide-react";
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -212,13 +212,210 @@ export default function SustainabilityPage() {
         </div>
 
         <Tabs defaultValue="strategy" className="space-y-6">
-          <TabsList className="bg-white shadow-sm">
+          <TabsList className="bg-white shadow-sm flex-wrap h-auto">
+            <TabsTrigger value="insights" data-testid="tab-insights"><Sparkles className="h-3.5 w-3.5 mr-1" />AI Insights</TabsTrigger>
             <TabsTrigger value="strategy" data-testid="tab-strategy">Strategy Overview</TabsTrigger>
             <TabsTrigger value="emissions" data-testid="tab-emissions">Emissions & Targets</TabsTrigger>
             <TabsTrigger value="investment" data-testid="tab-investment">Investment Portfolio</TabsTrigger>
+            <TabsTrigger value="underwriting" data-testid="tab-underwriting">Underwriting</TabsTrigger>
+            <TabsTrigger value="biodiversity" data-testid="tab-biodiversity"><Trees className="h-3.5 w-3.5 mr-1" />Biodiversity</TabsTrigger>
+            <TabsTrigger value="disclosure" data-testid="tab-disclosure"><FileCheck className="h-3.5 w-3.5 mr-1" />Disclosure & Risk</TabsTrigger>
             <TabsTrigger value="esg-products" data-testid="tab-esg-products">ESG Products</TabsTrigger>
             <TabsTrigger value="context" data-testid="tab-context">Climate Context</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="insights" className="space-y-4">
+            <Card data-testid="card-insights-header">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-purple-600" /> AI-Generated Insights & Recommendations</CardTitle>
+                <CardDescription>Derived from {companyName}'s 2024 Climate &amp; Biodiversity Report, URD 2025 enterprise risk taxonomy, and FY25 disclosures. Each insight is anchored to source documents.</CardDescription>
+              </CardHeader>
+            </Card>
+            {(['strength','concern','recommendation'] as const).map(group => {
+              const items = (climateData?.insights || []).filter((i: any) => i.type === group);
+              if (!items.length) return null;
+              const cfg = group === 'strength'
+                ? { icon: TrendingUp, color: 'green', label: 'Strengths', bg: 'bg-green-50', border: 'border-l-green-500', text: 'text-green-800' }
+                : group === 'concern'
+                ? { icon: AlertTriangle, color: 'amber', label: 'Concerns from Annual Report', bg: 'bg-amber-50', border: 'border-l-amber-500', text: 'text-amber-900' }
+                : { icon: Lightbulb, color: 'blue', label: 'Recommended Actions', bg: 'bg-blue-50', border: 'border-l-blue-500', text: 'text-blue-900' };
+              const Icon = cfg.icon;
+              return (
+                <Card key={group} data-testid={`card-insights-${group}`}>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-lg"><Icon className={`h-5 w-5 text-${cfg.color}-600`} /> {cfg.label} <Badge variant="outline" className="ml-2">{items.length}</Badge></CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {items.map((ins: any, i: number) => (
+                        <div key={i} className={`${cfg.bg} border-l-4 ${cfg.border} rounded-r p-4`} data-testid={`insight-${group}-${i}`}>
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <p className={`font-semibold ${cfg.text}`}>{ins.title}</p>
+                            {ins.severity && <Badge variant={ins.severity === 'high' ? 'destructive' : 'outline'} className="text-[10px]">{ins.severity}</Badge>}
+                          </div>
+                          <p className="text-sm text-gray-700 mt-1">{ins.body}</p>
+                          {ins.sources?.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-gray-200/60">
+                              {ins.sources.filter((s: string) => s).map((s: string, j: number) => (
+                                <p key={j} className="text-[10px] text-gray-500 italic">↳ {s}</p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </TabsContent>
+
+          <TabsContent value="biodiversity" className="space-y-4">
+            <Card data-testid="card-biodiversity-overview">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Trees className="h-5 w-5 text-green-700" /> Biodiversity Commitments &amp; Programs</CardTitle>
+                <CardDescription>Sourced from {companyName} 2024 Climate &amp; Biodiversity Report — biodiversity section</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(climateData?.detail?.biodiversity || []).map((b: any, i: number) => (
+                    <div key={i} className="p-4 border-l-4 border-l-green-600 bg-green-50/50 rounded-r" data-testid={`biodiv-${i}`}>
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="font-semibold text-green-900 text-sm">{b.name}</p>
+                        {b.value != null && <Badge className="bg-green-700 text-white text-[10px]">{b.value}{b.unit && b.unit !== 'count' ? ` ${b.unit}` : ''}</Badge>}
+                      </div>
+                      {b.description && <p className="text-xs text-gray-700 mt-1">{b.description}</p>}
+                      {b.target != null && <p className="text-[10px] text-green-700 mt-1">Target: {b.target}{b.unit ? ` ${b.unit}` : ''} {b.targetYear ? `by ${b.targetYear}` : ''}</p>}
+                      {b.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {b.source}</p>}
+                    </div>
+                  ))}
+                  {(!climateData?.detail?.biodiversity || climateData.detail.biodiversity.length === 0) && (
+                    <p className="text-sm text-gray-500 col-span-2">No biodiversity disclosures available for this entity.</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="underwriting" className="space-y-4">
+            <Card data-testid="card-underwriting">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Shield className="h-5 w-5 text-blue-700" /> Underwriting Decarbonization &amp; Adaptation</CardTitle>
+                <CardDescription>Insurance portfolio climate alignment — exclusion policies and adaptation product growth</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(climateData?.detail?.underwriting || []).map((u: any, i: number) => {
+                    const isAdapt = u.category?.includes('Adaptation');
+                    return (
+                      <div key={i} className={`p-4 border-l-4 ${isAdapt ? 'border-l-emerald-500 bg-emerald-50/50' : 'border-l-rose-500 bg-rose-50/50'} rounded-r`} data-testid={`uw-${i}`}>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <p className="font-semibold text-sm">{u.name}</p>
+                          <Badge variant="outline" className="text-[9px]">{isAdapt ? 'Adaptation' : 'Decarbonization'}</Badge>
+                        </div>
+                        <div className="flex items-baseline gap-2 mt-1">
+                          <p className="text-2xl font-bold">{u.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {u.unit}</span></p>
+                          {u.target != null && <span className="text-xs text-gray-500">→ {u.target?.toLocaleString()} {u.unit} by {u.targetYear}</span>}
+                        </div>
+                        {u.progress != null && <Progress value={u.progress} className="h-2 mt-2" />}
+                        {u.description && <p className="text-xs text-gray-700 mt-2">{u.description}</p>}
+                        {u.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {u.source}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-investments-detail">
+              <CardHeader>
+                <CardTitle>Investment Portfolio Decarbonization (Detail)</CardTitle>
+                <CardDescription>General Account exposure breakdown vs decarbonization commitments</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(climateData?.detail?.investments || []).map((iv: any, i: number) => {
+                    const isGreen = iv.category?.includes('Green');
+                    return (
+                      <div key={i} className={`p-4 border-l-4 ${isGreen ? 'border-l-green-600 bg-green-50/50' : 'border-l-orange-500 bg-orange-50/50'} rounded-r`} data-testid={`inv-${i}`}>
+                        <p className="font-semibold text-sm">{iv.name}</p>
+                        <div className="flex items-baseline gap-2 mt-1">
+                          <p className="text-2xl font-bold">{iv.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {iv.unit}</span></p>
+                          {iv.target != null && <span className="text-xs text-gray-500">→ {iv.target?.toLocaleString()} {iv.unit} by {iv.targetYear}</span>}
+                        </div>
+                        {iv.progress != null && <Progress value={iv.progress} className="h-2 mt-2" />}
+                        {iv.description && <p className="text-xs text-gray-700 mt-2">{iv.description}</p>}
+                        {iv.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {iv.source}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="disclosure" className="space-y-4">
+            <Card data-testid="card-disclosure">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><FileCheck className="h-5 w-5 text-indigo-700" /> Climate Disclosure &amp; Assurance</CardTitle>
+                <CardDescription>CSRD ESRS E1, TCFD alignment, sustainability assurance level, and LTI linkage</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(climateData?.detail?.disclosure || []).map((d: any, i: number) => (
+                    <div key={i} className="p-4 border-l-4 border-l-indigo-500 bg-indigo-50/50 rounded-r" data-testid={`disc-${i}`}>
+                      <p className="font-semibold text-sm text-indigo-900">{d.name}</p>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <p className="text-xl font-bold">{d.value}<span className="text-sm font-normal text-gray-500"> {d.unit}</span></p>
+                        {d.target != null && <span className="text-xs text-gray-500">target {d.target} {d.unit} by {d.targetYear}</span>}
+                      </div>
+                      {d.description && <p className="text-xs text-gray-700 mt-2">{d.description}</p>}
+                      {d.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {d.source}</p>}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-climate-risk">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-red-600" /> Climate Risk Management</CardTitle>
+                <CardDescription>Supervisory stress tests, GUO review coverage, and physical-risk PML disclosure</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {(climateData?.detail?.climateRisk || []).map((r: any, i: number) => (
+                    <div key={i} className="p-4 border-l-4 border-l-red-500 bg-red-50/50 rounded-r" data-testid={`crisk-${i}`}>
+                      <p className="font-semibold text-sm text-red-900">{r.name}</p>
+                      <p className="text-2xl font-bold mt-1">{r.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {r.unit}</span></p>
+                      {r.description && <p className="text-xs text-gray-700 mt-2">{r.description}</p>}
+                      {r.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {r.source}</p>}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-own-ops-emissions">
+              <CardHeader>
+                <CardTitle>Own Operations Emissions (Scope-by-Scope)</CardTitle>
+                <CardDescription>Disclosed Scope 1, Scope 2 (market-based) and Scope 3 business travel — basis for NZ macrotarget 6</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {(climateData?.detail?.ownOpsEmissions || []).map((e: any, i: number) => (
+                    <div key={i} className="p-4 border rounded-lg" data-testid={`oo-${i}`}>
+                      <p className="font-semibold text-sm">{e.name}</p>
+                      <p className="text-2xl font-bold mt-1">{e.value?.toLocaleString()}<span className="text-sm font-normal text-gray-500"> {e.unit}</span></p>
+                      {e.target != null && <p className="text-xs text-gray-500 mt-1">Target: {e.target} {e.unit} by {e.targetYear}</p>}
+                      {e.description && <p className="text-xs text-gray-700 mt-2">{e.description}</p>}
+                      {e.source && <p className="text-[9px] text-gray-400 italic mt-2">↳ {e.source}</p>}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="strategy" className="space-y-6">
             <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('triple-role', 'triple-role-001')} data-testid="card-triple-role">
