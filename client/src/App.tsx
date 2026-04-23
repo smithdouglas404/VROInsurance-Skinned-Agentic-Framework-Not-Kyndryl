@@ -61,7 +61,8 @@ function Router() {
       <Route path="/segment/:id" component={SegmentPage} />
       <Route path="/division/:id" component={SegmentPage} />
       <Route path="/sustainability" component={SustainabilityPage} />
-      <Route path="/risk" component={RiskCenter} />
+      {/* Legacy /risk route removed — Risk Center is now unified under Governance and Risk. Redirect for back-compat. */}
+      <Route path="/risk">{() => { window.location.replace('/dashboard/governance'); return null; }}</Route>
       <Route path="/vro-framework" component={VROFramework} />
       <Route path="/project/:id" component={ProjectDetailPage} />
       <Route path="/ingestion" component={ProjectIngestionPage} />

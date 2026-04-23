@@ -508,7 +508,6 @@ export default function SegmentPage() {
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
             <TabsTrigger value="outcomes" data-testid="tab-outcomes">Outcomes & Alignment</TabsTrigger>
             <TabsTrigger value="projects" data-testid="tab-projects">Projects ({segmentProjects.length})</TabsTrigger>
-            <TabsTrigger value="risks" data-testid="tab-risks">Risks</TabsTrigger>
             <TabsTrigger value="alerts" data-testid="tab-alerts">AI Alerts ({divisionAlerts.length})</TabsTrigger>
           </TabsList>
 
@@ -1450,30 +1449,6 @@ export default function SegmentPage() {
                 ))}
               </div>
             )}
-          </TabsContent>
-
-          <TabsContent value="risks" className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {divisionRisks.map((risk, i) => (
-                <Card key={i} className={`border-t-4 ${risk.level === "high" ? "border-t-red-500" : risk.level === "medium" ? "border-t-amber-500" : "border-t-green-500"}`}>
-                  <CardHeader>
-                    <div className="flex justify-between items-center">
-                      <CardTitle className="text-base">{risk.type}</CardTitle>
-                      <Badge variant={risk.level === "high" ? "destructive" : risk.level === "medium" ? "secondary" : "default"}>
-                        {risk.level}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-gray-700 mb-3">{risk.description}</p>
-                    <div className="p-2 bg-gray-50 rounded">
-                      <p className="text-xs text-gray-500">Mitigation</p>
-                      <p className="text-sm">{risk.mitigation}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
           </TabsContent>
 
           <TabsContent value="alerts" className="space-y-4">

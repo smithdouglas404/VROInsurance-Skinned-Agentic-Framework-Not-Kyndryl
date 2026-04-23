@@ -177,7 +177,7 @@ export default function RiskCenter() {
           </Card>
         </div>
 
-        <Tabs defaultValue="categories" className="space-y-6">
+        <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'categories'} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="categories" data-testid="tab-categories">Risk Categories</TabsTrigger>
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>

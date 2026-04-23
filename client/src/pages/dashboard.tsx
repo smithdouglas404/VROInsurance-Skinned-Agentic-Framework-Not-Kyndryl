@@ -547,7 +547,7 @@ function DashboardContent() {
       return;
     }
     if (type === 'risk' && id === 'risk-overview') {
-      navigate('/risk');
+      navigate('/dashboard/governance');
       return;
     }
     setDrillDownEntity({ type, id });
@@ -642,7 +642,7 @@ function DashboardContent() {
                             : alertData?.title?.toLowerCase().includes('market') ? 'market'
                             : alertData?.title?.toLowerCase().includes('insurance') ? 'insurance'
                             : '';
-                          navigate(`/risk${category ? `?highlight=${category}` : ''}`);
+                          navigate(`/dashboard/governance${category ? `?highlight=${category}` : ''}`);
                         } else if (action === 'Generate Risk Report') {
                           if (alertData) setRiskReportAlert(alertData);
                         } else if (action === 'View At-Risk Projects' || action === 'View Projects' || action === 'View Project') {
@@ -1152,7 +1152,7 @@ function DashboardContent() {
                       : riskReportAlert.title?.toLowerCase().includes('insurance') ? 'insurance'
                       : '';
                     setRiskReportAlert(null);
-                    navigate(`/risk${category ? `?highlight=${category}` : ''}`);
+                    navigate(`/dashboard/governance${category ? `?highlight=${category}` : ''}`);
                   }}
                   data-testid="button-report-open-risk-center"
                 >
