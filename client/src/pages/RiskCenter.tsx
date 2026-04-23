@@ -2,18 +2,27 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useSearch } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { usePageContext } from "@/contexts/PageContext";
-import { ArrowLeft, Shield, AlertTriangle, TrendingUp, CreditCard, Droplets, Settings, Eye, Users } from "lucide-react";
+import { ArrowLeft, Shield, AlertTriangle, TrendingUp, CreditCard, Droplets, Settings, Eye, Users, FileText, Plus, Trash2, ExternalLink, Code2, BookOpen, Link2 } from "lucide-react";
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { useAIAlerts, useRiskData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ScatterChart, Scatter, ZAxis, Cell } from "recharts";
 
 export default function RiskCenter() {
-  const [, navigate] = useLocation();
+  const [currentPath, navigate] = useLocation();
+  const isGovernanceRoute = currentPath.startsWith('/dashboard/governance');
   const searchString = useSearch();
   const { setPageContext } = usePageContext();
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
@@ -43,11 +52,11 @@ export default function RiskCenter() {
   useEffect(() => {
     setPageContext({
       pageType: 'tool',
-      entityId: 'risk-center',
-      entityName: 'Risk Command Center',
-      breadcrumb: ['Dashboard', 'Risk Center']
+      entityId: isGovernanceRoute ? 'governance-and-risk' : 'risk-center',
+      entityName: isGovernanceRoute ? 'Governance and Risk' : 'Risk Command Center',
+      breadcrumb: ['Dashboard', isGovernanceRoute ? 'Governance and Risk' : 'Risk Center']
     });
-  }, [setPageContext]);
+  }, [setPageContext, isGovernanceRoute]);
 
   const riskAlerts = aiAlerts.filter(a => 
     a.title.toLowerCase().includes("risk") || 
@@ -174,6 +183,7 @@ export default function RiskCenter() {
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>
             <TabsTrigger value="climate" data-testid="tab-climate-risk">Climate Risk</TabsTrigger>
             <TabsTrigger value="alerts" data-testid="tab-risk-alerts">AI Risk Alerts ({riskAlerts.length})</TabsTrigger>
+            <TabsTrigger value="policies" data-testid="tab-policies">Policy Library</TabsTrigger>
           </TabsList>
 
           <TabsContent value="categories" className="space-y-6">
@@ -406,6 +416,10 @@ export default function RiskCenter() {
               ))
             )}
           </TabsContent>
+
+          <TabsContent value="policies" className="space-y-4">
+            <PolicyLibraryTab />
+          </TabsContent>
         </Tabs>
       </main>
 
@@ -415,6 +429,200 @@ export default function RiskCenter() {
         entityType={selectedEntity?.type || ''}
         entityId={selectedEntity?.id || ''}
       />
+    </div>
+  );
+}
+
+function PolicyLibraryTab() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: policies = [], isLoading } = useQuery<any[]>({ queryKey: ['/api/policies'] });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', kind: 'policy', description: '', url: '', sourceText: '', provider: '' });
+
+  const createMut = useMutation({
+    mutationFn: async (payload: any) => {
+      return await apiRequest('POST', '/api/policies', payload);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['/api/policies'] });
+      setOpen(false);
+      setForm({ name: '', kind: 'policy', description: '', url: '', sourceText: '', provider: '' });
+      toast({ title: 'Policy added', description: 'Linked to Governance Agent knowledge base.' });
+    },
+    onError: (err: any) => toast({ title: 'Failed to add policy', description: err?.message || 'Unknown error', variant: 'destructive' }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (id: string) => await apiRequest('DELETE', `/api/policies/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['/api/policies'] });
+      toast({ title: 'Policy removed' });
+    },
+  });
+
+  const kindMeta: Record<string, { label: string; icon: any; color: string }> = {
+    'policy': { label: 'Internal Policy', icon: BookOpen, color: 'bg-blue-100 text-blue-700 border-blue-200' },
+    'sop': { label: 'SOP', icon: FileText, color: 'bg-amber-100 text-amber-700 border-amber-200' },
+    'policy-as-code': { label: 'Policy-as-Code', icon: Code2, color: 'bg-purple-100 text-purple-700 border-purple-200' },
+  };
+
+  const grouped = (policies || []).reduce<Record<string, any[]>>((acc, p) => {
+    const k = p.kind || 'policy';
+    (acc[k] ||= []).push(p);
+    return acc;
+  }, {});
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) {
+      toast({ title: 'Name required', variant: 'destructive' });
+      return;
+    }
+    if (form.kind !== 'policy-as-code' && !form.url.trim() && !form.sourceText.trim()) {
+      toast({ title: 'Provide a URL or content', description: 'SOPs/policies need a link or pasted text.', variant: 'destructive' });
+      return;
+    }
+    createMut.mutate({
+      name: form.name.trim(),
+      kind: form.kind,
+      description: form.description.trim() || undefined,
+      url: form.url.trim() || undefined,
+      sourceText: form.sourceText.trim() || undefined,
+      provider: form.provider.trim() || undefined,
+      attachedAgents: ['Governance Agent'],
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-purple-600" />
+                Governance Agent Knowledge Base
+              </CardTitle>
+              <CardDescription>
+                Upload or link Policies, SOPs, and Policy-as-Code artifacts. The Governance Agent uses these as authoritative grounding for compliance reviews and risk decisions.
+              </CardDescription>
+            </div>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-policy"><Plus className="h-4 w-4 mr-2" />Add Policy / SOP</Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[560px]">
+                <DialogHeader>
+                  <DialogTitle>Add to Knowledge Base</DialogTitle>
+                  <DialogDescription>Link an external policy URL, paste content, or define a Policy-as-Code rule.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3 py-2">
+                  <div>
+                    <Label>Type</Label>
+                    <Select value={form.kind} onValueChange={(v) => setForm(f => ({ ...f, kind: v }))}>
+                      <SelectTrigger data-testid="select-policy-kind"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="policy">Internal Policy</SelectItem>
+                        <SelectItem value="sop">Standard Operating Procedure (SOP)</SelectItem>
+                        <SelectItem value="policy-as-code">Policy-as-Code (OPA / Rego / YAML)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Name</Label>
+                    <Input data-testid="input-policy-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Solvency II Capital Adequacy Policy" />
+                  </div>
+                  <div>
+                    <Label>Description (optional)</Label>
+                    <Input data-testid="input-policy-description" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Short summary for the agent" />
+                  </div>
+                  <div>
+                    <Label>Owner / Provider (optional)</Label>
+                    <Input data-testid="input-policy-provider" value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))} placeholder="e.g. Risk Office, EIOPA, Internal Audit" />
+                  </div>
+                  {form.kind !== 'policy-as-code' && (
+                    <div>
+                      <Label>Link URL <span className="text-xs text-muted-foreground">(SharePoint, Confluence, GitHub, public URL)</span></Label>
+                      <Input data-testid="input-policy-url" value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))} placeholder="https://..." />
+                    </div>
+                  )}
+                  <div>
+                    <Label>{form.kind === 'policy-as-code' ? 'Policy Code (YAML / Rego)' : 'Or paste content (optional if URL provided)'}</Label>
+                    <Textarea data-testid="textarea-policy-content" rows={6} value={form.sourceText} onChange={e => setForm(f => ({ ...f, sourceText: e.target.value }))} placeholder={form.kind === 'policy-as-code' ? 'package governance\ndefault allow = false\n...' : 'Paste policy text here...'} className="font-mono text-xs" />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                  <Button onClick={handleSubmit} disabled={createMut.isPending} data-testid="button-submit-policy">
+                    {createMut.isPending ? 'Adding...' : 'Add to Knowledge Base'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+      </Card>
+
+      {isLoading ? (
+        <Card><CardContent className="py-12 text-center text-muted-foreground">Loading policies...</CardContent></Card>
+      ) : (policies?.length ?? 0) === 0 ? (
+        <Card>
+          <CardContent className="py-16 text-center">
+            <BookOpen className="h-12 w-12 text-muted-foreground/40 mx-auto mb-3" />
+            <p className="text-muted-foreground mb-1">No policies in the knowledge base yet</p>
+            <p className="text-xs text-muted-foreground">Add a SOP, link an external policy, or define a Policy-as-Code rule to ground the Governance Agent.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        Object.entries(grouped).map(([kind, items]) => {
+          const meta = kindMeta[kind] || kindMeta['policy'];
+          const Icon = meta.icon;
+          return (
+            <Card key={kind} data-testid={`card-policy-group-${kind}`}>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Icon className="h-4 w-4" />
+                  {meta.label} <Badge variant="secondary">{items.length}</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y">
+                  {items.map((p: any) => (
+                    <div key={p.id} className="py-3 flex items-start justify-between gap-3" data-testid={`row-policy-${p.id}`}>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium" data-testid={`text-policy-name-${p.id}`}>{p.name}</span>
+                          <span className={`text-[10px] px-2 py-0.5 rounded border ${meta.color}`}>{meta.label}</span>
+                          {p.provider && <Badge variant="outline" className="text-[10px]">{p.provider}</Badge>}
+                          {(p.attachedAgents || []).map((a: string) => (
+                            <Badge key={a} className="bg-purple-100 text-purple-700 border-purple-200 text-[10px]" variant="outline">{a}</Badge>
+                          ))}
+                        </div>
+                        {p.description && <p className="text-xs text-muted-foreground mt-1">{p.description}</p>}
+                        {p.url && (
+                          <a href={p.url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1 mt-1" data-testid={`link-policy-${p.id}`}>
+                            <Link2 className="h-3 w-3" />{p.url.length > 70 ? p.url.slice(0, 70) + '…' : p.url}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deleteMut.mutate(p.id)}
+                        data-testid={`button-delete-policy-${p.id}`}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })
+      )}
     </div>
   );
 }

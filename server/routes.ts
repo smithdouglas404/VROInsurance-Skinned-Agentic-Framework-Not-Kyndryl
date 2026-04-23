@@ -548,6 +548,61 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/policies", isAuthenticated, async (req, res) => {
+    try {
+      const { name, kind, description, url, provider, sourceText, generatedCode, codeFormat, attachedAgents } = req.body || {};
+      if (!name || typeof name !== 'string' || !name.trim()) {
+        return res.status(400).json({ error: "name required" });
+      }
+      const validKinds = ['policy', 'sop', 'policy-as-code'];
+      const k = validKinds.includes(kind) ? kind : 'policy';
+
+      // Validate URL scheme (only http/https allowed) to prevent stored XSS via javascript:/data: URIs
+      let safeUrl: string | null = null;
+      if (url) {
+        if (typeof url !== 'string') return res.status(400).json({ error: "url must be a string" });
+        try {
+          const parsed = new URL(url);
+          if (!['http:', 'https:'].includes(parsed.protocol)) {
+            return res.status(400).json({ error: "Only http(s) URLs are allowed" });
+          }
+          safeUrl = parsed.toString();
+        } catch {
+          return res.status(400).json({ error: "Invalid URL" });
+        }
+      }
+
+      // Content requirements per kind
+      if (k === 'policy-as-code') {
+        if (!sourceText || typeof sourceText !== 'string' || !sourceText.trim()) {
+          return res.status(400).json({ error: "Policy-as-Code requires the policy code in the content field" });
+        }
+      } else if (!safeUrl && !sourceText) {
+        return res.status(400).json({ error: "Provide a url for linked policies/SOPs or paste the content" });
+      }
+
+      // Cap payload sizes
+      const cap = (s: any, n: number) => (typeof s === 'string' ? s.slice(0, n) : s);
+      const created = await storage.createPolicy({
+        name: cap(name.trim(), 300),
+        kind: k,
+        description: description ? cap(String(description), 1000) : null,
+        url: safeUrl,
+        provider: provider ? cap(String(provider), 200) : null,
+        sourceText: sourceText ? cap(String(sourceText), 100_000) : null,
+        generatedCode: generatedCode ? cap(String(generatedCode), 100_000) : "",
+        codeFormat: codeFormat || (k === 'policy-as-code' ? 'yaml' : 'text'),
+        attachedAgents: Array.isArray(attachedAgents)
+          ? attachedAgents.filter((a: any) => typeof a === 'string').slice(0, 10)
+          : ['Governance Agent'],
+      } as any);
+      res.json(created);
+    } catch (error: any) {
+      console.error("Create policy error:", error);
+      res.status(500).json({ error: error.message || "Failed to create policy" });
+    }
+  });
+
   app.delete("/api/policies/:id", isAuthenticated, async (req, res) => {
     try {
       await storage.deletePolicy(req.params.id);

@@ -11,8 +11,13 @@ export const policies = pgTable("policies", {
   provider: text("provider"),
   documentId: text("document_id"),
   sourceText: text("source_text"),
-  generatedCode: text("generated_code").notNull(),
+  generatedCode: text("generated_code").notNull().default(""),
   codeFormat: text("code_format").default("yaml"),
+  // Governance & Risk policy library extensions
+  kind: text("kind").default("policy"), // 'policy' | 'sop' | 'policy-as-code'
+  description: text("description"),
+  url: text("url"), // External link for SOPs / linked policies
+  attachedAgents: text("attached_agents").array().default(sql`ARRAY[]::text[]`),
   configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });

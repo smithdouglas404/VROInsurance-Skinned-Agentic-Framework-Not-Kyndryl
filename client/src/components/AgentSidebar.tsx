@@ -77,12 +77,12 @@ const agents: Agent[] = [
   },
   {
     id: 'governance',
-    name: 'Governance',
-    shortName: 'GOV',
+    name: 'Governance and Risk',
+    shortName: 'G&R',
     icon: Shield,
     href: '/dashboard/governance',
     color: 'bg-red-500',
-    description: 'Compliance & controls'
+    description: 'Risk command center, compliance & policies'
   },
   {
     id: 'planning',
