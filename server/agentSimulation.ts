@@ -1,7 +1,7 @@
 import { storage, getActiveConfigId } from "./storage";
 import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
 import { db } from "./db";
-import { vroMetrics, enterpriseRisks } from "@shared/schema";
+import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 
 const AGENTS = [
@@ -425,6 +425,64 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   }
 }
 
+// Real DB-mutating climate drift: every tick, picks 1-2 climate_metrics rows for
+// the active config and applies a small, bounded random walk to value/progress.
+// This makes the Sustainability page widgets reflect live DB reality instead of
+// static disclosure snapshots, while keeping values inside ±0.5 of a sensible
+// band (we never exceed targetValue or drop below 0).
+// Domain guards: only drift rows whose unit is a percentage, € amount, or temperature.
+// Excludes year-like, ordinal/scale, ratings, and absolute emissions (which would be noise).
+const DRIFTABLE_UNITS = /^(%|°C|€bn|€m|€M|MWh|GWh)$/i;
+const NON_DRIFTABLE_NAME = /(year|rating|score|count|index|level|stage|tier)/i;
+
+async function driftClimateMetrics(): Promise<void> {
+  try {
+    const cfgId = await getActiveConfigId();
+    const rows = await db.select().from(climateMetrics).where(eq(climateMetrics.configId, cfgId));
+
+    const candidates = rows.filter(r =>
+      r.value != null &&
+      ['headline', 'targets', 'operational'].includes(r.category) &&
+      DRIFTABLE_UNITS.test(r.unit || '') &&
+      !NON_DRIFTABLE_NAME.test(r.metricName || '')
+    );
+    if (candidates.length === 0) return;
+
+    // Sample WITHOUT replacement: at most min(2, candidates) distinct rows per tick
+    const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+    const driftCount = Math.min(shuffled.length, 1 + Math.floor(Math.random() * 2));
+
+    for (let i = 0; i < driftCount; i++) {
+      const row = shuffled[i];
+      const current = Number(row.value);
+      const unit = (row.unit || '').toLowerCase();
+
+      // Per-unit magnitude — keep deltas semantically reasonable
+      let magnitude = 0.3;
+      if (unit === '%') magnitude = 0.4;
+      else if (unit === '°c') magnitude = 0.02;
+      else if (unit.startsWith('€')) magnitude = Math.max(0.1, Math.abs(current) * 0.005);
+
+      const delta = (Math.random() - 0.45) * magnitude * 2; // slight upward bias
+      let next = +(current + delta).toFixed(2);
+
+      // Domain caps
+      if (row.targetValue != null) next = Math.min(next, Number(row.targetValue));
+      if (next < 0) next = 0;
+      if (unit === '%') next = Math.min(next, 100);
+      if (unit === '°c') next = Math.min(Math.max(next, 0.5), 5); // physical-plausibility band
+      if (next === current) continue;
+
+      await db.update(climateMetrics)
+        .set({ value: next })
+        .where(eq(climateMetrics.id, row.id));
+      console.log(`[AgentSimulation] Climate drift: ${row.metricName} ${current} → ${next} ${row.unit || ''}`);
+    }
+  } catch (error) {
+    console.error('[AgentSimulation] Error drifting climate metrics:', error);
+  }
+}
+
 export async function startAgentSimulation(intervalMs: number = 12000): Promise<void> {
   if (isRunning) {
     console.log('[AgentSimulation] Already running');
@@ -453,6 +511,7 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
       await maybeCreatePendingAlert();
       await updateDashboardMetrics();
       await rotateEnterpriseRisks();
+      await driftClimateMetrics();
     } catch (error) {
       console.error('[AgentSimulation] Error generating activity:', error);
     }

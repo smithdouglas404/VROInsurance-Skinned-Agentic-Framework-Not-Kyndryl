@@ -18,21 +18,15 @@ export default function SustainabilityPage() {
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
   const { companyName, strategicPlanPeriod, currencySymbol, isDefault } = useCompanyConfig();
-  const defaultClimate: any = {
-    currencySymbol: currencySymbol,
-    headline: { operationalFootprintReduction: { value: 0, baseYear: 2019 }, financedEmissionsReduction: { value: 0, baseYear: 2019 }, transitionFinance: { value: 0 }, netZeroTargetYear: 2050, sdgInvestments: { value: 0, current: 0 }, esgPremiumsTarget: { value: 0 }, scope12Target: { value: 0, by: 2030 } },
-    targets: { portfolioTemperature: { current: 0, target: 1.5 }, esgPremiums: { target: 0, current: 0, by: 2027 }, sdgInvestments: { target: 0, current: 0, by: 2027 }, carbonIntensityReduction: { target: 0, progress: 0, by: 2030 }, nzaoaCarbonIntensity: { target: 0, progress: 0, by: 2030 } },
-    operational: { totalFootprint2024: { value: 0 }, largestContributor: '', scope1And2Reduction: { value: 0, vsYear: 2019 } },
-    context: { warmestYearOnRecord: 2024, temperatureBreached: { value: 0 }, probabilityOf1_5Breach: { timeframe: '', likelihood: '' }, worstCaseWarming: { value: 0 } }
-  };
-  const { data: climateData = defaultClimate } = useClimateData();
+  const { data: climateData } = useClimateData();
   const cs = climateData?.currencySymbol || currencySymbol;
-  const sdgTotal = climateData?.headline?.sdgInvestments?.value || 0;
-  const sdgCurrent = climateData?.headline?.sdgInvestments?.current || 0;
-  const scope12Target = climateData?.headline?.scope12Target?.value || 0;
-  const scope12By = climateData?.headline?.scope12Target?.by || 2030;
-  const esgPremTarget = climateData?.headline?.esgPremiumsTarget?.value || 0;
-  const esgPremBy = climateData?.targets?.esgPremiums?.by || 2027;
+  const dash = (v: any) => (v === null || v === undefined || (typeof v === 'number' && isNaN(v)) ? '—' : v);
+  const sdgTotal = climateData?.headline?.sdgInvestments?.value ?? null;
+  const sdgCurrent = climateData?.headline?.sdgInvestments?.current ?? null;
+  const scope12Target = climateData?.headline?.scope12Target?.value ?? null;
+  const scope12By = climateData?.headline?.scope12Target?.by ?? null;
+  const esgPremTarget = climateData?.headline?.esgPremiumsTarget?.value ?? null;
+  const esgPremBy = climateData?.targets?.esgPremiums?.by ?? null;
   const [selectedEntity, setSelectedEntity] = useState<{type: string; id: string} | null>(null);
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
 
@@ -45,14 +39,16 @@ export default function SustainabilityPage() {
     });
   }, [setPageContext]);
 
-  const scope12Progress = climateData?.operational?.scope1And2Reduction?.value || 0;
-  const baselineYear = climateData?.headline?.operationalFootprintReduction?.baseYear || 2019;
-  const targetReduction = scope12Target || 46.2;
-  const yearsElapsed = 2024 - baselineYear;
-  const yearsTotal = scope12By - baselineYear;
-  const annualRate = yearsTotal > 0 ? targetReduction / yearsTotal : 0;
+  const scope12Progress = climateData?.operational?.scope1And2Reduction?.value ?? null;
+  const baselineYear = climateData?.headline?.operationalFootprintReduction?.baseYear ?? null;
+  const targetReduction = scope12Target;
 
-  const emissionsTrajectory = [
+  // Emissions trajectory: only built when DB provides scope12 progress + target
+  const yearsElapsed = baselineYear ? (new Date().getFullYear() - baselineYear) : 0;
+  const yearsTotal = (scope12By && baselineYear) ? scope12By - baselineYear : 0;
+  const annualRate = (yearsTotal > 0 && targetReduction != null) ? targetReduction / yearsTotal : 0;
+  const canShowTrajectory = baselineYear && scope12By && targetReduction != null && scope12Progress != null;
+  const emissionsTrajectory = canShowTrajectory ? [
     { year: String(baselineYear), emissions: 100, target: 100 },
     ...Array.from({ length: Math.min(yearsElapsed, 5) }, (_, i) => {
       const yr = baselineYear + i + 1;
@@ -61,48 +57,68 @@ export default function SustainabilityPage() {
       return { year: String(yr), emissions: Math.round(prog), target: Math.round(tgt) };
     }),
     { year: String(scope12By), emissions: null, target: Math.round(100 - targetReduction) },
-    { year: "2050", emissions: null, target: 0 }
-  ];
+    ...(climateData?.headline?.netZeroTargetYear ? [{ year: String(climateData.headline.netZeroTargetYear), emissions: null, target: 0 }] : [])
+  ] : [];
 
-  const totalFootprint = climateData?.operational?.totalFootprint2024?.value || 31000;
-  const operationalBreakdown = [
-    { name: "Buildings & Offices", value: Math.round(totalFootprint * 0.40), color: "var(--color-brand-accent)" },
-    { name: "Corporate Fleet", value: Math.round(totalFootprint * 0.28), color: "var(--color-brand-primary)" },
-    { name: "Business Travel", value: Math.round(totalFootprint * 0.14), color: "var(--color-semantic-warning-amber)" },
-    { name: "Data Centers", value: Math.round(totalFootprint * 0.12), color: "#6366f1" },
-    { name: "Other Operations", value: Math.round(totalFootprint * 0.06), color: "var(--color-neutral-grey500)" }
-  ];
+  const totalFootprint = climateData?.operational?.totalFootprint2024?.value ?? null;
 
-  const portfolioTemp = climateData?.targets?.portfolioTemperature?.current || 2.1;
-  const temperatureData = [
-    { name: "Current Portfolio", value: portfolioTemp, fill: "var(--color-semantic-warning-amber)" },
-    { name: "Paris Target", value: climateData?.targets?.portfolioTemperature?.target || 1.5, fill: "#10b981" }
-  ];
+  // Operational breakdown is derived from real DB Scope 1/2/3 rows, NOT a hardcoded 40/28/14/12/6 split
+  const ownOps = climateData?.detail?.ownOpsEmissions || [];
+  const colorPalette = ["var(--color-brand-accent)", "var(--color-brand-primary)", "var(--color-semantic-warning-amber)", "#6366f1", "var(--color-neutral-grey500)"];
+  const operationalBreakdown = ownOps
+    .filter((e: any) => e?.value && (String(e.unit || '').includes('CO2') || String(e.unit || '').includes('tCO')))
+    .map((e: any, i: number) => ({ name: e.name, value: e.value, color: colorPalette[i % colorPalette.length] }));
 
-  const esgPremCurrent = climateData?.targets?.esgPremiums?.current || 0;
-  const nzaoaProgress = climateData?.targets?.nzaoaCarbonIntensity?.progress || 0;
-  const nzaoaTarget = climateData?.targets?.nzaoaCarbonIntensity?.target || 50;
-  const sdgDeployPct = sdgTotal > 0 ? Math.round((sdgCurrent / sdgTotal) * 100) : 0;
+  const portfolioTemp = climateData?.targets?.portfolioTemperature?.current ?? null;
+  const portfolioTempTarget = climateData?.targets?.portfolioTemperature?.target ?? null;
+
+  const esgPremCurrent = climateData?.targets?.esgPremiums?.current ?? null;
+  const nzaoaProgress = climateData?.targets?.nzaoaCarbonIntensity?.progress ?? null;
+  const nzaoaTarget = climateData?.targets?.nzaoaCarbonIntensity?.target ?? null;
+  const sdgDeployPct = (sdgTotal && sdgCurrent) ? Math.round((sdgCurrent / sdgTotal) * 100) : null;
   const insuranceProgressMetrics = [
-    { category: `Scope 1&2 Net Zero by ${scope12By}`, current: scope12Progress, target: targetReduction },
-    { category: `Scope 3 Net Zero by ${scope12By}`, current: climateData?.targets?.carbonIntensityReduction?.progress || 0, target: climateData?.targets?.carbonIntensityReduction?.target || 50 },
+    { category: `Scope 1&2 Net Zero${scope12By ? ` by ${scope12By}` : ''}`, current: scope12Progress, target: targetReduction },
+    { category: `Scope 3 Net Zero${scope12By ? ` by ${scope12By}` : ''}`, current: climateData?.targets?.carbonIntensityReduction?.progress ?? null, target: climateData?.targets?.carbonIntensityReduction?.target ?? null },
     { category: "ESG Premiums Penetration", current: esgPremCurrent, target: esgPremTarget },
     { category: "NZAOA Portfolio Alignment", current: nzaoaProgress, target: nzaoaTarget },
-    { category: "SDG Investment Deployment", current: sdgDeployPct, target: 100 }
-  ];
+    { category: "SDG Investment Deployment", current: sdgDeployPct, target: sdgDeployPct != null ? 100 : null }
+  ].filter(m => m.current != null && m.target != null);
 
-  const sdgScale = sdgTotal > 0 ? sdgTotal / 1800 : 1;
-  const investmentPortfolioData = [
-    { sector: "Green Bonds", allocation: Math.round(620 * sdgScale), color: "#10b981" },
-    { sector: "SDG Thematic", allocation: Math.round(480 * sdgScale), color: "#3b82f6" },
-    { sector: "Renewable Energy", allocation: Math.round(380 * sdgScale), color: "var(--color-semantic-warning-amber)" },
-    { sector: "Social Housing", allocation: Math.round(200 * sdgScale), color: "#8b5cf6" },
-    { sector: "Circular Economy", allocation: Math.round(120 * sdgScale), color: "#ec4899" }
-  ];
+  // Investment portfolio: derived from real DB exposure rows (Coal/O&G/Unconventional/Green), not hardcoded sectors
+  const invDetail = climateData?.detail?.investments || [];
+  const sectorColors: Record<string, string> = {
+    "Cumulative Green Investments": "#10b981",
+    "General Account Coal Exposure": "#dc2626",
+    "General Account Oil & Gas Exposure": "#ea580c",
+    "Unconventional Oil & Gas Exposure": "#9a3412",
+    "General Account Carbon Intensity Reduction (Listed Corp Debt + Equities + RE)": "#6366f1"
+  };
+  const investmentPortfolioData = invDetail
+    .filter((iv: any) => iv?.value != null && (String(iv.unit || '').startsWith('€')))
+    .map((iv: any) => ({ sector: iv.name, allocation: iv.value, unit: iv.unit, color: sectorColors[iv.name] || "#3b82f6" }));
 
   const divisionKpis: any[] = [];
   const divisionOkrs: any[] = [];
   const divisionRisks: any[] = [];
+
+  // Render guard: avoid crashes during initial async load
+  if (!climateData) {
+    return (
+      <div className="min-h-screen bg-[#F6F6F6] flex items-center justify-center">
+        <div className="text-gray-500 text-sm" data-testid="sustainability-loading">Loading sustainability data…</div>
+      </div>
+    );
+  }
+
+  // Safe formatters
+  const fmtMoney = (v: any) => (v == null ? '—' : `${cs}${Number(v).toLocaleString()}M`);
+  const fmtNum = (v: any) => (v == null ? '—' : Number(v).toLocaleString());
+  const netZeroYear = climateData?.headline?.netZeroTargetYear ?? null;
+  const warmestYear = climateData?.context?.warmestYearOnRecord ?? null;
+  const tempBreached = climateData?.context?.temperatureBreached?.value ?? null;
+  const breach1_5Tf = climateData?.context?.probabilityOf1_5Breach?.timeframe ?? null;
+  const breach1_5Lk = climateData?.context?.probabilityOf1_5Breach?.likelihood ?? null;
+  const worstWarming = climateData?.context?.worstCaseWarming?.value ?? null;
 
   return (
     <div className="min-h-screen bg-[#F6F6F6]">
@@ -129,7 +145,7 @@ export default function SustainabilityPage() {
             </div>
             <div className="text-right">
               <p className="text-green-100 text-sm">Net Zero Target</p>
-              <p className="text-2xl font-bold">{climateData.headline.netZeroTargetYear}</p>
+              <p className="text-2xl font-bold">{netZeroYear ?? '—'}</p>
               {climateData?.headline?.sbtiValidated && <Badge className="bg-white text-green-800 mt-1">SBTi Validated</Badge>}
             </div>
           </div>
@@ -165,7 +181,7 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">SDG Investments</p>
                   <p className="text-2xl font-bold text-blue-600" data-testid="text-financed-reduction">
-                    {cs}{sdgTotal.toLocaleString()}M
+                    {fmtMoney(sdgTotal)}
                   </p>
                   <p className="text-xs text-gray-400">thematic SDG investments</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
@@ -201,7 +217,7 @@ export default function SustainabilityPage() {
                 <div>
                   <p className="text-sm text-gray-500">Net Zero Target</p>
                   <p className="text-2xl font-bold text-purple-600" data-testid="text-transition-finance">
-                    {climateData.headline.netZeroTargetYear}
+                    {netZeroYear ?? '—'}
                   </p>
                   <p className="text-xs text-gray-400">full value chain net zero</p>
                   <p className="text-[9px] text-gray-300 italic mt-1">{companyName} Climate Strategy</p>
@@ -438,7 +454,7 @@ export default function SustainabilityPage() {
                   <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleDrillDown('role-investor', 'investor-001'); } }} onClick={(e) => { e.stopPropagation(); handleDrillDown('role-investor', 'investor-001'); }} data-testid="metric-role-investor">
                     <Briefcase className="h-8 w-8 text-purple-600 mx-auto mb-2" />
                     <p className="font-bold text-purple-800">{companyName?.toLowerCase().includes('burns') ? 'Employee-Owner Steward' : 'Institutional Investor'}</p>
-                    <p className="text-sm text-purple-700 mt-1">{companyName?.toLowerCase().includes('burns') ? `Deploying ${cs}${sdgTotal.toLocaleString()}M in sustainable infrastructure backlog and aligning the ESOP portfolio to Net Zero by ${climateData.headline.netZeroTargetYear}` : `Deploying ${cs}${sdgTotal.toLocaleString()}M in SDG thematic investments and aligning portfolio to Net Zero by ${climateData.headline.netZeroTargetYear}`}</p>
+                    <p className="text-sm text-purple-700 mt-1">{companyName?.toLowerCase().includes('burns') ? `Deploying ${fmtMoney(sdgTotal)} in sustainable infrastructure backlog${netZeroYear ? ` and aligning the ESOP portfolio to Net Zero by ${netZeroYear}` : ''}` : `Deploying ${fmtMoney(sdgTotal)} in SDG thematic investments${netZeroYear ? ` and aligning portfolio to Net Zero by ${netZeroYear}` : ''}`}</p>
                   </div>
                 </div>
               </CardContent>
@@ -451,7 +467,7 @@ export default function SustainabilityPage() {
                 <p className="text-[9px] text-green-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
               <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown('commitment-netzero', 'netzero-2050'); } }} onClick={() => handleDrillDown('commitment-netzero', 'netzero-2050')} data-testid="metric-netzero-target">
-                <p className="text-2xl font-bold text-blue-700">{climateData.headline.netZeroTargetYear}</p>
+                <p className="text-2xl font-bold text-blue-700">{netZeroYear ?? '—'}</p>
                 <p className="text-sm text-blue-600">Net Zero Target Year</p>
                 <p className="text-[9px] text-blue-400 italic mt-1">{companyName} Climate Strategy</p>
               </div>
@@ -461,7 +477,7 @@ export default function SustainabilityPage() {
                 <p className="text-[9px] text-amber-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
               <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown('commitment-sdg', 'sdg-invest'); } }} onClick={() => handleDrillDown('commitment-sdg', 'sdg-invest')} data-testid="metric-sdg-investments">
-                <p className="text-2xl font-bold text-purple-700">{cs}{sdgTotal.toLocaleString()}M</p>
+                <p className="text-2xl font-bold text-purple-700">{fmtMoney(sdgTotal)}</p>
                 <p className="text-sm text-purple-600">SDG Investments</p>
                 <p className="text-[9px] text-purple-400 italic mt-1">{companyName} {strategicPlanPeriod} Strategic Plan</p>
               </div>
@@ -563,53 +579,61 @@ export default function SustainabilityPage() {
               <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('carbon-footprint', 'footprint-chart-001')} data-testid="card-carbon-footprint">
                 <CardHeader>
                   <CardTitle>Operational Carbon Footprint Breakdown</CardTitle>
-                  <CardDescription>Total: {climateData.operational.totalFootprint2024.value.toLocaleString()} tCO2e</CardDescription>
+                  <CardDescription>{totalFootprint != null ? `Total: ${totalFootprint.toLocaleString()} tCO2e` : 'Disclosed Scope 1/2/3 lines (DB-sourced)'}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={operationalBreakdown}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={100}
-                        paddingAngle={2}
-                        dataKey="value"
-                        label={({ name, percent }) => `${name.split(" ")[0]} ${(percent * 100).toFixed(0)}%`}
-                      >
-                        {operationalBreakdown.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value: number) => [`${value.toLocaleString()} tCO2e`, "Emissions"]} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <p className="text-sm text-gray-500 text-center mt-2">
-                    Largest contributor: Buildings & Offices
-                  </p>
+                  {operationalBreakdown.length > 0 ? (
+                    <>
+                      <ResponsiveContainer width="100%" height={300}>
+                        <PieChart>
+                          <Pie
+                            data={operationalBreakdown}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={60}
+                            outerRadius={100}
+                            paddingAngle={2}
+                            dataKey="value"
+                            label={({ name, percent }) => `${String(name).split(" ")[0]} ${(percent * 100).toFixed(0)}%`}
+                          >
+                            {operationalBreakdown.map((entry: any, index: number) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(value: number, _n: any, p: any) => [`${value.toLocaleString()} ${p?.payload?.unit || 'tCO2e'}`, "Emissions"]} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      {climateData?.operational?.largestContributor && (
+                        <p className="text-sm text-gray-500 text-center mt-2">Largest contributor: {climateData.operational.largestContributor}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500 text-center py-12">No emissions breakdown disclosed for this entity.</p>
+                  )}
                 </CardContent>
               </Card>
             </div>
 
-            <Card data-testid="card-current-progress">
-              <CardHeader>
-                <CardTitle>Current Reduction Progress</CardTitle>
-                <CardDescription>42% achieved toward 63% target (2019 baseline)</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between mb-2">
-                      <span className="font-medium">Scope 1&2 Reduction</span>
-                      <span className="font-bold text-green-600">42% / 63%</span>
+            {(scope12Progress != null && targetReduction != null) && (
+              <Card data-testid="card-current-progress">
+                <CardHeader>
+                  <CardTitle>Current Reduction Progress</CardTitle>
+                  <CardDescription>{scope12Progress}% achieved toward {targetReduction}% target{baselineYear ? ` (${baselineYear} baseline)` : ''}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex justify-between mb-2">
+                        <span className="font-medium">Scope 1&2 Reduction</span>
+                        <span className="font-bold text-green-600">{scope12Progress}% / {targetReduction}%</span>
+                      </div>
+                      <Progress value={Math.min(100, (scope12Progress / targetReduction) * 100)} className="h-4" />
+                      <p className="text-xs text-gray-400 mt-1">{Math.round((scope12Progress / targetReduction) * 100)}% of {scope12By || ''} net zero target achieved</p>
                     </div>
-                    <Progress value={(42 / 63) * 100} className="h-4" />
-                    <p className="text-xs text-gray-400 mt-1">67% of 2030 net zero target achieved</p>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
 
             {divisionKpis.length > 0 && (
               <Card data-testid="card-climate-kpis">
@@ -658,19 +682,19 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="p-4 bg-green-50 rounded-lg text-center cursor-pointer hover:bg-green-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-equity', 'equity-001'); }} data-testid="metric-nzaoa-equity">
-                    <p className="text-2xl font-bold text-green-700">50%</p>
-                    <p className="text-sm text-green-600">Carbon Intensity Reduction</p>
-                    <p className="text-xs text-gray-500 mt-1">Listed equities & corporate bonds by 2030</p>
+                    <p className="text-2xl font-bold text-green-700">{nzaoaTarget != null ? `${nzaoaTarget}%` : '—'}</p>
+                    <p className="text-sm text-green-600">Carbon Intensity Reduction Target</p>
+                    <p className="text-xs text-gray-500 mt-1">Progress to date: {nzaoaProgress != null ? `${nzaoaProgress}%` : '—'}</p>
                   </div>
                   <div className="p-4 bg-blue-50 rounded-lg text-center cursor-pointer hover:bg-blue-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-engagement', 'engagement-001'); }} data-testid="metric-nzaoa-engagement">
-                    <p className="text-2xl font-bold text-blue-700">Top 20</p>
-                    <p className="text-sm text-blue-600">Company Engagement</p>
-                    <p className="text-xs text-gray-500 mt-1">Direct engagement with highest emitters</p>
+                    <p className="text-2xl font-bold text-blue-700">{climateData?.detail?.investments?.find((i: any) => /Engagement/i.test(i.name))?.value ?? '—'}</p>
+                    <p className="text-sm text-blue-600">Engaged Investee Companies</p>
+                    <p className="text-xs text-gray-500 mt-1">{climateData?.detail?.investments?.find((i: any) => /Engagement/i.test(i.name))?.note || 'Active engagement track (DB-sourced)'}</p>
                   </div>
                   <div className="p-4 bg-purple-50 rounded-lg text-center cursor-pointer hover:bg-purple-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('nzaoa-temperature', 'temp-align-001'); }} data-testid="metric-nzaoa-temperature">
-                    <p className="text-2xl font-bold text-purple-700">1.5°C</p>
+                    <p className="text-2xl font-bold text-purple-700">{portfolioTempTarget != null ? `${portfolioTempTarget}°C` : '—'}</p>
                     <p className="text-sm text-purple-600">Portfolio Alignment Goal</p>
-                    <p className="text-xs text-gray-500 mt-1">Paris Agreement aligned trajectory</p>
+                    <p className="text-xs text-gray-500 mt-1">Current portfolio: {portfolioTemp != null ? `${portfolioTemp}°C` : '—'}</p>
                   </div>
                 </div>
               </CardContent>
@@ -678,23 +702,27 @@ export default function SustainabilityPage() {
 
             <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('sdg-investments', 'sdg-chart-001')} data-testid="card-sdg-investments">
               <CardHeader>
-                <CardTitle>SDG Thematic Investment Allocation</CardTitle>
-                <CardDescription>{cs}{sdgTotal.toLocaleString()}M deployed across sustainable development goals</CardDescription>
+                <CardTitle>Investment Portfolio — Climate Exposure</CardTitle>
+                <CardDescription>{sdgTotal != null ? `${cs}${sdgTotal.toLocaleString()}M deployed across sustainable / climate-aligned themes` : 'DB-sourced portfolio exposure (Coal, Oil & Gas, Green, Decarbonization)'}</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={investmentPortfolioData} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis type="number" tickFormatter={(v) => `${cs}${v}M`} />
-                    <YAxis type="category" dataKey="sector" width={120} />
-                    <Tooltip formatter={(value: number) => [`${cs}${value}M`, "Allocation"]} />
-                    <Bar dataKey="allocation" radius={[0, 4, 4, 0]}>
-                      {investmentPortfolioData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                {investmentPortfolioData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={investmentPortfolioData} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis type="number" tickFormatter={(v) => `${v}`} />
+                      <YAxis type="category" dataKey="sector" width={180} />
+                      <Tooltip formatter={(value: number, _n: any, p: any) => [`${value} ${p?.payload?.unit || ''}`, "Exposure"]} />
+                      <Bar dataKey="allocation" radius={[0, 4, 4, 0]}>
+                        {investmentPortfolioData.map((entry: any, index: number) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-sm text-gray-500 text-center py-12">No investment-portfolio exposure data disclosed.</p>
+                )}
               </CardContent>
             </Card>
 
@@ -705,25 +733,26 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="text-center py-4">
-                    <div className="text-2xl font-bold text-amber-600">{climateData.targets.portfolioTemperature.current}°C</div>
+                    <div className="text-2xl font-bold text-amber-600">{portfolioTemp != null ? `${portfolioTemp}°C` : '—'}</div>
                     <p className="text-gray-500 mt-2">Current implied temperature</p>
                     <Badge variant="secondary" className="mt-2">
-                      Paris target: {climateData.targets.portfolioTemperature.target}°C
+                      Paris target: {portfolioTempTarget != null ? `${portfolioTempTarget}°C` : '—'}
                     </Badge>
                   </div>
                   <div className="space-y-3">
-                    <div className="p-3 bg-green-50 rounded-lg">
-                      <p className="text-sm font-medium text-green-800">Coal & Mining Exclusion</p>
-                      <p className="text-xs text-green-700">No new investments in coal, oil sands, or Arctic drilling</p>
-                    </div>
-                    <div className="p-3 bg-blue-50 rounded-lg">
-                      <p className="text-sm font-medium text-blue-800">Engagement Strategy</p>
-                      <p className="text-xs text-blue-700">Active stewardship with top 20 carbon-intensive holdings</p>
-                    </div>
-                    <div className="p-3 bg-purple-50 rounded-lg">
-                      <p className="text-sm font-medium text-purple-800">NZAOA Member</p>
-                      <p className="text-xs text-purple-700">Committed to net-zero investment portfolio by 2050</p>
-                    </div>
+                    {(climateData?.detail?.investments || []).filter((iv: any) => iv?.note).slice(0, 3).map((iv: any, i: number) => {
+                      const palette = [
+                        { bg: 'bg-green-50', titleColor: 'text-green-800', textColor: 'text-green-700' },
+                        { bg: 'bg-blue-50', titleColor: 'text-blue-800', textColor: 'text-blue-700' },
+                        { bg: 'bg-purple-50', titleColor: 'text-purple-800', textColor: 'text-purple-700' }
+                      ][i];
+                      return (
+                        <div key={i} className={`p-3 ${palette.bg} rounded-lg`}>
+                          <p className={`text-sm font-medium ${palette.titleColor}`}>{iv.name}</p>
+                          <p className={`text-xs ${palette.textColor}`}>{iv.note}{iv.value != null ? ` — ${iv.value}${iv.unit || ''}` : ''}</p>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </CardContent>
@@ -754,22 +783,24 @@ export default function SustainabilityPage() {
                     ))}
                   </div>
                   <div className="space-y-4">
-                    <div className="p-4 bg-green-50 border border-green-200 rounded-lg cursor-pointer hover:bg-green-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('green-box', 'greenbox-001'); }} data-testid="metric-green-box">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Car className="h-5 w-5 text-green-700" />
-                        <h4 className="font-semibold text-green-800">Green Box Telematics</h4>
-                      </div>
-                      <p className="text-sm text-green-700 mt-1">Over 4 million connected vehicles promoting eco-driving behavior and reducing CO2 emissions through usage-based insurance</p>
-                      <Badge className="mt-2 bg-green-600">4M+ Connected Vehicles</Badge>
-                    </div>
-                    <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('virtual-claims', 'vclaims-001'); }} data-testid="metric-virtual-claims">
-                      <h4 className="font-semibold text-blue-800">Virtual Claims Assessment</h4>
-                      <p className="text-sm text-blue-700 mt-1">Digital-first claims handling reducing travel emissions and accelerating settlement times by 40%</p>
-                    </div>
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg cursor-pointer hover:bg-amber-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('unep-fit', 'unep-001'); }} data-testid="metric-unep-fit">
-                      <h4 className="font-semibold text-amber-800">UNEP FI PSI Member</h4>
-                      <p className="text-sm text-amber-700 mt-1">Signatory to Principles for Sustainable Insurance, integrating ESG across underwriting decisions</p>
-                    </div>
+                    {(climateData?.detail?.underwriting || []).filter((u: any) => u && u.name).slice(0, 3).map((u: any, i: number) => {
+                      const palette = [
+                        { bg: 'bg-green-50', border: 'border-green-200', hover: 'hover:bg-green-100', titleColor: 'text-green-800', textColor: 'text-green-700', badge: 'bg-green-600' },
+                        { bg: 'bg-blue-50', border: 'border-blue-200', hover: 'hover:bg-blue-100', titleColor: 'text-blue-800', textColor: 'text-blue-700', badge: 'bg-blue-600' },
+                        { bg: 'bg-amber-50', border: 'border-amber-200', hover: 'hover:bg-amber-100', titleColor: 'text-amber-800', textColor: 'text-amber-700', badge: 'bg-amber-600' }
+                      ][i];
+                      return (
+                        <div key={i} className={`p-4 ${palette.bg} border ${palette.border} rounded-lg cursor-pointer ${palette.hover} transition-colors`} onClick={(e) => { e.stopPropagation(); handleDrillDown('underwriting-program', `uw-${i}`); }} data-testid={`metric-underwriting-${i}`}>
+                          <h4 className={`font-semibold ${palette.titleColor}`}>{u.name}</h4>
+                          {u.value != null && <p className={`text-2xl font-bold ${palette.titleColor} mt-1`}>{u.value}{u.unit || ''}</p>}
+                          {u.note && <p className={`text-sm ${palette.textColor} mt-1`}>{u.note}</p>}
+                          {u.source && <p className="text-xs text-gray-500 mt-2 italic">{u.source}</p>}
+                        </div>
+                      );
+                    })}
+                    {(!climateData?.detail?.underwriting || climateData.detail.underwriting.length === 0) && (
+                      <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-500" data-testid="esg-products-empty">No ESG product details disclosed for this entity yet.</div>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -812,22 +843,22 @@ export default function SustainabilityPage() {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 bg-red-50 rounded-lg text-center cursor-pointer hover:bg-red-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('warmest-year', 'warmest-2024'); }} data-testid="metric-warmest-year">
-                    <p className="text-2xl font-bold text-red-600">{climateData.context.warmestYearOnRecord}</p>
+                    <p className="text-2xl font-bold text-red-600">{warmestYear ?? '—'}</p>
                     <p className="text-sm text-red-700">Warmest Year on Record</p>
                     <p className="text-xs text-gray-500 mt-1">Since records began in 1850</p>
                   </div>
                   <div className="p-4 bg-amber-50 rounded-lg text-center cursor-pointer hover:bg-amber-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('temperature-breach', 'temp-breach-001'); }} data-testid="metric-temperature-breach">
-                    <p className="text-2xl font-bold text-amber-600">{climateData.context.temperatureBreached.value}°C</p>
+                    <p className="text-2xl font-bold text-amber-600">{tempBreached != null ? `${tempBreached}°C` : '—'}</p>
                     <p className="text-sm text-amber-700">Temperature Breached</p>
                     <p className="text-xs text-gray-500 mt-1">First calendar year above threshold</p>
                   </div>
                   <div className="p-4 bg-orange-50 rounded-lg text-center cursor-pointer hover:bg-orange-100 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('permanent-breach', 'breach-probability'); }} data-testid="metric-permanent-breach">
-                    <p className="text-2xl font-bold text-orange-600">{climateData.context.probabilityOf1_5Breach.timeframe}</p>
+                    <p className="text-2xl font-bold text-orange-600">{breach1_5Tf || '—'}</p>
                     <p className="text-sm text-orange-700">Permanent 1.5°C Breach</p>
-                    <p className="text-xs text-gray-500 mt-1">{climateData.context.probabilityOf1_5Breach.likelihood}</p>
+                    <p className="text-xs text-gray-500 mt-1">{breach1_5Lk || ''}</p>
                   </div>
                   <div className="p-4 bg-red-100 rounded-lg text-center cursor-pointer hover:bg-red-200 transition-colors" onClick={(e) => { e.stopPropagation(); handleDrillDown('worst-case', 'worst-warming'); }} data-testid="metric-worst-case">
-                    <p className="text-2xl font-bold text-red-700">{climateData.context.worstCaseWarming.value}°C</p>
+                    <p className="text-2xl font-bold text-red-700">{worstWarming != null ? `${worstWarming}°C` : '—'}</p>
                     <p className="text-sm text-red-800">Worst Case Warming</p>
                     <p className="text-xs text-gray-500 mt-1">On current trajectory</p>
                   </div>
