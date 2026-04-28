@@ -6,7 +6,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
-import { whiteLabelConfigs, uploadedDocumentFiles } from "@shared/schema";
+import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -1298,7 +1298,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         roiValue: projectData.roiValue?.toString(),
         artName: projectData.artName,
         portfolioTheme: projectData.portfolioTheme,
-        safeStage: projectData.safeStage || 'funnel',
+        safeStage: normalizeSafeStage(projectData.safeStage),
         currentPi: projectData.safe?.currentPI,
         totalPis: projectData.safe?.totalPIs?.toString(),
         velocity: projectData.safe?.velocity?.toString(),
@@ -2397,7 +2397,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             roiValue: projectData.roiValue?.toString(),
             artName: projectData.artName,
             portfolioTheme: projectData.portfolioTheme,
-            safeStage: projectData.safeStage || 'funnel',
+            safeStage: normalizeSafeStage(projectData.safeStage),
             currentPi: projectData.safe?.currentPI,
             totalPis: projectData.safe?.totalPIs?.toString(),
             velocity: projectData.safe?.velocity?.toString(),

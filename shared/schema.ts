@@ -2141,3 +2141,35 @@ export const researchJobs = pgTable("research_jobs", {
 });
 
 export type ResearchJob = typeof researchJobs.$inferSelect;
+
+// SAFe Portfolio Kanban canonical stages and normalization helper.
+// Maps team/ART-level execution states (PI Planning, Iteration Execution, System Demo, Inspect & Adapt)
+// to the portfolio-level stage that holds them ('implementing'). Keep the canonical set in sync with
+// the Filter by Stage chip bar in client/src/pages/SegmentPage.tsx and client/src/hooks/usePortfolioData.ts.
+export const SAFE_PORTFOLIO_STAGES = [
+  'funnel',
+  'reviewing',
+  'analyzing',
+  'portfolio-backlog',
+  'implementing',
+  'done',
+] as const;
+
+export type SafePortfolioStage = typeof SAFE_PORTFOLIO_STAGES[number];
+
+export function normalizeSafeStage(value: unknown): SafePortfolioStage {
+  const raw = (value ?? '').toString().trim().toLowerCase();
+  if ((SAFE_PORTFOLIO_STAGES as readonly string[]).includes(raw)) {
+    return raw as SafePortfolioStage;
+  }
+  // ART/team execution cadence states all map to portfolio 'implementing'.
+  if (['pi-planning', 'iteration-execution', 'system-demo', 'inspect-adapt'].includes(raw)) {
+    return 'implementing';
+  }
+  // Common synonyms.
+  if (raw === 'backlog') return 'portfolio-backlog';
+  if (raw === 'review') return 'reviewing';
+  if (raw === 'completed' || raw === 'released' || raw === 'closed') return 'done';
+  return 'funnel';
+}
+

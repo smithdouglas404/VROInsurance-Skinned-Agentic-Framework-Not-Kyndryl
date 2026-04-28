@@ -270,7 +270,11 @@ export default function SegmentPage() {
   const { data: industryBenchmarks } = useBenchmarks();
   const { data: riskData } = useRiskData();
   const [riskReportAlert, setRiskReportAlert] = useState<typeof aiAlerts[number] | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const initialTab = (() => {
+    const t = new URLSearchParams(window.location.search).get('tab') || '';
+    return ['overview', 'outcomes', 'projects', 'alerts'].includes(t) ? t : 'overview';
+  })();
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
   const { buPortfolios } = useBUPortfolios();
   const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);

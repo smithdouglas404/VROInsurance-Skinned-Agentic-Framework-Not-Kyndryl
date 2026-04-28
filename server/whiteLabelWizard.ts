@@ -3292,7 +3292,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         strategicAlignment,
         artName: matchedArt?.name || null,
         portfolioTheme: matchedPortfolio?.name || null,
-        safeStage: progressPct >= 95 ? "inspect-adapt" : progressPct >= 60 ? "system-demo" : progressPct >= 30 ? "iteration-execution" : "pi-planning",
+        safeStage: "implementing",
         currentPi: `PI ${currentPiNum}.${currentPiQ}`,
         totalPis: String(totalPis),
         trendData: JSON.stringify(trendPoints),
