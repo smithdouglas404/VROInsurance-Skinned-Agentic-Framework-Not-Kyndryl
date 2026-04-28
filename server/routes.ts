@@ -5666,6 +5666,143 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // DASHBOARD METRICS API - Live VRO+PMO metrics from PostgreSQL (simulation-driven)
   // ============================================================================
 
+  // ============================================================================
+  // VALUE STREAMS DASHBOARD - Top 3-5 strategic streams + impacted VRO/PMO metrics
+  // Sourced from value_streams table (which is populated from authoritative
+  // company filings, e.g. AXA 2024 Annual Report segment structure).
+  // ============================================================================
+  app.get("/api/value-streams/dashboard", async (_req, res) => {
+    try {
+      const [streams, projects, allMetrics] = await Promise.all([
+        storage.getValueStreams(),
+        storage.getProjects(),
+        storage.getVroMetrics(),
+      ]);
+
+      const dashMetrics = allMetrics.filter(m => m.category === 'dashboard-vro' || m.category === 'dashboard-pmo');
+      const metricByKey = new Map(dashMetrics.map(m => [m.metricKey, m]));
+
+      const num = (v: any): number | null => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = parseFloat(String(v).replace(/[^\d.\-]/g, ''));
+        return isNaN(n) ? null : n;
+      };
+
+      // Static, deterministic mapping of which VRO/PMO metrics most impact each stream type.
+      // Based on SAFe value-stream operating model: operational streams care about throughput
+      // and flow; development streams care about predictability and ROI realization.
+      const impactMap: Record<string, { vro: string[]; pmo: string[] }> = {
+        operational: {
+          vro: ['dash-strategic-roi', 'dash-delivery-success'],
+          pmo: ['dash-cycle-time', 'dash-flow-efficiency', 'dash-throughput'],
+        },
+        development: {
+          vro: ['dash-okr-achievement', 'dash-delivery-predictability', 'dash-portfolio-velocity'],
+          pmo: ['dash-wip-items'],
+        },
+      };
+
+      const enriched = streams.map(vs => {
+        const streamProjects = projects.filter(p => p.valueStreamId === vs.id);
+        const projectCount = streamProjects.length;
+        const totalBudget = streamProjects.reduce((s, p) => s + (num(p.budgetTotal) || 0), 0);
+        const spentBudget = streamProjects.reduce((s, p) => s + (num(p.budgetSpent) || 0), 0);
+        const burnPct = totalBudget > 0 ? Math.round((spentBudget / totalBudget) * 100) : 0;
+
+        const predictabilityVals = streamProjects.map(p => num(p.predictability)).filter((x): x is number => x !== null);
+        const flowVals = streamProjects.map(p => num(p.flowEfficiency)).filter((x): x is number => x !== null);
+        const avgPredictability = predictabilityVals.length > 0
+          ? Math.round(predictabilityVals.reduce((a, b) => a + b, 0) / predictabilityVals.length)
+          : null;
+        const avgFlow = flowVals.length > 0
+          ? Math.round(flowVals.reduce((a, b) => a + b, 0) / flowVals.length)
+          : null;
+
+        const atRiskCount = streamProjects.filter(p => p.status === 'at-risk' || p.status === 'critical').length;
+        const onTrackCount = streamProjects.filter(p => p.status === 'active' || p.status === 'on-track').length;
+
+        // Health: derived from on-track ratio + predictability
+        let health: 'green' | 'amber' | 'red' = 'green';
+        const onTrackRatio = projectCount > 0 ? onTrackCount / projectCount : 1;
+        if (onTrackRatio < 0.5 || (avgPredictability !== null && avgPredictability < 75) || atRiskCount >= 5) {
+          health = 'red';
+        } else if (onTrackRatio < 0.8 || (avgPredictability !== null && avgPredictability < 85) || atRiskCount >= 2) {
+          health = 'amber';
+        }
+
+        const type = (vs.type || 'operational').toLowerCase();
+        const impacts = impactMap[type] || impactMap.operational;
+
+        const linkedMetric = (key: string, role: 'primary' | 'supporting') => {
+          const m = metricByKey.get(key);
+          if (!m) return null;
+          return {
+            id: key,
+            name: m.label,
+            value: num(m.value),
+            target: num(m.color),
+            unit: m.unit || '',
+            role,
+            domain: m.category === 'dashboard-vro' ? 'VRO' : 'PMO',
+          };
+        };
+
+        const vroMetrics = impacts.vro
+          .map((k, i) => linkedMetric(k, i === 0 ? 'primary' : 'supporting'))
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        const pmoMetrics = impacts.pmo
+          .map((k, i) => linkedMetric(k, i === 0 ? 'primary' : 'supporting'))
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+
+        return {
+          id: vs.id,
+          name: vs.name,
+          type,
+          owner: vs.owner,
+          description: vs.description,
+          valueProposition: vs.valueProposition,
+          customerSegment: vs.customerSegment,
+          leadTime: vs.leadTime,
+          throughput: vs.throughput,
+          health,
+          stats: {
+            projectCount,
+            totalBudgetMillions: Math.round(totalBudget),
+            burnPct,
+            avgPredictability,
+            avgFlow,
+            atRiskCount,
+            onTrackCount,
+          },
+          impactedMetrics: { vro: vroMetrics, pmo: pmoMetrics },
+        };
+      });
+
+      // Sort all by project count (proxy for strategic weight) desc, then enforce 3-5 window:
+      // prefer streams with projects, but pad with empty ones if needed to hit the floor of 3.
+      const sortedAll = enriched.sort((a, b) => b.stats.projectCount - a.stats.projectCount);
+      const withProjects = sortedAll.filter(s => s.stats.projectCount > 0);
+      const MIN_STREAMS = 3;
+      const MAX_STREAMS = 5;
+      let top: typeof sortedAll;
+      if (withProjects.length >= MIN_STREAMS) {
+        top = withProjects.slice(0, MAX_STREAMS);
+      } else {
+        const need = Math.min(MAX_STREAMS, Math.max(MIN_STREAMS, sortedAll.length));
+        top = sortedAll.slice(0, need);
+      }
+
+      res.json({
+        valueStreams: top,
+        timestamp: new Date().toISOString(),
+        source: 'value_streams table (sourced from company Annual Report segment structure)',
+      });
+    } catch (error: any) {
+      console.error("Get value-streams dashboard error:", error);
+      res.status(500).json({ error: "Failed to get value streams dashboard" });
+    }
+  });
+
   app.get("/api/dashboard-metrics", async (_req, res) => {
     try {
       const allMetrics = await storage.getVroMetrics();
@@ -7409,6 +7546,281 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     } catch (error: any) {
       console.error("Failed to fetch active config:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============================================================
+  // PROJECT EXTERNAL FORCES (Real-world events via Perplexity)
+  // ============================================================
+  type ExternalForce = {
+    category: string;
+    headline: string;
+    summary: string;
+    impact: string;
+    severity: "critical" | "high" | "medium" | "low" | "positive";
+    horizon: string;
+    sources: string[];
+  };
+  type ExternalForcesPayload = {
+    projectId: string;
+    generatedAt: string;
+    cached: boolean;
+    industry: string;
+    technology: string;
+    region: string;
+    summary: string;
+    forces: ExternalForce[];
+    citations: string[];
+    error?: string;
+  };
+  const externalForcesCache = new Map<string, { ts: number; data: ExternalForcesPayload }>();
+  const FORCES_TTL_MS = 12 * 60 * 60 * 1000;
+  const FORCES_CACHE_MAX = 500;
+
+  function pruneForcesCache() {
+    if (externalForcesCache.size <= FORCES_CACHE_MAX) return;
+    const entries = Array.from(externalForcesCache.entries()).sort((a, b) => a[1].ts - b[1].ts);
+    const toRemove = entries.length - FORCES_CACHE_MAX;
+    for (let i = 0; i < toRemove; i++) externalForcesCache.delete(entries[i][0]);
+  }
+
+  function isSafeUrl(u: string): boolean {
+    try {
+      const parsed = new URL(u);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch { return false; }
+  }
+
+  function inferTechnologyFromProject(p: any): string {
+    const text = `${p.name || ""} ${p.description || ""} ${p.category || ""} ${p.epicName || ""}`.toLowerCase();
+    const tags: string[] = [];
+    if (/\b(ai|gpt|llm|gen[\s-]?ai|machine learning|ml|nlp)\b/.test(text)) tags.push("Generative AI / LLMs");
+    if (/\bcloud|aws|azure|gcp|kubernetes|microservice/.test(text)) tags.push("Cloud / Hyperscaler infrastructure");
+    if (/cyber|security|zero trust|identity|iam|siem/.test(text)) tags.push("Cybersecurity");
+    if (/data\s*lake|data\s*platform|analytics|bi\b|warehouse/.test(text)) tags.push("Data & analytics");
+    if (/digital\s*twin|iot|telematic|sensor/.test(text)) tags.push("IoT / Telematics");
+    if (/policy|underwriting|claims|actuari|reserv|reinsur/.test(text)) tags.push("Core insurance systems");
+    if (/customer|crm|portal|app|mobile|self[-\s]?service/.test(text)) tags.push("Customer experience platforms");
+    if (/esg|climate|sustain|carbon|net[-\s]?zero/.test(text)) tags.push("ESG / Climate tech");
+    if (/regul|compliance|solvency|gdpr|dora|aml|kyc/.test(text)) tags.push("RegTech / Compliance");
+    if (/payment|treasur|finance|invoic/.test(text)) tags.push("Payments & finance ops");
+    if (/blockchain|web3|token/.test(text)) tags.push("Blockchain");
+    if (/health|wellness|telemed/.test(text)) tags.push("Health-tech");
+    if (tags.length === 0) tags.push("Enterprise software & digital transformation");
+    return Array.from(new Set(tags)).slice(0, 4).join(", ");
+  }
+
+  function inferRegion(bu: any, company: any): string {
+    const country = (bu?.department || company?.headquarters || "").toString();
+    const text = country.toLowerCase();
+    if (/italy|italia|milan|rome|roma/.test(text)) return "Italy / Southern Europe";
+    if (/france|paris/.test(text)) return "France / Western Europe";
+    if (/uk|united kingdom|london|britain/.test(text)) return "United Kingdom";
+    if (/germany|deutsch|berlin|munich/.test(text)) return "Germany / DACH";
+    if (/spain|madrid/.test(text)) return "Spain / Iberia";
+    if (/peru|lima|colombia|chile|brazil|mexico|argent/.test(text)) return "Latin America";
+    if (/usa|united states|america|new york/.test(text)) return "United States";
+    if (/asia|japan|china|singapore|hong kong/.test(text)) return "Asia-Pacific";
+    return "Europe (EU/EEA)";
+  }
+
+  function severityFromText(text: string): ExternalForce["severity"] {
+    const t = text.toLowerCase();
+    if (/critical|severe|crisis|catastroph|war|invasion|sanction|ban/.test(t)) return "critical";
+    if (/high|major|significant|disrupt|strike|recall|breach|outage|shortage/.test(t)) return "high";
+    if (/moderate|medium|emerging|monitor|delay|slowdown/.test(t)) return "medium";
+    if (/low|minor|limited/.test(t)) return "low";
+    if (/opportunity|tailwind|positive|favourable|favorable|boost/.test(t)) return "positive";
+    return "medium";
+  }
+
+  function extractJsonObject(text: string): string | null {
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const candidate = fenced ? fenced[1] : text;
+    const start = candidate.indexOf("{");
+    if (start === -1) return null;
+    let depth = 0;
+    let inStr = false;
+    let escape = false;
+    for (let i = start; i < candidate.length; i++) {
+      const ch = candidate[i];
+      if (escape) { escape = false; continue; }
+      if (ch === "\\") { escape = true; continue; }
+      if (ch === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) return candidate.slice(start, i + 1);
+      }
+    }
+    return null;
+  }
+
+  function parseForcesFromText(content: string): { forces: ExternalForce[]; summary: string; parseError?: string } {
+    let summary = "";
+    const forces: ExternalForce[] = [];
+    const jsonStr = extractJsonObject(content);
+    if (!jsonStr) {
+      return { forces, summary, parseError: "No JSON object found in model response" };
+    }
+    let parsed: any;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (e: any) {
+      console.error("[ExternalForces] JSON parse failed", e?.message);
+      return { forces, summary, parseError: `JSON parse error: ${e?.message || "invalid JSON"}` };
+    }
+    if (typeof parsed.summary === "string") summary = parsed.summary.slice(0, 1000);
+    if (!Array.isArray(parsed.forces)) {
+      return { forces, summary, parseError: "Model response missing 'forces' array" };
+    }
+    for (const f of parsed.forces) {
+      if (!f || typeof f !== "object" || !f.headline) continue;
+      const sources = Array.isArray(f.sources)
+        ? f.sources.filter((x: any) => typeof x === "string" && x.length < 200).slice(0, 4)
+        : [];
+      forces.push({
+        category: String(f.category || "Other").slice(0, 80),
+        headline: String(f.headline).slice(0, 200),
+        summary: String(f.summary || "").slice(0, 800),
+        impact: String(f.impact || f.impact_on_project || "").slice(0, 600),
+        severity: ["critical", "high", "medium", "low", "positive"].includes(f.severity)
+          ? f.severity
+          : severityFromText(`${f.headline} ${f.summary || ""}`),
+        horizon: String(f.horizon || f.timeframe || "Active").slice(0, 60),
+        sources,
+      });
+    }
+    return { forces, summary };
+  }
+
+  app.get("/api/projects/:id/external-forces", async (req, res) => {
+    const projectId = req.params.id;
+    const refresh = req.query.refresh === "1" || req.query.refresh === "true";
+    try {
+      const project = await storage.getProject(projectId);
+      if (!project) return res.status(404).json({ error: "Project not found" });
+
+      const cacheKey = projectId;
+      const cached = externalForcesCache.get(cacheKey);
+      if (!refresh && cached && Date.now() - cached.ts < FORCES_TTL_MS) {
+        return res.json({ ...cached.data, cached: true });
+      }
+
+      const bu = project.businessUnitId ? await storage.getBusinessUnit(project.businessUnitId) : null;
+      const company = await storage.getCompanyOverview();
+      const companyName = company?.companyName || "the company";
+      const industry = (company as any)?.industry || (bu as any)?.industry || "insurance / financial services";
+      const technology = inferTechnologyFromProject(project);
+      const region = inferRegion(bu, company);
+
+      const today = new Date().toISOString().slice(0, 10);
+      const sysPrompt = `You are a senior risk-intelligence analyst monitoring real-world current events that affect enterprise transformation programmes. You return ONLY valid JSON. Always cite specific organizations, dates, locations, and named events. Never invent — if you don't have a verifiable event, omit it.`;
+
+      const userQuery = `Today is ${today}. Identify the most material external real-world forces and current events (last 90 days, plus active multi-year situations) that could materially impact the following enterprise transformation programme.
+
+PROGRAMME CONTEXT:
+- Project: "${project.name}"
+- Description: ${project.description || "n/a"}
+- Sponsor company: ${companyName}
+- Industry: ${industry}
+- Business unit: ${bu?.name || "n/a"}
+- Technology stack focus: ${technology}
+- Region of execution: ${region}
+- Current SAFe stage: ${project.safeStage || "n/a"}
+
+Cover ALL these categories that have at least one real, verifiable event in the last 90 days or that are currently active. Skip categories with nothing material:
+1. Geopolitical & conflict (wars, sanctions, trade disputes affecting supply chains, vendor jurisdictions)
+2. Regulatory & policy (new EU/national regulation, supervisory actions, court rulings — e.g. EU AI Act, DORA, Solvency II, GDPR enforcements)
+3. Technology & vendor risk (model releases, vendor outages, M&A among hyperscalers/SaaS, deprecations, patent rulings)
+4. Cybersecurity & threat landscape (active campaigns, named breaches in peer firms, CVEs being exploited)
+5. Labor & workforce (strikes, union actions, talent shortages, hiring freezes in the sector)
+6. Macro / economic (interest-rate moves, inflation, FX, capital-market shifts that change ROI math)
+7. Climate / catastrophe (cat events, climate regulation, energy disruptions)
+8. Industry-specific (e.g. for insurance: reinsurance pricing, large losses, peer M&A; for banking: rate cuts, fraud waves; etc.)
+9. Public sentiment / reputational (named campaigns, NGO actions, viral incidents)
+
+Return a single JSON object with this exact shape:
+{
+  "summary": "2-3 sentence executive summary of the external risk picture for THIS programme right now",
+  "forces": [
+    {
+      "category": "one of: Geopolitical, Regulatory, Technology, Cybersecurity, Labor, Macro, Climate, Industry, Reputational",
+      "headline": "Specific named event with date — e.g. 'EU AI Act high-risk obligations enter force (2 Aug 2026)'",
+      "summary": "What is happening, who is involved, when, where — 1-3 sentences with specifics",
+      "impact": "Concrete, programme-specific consequence: what could break, what cost increase, which milestone slips, which stakeholder is affected",
+      "severity": "critical | high | medium | low | positive",
+      "horizon": "e.g. 'Active now', 'Next 30 days', 'Q3 2026', 'Multi-year'",
+      "sources": ["one or two short source labels e.g. 'Reuters 2026-04-12', 'EBA press release']
+    }
+  ]
+}
+
+Aim for 6-10 forces. Prioritise events with the strongest, most specific link to this exact programme's industry, technology, and region. No generic platitudes.`;
+
+      const { askPerplexityDirect, isQuotaExhausted, QuotaExhaustedError } = await import("./perplexityClient");
+
+      const baseFallback = (msg: string): ExternalForcesPayload => ({
+        projectId,
+        generatedAt: new Date().toISOString(),
+        cached: false,
+        industry,
+        technology,
+        region,
+        summary: msg,
+        forces: [],
+        citations: [],
+        error: msg,
+      });
+
+      if (isQuotaExhausted()) {
+        return res.json(baseFallback("AI research quota temporarily exhausted. Please try again later."));
+      }
+
+      let result: { content: string; citations: string[] } | null = null;
+      try {
+        result = await askPerplexityDirect(userQuery, sysPrompt);
+      } catch (e: any) {
+        if (e instanceof QuotaExhaustedError) {
+          return res.json(baseFallback("AI research quota exhausted. Please try again later."));
+        }
+        console.error("[ExternalForces] Perplexity call failed", e?.message);
+        return res.json(baseFallback(`Live AI research unavailable: ${e?.message || "unknown error"}`));
+      }
+
+      if (!result?.content) {
+        return res.json(baseFallback("Live external-force intelligence is temporarily unavailable. Please retry in a few minutes."));
+      }
+
+      const { forces, summary, parseError } = parseForcesFromText(result.content);
+      const safeCitations = (result.citations || []).filter(isSafeUrl).slice(0, 20);
+
+      if (parseError && forces.length === 0) {
+        return res.json({
+          ...baseFallback(`AI response could not be parsed: ${parseError}. Try refreshing.`),
+          citations: safeCitations,
+        });
+      }
+
+      const payload: ExternalForcesPayload = {
+        projectId,
+        generatedAt: new Date().toISOString(),
+        cached: false,
+        industry,
+        technology,
+        region,
+        summary: summary || "External-force scan completed.",
+        forces,
+        citations: safeCitations,
+      };
+
+      externalForcesCache.set(cacheKey, { ts: Date.now(), data: payload });
+      pruneForcesCache();
+      res.json(payload);
+    } catch (err: any) {
+      console.error("[ExternalForces] Error", err);
+      res.status(500).json({ error: err?.message || "Failed to fetch external forces" });
     }
   });
 

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { TrendingUp, TrendingDown, BarChart3, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { TrendingUp, TrendingDown, BarChart3, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw, Layers } from "lucide-react";
+import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -327,7 +328,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     <div className="space-y-6">
       <style>{PULSE_KEYFRAMES}</style>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-blue-500" />
             <span className="text-sm font-medium text-gray-600">VRO Metrics</span>
@@ -335,6 +336,10 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-purple-500" />
             <span className="text-sm font-medium text-gray-600">PMO Metrics</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 rounded-full bg-emerald-500" />
+            <span className="text-sm font-medium text-gray-600">Value Streams</span>
           </div>
         </div>
         {isLive && (
@@ -353,7 +358,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
         )}
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-blue-200">
             <BarChart3 className="h-4 w-4 text-blue-600" />
@@ -393,6 +398,8 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
             ))}
           </div>
         </div>
+
+        <ValueStreamsColumn />
       </div>
     </div>
   );

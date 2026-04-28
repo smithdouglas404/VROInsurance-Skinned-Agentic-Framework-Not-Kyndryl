@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
+import { RealWorldForcesPanel } from "@/components/RealWorldForcesPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -611,7 +612,7 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs defaultValue={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") || "overview"} className="space-y-6">
           <TabsList className="bg-white shadow-sm flex-wrap">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
             <TabsTrigger value="features" data-testid="tab-features">Features & Stories</TabsTrigger>
@@ -1363,6 +1364,7 @@ export default function ProjectDetailPage() {
           </TabsContent>
 
           <TabsContent value="external-forces" className="space-y-6">
+            <RealWorldForcesPanel projectId={params.id} />
             <ExternalInfluencesPanel projectId={params.id} />
           </TabsContent>
         </Tabs>
