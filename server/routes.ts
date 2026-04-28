@@ -1934,8 +1934,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return {
           ...p,
           featureCount: feats.length,
+          featureDoneCount: feats.filter((f: any) => f.status === 'done').length,
           storyCount: strs.length,
+          storyDoneCount: strs.filter((s: any) => s.status === 'done' || s.status === 'accepted').length,
           taskCount: tsks.length,
+          taskDoneCount: tsks.filter((t: any) => t.status === 'done').length,
           resourceCount: ress.length,
           dependencyCount: deps.length,
           riskCount: risks.length,
@@ -1980,8 +1983,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return {
           ...p,
           featureCount: feats.length,
+          featureDoneCount: feats.filter((f: any) => f.status === 'done').length,
           storyCount: strs.length,
+          storyDoneCount: strs.filter((s: any) => s.status === 'done' || s.status === 'accepted').length,
           taskCount: tsks.length,
+          taskDoneCount: tsks.filter((t: any) => t.status === 'done').length,
           resourceCount: ress.length,
           dependencyCount: deps.length,
           riskCount: risks.length,

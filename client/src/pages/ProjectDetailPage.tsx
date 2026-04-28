@@ -164,8 +164,17 @@ export default function ProjectDetailPage() {
       portfolioTheme: p.portfolioTheme || '',
       velocity: parseInt(p.velocity) || 0,
       totalFTE: (fullProject.resources || []).length,
-      qualityScore: 80,
-      burndownHealth: 75,
+      qualityScore: (() => {
+        const n = parseInt((p.predictability ?? '').toString().replace(/[^\d.]/g, ''), 10);
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 80;
+      })(),
+      burndownHealth: (() => {
+        const flow = parseInt((p.flowEfficiency ?? '').toString().replace(/[^\d.]/g, ''), 10);
+        if (Number.isFinite(flow)) return Math.max(0, Math.min(100, flow));
+        const pred = parseInt((p.predictability ?? '').toString().replace(/[^\d.]/g, ''), 10);
+        if (Number.isFinite(pred)) return Math.max(0, Math.min(100, pred));
+        return 75;
+      })(),
       financials: {
         budget: budgetTotal * 1000000,
         spent: budgetSpent * 1000000,

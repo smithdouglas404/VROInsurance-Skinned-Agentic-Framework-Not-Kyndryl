@@ -29,8 +29,11 @@ export interface APIProject {
   budgetUnit: string;
   createdAt: string;
   featureCount: number;
+  featureDoneCount?: number;
   storyCount: number;
+  storyDoneCount?: number;
   taskCount: number;
+  taskDoneCount?: number;
   resourceCount: number;
   dependencyCount: number;
   okrObjective?: string;
@@ -156,7 +159,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       total: Math.round((p.timelineTotal || 0) / 30), 
       unit: "months" 
     },
-    deliverables: { completed: p.featureCount || 0, total: (p.featureCount || 0) + 2 },
+    deliverables: { completed: p.featureDoneCount ?? 0, total: p.featureCount ?? 0 },
     risks: [],
     nextMilestone: p.nextMilestone || "",
     safe: {

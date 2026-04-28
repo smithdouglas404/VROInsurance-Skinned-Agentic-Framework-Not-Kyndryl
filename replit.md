@@ -342,3 +342,11 @@ The application includes production-ready API clients for 9 major PPM tools:
 - `ingestion_sessions`: AI-powered ingestion workflow state
 - `qa_reviews`: QA gate reviews with scores and recommendations
 - `clarifying_questions`: AI-generated questions and user answers
+## 2026-04-28 — Project Progress Tick-and-Tie
+
+Fixed Progress Summary cards across all 64 AXA projects so Features/Stories/Tasks/Burndown all reflect a consistent progress story.
+
+- `client/src/pages/ProjectDetailPage.tsx`: replaced hardcoded `qualityScore: 80, burndownHealth: 75` with safe parses of `predictability` / `flowEfficiency` (handles "0%", clamps 0–100, uses `Number.isFinite` so a real 0 isn't treated as missing).
+- `server/routes.ts` (`/api/projects/enriched` and `/api/projects/by-division/:id`): added `featureDoneCount`, `storyDoneCount`, `taskDoneCount` to enriched project payload.
+- `client/src/hooks/useProjects.ts`: removed synthetic `featureCount + 2` total; `deliverables` now uses real `featureDoneCount / featureCount`.
+- DB: aligned features/stories/tasks `status` for every AXA project so done counts ≈ round(total × `epic_progress`/100); 52 features, 169 stories, 382 tasks updated.
