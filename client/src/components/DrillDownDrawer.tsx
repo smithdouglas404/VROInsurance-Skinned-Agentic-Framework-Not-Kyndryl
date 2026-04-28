@@ -1772,7 +1772,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
   const displayData = metricDrilldown || projectDrilldown || safeDrilldown || drilldownData || fallbackDrilldown;
   
   // Rich drill-down for Governance & Risk entities (cards on /dashboard/governance)
-  const RISK_TYPES = new Set(['governance', 'risk-governance-framework', 'risk-category', 'sub-risk', 'emerging-risk', 'risk-alert', 'recommendation', 'action', 'alerts', 'climate-risk-category']);
+  const RISK_TYPES = new Set(['governance', 'risk-governance-framework', 'risk-category', 'sub-risk', 'emerging-risk', 'risk-alert', 'recommendation', 'action', 'alerts', 'climate-risk-category', 'defence-line', 'risk-profile', 'climate-risk', 'climate-example', 'climate-statement']);
   if (isContentUnavailable && RISK_TYPES.has(internalEntityType)) {
     return (
       <RiskGovernanceDrilldown
@@ -3042,6 +3042,120 @@ function RiskGovernanceDrilldown({
         </div>
       );
     }
+  } else if (entityType === 'defence-line') {
+    const lineNum = parseInt(entityId.replace(/^line-/, ''), 10);
+    const lines = riskData.threeLines || [];
+    const line = lines.find((l: any) => l.line === lineNum) || lines[lineNum - 1];
+    if (line) {
+      title = `Line ${lineNum}: ${line.name}`;
+      subtitle = 'Three Lines of Defense';
+      body = (
+        <div className="space-y-3">
+          <Card><CardContent className="pt-4 text-sm">{line.desc}</CardContent></Card>
+          {line.detail && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Scope & Responsibilities</CardTitle></CardHeader><CardContent className="text-sm text-gray-700">{line.detail}</CardContent></Card>}
+          {line.owners && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Owners</CardTitle></CardHeader><CardContent className="text-sm">{line.owners}</CardContent></Card>}
+          <Button variant="outline" size="sm" onClick={() => onNavigate('governance', 'risk-governance-framework')}><ArrowLeft className="h-3 w-3 mr-1" />Full governance framework</Button>
+        </div>
+      );
+    }
+  } else if (entityType === 'risk-profile') {
+    title = 'Risk Profile';
+    subtitle = `${companyName} — exposure radar across categories`;
+    const cats = riskData.categories || [];
+    body = (
+      <div className="space-y-3">
+        <Card><CardContent className="pt-4 text-sm text-gray-700">
+          The Risk Profile Radar visualises severity across {cats.length} active enterprise risk categories. Each axis measures the aggregated severity score of the sub-risks within that category.
+        </CardContent></Card>
+        <div className="space-y-2">
+          {cats.map((c: any) => {
+            const high = (c.subRisks || []).filter((r: any) => r.severity === 'high' || r.severity === 'critical').length;
+            const med = (c.subRisks || []).filter((r: any) => r.severity === 'medium').length;
+            const total = c.subRisks?.length || 0;
+            const score = total ? Math.round(((high * 3 + med * 2) / (total * 3)) * 100) : 0;
+            return (
+              <button key={c.id} onClick={() => onNavigate('risk-category', c.id)} className="w-full text-left p-3 border rounded hover:shadow-sm flex items-center justify-between" data-testid={`drill-profile-${c.id}`}>
+                <span className="text-sm font-medium">{c.name}</span>
+                <div className="flex items-center gap-2">
+                  <div className="w-32 h-2 bg-slate-200 rounded overflow-hidden"><div style={{ width: `${score}%`, background: score > 66 ? '#dc2626' : score > 33 ? '#f59e0b' : '#10b981' }} className="h-full" /></div>
+                  <span className="text-xs text-muted-foreground w-10 text-right">{score}%</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {riskData.overview?.cro && <div className="text-xs text-muted-foreground">Chief Risk Officer: <span className="font-medium text-gray-800">{riskData.overview.cro}</span></div>}
+      </div>
+    );
+  } else if (entityType === 'climate-risk') {
+    const idx = parseInt(entityId.replace(/^climate-/, ''), 10);
+    const cat = riskData.climateRiskCategories?.[idx];
+    if (cat) {
+      title = cat.category || cat.name || 'Climate Risk';
+      subtitle = cat.subtitle || 'Climate-related financial risk';
+      body = (
+        <div className="space-y-3">
+          {cat.description && <Card><CardContent className="pt-4 text-sm">{cat.description}</CardContent></Card>}
+          {cat.timeHorizon && <div className="flex gap-2"><Badge variant="outline">Horizon: {cat.timeHorizon}</Badge>{cat.materiality && <Badge variant="outline" className={sevColor(cat.materiality)}>Materiality: {cat.materiality}</Badge>}</div>}
+          {Array.isArray(cat.examples) && cat.examples.length > 0 && (
+            <div>
+              <h4 className="text-sm font-semibold text-muted-foreground mb-2">Examples</h4>
+              <div className="space-y-2">
+                {cat.examples.map((ex: any, j: number) => (
+                  <button key={j} onClick={() => onNavigate('climate-example', `climate-${idx}-example-${j}`)} className="w-full text-left p-3 border rounded hover:bg-slate-50" data-testid={`drill-climate-ex-${idx}-${j}`}>
+                    <div className="font-medium text-sm">{ex.title || ex.name || `Example ${j + 1}`}</div>
+                    {ex.description && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{ex.description}</p>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {cat.mitigation && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Mitigation</CardTitle></CardHeader><CardContent className="text-sm">{cat.mitigation}</CardContent></Card>}
+        </div>
+      );
+    }
+  } else if (entityType === 'climate-example') {
+    const m = entityId.match(/^climate-(\d+)-example-(\d+)$/);
+    if (m) {
+      const cat = riskData.climateRiskCategories?.[parseInt(m[1], 10)];
+      const ex = cat?.examples?.[parseInt(m[2], 10)];
+      if (ex) {
+        title = ex.title || ex.name || 'Climate Example';
+        subtitle = cat.category || cat.name || 'Climate Risk';
+        body = (
+          <div className="space-y-3">
+            {ex.description && <Card><CardContent className="pt-4 text-sm">{ex.description}</CardContent></Card>}
+            {ex.impact && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Impact</CardTitle></CardHeader><CardContent className="text-sm">{ex.impact}</CardContent></Card>}
+            {ex.geography && <div className="text-xs text-muted-foreground">Geography: <span className="font-medium text-gray-800">{ex.geography}</span></div>}
+            <Button variant="outline" size="sm" onClick={() => onNavigate('climate-risk', `climate-${m[1]}`)}><ArrowLeft className="h-3 w-3 mr-1" />Back to {cat.category || cat.name}</Button>
+          </div>
+        );
+      }
+    }
+  } else if (entityType === 'climate-statement') {
+    title = 'Climate Risk Statement';
+    subtitle = `${companyName} — climate risk position`;
+    const cats = riskData.climateRiskCategories || [];
+    body = (
+      <div className="space-y-3">
+        <Card><CardContent className="pt-4 text-sm text-gray-700">
+          {companyName} considers climate change a material driver of long-term financial risk across underwriting, investments, and operations. The framework integrates physical risks, transition risks, and liability risks into the Three Lines of Defense and the ORSA process.
+        </CardContent></Card>
+        {cats.length > 0 && (
+          <div>
+            <h4 className="text-sm font-semibold text-muted-foreground mb-2">{cats.length} climate risk categories tracked</h4>
+            <div className="space-y-2">
+              {cats.map((c: any, i: number) => (
+                <button key={i} onClick={() => onNavigate('climate-risk', `climate-${i}`)} className="w-full text-left p-3 border rounded hover:shadow-sm flex items-center justify-between" data-testid={`drill-climate-${i}`}>
+                  <span className="text-sm font-medium">{c.category || c.name}</span>
+                  <ChevronRight size={14} className="text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   } else if (entityType === 'alerts') {
     title = 'AI Risk Alerts';
     subtitle = `${aiAlerts.length} active`;
