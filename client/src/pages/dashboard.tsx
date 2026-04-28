@@ -577,11 +577,8 @@ function DashboardContent() {
               transition={{ duration: 0.3 }}
             >
               <h1 className="text-2xl font-semibold text-foreground tracking-tight" data-testid="text-dashboard-title">
-                Command Center
+                Portfolio Command Center
               </h1>
-              <p className="text-sm text-muted-foreground max-w-3xl">
-                AI-powered Insights supporting Enterprise Transformation and Project Execution
-              </p>
             </motion.div>
           </div>
         )}
