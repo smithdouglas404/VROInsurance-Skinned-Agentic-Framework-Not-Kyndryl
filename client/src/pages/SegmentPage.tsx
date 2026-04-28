@@ -50,14 +50,11 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   const isBillion = (unitLower.endsWith('bn') || unitLower.endsWith('b')) && (unitStr.startsWith(sym) || unitStr.startsWith('$') || unitStr.startsWith('S/'));
   
   if (isMoney) {
-    if (numValue >= 1000) {
-      return `${sym}${(numValue / 1000).toFixed(2)}B`;
-    }
-    return `${sym}${numValue.toFixed(1)}M`;
+    return formatMoney(numValue);
   }
   
   if (isBillion) {
-    return `${sym}${numValue.toFixed(2)}B`;
+    return formatMoney(numValue * 1000);
   }
   
   if (unitStr === '%' || unitStr === '% reduction') {

@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompanyOverview, useClimateData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { formatMoney } from "@/lib/formatters";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
 
 export default function SustainabilityPage() {
@@ -111,7 +112,7 @@ export default function SustainabilityPage() {
   }
 
   // Safe formatters
-  const fmtMoney = (v: any) => (v == null ? '—' : `${cs}${Number(v).toLocaleString()}M`);
+  const fmtMoney = (v: any) => (v == null ? '—' : formatMoney(Number(v) || 0));
   const fmtNum = (v: any) => (v == null ? '—' : Number(v).toLocaleString());
   const netZeroYear = climateData?.headline?.netZeroTargetYear ?? null;
   const warmestYear = climateData?.context?.warmestYearOnRecord ?? null;
@@ -703,7 +704,7 @@ export default function SustainabilityPage() {
             <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => handleDrillDown('sdg-investments', 'sdg-chart-001')} data-testid="card-sdg-investments">
               <CardHeader>
                 <CardTitle>Investment Portfolio — Climate Exposure</CardTitle>
-                <CardDescription>{sdgTotal != null ? `${cs}${sdgTotal.toLocaleString()}M deployed across sustainable / climate-aligned themes` : 'DB-sourced portfolio exposure (Coal, Oil & Gas, Green, Decarbonization)'}</CardDescription>
+                <CardDescription>{sdgTotal != null ? `${formatMoney(Number(sdgTotal) || 0)} deployed across sustainable / climate-aligned themes` : 'DB-sourced portfolio exposure (Coal, Oil & Gas, Green, Decarbonization)'}</CardDescription>
               </CardHeader>
               <CardContent>
                 {investmentPortfolioData.length > 0 ? (

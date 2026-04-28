@@ -146,9 +146,12 @@ export function formatValueWithUnit(value: number, unit: string): string {
   if (hasCurrencyPrefix || lcUnit === 'gbp m') {
     const prefixLen = currencyPrefixes.find(p => unit.startsWith(p))?.length || 1;
     const suffix = hasCurrencyPrefix ? unit.slice(prefixLen).toLowerCase().trim() : unit.slice(4).toLowerCase().trim();
-    if (suffix === 'm') return fmtPrefix(sym, `${value}M`);
-    if (suffix === 'bn' || suffix === 'b') return fmtPrefix(sym, `${value}B`);
-    if (suffix === 'k') return fmtPrefix(sym, `${value}K`);
+    // Currency-with-magnitude: route through formatMoney so values auto-promote
+    // (e.g. 1405.89999...M -> €1.41B, 10058M -> €10.06B) and floating point
+    // precision artifacts never reach the UI.
+    if (suffix === 'm') return formatMoney(value);
+    if (suffix === 'bn' || suffix === 'b') return formatMoney(value * 1000);
+    if (suffix === 'k') return formatMoney(value / 1000);
     if (suffix === '') return fmtPrefix(sym, `${value}`);
     return fmtPrefix(sym, `${value}${suffix.toUpperCase()}`);
   }

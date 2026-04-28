@@ -42,7 +42,7 @@ import {
   Globe,
   Info
 } from "lucide-react";
-import { formatValueInMillions } from "@/lib/formatters";
+import { formatValueInMillions, formatMoney } from "@/lib/formatters";
 
 import { cssVar } from "@/lib/designTokens";
 
@@ -58,8 +58,8 @@ function CorporateKPIs() {
       label: "Total Premiums", 
       value: lgAnnualReportData.prtVolume.actual2025,
       unit: lgAnnualReportData.prtVolume.unit,
-      baseline: `2024: ${cs()}${lgAnnualReportData.prtVolume.baseline2024}bn`,
-      target: `Target: ${cs()}${lgAnnualReportData.prtVolume.target2027}bn`,
+      baseline: `2024: ${formatMoney((Number(lgAnnualReportData.prtVolume.baseline2024) || 0) * 1000)}`,
+      target: `Target: ${formatMoney((Number(lgAnnualReportData.prtVolume.target2027) || 0) * 1000)}`,
       progress: Math.round((lgAnnualReportData.prtVolume.actual2025 / lgAnnualReportData.prtVolume.target2027) * 100),
       color: "text-[var(--color-brand-primary)]",
       source: lgAnnualReportData.prtVolume.source
@@ -268,7 +268,7 @@ function AUMBreakdownChart() {
                 ))}
               </Pie>
               <RechartsTooltip 
-                formatter={(value: number) => [`${cs()}${value}bn`, '']}
+                formatter={(value: number) => [formatMoney((Number(value) || 0) * 1000), '']}
               />
             </PieChart>
           </ResponsiveContainer>
@@ -311,7 +311,7 @@ function GlobalPRTChart() {
             <div key={i}>
               <div className="flex justify-between text-sm mb-1">
                 <span>{d.region}</span>
-                <span className="font-medium">{cs()}{d.value}bn</span>
+                <span className="font-medium">{formatMoney((Number(d.value) || 0) * 1000)}</span>
               </div>
               <div className="w-full bg-gray-200 rounded-full h-3">
                 <div 

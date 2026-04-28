@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatMoney } from '../lib/formatters';
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -611,10 +612,16 @@ export function KPIAttributionPanel() {
   const formatValueWithUnit = (value: string | null, unit: string | null): string => {
     if (!value) return '—';
     const u = unit || '';
-    if (u === '€m' || u === '€M') return `€${value}M`;
-    if (u === '€bn' || u === '€B') return `€${value}B`;
-    if (u === `${cs()}m` || u === `${cs()}M`) return `${cs()}${value}M`;
-    if (u === `${cs()}B`) return `${cs()}${value}B`;
+    const numeric = Number(value);
+    const isNum = !isNaN(numeric) && isFinite(numeric);
+    // Currency-with-magnitude → route through formatMoney so values auto-promote
+    // (e.g. 10058M -> €10.06B) and floating point precision artifacts never reach the UI.
+    if (isNum && (u === '€m' || u === '€M' || u === `${cs()}m` || u === `${cs()}M`)) {
+      return formatMoney(numeric);
+    }
+    if (isNum && (u === '€bn' || u === '€B' || u === `${cs()}B`)) {
+      return formatMoney(numeric * 1000);
+    }
     if (u === '%') return `${value}%`;
     if (u === '€') return `€${value}`;
     if (u === 'pts') return `${value} pts`;

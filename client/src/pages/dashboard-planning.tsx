@@ -393,11 +393,11 @@ export default function PlanningDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Budget Status</p>
-                    <p className="text-2xl font-bold text-blue-600">{liveData.metrics.realizedValue ? `${cs()}${liveData.metrics.realizedValue}M` : (totalSpent >= 1000 ? `${cs()}${(totalSpent / 1000).toFixed(2)}B` : `${cs()}${totalSpent.toFixed(1)}M`)}</p>
+                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</p>
                   </div>
                   <BarChart3 className="h-8 w-8 text-blue-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">of {cs()}{liveData.metrics.totalValue || totalBudget}M planned</p>
+                <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
               </CardContent>
             </Card>
             <Card className="relative transition-shadow" data-testid="metric-deadlines">

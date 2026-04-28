@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/formatters";
 
 interface ImpactedMetric {
   id: string;
@@ -65,8 +66,7 @@ const HEALTH_STYLES: Record<ValueStreamCard["health"], { dot: string; chip: stri
 };
 
 function fmtBudget(m: number): string {
-  if (m >= 999.5) return `€${(m / 1000).toFixed(2)}B`;
-  return `€${m}M`;
+  return formatMoney(Number(m) || 0);
 }
 
 function fmtMetric(m: ImpactedMetric): string {

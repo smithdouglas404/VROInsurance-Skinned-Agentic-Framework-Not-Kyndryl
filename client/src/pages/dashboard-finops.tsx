@@ -76,15 +76,15 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
             <p className="text-xs text-gray-500">Budget</p>
-            <p className="font-bold">{cs()}{category.budget}M</p>
+            <p className="font-bold">{formatMoney(Number(category.budget) || 0)}</p>
           </div>
           <div>
             <p className="text-xs text-gray-500">YTD Spend</p>
-            <p className="font-bold">{cs()}{category.spent}M</p>
+            <p className="font-bold">{formatMoney(Number(category.spent) || 0)}</p>
           </div>
           <div>
             <p className="text-xs text-gray-500">Forecast</p>
-            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>{cs}{category.forecast}M</p>
+            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>{formatMoney(Number(category.forecast) || 0)}</p>
           </div>
         </div>
         <Progress value={(category.spent / category.budget) * 100} className="h-1.5 mt-3" />
@@ -150,7 +150,7 @@ function SavingsOpportunityCard({ opportunity, mode }: { opportunity: Transforme
         </div>
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xl font-bold text-green-600">{opportunity.potential >= 1000 ? `${cs()}${(opportunity.potential / 1000).toFixed(2)}B` : `${cs()}${opportunity.potential.toFixed(1)}M`}</p>
+            <p className="text-xl font-bold text-green-600">{formatMoney(Number(opportunity.potential) || 0)}</p>
             <p className="text-xs text-gray-500">potential savings</p>
           </div>
           <div className="text-right">
@@ -366,7 +366,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Savings Identified</p>
-                    <p className="text-2xl font-bold text-purple-600">{totalSavings >= 1000 ? `${cs()}${(totalSavings / 1000).toFixed(2)}B` : `${cs()}${totalSavings.toFixed(1)}M`}</p>
+                    <p className="text-2xl font-bold text-purple-600">{formatMoney(Number(totalSavings) || 0)}</p>
                   </div>
                   <PieChart className="h-8 w-8 text-purple-200" />
                 </div>
