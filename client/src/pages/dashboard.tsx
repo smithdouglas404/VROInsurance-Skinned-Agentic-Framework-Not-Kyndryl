@@ -509,10 +509,11 @@ function DashboardContent() {
     }
   }, []);
 
-  // Always redirect to VRO dashboard on initial load
+  // Legacy /dashboard/pmo URLs redirect to the project list (Ingestion).
+  // The PMO project list lives there now; we no longer bounce users to /dashboard.
   useEffect(() => {
     if (location === '/dashboard/pmo') {
-      navigate('/dashboard', { replace: true });
+      navigate('/ingestion', { replace: true });
     }
   }, []);
   
@@ -662,9 +663,15 @@ function DashboardContent() {
                           if (matched.length === 1) {
                             navigate(`/project/${matched[0].id}`);
                           } else {
-                            // Preserve division context when falling back to PMO list
+                            // Preserve division context — open the segment page
+                            // directly on its Projects tab so the user lands in
+                            // the in-context project list instead of being bounced.
                             const divisionId = (alertData as any)?.divisionId;
-                            navigate(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                            if (divisionId) {
+                              navigate(`/segment/${encodeURIComponent(divisionId)}?tab=projects&fromTab=portfolios`);
+                            } else {
+                              navigate('/ingestion');
+                            }
                           }
                         } else if (action === 'View KPI Dashboard') {
                           navigate('/dashboard/finops');

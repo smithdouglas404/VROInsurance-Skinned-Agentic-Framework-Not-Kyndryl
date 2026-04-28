@@ -1531,15 +1531,30 @@ export default function SegmentPage() {
                         ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean)
                         : [];
                       const matched = namesFromDesc
-                        .map(n => enrichedProjects.find(p => p.name.toLowerCase() === n.toLowerCase()))
+                        .map(n => {
+                          const lower = n.toLowerCase();
+                          return (
+                            enrichedProjects.find(p => p.name.toLowerCase() === lower) ||
+                            enrichedProjects.find(p => p.name.toLowerCase().startsWith(lower)) ||
+                            enrichedProjects.find(p => lower.startsWith(p.name.toLowerCase()))
+                          );
+                        })
                         .filter((p): p is NonNullable<typeof p> => !!p);
                       if (matched.length === 1) {
                         // Exactly one project named — go straight to it
                         handleDrillDown('project', matched[0].id);
                       } else {
-                        // Zero or multiple — go to the PMO project list filtered by this division
-                        const divisionId = (alertData as any)?.divisionId || division.id;
-                        setLocation(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                        // Zero or multiple — switch to the Projects tab on this same
+                        // segment page so the user sees the in-context list instead
+                        // of being bounced to the main dashboard.
+                        setActiveTab('projects');
+                        if (matched.length > 1) {
+                          setStageFilter('all');
+                        }
+                        setTimeout(() => {
+                          document.querySelector('[data-testid="tab-projects"]')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 50);
                       }
                     } else if (actionLabel === 'View KPI Dashboard') {
                       setLocation('/dashboard/finops');
