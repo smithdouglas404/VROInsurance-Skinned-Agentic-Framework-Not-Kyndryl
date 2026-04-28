@@ -16,7 +16,7 @@ import { getStageLabel, type EnrichedProject } from '@/lib/projects';
 import { useEnrichedProjects } from '@/hooks/useProjects';
 import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/usePortfolioData';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
-import { formatValueWithUnit } from '@/lib/formatters';
+import { formatValueWithUnit, formatRoiCompact, formatRoi } from '@/lib/formatters';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { useRiskData, useAIAlerts } from '@/hooks/useCompanyData';
 
@@ -1921,9 +1921,15 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                               <span className="text-[10px] font-bold text-teal-700">VRO VALUE</span>
                             </div>
                             <div className="space-y-2">
-                              <div className="flex justify-between items-baseline">
+                              <div className="flex justify-between items-baseline gap-2">
                                 <span className="text-xs text-teal-600">ROI</span>
-                                <span className="text-sm font-bold text-teal-700">{enrichedProject.expectedROI}</span>
+                                <span
+                                  className="text-sm font-bold text-teal-700 truncate"
+                                  title={formatRoi(enrichedProject.expectedROI)}
+                                  data-testid={`text-drawer-roi-${enrichedProject.id}`}
+                                >
+                                  {formatRoiCompact(enrichedProject.expectedROI)}
+                                </span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>

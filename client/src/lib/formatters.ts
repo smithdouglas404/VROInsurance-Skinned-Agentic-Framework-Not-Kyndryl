@@ -114,6 +114,27 @@ export function formatDisplayValue(value: number, isInMillions: boolean = true):
   return formatLargeNumber(value);
 }
 
+/**
+ * Extracts a compact ROI label (e.g. "28.7% IRR") from a substantive ROI string
+ * like "€126m NPV · 28.7% IRR · 2.7-yr payback (NBV margin uplift)".
+ * Falls back to the raw string when no IRR is present, or "—" when blank.
+ */
+export function formatRoiCompact(roi: string | null | undefined, fallback: string = "—"): string {
+  if (!roi || !roi.trim()) return fallback;
+  const irrMatch = roi.match(/(\d+(?:\.\d+)?)\s*%\s*IRR/i);
+  if (irrMatch) return `${irrMatch[1]}% IRR`;
+  const pctMatch = roi.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (pctMatch) return `${pctMatch[1]}%`;
+  return roi.length > 28 ? roi.slice(0, 25) + "…" : roi;
+}
+
+/**
+ * Returns a non-empty ROI string for display, falling back to "—" when blank.
+ */
+export function formatRoi(roi: string | null | undefined, fallback: string = "—"): string {
+  return roi && roi.trim() ? roi : fallback;
+}
+
 export function formatValueWithUnit(value: number, unit: string): string {
   const sym = getSymbol();
   const lcUnit = unit.toLowerCase();

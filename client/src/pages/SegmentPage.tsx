@@ -15,7 +15,7 @@ import { useAIAlerts, useBenchmarks, useFullDivision, useRiskData } from "@/hook
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
-import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit } from "@/lib/formatters";
+import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoiCompact, formatRoi } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
@@ -1207,7 +1207,13 @@ export default function SegmentPage() {
                             </Badge>
                           </div>
                         </div>
-                        <span className="text-lg font-bold text-green-600">{project.expectedROI}</span>
+                        <span
+                          className="text-lg font-bold text-green-600 whitespace-nowrap"
+                          title={formatRoi(project.expectedROI)}
+                          data-testid={`text-project-roi-${project.id}`}
+                        >
+                          {formatRoiCompact(project.expectedROI)}
+                        </span>
                       </div>
                     </CardHeader>
                     <CardContent className="pt-2">
@@ -1224,7 +1230,13 @@ export default function SegmentPage() {
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <span className="text-[10px] text-teal-600 block">Expected</span>
-                              <span className="text-sm font-bold text-teal-700">{project.expectedROI}</span>
+                              <span
+                                className="text-sm font-bold text-teal-700 truncate block"
+                                title={formatRoi(project.expectedROI)}
+                                data-testid={`text-project-vro-roi-${project.id}`}
+                              >
+                                {formatRoiCompact(project.expectedROI)}
+                              </span>
                             </div>
                             <div>
                               <span className="text-[10px] text-teal-600 block">Epic</span>
