@@ -267,6 +267,7 @@ export default function SegmentPage() {
   const { data: industryBenchmarks } = useBenchmarks();
   const { data: riskData } = useRiskData();
   const [riskReportAlert, setRiskReportAlert] = useState<typeof aiAlerts[number] | null>(null);
+  const [activeTab, setActiveTab] = useState<string>("overview");
   const { buPortfolios } = useBUPortfolios();
   const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
@@ -503,7 +504,7 @@ export default function SegmentPage() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
             <TabsTrigger value="outcomes" data-testid="tab-outcomes">Outcomes & Alignment</TabsTrigger>
@@ -737,16 +738,33 @@ export default function SegmentPage() {
                                   const desc = alert.description || '';
                                   const afterColon = desc.split(/:\s*/).slice(1).join(': ');
                                   const cleaned = afterColon.replace(/\s+and\s+\d+\s+more\.?\s*$/i, '').replace(/\.\s*$/, '');
-                                  const namesFromDesc = cleaned ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean) : [];
+                                  const namesFromDesc = cleaned
+                                    ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean)
+                                    : [];
                                   const matched = namesFromDesc
-                                    .map(n => enrichedProjects.find(p => p.name.toLowerCase() === n.toLowerCase()))
+                                    .map(n => {
+                                      const lower = n.toLowerCase();
+                                      return (
+                                        enrichedProjects.find(p => p.name.toLowerCase() === lower) ||
+                                        enrichedProjects.find(p => p.name.toLowerCase().startsWith(lower)) ||
+                                        enrichedProjects.find(p => lower.startsWith(p.name.toLowerCase()))
+                                      );
+                                    })
                                     .filter((p): p is NonNullable<typeof p> => !!p);
                                   if (matched.length === 1) {
                                     handleDrillDown('project', matched[0].id);
-                                  } else {
-                                    const divisionId = (alert as any)?.divisionId || division.id;
-                                    setLocation(`/dashboard/pmo${divisionId ? `?division=${encodeURIComponent(divisionId)}` : ''}`);
+                                    return;
                                   }
+                                  // Multiple (or zero parsed) matches → switch to the Projects tab
+                                  // on this same segment page so the user sees the in-context list.
+                                  setActiveTab('projects');
+                                  if (matched.length > 1) {
+                                    setStageFilter('all');
+                                  }
+                                  setTimeout(() => {
+                                    document.querySelector('[data-testid="tab-projects"]')
+                                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                  }, 50);
                                   return;
                                 }
                                 setRiskReportAlert(alert);
