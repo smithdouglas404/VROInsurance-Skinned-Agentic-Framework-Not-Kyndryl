@@ -45,6 +45,26 @@ import * as path from "path";
 
 function cs() { return getServerCurrencySymbol(); }
 
+// Tolerantly parse the `key_results` column on division_okrs.
+// Some seed data stores a JSON array of strings, others store a single string
+// like "KR1: ...; KR2: ...; KR3: ...". Returns an array of trimmed strings either way.
+function parseKeyResults(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((x) => String(x));
+  if (raw == null) return [];
+  const s = String(raw).trim();
+  if (!s) return [];
+  if (s.startsWith('[') || s.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed)) return parsed.map((x) => String(x));
+      if (parsed && typeof parsed === 'object') return Object.values(parsed).map((x) => String(x));
+    } catch {
+      /* fall through to splitter */
+    }
+  }
+  return s.split(/;\s*|\n+/).map((part) => part.trim()).filter(Boolean);
+}
+
 function buildClimateInsights(metrics: any[], companyName: string): Array<{type: string; severity: string; title: string; body: string; sources: string[]}> {
   const m = (cat: string, name: string) => metrics.find(x => x.category === cat && (x.metricName === name || x.name === name));
   const out: Array<{type: string; severity: string; title: string; body: string; sources: string[]}> = [];
@@ -1666,19 +1686,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               category: k.status ?? 'on-track',
             })),
             okrs: okrsList.map(o => {
-              let parsedKRs: Array<{ id: string; result: string; progress: number; target: string; unit: string }> = [];
-              if (o.keyResults) {
-                try {
-                  const raw = JSON.parse(o.keyResults);
-                  parsedKRs = Array.isArray(raw) ? raw.map((kr: any, idx: number) => ({
-                    id: kr.id ?? `${o.id}-kr-${idx}`,
-                    result: kr.result ?? kr.name ?? kr.description ?? '',
-                    progress: kr.progress ?? 0,
-                    target: kr.target ?? '',
-                    unit: kr.unit ?? '',
-                  })) : [];
-                } catch { /* ignore parse errors */ }
-              }
+              // Tolerate both JSON arrays and plain-text "KR1: ...; KR2: ..." rows
+              // by routing through the shared parseKeyResults helper, then shaping
+              // the output to the dashboard's expected schema.
+              const parsed = parseKeyResults(o.keyResults);
+              const parsedKRs = parsed.map((kr: any, idx: number) => ({
+                id: kr.id ?? `${o.id}-kr-${idx}`,
+                result: kr.result ?? kr.name ?? kr.description ?? '',
+                progress: typeof kr.progress === 'number' ? kr.progress : 0,
+                target: kr.target ?? '',
+                unit: kr.unit ?? '',
+              }));
               return {
                 id: o.id,
                 objective: o.objective,
@@ -3834,7 +3852,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             })),
             okrs: okrs.map(o => ({
               objective: o.objective,
-              keyResults: typeof o.keyResults === 'string' ? JSON.parse(o.keyResults) : o.keyResults,
+              keyResults: parseKeyResults(o.keyResults),
               owner: o.owner,
               dueDate: o.dueDate,
             })),
@@ -3884,7 +3902,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         })),
         okrs: okrs.map(o => ({
           objective: o.objective,
-          keyResults: typeof o.keyResults === 'string' ? JSON.parse(o.keyResults) : o.keyResults,
+          // Use the tolerant parser so plain-text "KR1: ...; KR2: ..." rows
+          // (the format used by the AXA seed data) don't blow up the endpoint.
+          keyResults: parseKeyResults(o.keyResults),
           owner: o.owner,
           dueDate: o.dueDate,
         })),

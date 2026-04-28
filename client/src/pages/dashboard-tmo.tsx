@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Repeat, Users, TrendingUp, Target, CheckCircle2, 
+  Repeat, Users, Target, CheckCircle2, Flag,
   AlertTriangle, ChevronDown, ChevronRight, Bot,
-  Building2, Calendar, Shield, Brain, AlertCircle, RefreshCw
+  Building2, Calendar, Shield, Brain, AlertCircle, RefreshCw,
+  Compass, Gauge, Sparkles
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,9 +30,101 @@ import {
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
-import { formatValueInMillions } from "@/lib/formatters";
+import { formatValueInMillions, formatMoney } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
+
+// ---------- Strategic plan helpers ----------
+
+// Parse "2024-2026" / "2024–2026" into a [startYear, endYear] tuple. Falls back
+// gracefully when the plan period is missing or malformed.
+function parsePlanPeriod(period: string | undefined): { startYear: number; endYear: number } | null {
+  if (!period) return null;
+  const m = period.match(/(\d{4}).*?(\d{4})/);
+  if (!m) return null;
+  const startYear = parseInt(m[1], 10);
+  const endYear = parseInt(m[2], 10);
+  if (!Number.isFinite(startYear) || !Number.isFinite(endYear) || endYear < startYear) return null;
+  return { startYear, endYear };
+}
+
+// Given today's date and a plan period, compute the % of the plan elapsed (0-100)
+// plus a friendly month-counter for headline display.
+function computePlanProgress(period: string | undefined, today: Date = new Date()) {
+  const parsed = parsePlanPeriod(period);
+  if (!parsed) return { percent: 0, monthsElapsed: 0, totalMonths: 0, label: '—' };
+  const start = new Date(parsed.startYear, 0, 1);
+  const end = new Date(parsed.endYear + 1, 0, 1); // exclusive end (Jan 1 after final year)
+  const totalMonths = (parsed.endYear - parsed.startYear + 1) * 12;
+  const elapsedMs = today.getTime() - start.getTime();
+  const totalMs = end.getTime() - start.getTime();
+  const percentRaw = (elapsedMs / totalMs) * 100;
+  const percent = Math.max(0, Math.min(100, Math.round(percentRaw)));
+  const monthsElapsedRaw = Math.floor(((today.getFullYear() - parsed.startYear) * 12) + today.getMonth() + 1);
+  const monthsElapsed = Math.max(0, Math.min(totalMonths, monthsElapsedRaw));
+  return {
+    percent,
+    monthsElapsed,
+    totalMonths,
+    label: `Month ${monthsElapsed} of ${totalMonths}`,
+  };
+}
+
+// Build a logistic S-curve sparkline path that asymptotes at `target` and
+// passes through (todayX, current) so the rendered "today" marker always sits
+// exactly on the curve. We solve for the logistic midpoint required to make
+// the curve hit the current adoption at 70% horizontal travel:
+//
+//   current = target * sigmoid((todayX - mid) / k)
+//   => mid = todayX - k * logit(current / target)
+//
+// where logit(p) = ln(p / (1-p)). Edge cases (current == 0 or current >= target)
+// fall back to a clamped midpoint so the curve still draws cleanly.
+//
+// Returns the path `d` value plus the (x, y) coordinates of the today marker
+// so callers don't have to recompute and risk drifting off the curve.
+function buildSCurvePath(
+  current: number,        // 0-100
+  target: number,         // 0-100
+  width: number,
+  height: number,
+  points = 24,
+): { d: string; todayX: number; todayY: number } {
+  const k = 0.18;                         // logistic steepness (in normalized units)
+  const todayXNorm = 0.7;                 // today sits at 70% of horizontal travel
+  const safeTarget = Math.max(1, target); // avoid divide-by-zero on missing target
+  const ratio = Math.min(0.98, Math.max(0.02, current / safeTarget));
+  const logit = Math.log(ratio / (1 - ratio));
+  const mid = todayXNorm - k * logit;
+  const yScale = safeTarget / 100;
+  const sample = (x: number) => 1 / (1 + Math.exp(-(x - mid) / k));
+  const segments: string[] = [];
+  for (let i = 0; i <= points; i++) {
+    const t = i / points;
+    const yNorm = sample(t) * yScale;
+    const px = t * width;
+    const py = height - yNorm * height;
+    segments.push(`${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`);
+  }
+  const todayX = todayXNorm * width;
+  const todayY = height - sample(todayXNorm) * yScale * height;
+  return { d: segments.join(' '), todayX, todayY };
+}
+
+// Match an initiative to one of the strategic plan's pillars by keyword overlap,
+// returning the pillar index (or -1 if none matches strongly enough).
+function pillarIndexForInitiative(initiative: TransformedInitiative, pillars: Array<{ name: string }>): number {
+  if (!pillars.length) return -1;
+  const text = `${initiative.name} ${initiative.description} ${initiative.division}`.toLowerCase();
+  let bestIdx = -1;
+  let bestScore = 0;
+  pillars.forEach((p, idx) => {
+    const tokens = p.name.toLowerCase().split(/\s+/).filter((t) => t.length > 3);
+    const score = tokens.reduce((acc, t) => (text.includes(t) ? acc + 1 : acc), 0);
+    if (score > bestScore) { bestScore = score; bestIdx = idx; }
+  });
+  return bestScore > 0 ? bestIdx : -1;
+}
 
 function NavBar() {
   return (
@@ -51,10 +144,22 @@ function NavBar() {
 
 function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetric, mode: DataMode }) {
   const [expanded, setExpanded] = useState(false);
-  const progressPercent = (metric.adoption / metric.target) * 100;
+  // Sparkline geometry. We render a logistic S-curve that targets the segment's
+  // own target adoption %, with the "today" marker placed where the segment
+  // currently sits on its trajectory.
+  const W = 120;
+  const H = 36;
+  // The path generator returns the today marker coordinates already projected
+  // onto the curve, so the dot is guaranteed to sit exactly where the line
+  // crosses today's progress.
+  const { d: path, todayX, todayY } = useMemo(
+    () => buildSCurvePath(metric.adoption, metric.target, W, H),
+    [metric.adoption, metric.target],
+  );
+  const onTrack = metric.adoption / Math.max(1, metric.target) >= 0.85;
 
   return (
-    <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all">
+    <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all" data-testid={`adoption-card-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>
       <div 
         className="p-3 cursor-pointer"
         onClick={() => setExpanded(!expanded)}
@@ -63,19 +168,25 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(!expanded); } }}
       >
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            {expanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
-            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: metric.color }} />
-            <span className="font-medium text-sm">{metric.division}</span>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            {expanded ? <ChevronDown className="h-4 w-4 text-gray-400 shrink-0" /> : <ChevronRight className="h-4 w-4 text-gray-400 shrink-0" />}
+            <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: metric.color }} />
+            <span className="font-medium text-sm truncate">{metric.division}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-teal-600">{metric.adoption}%</span>
-            <span className="text-xs text-gray-400">/ {metric.target}%</span>
+          <svg width={W} height={H} className="shrink-0" aria-hidden="true">
+            <path d={path} fill="none" stroke={metric.color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
+            {/* Target line at 100% of target */}
+            <line x1={0} y1={H - (metric.target / 100) * H} x2={W} y2={H - (metric.target / 100) * H} stroke="#cbd5e1" strokeDasharray="2 3" strokeWidth={0.75} />
+            {/* Today marker */}
+            <circle cx={todayX} cy={todayY} r={3} fill={onTrack ? '#16a34a' : '#dc2626'} />
+          </svg>
+          <div className="flex flex-col items-end shrink-0">
+            <span className={`text-base font-bold ${onTrack ? 'text-teal-600' : 'text-amber-600'}`} data-testid={`adoption-pct-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>{metric.adoption}%</span>
+            <span className="text-[10px] text-gray-400">target {metric.target}%</span>
           </div>
         </div>
-        <Progress value={progressPercent > 100 ? 100 : progressPercent} className="h-1.5" />
-        <div className="flex items-center justify-between text-xs text-gray-500 mt-1">
+        <div className="flex items-center justify-between text-[11px] text-gray-500 mt-1.5 ml-7">
           <span>{metric.users.toLocaleString()} users</span>
           <span className={metric.trend.startsWith('+') ? 'text-green-600 font-medium' : 'text-red-600'}>{metric.trend}</span>
         </div>
@@ -306,19 +417,23 @@ export default function TMODashboard() {
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
-  const { companyName } = useCompanyConfig();
+  const companyConfig = useCompanyConfig();
+  const { companyName, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
+  const planName = strategicPlan?.name || 'Strategic Transformation Plan';
+  const planPillars = strategicPlan?.pillars || [];
+  const planFinancialTargets = strategicPlan?.financialTargets || {};
+  const planProgress = useMemo(() => computePlanProgress(strategicPlanPeriod), [strategicPlanPeriod]);
 
   // Update page context for Ask PM
   useEffect(() => {
     setPageContext({
       pageType: 'dashboard',
       entityId: 'tmo',
-      entityName: 'Transformation Operations Hub',
-      breadcrumb: ['Dashboard', 'TMO']
+      entityName: `${planName} — Transformation Hub`,
+      breadcrumb: ['Dashboard', 'Transformation']
     });
-  }, [setPageContext]);
+  }, [setPageContext, planName]);
 
-  const { isDefault } = useCompanyConfig();
   const handleDrillDown = (entityType: string, entityId: string) => {
     if (entityType === 'metric' && !isDefault) return;
     setDrillDownEntity({ type: entityType, id: entityId });
@@ -326,7 +441,51 @@ export default function TMODashboard() {
   };
   
   const { adoptionMetrics, initiatives, companyMetrics, isLoading, error } = useTMOData();
-  
+
+  // Derived metrics & sorted/grouped collections.
+  // IMPORTANT: declare all hooks before any early `return` so React's hook
+  // ordering remains stable across renders (otherwise the loading→loaded
+  // transition triggers "rendered more hooks than previous render").
+  const valueAtStakeM = useMemo(
+    () => initiatives.reduce(
+      (sum, i) => sum + (i.valueImpact?.revenueImpact || 0) + (i.valueImpact?.costSavings || 0),
+      0,
+    ),
+    [initiatives],
+  );
+
+  // Score initiatives by criticality so the most important ones surface first.
+  // Criticality = (value impact in M) × (status weight) × (1 + impactedUsers/100k pressure)
+  const initiativesByCriticality = useMemo(() => {
+    const statusWeight = (s: string) => (s === 'at-risk' ? 2.5 : s === 'on-track' ? 1 : 0.4);
+    const score = (i: TransformedInitiative) => {
+      const v = (i.valueImpact?.revenueImpact || 0) + (i.valueImpact?.costSavings || 0);
+      const usersPressure = 1 + (i.impactedUsers || 0) / 100_000;
+      return v * statusWeight(i.status) * usersPressure;
+    };
+    return [...initiatives].sort((a, b) => score(b) - score(a));
+  }, [initiatives]);
+
+  // Group initiatives under the strategic plan's pillars (best-effort keyword match).
+  // Initiatives that don't match any pillar are bucketed under "Cross-cutting".
+  const pillarBuckets = useMemo(() => {
+    if (!planPillars.length) return [] as Array<{ pillar: { name: string; description: string; targets: string[] }, items: TransformedInitiative[] }>;
+    const buckets = planPillars.map((p) => ({ pillar: p, items: [] as TransformedInitiative[] }));
+    const crossCutting: TransformedInitiative[] = [];
+    initiatives.forEach((init) => {
+      const idx = pillarIndexForInitiative(init, planPillars);
+      if (idx >= 0) buckets[idx].items.push(init);
+      else crossCutting.push(init);
+    });
+    if (crossCutting.length) {
+      buckets.push({
+        pillar: { name: 'Cross-cutting', description: 'Initiatives that span multiple strategic pillars.', targets: [] },
+        items: crossCutting,
+      });
+    }
+    return buckets;
+  }, [initiatives, planPillars]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background font-sans text-foreground">
@@ -380,6 +539,8 @@ export default function TMODashboard() {
   const totalUsers = adoptionMetrics.reduce((sum, m) => sum + m.users, 0);
   const completeInitiatives = initiatives.filter(i => i.status === 'complete').length;
   const atRiskInitiatives = initiatives.filter(i => i.status === 'at-risk').length;
+  const onTrackInitiatives = initiatives.filter(i => i.status === 'on-track').length;
+  const segmentCount = adoptionMetrics.length || divisions.length;
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -390,26 +551,45 @@ export default function TMODashboard() {
         <AgentSidebar />
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-teal-500 rounded-lg">
-                  <Repeat className="h-6 w-6 text-white" />
+          {/* Strategic narrative hero — anchored on the company's named transformation plan */}
+          <div className="mb-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="p-2 bg-gradient-to-br from-teal-500 to-blue-600 rounded-lg shrink-0">
+                  <Compass className="h-6 w-6 text-white" />
                 </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">Transformation Operations Hub</h1>
-                  <p className="text-muted-foreground">Enterprise Transformation Management & Adoption Intelligence</p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-2xl font-bold text-foreground" data-testid="text-tmo-plan-name">
+                      "{planName}"
+                    </h1>
+                    <Badge variant="outline" className="text-xs" data-testid="badge-plan-period">
+                      {strategicPlanPeriod || '—'}
+                    </Badge>
+                    <Badge className="bg-green-100 text-green-700 gap-1">
+                      <span className="relative flex h-1.5 w-1.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+                      </span>
+                      Live
+                    </Badge>
+                    <Badge variant="outline">{dataMode} Mode</Badge>
+                  </div>
+                  <p className="text-muted-foreground text-sm mt-1">
+                    {companyName}'s enterprise transformation plan — execution health, value delivery, and pillar progress.
+                  </p>
+                  {Object.keys(planFinancialTargets).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs">
+                      {Object.entries(planFinancialTargets).slice(0, 4).map(([k, v]) => (
+                        <span key={k} className="text-gray-600" data-testid={`plan-target-${k}`}>
+                          <span className="text-gray-400">{k}:</span> <span className="font-medium text-gray-800">{String(v)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  Live
-                </Badge>
-                <Badge variant="outline" className="ml-2">{dataMode} Mode</Badge>
               </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1 shrink-0">
                 <button
                   onClick={() => setViewMode('realtime')}
                   className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
@@ -428,31 +608,35 @@ export default function TMODashboard() {
             </div>
           </div>
 
-          <ActionItemsPanel title="TMO Items Needing Attention" agentFilter="TMO" />
+          <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
 
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
+          {/* Strategic KPI strip — value-at-stake, plan-period progress, execution health, capacity */}
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8" data-testid="tmo-kpi-strip">
             <Card className="relative transition-shadow" data-testid="metric-adoption">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-500">Overall Adoption</p>
-                    <p className="text-2xl font-bold text-teal-600">{liveData.metrics.avgConfidence || avgAdoption}%</p>
+                    <p className="text-xs text-gray-500">Plan Progress</p>
+                    <p className="text-2xl font-bold text-blue-600" data-testid="metric-plan-progress">{planProgress.percent}%</p>
                   </div>
-                  <Users className="h-8 w-8 text-teal-200" />
+                  <Calendar className="h-8 w-8 text-blue-200" />
                 </div>
-                <Progress value={liveData.metrics.avgConfidence || avgAdoption} className="h-1.5 mt-2" />
+                <Progress value={planProgress.percent} className="h-1.5 mt-2" />
+                <p className="text-[10px] text-gray-500 mt-1">{planProgress.label}</p>
               </CardContent>
             </Card>
-            <Card className="transition-shadow" data-testid="metric-users">
+            <Card className="transition-shadow" data-testid="metric-value-at-stake">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-500">Impacted Users</p>
-                    <p className="text-2xl font-bold text-blue-600">{totalUsers.toLocaleString()}</p>
+                    <p className="text-xs text-gray-500">Value at Stake</p>
+                    <p className="text-2xl font-bold text-emerald-600" data-testid="value-at-stake">
+                      {valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
+                    </p>
                   </div>
-                  <Building2 className="h-8 w-8 text-blue-200" />
+                  <Sparkles className="h-8 w-8 text-emerald-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">across {divisions.length} divisions</p>
+                <p className="text-xs text-gray-500 mt-2">across {initiatives.length} initiatives</p>
               </CardContent>
             </Card>
             <Card className="transition-shadow" data-testid="metric-initiatives">
@@ -464,7 +648,11 @@ export default function TMODashboard() {
                   </div>
                   <Repeat className="h-8 w-8 text-purple-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">{completeInitiatives} complete</p>
+                <p className="text-xs text-gray-500 mt-2">
+                  <span className="text-green-600 font-medium">{completeInitiatives} complete</span>
+                  {' · '}
+                  <span>{onTrackInitiatives} on track</span>
+                </p>
               </CardContent>
             </Card>
             <Card className="relative transition-shadow" data-testid="metric-at-risk">
@@ -472,29 +660,82 @@ export default function TMODashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">At Risk</p>
-                    <p className={`text-2xl font-bold ${(liveData.metrics.atRiskProjects || atRiskInitiatives) > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      {liveData.metrics.atRiskProjects || atRiskInitiatives}
+                    <p className={`text-2xl font-bold ${atRiskInitiatives > 0 ? 'text-red-600' : 'text-green-600'}`} data-testid="value-at-risk">
+                      {atRiskInitiatives}
                     </p>
                   </div>
                   <AlertTriangle className="h-8 w-8 text-red-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-2">{(liveData.metrics.atRiskProjects || atRiskInitiatives) > 0 ? 'Needs attention' : 'All healthy'}</p>
+                <p className="text-xs text-gray-500 mt-2">
+                  {initiatives.length > 0
+                    ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio`
+                    : 'No active portfolio'}
+                </p>
               </CardContent>
             </Card>
-            <Card className="transition-shadow" data-testid="metric-employees">
+            <Card className="transition-shadow" data-testid="metric-capacity">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-gray-500">{companyName} Employees</p>
-                    <p className="text-2xl font-bold text-green-600">{companyMetrics?.totalEmployees?.toLocaleString() ?? '—'}</p>
+                    <p className="text-xs text-gray-500">Capacity</p>
+                    <p className="text-2xl font-bold text-teal-600" data-testid="value-capacity">{avgAdoption}%</p>
                   </div>
-                  <CheckCircle2 className="h-8 w-8 text-green-200" />
+                  <Gauge className="h-8 w-8 text-teal-200" />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">total workforce</p>
-                <p className="text-[10px] text-gray-400 italic">Source: {companyName} URD 2024</p>
+                <p className="text-xs text-gray-500 mt-2">{totalUsers.toLocaleString()} users · {segmentCount} segments</p>
+                {companyMetrics?.totalEmployees ? (
+                  <p className="text-[10px] text-gray-400 italic mt-0.5">Workforce: {companyMetrics.totalEmployees.toLocaleString()}</p>
+                ) : null}
               </CardContent>
             </Card>
           </div>
+
+          {/* Strategic Pillars — group initiatives under the named pillars of the plan */}
+          {planPillars.length > 0 && (
+            <Card className="mb-8" data-testid="card-strategic-pillars">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Flag className="h-5 w-5 text-blue-600" />
+                    Strategic Pillars — "{planName}"
+                  </span>
+                  <Badge variant="outline" className="text-xs">{planPillars.length} pillars · {initiatives.length} initiatives</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {pillarBuckets.map((bucket, idx) => {
+                    const total = bucket.items.length;
+                    const atRisk = bucket.items.filter((i) => i.status === 'at-risk').length;
+                    const complete = bucket.items.filter((i) => i.status === 'complete').length;
+                    const onTrack = total - atRisk - complete;
+                    const healthPct = total > 0 ? Math.round(((complete + onTrack * 0.7) / total) * 100) : 0;
+                    return (
+                      <div
+                        key={bucket.pillar.name}
+                        className="border rounded-lg p-3 bg-gradient-to-br from-white to-slate-50 hover:shadow-md transition-all"
+                        data-testid={`pillar-${idx}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-gray-900 truncate">{bucket.pillar.name}</p>
+                            <p className="text-[11px] text-gray-500 line-clamp-2 mt-0.5">{bucket.pillar.description}</p>
+                          </div>
+                          <Badge variant="outline" className="text-[10px] shrink-0">{total}</Badge>
+                        </div>
+                        <div className="flex items-center gap-3 mt-3 text-[11px]">
+                          <span className="text-green-600">● {complete} done</span>
+                          <span className="text-blue-600">● {onTrack} on track</span>
+                          <span className={atRisk > 0 ? 'text-red-600' : 'text-gray-400'}>● {atRisk} at risk</span>
+                        </div>
+                        <Progress value={healthPct} className="h-1 mt-2" />
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           <div className="mb-8">
             <AIRecommendations agentType="tmo" />
@@ -521,12 +762,12 @@ export default function TMODashboard() {
               <CardHeader>
                 <CardTitle className="text-lg flex items-center justify-between">
                   <span>Active Change Initiatives</span>
-                  <Badge variant="outline" className="text-xs">From Segment Projects</Badge>
+                  <Badge variant="outline" className="text-xs">Sorted by criticality</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {initiatives.map((initiative) => (
+                <div className="space-y-3" data-testid="initiative-list-sorted">
+                  {initiativesByCriticality.map((initiative) => (
                     <InitiativeCard key={initiative.id} initiative={initiative} mode={dataMode} />
                   ))}
                 </div>

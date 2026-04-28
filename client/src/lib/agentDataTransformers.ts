@@ -793,9 +793,22 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
     const divRisks = divisionRiskMap.get(project.division) || [];
     const owner = divisionCeoMap.get(project.division) || 'PMO';
 
-    const initiativeStatus: 'on-track' | 'at-risk' | 'complete' = mode === 'VRO'
-      ? (project.status === 'green' ? 'on-track' : project.status === 'amber' ? 'on-track' : 'at-risk')
-      : (project.status === 'green' ? 'on-track' : 'at-risk');
+    // Normalize all known status vocabularies onto the on-track/at-risk/complete tri-state.
+    // DB project.status values used today: 'active' | 'at-risk' | 'delayed' | 'completed'
+    // Legacy seed values: 'green' | 'amber' | 'red'
+    const rawStatus = (project.status || '').toLowerCase();
+    const isComplete = rawStatus === 'completed' || rawStatus === 'complete' || progress >= 100;
+    const isHealthy = rawStatus === 'active' || rawStatus === 'green' || rawStatus === 'on-track';
+    const isCaution = rawStatus === 'amber' || rawStatus === 'caution';
+    const isAtRisk = rawStatus === 'at-risk' || rawStatus === 'delayed' || rawStatus === 'red' || rawStatus === 'blocked';
+
+    const initiativeStatus: 'on-track' | 'at-risk' | 'complete' = isComplete
+      ? 'complete'
+      : mode === 'VRO'
+        // VRO mode is tolerant: only true at-risk/delayed flags as at-risk
+        ? (isAtRisk ? 'at-risk' : 'on-track')
+        // PMO mode is stricter: anything not clearly healthy is at-risk
+        : (isHealthy ? 'on-track' : isCaution ? 'on-track' : 'at-risk');
 
     const projectMilestones = data.milestones.filter(m => m.projectId === project.id).slice(0, 4);
     const projectRisks = data.risks.filter(r => r.projectId === project.id).slice(0, 3);
