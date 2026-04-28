@@ -65,8 +65,8 @@ const HEALTH_STYLES: Record<ValueStreamCard["health"], { dot: string; chip: stri
 };
 
 function fmtBudget(m: number): string {
-  if (m >= 1000) return `€${(m / 1000).toFixed(1)}b`;
-  return `€${m}m`;
+  if (m >= 999.5) return `€${(m / 1000).toFixed(2)}B`;
+  return `€${m}M`;
 }
 
 function fmtMetric(m: ImpactedMetric): string {

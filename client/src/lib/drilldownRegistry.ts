@@ -1281,7 +1281,7 @@ export function getDrilldownContent(entityType: string, entityId: string): Drill
         entityType: 'value-stream',
         entityId: vs.id,
         metrics: [
-          { label: `Annual Budget`, value: `${cs()}${(vs.annualBudget / 1000000).toFixed(1)}M`, trend: `stable` },
+          { label: `Annual Budget`, value: (() => { const m = vs.annualBudget / 1000000; return m >= 1000 ? `${cs()}${(m / 1000).toFixed(2)}B` : `${cs()}${m.toFixed(1)}M`; })(), trend: `stable` },
           { label: 'Owner', value: vs.owner, trend: 'stable' },
           { label: 'Linked ARTs', value: `${vs.linkedARTs.length}`, trend: 'stable' }
         ],

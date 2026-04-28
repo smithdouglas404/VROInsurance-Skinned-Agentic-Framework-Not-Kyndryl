@@ -28,8 +28,9 @@ export function formatMoney(valueInMillions: number | null | undefined): string 
   if (valueInMillions === 0) {
     return fmtPrefix(sym, "0");
   }
-  if (Math.abs(valueInMillions) >= 1000) {
-    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(1)}B`);
+  // Promote 999.5+ to B (otherwise toFixed(1) would print "1000.0M").
+  if (Math.abs(valueInMillions) >= 999.95) {
+    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(2)}B`);
   }
   if (Math.abs(valueInMillions) >= 1) {
     return fmtPrefix(sym, `${valueInMillions.toFixed(1)}M`);
@@ -60,8 +61,9 @@ export function hasFinancialData(value: number | null | undefined): boolean {
 
 export function formatValueInMillions(valueInMillions: number): string {
   const sym = getSymbol();
-  if (valueInMillions >= 1000) {
-    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(1)}B`);
+  // Handle the rounding crossover: 999.5 would render as "1000M". Promote to B early.
+  if (valueInMillions >= 999.5) {
+    return fmtPrefix(sym, `${(valueInMillions / 1000).toFixed(2)}B`);
   }
   if (valueInMillions >= 100) {
     return fmtPrefix(sym, `${valueInMillions.toFixed(0)}M`);
@@ -77,7 +79,7 @@ export function formatValueInMillions(valueInMillions: number): string {
 
 export function formatLargeNumber(value: number, unit: string = ''): string {
   if (value >= 1000000000) {
-    return `${(value / 1000000000).toFixed(1)}B${unit}`;
+    return `${(value / 1000000000).toFixed(2)}B${unit}`;
   }
   if (value >= 1000000) {
     return `${(value / 1000000).toFixed(1)}M${unit}`;

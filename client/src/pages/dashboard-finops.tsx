@@ -150,7 +150,7 @@ function SavingsOpportunityCard({ opportunity, mode }: { opportunity: Transforme
         </div>
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xl font-bold text-green-600">{cs()}{opportunity.potential.toFixed(1)}M</p>
+            <p className="text-xl font-bold text-green-600">{opportunity.potential >= 1000 ? `${cs()}${(opportunity.potential / 1000).toFixed(2)}B` : `${cs()}${opportunity.potential.toFixed(1)}M`}</p>
             <p className="text-xs text-gray-500">potential savings</p>
           </div>
           <div className="text-right">
@@ -328,7 +328,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Total Budget</p>
-                    <p className="text-2xl font-bold text-blue-600">{cs()}{liveData.metrics.totalValue || totalBudget}M</p>
+                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</p>
                   </div>
                   <DollarSign className="h-8 w-8 text-blue-200" />
                 </div>
@@ -340,7 +340,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">YTD Spend</p>
-                    <p className="text-2xl font-bold text-green-600">{cs()}{liveData.metrics.realizedValue || totalSpent}M</p>
+                    <p className="text-2xl font-bold text-green-600">{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</p>
                   </div>
                   <TrendingUp className="h-8 w-8 text-green-200" />
                 </div>
@@ -352,7 +352,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Forecast</p>
-                    <p className={`text-2xl font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{cs()}{totalForecast}M</p>
+                    <p className={`text-2xl font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatMoney(Number(totalForecast) || 0)}</p>
                   </div>
                   <BarChart3 className="h-8 w-8 text-amber-200" />
                 </div>
@@ -366,7 +366,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Savings Identified</p>
-                    <p className="text-2xl font-bold text-purple-600">{cs()}{totalSavings.toFixed(1)}M</p>
+                    <p className="text-2xl font-bold text-purple-600">{totalSavings >= 1000 ? `${cs()}${(totalSavings / 1000).toFixed(2)}B` : `${cs()}${totalSavings.toFixed(1)}M`}</p>
                   </div>
                   <PieChart className="h-8 w-8 text-purple-200" />
                 </div>
@@ -378,7 +378,7 @@ export default function FinOpsDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Group Profit</p>
-                    <p className="text-2xl font-bold text-blue-600">{cs()}{companyMetrics?.totalProfit}M</p>
+                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</p>
                   </div>
                   <Building2 className="h-8 w-8 text-blue-200" />
                 </div>

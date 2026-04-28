@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatMoney } from '../lib/formatters';
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -487,7 +488,7 @@ export default function ProjectDetailPage() {
             <div className="text-right">
               <p className="text-sm text-gray-500">PI {project.currentPI} of {project.totalPIs}</p>
               <p className="text-2xl font-bold text-purple-600">
-                {cSym}{(project.financials.roi.projected / 1000000).toFixed(1)}M ROI
+                {formatMoney(project.financials.roi.projected / 1000000)} ROI
               </p>
             </div>
             <Button 
@@ -551,7 +552,7 @@ export default function ProjectDetailPage() {
                 </div>
                 
               </div>
-              <p className="text-2xl font-bold">{cSym}{(project.financials.budget / 1000000).toFixed(1)}M</p>
+              <p className="text-2xl font-bold">{formatMoney(project.financials.budget / 1000000)}</p>
               <Progress value={budgetUtilization} className="h-2 mt-2" />
               <p className="text-xs text-gray-500 mt-1">{budgetUtilization}% utilized</p>
             </CardContent>
@@ -1121,7 +1122,7 @@ export default function ProjectDetailPage() {
                             <div className="mt-2 flex items-center gap-2">
                               <DollarSign className="h-4 w-4 text-red-600" />
                               <span className="text-sm font-medium text-red-700">
-                                {cSym}{(dep.financialImpact / 1000000).toFixed(1)}M financial impact
+                                {formatMoney(dep.financialImpact / 1000000)} financial impact
                               </span>
                             </div>
                           )}
@@ -1146,17 +1147,17 @@ export default function ProjectDetailPage() {
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span>Total Budget</span>
-                    <span className="font-bold text-lg">{cs()}{(project.financials.budget / 1000000).toFixed(2)}M</span>
+                    <span className="font-bold text-lg">{formatMoney(project.financials.budget / 1000000)}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
                     <span>Spent to Date</span>
-                    <span className="font-bold text-blue-700">{cs()}{(project.financials.spent / 1000000).toFixed(2)}M</span>
+                    <span className="font-bold text-blue-700">{formatMoney(project.financials.spent / 1000000)}</span>
                   </div>
                   <div className={`flex justify-between items-center p-3 rounded-lg ${forecastVariance > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
                     <span>Forecast at Completion</span>
                     <div className="text-right">
                       <span className={`font-bold ${forecastVariance > 0 ? 'text-red-700' : 'text-green-700'}`}>
-                        {cs()}{(project.financials.forecast / 1000000).toFixed(2)}M
+                        {formatMoney(project.financials.forecast / 1000000)}
                       </span>
                       <p className="text-xs text-gray-500">
                         {forecastVariance > 0 ? '+' : ''}{forecastVariance}% variance
@@ -1167,19 +1168,19 @@ export default function ProjectDetailPage() {
                   <div className="pt-4 border-t space-y-3">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Labor Cost</span>
-                      <span>{cs()}{(project.financials.laborCost / 1000000).toFixed(2)}M</span>
+                      <span>{formatMoney(project.financials.laborCost / 1000000)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Vendor Cost</span>
-                      <span>{cs()}{(project.financials.vendorCost / 1000000).toFixed(2)}M</span>
+                      <span>{formatMoney(project.financials.vendorCost / 1000000)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Infrastructure</span>
-                      <span>{cs()}{(project.financials.infrastructureCost / 1000000).toFixed(2)}M</span>
+                      <span>{formatMoney(project.financials.infrastructureCost / 1000000)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">Contingency</span>
-                      <span>{cs()}{(project.financials.contingency / 1000000).toFixed(2)}M</span>
+                      <span>{formatMoney(project.financials.contingency / 1000000)}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -1196,7 +1197,7 @@ export default function ProjectDetailPage() {
                   <div className="p-4 bg-purple-50 rounded-lg text-center">
                     <p className="text-sm text-gray-600">Projected ROI</p>
                     <p className="text-2xl font-bold text-purple-700">
-                      {cSym}{(project.financials.roi.projected / 1000000).toFixed(1)}M
+                      {formatMoney(project.financials.roi.projected / 1000000)}
                     </p>
                   </div>
                   

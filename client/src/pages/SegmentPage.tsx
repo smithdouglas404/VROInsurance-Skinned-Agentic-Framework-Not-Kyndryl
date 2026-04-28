@@ -51,19 +51,22 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
   
   if (isMoney) {
     if (numValue >= 1000) {
-      return `${sym}${(numValue / 1000).toFixed(1)}B`;
+      return `${sym}${(numValue / 1000).toFixed(2)}B`;
     }
     return `${sym}${numValue.toFixed(1)}M`;
   }
   
   if (isBillion) {
-    return `${sym}${numValue.toFixed(1)}B`;
+    return `${sym}${numValue.toFixed(2)}B`;
   }
   
   if (unitStr === '%' || unitStr === '% reduction') {
     return `${numValue}%`;
   }
   
+  if (numValue >= 1000000000) {
+    return `${(numValue / 1000000000).toFixed(2)}B ${unitStr}`.trim();
+  }
   if (numValue >= 1000000) {
     return `${(numValue / 1000000).toFixed(1)}M ${unitStr}`.trim();
   }

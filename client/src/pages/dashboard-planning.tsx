@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatMoney } from '@/lib/formatters';
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { useCompanyConfig } from '@/lib/company-config-context';
@@ -124,12 +125,12 @@ function MilestoneCard({ milestone, mode }: { milestone: TransformedMilestone, m
               <div className="grid grid-cols-3 gap-4 mb-4">
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Planned Budget</p>
-                  <p className="font-bold text-blue-600">{cs()}{milestone.budget.planned}M</p>
+                  <p className="font-bold text-blue-600">{formatMoney(Number(milestone.budget.planned) || 0)}</p>
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Actual Spend</p>
                   <p className={`font-bold ${budgetVariance > 10 ? 'text-red-600' : budgetVariance < 0 ? 'text-green-600' : 'text-blue-600'}`}>
-                    ${milestone.budget.actual.toFixed(1)}M
+                    {formatMoney(Number(milestone.budget.actual) || 0)}
                     {milestone.budget.actual > 0 && (
                       <span className="text-xs ml-1">
                         ({budgetVariance > 0 ? '+' : ''}{budgetVariance.toFixed(0)}%)
@@ -392,7 +393,7 @@ export default function PlanningDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Budget Status</p>
-                    <p className="text-2xl font-bold text-blue-600">{cs()}{liveData.metrics.realizedValue || totalSpent.toFixed(1)}M</p>
+                    <p className="text-2xl font-bold text-blue-600">{liveData.metrics.realizedValue ? `${cs()}${liveData.metrics.realizedValue}M` : (totalSpent >= 1000 ? `${cs()}${(totalSpent / 1000).toFixed(2)}B` : `${cs()}${totalSpent.toFixed(1)}M`)}</p>
                   </div>
                   <BarChart3 className="h-8 w-8 text-blue-200" />
                 </div>

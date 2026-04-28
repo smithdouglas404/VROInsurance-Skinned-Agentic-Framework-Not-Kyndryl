@@ -464,6 +464,7 @@ const GOVERNANCE_STAGES = [
 
 function formatCurrency(value: number): string {
   const sym = cs();
+  if (value >= 1000000000) return `${sym} ${(value / 1000000000).toFixed(2)}B`;
   if (value >= 1000000) return `${sym} ${(value / 1000000).toFixed(1)}M`;
   if (value >= 1000) return `${sym} ${(value / 1000).toFixed(0)}K`;
   return `${sym} ${value}`;
