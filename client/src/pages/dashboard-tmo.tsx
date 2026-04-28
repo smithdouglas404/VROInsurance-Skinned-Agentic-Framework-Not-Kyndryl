@@ -491,7 +491,7 @@ export default function TMODashboard() {
                   <CheckCircle2 className="h-8 w-8 text-green-200" />
                 </div>
                 <p className="text-xs text-gray-500 mt-1">total workforce</p>
-                <p className="text-[10px] text-gray-400 italic">Source: NEE 10-K 2024</p>
+                <p className="text-[10px] text-gray-400 italic">Source: {companyName} URD 2024</p>
               </CardContent>
             </Card>
           </div>
