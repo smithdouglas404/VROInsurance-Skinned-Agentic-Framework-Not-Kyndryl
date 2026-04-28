@@ -527,16 +527,23 @@ export default function SegmentPage() {
                         <p className="text-2xl font-bold" style={{ color: division.color || '#666' }}>
                           {formatKpiValue(kpi.value2024, kpi.unit)}
                         </p>
-                        <div className="flex items-center gap-1 mt-1">
-                          {kpi.trend === "up" ? (
-                            <TrendingUp className="h-4 w-4 text-green-600" />
-                          ) : kpi.trend === "down" ? (
-                            <TrendingDown className="h-4 w-4 text-red-600" />
-                          ) : null}
-                          <span className={`text-xs ${(kpi.status || 'on-track') === "on-track" ? "text-green-600" : (kpi.status || 'on-track') === "at-risk" ? "text-amber-600" : "text-red-600"}`}>
-                            {(kpi.status || 'on-track').replace("-", " ")}
-                          </span>
-                        </div>
+                        {(() => {
+                          const rawStatus = (kpi.status || 'on-track').toLowerCase();
+                          const isGood = rawStatus === 'on-track' || rawStatus === 'green';
+                          const isWarn = rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow';
+                          const statusColor = isGood ? 'text-green-600' : isWarn ? 'text-amber-600' : 'text-red-600';
+                          const label = isGood ? 'on track' : isWarn ? 'at risk' : 'off track';
+                          return (
+                            <div className="flex items-center gap-1 mt-1" data-testid={`kpi-trend-${i}`}>
+                              {kpi.trend === "up" ? (
+                                <TrendingUp className={`h-4 w-4 ${statusColor}`} />
+                              ) : kpi.trend === "down" ? (
+                                <TrendingDown className={`h-4 w-4 ${statusColor}`} />
+                              ) : null}
+                              <span className={`text-xs ${statusColor}`}>{label}</span>
+                            </div>
+                          );
+                        })()}
                         {kpi.source && (
                           <p className="text-[9px] text-gray-400 italic mt-1 truncate">{kpi.source}</p>
                         )}
