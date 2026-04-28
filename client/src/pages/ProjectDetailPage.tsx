@@ -48,6 +48,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useFullProject } from "@/hooks/useProjects";
 import { getProjectById } from "@/lib/projects";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { generateProjectInsights, SEVERITY_STYLES, type AIInsightItem, type PredictiveIndicator } from "@/lib/projectAIInsights";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -211,6 +212,50 @@ export default function ProjectDetailPage() {
       pmoDataFeeds: [`Budget utilization: ${Math.round((budgetSpent / budgetTotal) * 100)}%`]
     };
   }, [fullProject, divisionData]);
+
+  // Rich AI insights derived from the actual project data
+  const aiInsights = useMemo(() => {
+    if (!fullProject?.project) return null;
+    const p = fullProject.project;
+    const budgetSpent = parseInt(p.budgetSpent) || 0;
+    const budgetTotal = parseInt(p.budgetTotal) || 1;
+    return generateProjectInsights(
+      {
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        priority: p.priority,
+        safeStage: p.safeStage,
+        startDate: p.startDate,
+        targetEndDate: p.endDate,
+        currentPI: parseFloat((p.currentPi || '').replace(/[^\d.]/g, '')) || undefined,
+        totalPIs: parseInt(p.totalPis) || undefined,
+        velocity: parseInt(p.velocity) || undefined,
+        predictability: parseInt(p.predictability) || undefined,
+        flowEfficiency: parseInt(p.flowEfficiency) || undefined,
+        epicProgress: parseInt(p.epicProgress) || undefined,
+        expectedROI: p.expectedRoi,
+        roiValue: p.roiValue ? parseFloat(String(p.roiValue).replace(/[^\d.]/g, '')) : undefined,
+        portfolioTheme: p.portfolioTheme,
+        budgetSpent,
+        budgetTotal,
+        budgetUnit: p.budgetUnit,
+        deliverablesDone: parseInt(p.deliverablesDone) || undefined,
+        deliverablesTotal: parseInt(p.deliverablesTotal) || undefined,
+        timelineElapsed: parseInt(p.timelineElapsed) || undefined,
+        timelineTotal: parseInt(p.timelineTotal) || undefined,
+        artName: p.artName,
+        description: p.description,
+      },
+      {
+        milestones: (fullProject.milestones || []).map((m: any) => ({ name: m.name, status: m.status, targetDate: m.targetDate })),
+        resources: (fullProject.resources || []).map((r: any) => ({ role: r.role, allocation: r.allocation })),
+        dependencies: (fullProject.dependencies || []).map((d: any) => ({ name: d.name || d.targetProjectName || '', health: d.status || d.health, impactIfDelayed: d.impactIfDelayed })),
+        risks: (fullProject.risks || []).map((r: any) => ({ description: r.description || r.name, severity: r.severity || r.riskLevel })),
+        features: (fullProject.features || []).map((f: any) => ({ status: f.status })),
+      }
+    );
+  }, [fullProject]);
   
   // Update page context for Ask PM chat
   const projectName = project?.name;
@@ -1180,64 +1225,141 @@ export default function ProjectDetailPage() {
           </TabsContent>
 
           <TabsContent value="ai-insights" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="border-purple-200">
-                <CardHeader className="bg-purple-50">
-                  <CardTitle className="flex items-center gap-2 text-purple-800">
-                    <Sparkles className="h-5 w-5" />
-                    AI Recommendations
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-4">
-                  <div className="space-y-3">
-                    {project.aiRecommendations.map((rec, idx) => (
-                      <div key={idx} className="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
-                        <Brain className="h-5 w-5 text-purple-600 mt-0.5 flex-shrink-0" />
-                        <p className="text-sm text-purple-900">{rec}</p>
+            {aiInsights && (
+              <>
+                {/* Executive Summary */}
+                <Card className="border-indigo-200" data-testid="card-ai-executive-summary">
+                  <CardHeader className="bg-gradient-to-r from-indigo-50 via-purple-50 to-blue-50">
+                    <div className="flex items-start justify-between gap-4">
+                      <CardTitle className="flex items-center gap-2 text-indigo-900">
+                        <Brain className="h-5 w-5" />
+                        Executive AI Summary
+                      </CardTitle>
+                      <div className="flex items-center gap-3 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-gray-600">Health</span>
+                          <Badge
+                            className={
+                              aiInsights.overallHealth === 'green'
+                                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                : aiInsights.overallHealth === 'amber'
+                                  ? 'bg-amber-500 text-white hover:bg-amber-600'
+                                  : 'bg-red-600 text-white hover:bg-red-700'
+                            }
+                            data-testid="badge-ai-health"
+                          >
+                            {aiInsights.overallHealth.toUpperCase()}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-gray-600">Confidence</span>
+                          <Badge variant="outline" className="border-indigo-400 text-indigo-700" data-testid="badge-ai-confidence">
+                            {aiInsights.confidence}%
+                          </Badge>
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border-blue-200">
-                <CardHeader className="bg-blue-50">
-                  <CardTitle className="flex items-center gap-2 text-blue-800">
-                    <Target className="h-5 w-5" />
-                    VRO Value Insights
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-4">
-                  <div className="space-y-3">
-                    {project.vroInsights.map((insight, idx) => (
-                      <div key={idx} className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
-                        <TrendingUp className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                        <p className="text-sm text-blue-900">{insight}</p>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card className="border-green-200">
-              <CardHeader className="bg-green-50">
-                <CardTitle className="flex items-center gap-2 text-green-800">
-                  <Activity className="h-5 w-5" />
-                  PMO Data Feeds
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {project.pmoDataFeeds.map((feed, idx) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 bg-green-50 rounded-lg">
-                      <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-                      <p className="text-sm text-green-900">{feed}</p>
                     </div>
-                  ))}
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <p className="text-sm leading-relaxed text-gray-800" data-testid="text-ai-executive-summary">
+                      {aiInsights.executiveSummary}
+                    </p>
+                  </CardContent>
+                </Card>
+
+                {/* Recommendations + VRO Value Insights side-by-side */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Card className="border-purple-200" data-testid="card-ai-recommendations">
+                    <CardHeader className="bg-purple-50">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="flex items-center gap-2 text-purple-800">
+                          <Sparkles className="h-5 w-5" />
+                          AI Recommendations
+                        </CardTitle>
+                        <Badge variant="outline" className="border-purple-400 text-purple-700">
+                          {aiInsights.recommendations.length}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      <div className="space-y-3">
+                        {aiInsights.recommendations.map((rec, idx) => (
+                          <InsightCard key={`rec-${idx}`} insight={rec} testIdPrefix={`recommendation-${idx}`} />
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-blue-200" data-testid="card-vro-value">
+                    <CardHeader className="bg-blue-50">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="flex items-center gap-2 text-blue-800">
+                          <Target className="h-5 w-5" />
+                          VRO Value Insights
+                        </CardTitle>
+                        <Badge variant="outline" className="border-blue-400 text-blue-700">
+                          {aiInsights.vroValue.length}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                      <div className="space-y-3">
+                        {aiInsights.vroValue.map((insight, idx) => (
+                          <InsightCard key={`vro-${idx}`} insight={insight} testIdPrefix={`vro-${idx}`} />
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
                 </div>
-              </CardContent>
-            </Card>
+
+                {/* Predictive Indicators — If No Action Taken */}
+                <Card className="border-rose-300" data-testid="card-predictive-indicators">
+                  <CardHeader className="bg-gradient-to-r from-rose-50 to-orange-50">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center gap-2 text-rose-900">
+                        <AlertTriangle className="h-5 w-5" />
+                        Predictive Indicators — If No Action Taken
+                      </CardTitle>
+                      <Badge variant="outline" className="border-rose-400 text-rose-700">
+                        {aiInsights.predictiveIndicators.length} forecast{aiInsights.predictiveIndicators.length === 1 ? '' : 's'}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-rose-700/80 mt-1">
+                      Forecasted outcomes if current trajectory continues without intervention. Probabilities derived from project trend signals.
+                    </p>
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <div className="space-y-3">
+                      {aiInsights.predictiveIndicators.map((p, idx) => (
+                        <PredictiveCard key={`pred-${idx}`} indicator={p} idx={idx} />
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* PMO Data Feeds */}
+                <Card className="border-green-200" data-testid="card-pmo-feeds">
+                  <CardHeader className="bg-green-50">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center gap-2 text-green-800">
+                        <Activity className="h-5 w-5" />
+                        PMO Data Feeds & Operational Signals
+                      </CardTitle>
+                      <Badge variant="outline" className="border-green-400 text-green-700">
+                        {aiInsights.pmoSignals.length}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {aiInsights.pmoSignals.map((feed, idx) => (
+                        <InsightCard key={`pmo-${idx}`} insight={feed} testIdPrefix={`pmo-${idx}`} />
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
           </TabsContent>
 
           <TabsContent value="external-forces" className="space-y-6">
@@ -1247,5 +1369,73 @@ export default function ProjectDetailPage() {
       </main>
     </div>
     </>
+  );
+}
+
+function InsightCard({ insight, testIdPrefix }: { insight: AIInsightItem; testIdPrefix: string }) {
+  const s = SEVERITY_STYLES[insight.severity];
+  return (
+    <div
+      className={`p-3 rounded-lg border ${s.bg} ${s.border}`}
+      data-testid={`insight-${testIdPrefix}`}
+    >
+      <div className="flex items-start gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <span className={`text-sm font-semibold ${s.text}`}>{insight.title}</span>
+            <Badge
+              variant="outline"
+              className={`text-[10px] py-0 px-1.5 h-4 border ${s.border} ${s.text}`}
+            >
+              {s.label}
+            </Badge>
+            {insight.metric && (
+              <Badge variant="outline" className={`text-[10px] py-0 px-1.5 h-4 border ${s.border} ${s.text} font-mono`}>
+                {insight.metric}
+              </Badge>
+            )}
+          </div>
+          <p className={`text-xs leading-relaxed ${s.text} opacity-90`}>{insight.detail}</p>
+          {insight.action && (
+            <div className={`mt-2 pt-2 border-t ${s.border} flex items-start gap-1.5`}>
+              <ArrowRight className={`h-3.5 w-3.5 mt-0.5 flex-shrink-0 ${s.icon}`} />
+              <p className={`text-xs ${s.text} font-medium`}>{insight.action}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PredictiveCard({ indicator, idx }: { indicator: PredictiveIndicator; idx: number }) {
+  const s = SEVERITY_STYLES[indicator.severity];
+  return (
+    <div
+      className={`p-3 rounded-lg border ${s.bg} ${s.border}`}
+      data-testid={`predictive-indicator-${idx}`}
+    >
+      <div className="flex items-start gap-3">
+        <Clock className={`h-5 w-5 flex-shrink-0 mt-0.5 ${s.icon}`} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <Badge variant="outline" className={`text-[10px] py-0 px-1.5 h-4 border ${s.border} ${s.text}`}>
+              {indicator.horizon}
+            </Badge>
+            <Badge variant="outline" className={`text-[10px] py-0 px-1.5 h-4 border ${s.border} ${s.text}`}>
+              {indicator.probability}% likely
+            </Badge>
+            <Badge variant="outline" className={`text-[10px] py-0 px-1.5 h-4 border ${s.border} ${s.text}`}>
+              {s.label}
+            </Badge>
+          </div>
+          <p className={`text-sm font-semibold ${s.text} mb-1`}>{indicator.outcome}</p>
+          <p className={`text-xs leading-relaxed ${s.text} opacity-90`}>{indicator.impact}</p>
+          <div className="mt-2">
+            <Progress value={indicator.probability} className="h-1.5" />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
