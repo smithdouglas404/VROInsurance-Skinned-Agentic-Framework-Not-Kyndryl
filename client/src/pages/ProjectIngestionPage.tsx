@@ -161,6 +161,7 @@ export default function ProjectIngestionPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [agentCascadeIndex, setAgentCascadeIndex] = useState(-1);
   const [availableTemplates, setAvailableTemplates] = useState<string[]>([]);
+  const [availableProjects, setAvailableProjects] = useState<Array<{ id: string; name: string; status: string; divisionName: string | null; safeStage: string | null; priority: string | null }>>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
 
   useEffect(() => {
@@ -175,8 +176,14 @@ export default function ProjectIngestionPage() {
   useEffect(() => {
     fetch('/api/templates')
       .then(res => res.json())
-      .then(data => setAvailableTemplates(data.templates || []))
-      .catch(() => setAvailableTemplates([]));
+      .then(data => {
+        setAvailableTemplates(data.templates || []);
+        setAvailableProjects(Array.isArray(data.projects) ? data.projects : []);
+      })
+      .catch(() => {
+        setAvailableTemplates([]);
+        setAvailableProjects([]);
+      });
   }, []);
 
   const handleFileUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
@@ -367,28 +374,51 @@ export default function ProjectIngestionPage() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <FileJson className="h-5 w-5 text-primary" />
-                      Select Existing Template
+                      Clone From Existing Project
                     </CardTitle>
                     <CardDescription>
-                      Choose from pre-loaded project templates
+                      Pre-fill the ingestion form from a current or completed project in your portfolio
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <Select value={selectedTemplate} onValueChange={handleTemplateSelect}>
                       <SelectTrigger data-testid="select-template">
-                        <SelectValue placeholder="Select a project template..." />
+                        <SelectValue placeholder="Select a project to clone..." />
                       </SelectTrigger>
                       <SelectContent>
-                        {availableTemplates.map(template => (
-                          <SelectItem key={template} value={template}>
-                            {template.replace(/_/g, ' ').replace('.json', '')}
-                          </SelectItem>
-                        ))}
+                        {availableProjects.length > 0
+                          ? availableProjects.map(p => (
+                              <SelectItem key={p.id} value={p.id} data-testid={`option-project-${p.id}`}>
+                                <span className="flex items-center gap-2">
+                                  <span className={
+                                    p.status === 'completed' ? 'inline-block w-2 h-2 rounded-full bg-emerald-500' :
+                                    p.status === 'at-risk' ? 'inline-block w-2 h-2 rounded-full bg-amber-500' :
+                                    p.status === 'delayed' ? 'inline-block w-2 h-2 rounded-full bg-red-500' :
+                                    'inline-block w-2 h-2 rounded-full bg-blue-500'
+                                  } />
+                                  <span className="font-medium">{p.name}</span>
+                                  {p.divisionName && (
+                                    <span className="text-xs text-muted-foreground">· {p.divisionName}</span>
+                                  )}
+                                  <span className="text-xs text-muted-foreground capitalize">· {p.status}</span>
+                                </span>
+                              </SelectItem>
+                            ))
+                          : availableTemplates.map(template => (
+                              <SelectItem key={template} value={template}>
+                                {template.replace(/_/g, ' ').replace('.json', '')}
+                              </SelectItem>
+                            ))}
                       </SelectContent>
                     </Select>
-                    {availableTemplates.length === 0 && (
+                    {availableProjects.length === 0 && availableTemplates.length === 0 && (
                       <p className="text-sm text-muted-foreground text-center py-4">
-                        No templates available. Upload a JSON file instead.
+                        No existing projects available. Upload a JSON file instead.
+                      </p>
+                    )}
+                    {availableProjects.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Showing {availableProjects.length} project{availableProjects.length === 1 ? '' : 's'} (current and completed) from your portfolio.
                       </p>
                     )}
                   </CardContent>

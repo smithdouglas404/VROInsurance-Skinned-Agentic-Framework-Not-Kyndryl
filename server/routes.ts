@@ -1057,12 +1057,42 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Project Template endpoints (database-backed)
+  // Returns the list of REAL projects (current + completed) for the active tenant
+  // so the Project Ingestion dropdown can clone or reference live portfolio entries.
   app.get("/api/templates", async (req, res) => {
     try {
-      const category = req.query.category as string | undefined;
-      const templates = await storage.getProjectTemplates(category);
-      // Return as array of slugs for backward compatibility
-      res.json({ templates: templates.map(t => `${t.slug}.json`) });
+      const allowed = new Set(["active", "at-risk", "delayed", "completed", "on-track"]);
+      const [allProjects, allDivisions] = await Promise.all([
+        storage.getProjects(),
+        storage.getDivisions(),
+      ]);
+      const divisionById = new Map(allDivisions.map(d => [d.id, d.name]));
+
+      const projectsList = allProjects
+        .filter(p => !p.status || allowed.has(p.status))
+        .map(p => ({
+          id: p.id,
+          name: p.name,
+          status: p.status || "active",
+          divisionId: p.divisionId || null,
+          divisionName: p.divisionId ? (divisionById.get(p.divisionId) || null) : null,
+          safeStage: p.safeStage || null,
+          priority: p.priority || null,
+        }))
+        .sort((a, b) => {
+          const order: Record<string, number> = { completed: 0, "at-risk": 1, delayed: 2, active: 3, "on-track": 4 };
+          const oa = order[a.status] ?? 9;
+          const ob = order[b.status] ?? 9;
+          if (oa !== ob) return oa - ob;
+          return a.name.localeCompare(b.name);
+        });
+
+      // Backward-compatible `templates` array of project IDs so the existing
+      // dropdown can still consume a flat list of strings.
+      res.json({
+        templates: projectsList.map(p => p.id),
+        projects: projectsList,
+      });
     } catch (error: any) {
       console.error("Templates list error:", error);
       res.status(500).json({ error: "Failed to list templates" });
@@ -1072,14 +1102,47 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/templates/:name", async (req, res) => {
     try {
       const slug = req.params.name.replace('.json', '');
-      const template = await storage.getProjectTemplateBySlug(slug);
-      
-      if (!template) {
-        return res.status(404).json({ error: "Template not found" });
+
+      // Try slug-based template first; if not found, treat the param as a real
+      // project ID and synthesise the template from live portfolio data.
+      let template = await storage.getProjectTemplateBySlug(slug);
+      let templateData: any;
+
+      if (template) {
+        templateData = JSON.parse(template.templateData);
+      } else {
+        const project = await storage.getProject(slug);
+        if (!project) {
+          return res.status(404).json({ error: "Template not found" });
+        }
+        templateData = {
+          id: project.id,
+          name: project.name,
+          bu: "",
+          division: project.divisionId || "",
+          description: project.description || "",
+          expectedROI: project.expectedRoi || "",
+          roiValue: parseFloat(project.roiValue as any) || 0,
+          priority: project.priority || "medium",
+          status: project.status || "active",
+          budget: {
+            spent: parseFloat(project.budgetSpent as any) || 0,
+            total: parseFloat(project.budgetTotal as any) || 0,
+            unit: project.budgetUnit || `${cs()}m`,
+          },
+          timeline: {
+            elapsed: 0,
+            total: 0,
+            unit: "months",
+            startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : undefined,
+            endDate: project.endDate ? new Date(project.endDate).toISOString().split('T')[0] : undefined,
+          },
+          artName: project.artName || undefined,
+          portfolioTheme: project.portfolioTheme || undefined,
+          safe: {},
+        };
       }
-      
-      const templateData = JSON.parse(template.templateData);
-      
+
       if (templateData.id) {
         const projectId = templateData.id;
         const [dbFeatures, dbResources, dbMilestones, dbDependencies] = await Promise.all([
