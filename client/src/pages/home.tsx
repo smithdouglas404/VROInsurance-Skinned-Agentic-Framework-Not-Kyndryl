@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -61,24 +61,36 @@ export default function Home() {
               Transforming portfolio management through agentic automation, predictive assurance, and unified governance.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 pt-4">
-              <Button 
-                size="lg" 
-                className="h-14 px-8 text-lg bg-white hover:bg-blue-50 border-0"
-                style={{ color: primaryColor }}
-                onClick={() => navigate('/dashboard')}
-                data-testid="button-explore-dashboard"
-              >
-                Come Explore <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-              <Button 
-                size="lg" 
+            <div className="flex flex-col gap-3 pt-4">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <Button
+                  size="lg"
+                  className="h-14 px-8 text-lg bg-white hover:bg-blue-50 border-0"
+                  style={{ color: primaryColor }}
+                  onClick={() => navigate('/dashboard')}
+                  data-testid="button-explore-dashboard"
+                >
+                  Come Explore <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="h-14 px-8 text-lg border-white/30 text-white hover:bg-white/10 hover:text-white"
+                  onClick={() => navigate('/white-label')}
+                  data-testid="button-switch-company"
+                >
+                  <ArrowLeftRight className="mr-2 h-5 w-5" /> Switch Company
+                </Button>
+              </div>
+              <Button
+                size="lg"
                 variant="outline"
-                className="h-14 px-8 text-lg border-white/30 text-white hover:bg-white/10 hover:text-white"
-                onClick={() => navigate('/white-label')}
-                data-testid="button-switch-company"
+                className="h-14 px-8 text-lg border-white/40 text-white hover:bg-white/15 hover:text-white sm:w-auto sm:self-start"
+                onClick={() => navigate('/vro-framework?from=home')}
+                data-testid="button-vro-framework"
               >
-                <ArrowLeftRight className="mr-2 h-5 w-5" /> Switch Company
+                <Bot className="mr-2 h-5 w-5" /> VRO Agentic Framework
+                <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </div>
           </motion.div>

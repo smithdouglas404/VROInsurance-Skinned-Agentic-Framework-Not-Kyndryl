@@ -562,18 +562,24 @@ export default function VROFramework() {
       <RouteBreadcrumb />
       <header className="bg-white border-b border-gray-200 px-8 py-4">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="gap-2"
-              onClick={() => navigate('/dashboard')}
-              data-testid="button-back-to-dashboard"
-            >
-              <ArrowLeft size={16} />
-              Back to Dashboard
-            </Button>
-          </Link>
+          {(() => {
+            const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+            const fromHome = params.get('from') === 'home';
+            const target = fromHome ? '/home' : '/dashboard';
+            const label = fromHome ? 'Back to Home' : 'Back to Dashboard';
+            return (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-2"
+                onClick={() => navigate(target)}
+                data-testid="button-back-from-vro"
+              >
+                <ArrowLeft size={16} />
+                {label}
+              </Button>
+            );
+          })()}
         </div>
       </header>
 
