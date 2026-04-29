@@ -363,3 +363,20 @@ Fixed Progress Summary cards across all 64 AXA projects so Features/Stories/Task
   - "Active Initiatives" KPI uses `initiatives.length` directly (so headline always reconciles with the complete/on-track/at-risk breakdown).
   - `valueAtStakeM` and `initiativesByCriticality` use absolute values for cost/revenue (cost overruns count as exposure); criticality score floors raw value at €1M and caps user-pressure multiplier at 3× to avoid mega-segments dominating ranking.
   - Adoption sparklines now have `role="img"`, descriptive `aria-label`, `<title>`, and a non-color textual "On track" / "Behind" badge so status isn't conveyed by color alone.
+
+## 2026-04-29 — SHARED DEV/PROD DATABASE (Option 1) ⚠️
+
+The published deployment is configured to use the **same Replit-managed Postgres** (`heliumdb`) as this dev environment. There is no separate production database. This is a deliberate choice (Option 1) so the live site shows the curated AXA dataset (46 divisions, 131 projects, 192 KPIs, 22 business cases, 133 climate metrics, 5 white-label configs) without any seed step.
+
+**Operational consequences — every developer/agent must respect:**
+
+1. **The white-label onboarding wizard is destructive in production.** Re-running it for a new tenant calls `purgeConfigData()` which truncates 30+ tenant-scoped tables. If you re-run the wizard against the active config, live users see an empty dashboard until research completes. Always create a NEW config (don't re-apply an existing one) and only switch when ready.
+2. **Any `TRUNCATE`, `DROP`, or `DELETE` SQL run against `heliumdb` from this dev environment hits live users immediately.** Use a transaction with `BEGIN; … ROLLBACK;` to dry-run before committing any destructive query.
+3. **Agent edits in dev are prod edits.** When the agent runs healing rules, simulation, or background jobs against `DATABASE_URL`, those writes are visible to users on the published site within seconds.
+4. **The dev DB does not have the same uptime/backup SLA as a Replit production database.** Take regular `pg_dump` snapshots before risky operations (latest snapshot lives at `.local/backups/heliumdb_*.sql`).
+5. **Switching tenants on the published site is global.** The active config is determined by `whiteLabelConfigs.appliedAt` (most recent wins). Calling `POST /api/white-label/switch/:id` on dev changes what every published-app visitor sees.
+6. **Dual concurrent writers.** Both the dev process and the published process start `startAgentSimulation` (every 12s), the sync scheduler, and the BullMQ job processor on boot. Against a shared DB they BOTH write to the same `agent_activity_log`, `interventions`, `notifications`, and `agent_task_queue` tables — expect roughly 2× the simulation activity and occasional duplicate alerts. Before risky wizard re-runs or research jobs, stop one environment (or do a maintenance window) so two writers don't fight.
+
+**Pre-publish backup taken:** `.local/backups/heliumdb_20260429T153058Z.sql` (~63 MB, 78 tables). Use `psql "$DATABASE_URL" < .local/backups/heliumdb_<timestamp>.sql` to restore if needed.
+
+**To switch off shared mode in the future:** unset the deployment-level `DATABASE_URL` secret in the Publishing pane → Secrets, redeploy. The published app will fall back to the auto-provisioned production Postgres and re-seed via the white-label wizard.
