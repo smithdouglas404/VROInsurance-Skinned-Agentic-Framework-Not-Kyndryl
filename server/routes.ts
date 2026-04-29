@@ -45,41 +45,14 @@ import * as path from "path";
 
 function cs() { return getServerCurrencySymbol(); }
 
-// Tolerantly parse the `key_results` column on division_okrs. The DB stores
-// THREE shapes across different seeds:
-//   1. JSON arrays of strings:  ["KR1 text", "KR2 text"]
-//   2. JSON arrays of objects:  [{id, result, progress, target, unit}, ...]
-//   3. Plain text:              "KR1: ...; KR2: ..."
-// We return the raw mixed array (string | object) without coercing objects to
-// "[object Object]" — callers decide whether to extract a display string
-// (formatKeyResult) or use the full object shape (e.g. dashboard OKR mapper).
-type ParsedKeyResult = string | Record<string, any>;
-function parseKeyResults(raw: unknown): ParsedKeyResult[] {
-  const preserveItem = (x: unknown): ParsedKeyResult =>
-    (x !== null && typeof x === 'object') ? (x as Record<string, any>) : String(x);
-  if (Array.isArray(raw)) return raw.map(preserveItem);
-  if (raw == null) return [];
-  const s = String(raw).trim();
-  if (!s) return [];
-  if (s.startsWith('[') || s.startsWith('{')) {
-    try {
-      const parsed = JSON.parse(s);
-      if (Array.isArray(parsed)) return parsed.map(preserveItem);
-      if (parsed && typeof parsed === 'object') return Object.values(parsed).map(preserveItem);
-    } catch {
-      /* fall through to splitter */
-    }
-  }
-  return s.split(/;\s*|\n+/).map((part) => part.trim()).filter(Boolean);
-}
-
-// Flatten a parsed KR (string OR object) into a single human-readable line.
-// Used by endpoints (e.g. /api/segments) that expose KRs as plain string arrays.
-function formatKeyResult(kr: ParsedKeyResult): string {
-  if (typeof kr === 'string') return kr;
-  if (!kr || typeof kr !== 'object') return String(kr);
-  return String(kr.result ?? kr.name ?? kr.description ?? kr.text ?? kr.title ?? JSON.stringify(kr));
-}
+// Key-result parsing/formatting and the per-endpoint OKR mappers live in
+// ./keyResults so they can be unit-tested in isolation. The endpoint contract
+// (segments → string[], dashboard → objects with `result` populated) is locked
+// in by tests/keyResults.test.ts.
+import {
+  mapOkrForSegment,
+  mapOkrForDashboard,
+} from "./keyResults";
 
 function buildClimateInsights(metrics: any[], companyName: string): Array<{type: string; severity: string; title: string; body: string; sources: string[]}> {
   const m = (cat: string, name: string) => metrics.find(x => x.category === cat && (x.metricName === name || x.name === name));
@@ -1701,36 +1674,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               trend: k.trend ?? 'stable',
               category: k.status ?? 'on-track',
             })),
-            okrs: okrsList.map(o => {
-              // parseKeyResults returns a mixed (string | object) array because
-              // the DB stores both shapes (JSON object arrays vs plain-text rows).
-              // Branch on type so plain-text KRs keep their text and object KRs
-              // keep their progress/target/unit metadata.
-              const parsed = parseKeyResults(o.keyResults);
-              const parsedKRs = parsed.map((kr, idx) => {
-                if (typeof kr === 'string') {
-                  return {
-                    id: `${o.id}-kr-${idx}`,
-                    result: kr,
-                    progress: 0,
-                    target: '',
-                    unit: '',
-                  };
-                }
-                return {
-                  id: kr.id ?? `${o.id}-kr-${idx}`,
-                  result: formatKeyResult(kr),
-                  progress: typeof kr.progress === 'number' ? kr.progress : 0,
-                  target: kr.target ?? '',
-                  unit: kr.unit ?? '',
-                };
-              });
-              return {
-                id: o.id,
-                objective: o.objective,
-                keyResults: parsedKRs,
-              };
-            }),
+            // Endpoint contract: each OKR carries an array of KR objects with
+            // a populated `result` string (and progress/target/unit metadata).
+            // Locked in by tests/keyResults.test.ts > mapOkrForDashboard.
+            okrs: okrsList.map(mapOkrForDashboard),
             risks: risksList.map(r => ({
               id: r.id,
               description: r.description ?? '',
@@ -3878,14 +3825,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               trend: k.trend,
               status: k.status,
             })),
-            okrs: okrs.map(o => ({
-              objective: o.objective,
-              // Flatten KRs (which may be string or object) into display strings
-              // for the segment list endpoint.
-              keyResults: parseKeyResults(o.keyResults).map(formatKeyResult),
-              owner: o.owner,
-              dueDate: o.dueDate,
-            })),
+            // Endpoint contract: each OKR's `keyResults` is `string[]` for
+            // BOTH plain-text rows and JSON object-array rows. Locked in by
+            // tests/keyResults.test.ts > mapOkrForSegment.
+            okrs: okrs.map(mapOkrForSegment),
             potentialProjects: [],
             risks: risks.map(r => ({
               type: r.type,
@@ -3930,14 +3873,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           trend: k.trend,
           status: k.status,
         })),
-        okrs: okrs.map(o => ({
-          objective: o.objective,
-          // Tolerant parser handles plain-text rows AND object arrays; flatten
-          // each KR to a display string for this endpoint's plain-array contract.
-          keyResults: parseKeyResults(o.keyResults).map(formatKeyResult),
-          owner: o.owner,
-          dueDate: o.dueDate,
-        })),
+        // Same endpoint contract as /api/segments — `keyResults: string[]`
+        // for both KR storage shapes. Locked in by tests/keyResults.test.ts.
+        okrs: okrs.map(mapOkrForSegment),
         potentialProjects: [],
         risks: risks.map(r => ({
           type: r.type,

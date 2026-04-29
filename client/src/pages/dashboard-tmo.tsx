@@ -27,6 +27,7 @@ import {
   type TransformedAdoptionMetric,
   type TransformedInitiative
 } from '@/lib/agentDataTransformers';
+import { countInitiativesByStatus } from '@/lib/initiativeCounts';
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
@@ -559,9 +560,14 @@ export default function TMODashboard() {
 
   const avgAdoption = adoptionMetrics.length > 0 ? Math.round(adoptionMetrics.reduce((sum, m) => sum + m.adoption, 0) / adoptionMetrics.length) : 0;
   const totalUsers = adoptionMetrics.reduce((sum, m) => sum + m.users, 0);
-  const completeInitiatives = initiatives.filter(i => i.status === 'complete').length;
-  const atRiskInitiatives = initiatives.filter(i => i.status === 'at-risk').length;
-  const onTrackInitiatives = initiatives.filter(i => i.status === 'on-track').length;
+  // Centralised counter — guarantees the headline (initiatives.length) always
+  // reconciles with the breakdown (complete + on-track + at-risk).
+  // Invariant tested in tests/initiativeCounts.test.ts.
+  const {
+    complete: completeInitiatives,
+    atRisk: atRiskInitiatives,
+    onTrack: onTrackInitiatives,
+  } = countInitiativesByStatus(initiatives);
   const segmentCount = adoptionMetrics.length || divisions.length;
 
   return (
