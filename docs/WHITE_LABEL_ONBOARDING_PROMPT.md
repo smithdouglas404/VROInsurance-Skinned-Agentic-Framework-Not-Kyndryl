@@ -156,9 +156,11 @@ This section enumerates exactly which tables are touched by `purgeConfigData` an
 
 **(c) NOT in the apply transaction** — populated separately or post-apply:
 - `business_cases` — seeded inside the same transaction by `generateRichBusinessCases` *only if* divisions and projects exist. Not purged by `purgeConfigData`; rely on `DELETE /api/white-label/configs/:id` to clean up old rows.
-- `kpis` (top-level company KPIs) — not part of the core apply; populated only when `applyGroundedFactsToDashboard` finds matching figures in the annual report.
-- `executive_insights`, `challenges` — created via separate flows (chat + manual seed), not by the wizard.
-- `capabilities` — purged but only re-inserted when explicit capability data is present in the research payload.
+- `kpis` (top-level company KPIs) — **never populated by the wizard.** Neither `applyWhiteLabel` nor `applyGroundedFactsToDashboard` writes to this table. Frontend KPI tiles on the executive dashboards are derived from `division_kpis`, `vro_metrics`, `okrs`/`key_results`, and `project_metrics`, not from `kpis`. Treat the `kpis` table as out of scope for white-label onboarding; do not block on it being non-empty.
+- `executive_insights`, `challenges` — created via separate flows (chat + manual seed). `challenges` is also populated by `applyGroundedFactsToDashboard` when the annual report exposes strategic challenges; `executive_insights` is not touched by the wizard at all.
+- `capabilities` — purged but only re-inserted when explicit capability data is present in the research payload (or by `applyGroundedFactsToDashboard` from grounded facts).
+- `policies`, `podcasts` — populated as a side effect of `applyGroundedFactsToDashboard` ("Grounded:" podcasts and regulatory policies extracted from filings). These tables are not seeded by the core apply; everything in them comes from grounded extraction.
+- `dependencies` — primarily seeded by `applyWhiteLabel` (project-to-project dependencies; see §5(a)). `applyGroundedFactsToDashboard` may add a few *additional* rows on top — specifically dependencies of type `regulatory` / `market` / `technology` with names prefixed `Grounded:` — sourced from the annual report. These extra rows do not replace the core seed.
 
 The pipeline must populate the **bold** fields per row at minimum; leaving them NULL is acceptable only when the source explicitly does not disclose them.
 
@@ -245,9 +247,9 @@ Gemini is installed as a connector but is not in the active onboarding path; it 
 Onboarding is complete only when **all** of the following hold:
 
 1. `GET /api/white-label/active` returns the new tenant.
-2. `GET /api/white-label/audit/:id` reports a data-quality score above the warn threshold and zero `critical` issues.
-3. The dashboard home page loads with the new logo and brand colors. No broken-image icon. No "Demo Insurance Group" placeholder text anywhere.
-4. KPI tiles on the executive dashboard are non-empty and currency-formatted in the tenant's reporting currency.
+2. `GET /api/white-label/audit/:id` reports a data-quality score above the warn threshold (≥ 80) and zero `critical` issues **for fields the source actually discloses**. A "CFO/CRO is Unknown" critical is acceptable only if the annual report itself does not disclose the role; otherwise re-run grounded extraction (Phase 4) or manually `UPDATE company_overview SET cfo = '...' WHERE config_id = '...'` and re-run `POST /api/white-label/audit/:id` to re-score.
+3. The dashboard home page loads with the new logo and brand colors. No broken-image icon. No "Demo Insurance Group" placeholder text anywhere. Note: the wizard fills generic blue/orange brand colors when research doesn't surface a brand palette — confirm against the customer's brand guidelines and override via SQL per Phase 6 §3 if they look wrong.
+4. KPI tiles on the executive dashboards (Overview, Integrated Mgmt Agent, OKR Agent, Sustainability) are non-empty and currency-formatted in the tenant's reporting currency. These tiles read from `division_kpis`, `vro_metrics`, `okrs`/`key_results`, `project_metrics`, and `climate_metrics` — **not** from the standalone `kpis` table, which the wizard does not populate.
 5. Every project (`SELECT COUNT(*) FROM projects WHERE config_id = '...' AND division_id IS NULL`) → **0**.
 6. Every division has at least one OKR (`SELECT d.id FROM divisions d LEFT JOIN division_okrs o ON o.division_id = d.id WHERE d.config_id = '...' GROUP BY d.id HAVING COUNT(o.id) = 0`) → **empty**.
 7. Every division has at least one KPI and at least one risk (same query against `division_kpis` and `division_risks`).
@@ -302,3 +304,17 @@ These are **not** part of the standard pipeline, but they are the recommended ne
 - `client/src/lib/company-config-context.tsx` — how the frontend reads the active tenant
 - `client/src/components/CompanyLogo.tsx` — logo rendering rules
 - `docs/research-pipeline-reference.md` — full prompt-by-prompt spec for the 4 Perplexity + 11 Grok extraction calls
+
+---
+
+## 11. Known wizard quirks (observed during E2E tests)
+
+These are real wizard behaviours that the operator should expect — they are not blockers but they are surprises:
+
+1. **Brand colors default to generic blue/orange.** When the research rounds don't surface a brand palette, `applyWhiteLabel` writes `#003366` / `#0066cc` / `#ff6600` to `primary_color` / `secondary_color` / `accent_color`. The patch endpoint does not accept color fields today, so to fix you must `UPDATE white_label_configs SET primary_color = ... WHERE id = ...` per Phase 6 §3.
+2. **Group CFO / CRO are often left as `Unknown`.** The grounded-extraction prompt biases toward business-line and transformation roles (COO, segment CEOs, Chief Transformation Officer) and frequently misses the parent-entity Group CFO and Group CRO even when the annual report names them. Backfill via direct `UPDATE company_overview SET cfo = '...', cro = '...' WHERE config_id = '...'` and re-run `/api/white-label/audit/:id` to clear the critical issue.
+3. **`company_overview` unit columns can be wrong.** The wizard sometimes writes `$m` / `$bn` / `GW` into `adjusted_operating_profit_unit` / `assets_under_management_unit` / `proprietary_assets_unit` even when the company reports in EUR or another currency. Frontend formatters fall back to the `currency` column, so the rendered numbers are usually still right; the underlying row is misleading. Spot-check after every onboarding.
+4. **Phase 2 may insert duplicate `uploaded_document_files` rows.** A single multipart upload can register the same PDF twice (one row from the upload step, one from the analyze step). This does not break anything (extraction de-duplicates by content), but `SELECT COUNT(*) FROM uploaded_document_files WHERE config_id = '...'` may exceed the number of files actually uploaded.
+5. **Grounded `financialKpis` may be empty-shaped.** `extractGroundedFacts` sometimes returns `financialKpis` items where `metric` and `value` are undefined (only `unit` is filled). This is harmless — those rows are not consumed by the seed — but it makes `GET /api/white-label/grounded-facts/:id` look noisier than it is.
+6. **Path A's auto-apply has already happened by the time `research-jobs/:jobId` returns `completed`.** Do **not** call `POST /api/white-label/apply/:id` after Path A; you'll trigger a 409. Go straight to Phase 6 (branding) and Phase 7 (activate).
+7. **Climate tiles can render even when `climate_metrics` is empty.** The Sustainability page reads from `useClimateData()` which composes data from `climate_metrics` plus the tenant's `aiResearchData` JSON. So a 0-row `climate_metrics` table does not necessarily mean the Sustainability page is broken — visually inspect before declaring §7.4 a fail.
