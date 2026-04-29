@@ -350,3 +350,16 @@ Fixed Progress Summary cards across all 64 AXA projects so Features/Stories/Task
 - `server/routes.ts` (`/api/projects/enriched` and `/api/projects/by-division/:id`): added `featureDoneCount`, `storyDoneCount`, `taskDoneCount` to enriched project payload.
 - `client/src/hooks/useProjects.ts`: removed synthetic `featureCount + 2` total; `deliverables` now uses real `featureDoneCount / featureCount`.
 - DB: aligned features/stories/tasks `status` for every AXA project so done counts ≈ round(total × `epic_progress`/100); 52 features, 169 stories, 382 tasks updated.
+
+## 2026-04-29 — White-label super-prompt + TMO data hardening
+
+**White-label onboarding prompt.** Authored `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` — a 10-section super-prompt that lets any agent stand up a new tenant by following the wizard pipeline (Phase 1–7), tenant-scoped schema map, AI provider matrix, and acceptance checks. Aligned with `server/whiteLabelWizard.ts` Path A (async/auto-apply) vs Path B (manual configure → apply); calls out PATCH endpoint limitations (only logoUrl/userAnswers/aiResearchData) and SQL fallback for color/currency overrides.
+
+**TMO dashboard data hardening.** Several end-to-end fixes:
+- `parseKeyResults` (server/routes.ts) now returns `(string | object)[]` instead of coercing object KRs to `"[object Object]"`. New `formatKeyResult` helper extracts display text from either shape.
+- `/api/segments` and `/api/segments/:id` flatten via `formatKeyResult` (preserves clean string[] contract).
+- `/api/agent-dashboard-data` OKR shaper branches on `typeof kr` so plain-text KRs keep their text and object KRs keep id/progress/target/unit metadata.
+- `client/src/pages/dashboard-tmo.tsx`:
+  - "Active Initiatives" KPI uses `initiatives.length` directly (so headline always reconciles with the complete/on-track/at-risk breakdown).
+  - `valueAtStakeM` and `initiativesByCriticality` use absolute values for cost/revenue (cost overruns count as exposure); criticality score floors raw value at €1M and caps user-pressure multiplier at 3× to avoid mega-segments dominating ranking.
+  - Adoption sparklines now have `role="img"`, descriptive `aria-label`, `<title>`, and a non-color textual "On track" / "Behind" badge so status isn't conveyed by color alone.

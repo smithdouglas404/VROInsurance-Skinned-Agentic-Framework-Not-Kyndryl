@@ -174,16 +174,31 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
             <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: metric.color }} />
             <span className="font-medium text-sm truncate">{metric.division}</span>
           </div>
-          <svg width={W} height={H} className="shrink-0" aria-hidden="true">
+          <svg
+            width={W}
+            height={H}
+            className="shrink-0"
+            role="img"
+            aria-label={`${metric.division} adoption trajectory: ${metric.adoption}% of ${metric.target}% target — ${onTrack ? 'on track' : 'behind plan'}`}
+          >
+            <title>{`${metric.division}: ${metric.adoption}% / ${metric.target}% target (${onTrack ? 'on track' : 'behind plan'})`}</title>
             <path d={path} fill="none" stroke={metric.color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
             {/* Target line at 100% of target */}
             <line x1={0} y1={H - (metric.target / 100) * H} x2={W} y2={H - (metric.target / 100) * H} stroke="#cbd5e1" strokeDasharray="2 3" strokeWidth={0.75} />
-            {/* Today marker */}
+            {/* Today marker — color is decorative; status is conveyed via the
+                aria-label above and the textual badge below so it's not color-only. */}
             <circle cx={todayX} cy={todayY} r={3} fill={onTrack ? '#16a34a' : '#dc2626'} />
           </svg>
           <div className="flex flex-col items-end shrink-0">
             <span className={`text-base font-bold ${onTrack ? 'text-teal-600' : 'text-amber-600'}`} data-testid={`adoption-pct-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}>{metric.adoption}%</span>
             <span className="text-[10px] text-gray-400">target {metric.target}%</span>
+            {/* Non-color textual status indicator paired with the sparkline marker. */}
+            <span
+              className={`text-[9px] font-medium uppercase tracking-wide ${onTrack ? 'text-green-600' : 'text-red-600'}`}
+              data-testid={`adoption-status-${metric.division.toLowerCase().replace(/\s+/g, '-')}`}
+            >
+              {onTrack ? 'On track' : 'Behind'}
+            </span>
           </div>
         </div>
         <div className="flex items-center justify-between text-[11px] text-gray-500 mt-1.5 ml-7">
@@ -446,21 +461,28 @@ export default function TMODashboard() {
   // IMPORTANT: declare all hooks before any early `return` so React's hook
   // ordering remains stable across renders (otherwise the loading→loaded
   // transition triggers "rendered more hooks than previous render").
+  // Value at Stake represents financial *exposure*, so we sum absolute values:
+  // a -€50M cost overrun is just as much "at stake" as a +€50M revenue upside.
+  // Without abs(), negative impacts would mask exposure and undercount risk.
   const valueAtStakeM = useMemo(
     () => initiatives.reduce(
-      (sum, i) => sum + (i.valueImpact?.revenueImpact || 0) + (i.valueImpact?.costSavings || 0),
+      (sum, i) => sum + Math.abs(i.valueImpact?.revenueImpact || 0) + Math.abs(i.valueImpact?.costSavings || 0),
       0,
     ),
     [initiatives],
   );
 
   // Score initiatives by criticality so the most important ones surface first.
-  // Criticality = (value impact in M) × (status weight) × (1 + impactedUsers/100k pressure)
+  // Criticality = max(|value impact in M|, $1M floor) × status weight × user pressure (capped 3×).
+  // - abs() ensures negative-impact (e.g. cost-overrun) initiatives still surface by risk.
+  // - $1M floor prevents zero-value at-risk items from being buried below low-value on-track items.
+  // - user-pressure cap prevents one mega-segment from dominating the entire ranking.
   const initiativesByCriticality = useMemo(() => {
     const statusWeight = (s: string) => (s === 'at-risk' ? 2.5 : s === 'on-track' ? 1 : 0.4);
     const score = (i: TransformedInitiative) => {
-      const v = (i.valueImpact?.revenueImpact || 0) + (i.valueImpact?.costSavings || 0);
-      const usersPressure = 1 + (i.impactedUsers || 0) / 100_000;
+      const rawValue = Math.abs(i.valueImpact?.revenueImpact || 0) + Math.abs(i.valueImpact?.costSavings || 0);
+      const v = Math.max(rawValue, 1); // floor in €M so zero-value items aren't ranked at zero
+      const usersPressure = Math.min(1 + (i.impactedUsers || 0) / 100_000, 3); // cap at 3×
       return v * statusWeight(i.status) * usersPressure;
     };
     return [...initiatives].sort((a, b) => score(b) - score(a));
@@ -644,7 +666,10 @@ export default function TMODashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Active Initiatives</p>
-                    <p className="text-2xl font-bold text-purple-600">{liveData.metrics.totalProjects || initiatives.length}</p>
+                    {/* Use initiatives.length (not liveData.metrics.totalProjects) so the
+                        headline always reconciles with the complete/on-track/at-risk breakdown
+                        beneath it — they must come from the same source of truth. */}
+                    <p className="text-2xl font-bold text-purple-600">{initiatives.length}</p>
                   </div>
                   <Repeat className="h-8 w-8 text-purple-200" />
                 </div>

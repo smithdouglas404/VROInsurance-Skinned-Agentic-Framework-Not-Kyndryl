@@ -45,24 +45,40 @@ import * as path from "path";
 
 function cs() { return getServerCurrencySymbol(); }
 
-// Tolerantly parse the `key_results` column on division_okrs.
-// Some seed data stores a JSON array of strings, others store a single string
-// like "KR1: ...; KR2: ...; KR3: ...". Returns an array of trimmed strings either way.
-function parseKeyResults(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.map((x) => String(x));
+// Tolerantly parse the `key_results` column on division_okrs. The DB stores
+// THREE shapes across different seeds:
+//   1. JSON arrays of strings:  ["KR1 text", "KR2 text"]
+//   2. JSON arrays of objects:  [{id, result, progress, target, unit}, ...]
+//   3. Plain text:              "KR1: ...; KR2: ..."
+// We return the raw mixed array (string | object) without coercing objects to
+// "[object Object]" — callers decide whether to extract a display string
+// (formatKeyResult) or use the full object shape (e.g. dashboard OKR mapper).
+type ParsedKeyResult = string | Record<string, any>;
+function parseKeyResults(raw: unknown): ParsedKeyResult[] {
+  const preserveItem = (x: unknown): ParsedKeyResult =>
+    (x !== null && typeof x === 'object') ? (x as Record<string, any>) : String(x);
+  if (Array.isArray(raw)) return raw.map(preserveItem);
   if (raw == null) return [];
   const s = String(raw).trim();
   if (!s) return [];
   if (s.startsWith('[') || s.startsWith('{')) {
     try {
       const parsed = JSON.parse(s);
-      if (Array.isArray(parsed)) return parsed.map((x) => String(x));
-      if (parsed && typeof parsed === 'object') return Object.values(parsed).map((x) => String(x));
+      if (Array.isArray(parsed)) return parsed.map(preserveItem);
+      if (parsed && typeof parsed === 'object') return Object.values(parsed).map(preserveItem);
     } catch {
       /* fall through to splitter */
     }
   }
   return s.split(/;\s*|\n+/).map((part) => part.trim()).filter(Boolean);
+}
+
+// Flatten a parsed KR (string OR object) into a single human-readable line.
+// Used by endpoints (e.g. /api/segments) that expose KRs as plain string arrays.
+function formatKeyResult(kr: ParsedKeyResult): string {
+  if (typeof kr === 'string') return kr;
+  if (!kr || typeof kr !== 'object') return String(kr);
+  return String(kr.result ?? kr.name ?? kr.description ?? kr.text ?? kr.title ?? JSON.stringify(kr));
 }
 
 function buildClimateInsights(metrics: any[], companyName: string): Array<{type: string; severity: string; title: string; body: string; sources: string[]}> {
@@ -1686,17 +1702,29 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               category: k.status ?? 'on-track',
             })),
             okrs: okrsList.map(o => {
-              // Tolerate both JSON arrays and plain-text "KR1: ...; KR2: ..." rows
-              // by routing through the shared parseKeyResults helper, then shaping
-              // the output to the dashboard's expected schema.
+              // parseKeyResults returns a mixed (string | object) array because
+              // the DB stores both shapes (JSON object arrays vs plain-text rows).
+              // Branch on type so plain-text KRs keep their text and object KRs
+              // keep their progress/target/unit metadata.
               const parsed = parseKeyResults(o.keyResults);
-              const parsedKRs = parsed.map((kr: any, idx: number) => ({
-                id: kr.id ?? `${o.id}-kr-${idx}`,
-                result: kr.result ?? kr.name ?? kr.description ?? '',
-                progress: typeof kr.progress === 'number' ? kr.progress : 0,
-                target: kr.target ?? '',
-                unit: kr.unit ?? '',
-              }));
+              const parsedKRs = parsed.map((kr, idx) => {
+                if (typeof kr === 'string') {
+                  return {
+                    id: `${o.id}-kr-${idx}`,
+                    result: kr,
+                    progress: 0,
+                    target: '',
+                    unit: '',
+                  };
+                }
+                return {
+                  id: kr.id ?? `${o.id}-kr-${idx}`,
+                  result: formatKeyResult(kr),
+                  progress: typeof kr.progress === 'number' ? kr.progress : 0,
+                  target: kr.target ?? '',
+                  unit: kr.unit ?? '',
+                };
+              });
               return {
                 id: o.id,
                 objective: o.objective,
@@ -3852,7 +3880,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             })),
             okrs: okrs.map(o => ({
               objective: o.objective,
-              keyResults: parseKeyResults(o.keyResults),
+              // Flatten KRs (which may be string or object) into display strings
+              // for the segment list endpoint.
+              keyResults: parseKeyResults(o.keyResults).map(formatKeyResult),
               owner: o.owner,
               dueDate: o.dueDate,
             })),
@@ -3902,9 +3932,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         })),
         okrs: okrs.map(o => ({
           objective: o.objective,
-          // Use the tolerant parser so plain-text "KR1: ...; KR2: ..." rows
-          // (the format used by the AXA seed data) don't blow up the endpoint.
-          keyResults: parseKeyResults(o.keyResults),
+          // Tolerant parser handles plain-text rows AND object arrays; flatten
+          // each KR to a display string for this endpoint's plain-array contract.
+          keyResults: parseKeyResults(o.keyResults).map(formatKeyResult),
           owner: o.owner,
           dueDate: o.dueDate,
         })),
