@@ -33,10 +33,13 @@ export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
     lg: "h-10",
   };
 
+  // Tenant-uploaded logos (e.g. the official AXA mark) render 1.5× larger than
+  // the default SVG so square-ish corporate marks read at a comparable visual
+  // weight to the wider default wordmark.
   const imgHeights = {
-    sm: 24,
-    md: 32,
-    lg: 40,
+    sm: 36,
+    md: 48,
+    lg: 60,
   };
 
   const textSizes = {
