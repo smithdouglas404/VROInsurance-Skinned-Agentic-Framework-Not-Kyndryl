@@ -1,0 +1,247 @@
+// VRO/PMO metric computation regression tests for client/src/lib/agentDataTransformers.ts.
+//
+// The transformer module turns the raw `/api/agent-dashboard-data` payload
+// into the per-card props the dashboard renders. The same input data is
+// rendered TWICE — once in VRO ("AI agent" mode, optimistic multipliers) and
+// once in PMO ("traditional" mode, slower / more pessimistic). The
+// VRO-vs-PMO diff is the entire selling point of the dashboard, so any
+// regression that collapses them (or flips the sign) ruins the demo.
+//
+// These tests lock in the structural invariants:
+//   1. Multipliers differ between modes in the right direction.
+//   2. Cost forecasts and savings change between modes for the same input.
+//   3. Risk metric scoring stays in [0, 100] and obeys the VRO > PMO ordering.
+//   4. Company aggregates don't double-count divisions.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  getMultipliers,
+  getCostCategoriesFromDivisions,
+  getSavingsOpportunitiesFromProjects,
+  getRiskMetricsFromDivisions,
+  getInitiativesFromDivisions,
+  getCompanyMetrics,
+  type AgentDashboardData,
+} from '../client/src/lib/agentDataTransformers.ts';
+
+function makeData(overrides: Partial<AgentDashboardData> = {}): AgentDashboardData {
+  return {
+    divisions: [
+      {
+        id: 'd1', name: 'North', profit2024: 200, color: '#000', ceo: 'Alice',
+        kpis: [{ id: 'k1', name: 'NPS', value: 60 }] as any,
+        okrs: [],
+        risks: [
+          { type: 'ops', level: 'high', description: '', mitigation: '' },
+          { type: 'mkt', level: 'medium', description: '', mitigation: '' },
+        ],
+        projectCount: 2,
+      },
+      {
+        id: 'd2', name: 'South', profit2024: 120, color: '#111', ceo: 'Bob',
+        kpis: [], okrs: [],
+        risks: [{ type: 'reg', level: 'low', description: '', mitigation: '' }],
+        projectCount: 1,
+      },
+    ],
+    projects: [
+      {
+        id: 'p1', name: 'Alpha', status: 'green', priority: 'high',
+        description: 'Strategic transformation initiative description text',
+        division: 'North',
+        budget: { spent: 30, total: 50 },
+        expectedROI: '20%', progress: 60,
+      },
+      {
+        id: 'p2', name: 'Beta', status: 'amber', priority: 'medium',
+        description: 'Operational efficiency program', division: 'North',
+        budget: { spent: 8, total: 20 },
+        expectedROI: '12%', progress: 40,
+      },
+      {
+        id: 'p3', name: 'Gamma', status: 'red', priority: 'low',
+        description: 'Compliance project', division: 'South',
+        budget: { spent: 4, total: 10 },
+        expectedROI: '8%', progress: 20,
+      },
+    ],
+    milestones: [],
+    risks: [
+      { id: 'r1', severity: 'high', title: '', description: '', mitigation: '' } as any,
+      { id: 'r2', severity: 'critical', title: '', description: '', mitigation: '' } as any,
+      { id: 'r3', severity: 'medium', title: '', description: '', mitigation: '' } as any,
+    ],
+    financials: [],
+    companyOverview: {
+      companyName: 'Acme', employees: 5000, ceo: 'Alice', cfo: 'Carl', cro: 'Rita',
+      adjustedOperatingProfit: 300, assetsUnderManagement: 1000,
+    },
+    projectMetrics: [],
+    okrs: [],
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 1. getMultipliers — direction invariants between VRO and PMO
+// ---------------------------------------------------------------------------
+
+test('getMultipliers: VRO is more efficient than PMO on cost forecasts', () => {
+  const vro = getMultipliers('VRO');
+  const pmo = getMultipliers('PMO');
+  // VRO multiplier <1 = lower forecast = AI saves money. PMO >1 = overspend.
+  assert.ok(vro.forecastEfficiency < 1, `VRO forecastEfficiency must <1, got ${vro.forecastEfficiency}`);
+  assert.ok(pmo.forecastEfficiency >= 1, `PMO forecastEfficiency must >=1, got ${pmo.forecastEfficiency}`);
+  assert.ok(vro.forecastEfficiency < pmo.forecastEfficiency, 'VRO forecast must beat PMO');
+});
+
+test('getMultipliers: VRO produces higher savings than PMO', () => {
+  const vro = getMultipliers('VRO');
+  const pmo = getMultipliers('PMO');
+  assert.ok(vro.savingsRate > pmo.savingsRate, 'VRO savingsRate must beat PMO');
+  assert.ok(vro.confidenceBoost >= pmo.confidenceBoost);
+  assert.ok(vro.completionBoost >= pmo.completionBoost);
+  assert.ok(vro.adoptionBoost >= pmo.adoptionBoost);
+});
+
+// ---------------------------------------------------------------------------
+// 2. Cost-category mapper produces *different* numbers for VRO vs PMO.
+//    If a refactor accidentally collapses them, the dashboard's whole point
+//    (showing AI improvement) is gone.
+// ---------------------------------------------------------------------------
+
+test('getCostCategoriesFromDivisions: VRO forecasts are below PMO forecasts', () => {
+  const data = makeData();
+  const vro = getCostCategoriesFromDivisions('VRO', data);
+  const pmo = getCostCategoriesFromDivisions('PMO', data);
+  assert.equal(vro.length, pmo.length);
+  for (let i = 0; i < vro.length; i++) {
+    // forecast = budget * forecastEfficiency, so VRO (efficiency <1) MUST be
+    // <= PMO for the same input. Equality is allowed only when budget=0.
+    assert.ok(
+      vro[i].forecast <= pmo[i].forecast,
+      `division ${vro[i].name}: VRO forecast ${vro[i].forecast} > PMO ${pmo[i].forecast}`,
+    );
+    // Savings should be strictly higher under VRO when budget > 0.
+    if (vro[i].budget > 0) {
+      assert.ok(
+        vro[i].savings > pmo[i].savings,
+        `division ${vro[i].name}: VRO savings ${vro[i].savings} should beat PMO ${pmo[i].savings}`,
+      );
+    }
+  }
+});
+
+test('getCostCategoriesFromDivisions: aiInsight phrasing differs by mode', () => {
+  const data = makeData();
+  const [vroFirst] = getCostCategoriesFromDivisions('VRO', data);
+  const [pmoFirst] = getCostCategoriesFromDivisions('PMO', data);
+  // VRO mentions "AI", PMO mentions "Manual" — this is the demo storyline
+  // that has caused regressions when someone refactors the mapper.
+  assert.match(vroFirst.aiInsight, /AI/);
+  assert.match(pmoFirst.aiInsight, /Manual/);
+});
+
+// ---------------------------------------------------------------------------
+// 3. Savings opportunities — VRO confidence is boosted, PMO is muted.
+// ---------------------------------------------------------------------------
+
+test('getSavingsOpportunitiesFromProjects: VRO confidence >= PMO for same input', () => {
+  const data = makeData();
+  const vro = getSavingsOpportunitiesFromProjects('VRO', data);
+  const pmo = getSavingsOpportunitiesFromProjects('PMO', data);
+  assert.equal(vro.length, pmo.length);
+  for (let i = 0; i < vro.length; i++) {
+    assert.ok(
+      vro[i].confidence >= pmo[i].confidence,
+      `project ${vro[i].area}: VRO confidence ${vro[i].confidence} should >= PMO ${pmo[i].confidence}`,
+    );
+  }
+});
+
+test('getSavingsOpportunitiesFromProjects: confidence is bounded to [0,100]', () => {
+  const data = makeData();
+  for (const opp of getSavingsOpportunitiesFromProjects('VRO', data)) {
+    assert.ok(opp.confidence >= 0 && opp.confidence <= 100, `confidence out of range: ${opp.confidence}`);
+  }
+});
+
+test('getSavingsOpportunitiesFromProjects: PMO always reports "pending" status', () => {
+  const data = makeData();
+  for (const opp of getSavingsOpportunitiesFromProjects('PMO', data)) {
+    assert.equal(opp.status, 'pending');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 4. Risk metrics — totals must reconcile, scores must stay in [0,100]
+// ---------------------------------------------------------------------------
+
+test('getRiskMetricsFromDivisions: high+medium+low === total', () => {
+  const data = makeData();
+  for (const mode of ['VRO', 'PMO'] as const) {
+    const m = getRiskMetricsFromDivisions(mode, data);
+    assert.equal(m.high + m.medium + m.low, m.total, `${mode}: severity buckets must sum to total`);
+  }
+});
+
+test('getRiskMetricsFromDivisions: complianceScore stays in [0,100]', () => {
+  const data = makeData();
+  for (const mode of ['VRO', 'PMO'] as const) {
+    const m = getRiskMetricsFromDivisions(mode, data);
+    assert.ok(m.complianceScore >= 0 && m.complianceScore <= 100,
+      `${mode}: complianceScore ${m.complianceScore} out of [0,100]`);
+  }
+});
+
+test('getRiskMetricsFromDivisions: VRO compliance > PMO compliance for same risks', () => {
+  const data = makeData();
+  const vro = getRiskMetricsFromDivisions('VRO', data);
+  const pmo = getRiskMetricsFromDivisions('PMO', data);
+  assert.ok(vro.complianceScore > pmo.complianceScore,
+    `VRO compliance ${vro.complianceScore} should beat PMO ${pmo.complianceScore}`);
+  assert.equal(vro.trend, 'improving');
+  assert.equal(pmo.trend, 'stable');
+});
+
+// ---------------------------------------------------------------------------
+// 5. Initiatives — empty input must NOT crash the page
+// ---------------------------------------------------------------------------
+
+test('getInitiativesFromDivisions: empty divisions/projects → empty array', () => {
+  const data = makeData({ divisions: [], projects: [] });
+  for (const mode of ['VRO', 'PMO'] as const) {
+    assert.deepEqual(getInitiativesFromDivisions(mode, data), []);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. Company metrics — no double-counting, identity properties
+// ---------------------------------------------------------------------------
+
+test('getCompanyMetrics: totalProfit is the sum of division profits', () => {
+  const data = makeData();
+  const metrics = getCompanyMetrics(data);
+  assert.equal(metrics.totalProfit, 200 + 120);
+  assert.equal(metrics.divisions, 2);
+  assert.equal(metrics.totalEmployees, 5000);
+  assert.equal(metrics.aum, 1000);
+  assert.equal(metrics.ceo, 'Alice');
+  assert.equal(metrics.cfo, 'Carl');
+  assert.equal(metrics.cro, 'Rita');
+});
+
+test('getCompanyMetrics: handles divisions with null profit2024', () => {
+  const data = makeData({
+    divisions: [
+      { id: 'a', name: 'A', profit2024: null as any, color: '#000', ceo: 'X',
+        kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'b', name: 'B', profit2024: 100, color: '#000', ceo: 'Y',
+        kpis: [], okrs: [], risks: [], projectCount: 0 },
+    ],
+  });
+  const metrics = getCompanyMetrics(data);
+  assert.equal(metrics.totalProfit, 100, 'null profit2024 must be treated as 0');
+});

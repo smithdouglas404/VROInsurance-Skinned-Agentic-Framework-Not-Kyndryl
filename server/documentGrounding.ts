@@ -321,6 +321,25 @@ Return ONLY the JSON object. No markdown, no commentary. If a section has no ext
   }
 }
 
+/**
+ * Match an executive entry by canonical role (CEO/CFO/CRO) using the same
+ * regex rules `overrideConfigWithGroundedFacts` and `applyGroundedFactsToDashboard`
+ * use, so override behaviour stays consistent. Exposed for regression tests.
+ */
+export function findExecutiveByRole<T extends { title: string }>(
+  executives: T[] | undefined | null,
+  role: 'ceo' | 'cfo' | 'cro',
+): T | undefined {
+  if (!executives) return undefined;
+  const patterns: Record<typeof role, RegExp> = {
+    ceo: /chief\s+executive|^ceo$/i,
+    cfo: /chief\s+financial|^cfo$/i,
+    cro: /chief\s+risk|^cro$/i,
+  };
+  const pat = patterns[role];
+  return executives.find((e) => pat.test(e.title));
+}
+
 export async function getGroundedFacts(configId: string): Promise<GroundedFacts | null> {
   const rows = await db
     .select({ groundedFacts: whiteLabelConfigs.groundedFacts })
@@ -355,9 +374,9 @@ export async function overrideConfigWithGroundedFacts(configId: string): Promise
   const updates: any = {};
   const overridden: string[] = [];
 
-  const ceo = facts.executives.find((e) => /chief\s+executive|^ceo$/i.test(e.title));
-  const cfo = facts.executives.find((e) => /chief\s+financial|^cfo$/i.test(e.title));
-  const cro = facts.executives.find((e) => /chief\s+risk|^cro$/i.test(e.title));
+  const ceo = findExecutiveByRole(facts.executives, 'ceo');
+  const cfo = findExecutiveByRole(facts.executives, 'cfo');
+  const cro = findExecutiveByRole(facts.executives, 'cro');
 
   if (ceo?.name) {
     updates.ceo = ceo.name;
@@ -440,9 +459,9 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
     podcasts: 0,
   };
 
-  const ceo = facts.executives.find((e) => /chief\s+executive|^ceo$/i.test(e.title));
-  const cfo = facts.executives.find((e) => /chief\s+financial|^cfo$/i.test(e.title));
-  const cro = facts.executives.find((e) => /chief\s+risk|^cro$/i.test(e.title));
+  const ceo = findExecutiveByRole(facts.executives, 'ceo');
+  const cfo = findExecutiveByRole(facts.executives, 'cfo');
+  const cro = findExecutiveByRole(facts.executives, 'cro');
   if (ceo || cfo || cro) {
     const ovUpdate: any = {};
     if (ceo?.name) ovUpdate.ceo = ceo.name;

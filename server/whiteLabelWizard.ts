@@ -4695,7 +4695,7 @@ const GARBAGE_VALUES = [
   "not reported", "not specified", "data not available",
 ];
 
-function isGarbageValue(val: any): boolean {
+export function isGarbageValue(val: any): boolean {
   if (val === null || val === undefined || val === "") return true;
   const s = String(val).trim().toLowerCase();
   if (s.length === 0) return true;
@@ -4706,7 +4706,7 @@ function isGarbageValue(val: any): boolean {
   return false;
 }
 
-function isZeroRevenue(val: any): boolean {
+export function isZeroRevenue(val: any): boolean {
   if (val === null || val === undefined || val === "" || val === 0) return true;
   const s = String(val).trim();
   if (/^[\$${cs()}£¥]?\s*0(\.0+)?\s*(m|b|k|million|billion)?$/i.test(s)) return true;

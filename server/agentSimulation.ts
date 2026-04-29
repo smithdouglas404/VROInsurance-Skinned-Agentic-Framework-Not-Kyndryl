@@ -4,7 +4,7 @@ import { db } from "./db";
 import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 
-const AGENTS = [
+export const AGENTS = [
   { id: 'finops', name: 'FinOps Agent', focus: 'budget, cost, CPI, spending, financial', autonomy: 'full' },
   { id: 'tmo', name: 'TMO Agent', focus: 'schedule, timeline, SPI, velocity, sprints', autonomy: 'full' },
   { id: 'governance', name: 'Governance Agent', focus: 'compliance, approvals, escalations, policies', autonomy: 'supervised' },
@@ -43,7 +43,7 @@ function getProjectNamesSync(): string[] {
   return cachedProjectNames.length > 0 ? cachedProjectNames : ['Enterprise Transformation Initiative'];
 }
 
-const WORKFLOW_TEMPLATES = {
+export const WORKFLOW_TEMPLATES = {
   scan: [
     '{agent} initiated portfolio scan across {count} projects...',
     '{agent} analyzing {metric} trends for {project}...',
@@ -123,7 +123,7 @@ function pickRandom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function generateMessage(template: string): { message: string; primaryAgent: typeof AGENTS[0]; secondaryAgent?: typeof AGENTS[0] } {
+export function generateMessage(template: string): { message: string; primaryAgent: typeof AGENTS[0]; secondaryAgent?: typeof AGENTS[0] } {
   const primaryAgent = pickRandom(AGENTS);
   let secondaryAgent: typeof AGENTS[0] | undefined;
   
