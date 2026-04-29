@@ -4,3 +4,20 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+
+# Replit agent / system state — never needed at runtime, can be huge
+.local/
+.cache/
+.config/
+
+# Database dumps (kept locally for prod-seed re-syncs, never deployed)
+*.sql
+
+# Large source documents uploaded once and parsed into the DB.
+# The runtime-needed subdirs (project_templates/, generated_images/, etc.)
+# stay shipped because these patterns only match files at the top of the dir.
+attached_assets/*.pdf
+attached_assets/*.mp3
+attached_assets/*.xlsx
+attached_assets/*.docx
+attached_assets/*.zip

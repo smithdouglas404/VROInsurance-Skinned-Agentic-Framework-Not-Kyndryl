@@ -364,6 +364,32 @@ Fixed Progress Summary cards across all 64 AXA projects so Features/Stories/Task
   - `valueAtStakeM` and `initiativesByCriticality` use absolute values for cost/revenue (cost overruns count as exposure); criticality score floors raw value at €1M and caps user-pressure multiplier at 3× to avoid mega-segments dominating ranking.
   - Adoption sparklines now have `role="img"`, descriptive `aria-label`, `<title>`, and a non-color textual "On track" / "Behind" badge so status isn't conveyed by color alone.
 
+## 2026-04-29 — Deployment payload exclusions (`.gitignore` / `.dockerignore`)
+
+The first publish attempt to the Reserved-VM deployment **failed at the
+"Pushing Repl layer" step with HTTP 413 "Request Entity Too Large"** from
+the registry. The build itself (vite + esbuild → `dist/index.cjs`) succeeded
+in 16 s; the workspace was simply too large to upload as a single image
+layer (~13 GB, dominated by `.local/state/` agent state and ~250 MB of
+duplicate annual-report PDFs at the top of `attached_assets/`).
+
+Fix: `.gitignore` and `.dockerignore` now exclude paths that are never
+needed at runtime so they are not shipped to the registry:
+
+- `.local/`, `.cache/`, `.config/` — agent / system state
+- `*.sql` — DB dumps (kept locally for the prod-seed re-sync, never deployed)
+- `attached_assets/*.pdf|mp3|xlsx|docx|zip` — bulk source documents that
+  were uploaded once and parsed into the database. **Subdirectories** of
+  `attached_assets/` (notably `project_templates/` used by
+  `server/storage.ts` and `generated_images/` imported by
+  `client/src/pages/home.tsx`) are still shipped because the patterns
+  only match files at the top of the directory.
+
+Result: deployment payload dropped from ~13 GB to ~381 MB. If you ever
+add new runtime assets under `attached_assets/`, put them in a
+**subdirectory** (not loose at the top) so the wildcard exclusions don't
+accidentally drop them.
+
 ## 2026-04-29 — DEV vs PROD DATABASE (Option 2)
 
 The user evaluated two strategies for keeping curated AXA data in the published app and chose **Option 2: separate databases, one-time seed of prod from dev**. Option 1 (sharing the dev DB with prod) was considered and rejected as too risky.
