@@ -61,13 +61,13 @@ interface Milestone { id: string; name: string; targetDate?: string; status?: st
 interface Resource { id: string; name: string; role?: string; allocation?: number; [key: string]: any; }
 interface Dependency { id: string; name?: string; type?: string; status?: string; targetProjectName?: string; [key: string]: any; }
 
-const statusColors = {
+const statusColors: Record<string, string> = {
   green: 'bg-green-500',
   amber: 'bg-amber-500',
   red: 'bg-red-500'
 };
 
-const priorityColors = {
+const priorityColors: Record<string, string> = {
   critical: 'bg-red-600 text-white',
   high: 'bg-orange-500 text-white',
   medium: 'bg-blue-500 text-white',
@@ -215,7 +215,8 @@ export default function ProjectDetailPage() {
         type: d.dependencyType || d.type || 'related',
         health: d.status || d.health || 'green',
         description: d.description || '',
-        impactIfDelayed: d.impactIfDelayed || ''
+        impactIfDelayed: d.impactIfDelayed || '',
+        financialImpact: d.financialImpact
       })),
       riskFlags: (fullProject.risks || []).map((r: any) => r.description || r.name),
       aiRecommendations: [`Expected ROI: ${p.expectedRoi}`],
@@ -251,10 +252,10 @@ export default function ProjectDetailPage() {
         budgetSpent,
         budgetTotal,
         budgetUnit: p.budgetUnit,
-        deliverablesDone: parseInt(p.deliverablesDone) || undefined,
-        deliverablesTotal: parseInt(p.deliverablesTotal) || undefined,
-        timelineElapsed: parseInt(p.timelineElapsed) || undefined,
-        timelineTotal: parseInt(p.timelineTotal) || undefined,
+        deliverablesDone: p.deliverablesDone !== undefined ? parseInt(String(p.deliverablesDone)) || undefined : undefined,
+        deliverablesTotal: p.deliverablesTotal !== undefined ? parseInt(String(p.deliverablesTotal)) || undefined : undefined,
+        timelineElapsed: p.timelineElapsed !== undefined ? parseInt(String(p.timelineElapsed)) || undefined : undefined,
+        timelineTotal: p.timelineTotal !== undefined ? parseInt(String(p.timelineTotal)) || undefined : undefined,
         artName: p.artName,
         description: p.description,
       },

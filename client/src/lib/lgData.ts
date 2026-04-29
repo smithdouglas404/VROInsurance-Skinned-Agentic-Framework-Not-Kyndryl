@@ -984,6 +984,9 @@ export interface AIAlert {
   source: string;
   actions: { label: string; type: "primary" | "secondary" }[];
   notifications: { label: string; recipient: string; channel: "email" | "teams" | "sms" }[];
+  category?: 'risk' | 'financial' | 'operational' | 'strategic';
+  insight?: string;
+  suggestedActions?: string[];
 }
 
 export const aiAlerts: AIAlert[] = [

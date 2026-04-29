@@ -718,6 +718,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     projectBreakdown: { name: string; value: string; budget: string; id?: string }[];
     insight: string;
     summary: string;
+    pendingAlerts?: { id: string; title: string; severity: string; description: string; dueDate: string; actionLabel: string; agent: string }[];
   }> = {
     'current-roi': {
       label: 'Current ROI',
@@ -2451,8 +2452,8 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
 
                 <TabsContent value="ai-analysis">
                   <AICoPilot 
-                    drilldown={displayData} 
-                    agentId={displayData.relatedAgents[0] || 'integrated-management'}
+                    drilldown={displayData as any} 
+                    agentId={(displayData as any).relatedAgents?.[0] || 'integrated-management'}
                     dataMode={dataMode}
                   />
                 </TabsContent>

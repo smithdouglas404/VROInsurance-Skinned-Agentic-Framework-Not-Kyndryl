@@ -1053,6 +1053,7 @@ interface UnifiedProject {
   safe: {
     currentPI: string;
     epicId: string;
+    epicName?: string;
     velocity: number;
     predictability: number;
     flowEfficiency: number;
@@ -1635,7 +1636,7 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {riskIssues.slice(0, 4).map((risk, i) => {
-              const severityColors = {
+              const severityColors: Record<string, string> = {
                 critical: "var(--color-brand-accent)",
                 high: "var(--color-semantic-warning-amber)",
                 medium: "var(--color-brand-primary)",

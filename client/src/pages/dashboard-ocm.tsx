@@ -431,7 +431,7 @@ export default function OCMDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-gray-500">Impacted Staff</p>
-                    <p className="text-2xl font-bold text-purple-600">{companyMetrics.totalEmployees.toLocaleString()}</p>
+                    <p className="text-2xl font-bold text-purple-600">{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</p>
                   </div>
                   <Building2 className="h-8 w-8 text-purple-200" />
                 </div>

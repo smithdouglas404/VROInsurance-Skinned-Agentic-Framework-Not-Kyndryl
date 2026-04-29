@@ -146,6 +146,8 @@ export function getServerCurrencySymbol(): string {
   return cachedCurrencySymbol || "$";
 }
 
+const cs = "\u20AC";
+
 const SERVER_CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$", EUR: "\u20AC", GBP: "\u00A3", JPY: "\u00A5", CNY: "\u00A5",
   CHF: "CHF", CAD: "CA$", AUD: "A$", INR: "\u20B9", KRW: "\u20A9",

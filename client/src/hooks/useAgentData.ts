@@ -27,10 +27,10 @@ export function useAgentData(agentId: AgentType): AgentDataSlice {
   useEffect(() => {
     if (portfolioData) {
       setDataHubStore({
-        pmoProjects: portfolioData.pmoProjects,
-        vroPrograms: portfolioData.vroPrograms,
-        riskIssues: portfolioData.riskIssues,
-        buPortfolios: portfolioData.buPortfolios,
+        pmoProjects: portfolioData.pmoProjects as any,
+        vroPrograms: portfolioData.vroPrograms as any,
+        riskIssues: portfolioData.riskIssues as any,
+        buPortfolios: portfolioData.buPortfolios as any,
       });
     }
   }, [portfolioData]);

@@ -18,6 +18,10 @@ export interface ProjectDependency {
   health: "green" | "yellow" | "red";
   description: string;
   impactIfDelayed?: string;
+  financialImpact?: number;
+  id?: string;
+  targetProjectId?: string;
+  name?: string;
 }
 
 // Priority levels for project prioritization

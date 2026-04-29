@@ -90,7 +90,7 @@ async function generateSpeech(text: string, voiceId: string): Promise<Buffer> {
   return Buffer.from(arrayBuffer);
 }
 
-async function buildPodcastContext(): Promise<string> {
+async function buildPodcastContext(): Promise<{ context: string; companyName: string }> {
   const [
     strategicThemes,
     valueStreams,
@@ -169,7 +169,7 @@ ${kpis.map((k: any) => `  • ${k.name}: ${k.status} (${k.delta})`).join('\n')}
 `;
   }
 
-  return `
+  const context = `
 ${insightSection}
 
 ═══════════════════════════════════════════════════════════════
@@ -208,9 +208,10 @@ STRATEGIC THEMES: ${strategicThemes.map(t => t.name).join(' | ')}
 VALUE STREAMS: ${valueStreams.slice(0, 5).map(vs => vs.name).join(' | ')}
 ARTs: ${arts.map(art => `${art.name} (${art.teamCount || 0} teams, vel ${art.velocity || 0})`).join(' | ')}
 `;
+  return { context, companyName };
 }
 
-async function generatePodcastScript(context: string): Promise<PodcastScript> {
+async function generatePodcastScript(context: string, companyName: string = 'Insurance Group'): Promise<PodcastScript> {
   const currencySymbol = cs();
   const systemPrompt = `You write podcast scripts that sound like Google NotebookLM's famous audio overviews — two people genuinely DISCOVERING information together, reacting with real surprise and curiosity, and making complex things feel simple through analogies and "aha!" moments.
 
@@ -366,7 +367,7 @@ export async function generatePodcast(): Promise<{
   audioBase64: string;
   status: string;
 }> {
-  const context = await buildPodcastContext();
+  const { context, companyName } = await buildPodcastContext();
 
   const record = await storage.savePodcast({
     title: "Generating...",
@@ -375,7 +376,7 @@ export async function generatePodcast(): Promise<{
   });
 
   try {
-    const script = await generatePodcastScript(context);
+    const script = await generatePodcastScript(context, companyName);
     const transcript = formatTranscript(script);
 
     await storage.updatePodcast(record.id, {

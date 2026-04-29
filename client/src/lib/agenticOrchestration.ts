@@ -34,6 +34,7 @@ export interface AIAlert {
   dataPoints: { label: string; value: string; trend: "up" | "down" | "flat" }[];
   suggestedActions: string[];
   relatedMetrics: string[];
+  category?: 'risk' | 'financial' | 'operational' | 'strategic';
 }
 
 export interface CollaborationThread {

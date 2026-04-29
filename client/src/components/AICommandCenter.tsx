@@ -637,7 +637,7 @@ export function AICommandCenter() {
     const task = governanceTasks.find(t => t.id === taskId);
     
     // Map priority to severity correctly: critical→critical, high→high, medium/low→medium
-    const mapPriorityToSeverity = (priority?: string): 'critical' | 'high' | 'medium' | 'low' => {
+    const mapPriorityToSeverity = (priority?: string): 'critical' | 'high' | 'medium' => {
       if (priority === 'critical') return 'critical';
       if (priority === 'high') return 'high';
       return 'medium';

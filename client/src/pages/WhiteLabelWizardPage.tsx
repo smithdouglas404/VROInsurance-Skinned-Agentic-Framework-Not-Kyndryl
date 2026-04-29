@@ -171,7 +171,7 @@ export default function WhiteLabelWizardPage() {
   });
 
   const [researchJobId, setResearchJobId] = useState<string | null>(null);
-  const [researchProgress, setResearchProgress] = useState<string>("Queued...");
+  const [researchProgress, setResearchProgress] = useState<string | null>("Queued...");
   const [researchPercent, setResearchPercent] = useState(0);
   const [researchPolling, setResearchPolling] = useState(false);
   const [researchFindings, setResearchFindings] = useState<Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>>([]);
@@ -1226,7 +1226,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
 
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-slate-700 flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 text-green-600" />
+              <CheckCircle2 className="w-4 h-4 text-green-600" />
               Saved Documents ({persisted.length})
             </h3>
             {isLoading && <p className="text-sm text-slate-400">Loading…</p>}
@@ -1563,7 +1563,7 @@ function Step2DocumentUpload({
   onBack: () => void;
   isUploading: boolean;
   researchPolling?: boolean;
-  researchProgress?: string;
+  researchProgress?: string | null;
   researchPercent?: number;
   researchFindings?: Array<{ category: string; label: string; value: string; icon: string; timestamp: number }>;
   quotaRetryAt?: string | null;
@@ -1626,7 +1626,7 @@ function Step2DocumentUpload({
           {persistedFiles.length > 0 && (
             <div className="space-y-2">
               <h3 className="text-sm font-medium text-slate-700 flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-green-600" />
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
                 Already Saved ({persistedFiles.length}) — used in grounding
               </h3>
               {persistedFiles.map((f) => (

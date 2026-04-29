@@ -323,7 +323,7 @@ export async function getAllJobs() {
 }
 
 export function startJobProcessor() {
-  const redis = getRedisConnection();
+  const redis = getRedisConnection() as any;
 
   researchQueue = new Queue(QUEUE_NAME, { connection: redis });
 

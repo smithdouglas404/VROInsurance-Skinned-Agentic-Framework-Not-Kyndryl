@@ -78,7 +78,7 @@ export interface EntityDrilldown {
   metrics: Record<string, number | string>;
   actions: { id: string; label: string; type: string }[];
   history: { timestamp: Date; action: string; agent: AgentType }[];
-  relatedEntities?: { type: string; id: string; name: string }[];
+  relatedEntities?: { type: string; id: string; name: string; status?: string; description?: string; impactIfDelayed?: string; financialImpact?: number }[];
   aiInsight?: string;
   summary?: string;
 }

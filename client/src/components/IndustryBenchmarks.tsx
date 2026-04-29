@@ -114,6 +114,8 @@ export function MarketShareChart() {
 }
 
 export function YearOverYearChart() {
+  const UNI_BLUE = 'var(--color-brand-primary)';
+  const UNI_GREEN = 'var(--color-brand-secondary)';
   return (
     <Card className="bg-card" data-testid="card-yoy-performance">
       <CardHeader className="pb-2">

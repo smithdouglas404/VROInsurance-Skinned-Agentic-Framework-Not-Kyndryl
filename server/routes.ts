@@ -1262,7 +1262,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         if (dbRisks.length > 0) {
           templateData.risks = dbRisks.map(r => ({
             id: r.id,
-            name: r.name || r.description || '',
+            name: r.name || '',
             probability: r.probability || 'medium',
             impact: r.impact || 'medium',
             status: r.status || 'open',
@@ -1939,17 +1939,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           portfolio: portfolio ? {
             id: portfolio.id,
             name: portfolio.name,
-            strategicTheme: portfolio.strategicTheme,
-            lpmCadence: portfolio.lpmCadence,
-            budgetTotal: portfolio.budgetTotal,
-            budgetAllocated: portfolio.budgetAllocated
+            strategicTheme: portfolio.strategicThemes,
+            lpmCadence: (portfolio as any).lpmCadence,
+            budgetTotal: (portfolio as any).budgetTotal,
+            budgetAllocated: portfolio.budgetAllocation
           } : null,
           valueStream: valueStream ? {
             id: valueStream.id,
             name: valueStream.name,
             type: valueStream.type,
-            owner: valueStream.valueStreamOwner,
-            flowEfficiency: valueStream.flowEfficiency,
+            owner: (valueStream as any).valueStreamOwner,
+            flowEfficiency: (valueStream as any).flowEfficiency,
             leadTime: valueStream.leadTime
           } : null,
           art: art ? {
@@ -3997,7 +3997,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           type: 'prediction',
           severity: 'critical',
           title: `${criticalRisks.length} High-Severity Enterprise Risks Active`,
-          description: `Enterprise risk register shows ${criticalRisks.length} critical/high risks requiring mitigation. Top concern: "${topRisk.title || topRisk.description || 'Unmitigated risk'}".`,
+          description: `Enterprise risk register shows ${criticalRisks.length} critical/high risks requiring mitigation. Top concern: "${topRisk.name || topRisk.description || 'Unmitigated risk'}".`,
           metric: 'Enterprise Risk',
           value: `${criticalRisks.length} critical`,
           prediction: `Unmitigated risks compound over time — probability of impact increases 15-20% per quarter without active mitigation plans. Board visibility recommended.`,
@@ -4189,8 +4189,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
 
         const offTrackKpis = divKpis.filter(k => {
-          const actual = parseFloat(String(k.actual || '0'));
-          const target = parseFloat(String(k.target || '0'));
+          const actual = parseFloat(String(k.currentValue || '0'));
+          const target = parseFloat(String(k.targetValue || '0'));
           return target > 0 && actual < target * 0.8;
         });
         if (offTrackKpis.length > 0) {
@@ -4218,8 +4218,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
 
         const onTrackKpis = divKpis.filter(k => {
-          const actual = parseFloat(String(k.actual || '0'));
-          const target = parseFloat(String(k.target || '0'));
+          const actual = parseFloat(String(k.currentValue || '0'));
+          const target = parseFloat(String(k.targetValue || '0'));
           return target > 0 && actual >= target * 0.9;
         });
         const completedProjects = divProjects.filter(p => p.status === 'completed');
@@ -4411,7 +4411,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const currSym = cs();
       const lookup: Record<string, any> = {};
       for (const m of metrics) {
-        const key = `${m.category}:${m.metricName || m.name}`;
+        const key = `${m.category}:${m.metricName}`;
         lookup[key] = m;
       }
       const m = (cat: string, name: string): any | null => lookup[`${cat}:${name}`] || null;
@@ -4494,12 +4494,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           source: "IPCC AR6 Climate Report"
         },
         detail: {
-          biodiversity: metrics.filter(x => x.category === "Biodiversity").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
-          underwriting: metrics.filter(x => x.category?.startsWith("Underwriting")).map(x => ({ name: x.metricName || x.name, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
-          investments: metrics.filter(x => x.category?.startsWith("Investments")).map(x => ({ name: x.metricName || x.name, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
-          ownOpsEmissions: metrics.filter(x => x.category === "Own Operations — Emissions" || x.category === "Own Operations — Net Zero").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
-          climateRisk: metrics.filter(x => x.category === "Climate Risk").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
-          disclosure: metrics.filter(x => x.category === "Disclosure").map(x => ({ name: x.metricName || x.name, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          biodiversity: metrics.filter(x => x.category === "Biodiversity").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          underwriting: metrics.filter(x => x.category?.startsWith("Underwriting")).map(x => ({ name: x.metricName, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          investments: metrics.filter(x => x.category?.startsWith("Investments")).map(x => ({ name: x.metricName, category: x.category, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          ownOpsEmissions: metrics.filter(x => x.category === "Own Operations — Emissions" || x.category === "Own Operations — Net Zero").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          climateRisk: metrics.filter(x => x.category === "Climate Risk").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
+          disclosure: metrics.filter(x => x.category === "Disclosure").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
         },
         insights: buildClimateInsights(metrics, companyName)
       });
@@ -6880,7 +6880,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       console.log(`[CompanySearch] Searching for "${searchQuery}"...`);
 
       const fmpResults = await searchFmpCompanies(searchQuery);
-      const candidates = fmpResults.map((r) => ({
+      const candidates: Array<{ name: string; ticker?: string; exchange?: string; currency?: string; source: "FMP" | "EDGAR" | "Perplexity" }> = fmpResults.map((r) => ({
         name: r.name,
         ticker: r.symbol,
         exchange: r.exchangeShortName || r.stockExchange || undefined,

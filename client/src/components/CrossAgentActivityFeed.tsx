@@ -7,9 +7,10 @@ import { useCrossAgentFeed } from '@/hooks/useAgentData';
 import { AgentType, CrossAgentMessage } from '@/lib/dataHub';
 import { DrillDownDrawer } from './DrillDownDrawer';
 
-const agentColors: Record<AgentType, string> = {
+const agentColors: Record<string, string> = {
   vro: 'bg-green-500',
   pmo: 'bg-purple-500',
+  'integrated-management': 'bg-green-500',
   tmo: 'bg-blue-500',
   finops: 'bg-amber-500',
   okr: 'bg-orange-500',
@@ -18,9 +19,10 @@ const agentColors: Record<AgentType, string> = {
   ocm: 'bg-pink-500'
 };
 
-const agentShortNames: Record<AgentType, string> = {
+const agentShortNames: Record<string, string> = {
   vro: 'VRO',
   pmo: 'PMO',
+  'integrated-management': 'IM',
   tmo: 'TMO',
   finops: 'FinOps',
   okr: 'OKR',

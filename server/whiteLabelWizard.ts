@@ -20,7 +20,7 @@ import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
-import { deepResearchWithPerplexity, buildPerplexityContext, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, QuotaExhaustedError, type PerplexityResearchResult } from "./perplexityClient";
+import { deepResearchWithPerplexity, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, QuotaExhaustedError, type PerplexityResearchResult } from "./perplexityClient";
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -38,12 +38,16 @@ const xai = new OpenAI({
 export interface DivisionData {
   id: string;
   name: string;
-  head: string;
-  revenue: string;
+  head: string | null;
+  revenue: string | null;
   revenueLastYear?: string;
   yoyChange?: string;
   description: string;
   color: string;
+  parentId?: string | null;
+  level?: string;
+  ceo?: string | null;
+  founded?: string | number;
   kpis: Array<{
     name: string;
     value2023?: string;
@@ -77,6 +81,7 @@ export interface ResearchResult {
   ceo: string;
   cfo: string;
   cro?: string;
+  founded?: string;
   employees: number;
   revenue: string;
   currency: string;
@@ -98,6 +103,9 @@ export interface ResearchResult {
     esgRating?: string;
     carbonTargets?: string[];
     climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
+    climateDirector?: string | null;
+    percentile?: string | null;
+    msciRating?: string | null;
   };
   leadershipInsights?: Array<{
     leader: string;
@@ -1400,7 +1408,7 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
       console.log(`[Research] ⚠ No deals data returned`);
     }
 
-    if (pxDeepResult.combined.length > 0) {
+    if (pxDeepResult && pxDeepResult.combined.length > 0) {
       perplexityContext = pxDeepResult.combined;
       const roundCount = [pxDeepResult.overview, pxDeepResult.financials, pxDeepResult.projects, pxDeepResult.governance, pxDeepResult.okrsKpis, pxDeepResult.climateEsg, pxDeepResult.risks, pxDeepResult.ocmPeople, pxDeepResult.followUp].filter(Boolean).length;
       console.log(`[Research] Perplexity: ${roundCount} rounds, ${pxDeepResult.allCitations.length} citations, ${pxDeepResult.combined.length} chars`);
@@ -1793,7 +1801,7 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
     const enrichmentResult = await Promise.race([
       enrichDivisionGaps(
         companyName,
-        mergedDivisions.map(d => ({ name: d.name, revenue: d.revenue, head: d.head })),
+        mergedDivisions.map(d => ({ name: d.name, revenue: d.revenue ?? undefined, head: d.head ?? undefined })),
         currentCfo,
         fmpWebsite,
         basics?.industry,
@@ -1896,12 +1904,13 @@ RULES:
   const significantGaps = stillNeedingRevenue.length >= 2 || (stillNeedingHeads.length >= 3 && finalCfo === "Unknown");
 
   if (significantGaps) {
+    const p4Abort = new AbortController();
+    let p4Timer: ReturnType<typeof setTimeout> | undefined;
     try {
       console.log(`[Research] Phase 4: Sonnet validation — ${stillNeedingRevenue.length} divisions still missing revenue, ${stillNeedingHeads.length} missing heads, CFO=${finalCfo}`);
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
-      const p4Abort = new AbortController();
-      const p4Timer = setTimeout(() => p4Abort.abort(), 45000);
+      p4Timer = setTimeout(() => p4Abort.abort(), 45000);
       const sonnetResponse = await anthropic.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 6000,
@@ -1998,7 +2007,7 @@ RULES:
         }
       }
     } catch (err: any) {
-      clearTimeout(p4Timer);
+      if (p4Timer) clearTimeout(p4Timer);
       p4Abort.abort();
       console.error(`[Research] Sonnet validation failed (non-fatal): ${err.message}`);
     }
@@ -2124,7 +2133,7 @@ RULES:
   let filledFields = 0;
   for (const d of mergedDivisions) {
     if (isRealName(d.revenue) && d.revenue !== null) filledFields++;
-    if (isRealName(d.head) && !d.head.includes("(Group)")) filledFields++;
+    if (isRealName(d.head) && d.head !== null && !d.head.includes("(Group)")) filledFields++;
     if (isRealName(d.description)) filledFields++;
   }
   const postEnrichCeo = isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown");
@@ -2262,8 +2271,8 @@ Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Bud
   const hasSustainability = !!(facts.sustainabilityData?.esgRating || facts.sustainabilityData?.carbonTargets?.length || facts.sustainabilityData?.climateMetrics?.length);
 
   const companyFacts = `Company: ${facts.companyName}, Industry: ${facts.industry}, Revenue: ${facts.revenue}, Employees: ${facts.employees}, CEO: ${facts.ceo}, CFO: ${facts.cfo}, HQ: ${facts.headquarters}, Currency: ${facts.currency}`;
-  const govResearchOnly = pxDeepResult?.governance ? `--- GOVERNANCE RESEARCH ---\n${pxDeepResult.governance.text}` : "";
-  const finResearchOnly = pxDeepResult?.financials ? `--- FINANCIAL RESEARCH ---\n${pxDeepResult.financials.text}` : "";
+  const govResearchOnly = pxDeepResult?.governance ? `--- GOVERNANCE RESEARCH ---\n${pxDeepResult.governance.content}` : "";
+  const finResearchOnly = pxDeepResult?.financials ? `--- FINANCIAL RESEARCH ---\n${pxDeepResult.financials.content}` : "";
 
   // Q10a: Governance — standalone call
   console.log(`[Research] Step 3a: Q10a governance...`);
@@ -3018,12 +3027,12 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       source: `${research.edgarData ? 'SEC EDGAR + ' : ''}AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
       sustainalyticsRating: research.sustainabilityData?.esgRating || null,
       yearsOfHistory: research.founded ? (new Date().getFullYear() - parseInt(research.founded)) : null,
-      adjustedOperatingProfitValue: revenueInM > 0 ? String(Math.round(revenueInM * 0.08)) : null,
-      adjustedOperatingProfitYear: research.fiscalYear || "FY2024",
-      assetsUnderManagementValue: revenueInM > 0 ? String(Math.round(revenueInM * 3.5)) : null,
-      proprietaryAssetsValue: revenueInM > 0 ? String(Math.round(revenueInM * 2.2)) : null,
+      adjustedOperatingProfitValue: revenueInM > 0 ? Math.round(revenueInM * 0.08) : null,
+      adjustedOperatingProfitYear: parseInt(String(research.fiscalYear || "2024").replace(/\D/g, ""), 10) || 2024,
+      assetsUnderManagementValue: revenueInM > 0 ? Math.round(revenueInM * 3.5) : null,
+      proprietaryAssetsValue: revenueInM > 0 ? Math.round(revenueInM * 2.2) : null,
       climateDirector: research.sustainabilityData?.climateDirector || null,
-      sustainalyticsPercentile: research.sustainabilityData?.percentile || null,
+      sustainalyticsPercentile: research.sustainabilityData?.percentile ? parseInt(String(research.sustainabilityData.percentile).replace(/\D/g, ""), 10) || null : null,
       msciRating: research.sustainabilityData?.msciRating || null,
     });
 
@@ -3094,7 +3103,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
         configId,
         name: div.name,
         ceo: div.head,
-        profit2024: parseRevenueToMillions(div.revenue) || Math.round((revenueInM || 1000) * (0.15 + Math.random() * 0.25)),
+        profit2024: parseRevenueToMillions(div.revenue ?? undefined) || Math.round((revenueInM || 1000) * (0.15 + Math.random() * 0.25)),
         profit2023: parseRevenueToMillions(div.revenueLastYear) || Math.round((revenueInM || 900) * (0.12 + Math.random() * 0.22)),
         changePercent: parseChangePercent(div.yoyChange),
         description: div.description,
@@ -3123,7 +3132,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           kpiCount++;
         }
       } else {
-        const revM = parseRevenueToMillions(div.revenue) || revenueInM || 1000;
+        const revM = parseRevenueToMillions(div.revenue ?? undefined) || revenueInM || 1000;
         const fallbackKpis = [
           { name: `${div.name} Revenue Growth`, value2023: "5", value2024: "8", target2025: "12", unit: "%", trend: "up", status: "on-track" },
           { name: `${div.name} Operating Margin`, value2023: "12", value2024: "14", target2025: "16", unit: "%", trend: "up", status: "on-track" },

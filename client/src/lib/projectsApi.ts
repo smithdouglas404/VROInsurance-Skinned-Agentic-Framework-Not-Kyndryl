@@ -11,7 +11,7 @@ const CACHE_TTL = 30000;
 export async function fetchEnrichedProjects(): Promise<EnrichedProject[]> {
   const now = Date.now();
   if (cachedProjects && now - cacheTimestamp < CACHE_TTL) {
-    return cachedProjects;
+    return cachedProjects!;
   }
 
   const response = await fetch("/api/projects/enriched");
@@ -21,7 +21,7 @@ export async function fetchEnrichedProjects(): Promise<EnrichedProject[]> {
   const data = await response.json();
   cachedProjects = data.map(mapAPIProjectToEnriched);
   cacheTimestamp = now;
-  return cachedProjects;
+  return cachedProjects!;
 }
 
 export async function fetchProjectById(id: string): Promise<EnrichedProject | undefined> {

@@ -29,8 +29,8 @@ export default function RiskCenter() {
   const [highlightedCategory, setHighlightedCategory] = useState<string | null>(null);
   const categoryRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const handleDrillDown = (type: string, id: string) => setSelectedEntity({ type, id });
-  const { data: aiAlerts = [] } = useAIAlerts();
-  const { data: riskData = { categories: [], threeLines: [], overview: { largestExposures: [], cro: '' }, emergingRisks: { keyEmergingRisks: [], description: '' }, climateRiskCategories: [] } } = useRiskData();
+  const { data: aiAlerts = [] } = useAIAlerts() as { data: any[] };
+  const { data: riskData = { categories: [], threeLines: [], overview: { largestExposures: [], cro: '' }, emergingRisks: { keyEmergingRisks: [], description: '' }, climateRiskCategories: [] } } = useRiskData() as { data: any };
   const { companyName } = useCompanyConfig();
 
   useEffect(() => {
@@ -72,15 +72,15 @@ export default function RiskCenter() {
     "non-financial": <Settings className="h-6 w-6" />
   };
 
-  const radarData = riskData.categories.map(cat => ({
+  const radarData = (riskData.categories as any[]).map((cat: any) => ({
     subject: cat.name.replace(" Risk", ""),
-    severity: cat.subRisks.filter(r => r.severity === "high").length * 30 + 
-              cat.subRisks.filter(r => r.severity === "medium").length * 20 +
-              cat.subRisks.filter(r => r.severity === "low").length * 10,
+    severity: cat.subRisks.filter((r: any) => r.severity === "high").length * 30 + 
+              cat.subRisks.filter((r: any) => r.severity === "medium").length * 20 +
+              cat.subRisks.filter((r: any) => r.severity === "low").length * 10,
     fullMark: 100
   }));
 
-  const emergingRisksData = riskData.emergingRisks.keyEmergingRisks.map(risk => ({
+  const emergingRisksData = (riskData.emergingRisks.keyEmergingRisks as any[]).map((risk: any) => ({
     name: risk.name,
     impact: risk.impact === "high" ? 90 : risk.impact === "medium" ? 60 : 30,
     probability: risk.probability === "high" ? 90 : risk.probability === "medium" ? 60 : 30,
@@ -115,7 +115,7 @@ export default function RiskCenter() {
             <div className="text-right">
               <p className="text-slate-300 text-sm">Largest Exposures</p>
               <div className="flex gap-2 mt-1">
-                {riskData.overview.largestExposures.map((exp, i) => (
+                {riskData.overview.largestExposures.map((exp: any, i: number) => (
                   <Badge key={i} className="bg-red-500">{exp}</Badge>
                 ))}
               </div>
@@ -139,7 +139,7 @@ export default function RiskCenter() {
                       { line: 2, name: 'Enterprise Risk & Compliance', role: 'Independent oversight of enterprise risks and regulatory compliance', accountable: 'OSHA, FAR/DFARS, environmental permitting, ATO, SOC 2 and ESOP fiduciary oversight across the portfolio' },
                       { line: 3, name: 'Internal Audit', role: 'Independent assurance and validation', accountable: 'Effectiveness of risk management framework, internal controls, and ESOP plan compliance' },
                     ]
-                  : riskData.threeLines).map((line) => (
+                  : riskData.threeLines).map((line: any) => (
                   <div 
                     key={line.line} 
                     className={`p-4 rounded-lg cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all ${line.line === 1 ? "bg-blue-50 border-blue-200" : line.line === 2 ? "bg-amber-50 border-amber-200" : "bg-green-50 border-green-200"} border`}
@@ -188,7 +188,7 @@ export default function RiskCenter() {
 
           <TabsContent value="categories" className="space-y-6">
             <div className="grid grid-cols-1 gap-6">
-              {riskData.categories.map((category) => (
+              {riskData.categories.map((category: any) => (
                 <Card 
                   key={category.id}
                   ref={(el: HTMLDivElement | null) => { categoryRefs.current[category.id] = el; }}
@@ -210,7 +210,7 @@ export default function RiskCenter() {
                   </CardHeader>
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {category.subRisks.map((risk, i) => (
+                      {category.subRisks.map((risk: any, i: number) => (
                         <div 
                           key={i} 
                           className={`p-4 rounded-lg border cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all ${risk.severity === "high" ? "border-red-200 bg-red-50" : risk.severity === "medium" ? "border-amber-200 bg-amber-50" : "border-green-200 bg-green-50"}`}
@@ -282,7 +282,7 @@ export default function RiskCenter() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {riskData.emergingRisks.keyEmergingRisks.map((risk, i) => (
+                    {riskData.emergingRisks.keyEmergingRisks.map((risk: any, i: number) => (
                       <div 
                         key={i} 
                         className={`p-4 rounded-lg border cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all ${risk.impact === "high" && risk.probability === "high" ? "border-red-300 bg-red-50" : risk.impact === "high" || risk.probability === "high" ? "border-amber-300 bg-amber-50" : "border-gray-200"}`}
@@ -311,7 +311,7 @@ export default function RiskCenter() {
 
           <TabsContent value="climate" className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {riskData.climateRiskCategories.map((cat, i) => (
+              {riskData.climateRiskCategories.map((cat: any, i: number) => (
                 <Card 
                   key={i} 
                   className={`border-t-4 cursor-pointer hover:shadow-md transition-shadow ${cat.type === "Transition Risk" ? "border-t-blue-500" : cat.type === "Physical Risk" ? "border-t-amber-500" : "border-t-purple-500"}`}
@@ -324,7 +324,7 @@ export default function RiskCenter() {
                   <CardContent>
                     <p className="text-sm text-gray-600 mb-4">{cat.description}</p>
                     <div className="space-y-2">
-                      {cat.examples.map((ex, j) => (
+                      {cat.examples.map((ex: any, j: number) => (
                         <div 
                           key={j} 
                           className="flex items-center gap-2 cursor-pointer hover:bg-gray-100 p-1 rounded transition-colors"
@@ -397,7 +397,7 @@ export default function RiskCenter() {
                           <p className="text-sm text-gray-700">{alert.recommendation}</p>
                         </div>
                         <div className="flex gap-2 mt-3">
-                          {alert.actions.map((action, i) => (
+                          {alert.actions.map((action: any, i: number) => (
                             <Button 
                               key={i} 
                               size="sm" 

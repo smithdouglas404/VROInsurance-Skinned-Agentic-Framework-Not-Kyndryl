@@ -40,8 +40,10 @@ export interface APIProject {
   okrKeyResult?: string;
   okrProgress?: number;
   aiRecommendation?: string;
-  timelineElapsed?: number;
-  timelineTotal?: number;
+  timelineElapsed?: number | string;
+  timelineTotal?: number | string;
+  deliverablesDone?: number | string;
+  deliverablesTotal?: number | string;
   alerts?: any[];
   interventions?: any[];
   dependencies?: any[];
@@ -155,8 +157,8 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       unit: p.budgetUnit || "M",
     },
     timeline: { 
-      elapsed: Math.round((p.timelineElapsed || 0) / 30), 
-      total: Math.round((p.timelineTotal || 0) / 30), 
+      elapsed: Math.round((Number(p.timelineElapsed) || 0) / 30), 
+      total: Math.round((Number(p.timelineTotal) || 0) / 30), 
       unit: "months" 
     },
     deliverables: { completed: p.featureDoneCount ?? 0, total: p.featureCount ?? 0 },
