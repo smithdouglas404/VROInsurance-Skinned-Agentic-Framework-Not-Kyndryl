@@ -391,7 +391,9 @@ The user evaluated two strategies for keeping curated AXA data in the published 
 
 ## Automated Regression Tests
 
-Dashboard regressions are caught automatically by the test suite in `tests/`:
+Two independent gates run on every code change: the dashboard test suite in `tests/` and a TypeScript type check across `client/`, `server/`, and `shared/`.
+
+### 1. Dashboard regression tests
 
 - `tests/initiativeCounts.test.ts` — guards the dashboard initiative count endpoint
 - `tests/keyResults.test.ts` — guards the OKR / key-result mapping shape
@@ -404,11 +406,26 @@ node --import tsx --test tests/*.test.ts
 
 (There is no `npm test` shortcut — `package.json` is platform-managed and not editable. Use the full command above, or run the `test` Replit workflow.)
 
-**Where it runs automatically:**
+### 2. TypeScript type check
 
-1. **Replit `test` workflow (`isValidation = true` in `.replit`)** — runs the same command and is wired into the platform's validation gate. Every agent task that calls `mark_task_complete` triggers it; a failing test blocks the change from being merged into the main app.
-2. **GitHub Actions (`.github/workflows/test.yml`)** — runs on every push (any branch) and every pull request. A failing job blocks the PR from being merged. To make the gate hard-required, add the `Tests / Run regression tests` check to the branch-protection rules for `main` in GitHub → Settings → Branches.
+- Runs `tsc --noEmit` (exposed as `npm run check`) against the file set declared in `tsconfig.json` (`client/src/**/*`, `shared/**/*`, `server/**/*`).
+- Catches broken types anywhere in the codebase before they ship — a regression that previously only surfaced at runtime now blocks the change at the gate.
 
-**To skip locally** (e.g. when iterating on something unrelated), just don't run the command — it is not bound to git hooks. The validation gate above will still catch regressions before anything ships.
+**How to run locally:**
 
-**To add a new check:** drop a `*.test.ts` file in `tests/` using `node:test` + `node:assert/strict`. It is automatically picked up by the glob `tests/*.test.ts` in both runners — no further wiring needed.
+```bash
+npm run check
+```
+
+(Or run the `typecheck` Replit workflow.)
+
+### Where they run automatically
+
+1. **Replit validation gate** — both the `test` and `typecheck` workflows are marked `isValidation = true` in `.replit`. Every agent task that calls `mark_task_complete` triggers them; a failing test **or** a TypeScript error blocks the change from being merged into the main app.
+2. **GitHub Actions (`.github/workflows/test.yml`)** — defines two jobs, `test` (`Run regression tests`) and `typecheck` (`TypeScript type check`), that run in parallel on every push (any branch) and every pull request. Either job failing blocks the PR from being merged. To make the gates hard-required, add the `Tests / Run regression tests` and `Tests / TypeScript type check` checks to the branch-protection rules for `main` in GitHub → Settings → Branches.
+
+**To skip locally** (e.g. when iterating on something unrelated), just don't run the commands — they are not bound to git hooks. The validation gates above will still catch regressions before anything ships.
+
+**To add a new regression test:** drop a `*.test.ts` file in `tests/` using `node:test` + `node:assert/strict`. It is automatically picked up by the glob `tests/*.test.ts` in both runners — no further wiring needed.
+
+**Type errors:** any new `tsc` error introduced under `client/`, `server/`, or `shared/` will fail the gate. Fix the type at its source rather than weakening `tsconfig.json` strictness.
