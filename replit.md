@@ -386,3 +386,29 @@ The user evaluated two strategies for keeping curated AXA data in the published 
 - A re-sync **overwrites prod-only writes** (real user signups, live notifications, alerts the prod site generated). Acceptable for this app because it's an internal demo dashboard, not a transactional system. If that ever changes, switch to a smarter merge strategy.
 - The white-label wizard is still destructive when run against an applied config (calls `purgeConfigData()` truncating 30+ tables). With separate DBs, that risk is now contained to whichever environment ran the wizard.
 - On first publish before the seed restore runs, the prod app will briefly show the **default Unipol-style seed data** (because `seedAllData()` runs when no `applied` config exists). This is normal — the restore replaces it with the AXA dataset within ~1 minute.
+
+**To switch off shared mode in the future:** unset the deployment-level `DATABASE_URL` secret in the Publishing pane → Secrets, redeploy. The published app will fall back to the auto-provisioned production Postgres and re-seed via the white-label wizard.
+
+## Automated Regression Tests
+
+Dashboard regressions are caught automatically by the test suite in `tests/`:
+
+- `tests/initiativeCounts.test.ts` — guards the dashboard initiative count endpoint
+- `tests/keyResults.test.ts` — guards the OKR / key-result mapping shape
+
+**How to run locally:**
+
+```bash
+node --import tsx --test tests/*.test.ts
+```
+
+(There is no `npm test` shortcut — `package.json` is platform-managed and not editable. Use the full command above, or run the `test` Replit workflow.)
+
+**Where it runs automatically:**
+
+1. **Replit `test` workflow (`isValidation = true` in `.replit`)** — runs the same command and is wired into the platform's validation gate. Every agent task that calls `mark_task_complete` triggers it; a failing test blocks the change from being merged into the main app.
+2. **GitHub Actions (`.github/workflows/test.yml`)** — runs on every push (any branch) and every pull request. A failing job blocks the PR from being merged. To make the gate hard-required, add the `Tests / Run regression tests` check to the branch-protection rules for `main` in GitHub → Settings → Branches.
+
+**To skip locally** (e.g. when iterating on something unrelated), just don't run the command — it is not bound to git hooks. The validation gate above will still catch regressions before anything ships.
+
+**To add a new check:** drop a `*.test.ts` file in `tests/` using `node:test` + `node:assert/strict`. It is automatically picked up by the glob `tests/*.test.ts` in both runners — no further wiring needed.
