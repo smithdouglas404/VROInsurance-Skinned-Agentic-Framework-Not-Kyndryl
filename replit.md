@@ -364,19 +364,25 @@ Fixed Progress Summary cards across all 64 AXA projects so Features/Stories/Task
   - `valueAtStakeM` and `initiativesByCriticality` use absolute values for cost/revenue (cost overruns count as exposure); criticality score floors raw value at €1M and caps user-pressure multiplier at 3× to avoid mega-segments dominating ranking.
   - Adoption sparklines now have `role="img"`, descriptive `aria-label`, `<title>`, and a non-color textual "On track" / "Behind" badge so status isn't conveyed by color alone.
 
-## 2026-04-29 — SHARED DEV/PROD DATABASE (Option 1) ⚠️
+## 2026-04-29 — DEV vs PROD DATABASE (Option 2)
 
-The published deployment is configured to use the **same Replit-managed Postgres** (`heliumdb`) as this dev environment. There is no separate production database. This is a deliberate choice (Option 1) so the live site shows the curated AXA dataset (46 divisions, 131 projects, 192 KPIs, 22 business cases, 133 climate metrics, 5 white-label configs) without any seed step.
+The user evaluated two strategies for keeping curated AXA data in the published app and chose **Option 2: separate databases, one-time seed of prod from dev**. Option 1 (sharing the dev DB with prod) was considered and rejected as too risky.
 
-**Operational consequences — every developer/agent must respect:**
+**The architecture:**
+- Dev uses the Repl's Replit-managed Postgres (`heliumdb`).
+- The published deployment gets its own Replit-managed production Postgres (auto-provisioned on first publish).
+- Before the first real users hit the site, we restore a `pg_dump` of dev into the prod database so the live site starts pre-loaded with all 46 divisions / 131 projects / 192 KPIs / 22 business cases / 5 white-label configs (AXA active).
+- After that, dev and prod are independent — agent experiments in dev do not affect live users.
 
-1. **The white-label onboarding wizard is destructive in production.** Re-running it for a new tenant calls `purgeConfigData()` which truncates 30+ tenant-scoped tables. If you re-run the wizard against the active config, live users see an empty dashboard until research completes. Always create a NEW config (don't re-apply an existing one) and only switch when ready.
-2. **Any `TRUNCATE`, `DROP`, or `DELETE` SQL run against `heliumdb` from this dev environment hits live users immediately.** Use a transaction with `BEGIN; … ROLLBACK;` to dry-run before committing any destructive query.
-3. **Agent edits in dev are prod edits.** When the agent runs healing rules, simulation, or background jobs against `DATABASE_URL`, those writes are visible to users on the published site within seconds.
-4. **The dev DB does not have the same uptime/backup SLA as a Replit production database.** Take regular `pg_dump` snapshots before risky operations (latest snapshot lives at `.local/backups/heliumdb_*.sql`).
-5. **Switching tenants on the published site is global.** The active config is determined by `whiteLabelConfigs.appliedAt` (most recent wins). Calling `POST /api/white-label/switch/:id` on dev changes what every published-app visitor sees.
-6. **Dual concurrent writers.** Both the dev process and the published process start `startAgentSimulation` (every 12s), the sync scheduler, and the BullMQ job processor on boot. Against a shared DB they BOTH write to the same `agent_activity_log`, `interventions`, `notifications`, and `agent_task_queue` tables — expect roughly 2× the simulation activity and occasional duplicate alerts. Before risky wizard re-runs or research jobs, stop one environment (or do a maintenance window) so two writers don't fight.
+**Pre-publish backup ready:** `.local/backups/heliumdb_20260429T174955Z.sql` (~64 MB, 78 tables). Created with `--clean --if-exists` so the restore drops and recreates every table — wiping any auto-seed Replit's prod DB ran on first boot.
 
-**Pre-publish backup taken:** `.local/backups/heliumdb_20260429T153058Z.sql` (~63 MB, 78 tables). Use `psql "$DATABASE_URL" < .local/backups/heliumdb_<timestamp>.sql` to restore if needed.
+**Re-syncing dev → prod later (operational runbook):**
+1. Take a fresh dev dump: `pg_dump --no-owner --no-privileges --clean --if-exists "$DATABASE_URL" > .local/backups/heliumdb_$(date -u +%Y%m%dT%H%M%SZ).sql`
+2. Get the prod connection string from the Publishing pane → Database tab and add it to this Repl as `PROD_DATABASE_URL` (regular secret).
+3. `psql "$PROD_DATABASE_URL" < .local/backups/heliumdb_<latest>.sql`
+4. Restart the deployment so the app reconnects.
 
-**To switch off shared mode in the future:** unset the deployment-level `DATABASE_URL` secret in the Publishing pane → Secrets, redeploy. The published app will fall back to the auto-provisioned production Postgres and re-seed via the white-label wizard.
+**Important caveats:**
+- A re-sync **overwrites prod-only writes** (real user signups, live notifications, alerts the prod site generated). Acceptable for this app because it's an internal demo dashboard, not a transactional system. If that ever changes, switch to a smarter merge strategy.
+- The white-label wizard is still destructive when run against an applied config (calls `purgeConfigData()` truncating 30+ tables). With separate DBs, that risk is now contained to whichever environment ran the wizard.
+- On first publish before the seed restore runs, the prod app will briefly show the **default Unipol-style seed data** (because `seedAllData()` runs when no `applied` config exists). This is normal — the restore replaces it with the AXA dataset within ~1 minute.
