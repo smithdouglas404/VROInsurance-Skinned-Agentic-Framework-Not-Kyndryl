@@ -2,6 +2,7 @@ import { db } from "./db";
 import { divisions, divisionKpis, divisionOkrs, divisionRisks, projects, features, stories, tasks, resources, milestones, dependencies, interventions, portfolios } from "@shared/schema";
 import { safeProjects } from "../client/src/lib/safeProjectData";
 import { getServerCurrencySymbol } from './storage';
+import { serializeKeyResults } from './keyResults';
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -80,16 +81,19 @@ async function seed() {
   console.log("✅ Division KPIs inserted");
 
   // ============ DIVISION OKRs ============
+  // KRs are stored in the canonical shape via `serializeKeyResults` (see
+  // server/keyResults.ts) so every row in `division_okrs.key_results` is a
+  // JSON object array `[{result, progress, target, unit}, ...]`.
   const okrData = [
-    { divisionId: "div-motor", objective: "Achieve industry-leading Motor combined ratio of 92%", keyResults: JSON.stringify(["Deploy ML pricing to 100% of MTPL portfolio", "Reduce claims frequency 12% via telematics", "Digitalize 80% of motor claims FNOL"]), owner: "Enrico San Pietro", dueDate: "2027-12-31" },
-    { divisionId: "div-motor", objective: "Scale telematics leadership to 10M+ connected policies", keyResults: JSON.stringify(["Deploy next-gen Smart Move device", "Launch UBI pricing for younger demographics", "Achieve 15% claims reduction for connected policyholders"]), owner: "Connected Vehicles ART", dueDate: "2026-12-31" },
-    { divisionId: "div-nonmotor", objective: `Capture ${cs()}5B Nat Cat mandatory insurance market`, keyResults: JSON.stringify(["Launch compliant Nat Cat products for DDL 1182", "Deploy real-time alerting to 100% of property portfolio", "Achieve sub-24h satellite damage assessment"]), owner: "Matteo Laterza", dueDate: "2027-06-30" },
-    { divisionId: "div-nonmotor", objective: "Improve Non-Motor combined ratio to 93%", keyResults: JSON.stringify(["Deploy granular risk maps to all municipalities", "Launch parametric insurance products", "Reduce concentration risk PML by 20%"]), owner: "Product Engineering ART", dueDate: "2027-12-31" },
-    { divisionId: "div-health", objective: "Build Italy's #1 integrated health ecosystem", keyResults: JSON.stringify(["Unify Health Services-Santagostino to 8,000+ providers", "Launch phygital health platform with modular products", "Achieve 50,000 telemedicine consultations/month"]), owner: "Roberto Giay", dueDate: "2026-12-31" },
-    { divisionId: "div-life", objective: "Shift to 50% capital-light product mix", keyResults: JSON.stringify([`Grow unit-linked GWP by ${cs()}500M`, "Launch PIR-compliant investment products", "Achieve 20% protection attach rate on motor policies"]), owner: "Life Product ART", dueDate: "2027-12-31" },
-    { divisionId: "div-agency", objective: "Transform agency network into advisory excellence", keyResults: JSON.stringify(["Certify 1,800 Insurance Family Specialists", "Deploy CRM with Customer 360° view to all agencies", "Increase policies per household from 2.1 to 3.0"]), owner: "Giacomo Campora", dueDate: "2027-12-31" },
-    { divisionId: "div-bancassurance", objective: `Achieve ${cs()}2.5B bancassurance GWP by 2027`, keyResults: JSON.stringify(["Launch Enterprise Portal platform across Partner branches", `Grow Non-Life bank GWP to ${cs()}1B`, "Enable 10,000 bank advisors for insurance selling"]), owner: "Isabella Fumagalli", dueDate: "2027-12-31" },
-    { divisionId: "div-corporate", objective: "Complete DORA and IFRS17 regulatory compliance", keyResults: JSON.stringify(["Achieve 100% DORA compliance by Jan 2025 deadline", "Deploy IFRS17 reporting across all entities", "Implement enterprise data platform for all divisions"]), owner: "Carlo Cimbri", dueDate: "2025-12-31" },
+    { divisionId: "div-motor", objective: "Achieve industry-leading Motor combined ratio of 92%", keyResults: serializeKeyResults(["Deploy ML pricing to 100% of MTPL portfolio", "Reduce claims frequency 12% via telematics", "Digitalize 80% of motor claims FNOL"]), owner: "Enrico San Pietro", dueDate: "2027-12-31" },
+    { divisionId: "div-motor", objective: "Scale telematics leadership to 10M+ connected policies", keyResults: serializeKeyResults(["Deploy next-gen Smart Move device", "Launch UBI pricing for younger demographics", "Achieve 15% claims reduction for connected policyholders"]), owner: "Connected Vehicles ART", dueDate: "2026-12-31" },
+    { divisionId: "div-nonmotor", objective: `Capture ${cs()}5B Nat Cat mandatory insurance market`, keyResults: serializeKeyResults(["Launch compliant Nat Cat products for DDL 1182", "Deploy real-time alerting to 100% of property portfolio", "Achieve sub-24h satellite damage assessment"]), owner: "Matteo Laterza", dueDate: "2027-06-30" },
+    { divisionId: "div-nonmotor", objective: "Improve Non-Motor combined ratio to 93%", keyResults: serializeKeyResults(["Deploy granular risk maps to all municipalities", "Launch parametric insurance products", "Reduce concentration risk PML by 20%"]), owner: "Product Engineering ART", dueDate: "2027-12-31" },
+    { divisionId: "div-health", objective: "Build Italy's #1 integrated health ecosystem", keyResults: serializeKeyResults(["Unify Health Services-Santagostino to 8,000+ providers", "Launch phygital health platform with modular products", "Achieve 50,000 telemedicine consultations/month"]), owner: "Roberto Giay", dueDate: "2026-12-31" },
+    { divisionId: "div-life", objective: "Shift to 50% capital-light product mix", keyResults: serializeKeyResults([`Grow unit-linked GWP by ${cs()}500M`, "Launch PIR-compliant investment products", "Achieve 20% protection attach rate on motor policies"]), owner: "Life Product ART", dueDate: "2027-12-31" },
+    { divisionId: "div-agency", objective: "Transform agency network into advisory excellence", keyResults: serializeKeyResults(["Certify 1,800 Insurance Family Specialists", "Deploy CRM with Customer 360° view to all agencies", "Increase policies per household from 2.1 to 3.0"]), owner: "Giacomo Campora", dueDate: "2027-12-31" },
+    { divisionId: "div-bancassurance", objective: `Achieve ${cs()}2.5B bancassurance GWP by 2027`, keyResults: serializeKeyResults(["Launch Enterprise Portal platform across Partner branches", `Grow Non-Life bank GWP to ${cs()}1B`, "Enable 10,000 bank advisors for insurance selling"]), owner: "Isabella Fumagalli", dueDate: "2027-12-31" },
+    { divisionId: "div-corporate", objective: "Complete DORA and IFRS17 regulatory compliance", keyResults: serializeKeyResults(["Achieve 100% DORA compliance by Jan 2025 deadline", "Deploy IFRS17 reporting across all entities", "Implement enterprise data platform for all divisions"]), owner: "Carlo Cimbri", dueDate: "2025-12-31" },
   ];
 
   await db.insert(divisionOkrs).values(okrData).onConflictDoNothing();

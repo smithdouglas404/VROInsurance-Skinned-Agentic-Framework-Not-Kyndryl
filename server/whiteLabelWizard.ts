@@ -11,6 +11,7 @@ import {
 } from "@shared/schema";
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
+import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResults';
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
@@ -3151,7 +3152,8 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
             configId,
             divisionId: scopedDivId,
             objective: okr.objective,
-            keyResults: JSON.stringify(okr.keyResults),
+            // Canonical KR shape — see server/keyResults.ts (task #46).
+            keyResults: serializeKeyResults(okr.keyResults),
             owner: okr.owner || div.head,
             dueDate: okr.dueDate || null,
           });
@@ -3162,7 +3164,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           configId,
           divisionId: scopedDivId,
           objective: `Accelerate ${div.name} transformation and operational excellence`,
-          keyResults: JSON.stringify([
+          keyResults: serializeKeyResults([
             `Improve ${div.name} operating margin by target TBD`,
             `Achieve ${div.name} digital adoption rate of target TBD`,
             `Reduce ${div.name} operational risk incidents by target TBD`,
@@ -4847,27 +4849,24 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   }
   for (const okr of okrRows) {
     check("strategic" as any, "warning", "objective", okr.objective || "", okr.objective, `OKR has no objective text`, `Write a strategic objective for this division`, okr.id.toString());
-    const krText = okr.keyResults || "[]";
-    let krs: any[];
-    try {
-      krs = typeof krText === "string" ? JSON.parse(krText) : (Array.isArray(krText) ? krText : []);
-    } catch { krs = []; }
-    if (Array.isArray(krs)) {
-      for (const kr of krs) {
-        if (typeof kr === "string" && /target TBD|TBD|N\/A/i.test(kr)) {
-          totalChecks++;
-          issues.push({
-            id: makeIssueId("okr", okr.objective || "", kr),
-            category: "strategic" as any, severity: "warning", field: "keyResult", entityName: okr.objective || "Unknown OKR",
-            currentValue: kr,
-            description: `Key result has placeholder target: "${kr}"`,
-            suggestedAction: `Set a specific measurable target for this key result`,
-            entityId: okr.id.toString(),
-          });
-        } else {
-          totalChecks++;
-          passedChecks++;
-        }
+    // KRs are now stored canonically as object arrays (task #46). The tolerant
+    // parser still accepts legacy shapes for safety. We pull a flat string view
+    // of each KR (`result` field) and check it for placeholder text.
+    const krStrings = parseKeyResults(okr.keyResults).map(formatKeyResult);
+    for (const krText of krStrings) {
+      if (/target TBD|TBD|N\/A/i.test(krText)) {
+        totalChecks++;
+        issues.push({
+          id: makeIssueId("okr", okr.objective || "", krText),
+          category: "strategic" as any, severity: "warning", field: "keyResult", entityName: okr.objective || "Unknown OKR",
+          currentValue: krText,
+          description: `Key result has placeholder target: "${krText}"`,
+          suggestedAction: `Set a specific measurable target for this key result`,
+          entityId: okr.id.toString(),
+        });
+      } else {
+        totalChecks++;
+        passedChecks++;
       }
     }
   }

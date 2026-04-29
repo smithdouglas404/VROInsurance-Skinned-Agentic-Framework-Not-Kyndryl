@@ -82,6 +82,19 @@ app.use((req, res, next) => {
     log(`Strategic themes backfill skipped: ${e.message}`);
   }
 
+  // Normalize legacy `division_okrs.key_results` rows to the canonical
+  // JSON object-array shape (task #46). Idempotent: rows already in canonical
+  // shape are skipped, so this is safe to run on every boot.
+  try {
+    const { normalizeAllOkrKeyResults } = await import("./keyResults");
+    const { scanned, normalized } = await normalizeAllOkrKeyResults();
+    if (normalized > 0) {
+      log(`Normalized ${normalized}/${scanned} division_okrs.key_results rows to canonical shape`);
+    }
+  } catch (e: any) {
+    log(`OKR key_results normalization skipped: ${e.message}`);
+  }
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";

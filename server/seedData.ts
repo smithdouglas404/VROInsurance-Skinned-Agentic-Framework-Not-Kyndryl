@@ -8,6 +8,7 @@ import {
 } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { getServerCurrencySymbol } from './storage';
+import { serializeKeyResults } from './keyResults';
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -122,7 +123,7 @@ async function seedDivisions() {
     {
       divisionId: "motor",
       objective: "Achieve 95% Motor CoR by 2027",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Reduce claims frequency via telematics", progress: 60, target: 70, unit: "%" },
         { result: "Improve pricing accuracy with AI/ML models", progress: 72, target: 90, unit: "%" },
         { result: "Reduce average claims settlement time", progress: 14, target: 7, unit: "days" }
@@ -133,7 +134,7 @@ async function seedDivisions() {
     {
       divisionId: "motor",
       objective: "Scale telematics-based pricing to 70% of portfolio",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Smart Move device installations", progress: 6, target: 7.35, unit: "m" },
         { result: "UBI policy conversion rate", progress: 55, target: 70, unit: "%" },
         { result: "Telematics data quality score", progress: 82, target: 95, unit: "%" }
@@ -144,7 +145,7 @@ async function seedDivisions() {
     {
       divisionId: "non-motor",
       objective: "Optimize risk-return across property portfolio",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Property portfolio de-risking completion", progress: 45, target: 80, unit: "%" },
         { result: "Exposure concentration reduction", progress: 30, target: 50, unit: "%" },
         { result: "Nat Cat reinsurance optimization", progress: 600, target: 650, unit: `${cs()}m` }
@@ -155,7 +156,7 @@ async function seedDivisions() {
     {
       divisionId: "non-motor",
       objective: "Build AI-powered Nat Cat claims model",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "AI model accuracy for flood claims", progress: 78, target: 95, unit: "%" },
         { result: "Automated damage assessment coverage", progress: 40, target: 80, unit: "%" },
         { result: "Average Nat Cat claims settlement time", progress: 21, target: 10, unit: "days" }
@@ -166,7 +167,7 @@ async function seedDivisions() {
     {
       divisionId: "health",
       objective: "Launch phygital health platform with modular coverage",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Modular health products launched", progress: 5, target: 12, unit: "products" },
         { result: "Digital health platform active users", progress: 1.2, target: 3.0, unit: "m" },
         { result: "Phygital service touchpoints", progress: 350, target: 600, unit: "locations" }
@@ -177,7 +178,7 @@ async function seedDivisions() {
     {
       divisionId: "health",
       objective: "Achieve NPS >75 for proprietary health network",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "NPS for Health Services network", progress: 72, target: 75, unit: "score" },
         { result: "Santagostino patient satisfaction", progress: 78, target: 85, unit: "%" },
         { result: "Claims resolution time", progress: 5, target: 3, unit: "days" }
@@ -188,7 +189,7 @@ async function seedDivisions() {
     {
       divisionId: "life",
       objective: `Grow Life New Business Value to ${cs()}1.0bn by 2027`,
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "New Business Value growth", progress: 0.75, target: 1.0, unit: `${cs()}bn` },
         { result: "Unit-linked product share of new sales", progress: 35, target: 45, unit: "%" },
         { result: "Protection product penetration", progress: 28, target: 35, unit: "%" }
@@ -199,7 +200,7 @@ async function seedDivisions() {
     {
       divisionId: "life",
       objective: "Shift portfolio toward capital-light products",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Capital-light products as % of new business", progress: 40, target: 60, unit: "%" },
         { result: "Solvency II capital release", progress: 120, target: 200, unit: `${cs()}m` },
         { result: "Average guarantee rate reduction", progress: 1.2, target: 0.8, unit: "%" }
@@ -210,7 +211,7 @@ async function seedDivisions() {
     {
       divisionId: "agency",
       objective: `Grow agency Non-Life premium to ${cs()}8.3bn (+3.9% CAGR)`,
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Non-Life premium through agency channel", progress: 7.4, target: 8.3, unit: `${cs()}bn` },
         { result: "Premium per agent growth", progress: 2.0, target: 2.2, unit: `${cs()}m` },
         { result: "Multi-product policy ratio", progress: 1.8, target: 2.5, unit: "products/customer" }
@@ -221,7 +222,7 @@ async function seedDivisions() {
     {
       divisionId: "agency",
       objective: "Deploy advanced CRM to 100% of network",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "CRM deployment across network", progress: 70, target: 100, unit: "%" },
         { result: "Agent digital engagement score", progress: 65, target: 90, unit: "%" },
         { result: "Lead conversion improvement", progress: 12, target: 25, unit: "%" }
@@ -232,7 +233,7 @@ async function seedDivisions() {
     {
       divisionId: "bancassurance",
       objective: `Double Non-Life bancassurance premium to ${cs()}1.0bn by 2027 (+24% CAGR)`,
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Non-Life bancassurance premium", progress: 0.5, target: 1.0, unit: `${cs()}bn` },
         { result: "Enterprise Portal platform deployment", progress: 40, target: 90, unit: "%" },
         { result: "Partner Non-Life cross-sell ratio", progress: 8, target: 20, unit: "%" }
@@ -243,7 +244,7 @@ async function seedDivisions() {
     {
       divisionId: "corporate",
       objective: "Complete DORA and IFRS17 regulatory compliance",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "DORA compliance score", progress: 62, target: 100, unit: "%" },
         { result: "IFRS17 automated reporting", progress: 85, target: 100, unit: "%" },
         { result: "Enterprise data platform coverage", progress: 55, target: 80, unit: "%" }
@@ -254,7 +255,7 @@ async function seedDivisions() {
     {
       divisionId: "corporate",
       objective: "Scale AI/ML across enterprise operations",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "AI models deployed to production", progress: 15, target: 25, unit: "models" },
         { result: "Staff trained in digital/AI skills", progress: 12000, target: 16000, unit: "staff" },
         { result: "Process automation coverage", progress: 45, target: 70, unit: "%" }
@@ -265,7 +266,7 @@ async function seedDivisions() {
     {
       divisionId: "tech",
       objective: "Deliver enterprise-wide digital platform",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Unified data lake coverage", progress: 55, target: 80, unit: "%" },
         { result: "API integration points deployed", progress: 72, target: 100, unit: "endpoints" },
         { result: "Cloud migration completion", progress: 50, target: 75, unit: "%" }
@@ -276,7 +277,7 @@ async function seedDivisions() {
     {
       divisionId: "tech",
       objective: "Scale Smart Move telematics to 10M connected vehicles",
-      keyResults: JSON.stringify([
+      keyResults: serializeKeyResults([
         { result: "Connected vehicle devices", progress: 8500000, target: 10000000, unit: "devices" },
         { result: "Telematics data processing latency", progress: 200, target: 100, unit: "ms" },
         { result: "Real-time alerting coverage", progress: 70, target: 95, unit: "%" }

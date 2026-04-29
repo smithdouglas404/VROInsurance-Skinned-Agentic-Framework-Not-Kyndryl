@@ -15,6 +15,8 @@ import {
   formatKeyResult,
   mapOkrForSegment,
   mapOkrForDashboard,
+  toCanonicalKeyResults,
+  serializeKeyResults,
   type OkrRow,
 } from '../server/keyResults.ts';
 
@@ -198,6 +200,63 @@ test('mapOkrForDashboard: JSON object-array row → preserves progress/target me
     unit: 'logos',
   });
   assert.equal(mapped.keyResults[1].progress, 100);
+});
+
+// ---------------------------------------------------------------------------
+// toCanonicalKeyResults & serializeKeyResults — write-side normalization that
+// every seed/wizard writer must funnel through (task #46).
+// ---------------------------------------------------------------------------
+
+test('toCanonicalKeyResults: string[] → object[] with default progress/target/unit', () => {
+  const out = toCanonicalKeyResults(['Ship feature X', 'Improve activation 10%']);
+  assert.deepEqual(out, [
+    { result: 'Ship feature X', progress: 0, target: '', unit: '' },
+    { result: 'Improve activation 10%', progress: 0, target: '', unit: '' },
+  ]);
+});
+
+test('toCanonicalKeyResults: object[] preserves progress and numeric target', () => {
+  const out = toCanonicalKeyResults([
+    { result: 'Reduce cycle time', progress: 10, target: 8, unit: 'days' },
+  ]);
+  assert.deepEqual(out, [
+    { result: 'Reduce cycle time', progress: 10, target: 8, unit: 'days' },
+  ]);
+});
+
+test('toCanonicalKeyResults: stringified JSON object array round-trips losslessly', () => {
+  const json = '[{"result":"A","progress":50,"target":"100","unit":"%"}]';
+  assert.deepEqual(toCanonicalKeyResults(json), [
+    { result: 'A', progress: 50, target: '100', unit: '%' },
+  ]);
+});
+
+test('toCanonicalKeyResults: plain text → canonical objects with empty defaults', () => {
+  const out = toCanonicalKeyResults('KR1; KR2');
+  assert.deepEqual(out, [
+    { result: 'KR1', progress: 0, target: '', unit: '' },
+    { result: 'KR2', progress: 0, target: '', unit: '' },
+  ]);
+});
+
+test('serializeKeyResults: produces JSON-stringified canonical object array', () => {
+  const stored = serializeKeyResults(['One', 'Two']);
+  // Must be JSON-parseable to an object array (the canonical storage shape).
+  const parsed = JSON.parse(stored);
+  assert.ok(Array.isArray(parsed));
+  for (const kr of parsed) {
+    assert.equal(typeof kr, 'object');
+    assert.equal(typeof kr.result, 'string');
+    assert.equal(typeof kr.progress, 'number');
+    assert.ok(typeof kr.target === 'string' || typeof kr.target === 'number');
+    assert.equal(typeof kr.unit, 'string');
+  }
+});
+
+test('serializeKeyResults: idempotent across re-serialization', () => {
+  const a = serializeKeyResults(['X', { result: 'Y', progress: 30, target: 100, unit: '%' }]);
+  const b = serializeKeyResults(JSON.parse(a));
+  assert.equal(a, b);
 });
 
 test('mapOkrForDashboard: never produces undefined `result` (regression guard)', () => {

@@ -1,17 +1,30 @@
-// Helpers for tolerantly parsing the `key_results` column on division_okrs and
-// formatting it for the two dashboard endpoints. Extracted from routes.ts so
-// the contract used by `/api/segments` and `/api/agent-dashboard-data` can be
-// asserted with focused unit tests (see tests/keyResults.test.ts).
+// Helpers for the `key_results` column on division_okrs.
 //
-// The DB stores THREE shapes across different seeds:
-//   1. JSON arrays of strings:  ["KR1 text", "KR2 text"]
-//   2. JSON arrays of objects:  [{id, result, progress, target, unit}, ...]
-//   3. Plain text:              "KR1: ...; KR2: ..."
+// CANONICAL STORAGE SHAPE (as of task #46):
+//   JSON-stringified array of objects:
+//     [{ result, progress, target, unit }, ...]
 //
-// `parseKeyResults` returns the raw mixed array (string | object) without
-// coercing objects to "[object Object]". Callers either flatten to display
-// strings (`formatKeyResult` / `mapOkrForSegment`) or keep the full object
-// shape with progress/target metadata (`mapOkrForDashboard`).
+//   - `result` is the human-readable KR text (string)
+//   - `progress` is a number (defaults to 0)
+//   - `target` and `unit` are strings (default to "")
+//   - `id` is NOT stored; downstream readers derive it from `<okrId>-kr-<idx>`
+//     so it stays stable across server restarts without a write-time id.
+//
+// All writers (`seedData.ts`, `seedFromSnapshot.ts`, `seedUnipol.ts`,
+// `whiteLabelWizard.ts`) now go through `serializeKeyResults()` which produces
+// this canonical shape. Existing rows are migrated to the canonical shape at
+// startup by `normalizeAllOkrKeyResults()` (see server/index.ts).
+//
+// The tolerant `parseKeyResults` reader below still accepts the three legacy
+// shapes (JSON string array, JSON object array, plain text) as a defensive
+// belt-and-braces in case a stale row slips through — but in steady state,
+// every row in the database is the canonical object array.
+
+// NOTE: DB-dependent helpers (e.g. `normalizeAllOkrKeyResults`) lazy-import
+// `./db` and `@shared/schema` at call time so this module stays test-safe —
+// the unit tests in tests/keyResults.test.ts can import the pure helpers
+// (`parseKeyResults`, `serializeKeyResults`, etc.) without spinning up a
+// PostgreSQL pool.
 
 export type ParsedKeyResult = string | Record<string, any>;
 
@@ -42,6 +55,58 @@ export function formatKeyResult(kr: ParsedKeyResult): string {
   return String(kr.result ?? kr.name ?? kr.description ?? kr.text ?? kr.title ?? JSON.stringify(kr));
 }
 
+// ---------------------------------------------------------------------------
+// Canonical shape — used by all writers and by the startup normalizer.
+// ---------------------------------------------------------------------------
+
+export interface CanonicalKeyResult {
+  // Optional. When a writer happens to know a stable KR id (e.g. a snapshot
+  // import), it is preserved so frontend React keys stay stable across
+  // requests. When absent, readers derive `<okrId>-kr-<idx>` on the fly.
+  id?: string;
+  result: string;
+  progress: number;
+  // `target` is preserved as either a number or a string — some seeds use
+  // numeric targets (frontend does `kr.progress / kr.target` math) while
+  // others store text targets like "Q4 2027". Defaults to '' when missing.
+  target: number | string;
+  unit: string;
+}
+
+// Accepts any of the historical shapes (string[], object[], stringified JSON,
+// plain semicolon/newline text, null/undefined) and returns canonical objects.
+// Missing fields are defaulted (progress=0, target='', unit=''). This is the
+// single funnel every writer should call before persisting.
+export function toCanonicalKeyResults(input: unknown): CanonicalKeyResult[] {
+  return parseKeyResults(input).map((kr) => {
+    if (typeof kr === 'string') {
+      return { result: kr, progress: 0, target: '', unit: '' };
+    }
+    const progressRaw = (kr as any).progress;
+    const targetRaw = (kr as any).target;
+    let target: number | string;
+    if (targetRaw == null) target = '';
+    else if (typeof targetRaw === 'number') target = targetRaw;
+    else target = String(targetRaw);
+    const out: CanonicalKeyResult = {
+      result: formatKeyResult(kr),
+      progress: typeof progressRaw === 'number' ? progressRaw : Number(progressRaw) || 0,
+      target,
+      unit: (kr as any).unit == null ? '' : String((kr as any).unit),
+    };
+    if (typeof (kr as any).id === 'string' && (kr as any).id.length > 0) {
+      out.id = (kr as any).id;
+    }
+    return out;
+  });
+}
+
+// Serialize for storage. All writers must go through this so the column is
+// guaranteed to hold the canonical JSON object array.
+export function serializeKeyResults(input: unknown): string {
+  return JSON.stringify(toCanonicalKeyResults(input));
+}
+
 // OKR row as it comes back from storage.getDivisionOkrs (only the fields these
 // mappers touch — keeping the type narrow keeps tests easy to set up).
 export interface OkrRow {
@@ -60,8 +125,7 @@ export interface SegmentOkr {
 }
 
 // Shape returned by `/api/segments` (and `/api/segments/:id`) for each OKR.
-// The KR list is always `string[]` regardless of whether the underlying row
-// stored plain text or a JSON object array.
+// The KR list is always `string[]` regardless of the underlying shape.
 export function mapOkrForSegment(o: OkrRow): SegmentOkr {
   return {
     objective: o.objective,
@@ -75,7 +139,10 @@ export interface DashboardKeyResult {
   id: string;
   result: string;
   progress: number;
-  target: string;
+  // Numeric for KRs with quantitative targets (so the dashboard can compute
+  // `progress / target`), string for descriptive targets like "Q4 2027" or
+  // when no target was supplied.
+  target: number | string;
   unit: string;
 }
 
@@ -86,31 +153,70 @@ export interface DashboardOkr {
 }
 
 // Shape returned by `/api/agent-dashboard-data` for each OKR. Each KR carries
-// a populated `result` string AND the progress/target/unit metadata needed by
-// downstream dashboards. Plain-text rows fall back to zero progress.
+// a populated `result` string AND the progress/target/unit metadata. Now that
+// every row is canonical at rest, this is mostly a 1:1 projection — the
+// per-row `id` is derived from the parent OKR id + index because canonical
+// rows do not carry an `id` field.
 export function mapOkrForDashboard(o: OkrRow): DashboardOkr {
-  const parsed = parseKeyResults(o.keyResults);
-  const keyResults: DashboardKeyResult[] = parsed.map((kr, idx) => {
-    if (typeof kr === 'string') {
-      return {
-        id: `${o.id}-kr-${idx}`,
-        result: kr,
-        progress: 0,
-        target: '',
-        unit: '',
-      };
-    }
-    return {
-      id: kr.id ?? `${o.id}-kr-${idx}`,
-      result: formatKeyResult(kr),
-      progress: typeof kr.progress === 'number' ? kr.progress : 0,
-      target: kr.target ?? '',
-      unit: kr.unit ?? '',
-    };
-  });
+  const canon = toCanonicalKeyResults(o.keyResults);
   return {
     id: o.id,
     objective: o.objective,
-    keyResults,
+    keyResults: canon.map((kr, idx) => ({
+      id: kr.id ?? `${o.id}-kr-${idx}`,
+      result: kr.result,
+      progress: kr.progress,
+      target: kr.target,
+      unit: kr.unit,
+    })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// One-time migration — normalize any legacy rows still in the database.
+// Idempotent: rows already in canonical shape are skipped.
+// ---------------------------------------------------------------------------
+
+function isAlreadyCanonical(raw: string): boolean {
+  if (typeof raw !== 'string') return false;
+  const s = raw.trim();
+  if (!s.startsWith('[')) return false;
+  let parsed: unknown;
+  try { parsed = JSON.parse(s); } catch { return false; }
+  if (!Array.isArray(parsed)) return false;
+  // Empty arrays are trivially canonical.
+  if (parsed.length === 0) return true;
+  // Canonical = every element is a plain object with the four required fields
+  // of the right type (numeric progress, string result/target/unit).
+  return parsed.every((kr) => {
+    if (kr === null || typeof kr !== 'object' || Array.isArray(kr)) return false;
+    const k = kr as any;
+    if (typeof k.result !== 'string') return false;
+    if (typeof k.progress !== 'number') return false;
+    if (typeof k.target !== 'string' && typeof k.target !== 'number') return false;
+    if (typeof k.unit !== 'string') return false;
+    if (k.id !== undefined && typeof k.id !== 'string') return false;
+    return true;
+  });
+}
+
+export async function normalizeAllOkrKeyResults(): Promise<{ scanned: number; normalized: number }> {
+  // Lazy-imported so this module stays import-safe in unit tests that do not
+  // have a database available.
+  const [{ db }, { divisionOkrs }, { eq }] = await Promise.all([
+    import('./db'),
+    import('@shared/schema'),
+    import('drizzle-orm'),
+  ]);
+  const rows = await db.select({ id: divisionOkrs.id, keyResults: divisionOkrs.keyResults }).from(divisionOkrs);
+  let normalized = 0;
+  for (const row of rows) {
+    const raw = row.keyResults;
+    if (typeof raw === 'string' && isAlreadyCanonical(raw)) continue;
+    if (raw == null) continue; // leave NULL alone
+    const canonical = serializeKeyResults(raw);
+    await db.update(divisionOkrs).set({ keyResults: canonical }).where(eq(divisionOkrs.id, row.id));
+    normalized++;
+  }
+  return { scanned: rows.length, normalized };
 }
