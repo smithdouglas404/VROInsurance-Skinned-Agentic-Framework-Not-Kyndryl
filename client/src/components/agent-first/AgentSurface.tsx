@@ -100,7 +100,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
       );
     }
     case 'BarChart': {
-      const data = block.series.map((s) => ({ name: s.label, value: s.value, fill: s.color }));
+      const data = (block.series ?? []).map((s) => ({ name: s.label, value: s.value, fill: s.color }));
       return (
         <motion.div
           key={idx}
@@ -130,7 +130,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
       );
     }
     case 'LineChart': {
-      const data = block.series.map((s) => ({ name: s.label, value: s.value }));
+      const data = (block.series ?? []).map((s) => ({ name: s.label, value: s.value }));
       return (
         <motion.div
           key={idx}
@@ -172,7 +172,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
         >
           <div className="text-sm font-medium text-slate-800 mb-3">{block.title}</div>
           <ul className="space-y-2">
-            {block.items.map((item, i) => (
+            {(block.items ?? []).map((item, i) => (
               <li key={i} className="flex items-start gap-2 text-sm">
                 {severityIcon(item.severity)}
                 <div className="flex-1">
@@ -230,7 +230,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
             {block.title}
           </div>
           <ul className="space-y-3">
-            {block.items.map((item, i) => (
+            {(block.items ?? []).map((item, i) => (
               <li key={i} className="text-sm">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-slate-800">{item.title}</span>
@@ -262,7 +262,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200">
-                {block.columns.map((c, i) => (
+                {(block.columns ?? []).map((c, i) => (
                   <th key={i} className="text-left text-xs font-medium text-slate-500 uppercase tracking-wide py-1.5 pr-3">
                     {c}
                   </th>
@@ -270,9 +270,9 @@ function renderBlock(block: ComponentBlock, idx: number) {
               </tr>
             </thead>
             <tbody>
-              {block.rows.map((row, ri) => (
+              {(block.rows ?? []).map((row, ri) => (
                 <tr key={ri} className="border-b border-slate-100 last:border-0">
-                  {row.map((cell, ci) => (
+                  {(row ?? []).map((cell, ci) => (
                     <td key={ci} className="py-1.5 pr-3 text-slate-700 whitespace-nowrap">
                       {cell}
                     </td>
@@ -306,7 +306,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
             {block.title}
           </div>
           <ol className="space-y-3 relative pl-5 before:content-[''] before:absolute before:left-1.5 before:top-1 before:bottom-1 before:w-px before:bg-slate-200">
-            {block.items.map((item, i) => (
+            {(block.items ?? []).map((item, i) => (
               <li key={i} className="relative">
                 <span
                   className={`absolute -left-[18px] top-1 inline-block h-3 w-3 rounded-full border-2 ${dotClass(item.status)}`}
@@ -339,7 +339,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
             <div className="bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
               {block.rightLabel}
             </div>
-            {block.rows.map((row, i) => (
+            {(block.rows ?? []).map((row, i) => (
               <div key={i} className="contents">
                 <div className="bg-white px-3 py-2 text-sm text-slate-700">
                   {row.category && <div className="text-[10px] uppercase text-slate-400 mb-0.5">{row.category}</div>}
@@ -356,7 +356,8 @@ function renderBlock(block: ComponentBlock, idx: number) {
       );
     }
     case 'FunnelChart': {
-      const max = Math.max(...block.stages.map((s) => s.value), 1);
+      const stages = block.stages ?? [];
+      const max = Math.max(...stages.map((s) => s.value), 1);
       return (
         <motion.div
           key={idx}
@@ -372,7 +373,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
             {block.unit && <span className="text-xs text-slate-500 ml-1">({block.unit})</span>}
           </div>
           <div className="space-y-1.5">
-            {block.stages.map((stage, i) => {
+            {stages.map((stage, i) => {
               const widthPct = Math.max(8, Math.round((stage.value / max) * 100));
               return (
                 <div key={i} className="flex items-center gap-2">

@@ -7827,8 +7827,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           }
 
           let reapplyResult;
-          if (configs[0].appliedAt) {
+          if (configs[0].appliedAt && req.body?.triggerReapply === true) {
             reapplyResult = await safeAutoReapply(configId);
+          } else if (configs[0].appliedAt) {
+            reapplyResult = { reapplied: false, skipped: "auto-reapply disabled — pass triggerReapply:true or use the admin Re-run Research button" } as any;
           }
 
           return res.json({
@@ -7920,12 +7922,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       await db.update(whiteLabelConfigs).set(updates).where(eq(whiteLabelConfigs.id, id));
 
       let reapplyResult;
-      if (req.body.aiResearchData) {
+      if (req.body.aiResearchData && req.body?.triggerReapply === true) {
         const configs = await db.select({ appliedAt: whiteLabelConfigs.appliedAt })
           .from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, id));
         if (configs.length > 0 && configs[0].appliedAt) {
           reapplyResult = await safeAutoReapply(id);
         }
+      } else if (req.body.aiResearchData) {
+        reapplyResult = { reapplied: false, skipped: "auto-reapply disabled — pass triggerReapply:true or use the admin Re-run Research button" } as any;
       }
 
       res.json({ success: true, reapplyResult });
