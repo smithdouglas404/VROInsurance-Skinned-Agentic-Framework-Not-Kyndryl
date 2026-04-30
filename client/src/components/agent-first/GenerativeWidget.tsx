@@ -20,6 +20,28 @@ import { AgentWidgetCard } from './AgentWidgetCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
+// Inline `**bold**` → <strong> formatter so AI-emitted bullets like
+// "**Portfolio health:** 25 of 64 initiatives at-risk…" render with the
+// label bolded instead of showing literal asterisks. Kept tiny on purpose:
+// no link/heading/code support — those belong in <MarkdownRenderer>.
+function renderInlineBold(text: string): ReactNode {
+  if (!text || !text.includes('**')) return text;
+  const out: ReactNode[] = [];
+  let remaining = text;
+  let key = 0;
+  while (remaining.length > 0) {
+    const m = remaining.match(/\*\*(.+?)\*\*/);
+    if (!m || m.index === undefined) {
+      out.push(<span key={`t${key++}`}>{remaining}</span>);
+      break;
+    }
+    if (m.index > 0) out.push(<span key={`p${key++}`}>{remaining.slice(0, m.index)}</span>);
+    out.push(<strong key={`b${key++}`} className="font-semibold text-gray-900">{m[1]}</strong>);
+    remaining = remaining.slice(m.index + m[0].length);
+  }
+  return <>{out}</>;
+}
+
 /**
  * Schema mirrored on the server (`server/agentTools.ts`). Kept here only so
  * the client `useObject` call gets a real Zod parser — the streamed object is
@@ -183,7 +205,7 @@ export function GenerativeWidget({
           {(object.bullets ?? []).filter((b): b is string => typeof b === 'string').map((b, i) => (
             <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
               <span className="text-indigo-500 mt-0.5">•</span>
-              <span>{b}</span>
+              <span>{renderInlineBold(b)}</span>
             </li>
           ))}
         </ul>
