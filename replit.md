@@ -455,3 +455,7 @@ npm run check
 **To add a new regression test:** drop a `*.test.ts` file in `tests/` using `node:test` + `node:assert/strict`. It is automatically picked up by the glob `tests/*.test.ts` in both runners — no further wiring needed.
 
 **Type errors:** any new `tsc` error introduced under `client/`, `server/`, or `shared/` will fail the gate. Fix the type at its source rather than weakening `tsconfig.json` strictness.
+
+### Test-suite import hygiene
+
+`server/storage.ts` exports a `bootstrapStorage()` function that runs all seed side-effects (demo data, divisions, company data, VRO metrics, app config, dashboard widgets, project templates). Module-load is now side-effect-free — only `server/index.ts` calls `bootstrapStorage()` at boot. Previously, importing any module that transitively imported `server/storage.ts` (e.g. `server/whiteLabelWizard.ts`, `server/agentSimulation.ts`) triggered ~10–12 s of seed queries against the dev DB, which cascaded into every test file and inflated the suite from <1 s of real work to ~14 s. Tests now finish in ~2.4 s of test runner time. **If you add new seed logic, place it inside `bootstrapStorage()` — not at module top-level.** The same guidance applies to heavy SDK clients: `whiteLabelWizard.ts` lazy-instantiates `Anthropic` and the OpenAI/xAI client via `getAnthropic()` / `getXai()` getters so importing the module doesn't pull in the SDK or hit the network.

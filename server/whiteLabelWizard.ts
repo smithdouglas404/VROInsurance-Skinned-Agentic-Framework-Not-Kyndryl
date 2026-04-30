@@ -12,9 +12,8 @@ import {
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResults';
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
-import { GoogleGenAI } from "@google/genai";
+import type AnthropicType from "@anthropic-ai/sdk";
+import type OpenAIType from "openai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
@@ -24,16 +23,35 @@ import { deepResearchWithPerplexity, enrichDivisionGaps, getSegmentNumbersDirect
 
 function cs() { return getServerCurrencySymbol(); }
 
-const anthropic = new Anthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-  timeout: 10 * 60 * 1000,
-});
+// Lazy-loaded SDK clients (task #59). Importing the Anthropic and OpenAI
+// SDKs at module load adds ~600ms of pure parse time to anything that
+// imports this file — including pure unit tests for `validateResearchDataPreApply`
+// that never call out to either SDK. Loading them on first use keeps tests
+// fast while preserving production behaviour.
+let anthropic: AnthropicType | null = null;
+async function getAnthropic(): Promise<AnthropicType> {
+  if (!anthropic) {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    anthropic = new Anthropic({
+      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      timeout: 10 * 60 * 1000,
+    });
+  }
+  return anthropic;
+}
 
-const xai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
+let xai: OpenAIType | null = null;
+async function getXai(): Promise<OpenAIType> {
+  if (!xai) {
+    const { default: OpenAI } = await import("openai");
+    xai = new OpenAI({
+      apiKey: process.env.XAI_API_KEY,
+      baseURL: "https://api.x.ai/v1",
+    });
+  }
+  return xai;
+}
 
 export interface DivisionData {
   id: string;
@@ -1511,7 +1529,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
       const grokTimer = setTimeout(() => grokAbort.abort(), TIMEOUT_MS);
       try {
         const grokResponse = await hardTimeout(
-          xai.chat.completions.create({
+          (await getXai()).chat.completions.create({
             model: "grok-3-mini",
             max_tokens: maxTokens,
             temperature: 0.3,
@@ -1538,7 +1556,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     const haikuTimer = setTimeout(() => haikuAbort.abort(), TIMEOUT_MS);
     try {
       const haikuMsg = await hardTimeout(
-        anthropic.messages.create({
+        (await getAnthropic()).messages.create({
           model: "claude-haiku-4-5",
           max_tokens: maxTokens,
           messages: [
@@ -1911,7 +1929,7 @@ RULES:
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
       p4Timer = setTimeout(() => p4Abort.abort(), 45000);
-      const sonnetResponse = await anthropic.messages.create({
+      const sonnetResponse = await (await getAnthropic()).messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 6000,
         messages: [{
@@ -2363,7 +2381,7 @@ Mix: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold. Severities: 2 hig
 
 Return JSON:
 {"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`;
-    const sonnetMsg = await anthropic.messages.create({
+    const sonnetMsg = await (await getAnthropic()).messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 8000,
       messages: [{ role: "user", content: richAlertPrompt }],
@@ -2678,7 +2696,7 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
   const docTimer = setTimeout(() => docAbort.abort(), 120000);
 
   try {
-    const docMessage = await anthropic.messages.create({
+    const docMessage = await (await getAnthropic()).messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 32000,
       messages: [{ role: "user", content: prompt }],

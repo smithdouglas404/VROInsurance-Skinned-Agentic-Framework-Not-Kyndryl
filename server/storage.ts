@@ -142,7 +142,11 @@ export function getServerCurrencySymbol(): string {
   if (cachedCurrencySymbol && Date.now() - cachedCurrencySymbolTime < 30000) {
     return cachedCurrencySymbol;
   }
-  warmCurrencyCache();
+  // Only opportunistically refresh once the cache has been seeded at boot.
+  // Avoids a stray import-time DB query when prompts evaluate `${cs()}`.
+  if (cachedCurrencySymbol !== null) {
+    warmCurrencyCache();
+  }
   return cachedCurrencySymbol || "$";
 }
 
@@ -3242,30 +3246,6 @@ export class DatabaseStorage implements IStorage {
 
 export const storage = new DatabaseStorage();
 
-storage.seedDemoData().catch(err => {
-  console.error("Failed to seed demo data:", err);
-});
-
-storage.seedDivisions().catch(err => {
-  console.error("Failed to seed divisions:", err);
-});
-
-storage.seedCompanyData().catch(err => {
-  console.error("Failed to seed company data:", err);
-});
-
-storage.seedVroMetrics().catch(err => {
-  console.error("Failed to seed VRO metrics:", err);
-});
-
-storage.seedAppConfig().catch(err => {
-  console.error("Failed to seed app config:", err);
-});
-
-storage.seedDashboardWidgets().catch(err => {
-  console.error("Failed to seed dashboard widgets:", err);
-});
-
 // Seed project templates from JSON files
 async function seedProjectTemplates() {
   const fs = await import('fs');
@@ -3319,6 +3299,32 @@ async function seedProjectTemplates() {
   console.log("[TemplateSeed] Template migration complete");
 }
 
-seedProjectTemplates().catch(err => {
-  console.error("Failed to seed project templates:", err);
-});
+/**
+ * Run all storage seed side-effects. Invoked once from server/index.ts boot.
+ * Kept out of module load so test imports don't trigger ~12s of seeding.
+ */
+export async function bootstrapStorage(): Promise<void> {
+  await Promise.all([
+    storage.seedDemoData().catch(err => {
+      console.error("Failed to seed demo data:", err);
+    }),
+    storage.seedDivisions().catch(err => {
+      console.error("Failed to seed divisions:", err);
+    }),
+    storage.seedCompanyData().catch(err => {
+      console.error("Failed to seed company data:", err);
+    }),
+    storage.seedVroMetrics().catch(err => {
+      console.error("Failed to seed VRO metrics:", err);
+    }),
+    storage.seedAppConfig().catch(err => {
+      console.error("Failed to seed app config:", err);
+    }),
+    storage.seedDashboardWidgets().catch(err => {
+      console.error("Failed to seed dashboard widgets:", err);
+    }),
+    seedProjectTemplates().catch(err => {
+      console.error("Failed to seed project templates:", err);
+    }),
+  ]);
+}

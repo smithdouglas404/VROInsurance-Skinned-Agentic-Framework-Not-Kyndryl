@@ -5,7 +5,7 @@ import { serveStatic } from "./static";
 import { createServer } from "http";
 import { startAgentSimulation } from "./agentSimulation";
 import { startSyncScheduler } from "./syncScheduler";
-import { storage, warmCurrencyCache } from "./storage";
+import { storage, warmCurrencyCache, bootstrapStorage } from "./storage";
 import { setupWebSocket } from "./websocket";
 import { log } from "./log";
 import { seedAllData } from "./seedData";
@@ -65,6 +65,12 @@ app.use((req, res, next) => {
   await registerRoutes(httpServer, app);
 
   await warmCurrencyCache();
+
+  // Storage seeds (idempotent, self-skipping). Fire-and-forget to match
+  // the prior import-time semantics — see bootstrapStorage() in storage.ts.
+  bootstrapStorage().catch((e: any) => {
+    log(`Storage bootstrap skipped: ${e.message}`);
+  });
 
   try {
     await seedAllData();
