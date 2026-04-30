@@ -26,7 +26,7 @@ import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
 import { AutonomousRiskAgent } from "@/components/AutonomousRiskAgent";
 import { MultiAgentDiscussion } from "@/components/MultiAgentDiscussion";
-import { AgentCommandCenter } from "@/components/AgentCommandCenter";
+import { AgentCommandCenterRedesigned } from "@/components/agent-first/AgentCommandCenterRedesigned";
 import { AgentSidebar } from "@/components/AgentSidebar";
 import { CrossAgentCollaboration } from "@/components/CrossAgentCollaboration";
 import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultLgAnnualReportData } from "@/lib/scenarios";
@@ -977,9 +977,12 @@ function DashboardContent() {
           </TabsContent>
 
 
-          {/* Agent Command Center Tab */}
-          <TabsContent value="agent-command" className="space-y-6">
-            <AgentCommandCenter onNavigateToProject={(id) => navigate(`/project/${id}`)} />
+          {/* Agent Command Center Tab — agent-first redesign (task #87).
+              The redesigned cockpit is now the only Command Center surface;
+              the legacy AgentCommandCenter component is no longer mounted
+              from the dashboard. */}
+          <TabsContent value="agent-command" className="space-y-8">
+            <AgentCommandCenterRedesigned onNavigateToProject={(id) => navigate(`/project/${id}`)} />
           </TabsContent>
 
         </Tabs>

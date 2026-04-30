@@ -31,7 +31,8 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
 }
 import { registerCoPilotRoutes } from "./copilot";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
-import { streamText, convertToModelMessages, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
+import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
+import { agentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, buildPortfolioContextString } from "./agentTools";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -1064,8 +1065,8 @@ export async function registerRoutes(
       // symbols ($/€/£) on every text-delta as it streams to the client, so
       // the live UI never briefly shows the wrong symbol before reload.
       // Mirrors what `applyCurrencyToText` does to the persisted message.
-      const currencyTransform = () =>
-        new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+      const currencyTransform = <T extends ToolSet>() =>
+        new TransformStream<TextStreamPart<T>, TextStreamPart<T>>({
           transform(chunk, controller) {
             if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
               controller.enqueue({ ...chunk, text: applyCurrencyToText(chunk.text, currencySymbol) });
@@ -1079,6 +1080,11 @@ export async function registerRoutes(
         model: anthropic('claude-sonnet-4-5'),
         system: systemPrompt,
         messages: modelMessages,
+        tools: agentTools,
+        // Multi-step tool loop: model can call a tool, see the result, then
+        // either call another tool or produce its final user-facing message.
+        // 5 steps is enough for: snapshot -> deep-dive -> propose -> respond.
+        stopWhen: stepCountIs(5),
         experimental_transform: currencyTransform,
         onFinish: async ({ text }) => {
           try {
@@ -1112,6 +1118,132 @@ export async function registerRoutes(
       console.error('[AI Chat] error:', error);
       if (!res.headersSent) {
         res.status(500).json({ error: error.message || 'Failed to start AI chat stream' });
+      }
+    }
+  });
+
+  // Shared body shape for the three agent streamObject endpoints below.
+  // Tenant scoping is enforced inside `buildPortfolioContextString` via the
+  // storage layer (`getActiveConfigId`).
+  const agentObjectBodySchema = z.object({
+    prompt: z.string().min(2).max(500),
+    context: z
+      .object({
+        mode: z.enum(['vro', 'pmo']).optional(),
+        configId: z.string().optional(),
+        focus: z.string().optional(),
+      })
+      .optional(),
+  });
+
+  app.post('/api/agent/widget', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = agentObjectBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const { prompt, context } = parsed.data;
+      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const anthropic = createAnthropic({
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      });
+      const result = streamObject({
+        model: anthropic('claude-sonnet-4-5'),
+        schema: widgetSpecSchema,
+        system: [
+          'You are an agent-first dashboard widget composer.',
+          'Pick the smallest chart that conveys the answer.',
+          'Use the provided portfolio context as the source of truth — do not invent numbers.',
+          'Always include a 1-2 sentence agent commentary, optional reasoning, and 1-3 sources.',
+          'Provide a confidence in [0,1] reflecting how well the data supports the answer.',
+          portfolioContext,
+        ].join('\n\n'),
+        prompt,
+      });
+      result.pipeTextStreamToResponse(res);
+    } catch (error: any) {
+      console.error('[Agent Widget] error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || 'Failed to generate widget' });
+      }
+    }
+  });
+
+  // Hero of the redesigned Command Center: streamObject + insightSpecSchema.
+  app.post('/api/agent/insight', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = agentObjectBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const { prompt, context } = parsed.data;
+      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const anthropic = createAnthropic({
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      });
+      const result = streamObject({
+        model: anthropic('claude-sonnet-4-5'),
+        schema: insightSpecSchema,
+        system: [
+          'You are an agent-first executive insight composer.',
+          context?.mode === 'pmo'
+            ? 'PMO mode: emphasise delivery, dependencies, RAID, and execution risk.'
+            : 'VRO mode: emphasise value realisation, ROI, OKR drift, and outcome quality.',
+          'Use the portfolio context as the source of truth — never invent numbers.',
+          'Return a tight headline, 2-3 sentence summary, 3-5 highlights with deltas, and up to 4 prioritised recommendations.',
+          'Confidence MUST reflect how well the underlying data supports the recommendations.',
+          portfolioContext,
+        ].join('\n\n'),
+        prompt,
+      });
+      result.pipeTextStreamToResponse(res);
+    } catch (error: any) {
+      console.error('[Agent Insight] error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || 'Failed to generate insight' });
+      }
+    }
+  });
+
+  // Multi-block surface (streamUI replacement for non-RSC). The model picks
+  // components from `componentSpecSchema`'s allow-list; the client renders
+  // them via `<AgentSurface>`. See `componentSpecSchema` in agentTools.ts.
+  app.post('/api/agent/ui', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = agentObjectBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const { prompt, context } = parsed.data;
+      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const anthropic = createAnthropic({
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      });
+      const result = streamObject({
+        model: anthropic('claude-sonnet-4-5'),
+        schema: componentSpecSchema,
+        system: [
+          'You are an agent-first generative-UI composer.',
+          'You compose a small dashboard surface by selecting blocks from this fixed registry: KpiTile, BarChart, LineChart, AlertList, CommentaryBlock, RecommendationList.',
+          'Pick the FEWEST blocks that answer the user prompt — typically 2-5.',
+          'Lead with a KpiTile (the headline number) and end with a CommentaryBlock (the so-what).',
+          context?.mode === 'pmo'
+            ? 'PMO mode: foreground delivery, dependencies, RAID, execution risk.'
+            : 'VRO mode: foreground value realisation, ROI, OKR drift, outcome quality.',
+          'Use ONLY data present in the portfolio context block — do not invent numbers, project names, or interventions.',
+          'Set confidence in [0,1] reflecting data quality.',
+          portfolioContext,
+        ].join('\n\n'),
+        prompt,
+      });
+      result.pipeTextStreamToResponse(res);
+    } catch (error: any) {
+      console.error('[Agent UI] error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || 'Failed to generate UI surface' });
       }
     }
   });

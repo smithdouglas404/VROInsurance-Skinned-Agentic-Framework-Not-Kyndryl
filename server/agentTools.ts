@@ -1,0 +1,527 @@
+import { tool } from 'ai';
+import { z } from 'zod';
+import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { broadcastCriticalAlert } from './websocket';
+import type { Project, Risk, Intervention } from '@shared/schema';
+
+/**
+ * Agent tool definitions used by the dashboard's chat / Command Center.
+ *
+ * Every tool is tenant-scoped via `getActiveConfigId()` and currency-aware
+ * via `getServerCurrencySymbol()`. Tools are small and composable so a
+ * multi-step `streamText` loop can chain them (e.g. fetchPortfolioSnapshot
+ * → proposeIntervention → recommendInterventionDecision). No tool mutates
+ * intervention status — that stays a server-authenticated human action.
+ */
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function pickProjectSummary(p: Project) {
+  const budgetSpent = parseFloat(p.budgetSpent ?? '0') || 0;
+  const budgetTotal = parseFloat(p.budgetTotal ?? '0') || 0;
+  const budgetUtil = budgetTotal > 0 ? Math.round((budgetSpent / budgetTotal) * 100) : 0;
+  return {
+    id: p.id,
+    name: p.name,
+    status: p.status ?? 'active',
+    priority: p.priority ?? 'medium',
+    safeStage: p.safeStage ?? 'funnel',
+    budgetSpent,
+    budgetTotal,
+    budgetUnit: p.budgetUnit ?? 'm',
+    budgetUtilizationPct: budgetUtil,
+    progress: p.epicProgress ? parseFloat(p.epicProgress) : null,
+    okrProgress: p.okrProgress ?? null,
+    strategicAlignment: p.strategicAlignment ?? null,
+    valueStatus: p.valueStatus ?? null,
+    aiInsight: p.aiInsight ?? null,
+    nextMilestone: p.nextMilestone ?? null,
+  };
+}
+
+function summarizeRisks(risks: Risk[]) {
+  const total = risks.length;
+  const byImpact = risks.reduce<Record<string, number>>((acc, r) => {
+    const sev = (r.impact ?? 'medium').toLowerCase();
+    acc[sev] = (acc[sev] ?? 0) + 1;
+    return acc;
+  }, {});
+  return { total, byImpact };
+}
+
+// ---------------------------------------------------------------------------
+// Tool: fetchPortfolioSnapshot
+// ---------------------------------------------------------------------------
+
+const fetchPortfolioSnapshot = tool({
+  description:
+    'Return a tenant-scoped snapshot of the active portfolio: projects with budget utilisation, status counts, top risks, and the configured currency symbol. Use this whenever you need quantitative grounding before commenting on the portfolio.',
+  inputSchema: z.object({
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(8)
+      .describe('How many representative projects to include in the snapshot.'),
+    statusFilter: z
+      .enum(['all', 'at_risk', 'on_track', 'blocked'])
+      .default('all')
+      .describe('Optional filter to bias the snapshot toward a status.'),
+  }),
+  execute: async ({ limit, statusFilter }) => {
+    const currency = getServerCurrencySymbol();
+    const allProjects = await storage.getProjects();
+    const projectsSummarized = allProjects.map(pickProjectSummary);
+
+    const filtered = statusFilter === 'all'
+      ? projectsSummarized
+      : projectsSummarized.filter((p) => {
+          if (statusFilter === 'at_risk') return p.budgetUtilizationPct >= 80 || p.valueStatus === 'at-risk';
+          if (statusFilter === 'on_track') return p.budgetUtilizationPct < 70 && p.valueStatus !== 'at-risk';
+          if (statusFilter === 'blocked') return p.status === 'blocked' || p.valueStatus === 'blocked';
+          return true;
+        });
+
+    const totalBudget = projectsSummarized.reduce((s, p) => s + p.budgetTotal, 0);
+    const totalSpent = projectsSummarized.reduce((s, p) => s + p.budgetSpent, 0);
+    const portfolioUtilization = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+    const statusBreakdown = projectsSummarized.reduce<Record<string, number>>((acc, p) => {
+      const key = p.status ?? 'active';
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {});
+
+    return {
+      currencySymbol: currency,
+      totalProjects: projectsSummarized.length,
+      portfolioBudget: totalBudget,
+      portfolioSpent: totalSpent,
+      portfolioUtilizationPct: portfolioUtilization,
+      statusBreakdown,
+      projects: filtered.slice(0, limit),
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Tool: fetchProjectDeepDive
+// ---------------------------------------------------------------------------
+
+const fetchProjectDeepDive = tool({
+  description:
+    'Return a deep-dive on a single project: budget, OKR alignment, top risks, and recent metrics. Use after fetchPortfolioSnapshot when the user wants detail on one project.',
+  inputSchema: z.object({
+    projectId: z.string().min(1),
+  }),
+  execute: async ({ projectId }) => {
+    const currency = getServerCurrencySymbol();
+    const cfgId = await getActiveConfigId();
+    const project = await storage.getProject(projectId);
+    // SECURITY: storage.getProject does not enforce a configId filter (it
+    // is also used by background jobs that operate cross-tenant). The LLM
+    // is fed user-supplied projectIds, so we MUST gate access here. Treat a
+    // foreign-tenant project the same as "not found" to avoid leaking that
+    // an id exists in another tenant.
+    if (!project || project.configId !== cfgId) {
+      return { error: 'Project not found', projectId };
+    }
+    const [risks, metrics] = await Promise.all([
+      storage.getRisks(projectId),
+      storage.getProjectMetrics(projectId),
+    ]);
+    return {
+      currencySymbol: currency,
+      project: pickProjectSummary(project),
+      risks: summarizeRisks(risks),
+      topRisks: risks.slice(0, 5).map((r) => ({
+        id: r.id,
+        name: r.name,
+        impact: r.impact ?? 'medium',
+        probability: r.probability ?? 'medium',
+        status: r.status ?? 'open',
+        mitigation: r.mitigation ?? null,
+      })),
+      metrics: metrics.slice(0, 6).map((m) => ({
+        id: m.id,
+        name: m.metricName,
+        value: m.currentValue,
+        unit: m.unit ?? null,
+        agentOwner: m.agentOwner,
+      })),
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Tool: listOpenInterventions
+// ---------------------------------------------------------------------------
+
+const listOpenInterventions = tool({
+  description:
+    'List currently pending interventions across the active tenant. Each entry includes severity, agent source, and the suggested action so the model can recommend which one to approve next.',
+  inputSchema: z.object({
+    severity: z.enum(['critical', 'high', 'medium', 'low']).optional(),
+    limit: z.number().int().min(1).max(20).default(8),
+  }),
+  execute: async ({ severity, limit }) => {
+    const all = await storage.getInterventions('pending');
+    const filtered = severity ? all.filter((i) => (i.severity ?? '').toLowerCase() === severity) : all;
+    return {
+      total: all.length,
+      filteredCount: filtered.length,
+      interventions: filtered.slice(0, limit).map((i) => ({
+        id: i.id,
+        title: i.title,
+        type: i.type,
+        severity: i.severity ?? 'medium',
+        projectName: i.projectName ?? null,
+        projectId: i.projectId ?? null,
+        agentSource: i.agentSource ?? null,
+        confidence: i.confidence ?? null,
+        suggestedAction: i.suggestedAction ?? null,
+        impact: i.impact ?? null,
+        createdAt: i.createdAt,
+      })),
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Tool: proposeIntervention
+// ---------------------------------------------------------------------------
+
+const proposeIntervention = tool({
+  description:
+    "Propose a new intervention into the queue. Always pending until a human approves it via /api/interventions/approve. Use only when there is clear evidence in the data, with a concrete suggestedAction.",
+  inputSchema: z.object({
+    title: z.string().min(4).max(140),
+    description: z.string().min(8).max(800),
+    type: z.enum(['budget', 'timeline', 'resource', 'quality', 'scope', 'risk']),
+    severity: z.enum(['critical', 'high', 'medium', 'low']).default('medium'),
+    projectId: z.string().optional(),
+    projectName: z.string().optional(),
+    suggestedAction: z.string().min(8).max(400),
+    impact: z.string().min(8).max(400),
+    confidence: z.number().min(0).max(1).default(0.7),
+    agentSource: z.string().default('Command Center Agent'),
+  }),
+  execute: async (input) => {
+    const cfgId = await getActiveConfigId();
+
+    // Tenant-validate any supplied projectId so the model cannot attach a
+    // proposed intervention to a project belonging to another tenant.
+    let safeProjectId: string | null = null;
+    let safeProjectName: string | null = input.projectName ?? null;
+    if (input.projectId) {
+      const proj = await storage.getProject(input.projectId);
+      if (proj && proj.configId === cfgId) {
+        safeProjectId = proj.id;
+        safeProjectName = safeProjectName ?? proj.name;
+      }
+    }
+
+    const intervention: Intervention = await storage.createIntervention({
+      type: input.type,
+      severity: input.severity,
+      title: input.title,
+      description: input.description,
+      projectId: safeProjectId,
+      projectName: safeProjectName,
+      confidence: String(input.confidence),
+      suggestedAction: input.suggestedAction,
+      impact: input.impact,
+      status: 'pending',
+      agentSource: input.agentSource,
+      configId: cfgId,
+    });
+
+    if (intervention.severity === 'critical' || intervention.severity === 'high') {
+      try {
+        broadcastCriticalAlert({
+          id: intervention.id,
+          title: intervention.title,
+          message: intervention.description,
+          severity: intervention.severity as 'critical' | 'high' | 'medium' | 'low',
+          projectName: intervention.projectName || undefined,
+          agentSource: intervention.agentSource || undefined,
+        });
+      } catch (e) {
+        console.warn('[agentTools] broadcastCriticalAlert failed', e);
+      }
+    }
+
+    return {
+      ok: true,
+      interventionId: intervention.id,
+      status: intervention.status,
+      message: `Intervention queued. Awaiting human approval.`,
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Tool: recommendInterventionDecision  (NO direct mutation)
+// ---------------------------------------------------------------------------
+//
+// SECURITY DESIGN — deterministic human approval gate:
+//
+// We deliberately do NOT expose an `executeIntervention` tool to the LLM.
+// Allowing the model to flip an intervention from `pending` -> `approved`
+// would let prompt injection or hallucinated context bypass the human-in-
+// the-loop control that the existing `/api/interventions/approve` endpoint
+// (and the `<ToolCallIntervention>` Approve button) is supposed to provide.
+//
+// Instead the model can ONLY call `recommendInterventionDecision`, which
+// returns a structured recommendation. The actual mutation must be performed
+// by a human clicking Approve/Dismiss in the UI, which posts to the existing
+// `/api/interventions/{approve,dismiss}` endpoints (which are themselves
+// tenant-scoped at the storage layer via `updateInterventionStatus`).
+//
+// This is the deterministic-approval pattern the code review called for.
+
+const recommendInterventionDecision = tool({
+  description:
+    "Recommend a decision (approve/dismiss) on an existing pending intervention with a written rationale. This does NOT mutate state — the human operator must click Approve or Dismiss in the UI to execute. Always include the interventionId you are recommending on.",
+  inputSchema: z.object({
+    interventionId: z.string().min(1),
+    decision: z.enum(['approve', 'dismiss']),
+    rationale: z.string().min(8).max(600),
+    confidence: z.number().min(0).max(1).default(0.7),
+  }),
+  execute: async ({ interventionId, decision, rationale, confidence }) => {
+    // We still verify the intervention exists in the active tenant so the
+    // model cannot fabricate ids and mislead the operator. We read via
+    // storage.getInterventions (tenant-scoped) and look the id up locally.
+    const cfgId = await getActiveConfigId();
+    const all = await storage.getInterventions();
+    const target = all.find((i) => i.id === interventionId && i.configId === cfgId);
+    if (!target) {
+      return {
+        ok: false,
+        error: 'Intervention not found in active tenant.',
+        interventionId,
+      };
+    }
+    return {
+      ok: true,
+      requiresHumanApproval: true,
+      interventionId: target.id,
+      currentStatus: target.status,
+      recommendation: decision,
+      rationale,
+      confidence,
+      message:
+        `Recommendation recorded. A human must click ${decision === 'approve' ? 'Approve' : 'Dismiss'} ` +
+        `in the Command Center to execute this change.`,
+    };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Public surface
+// ---------------------------------------------------------------------------
+
+export const agentTools = {
+  fetchPortfolioSnapshot,
+  fetchProjectDeepDive,
+  listOpenInterventions,
+  proposeIntervention,
+  recommendInterventionDecision,
+} as const;
+
+export type AgentToolSet = typeof agentTools;
+
+/**
+ * The agent-first widget spec. Mirrored on the client so `useObject` can
+ * incrementally validate streamed JSON deltas. Keep these two definitions in
+ * sync (client copy lives in `client/src/components/agent-first/GenerativeWidget.tsx`).
+ */
+export const widgetSpecSchema = z.object({
+  title: z.string(),
+  subtitle: z.string().optional(),
+  chartType: z.enum(['bar', 'line', 'pie', 'kpi', 'list']),
+  unit: z.string().optional(),
+  series: z
+    .array(
+      z.object({
+        label: z.string(),
+        value: z.number(),
+        color: z.string().optional(),
+      }),
+    )
+    .max(24)
+    .optional(),
+  kpi: z
+    .object({
+      value: z.string(),
+      delta: z.string().optional(),
+      direction: z.enum(['up', 'down', 'flat']).optional(),
+      caption: z.string().optional(),
+    })
+    .optional(),
+  bullets: z.array(z.string()).max(8).optional(),
+  commentary: z.string().optional(),
+  reasoning: z.string().optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+  confidence: z.number().min(0).max(1).optional(),
+});
+
+/**
+ * `componentSpecSchema` is the agent-first answer to `streamUI` for non-RSC
+ * apps (Vite + Express here). The Vercel `streamUI` API ships React Server
+ * Components down the wire — but we have no RSC runtime, so we instead let
+ * the model pick from a fixed CLIENT-SIDE COMPONENT REGISTRY and stream the
+ * props for each chosen component. The client renders them via the
+ * `<AgentSurface>` primitive.
+ *
+ * This preserves the same semantic ("the agent composes the UI"), keeps the
+ * registry as a deterministic allow-list (so the model can never inject
+ * arbitrary HTML/scripts), and is incrementally validatable by `useObject`.
+ */
+export const componentSpecSchema = z.object({
+  intent: z.string().min(2).describe('A 1-line summary of what the surface answers.'),
+  blocks: z
+    .array(
+      z.discriminatedUnion('component', [
+        z.object({
+          component: z.literal('KpiTile'),
+          label: z.string(),
+          value: z.string(),
+          delta: z.string().optional(),
+          direction: z.enum(['up', 'down', 'flat']).optional(),
+          tone: z.enum(['positive', 'negative', 'neutral']).optional(),
+          caption: z.string().optional(),
+        }),
+        z.object({
+          component: z.literal('BarChart'),
+          title: z.string(),
+          unit: z.string().optional(),
+          series: z
+            .array(z.object({ label: z.string(), value: z.number(), color: z.string().optional() }))
+            .max(20),
+        }),
+        z.object({
+          component: z.literal('LineChart'),
+          title: z.string(),
+          unit: z.string().optional(),
+          series: z
+            .array(z.object({ label: z.string(), value: z.number() }))
+            .max(40),
+        }),
+        z.object({
+          component: z.literal('AlertList'),
+          title: z.string(),
+          items: z
+            .array(
+              z.object({
+                title: z.string(),
+                severity: z.enum(['critical', 'high', 'medium', 'low']).default('medium'),
+                detail: z.string().optional(),
+                projectName: z.string().optional(),
+              }),
+            )
+            .max(8),
+        }),
+        z.object({
+          component: z.literal('CommentaryBlock'),
+          tone: z.enum(['positive', 'negative', 'neutral']).default('neutral'),
+          title: z.string().optional(),
+          body: z.string(),
+          confidence: z.number().min(0).max(1).optional(),
+        }),
+        z.object({
+          component: z.literal('RecommendationList'),
+          title: z.string(),
+          items: z
+            .array(
+              z.object({
+                title: z.string(),
+                rationale: z.string(),
+                priority: z.enum(['critical', 'high', 'medium', 'low']).default('medium'),
+              }),
+            )
+            .max(6),
+        }),
+      ]),
+    )
+    .min(1)
+    .max(8),
+  commentary: z.string().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+});
+
+export type ComponentSpec = z.infer<typeof componentSpecSchema>;
+export type ComponentBlock = ComponentSpec['blocks'][number];
+
+export const insightSpecSchema = z.object({
+  headline: z.string(),
+  summary: z.string(),
+  highlights: z
+    .array(
+      z.object({
+        label: z.string(),
+        value: z.string(),
+        delta: z.string().optional(),
+        tone: z.enum(['positive', 'negative', 'neutral']).optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
+  recommendations: z
+    .array(
+      z.object({
+        title: z.string(),
+        rationale: z.string(),
+        priority: z.enum(['critical', 'high', 'medium', 'low']).optional(),
+      }),
+    )
+    .max(5)
+    .optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+});
+
+/**
+ * Assemble a portfolio context block to seed the widget/insight prompts. We
+ * pre-compute the snapshot server-side (rather than letting the model loop)
+ * so streamObject endpoints stay single-shot and fast.
+ */
+export async function buildPortfolioContextString(opts?: { mode?: 'vro' | 'pmo' }) {
+  const currency = getServerCurrencySymbol();
+  const projectsRaw = await storage.getProjects();
+  const projectsList = projectsRaw.map(pickProjectSummary);
+  const interventions = await storage.getInterventions('pending');
+
+  const totalBudget = projectsList.reduce((s, p) => s + p.budgetTotal, 0);
+  const totalSpent = projectsList.reduce((s, p) => s + p.budgetSpent, 0);
+  const utilization = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const interventionCounts = interventions.reduce<Record<string, number>>((acc, i) => {
+    const sev = (i.severity ?? 'medium').toLowerCase();
+    acc[sev] = (acc[sev] ?? 0) + 1;
+    return acc;
+  }, {});
+  const top = projectsList.slice(0, 8);
+
+  const lines = [
+    `Mode: ${opts?.mode ?? 'vro'} (vro = Value Realization Office, pmo = Programme Management Office).`,
+    `Currency symbol: ${currency}. ALWAYS use this currency in any monetary value you emit.`,
+    `Portfolio: ${projectsList.length} projects, total budget ${currency}${totalBudget.toFixed(1)}m, spent ${currency}${totalSpent.toFixed(1)}m (${utilization}% utilization).`,
+    `Pending interventions: ${interventions.length} (by severity: ${JSON.stringify(interventionCounts)}).`,
+    `Representative projects:`,
+    ...top.map(
+      (p) =>
+        `- ${p.name} | status=${p.status} | spend ${currency}${p.budgetSpent.toFixed(1)}m / ${currency}${p.budgetTotal.toFixed(1)}m (${p.budgetUtilizationPct}%) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
+    ),
+  ];
+  return lines.join('\n');
+}

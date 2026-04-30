@@ -1,0 +1,315 @@
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { z } from 'zod';
+import { experimental_useObject as useObject } from '@ai-sdk/react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { AlertTriangle, Loader2, Sparkles } from 'lucide-react';
+import { AgentWidgetCard } from './AgentWidgetCard';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+
+/**
+ * Schema mirrored on the server (`server/agentTools.ts`). Kept here only so
+ * the client `useObject` call gets a real Zod parser — the streamed object is
+ * incrementally validated as JSON deltas arrive.
+ */
+export const generativeWidgetSpec = z.object({
+  title: z.string(),
+  subtitle: z.string().optional(),
+  chartType: z.enum(['bar', 'line', 'pie', 'kpi', 'list']),
+  unit: z.string().optional(),
+  series: z
+    .array(
+      z.object({
+        label: z.string(),
+        value: z.number(),
+        color: z.string().optional(),
+      }),
+    )
+    .max(24)
+    .optional(),
+  kpi: z
+    .object({
+      value: z.string(),
+      delta: z.string().optional(),
+      direction: z.enum(['up', 'down', 'flat']).optional(),
+      caption: z.string().optional(),
+    })
+    .optional(),
+  bullets: z.array(z.string()).max(8).optional(),
+  commentary: z.string().optional(),
+  reasoning: z.string().optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+  confidence: z.number().min(0).max(1).optional(),
+});
+
+export type GenerativeWidgetSpec = z.infer<typeof generativeWidgetSpec>;
+
+const DEFAULT_PALETTE = ['#6366F1', '#10B981', '#F59E0B', '#EC4899', '#3B82F6', '#8B5CF6', '#14B8A6', '#F97316'];
+
+interface GenerativeWidgetProps {
+  /** Endpoint to POST `prompt` to. Returns a streamObject matching the schema. */
+  endpoint: string;
+  /** Question / prompt the agent should compose a widget for. */
+  prompt: string;
+  /** Tenant context (configId, currency, mode) included in every request. */
+  context?: Record<string, unknown>;
+  /** Optional widget id used by `useObject` to share state across mounts. */
+  id?: string;
+  /** Render the widget shell even if the agent has not yet responded. */
+  initialTitle?: string;
+  /** Auto-submit on mount (default true). */
+  autoRun?: boolean;
+  /** Slot rendered inside the body when there is no streamed object yet. */
+  emptyState?: ReactNode;
+  /** Disable the surrounding `AgentWidgetCard` to embed inside another card. */
+  bare?: boolean;
+  className?: string;
+  testId?: string;
+}
+
+/**
+ * `<GenerativeWidget>` — renders an agent-streamed widget specification using
+ * `useObject` from `@ai-sdk/react`. The agent picks the chart shape and the
+ * data; the client renders Recharts in the agent-first card. Loading, error
+ * and empty states are all handled.
+ */
+export function GenerativeWidget({
+  endpoint,
+  prompt,
+  context,
+  id,
+  initialTitle = 'Generating widget…',
+  autoRun = true,
+  emptyState,
+  bare = false,
+  className,
+  testId = 'generative-widget',
+}: GenerativeWidgetProps) {
+  const { object, submit, isLoading, error, stop } = useObject({
+    api: endpoint,
+    schema: generativeWidgetSpec,
+    id,
+  });
+
+  useEffect(() => {
+    if (autoRun) {
+      submit({ prompt, context });
+    }
+    return () => {
+      stop();
+    };
+    // We deliberately do not include `submit`/`stop` to avoid retrigger loops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endpoint, prompt, JSON.stringify(context ?? null), autoRun]);
+
+  const palette = (i: number) => DEFAULT_PALETTE[i % DEFAULT_PALETTE.length];
+
+  const body = useMemo<ReactNode>(() => {
+    if (error) {
+      return (
+        <div
+          className="flex items-start gap-2 p-3 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm"
+          data-testid={`${testId}-error`}
+        >
+          <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+          <div>
+            <p className="font-medium">Couldn't generate this widget.</p>
+            <p className="text-xs text-red-600 mt-0.5">{error.message}</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (!object || (!object.chartType && !object.series && !object.kpi && !object.bullets)) {
+      return (
+        <div
+          className="flex flex-col items-center justify-center py-8 text-gray-400 text-sm gap-2"
+          data-testid={`${testId}-empty`}
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-500" />
+          <span>{emptyState ?? 'Composing widget…'}</span>
+        </div>
+      );
+    }
+
+    const chartType = object.chartType;
+    const series = (object.series ?? []).filter(
+      (s): s is { label: string; value: number; color?: string } =>
+        !!s && typeof s.label === 'string' && typeof s.value === 'number',
+    );
+
+    if (chartType === 'kpi' && object.kpi) {
+      const dir = object.kpi.direction;
+      return (
+        <div className="flex flex-col gap-1" data-testid={`${testId}-kpi`}>
+          <div className="text-3xl font-semibold text-gray-900 tracking-tight">
+            {object.kpi.value || '—'}
+          </div>
+          {object.kpi.delta && (
+            <div
+              className={cn(
+                'text-sm font-medium',
+                dir === 'up' && 'text-emerald-600',
+                dir === 'down' && 'text-red-600',
+                dir === 'flat' && 'text-gray-500',
+              )}
+            >
+              {dir === 'up' ? '▲' : dir === 'down' ? '▼' : '◆'} {object.kpi.delta}
+            </div>
+          )}
+          {object.kpi.caption && <p className="text-xs text-gray-500 mt-1">{object.kpi.caption}</p>}
+        </div>
+      );
+    }
+
+    if (chartType === 'list' && (object.bullets?.length ?? 0) > 0) {
+      return (
+        <ul className="space-y-1.5" data-testid={`${testId}-list`}>
+          {(object.bullets ?? []).filter((b): b is string => typeof b === 'string').map((b, i) => (
+            <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+              <span className="text-indigo-500 mt-0.5">•</span>
+              <span>{b}</span>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    if (series.length === 0) {
+      return (
+        <div className="flex flex-col items-center py-6 text-gray-400 text-sm gap-2" data-testid={`${testId}-streaming`}>
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>Streaming data…</span>
+        </div>
+      );
+    }
+
+    if (chartType === 'pie') {
+      return (
+        <div className="h-56" data-testid={`${testId}-pie`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={series}
+                dataKey="value"
+                nameKey="label"
+                cx="50%"
+                cy="50%"
+                innerRadius={48}
+                outerRadius={80}
+                stroke="#fff"
+                strokeWidth={2}
+              >
+                {series.map((s, i) => (
+                  <Cell key={i} fill={s.color || palette(i)} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{ borderRadius: 8, border: '1px solid #E5E7EB', fontSize: 12 }}
+                formatter={(v: number) => [`${v}${object.unit ?? ''}`, '']}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      );
+    }
+
+    if (chartType === 'line') {
+      return (
+        <div className="h-56" data-testid={`${testId}-line`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={series} margin={{ top: 6, right: 6, left: -10, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #E5E7EB', fontSize: 12 }} />
+              <Line type="monotone" dataKey="value" stroke="#6366F1" strokeWidth={2} dot={{ fill: '#6366F1', r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      );
+    }
+
+    // bar (default)
+    return (
+      <div className="h-56" data-testid={`${testId}-bar`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={series} margin={{ top: 6, right: 6, left: -10, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+            <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #E5E7EB', fontSize: 12 }} />
+            <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+              {series.map((s, i) => (
+                <Cell key={i} fill={s.color || palette(i)} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    );
+  }, [object, error, emptyState, testId]);
+
+  const sources = (object?.sources ?? []).filter(
+    (s): s is { label: string; href?: string; caption?: string } =>
+      !!s && typeof s.label === 'string',
+  );
+
+  if (bare) {
+    return (
+      <div className={className} data-testid={testId}>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <AgentWidgetCard
+      title={object?.title || initialTitle}
+      subtitle={object?.subtitle}
+      icon={<Sparkles className="h-4 w-4" />}
+      generative
+      className={className}
+      testId={testId}
+      badges={
+        isLoading && (
+          <span className="text-[10px] font-medium text-indigo-600 inline-flex items-center gap-1">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Streaming
+          </span>
+        )
+      }
+      commentary={
+        object?.commentary
+          ? {
+              commentary: object.commentary,
+              reasoning: object.reasoning,
+              confidence: object.confidence,
+              sources: sources.length > 0 ? sources : undefined,
+              streaming: isLoading,
+              compact: true,
+            }
+          : undefined
+      }
+    >
+      {body}
+    </AgentWidgetCard>
+  );
+}
+
+export default GenerativeWidget;

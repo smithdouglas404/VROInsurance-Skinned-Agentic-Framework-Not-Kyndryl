@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, Sparkles, AlertTriangle, Lightbulb, MessageCircle, HelpCircle, Loader2, ChevronDown, ChevronUp, X, Send } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Brain, Sparkles, AlertTriangle, Lightbulb, MessageCircle, HelpCircle, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { EntityDrilldown, AgentType } from '@/lib/dataHub';
-import { MarkdownRenderer } from '@/components/MarkdownRenderer';
-import { streamTextResponse } from '@/lib/streamFetch';
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport, type UIMessage } from 'ai';
+import { MessageParts } from '@/components/agent-first/MessageParts';
 
 interface AICoPilotProps {
   drilldown: EntityDrilldown;
@@ -105,40 +105,57 @@ function AgentCard({
   const [insights, setInsights] = useState<CoPilotInsights | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatQuestion, setChatQuestion] = useState('');
-  const [chatResponse, setChatResponse] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
+  const fallbackRef = useRef<string>('');
   const personality = agentPersonalities[agent];
 
-  async function handleQuestionClick(question: string) {
-    setChatQuestion(question);
-    setChatOpen(true);
-    setChatLoading(true);
-    setChatResponse('');
-
-    try {
-      const finalText = await streamTextResponse({
-        url: '/api/copilot/chat',
+  // Talks to `/api/ai/chat` over the UIMessage protocol; tool calls,
+  // reasoning, and sources arrive as parts and render via `<MessageParts>`.
+  const transport = useMemo(() => {
+    return new DefaultChatTransport<UIMessage>({
+      api: '/api/ai/chat',
+      prepareSendMessagesRequest: ({ messages, body }) => ({
         body: {
-          question,
-          context: {
-            pageName: drilldown.entityName,
-            pageType: drilldown.entityType,
-            metrics: drilldown.metrics,
-            bu: drilldown.bu,
-            agentId: agent,
+          ...(body ?? {}),
+          messages,
+          pageContext: {
+            pageType: 'other',
+            entityId: drilldown.entityId,
+            entityName: drilldown.entityName,
+            businessUnit: drilldown.bu,
           },
         },
-        onFirstChunk: () => setChatLoading(false),
-        onChunk: (accumulated) => setChatResponse(accumulated),
-      });
-      if (!finalText) {
-        setChatResponse(generateChatResponse(question, drilldown, agent));
-      }
-    } catch {
-      setChatResponse(generateChatResponse(question, drilldown, agent));
-    } finally {
-      setChatLoading(false);
-    }
+      }),
+    });
+  }, [drilldown.entityId, drilldown.entityName, drilldown.bu]);
+
+  const { messages, sendMessage, status, setMessages, error: _chatError } = useChat({
+    transport,
+    onError: () => {
+      // Fallback to local response if the SDK call errors out.
+      setMessages([
+        { id: 'fallback-user', role: 'user', parts: [{ type: 'text', text: chatQuestion }] },
+        { id: 'fallback-asst', role: 'assistant', parts: [{ type: 'text', text: fallbackRef.current }] },
+      ]);
+    },
+  });
+
+  const isStreaming = status === 'submitted' || status === 'streaming';
+  const lastAssistant = messages.filter((m) => m.role === 'assistant').slice(-1)[0];
+  const lastAssistantParts = (lastAssistant?.parts ?? []) as UIMessage['parts'];
+  const hasAnyAssistantContent = lastAssistantParts.some((p) => {
+    if (!p || typeof (p as { type?: unknown }).type !== 'string') return false;
+    const type = (p as { type: string }).type;
+    if (type === 'text') return typeof (p as { text?: unknown }).text === 'string' && (p as { text: string }).text.length > 0;
+    return type !== 'step-start';
+  });
+  const chatLoading = isStreaming && !hasAnyAssistantContent;
+
+  function handleQuestionClick(question: string) {
+    setChatQuestion(question);
+    setChatOpen(true);
+    fallbackRef.current = generateChatResponse(question, drilldown, agent);
+    setMessages([]);
+    sendMessage({ text: question });
   }
 
   function generateChatResponse(question: string, drilldown: EntityDrilldown, agent: AgentType): string {
@@ -339,16 +356,20 @@ function AgentCard({
                           </div>
                         </div>
 
-                        {/* Agent Response */}
+                        {/* Agent response, full UIMessage parts. */}
                         <div className="flex justify-start">
-                          <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 max-w-[85%]">
+                          <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 max-w-[85%] w-full">
                             {chatLoading ? (
                               <div className="flex items-center gap-2 text-purple-600">
                                 <Loader2 className="h-4 w-4 animate-spin" />
-                                <span className="text-sm">Analyzing...</span>
+                                <span className="text-sm">Analyzing…</span>
                               </div>
                             ) : (
-                              <MarkdownRenderer content={chatResponse} className="text-purple-800" />
+                              <MessageParts
+                                parts={lastAssistantParts}
+                                testIdPrefix={`copilot-msg-${agent}`}
+                                compact
+                              />
                             )}
                           </div>
                         </div>

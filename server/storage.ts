@@ -857,6 +857,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention> {
+    const cfgId = await getActiveConfigId();
     const updates: any = { status };
     if (status === 'approved') {
       updates.approvedAt = new Date();
@@ -865,10 +866,15 @@ export class DatabaseStorage implements IStorage {
       updates.dismissedAt = new Date();
       updates.dismissedBy = userId || 'system';
     }
+    // Tenant guard: refuse cross-tenant writes by including configId in the
+    // WHERE. Returns empty when the row belongs to another tenant.
     const result = await db.update(interventions)
       .set(updates)
-      .where(eq(interventions.id, id))
+      .where(and(eq(interventions.id, id), eq(interventions.configId, cfgId)))
       .returning();
+    if (!result[0]) {
+      throw new Error('Intervention not found in active tenant');
+    }
     return result[0];
   }
 
