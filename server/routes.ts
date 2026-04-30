@@ -4249,6 +4249,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         prediction: string;
         recommendation: string;
         targetPersona: string;
+        divisionId?: string;
         division: string;
         timestamp: Date;
         confidence: number;
@@ -4490,6 +4491,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Without intervention, delivery delays in ${div.name} could cascade into cross-division dependencies affecting next PI planning cycle.`,
             recommendation: `Conduct focused review of at-risk initiatives in ${div.name}. Assess resource gaps, blockers, and scope trade-off options.`,
             targetPersona: 'Division Lead / RTE',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 85,
@@ -4518,6 +4520,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Current trajectory indicates ${laggingDivOkrs.length} objectives at risk of missing quarter-end targets without resource reallocation.`,
             recommendation: `Review key result ownership and blockers. Consider cross-team resource sharing to accelerate delivery on critical objectives.`,
             targetPersona: 'Division Lead / LACE',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 81,
@@ -4547,6 +4550,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Sustained KPI underperformance in ${div.name} impacts value realization targets and may trigger escalation to investment committee.`,
             recommendation: `Investigate root causes for off-track KPIs. Align corrective actions with project milestones and OKR key results.`,
             targetPersona: 'Division Lead / FinOps',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 83,
@@ -4580,6 +4584,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Current trajectory supports on-time delivery of PI objectives. Maintain focus on dependency management to preserve momentum.`,
             recommendation: `Continue monitoring velocity and capacity. Consider accelerating high-value features to capture early benefits.`,
             targetPersona: 'Division Lead / RTE',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 90,
@@ -4604,6 +4609,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Strong KPI performance supports continued value delivery. Sustaining current pace positions the division well for next quarter targets.`,
             recommendation: `Document best practices from high-performing initiatives. Share learnings across divisions through community of practice.`,
             targetPersona: 'Division Lead / FinOps',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 88,
@@ -4628,6 +4634,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             prediction: `Sustained OKR momentum indicates strong strategic alignment. Continue current execution cadence.`,
             recommendation: `Leverage OKR momentum to drive cross-functional collaboration. Consider stretch targets for top-performing objectives.`,
             targetPersona: 'Division Lead / LACE',
+            divisionId: div.id,
             division: div.name,
             timestamp: new Date(),
             confidence: 86,
