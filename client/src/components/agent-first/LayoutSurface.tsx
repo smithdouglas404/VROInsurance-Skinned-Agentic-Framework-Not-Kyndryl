@@ -3,6 +3,22 @@ import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2 } from 'lucide-react';
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { layoutSpecSchema, type LayoutSpec, type LayoutSection, type ComponentBlock } from './componentSpec';
 import {
@@ -91,21 +107,50 @@ function SectionCard({
   const [draft, setDraft] = useState(section.title);
   useEffect(() => setDraft(section.title), [section.title]);
 
+  // useSortable is only meaningful inside a SortableContext (i.e. editable
+  // mode). We still call it unconditionally so the hooks order is stable;
+  // when not editable the wrapper just becomes a no-op (identity transform).
+  const sortable = useSortable({ id: section.id, disabled: !editable });
+  const dragStyle: React.CSSProperties = {
+    transform: CSS.Transform.toString(sortable.transform),
+    transition: sortable.transition,
+    zIndex: sortable.isDragging ? 10 : undefined,
+  };
+
   return (
     <motion.section
       layout
+      ref={editable ? sortable.setNodeRef : undefined}
+      style={editable ? dragStyle : undefined}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
         'rounded-xl border border-slate-200 bg-slate-50/40 p-4',
         section.width === 'half' ? 'lg:col-span-1' : 'lg:col-span-2',
+        sortable.isDragging && 'opacity-70 shadow-lg ring-2 ring-[var(--color-brand-primary,#6366F1)]/40',
       )}
       data-testid={`layout-section-${section.id}`}
     >
       <header className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
-          {editable && <GripVertical className="h-4 w-4 text-slate-400 shrink-0" />}
+          {editable && (
+            <button
+              type="button"
+              ref={sortable.setActivatorNodeRef}
+              {...sortable.listeners}
+              {...sortable.attributes}
+              className={cn(
+                'flex items-center justify-center h-6 w-5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0',
+                sortable.isDragging ? 'cursor-grabbing' : 'cursor-grab',
+              )}
+              aria-label={`Drag section "${section.title || 'Untitled section'}" to reorder`}
+              title="Drag to reorder section"
+              data-testid={`drag-handle-section-${section.id}`}
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+          )}
           {editing ? (
             <Input
               value={draft}
@@ -440,6 +485,25 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
     patchMutation.mutate({ pinned: !saved.pinned });
   };
 
+  // ---- Drag & drop sensors --------------------------------------------
+  // Pointer activation distance prevents the drag from firing on accidental
+  // clicks of the grip handle (so titles/buttons next to it stay clickable).
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const sectionIds = useMemo(() => sections.map((s) => s.id), [sections]);
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const from = sectionIds.indexOf(String(active.id));
+    const to = sectionIds.indexOf(String(over.id));
+    if (from < 0 || to < 0) return;
+    moveSection(from, to);
+  };
+
   // ---- Render ----------------------------------------------------------
 
   return (
@@ -563,23 +627,27 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="layout-surface-grid">
-        {sections.map((section, i) => (
-          <SectionCard
-            key={section.id ?? i}
-            section={section}
-            index={i}
-            total={sections.length}
-            editable={editable}
-            onMove={editable ? moveSection : undefined}
-            onRemove={editable ? removeSection : undefined}
-            onRename={editable ? renameSection : undefined}
-            onMoveBlock={editable ? moveBlock : undefined}
-            onRemoveBlock={editable ? removeBlock : undefined}
-            onResizeBlock={editable ? resizeBlock : undefined}
-          />
-        ))}
-      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={sectionIds} strategy={rectSortingStrategy}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="layout-surface-grid">
+            {sections.map((section, i) => (
+              <SectionCard
+                key={section.id ?? i}
+                section={section}
+                index={i}
+                total={sections.length}
+                editable={editable}
+                onMove={editable ? moveSection : undefined}
+                onRemove={editable ? removeSection : undefined}
+                onRename={editable ? renameSection : undefined}
+                onMoveBlock={editable ? moveBlock : undefined}
+                onRemoveBlock={editable ? removeBlock : undefined}
+                onResizeBlock={editable ? resizeBlock : undefined}
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
 
       {working?.commentary && (
         <div className="text-xs text-slate-600 italic" data-testid="layout-surface-commentary">
