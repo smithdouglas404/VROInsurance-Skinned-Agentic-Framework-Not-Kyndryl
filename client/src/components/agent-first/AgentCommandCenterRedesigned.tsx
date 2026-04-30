@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'wouter';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import {
   Activity,
   AlertTriangle,
@@ -106,6 +109,19 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
   const { toast } = useToast();
   const currency = getActiveCurrencySymbol();
   const copy = MODE_COPY[mode];
+  const [, navigate] = useLocation();
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composePrompt, setComposePrompt] = useState('');
+  const exampleComposePrompts = useMemo(
+    () => [
+      mode === 'vro'
+        ? 'Quarterly value-realisation review for the Life & Savings portfolio.'
+        : 'Quarterly delivery review for the Life & Savings portfolio.',
+      'Top 5 over-budget projects with recommended interventions.',
+      'OKR drift across the portfolio with mitigations.',
+    ],
+    [mode],
+  );
 
   // Live interventions list (reuses /api/interventions, no backend changes).
   const fetchInterventions = useCallback(async () => {
@@ -401,18 +417,87 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
         </Badge>
       }
       actions={
-        <Tabs value={mode} onValueChange={(v) => setMode(v as CommandCenterMode)} className="w-auto">
-          <TabsList className="bg-gray-100">
-            <TabsTrigger value="vro" data-testid="mode-vro">
-              <Target className="h-3.5 w-3.5 mr-1.5" />
-              VRO
-            </TabsTrigger>
-            <TabsTrigger value="pmo" data-testid="mode-pmo">
-              <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
-              PMO
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
+            <DialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-[var(--color-brand-primary,#6366F1)]/5 border-[var(--color-brand-primary,#6366F1)]/30 text-[var(--color-brand-primary,#6366F1)] hover:bg-[var(--color-brand-primary,#6366F1)]/10"
+                data-testid="button-open-compose-dialog"
+              >
+                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                Compose dashboard
+              </Button>
+            </DialogTrigger>
+            <DialogContent data-testid="dialog-compose-dashboard" className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Compose a dashboard with the agent</DialogTitle>
+                <DialogDescription>
+                  Describe what you want to see. The agent will compose a multi-section dashboard from
+                  your portfolio data — you can then save and pin it.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3">
+                <Input
+                  value={composePrompt}
+                  onChange={(e) => setComposePrompt(e.target.value)}
+                  placeholder="e.g. Quarterly value-realisation review for the L&S portfolio"
+                  data-testid="input-compose-prompt"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && composePrompt.trim()) {
+                      const url = `/dashboard/composed/new?prompt=${encodeURIComponent(composePrompt.trim())}&mode=${mode}`;
+                      setComposeOpen(false);
+                      navigate(url);
+                    }
+                  }}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {exampleComposePrompts.map((p, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setComposePrompt(p)}
+                      className="text-[11px] px-2 py-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                      data-testid={`button-compose-suggestion-${i}`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setComposeOpen(false)} data-testid="button-cancel-compose">
+                  Cancel
+                </Button>
+                <Button
+                  disabled={!composePrompt.trim()}
+                  onClick={() => {
+                    const url = `/dashboard/composed/new?prompt=${encodeURIComponent(composePrompt.trim())}&mode=${mode}`;
+                    setComposeOpen(false);
+                    navigate(url);
+                  }}
+                  data-testid="button-submit-compose"
+                  className="bg-[var(--color-brand-primary,#6366F1)] hover:opacity-90"
+                >
+                  Compose
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Tabs value={mode} onValueChange={(v) => setMode(v as CommandCenterMode)} className="w-auto">
+            <TabsList className="bg-gray-100">
+              <TabsTrigger value="vro" data-testid="mode-vro">
+                <Target className="h-3.5 w-3.5 mr-1.5" />
+                VRO
+              </TabsTrigger>
+              <TabsTrigger value="pmo" data-testid="mode-pmo">
+                <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
+                PMO
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
       }
       hero={hero}
       sidecar={sidecar}

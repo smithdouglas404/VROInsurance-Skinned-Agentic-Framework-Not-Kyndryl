@@ -447,10 +447,66 @@ export const componentSpecSchema = z.object({
             )
             .max(6),
         }),
+        // ----- Extended registry (Task #108) ---------------------------------
+        // DataTable: small fact tables (e.g. top-5 over-budget projects).
+        z.object({
+          component: z.literal('DataTable'),
+          title: z.string(),
+          columns: z.array(z.string()).min(1).max(6),
+          rows: z.array(z.array(z.string())).max(20),
+        }),
+        // Timeline: ordered chronological steps (delivery milestones, PI plan).
+        z.object({
+          component: z.literal('Timeline'),
+          title: z.string(),
+          items: z
+            .array(
+              z.object({
+                date: z.string(),
+                title: z.string(),
+                detail: z.string().optional(),
+                status: z.enum(['done', 'in-progress', 'planned', 'at-risk']).default('planned'),
+              }),
+            )
+            .max(12),
+        }),
+        // ComparisonGrid: two columns of pros/cons or option-A vs option-B.
+        z.object({
+          component: z.literal('ComparisonGrid'),
+          title: z.string(),
+          leftLabel: z.string(),
+          rightLabel: z.string(),
+          rows: z
+            .array(z.object({ left: z.string(), right: z.string(), category: z.string().optional() }))
+            .max(10),
+        }),
+        // FunnelChart: ordered drop-off stages (intake → approved → in-flight → done).
+        z.object({
+          component: z.literal('FunnelChart'),
+          title: z.string(),
+          unit: z.string().optional(),
+          stages: z
+            .array(z.object({ label: z.string(), value: z.number() }))
+            .min(2)
+            .max(8),
+        }),
+        // ProjectCard: a single project at a glance, used in dashboards
+        // composed from multiple project mini-cards.
+        z.object({
+          component: z.literal('ProjectCard'),
+          name: z.string(),
+          status: z.enum(['on-track', 'at-risk', 'off-track', 'on-hold', 'done']).default('on-track'),
+          owner: z.string().optional(),
+          budget: z.string().optional(),
+          spent: z.string().optional(),
+          progressPct: z.number().min(0).max(100).optional(),
+          okrPct: z.number().min(0).max(100).optional(),
+          highlight: z.string().optional(),
+        }),
       ]),
     )
     .min(1)
-    .max(8),
+    .max(12),
   commentary: z.string().optional(),
   confidence: z.number().min(0).max(1).optional(),
   sources: z
@@ -460,6 +516,40 @@ export const componentSpecSchema = z.object({
 
 export type ComponentSpec = z.infer<typeof componentSpecSchema>;
 export type ComponentBlock = ComponentSpec['blocks'][number];
+
+/**
+ * `layoutSpecSchema` is the agent-composed multi-WIDGET surface — one tier
+ * above `componentSpecSchema`. Where a ComponentSpec is a single answer
+ * (typically 2-5 blocks), a LayoutSpec is an entire dashboard built from
+ * named SECTIONS, each containing its own sub-blocks. Saving a LayoutSpec
+ * to `dashboardLayouts` lets users pin and revisit agent-composed views.
+ */
+export const layoutSpecSchema = z.object({
+  title: z.string().min(2),
+  subtitle: z.string().optional(),
+  intent: z.string().min(2),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().min(1).describe('Stable id used by reorder/remove. Free-form (e.g. uuid or "delivery-1").'),
+        title: z.string(),
+        // Each section is itself a ComponentSpec (1+ blocks) so that agents
+        // can group related blocks (e.g. "Delivery health" = KPI + chart + alerts).
+        blocks: componentSpecSchema.shape.blocks,
+        width: z.enum(['full', 'half']).default('full'),
+      }),
+    )
+    .min(1)
+    .max(12),
+  commentary: z.string().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+});
+
+export type LayoutSpec = z.infer<typeof layoutSpecSchema>;
+export type LayoutSection = LayoutSpec['sections'][number];
 
 export const insightSpecSchema = z.object({
   headline: z.string(),

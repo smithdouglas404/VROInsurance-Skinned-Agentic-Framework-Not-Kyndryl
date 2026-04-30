@@ -3,13 +3,16 @@ import {
   Repeat, Calculator, Target, 
   Shield, AlertTriangle, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot,
-  Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight
+  Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
+  LayoutGrid, Pin, Plus
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { useAllAgentsSummary } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { useSidebar } from '@/hooks/useSidebar';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
+import type { DashboardLayout } from '@shared/schema';
 
 interface NavItem {
   id: string;
@@ -138,6 +141,13 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
   
   const isOnDashboard = location === '/dashboard' || location === '/';
+
+  const { data: layoutsData } = useQuery<{ layouts: DashboardLayout[] }>({
+    queryKey: ['/api/layouts'],
+    staleTime: 30_000,
+  });
+  const myLayouts = layoutsData?.layouts ?? [];
+  const pinnedLayouts = myLayouts.filter((l) => l.pinned).slice(0, 6);
 
   const isActive = (href: string) => {
     if (href === '/dashboard' && location === '/dashboard') return true;
@@ -313,6 +323,73 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           }
           return agentLink;
         })}
+
+        <div className="mx-3 my-1.5 border-t border-gray-200" />
+
+        {!collapsed && (
+          <div className="px-3 mb-0.5 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-brand-primary,#6366F1)]"></span>
+              My Dashboards
+            </span>
+            <Link href="/command-center" onClick={closeMobile} aria-label="Compose a new dashboard">
+              <button
+                className="p-0.5 rounded hover:bg-gray-100 text-gray-400 hover:text-[var(--color-brand-primary,#6366F1)]"
+                data-testid="button-sidebar-compose-shortcut"
+                title="Compose with the agent"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </Link>
+          </div>
+        )}
+        <div className="px-2 space-y-0.5 mb-1">
+          {pinnedLayouts.length === 0 && !collapsed && (
+            <Link href="/command-center" onClick={closeMobile} aria-label="Compose a dashboard with the agent">
+              <div
+                className="mx-1 px-3 py-2 rounded-lg cursor-pointer transition-all flex items-center gap-2 text-xs text-gray-500 hover:bg-gray-50 border border-dashed border-gray-200"
+                data-testid="button-sidebar-compose-empty"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[var(--color-brand-primary,#6366F1)]" />
+                <span>Compose with the agent</span>
+              </div>
+            </Link>
+          )}
+          {pinnedLayouts.map((layout) => {
+            const href = `/dashboard/composed/${layout.id}`;
+            const active = location === href;
+            const linkEl = (
+              <Link key={layout.id} href={href} onClick={closeMobile} aria-label={`Open ${layout.name}`}>
+                <div
+                  className={cn(
+                    'mx-1 px-3 py-1.5 rounded-md cursor-pointer transition-all flex items-center gap-2 text-sm group',
+                    active ? 'bg-[var(--color-brand-primary,#6366F1)]/10 text-[var(--color-brand-primary,#6366F1)] font-medium' : 'hover:bg-gray-100 text-gray-700',
+                    collapsed && 'justify-center px-2',
+                  )}
+                  data-testid={`link-pinned-layout-${layout.id}`}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <Pin className="h-3.5 w-3.5 flex-shrink-0" />
+                  {!collapsed && <span className="truncate flex-1">{layout.name}</span>}
+                </div>
+              </Link>
+            );
+            if (collapsed) {
+              return (
+                <Tooltip key={layout.id}>
+                  <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
+                  <TooltipContent side="right">{layout.name}</TooltipContent>
+                </Tooltip>
+              );
+            }
+            return linkEl;
+          })}
+          {!collapsed && myLayouts.length > pinnedLayouts.length && (
+            <div className="px-3 pt-1 text-[10px] text-gray-400" data-testid="text-more-layouts-hint">
+              +{myLayouts.length - pinnedLayouts.length} more saved
+            </div>
+          )}
+        </div>
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />
 

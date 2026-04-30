@@ -2196,3 +2196,30 @@ export type Conversation = typeof conversations.$inferSelect;
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, createdAt: true });
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type Message = typeof messages.$inferSelect;
+
+// ============================================================================
+// DASHBOARD LAYOUTS - Agent-composed multi-widget surfaces saved by users
+// ============================================================================
+// A `dashboardLayouts` row stores a complete LayoutSpec (JSON) — the spec the
+// agent generated, possibly with subsequent user edits (re-order, remove,
+// rename). Scoping is per-tenant (configId) and per-user (userId), so two
+// users in the same tenant don't see each other's pinned layouts.
+export const dashboardLayouts = pgTable("dashboard_layouts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  spec: jsonb("spec").notNull(),
+  pinned: boolean("pinned").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDashboardLayoutSchema = createInsertSchema(dashboardLayouts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDashboardLayout = z.infer<typeof insertDashboardLayoutSchema>;
+export type DashboardLayout = typeof dashboardLayouts.$inferSelect;

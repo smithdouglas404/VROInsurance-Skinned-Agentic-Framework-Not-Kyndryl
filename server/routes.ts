@@ -32,7 +32,7 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
 import { registerCoPilotRoutes } from "./copilot";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
-import { agentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, buildPortfolioContextString } from "./agentTools";
+import { agentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString } from "./agentTools";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -1245,6 +1245,149 @@ export async function registerRoutes(
       if (!res.headersSent) {
         res.status(500).json({ error: error.message || 'Failed to generate UI surface' });
       }
+    }
+  });
+
+  // /api/agent/layout — One tier above /api/agent/ui. Where /ui is a single
+  // answer (one ComponentSpec, 2-5 blocks), /layout is an entire dashboard
+  // composed of titled SECTIONS, each containing its own ComponentSpec
+  // blocks. Saved to `dashboard_layouts` so users can pin and revisit.
+  app.post('/api/agent/layout', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = agentObjectBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const { prompt, context } = parsed.data;
+      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const anthropic = createAnthropic({
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+      });
+      const result = streamObject({
+        model: anthropic('claude-sonnet-4-5'),
+        schema: layoutSpecSchema,
+        system: [
+          'You are an agent-first DASHBOARD composer (one tier above the single-surface composer).',
+          'Compose a saveable dashboard layout: a short title, a 1-line intent, and 3-6 titled sections.',
+          'Each section contains 1-3 blocks chosen from this allow-list: KpiTile, BarChart, LineChart, AlertList, CommentaryBlock, RecommendationList, DataTable, Timeline, ComparisonGrid, FunnelChart, ProjectCard.',
+          'Every section MUST have a stable kebab-case id (e.g. "delivery-health", "value-realisation").',
+          'Lead with a "summary" or "headline" section containing 2-4 KpiTiles.',
+          'End with a "next-steps" section containing a RecommendationList.',
+          'Mix block types — do not stack 5 charts in a row. Use ProjectCard sparingly (max 2 sections of them) and DataTable for tabular data only (≤6 columns, ≤20 rows).',
+          context?.mode === 'pmo'
+            ? 'PMO mode: foreground delivery, dependencies, RAID, execution risk.'
+            : 'VRO mode: foreground value realisation, ROI, OKR drift, outcome quality.',
+          'Use ONLY data present in the portfolio context block — do not invent numbers, project names, or interventions.',
+          'Set confidence in [0,1] reflecting data quality.',
+          portfolioContext,
+        ].join('\n\n'),
+        prompt,
+      });
+      result.pipeTextStreamToResponse(res);
+    } catch (error: any) {
+      console.error('[Agent Layout] error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || 'Failed to compose layout' });
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------------
+  // Dashboard Layouts CRUD — persistence for agent-composed dashboards.
+  // Scoped per-tenant (configId via storage) and per-user. Spec is opaque
+  // JSON validated against `layoutSpecSchema` here so we never persist a
+  // shape the renderer can't display.
+  // ---------------------------------------------------------------------
+  const layoutSaveBodySchema = z.object({
+    name: z.string().min(1).max(120),
+    spec: layoutSpecSchema,
+    pinned: z.boolean().optional(),
+  });
+  const layoutPatchBodySchema = z.object({
+    name: z.string().min(1).max(120).optional(),
+    spec: layoutSpecSchema.optional(),
+    pinned: z.boolean().optional(),
+  }).refine((v) => v.name !== undefined || v.spec !== undefined || v.pinned !== undefined, {
+    message: 'At least one of name, spec, or pinned must be provided.',
+  });
+
+  app.get('/api/layouts', isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const pinnedOnly = req.query.pinned === '1' || req.query.pinned === 'true';
+      const limitRaw = parseInt((req.query.limit as string) || '50', 10);
+      const limit = Number.isFinite(limitRaw) ? limitRaw : 50;
+      const layouts = await storage.listDashboardLayouts(userId, { pinnedOnly, limit });
+      res.json({ layouts });
+    } catch (error: any) {
+      console.error('[Layouts] list error:', error);
+      res.status(500).json({ error: error.message || 'Failed to list layouts' });
+    }
+  });
+
+  app.get('/api/layouts/:id', isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const layout = await storage.getDashboardLayout(req.params.id, userId);
+      if (!layout) return res.status(404).json({ error: 'layout not found' });
+      res.json({ layout });
+    } catch (error: any) {
+      console.error('[Layouts] get error:', error);
+      res.status(500).json({ error: error.message || 'Failed to load layout' });
+    }
+  });
+
+  app.post('/api/layouts', isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const parsed = layoutSaveBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const { name, spec, pinned } = parsed.data;
+      const layout = await storage.createDashboardLayout({
+        userId,
+        name: name.trim(),
+        spec,
+        pinned: pinned ?? false,
+      });
+      res.status(201).json({ layout });
+    } catch (error: any) {
+      console.error('[Layouts] create error:', error);
+      res.status(500).json({ error: error.message || 'Failed to save layout' });
+    }
+  });
+
+  app.patch('/api/layouts/:id', isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const parsed = layoutPatchBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      const updated = await storage.updateDashboardLayout(req.params.id, userId, {
+        name: parsed.data.name?.trim(),
+        spec: parsed.data.spec,
+        pinned: parsed.data.pinned,
+      });
+      if (!updated) return res.status(404).json({ error: 'layout not found' });
+      res.json({ layout: updated });
+    } catch (error: any) {
+      console.error('[Layouts] patch error:', error);
+      res.status(500).json({ error: error.message || 'Failed to update layout' });
+    }
+  });
+
+  app.delete('/api/layouts/:id', isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const ok = await storage.deleteDashboardLayout(req.params.id, userId);
+      if (!ok) return res.status(404).json({ error: 'layout not found' });
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('[Layouts] delete error:', error);
+      res.status(500).json({ error: error.message || 'Failed to delete layout' });
     }
   });
 

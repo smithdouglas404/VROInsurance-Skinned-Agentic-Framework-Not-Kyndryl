@@ -67,10 +67,60 @@ export const componentSpecSchema = z.object({
             )
             .max(6),
         }),
+        // ----- Extended registry (Task #108) -----
+        z.object({
+          component: z.literal('DataTable'),
+          title: z.string(),
+          columns: z.array(z.string()).min(1).max(6),
+          rows: z.array(z.array(z.string())).max(20),
+        }),
+        z.object({
+          component: z.literal('Timeline'),
+          title: z.string(),
+          items: z
+            .array(
+              z.object({
+                date: z.string(),
+                title: z.string(),
+                detail: z.string().optional(),
+                status: z.enum(['done', 'in-progress', 'planned', 'at-risk']).default('planned'),
+              }),
+            )
+            .max(12),
+        }),
+        z.object({
+          component: z.literal('ComparisonGrid'),
+          title: z.string(),
+          leftLabel: z.string(),
+          rightLabel: z.string(),
+          rows: z
+            .array(z.object({ left: z.string(), right: z.string(), category: z.string().optional() }))
+            .max(10),
+        }),
+        z.object({
+          component: z.literal('FunnelChart'),
+          title: z.string(),
+          unit: z.string().optional(),
+          stages: z
+            .array(z.object({ label: z.string(), value: z.number() }))
+            .min(2)
+            .max(8),
+        }),
+        z.object({
+          component: z.literal('ProjectCard'),
+          name: z.string(),
+          status: z.enum(['on-track', 'at-risk', 'off-track', 'on-hold', 'done']).default('on-track'),
+          owner: z.string().optional(),
+          budget: z.string().optional(),
+          spent: z.string().optional(),
+          progressPct: z.number().min(0).max(100).optional(),
+          okrPct: z.number().min(0).max(100).optional(),
+          highlight: z.string().optional(),
+        }),
       ]),
     )
     .min(1)
-    .max(8),
+    .max(12),
   commentary: z.string().optional(),
   confidence: z.number().min(0).max(1).optional(),
   sources: z
@@ -88,6 +138,42 @@ export const COMPONENT_REGISTRY = [
   'AlertList',
   'CommentaryBlock',
   'RecommendationList',
+  'DataTable',
+  'Timeline',
+  'ComparisonGrid',
+  'FunnelChart',
+  'ProjectCard',
 ] as const;
 
 export type RegisteredComponent = (typeof COMPONENT_REGISTRY)[number];
+
+/**
+ * Client mirror of `layoutSpecSchema` (server/agentTools.ts). A LayoutSpec
+ * is the agent-composed multi-WIDGET surface: a list of titled SECTIONS
+ * (each a small ComponentSpec) that we persist to `dashboard_layouts` so
+ * users can pin and revisit them.
+ */
+export const layoutSpecSchema = z.object({
+  title: z.string().min(2),
+  subtitle: z.string().optional(),
+  intent: z.string().min(2),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string(),
+        blocks: componentSpecSchema.shape.blocks,
+        width: z.enum(['full', 'half']).default('full'),
+      }),
+    )
+    .min(1)
+    .max(12),
+  commentary: z.string().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  sources: z
+    .array(z.object({ label: z.string(), href: z.string().optional(), caption: z.string().optional() }))
+    .optional(),
+});
+
+export type LayoutSpec = z.infer<typeof layoutSpecSchema>;
+export type LayoutSection = LayoutSpec['sections'][number];

@@ -45,6 +45,7 @@ import MCPConfigPage from "@/pages/MCPConfigPage";
 import SettingsPage from "@/pages/SettingsPage";
 import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
+import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 
 function Router() {
   return (
@@ -74,6 +75,7 @@ function Router() {
       <Route path="/mcp-config" component={MCPConfigPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
+      <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
       <Route path="/white-label" component={WhiteLabelWizardPage} />
       <Route path="/select" component={WhiteLabelWizardPage} />
       <Route component={NotFound} />

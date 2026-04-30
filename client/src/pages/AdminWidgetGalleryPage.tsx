@@ -22,6 +22,9 @@ import {
   DashboardShell,
   DashboardSurface,
 } from '@/components/agent-first/DashboardShell';
+import { renderAgentBlock } from '@/components/agent-first/AgentSurface';
+import type { ComponentBlock, LayoutSection } from '@/components/agent-first/componentSpec';
+import { cn } from '@/lib/utils';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import {
   STATIC_PRIMITIVE_INVENTORY,
@@ -30,6 +33,106 @@ import {
   type GalleryEntry,
   type GallerySection,
 } from '@/lib/widget-gallery-fixtures';
+
+const NEW_COMPONENT_SAMPLES: ComponentBlock[] = [
+  {
+    component: 'DataTable',
+    title: 'Top initiatives by NPV',
+    columns: ['Project', 'NPV', 'Phase', 'Status'],
+    rows: [
+      ['Vie épargne digitale', '€12.4M', 'Build', 'On-track'],
+      ['Pricing IARD AI', '€8.9M', 'Pilot', 'At-risk'],
+      ['Salesforce CRM', '€6.1M', 'Rollout', 'On-track'],
+    ],
+  },
+  {
+    component: 'Timeline',
+    title: 'Quarterly milestones',
+    items: [
+      { date: '2026-Q2', title: 'Pricing pilot live', status: 'in-progress' },
+      { date: '2026-Q3', title: 'Salesforce rollout EU', status: 'planned' },
+      { date: '2026-Q4', title: 'Risk model v3', status: 'planned' },
+    ],
+  },
+  {
+    component: 'ComparisonGrid',
+    title: 'Plan vs actual',
+    leftLabel: 'Plan',
+    rightLabel: 'Actual',
+    rows: [
+      { left: '€18.0M', right: '€19.8M', category: 'Spend YTD' },
+      { left: '€7.2M', right: '€8.5M', category: 'Benefits YTD' },
+      { left: '42', right: '46', category: 'Active projects' },
+    ],
+  },
+  {
+    component: 'FunnelChart',
+    title: 'Pipeline progression',
+    stages: [
+      { label: 'Identified', value: 120 },
+      { label: 'Approved', value: 86 },
+      { label: 'In delivery', value: 52 },
+      { label: 'Realised', value: 31 },
+    ],
+  },
+  {
+    component: 'ProjectCard',
+    name: 'Vie épargne digitale',
+    status: 'on-track',
+    owner: 'C. Martin',
+    budget: '€5.4M',
+    spent: '€5.12M',
+    progressPct: 64,
+    okrPct: 72,
+    highlight: 'UAT sign-off scheduled 2026-06-15',
+  },
+];
+
+const SAMPLE_COMPOSED_LAYOUT: LayoutSection[] = [
+  {
+    id: 'overview',
+    title: 'Portfolio overview',
+    width: 'full',
+    blocks: [
+      {
+        component: 'KpiTile',
+        label: 'Spend YTD',
+        value: '€19.8M',
+        delta: '+10% vs plan',
+        direction: 'up',
+        tone: 'negative',
+      },
+      {
+        component: 'KpiTile',
+        label: 'Benefits YTD',
+        value: '€8.5M',
+        delta: '+18% vs plan',
+        direction: 'up',
+        tone: 'positive',
+      },
+      {
+        component: 'KpiTile',
+        label: 'Active projects',
+        value: '46',
+        delta: '+4',
+        direction: 'up',
+        tone: 'neutral',
+      },
+    ],
+  },
+  {
+    id: 'top-projects',
+    title: 'Top projects',
+    width: 'half',
+    blocks: [NEW_COMPONENT_SAMPLES[0]],
+  },
+  {
+    id: 'milestones',
+    title: 'Milestones',
+    width: 'half',
+    blocks: [NEW_COMPONENT_SAMPLES[1]],
+  },
+];
 
 interface WhiteLabelConfigSummary {
   id: string;
@@ -492,6 +595,71 @@ export default function AdminWidgetGalleryPage() {
           forceDark={forceDark}
           renderEntry={(entry) => <ToolCallIntervention {...(entry.props as ToolCallInterventionProps)} />}
         />
+
+        <section className="mb-12" data-testid="gallery-section-extended-components">
+          <div className="mb-3">
+            <h2 className="text-lg font-semibold text-gray-900">Extended agent components (Task #108)</h2>
+            <p className="text-xs text-gray-500">
+              DataTable, Timeline, ComparisonGrid, FunnelChart, ProjectCard — used by{' '}
+              <code className="font-mono">/api/agent/component</code> and the new layout endpoint.
+              Brand color follows the active tenant.
+            </p>
+          </div>
+          <div
+            className={cn(
+              'rounded-lg border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-2 gap-4',
+              forceDark ? 'bg-gray-900' : 'bg-white',
+            )}
+            data-testid="grid-extended-components"
+          >
+            {NEW_COMPONENT_SAMPLES.map((block, i) => (
+              <div
+                key={block.component}
+                className="rounded-md border border-gray-100 bg-white/60 p-3"
+                data-testid={`gallery-extended-${block.component.toLowerCase()}`}
+              >
+                {renderAgentBlock(block, i)}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mb-12" data-testid="gallery-section-composed-layout">
+          <div className="mb-3">
+            <h2 className="text-lg font-semibold text-gray-900">Sample composed layout</h2>
+            <p className="text-xs text-gray-500">
+              Static fixture of a multi-section <code className="font-mono">LayoutSpec</code> as
+              produced by <code className="font-mono">/api/agent/layout</code>.
+            </p>
+          </div>
+          <div
+            className={cn(
+              'rounded-lg border border-gray-200 p-4 space-y-4',
+              forceDark ? 'bg-gray-900' : 'bg-white',
+            )}
+            data-testid="region-sample-composed-layout"
+          >
+            {SAMPLE_COMPOSED_LAYOUT.map((section) => (
+              <div
+                key={section.id}
+                className={cn(
+                  'rounded-md border border-gray-100 p-3',
+                  section.width === 'half' ? 'md:w-1/2 md:inline-block md:align-top' : 'w-full',
+                )}
+                data-testid={`gallery-layout-section-${section.id}`}
+              >
+                <div className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  {section.title}
+                </div>
+                <div className={cn('grid gap-3', section.id === 'overview' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1')}>
+                  {section.blocks.map((b, i) => (
+                    <div key={i}>{renderAgentBlock(b, i)}</div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {accessQuery.isFetching && (
           <div className="text-xs text-gray-400 mt-8">

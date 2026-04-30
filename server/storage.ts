@@ -71,6 +71,7 @@ import {
   type ExecutiveInsightRecord, type InsertExecutiveInsight,
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
   type PodcastRecord, type InsertPodcast,
+  type DashboardLayout, type InsertDashboardLayout,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, businessCases, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
@@ -84,6 +85,7 @@ import {
   vroMetrics, benchmarks, appConfig, dashboardWidgets,
   notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail,
   chatMessages, conversations, messages, executiveInsights, impactAnalyses, podcasts,
+  dashboardLayouts,
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -504,6 +506,17 @@ export interface IStorage {
   deletePodcast(id: string): Promise<boolean>;
   deleteOldPodcasts(keepCount: number): Promise<number>;
   getTodayPodcastCount(): Promise<number>;
+
+  // Dashboard Layouts (agent-composed multi-widget surfaces)
+  listDashboardLayouts(userId: string, opts?: { pinnedOnly?: boolean; limit?: number }): Promise<DashboardLayout[]>;
+  getDashboardLayout(id: string, userId: string): Promise<DashboardLayout | undefined>;
+  createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout>;
+  updateDashboardLayout(
+    id: string,
+    userId: string,
+    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned'>>,
+  ): Promise<DashboardLayout | undefined>;
+  deleteDashboardLayout(id: string, userId: string): Promise<boolean>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -3314,6 +3327,97 @@ export class DatabaseStorage implements IStorage {
       )
     );
     return result.length;
+  }
+
+  // ----- Dashboard Layouts -----------------------------------------------
+  // Layouts are scoped to (configId, userId) — same pattern as `policies`
+  // for tenant scoping plus per-user ownership. Pinned layouts come first,
+  // then most-recently updated. Spec is opaque JSON validated client-side
+  // against `layoutSpecSchema`; storage doesn't peek inside.
+
+  async listDashboardLayouts(
+    userId: string,
+    opts: { pinnedOnly?: boolean; limit?: number } = {},
+  ): Promise<DashboardLayout[]> {
+    const cfgId = await getActiveConfigId();
+    const where = opts.pinnedOnly
+      ? and(
+          eq(dashboardLayouts.configId, cfgId),
+          eq(dashboardLayouts.userId, userId),
+          eq(dashboardLayouts.pinned, true),
+        )
+      : and(eq(dashboardLayouts.configId, cfgId), eq(dashboardLayouts.userId, userId));
+    return await db
+      .select()
+      .from(dashboardLayouts)
+      .where(where)
+      .orderBy(desc(dashboardLayouts.pinned), desc(dashboardLayouts.updatedAt))
+      .limit(Math.min(Math.max(opts.limit ?? 50, 1), 100));
+  }
+
+  async getDashboardLayout(id: string, userId: string): Promise<DashboardLayout | undefined> {
+    const cfgId = await getActiveConfigId();
+    const [row] = await db
+      .select()
+      .from(dashboardLayouts)
+      .where(
+        and(
+          eq(dashboardLayouts.id, id),
+          eq(dashboardLayouts.userId, userId),
+          eq(dashboardLayouts.configId, cfgId),
+        ),
+      )
+      .limit(1);
+    return row;
+  }
+
+  async createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout> {
+    const cfgId = await getActiveConfigId();
+    const [created] = await db
+      .insert(dashboardLayouts)
+      .values({ ...input, configId: cfgId })
+      .returning();
+    return created;
+  }
+
+  async updateDashboardLayout(
+    id: string,
+    userId: string,
+    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned'>>,
+  ): Promise<DashboardLayout | undefined> {
+    const cfgId = await getActiveConfigId();
+    // Strip undefined keys so we don't clobber existing columns with nulls.
+    const patch: Record<string, unknown> = { updatedAt: new Date() };
+    if (updates.name !== undefined) patch.name = updates.name;
+    if (updates.spec !== undefined) patch.spec = updates.spec;
+    if (updates.pinned !== undefined) patch.pinned = updates.pinned;
+    const [updated] = await db
+      .update(dashboardLayouts)
+      .set(patch)
+      .where(
+        and(
+          eq(dashboardLayouts.id, id),
+          eq(dashboardLayouts.userId, userId),
+          eq(dashboardLayouts.configId, cfgId),
+        ),
+      )
+      .returning();
+    return updated;
+  }
+
+  async deleteDashboardLayout(id: string, userId: string): Promise<boolean> {
+    const cfgId = await getActiveConfigId();
+    const result = await db
+      .delete(dashboardLayouts)
+      .where(
+        and(
+          eq(dashboardLayouts.id, id),
+          eq(dashboardLayouts.userId, userId),
+          eq(dashboardLayouts.configId, cfgId),
+        ),
+      )
+      .returning({ id: dashboardLayouts.id });
+    return result.length > 0;
   }
 }
 
