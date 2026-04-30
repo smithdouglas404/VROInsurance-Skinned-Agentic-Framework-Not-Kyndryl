@@ -1,3 +1,6 @@
+import { generateText, APICallError } from "ai";
+import { createPerplexity } from "@ai-sdk/perplexity";
+
 export interface PerplexityResearchResult {
   content: string;
   citations: string[];
@@ -27,36 +30,49 @@ export function resetQuotaFlag(): void {
   quotaExhaustedAt = null;
 }
 
+const MODEL = "sonar-pro";
+
+function isQuotaError(err: unknown): boolean {
+  if (!APICallError.isInstance(err)) return false;
+  const body = err.responseBody || err.message || "";
+  return err.statusCode === 401 && (body.includes("insufficient_quota") || body.includes("exceeded"));
+}
+
+// Run the request through a per-call custom fetch so we can capture
+// `related_questions` — Perplexity returns it on the raw response but
+// the AI SDK's schema doesn't expose it via providerMetadata.
+function buildCaptureFetch(target: { relatedQuestions: string[] }): typeof fetch {
+  return async (input, init) => {
+    const res = await fetch(input, init);
+    if (!res.ok) return res;
+    try {
+      const cloned = res.clone();
+      const body = (await cloned.json()) as { related_questions?: unknown };
+      const rq = body?.related_questions;
+      if (Array.isArray(rq)) {
+        target.relatedQuestions = rq.filter((q): q is string => typeof q === "string");
+      }
+    } catch {
+      // Streaming / non-JSON / parse failure — related questions are best-effort.
+    }
+    return res;
+  };
+}
+
 export async function checkQuotaAvailability(): Promise<boolean> {
   const apiKey = process.env.PERPLEXITY_API_KEY;
   if (!apiKey) return false;
 
   try {
-    const response = await fetch(PERPLEXITY_API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "sonar",
-        messages: [
-          { role: "user", content: "ping" },
-        ],
-        max_tokens: 5,
-        temperature: 0,
-      }),
-      signal: AbortSignal.timeout(10000),
+    const provider = createPerplexity({ apiKey });
+    const result = await generateText({
+      model: provider("sonar"),
+      prompt: "ping",
+      maxOutputTokens: 5,
+      temperature: 0,
+      abortSignal: AbortSignal.timeout(10000),
     });
-
-    if (response.status === 401) {
-      const text = await response.text().catch(() => "");
-      if (text.includes("insufficient_quota") || text.includes("exceeded")) {
-        return false;
-      }
-    }
-
-    if (response.ok) {
+    if (result.text != null) {
       console.log("[Perplexity] Quota check: API available again");
       resetQuotaFlag();
       return true;
@@ -67,9 +83,6 @@ export async function checkQuotaAvailability(): Promise<boolean> {
   }
 }
 
-const PERPLEXITY_API_URL = "https://api.perplexity.ai/chat/completions";
-const MODEL = "sonar-pro";
-
 async function callPerplexity(
   systemPrompt: string,
   userQuery: string,
@@ -79,61 +92,55 @@ async function callPerplexity(
   const apiKey = process.env.PERPLEXITY_API_KEY;
   if (!apiKey) return null;
 
+  const captured = { relatedQuestions: [] as string[] };
+  const provider = createPerplexity({ apiKey, fetch: buildCaptureFetch(captured) });
+
   try {
-    const response = await fetch(PERPLEXITY_API_URL, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
+    const result = await generateText({
+      model: provider(MODEL),
+      system: systemPrompt,
+      prompt: userQuery,
+      temperature: 0.1,
+      maxOutputTokens: maxTokens,
+      abortSignal: AbortSignal.timeout(timeoutMs),
+      providerOptions: {
+        perplexity: {
+          return_images: false,
+          return_related_questions: true,
+        },
       },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userQuery },
-        ],
-        max_tokens: maxTokens,
-        temperature: 0.1,
-        return_images: false,
-        return_related_questions: true,
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
     });
 
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
-      console.error(`[Perplexity] API error ${response.status}: ${errorText}`);
-      if (response.status === 401 && (errorText.includes("insufficient_quota") || errorText.includes("exceeded"))) {
-        quotaExhausted = true;
-        quotaExhaustedAt = Date.now();
-        throw new QuotaExhaustedError();
-      }
-      return null;
-    }
-
-    const data = await response.json() as {
-      citations?: string[];
-      related_questions?: string[];
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-
-    const content = data.choices?.[0]?.message?.content;
+    const content = result.text;
     if (!content) return null;
+
+    const citations = (result.sources ?? [])
+      .map((s) => (s.sourceType === "url" ? s.url : null))
+      .filter((u): u is string => typeof u === "string");
 
     return {
       content,
-      citations: data.citations || [],
-      relatedQuestions: data.related_questions || [],
+      citations,
+      relatedQuestions: captured.relatedQuestions,
     };
-  } catch (err: any) {
-    if (err instanceof QuotaExhaustedError || err.name === "QuotaExhaustedError") {
-      throw err;
+  } catch (err: unknown) {
+    if (APICallError.isInstance(err)) {
+      const detail = err.responseBody ?? err.message;
+      if (isQuotaError(err)) {
+        quotaExhausted = true;
+        quotaExhaustedAt = Date.now();
+        console.error(`[Perplexity] API quota exhausted: ${detail}`);
+        throw new QuotaExhaustedError();
+      }
+      console.error(`[Perplexity] API error ${err.statusCode ?? ""}: ${detail}`.trim());
+      return null;
     }
-    if (err.name === "TimeoutError" || err.name === "AbortError") {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
       console.error(`[Perplexity] Request timed out after ${timeoutMs / 1000}s`);
-    } else {
-      console.error("[Perplexity] Request failed:", err.message || err);
+      return null;
     }
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[Perplexity] Request failed:", message);
     return null;
   }
 }
