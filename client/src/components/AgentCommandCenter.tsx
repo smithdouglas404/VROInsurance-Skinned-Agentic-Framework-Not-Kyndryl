@@ -35,7 +35,8 @@ import { interventionEvents } from '@/lib/interventionEvents';
 import { useConfirmationToast } from '@/hooks/useConfirmationToast';
 import { TraceabilityDrawer } from '@/components/TraceabilityDrawer';
 import { usePMOProjects } from '@/hooks/usePortfolioData';
-import { useAIChat, getMessageText, type AIChatPageContext } from '@/hooks/useAIChat';
+import { AIChat } from '@/components/AIChat';
+import type { AIChatPageContext, AgentCascadeIds } from '@/hooks/useAIChat';
 
 interface RiskIntervention {
   id: string;
@@ -155,7 +156,6 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [interventions, setInterventions] = useState<RiskIntervention[]>([]);
   const [selectedIntervention, setSelectedIntervention] = useState<RiskIntervention | null>(null);
-  const [chatInput, setChatInput] = useState('');
   const [discussionMessages, setDiscussionMessages] = useState<AgentMessage[]>([]);
   const [isDiscussionPlaying, setIsDiscussionPlaying] = useState(true);
   const [discussionIndex, setDiscussionIndex] = useState(0);
@@ -173,9 +173,6 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
         entityId: selectedProject,
         entityName: projects.find(p => p.id === selectedProject)?.name,
       };
-  const { messages: chatMessages, sendText: sendChat, isLoading: isTyping, reset: resetChat } = useAIChat({
-    pageContext: chatPageContext,
-  });
 
   // Fetch interventions from database
   const fetchInterventions = useCallback(async () => {
@@ -345,11 +342,8 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
     });
   }, [interventions, selectedIntervention, showConfirmation]);
 
-  const handleSendChat = () => {
-    const text = chatInput.trim();
-    if (!text || isTyping) return;
-    setChatInput('');
-    sendChat(text);
+  const handleAgentCascadeChat = (_cascade: AgentCascadeIds, _convId: number | null) => {
+    fetchInterventions();
   };
 
   const handleRestartDiscussion = () => {
@@ -793,79 +787,23 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <ScrollArea className="h-[300px] pr-4 mb-4">
-                {chatMessages.length === 0 ? (
+              <AIChat
+                pageContext={chatPageContext}
+                loadHistory
+                onAgentCascade={handleAgentCascadeChat}
+                suggestedQuestions={['What are the top risks?', 'Which projects are behind?', 'Budget summary']}
+                emptyState={(
                   <div className="text-center py-12 text-gray-500" data-testid="chat-empty-state">
                     <Bot className="h-12 w-12 mx-auto mb-3 text-blue-400" />
                     <p className="font-medium">Start a conversation</p>
                     <p className="text-sm">Ask about project status, risks, or recommendations</p>
-                    <div className="flex flex-wrap gap-2 justify-center mt-4">
-                      {['What are the top risks?', 'Which projects are behind?', 'Budget summary'].map((q) => (
-                        <Button
-                          key={q}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setChatInput(q)}
-                          data-testid={`button-quick-question-${q.replace(/\s+/g, '-').substring(0, 15)}`}
-                        >
-                          {q}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {chatMessages.map((msg) => {
-                      const text = getMessageText(msg);
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                          data-testid={`chat-message-${msg.id}`}
-                        >
-                          <div
-                            className={`max-w-[80%] rounded-lg p-3 ${
-                              msg.role === 'user'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-gray-100 text-gray-900'
-                            }`}
-                          >
-                            {msg.role === 'assistant' ? (
-                              <MarkdownRenderer content={text} />
-                            ) : (
-                              <p className="text-sm">{text}</p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {isTyping && (
-                      <div className="flex justify-start" data-testid="chat-typing-indicator">
-                        <div className="bg-gray-100 rounded-lg p-3">
-                          <div className="flex gap-1">
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                          </div>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
-              </ScrollArea>
-
-              <div className="flex gap-2">
-                <Input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Ask about your projects..."
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendChat()}
-                  data-testid="input-chat-message"
-                />
-                <Button onClick={handleSendChat} disabled={!chatInput.trim() || isTyping} data-testid="button-send-chat">
-                  <Send className="h-4 w-4" />
-                </Button>
-              </div>
+                placeholder="Ask about your projects..."
+                className="flex flex-col"
+                messageListClassName="h-[300px] pr-4 mb-4"
+                testIdPrefix="chat"
+              />
             </CardContent>
           </Card>
         </TabsContent>

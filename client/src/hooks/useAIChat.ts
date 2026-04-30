@@ -14,89 +14,95 @@ export interface AgentCascadeIds {
   discussionId: string;
 }
 
-export interface UseAIChatOptions {
-  pageContext?: AIChatPageContext;
-  /** Hydrate the most recent legacy chat session from /api/chat/sessions on first mount. */
-  loadHistory?: boolean;
-  /** Fired when the server attaches an agentCascade to the assistant message metadata. */
-  onAgentCascade?: (cascade: AgentCascadeIds, sessionId: string) => void;
+// Metadata the server attaches to the assistant's finish part. Typed end-to-end
+// so callers don't need `any` casts to read `agentCascade` / `conversationId`.
+export interface AssistantMetadata {
+  conversationId?: number;
+  agentCascade?: AgentCascadeIds | null;
 }
 
-interface AssistantMetadata {
-  sessionId?: string;
-  agentCascade?: AgentCascadeIds | null;
+export type AIChatMessage = UIMessage<AssistantMetadata>;
+
+export interface UseAIChatOptions {
+  pageContext?: AIChatPageContext;
+  /** Hydrate the most recent prior conversation from /api/ai/chat/history. */
+  loadHistory?: boolean;
+  /** Fired when the server attaches an agentCascade to the assistant message metadata. */
+  onAgentCascade?: (cascade: AgentCascadeIds, conversationId: number | null) => void;
 }
 
 export function getMessageText(message: UIMessage): string {
   if (!message?.parts) return '';
   return message.parts
-    .filter((p: any) => p && p.type === 'text' && typeof p.text === 'string')
-    .map((p: any) => p.text)
+    .filter((p): p is Extract<UIMessage['parts'][number], { type: 'text' }> =>
+      p?.type === 'text' && typeof (p as { text?: unknown }).text === 'string'
+    )
+    .map((p) => p.text)
     .join('');
 }
 
+interface HistoryRow { id: number; role: string; content: string }
+interface HistoryResponse {
+  conversation: { id: number; title: string } | null;
+  messages: HistoryRow[];
+}
+
 export function useAIChat(opts: UseAIChatOptions = {}) {
-  const [sessionId, setSessionId] = useState<string>(() => `session-${Date.now()}`);
+  // null = no conversation yet (will be created on first send by the server).
+  const [conversationId, setConversationId] = useState<number | null>(null);
   // Always start unloaded so consumers that mount with loadHistory=false and
   // later flip it to true (e.g. a popover opening) still trigger hydration.
   const [historyLoaded, setHistoryLoaded] = useState<boolean>(false);
 
   // Refs so the stable transport / chat callbacks always see the latest values.
-  const sessionIdRef = useRef(sessionId);
-  sessionIdRef.current = sessionId;
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   const pageContextRef = useRef(opts.pageContext);
   pageContextRef.current = opts.pageContext;
   const onCascadeRef = useRef(opts.onAgentCascade);
   onCascadeRef.current = opts.onAgentCascade;
 
-  const [transport] = useState(() => new DefaultChatTransport({
+  const [transport] = useState(() => new DefaultChatTransport<AIChatMessage>({
     api: '/api/ai/chat',
     prepareSendMessagesRequest: ({ messages, body }) => ({
       body: {
         messages,
-        sessionId: sessionIdRef.current,
+        conversationId: conversationIdRef.current ?? undefined,
         pageContext: pageContextRef.current,
         ...(body || {}),
       },
     }),
   }));
 
-  const { messages, sendMessage, status, setMessages, error, stop, clearError } = useChat({
+  const { messages, sendMessage, status, setMessages, error, stop, clearError } = useChat<AIChatMessage>({
     transport,
     onFinish: ({ message }) => {
-      const meta = (message as any).metadata as AssistantMetadata | undefined;
-      if (meta?.sessionId && meta.sessionId !== sessionIdRef.current) {
-        setSessionId(meta.sessionId);
+      const meta = message.metadata;
+      if (typeof meta?.conversationId === 'number' && meta.conversationId !== conversationIdRef.current) {
+        setConversationId(meta.conversationId);
       }
       if (meta?.agentCascade) {
-        onCascadeRef.current?.(meta.agentCascade, meta.sessionId ?? sessionIdRef.current);
+        onCascadeRef.current?.(meta.agentCascade, meta.conversationId ?? conversationIdRef.current);
       }
     },
   });
 
-  // Lazy-hydrate the most recent prior session so users see past conversations.
-  // We re-use the legacy chat_messages endpoints since the new streaming endpoint
-  // also writes to that table.
+  // Lazy-hydrate the most recent prior conversation so users see past turns.
   useEffect(() => {
     if (historyLoaded || !opts.loadHistory) return;
     let cancelled = false;
     (async () => {
       try {
-        const sessRes = await fetch('/api/chat/sessions?limit=1');
-        if (!sessRes.ok) return;
-        const sessions = await sessRes.json();
-        if (cancelled || !Array.isArray(sessions) || sessions.length === 0) return;
-        const prevSid = sessions[0].sessionId as string;
-        const msgRes = await fetch(`/api/chat/messages/${prevSid}?limit=50`);
-        if (!msgRes.ok || cancelled) return;
-        const dbMessages = await msgRes.json();
-        if (!Array.isArray(dbMessages) || dbMessages.length === 0) return;
-        const restored: UIMessage[] = dbMessages.map((m: any) => ({
-          id: m.id,
-          role: m.role as 'user' | 'assistant' | 'system',
-          parts: [{ type: 'text', text: m.content }],
+        const r = await fetch('/api/ai/chat/history');
+        if (!r.ok || cancelled) return;
+        const data = (await r.json()) as HistoryResponse;
+        if (cancelled || !data.conversation || !Array.isArray(data.messages) || data.messages.length === 0) return;
+        const restored: AIChatMessage[] = data.messages.map((m) => ({
+          id: String(m.id),
+          role: (m.role as 'user' | 'assistant' | 'system'),
+          parts: [{ type: 'text' as const, text: m.content }],
         }));
-        setSessionId(prevSid);
+        setConversationId(data.conversation.id);
         setMessages(restored);
       } catch (err) {
         console.warn('[useAIChat] Failed to load chat history:', err);
@@ -113,7 +119,7 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
 
   const reset = useCallback(() => {
     setMessages([]);
-    setSessionId(`session-${Date.now()}`);
+    setConversationId(null);
     clearError?.();
   }, [setMessages, clearError]);
 
@@ -127,7 +133,7 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
     stop,
     status,
     isLoading,
-    sessionId,
+    conversationId,
     historyLoaded,
     error,
     setMessages,

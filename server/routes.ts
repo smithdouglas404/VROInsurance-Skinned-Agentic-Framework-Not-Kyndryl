@@ -883,7 +883,7 @@ export async function registerRoutes(
   // a UIMessageStream back so the client renders incremental tokens.
   const aiChatBodySchema = z.object({
     messages: z.array(z.any()).min(1, "messages required"),
-    sessionId: z.string().optional(),
+    conversationId: z.number().int().positive().optional(),
     pageContext: z.object({
       pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'segment', 'other']).optional(),
       entityId: z.string().optional(),
@@ -891,17 +891,18 @@ export async function registerRoutes(
       businessUnit: z.string().optional()
     }).optional(),
   });
+  type AIChatBody = z.infer<typeof aiChatBodySchema>;
+  type AIChatPageContext = NonNullable<AIChatBody['pageContext']>;
 
-  function extractUIMessageText(msg: any): string {
+  function extractUIMessageText(msg: UIMessage | undefined): string {
     if (!msg) return '';
-    if (Array.isArray(msg.parts)) {
-      return msg.parts
-        .filter((p: any) => p && p.type === 'text' && typeof p.text === 'string')
-        .map((p: any) => p.text)
-        .join('');
-    }
-    if (typeof msg.content === 'string') return msg.content;
-    return '';
+    if (!Array.isArray(msg.parts)) return '';
+    return msg.parts
+      .filter((p): p is Extract<UIMessage['parts'][number], { type: 'text' }> =>
+        p?.type === 'text' && typeof (p as { text?: unknown }).text === 'string'
+      )
+      .map((p) => p.text)
+      .join('');
   }
 
   app.post("/api/ai/chat", isAuthenticated, async (req, res) => {
@@ -910,20 +911,36 @@ export async function registerRoutes(
       return res.status(400).json({ error: parsed.error.errors[0].message });
     }
 
-    const { messages, pageContext, sessionId } = parsed.data;
-    const uiMessages = messages as UIMessage[];
-    const chatSessionId = sessionId || `session-${Date.now()}`;
+    const userId: string | null = (req as any).user?.claims?.sub || (req as any).session?.userId || null;
+    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-    // Persist the latest user turn (the one that triggered this request).
+    const { messages, pageContext } = parsed.data;
+    const uiMessages = messages as UIMessage[];
+
     const lastMsg = uiMessages[uiMessages.length - 1];
     const userText = extractUIMessageText(lastMsg);
+
+    // Ensure a conversations row exists for this chat, scoped to this user.
+    // Existing conversations must belong to the requester; otherwise we fall
+    // through to create a fresh one to prevent cross-user history leaks.
+    let conversationId = parsed.data.conversationId;
+    if (conversationId) {
+      const existing = await storage.getConversation(conversationId, userId);
+      if (!existing) conversationId = undefined; // fall through to create
+    }
+    if (!conversationId) {
+      const titleSeed = (userText || 'AI Chat').trim().slice(0, 80) || 'AI Chat';
+      const created = await storage.createConversation({ userId, title: titleSeed });
+      conversationId = created.id;
+    }
+
+    // Persist the latest user turn (the one that triggered this request).
     if (lastMsg?.role === 'user' && userText) {
       try {
-        await storage.createChatMessage({
-          sessionId: chatSessionId,
+        await storage.addMessage({
+          conversationId,
           role: 'user',
           content: userText,
-          pageContext: pageContext ? JSON.stringify(pageContext) : null,
         });
       } catch (persistErr) {
         console.error('[AI Chat] Failed to persist user message:', persistErr);
@@ -933,7 +950,7 @@ export async function registerRoutes(
     // Action-keyword cascade scan on the latest user turn. If matched and we
     // have an entity in context, create an intervention + discussion now and
     // ship the IDs back to the client via UIMessage metadata so the chat UI
-    // can deep-link to them.
+    // can deep-link to them and refresh the relevant queries.
     let agentCascade: { interventionId: string; discussionId: string } | null = null;
     const actionKeywords = ['increase budget', 'extend deadline', 'reallocate', 'add resources', 'change priority', 'escalate', 'approve', 'delay', 'accelerate'];
     const questionLower = userText.toLowerCase();
@@ -1003,11 +1020,10 @@ export async function registerRoutes(
         onFinish: async ({ text }) => {
           try {
             const corrected = applyCurrencyToText(text, currencySymbol);
-            await storage.createChatMessage({
-              sessionId: chatSessionId,
+            await storage.addMessage({
+              conversationId: conversationId!,
               role: 'assistant',
               content: corrected,
-              pageContext: pageContext ? JSON.stringify(pageContext) : null,
             });
           } catch (persistErr) {
             console.error('[AI Chat] Failed to persist assistant message:', persistErr);
@@ -1018,7 +1034,7 @@ export async function registerRoutes(
       result.pipeUIMessageStreamToResponse(res, {
         messageMetadata: ({ part }) => {
           if (part.type === 'finish') {
-            return { sessionId: chatSessionId, agentCascade };
+            return { conversationId, agentCascade };
           }
         },
         onError: (err) => {
@@ -1031,6 +1047,32 @@ export async function registerRoutes(
       if (!res.headersSent) {
         res.status(500).json({ error: error.message || 'Failed to start AI chat stream' });
       }
+    }
+  });
+
+  // Hydrate the most recent conversation (or a specific one) so the client
+  // can restore prior turns when the chat panel opens.
+  app.get("/api/ai/chat/history", isAuthenticated, async (req, res) => {
+    try {
+      const userId: string | null = (req as any).user?.claims?.sub || (req as any).session?.userId || null;
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const idParam = req.query.conversationId as string | undefined;
+      let conversation = undefined as Awaited<ReturnType<typeof storage.getConversation>>;
+      if (idParam) {
+        const cid = parseInt(idParam, 10);
+        if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversationId' });
+        conversation = await storage.getConversation(cid, userId);
+      } else {
+        const recent = await storage.listConversations(userId, 1);
+        conversation = recent[0];
+      }
+      if (!conversation) return res.json({ conversation: null, messages: [] });
+      const msgs = await storage.getMessages(conversation.id, 200);
+      res.json({ conversation, messages: msgs });
+    } catch (error: any) {
+      console.error('[AI Chat] history error:', error);
+      res.status(500).json({ error: error.message || 'Failed to load chat history' });
     }
   });
 

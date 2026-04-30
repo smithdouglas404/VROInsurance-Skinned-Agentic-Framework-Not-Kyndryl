@@ -66,6 +66,8 @@ import {
   type TutorialProgress, type InsertTutorialProgress,
   type AuditTrail, type InsertAuditTrail,
   type ChatMessage, type InsertChatMessage,
+  type Conversation, type InsertConversation,
+  type Message, type InsertMessage,
   type ExecutiveInsightRecord, type InsertExecutiveInsight,
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
   type PodcastRecord, type InsertPodcast,
@@ -81,7 +83,7 @@ import {
   ingestionSessions, qaReviews, clarifyingQuestions,
   vroMetrics, benchmarks, appConfig, dashboardWidgets,
   notifications, userRoles, scheduledReports, exportJobs, tutorialProgress, auditTrail,
-  chatMessages, executiveInsights, impactAnalyses, podcasts,
+  chatMessages, conversations, messages, executiveInsights, impactAnalyses, podcasts,
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -474,6 +476,13 @@ export interface IStorage {
   getChatMessages(sessionId: string, limit?: number): Promise<ChatMessage[]>;
   createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
   getChatSessions(limit?: number): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
+
+  // AI Chat (conversations + messages — Vercel AI SDK rebuild)
+  createConversation(input: InsertConversation): Promise<Conversation>;
+  getConversation(id: number, userId?: string | null): Promise<Conversation | undefined>;
+  listConversations(userId: string, limit?: number): Promise<Conversation[]>;
+  addMessage(input: InsertMessage): Promise<Message>;
+  getMessages(conversationId: number, limit?: number): Promise<Message[]>;
 
   // Executive Insight Methods (AI-generated reports persistence)
   getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined>;
@@ -3150,6 +3159,39 @@ export class DatabaseStorage implements IStorage {
       }
     }
     return Array.from(seen.values()).slice(0, limit);
+  }
+
+  // --- AI Chat (conversations + messages, Vercel AI SDK rebuild) ---
+  async createConversation(input: InsertConversation): Promise<Conversation> {
+    const [created] = await db.insert(conversations).values(input).returning();
+    return created;
+  }
+
+  async getConversation(id: number, userId?: string | null): Promise<Conversation | undefined> {
+    const condition = userId
+      ? and(eq(conversations.id, id), eq(conversations.userId, userId))
+      : eq(conversations.id, id);
+    const [row] = await db.select().from(conversations).where(condition).limit(1);
+    return row;
+  }
+
+  async listConversations(userId: string, limit: number = 20): Promise<Conversation[]> {
+    return await db.select().from(conversations)
+      .where(eq(conversations.userId, userId))
+      .orderBy(desc(conversations.createdAt))
+      .limit(limit);
+  }
+
+  async addMessage(input: InsertMessage): Promise<Message> {
+    const [created] = await db.insert(messages).values(input).returning();
+    return created;
+  }
+
+  async getMessages(conversationId: number, limit: number = 200): Promise<Message[]> {
+    return await db.select().from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(messages.createdAt)
+      .limit(limit);
   }
 
   async getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined> {

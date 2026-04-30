@@ -13,7 +13,8 @@ import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAIChat, getMessageText } from "@/hooks/useAIChat";
+import { AIChat } from "@/components/AIChat";
+import type { AgentCascadeIds } from "@/hooks/useAIChat";
 import {
   Brain,
   MessageSquare,
@@ -178,10 +179,11 @@ export default function AgentCommandCenterPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("interventions");
   const [selectedProject, setSelectedProject] = useState("all");
-  const [chatInput, setChatInput] = useState("");
-  const { messages: chatMessages, sendText: sendChat, isLoading: isTyping } = useAIChat({
-    pageContext: { pageType: 'portfolio' },
-  });
+  const handleAgentCascade = (cascade: AgentCascadeIds, _convId: number | null) => {
+    queryClient.invalidateQueries({ queryKey: ['interventions'] });
+    queryClient.invalidateQueries({ queryKey: ['discussions'] });
+    toast.success(`Created intervention #${cascade.interventionId.slice(0, 8)} and discussion`);
+  };
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
@@ -291,13 +293,6 @@ export default function AgentCommandCenterPage() {
         description: error.message || 'Please try again'
       });
     }
-  };
-
-  const handleSendChat = (overrideText?: string) => {
-    const text = (overrideText ?? chatInput).trim();
-    if (!text || isTyping) return;
-    setChatInput("");
-    sendChat(text);
   };
 
   const handleRefreshDiscussions = () => {
@@ -900,113 +895,29 @@ export default function AgentCommandCenterPage() {
                 </CardTitle>
                 <CardDescription>Ask questions about your portfolio, projects, dependencies, and risks</CardDescription>
               </CardHeader>
-              <CardContent className="flex-1 flex flex-col overflow-hidden">
-                <ScrollArea className="flex-1 pr-4">
-                  {chatMessages.length === 0 ? (
+              <CardContent className="flex-1 flex flex-col overflow-hidden p-0">
+                <AIChat
+                  pageContext={{ pageType: 'portfolio' }}
+                  loadHistory={activeTab === 'chat'}
+                  onAgentCascade={handleAgentCascade}
+                  suggestedQuestions={[
+                    "Which projects have the highest risk exposure?",
+                    "What are the critical dependencies blocking delivery?",
+                    "Show me budget utilization across the portfolio",
+                  ]}
+                  emptyState={(
                     <div className="text-center py-12">
                       <Sparkles className="h-16 w-16 text-purple-300 mx-auto mb-4" />
                       <h3 className="font-semibold text-gray-800 mb-2">Welcome to Ask PM</h3>
                       <p className="text-sm text-gray-600 mb-6">
                         I have access to all 21 projects in your portfolio. Ask me anything!
                       </p>
-                      <div className="space-y-2 max-w-md mx-auto">
-                        {[
-                          "Which projects have the highest risk exposure?",
-                          "What are the critical dependencies blocking delivery?",
-                          "Show me budget utilization across the portfolio"
-                        ].map((q, i) => (
-                          <button
-                            key={i}
-                            className="w-full text-left p-3 text-sm bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200 transition-colors"
-                            onClick={() => {
-                              setChatInput("");
-                              handleSendChat(q);
-                            }}
-                            data-testid={`suggested-q-${i}`}
-                          >
-                            {q}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {chatMessages.map(message => {
-                        const text = getMessageText(message);
-                        return (
-                          <motion.div
-                            key={message.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
-                            data-testid={`page-chat-message-${message.id}`}
-                          >
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                              message.role === 'user'
-                                ? 'bg-blue-600'
-                                : 'bg-gradient-to-r from-purple-600 to-indigo-600'
-                            }`}>
-                              {message.role === 'user'
-                                ? <User className="h-5 w-5 text-white" />
-                                : <Bot className="h-5 w-5 text-white" />
-                              }
-                            </div>
-                            <div className={`flex-1 p-4 rounded-xl max-w-[80%] ${
-                              message.role === 'user'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
-                            }`}>
-                              {message.role === 'assistant' ? (
-                                <MarkdownRenderer content={text} />
-                              ) : (
-                                <p className="text-sm">{text}</p>
-                              )}
-                            </div>
-                          </motion.div>
-                        );
-                      })}
-                      {isTyping && (
-                        <div className="flex gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center">
-                            <Loader2 className="h-5 w-5 text-white animate-spin" />
-                          </div>
-                          <div className="p-4 rounded-xl bg-gray-100">
-                            <div className="flex items-center gap-2 text-sm text-gray-600">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Analyzing portfolio data...
-                            </div>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
-                </ScrollArea>
-
-                <div className="pt-4 border-t mt-4">
-                  <div className="flex gap-2">
-                    <Input
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      onKeyPress={(e) => e.key === 'Enter' && handleSendChat()}
-                      placeholder="Ask about projects, dependencies, risks..."
-                      className="flex-1"
-                      disabled={isTyping}
-                      data-testid="input-chat"
-                    />
-                    <Button
-                      onClick={() => handleSendChat()}
-                      disabled={!chatInput.trim() || isTyping}
-                      className="bg-purple-600 hover:bg-purple-700"
-                      data-testid="btn-send-chat"
-                    >
-                      {isTyping ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Send className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
+                  placeholder="Ask about projects, dependencies, risks..."
+                  className="flex-1 flex flex-col overflow-hidden"
+                  testIdPrefix="page-chat"
+                />
               </CardContent>
             </Card>
           </TabsContent>
