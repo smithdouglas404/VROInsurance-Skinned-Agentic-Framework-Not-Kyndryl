@@ -89,7 +89,7 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, desc, and, or, inArray, gte, isNotNull, sql } from "drizzle-orm";
+import { eq, ne, desc, and, or, inArray, gte, isNotNull, sql } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
 
@@ -510,11 +510,13 @@ export interface IStorage {
   // Dashboard Layouts (agent-composed multi-widget surfaces)
   listDashboardLayouts(userId: string, opts?: { pinnedOnly?: boolean; limit?: number }): Promise<DashboardLayout[]>;
   getDashboardLayout(id: string, userId: string): Promise<DashboardLayout | undefined>;
+  /** Returns the user's tenant-scoped default-template layout, if any. */
+  getDefaultDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
   createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout>;
   updateDashboardLayout(
     id: string,
     userId: string,
-    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned'>>,
+    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
   ): Promise<DashboardLayout | undefined>;
   deleteDashboardLayout(id: string, userId: string): Promise<boolean>;
 }
@@ -3371,8 +3373,43 @@ export class DatabaseStorage implements IStorage {
     return row;
   }
 
+  async getDefaultDashboardLayout(userId: string): Promise<DashboardLayout | undefined> {
+    const cfgId = await getActiveConfigId();
+    const [row] = await db
+      .select()
+      .from(dashboardLayouts)
+      .where(
+        and(
+          eq(dashboardLayouts.configId, cfgId),
+          eq(dashboardLayouts.userId, userId),
+          eq(dashboardLayouts.isDefaultTemplate, true),
+        ),
+      )
+      .limit(1);
+    return row;
+  }
+
   async createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout> {
     const cfgId = await getActiveConfigId();
+    if (input.isDefaultTemplate) {
+      return await db.transaction(async (tx) => {
+        await tx
+          .update(dashboardLayouts)
+          .set({ isDefaultTemplate: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(dashboardLayouts.configId, cfgId),
+              eq(dashboardLayouts.userId, input.userId),
+              eq(dashboardLayouts.isDefaultTemplate, true),
+            ),
+          );
+        const [created] = await tx
+          .insert(dashboardLayouts)
+          .values({ ...input, configId: cfgId })
+          .returning();
+        return created;
+      });
+    }
     const [created] = await db
       .insert(dashboardLayouts)
       .values({ ...input, configId: cfgId })
@@ -3383,14 +3420,58 @@ export class DatabaseStorage implements IStorage {
   async updateDashboardLayout(
     id: string,
     userId: string,
-    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned'>>,
+    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
   ): Promise<DashboardLayout | undefined> {
     const cfgId = await getActiveConfigId();
-    // Strip undefined keys so we don't clobber existing columns with nulls.
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     if (updates.name !== undefined) patch.name = updates.name;
     if (updates.spec !== undefined) patch.spec = updates.spec;
     if (updates.pinned !== undefined) patch.pinned = updates.pinned;
+    if (updates.isDefaultTemplate !== undefined) patch.isDefaultTemplate = updates.isDefaultTemplate;
+    if (updates.isDefaultTemplate === true) {
+      return await db.transaction(async (tx) => {
+        // Verify ownership before demoting any other default — otherwise a
+        // stale-id PATCH would silently demote the user's current default.
+        const [target] = await tx
+          .select({ id: dashboardLayouts.id })
+          .from(dashboardLayouts)
+          .where(
+            and(
+              eq(dashboardLayouts.id, id),
+              eq(dashboardLayouts.userId, userId),
+              eq(dashboardLayouts.configId, cfgId),
+            ),
+          )
+          .for('update')
+          .limit(1);
+        if (!target) return undefined;
+        // Demote before promoting — the partial unique index on
+        // (config_id, user_id) WHERE is_default_template forbids two true rows.
+        await tx
+          .update(dashboardLayouts)
+          .set({ isDefaultTemplate: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(dashboardLayouts.configId, cfgId),
+              eq(dashboardLayouts.userId, userId),
+              eq(dashboardLayouts.isDefaultTemplate, true),
+              ne(dashboardLayouts.id, id),
+            ),
+          );
+        const [updated] = await tx
+          .update(dashboardLayouts)
+          .set(patch)
+          .where(
+            and(
+              eq(dashboardLayouts.id, id),
+              eq(dashboardLayouts.userId, userId),
+              eq(dashboardLayouts.configId, cfgId),
+            ),
+          )
+          .returning();
+        return updated;
+      });
+    }
     const [updated] = await db
       .update(dashboardLayouts)
       .set(patch)

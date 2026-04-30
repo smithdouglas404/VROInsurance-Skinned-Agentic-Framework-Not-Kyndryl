@@ -19,6 +19,7 @@ interface LayoutRecord {
   id: string;
   name: string;
   pinned: boolean;
+  isDefaultTemplate?: boolean;
   spec: LayoutSpec;
   updatedAt: string;
 }
@@ -108,7 +109,15 @@ export default function ComposedDashboardPage() {
           {(query.error as Error)?.message ?? 'Failed to load dashboard.'}
         </div>
       ) : layout ? (
-        <LayoutSurface saved={{ id: layout.id, name: layout.name, pinned: layout.pinned, spec: layout.spec }} />
+        <LayoutSurface
+          saved={{
+            id: layout.id,
+            name: layout.name,
+            pinned: layout.pinned,
+            isDefaultTemplate: layout.isDefaultTemplate ?? false,
+            spec: layout.spec,
+          }}
+        />
       ) : null}
     </DashboardShell>
   );

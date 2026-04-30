@@ -213,6 +213,24 @@ test('insertDashboardLayoutSchema accepts a valid row', () => {
   assert.equal(parsed.pinned, true);
 });
 
+test('insertDashboardLayoutSchema accepts isDefaultTemplate=true and defaults missing flag to undefined', () => {
+  const withDefault = insertDashboardLayoutSchema.parse({
+    configId: 'cfg-axa',
+    userId: 'user-123',
+    name: 'My executive template',
+    spec: validLayoutSpec,
+    isDefaultTemplate: true,
+  });
+  assert.equal(withDefault.isDefaultTemplate, true);
+  const withoutDefault = insertDashboardLayoutSchema.parse({
+    configId: 'cfg-axa',
+    userId: 'user-123',
+    name: 'Untagged dashboard',
+    spec: validLayoutSpec,
+  });
+  assert.equal(withoutDefault.isDefaultTemplate, undefined);
+});
+
 // ─── Spec mutations (block-level + section-level reorder/remove) ──────────
 
 const editableSpec = {

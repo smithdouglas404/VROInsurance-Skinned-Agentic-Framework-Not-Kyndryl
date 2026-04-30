@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2, LayoutTemplate } from 'lucide-react';
+import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2, LayoutTemplate, Star, StarOff } from 'lucide-react';
 import {
   DndContext,
   PointerSensor,
@@ -65,6 +65,7 @@ export interface LayoutSurfaceProps {
     name: string;
     spec: LayoutSpec;
     pinned: boolean;
+    isDefaultTemplate?: boolean;
   };
   className?: string;
 }
@@ -378,6 +379,7 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
           : `"${data.layout.name}" is now in My Dashboards.`,
       });
       queryClient.invalidateQueries({ queryKey: ['/api/layouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/layouts/default'] });
       // Hop to the persisted view so the user sees their saved version.
       window.location.assign(`/dashboard/composed/${data.layout.id}`);
     },
@@ -388,10 +390,23 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
 
   // Persist edits to a saved layout (rename, pin, spec mutation).
   const patchMutation = useMutation({
-    mutationFn: async (patch: { name?: string; spec?: LayoutSpec; pinned?: boolean }) => {
+    mutationFn: async (patch: {
+      name?: string;
+      spec?: LayoutSpec;
+      pinned?: boolean;
+      isDefaultTemplate?: boolean;
+    }) => {
       if (!saved) throw new Error('Not in saved mode.');
       const res = await apiRequest('PATCH', `/api/layouts/${saved.id}`, patch);
-      return (await res.json()) as { layout: { id: string; name: string; pinned: boolean; spec: LayoutSpec } };
+      return (await res.json()) as {
+        layout: {
+          id: string;
+          name: string;
+          pinned: boolean;
+          isDefaultTemplate: boolean;
+          spec: LayoutSpec;
+        };
+      };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/layouts'] });
@@ -410,6 +425,7 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
     onSuccess: () => {
       toast({ title: 'Dashboard removed' });
       queryClient.invalidateQueries({ queryKey: ['/api/layouts'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/layouts/default'] });
       window.location.assign('/command-center');
     },
     onError: (err: any) => {
@@ -502,6 +518,38 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
     patchMutation.mutate({ pinned: !saved.pinned });
   };
 
+  const toggleDefaultTemplate = () => {
+    if (!saved) return;
+    const next = !saved.isDefaultTemplate;
+    patchMutation.mutate(
+      { isDefaultTemplate: next },
+      {
+        onSuccess: () => {
+          toast({
+            title: next ? 'Set as default template' : 'Default template cleared',
+            description: next
+              ? `New compose calls without an explicit template will start from "${saved.name}".`
+              : `New compose calls will start from a blank slate again.`,
+          });
+          queryClient.invalidateQueries({ queryKey: ['/api/layouts/default'] });
+        },
+      },
+    );
+  };
+
+  const defaultLookupEnabled = isComposeMode && !compose?.templateId;
+  const defaultTemplateQuery = useQuery<{ layout: { id: string; name: string } | null }>({
+    queryKey: ['/api/layouts/default'],
+    queryFn: async () => {
+      const res = await fetch('/api/layouts/default', { credentials: 'include' });
+      if (!res.ok) throw new Error(`Failed to load default template (${res.status})`);
+      return await res.json();
+    },
+    enabled: defaultLookupEnabled,
+    staleTime: 30_000,
+  });
+  const defaultTemplateInUse = defaultLookupEnabled ? defaultTemplateQuery.data?.layout ?? null : null;
+
   // ---- Drag & drop sensors --------------------------------------------
   // Pointer activation distance prevents the drag from firing on accidental
   // clicks of the grip handle (so titles/buttons next to it stay clickable).
@@ -559,11 +607,33 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
                 Pinned
               </span>
             )}
+            {saved?.isDefaultTemplate && (
+              <span
+                className="text-[10px] uppercase tracking-wide rounded px-1.5 py-0.5 border bg-indigo-50 text-indigo-700 border-indigo-200 inline-flex items-center gap-1"
+                data-testid="badge-default-template"
+                title="Compose calls without an explicit template start from this layout."
+              >
+                <Star className="h-3 w-3 fill-current" />
+                Default
+              </span>
+            )}
             {isStreaming && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" />}
           </div>
           {(working?.subtitle || working?.intent) && (
             <p className="text-sm text-slate-500 mt-0.5" data-testid="text-layout-intent">
               {working?.subtitle ?? working?.intent}
+            </p>
+          )}
+          {defaultTemplateInUse && (
+            <p
+              className="text-xs text-indigo-700 mt-1 inline-flex items-center gap-1"
+              data-testid="text-default-template-hint"
+            >
+              <Star className="h-3 w-3 fill-current" />
+              <span>
+                Using your default template{' '}
+                <span className="font-medium">"{defaultTemplateInUse.name}"</span> as the structural starting point.
+              </span>
             </p>
           )}
         </div>
@@ -628,6 +698,29 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
               >
                 {saved?.pinned ? <PinOff className="h-4 w-4 mr-1.5" /> : <Pin className="h-4 w-4 mr-1.5" />}
                 {saved?.pinned ? 'Unpin' : 'Pin to sidebar'}
+              </Button>
+              <Button
+                variant={saved?.isDefaultTemplate ? 'default' : 'outline'}
+                onClick={toggleDefaultTemplate}
+                disabled={patchMutation.isPending}
+                data-testid="button-toggle-default-template"
+                title={
+                  saved?.isDefaultTemplate
+                    ? 'Stop using this layout as the default template for new compose calls.'
+                    : 'Make this layout the default template for new compose calls without an explicit template.'
+                }
+                className={
+                  saved?.isDefaultTemplate
+                    ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600'
+                    : undefined
+                }
+              >
+                {saved?.isDefaultTemplate ? (
+                  <StarOff className="h-4 w-4 mr-1.5" />
+                ) : (
+                  <Star className="h-4 w-4 mr-1.5" />
+                )}
+                {saved?.isDefaultTemplate ? 'Clear default' : 'Set as default template'}
               </Button>
               <Button
                 variant="outline"

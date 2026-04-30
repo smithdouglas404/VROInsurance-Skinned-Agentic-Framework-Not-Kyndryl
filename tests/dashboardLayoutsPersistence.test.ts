@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { db } from '../server/db.ts';
 import { dashboardLayouts } from '../shared/schema.ts';
+import { storage } from '../server/storage.ts';
 import { and, eq } from 'drizzle-orm';
 import {
   layoutSpecSchema,
@@ -19,6 +20,7 @@ const dbAvailable = Boolean(process.env.DATABASE_URL);
 const tag = `test-${randomUUID()}`;
 const testConfigId = `cfg-${tag}`;
 const testUserId = `user-${tag}`;
+const defaultInvariantUserId = `user-default-${randomUUID()}`;
 
 const seedSpec: LayoutSpec = layoutSpecSchema.parse({
   title: 'Persistence round-trip',
@@ -41,6 +43,7 @@ after(async () => {
   if (!dbAvailable) return;
   // Belt-and-suspenders cleanup in case the test failed mid-flight.
   await db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, testUserId));
+  await db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, defaultInvariantUserId));
 });
 
 test('persistence round-trip: store → fetch → mutate → fetch → delete', async (t) => {
@@ -159,6 +162,112 @@ test('blockLayoutSchema accepts colSpan / rowSpan and round-trips through layout
   const block1 = spec.sections[0].blocks[1] as { layout?: { rowSpan?: 1 | 2 } };
   assert.equal(block0.layout?.colSpan, 2);
   assert.equal(block1.layout?.rowSpan, 2);
+});
+
+test('storage enforces single-default-template invariant per (configId, userId)', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set; skipping live persistence test');
+    return;
+  }
+
+  const a = await storage.createDashboardLayout({
+    userId: defaultInvariantUserId,
+    name: 'Layout A',
+    spec: seedSpec,
+    pinned: false,
+    isDefaultTemplate: true,
+  });
+  const b = await storage.createDashboardLayout({
+    userId: defaultInvariantUserId,
+    name: 'Layout B',
+    spec: seedSpec,
+    pinned: false,
+    isDefaultTemplate: true,
+  });
+  const c = await storage.createDashboardLayout({
+    userId: defaultInvariantUserId,
+    name: 'Layout C',
+    spec: seedSpec,
+    pinned: false,
+    isDefaultTemplate: false,
+  });
+
+  const defaultRow = await storage.getDefaultDashboardLayout(defaultInvariantUserId);
+  assert.equal(defaultRow?.id, b.id, 'most recent isDefaultTemplate=true wins');
+
+  const aRefetched = await storage.getDashboardLayout(a.id, defaultInvariantUserId);
+  const cRefetched = await storage.getDashboardLayout(c.id, defaultInvariantUserId);
+  assert.equal(aRefetched?.isDefaultTemplate, false, 'A demoted when B claimed default');
+  assert.equal(cRefetched?.isDefaultTemplate, false, 'C was never the default');
+
+  await storage.updateDashboardLayout(c.id, defaultInvariantUserId, { isDefaultTemplate: true });
+  const defaultAfterPromotion = await storage.getDefaultDashboardLayout(defaultInvariantUserId);
+  assert.equal(defaultAfterPromotion?.id, c.id, 'C wins after promotion');
+  const bRefetched = await storage.getDashboardLayout(b.id, defaultInvariantUserId);
+  assert.equal(bRefetched?.isDefaultTemplate, false, 'B was demoted when C was promoted');
+
+  await storage.updateDashboardLayout(c.id, defaultInvariantUserId, { isDefaultTemplate: false });
+  const defaultCleared = await storage.getDefaultDashboardLayout(defaultInvariantUserId);
+  assert.equal(defaultCleared, undefined, 'no default after explicit clear');
+
+  const allRows = await db
+    .select()
+    .from(dashboardLayouts)
+    .where(eq(dashboardLayouts.userId, defaultInvariantUserId));
+  const defaults = allRows.filter((r) => r.isDefaultTemplate);
+  assert.ok(defaults.length <= 1, `expected ≤1 default row, got ${defaults.length}`);
+});
+
+test('updateDashboardLayout: PATCH to a stale id does NOT demote the existing default', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set; skipping live persistence test');
+    return;
+  }
+  const stalePatchUserId = `user-stale-${randomUUID()}`;
+  try {
+    const real = await storage.createDashboardLayout({
+      userId: stalePatchUserId,
+      name: 'Real default',
+      spec: seedSpec,
+      pinned: false,
+      isDefaultTemplate: true,
+    });
+    assert.equal(
+      (await storage.getDefaultDashboardLayout(stalePatchUserId))?.id,
+      real.id,
+      'precondition: real layout is the current default',
+    );
+
+    const result = await storage.updateDashboardLayout(
+      randomUUID(),
+      stalePatchUserId,
+      { isDefaultTemplate: true },
+    );
+    assert.equal(result, undefined, 'stale id returns undefined (→ route 404)');
+
+    const stillDefault = await storage.getDefaultDashboardLayout(stalePatchUserId);
+    assert.equal(
+      stillDefault?.id,
+      real.id,
+      'existing default survives a failed PATCH to a stale id',
+    );
+
+    const someoneElse = `user-other-${randomUUID()}`;
+    const crossUserResult = await storage.updateDashboardLayout(
+      real.id,
+      someoneElse,
+      { isDefaultTemplate: true },
+    );
+    assert.equal(crossUserResult, undefined, 'wrong-user PATCH returns undefined');
+    const stillDefaultAfterCrossUser = await storage.getDefaultDashboardLayout(stalePatchUserId);
+    assert.equal(
+      stillDefaultAfterCrossUser?.id,
+      real.id,
+      'existing default survives a wrong-user PATCH',
+    );
+  } finally {
+    await db.delete(dashboardLayouts).where(eq(dashboardLayouts.userId, stalePatchUserId));
+  }
 });
 
 test('blockLayoutSchema rejects out-of-range spans', () => {

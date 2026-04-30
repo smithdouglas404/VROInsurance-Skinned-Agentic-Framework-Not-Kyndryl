@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -2211,9 +2211,15 @@ export const dashboardLayouts = pgTable("dashboard_layouts", {
   name: text("name").notNull(),
   spec: jsonb("spec").notNull(),
   pinned: boolean("pinned").default(false).notNull(),
+  isDefaultTemplate: boolean("is_default_template").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  // At most one default-template row per (configId, userId).
+  defaultTemplateUnique: uniqueIndex("dashboard_layouts_default_unique")
+    .on(table.configId, table.userId)
+    .where(sql`${table.isDefaultTemplate} = true`),
+}));
 
 export const insertDashboardLayoutSchema = createInsertSchema(dashboardLayouts).omit({
   id: true,
