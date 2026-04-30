@@ -21,8 +21,10 @@ import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
 import {
   parseActionIntent,
   buildScenario,
+  dispatchAgentCascade,
   type ActionScenario,
 } from "@/lib/agentCascade";
+import { interventionEvents } from "@/lib/interventionEvents";
 import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
 import {
   AIChat,
@@ -76,6 +78,11 @@ export function AskPMChat() {
   const [pendingAction, setPendingAction] = useState<{ id: string; scenario: ActionScenario; originalText: string } | null>(null);
   const [chatState, setChatState] = useState({ messageCount: 0, isLoading: false });
   const chatRef = useRef<AIChatHandle>(null);
+  // Captures the scenario from the most recent confirm so that when the
+  // server's UIMessage metadata returns its agentCascade ids, we can run the
+  // existing visual cascade (toasts + simulation events + intervention
+  // refresh event) without re-creating any DB rows.
+  const lastConfirmedScenarioRef = useRef<ActionScenario | null>(null);
 
   const suggestedQuestions = getSuggestedQuestions(context);
 
@@ -93,14 +100,37 @@ export function AskPMChat() {
 
   const handleConfirmAction = async (helpers: AIChatRenderHelpers) => {
     if (!pendingAction) return;
-    const { originalText } = pendingAction;
+    const { originalText, scenario } = pendingAction;
+    // Stash the scenario so onAgentCascade (fired from the server's UIMessage
+    // metadata once intervention + discussion exist) can run the same toast
+    // / simulation flow we used to dispatch locally — without re-creating any
+    // DB rows on the client.
+    lastConfirmedScenarioRef.current = scenario;
     setPendingAction(null);
     // Forward the original action text to the streaming endpoint. The server
     // performs the keyword scan, creates BOTH the intervention and the
     // discussion (with seed messages), persists the user + assistant turns,
-    // and ships the cascade ids back via UIMessage metadata so the chat
-    // surfaces (modal / page) refresh their queues automatically.
+    // and ships the cascade ids back via UIMessage metadata.
     await helpers.sendText(`Confirmed. Please proceed with: ${originalText}`);
+  };
+
+  const handleAgentCascade = (cascade: { interventionId: string; discussionId: string }) => {
+    // Immediate notification refresh for any open Command Center surface —
+    // event-only, no extra DB row.
+    interventionEvents.emitCreated(cascade.interventionId, {
+      title: `PM Chat Action: ${context.entityName ?? "Portfolio"}`,
+      status: "pending",
+      agentSource: "PM Chat Assistant",
+      projectName: context.entityName,
+    });
+    // Replay the staged toast + simulation cascade so the user sees the same
+    // notification stream as before. dispatchAgentCascade does not touch the
+    // database — it only fires sonner toasts and simulation events.
+    const scenario = lastConfirmedScenarioRef.current;
+    lastConfirmedScenarioRef.current = null;
+    if (scenario) {
+      void dispatchAgentCascade(scenario);
+    }
   };
 
   const handleCancelAction = (helpers: AIChatRenderHelpers) => {
@@ -249,6 +279,7 @@ export function AskPMChat() {
             pageContext={pageContext}
             loadHistory={isOpen}
             interceptSend={interceptSend}
+            onAgentCascade={handleAgentCascade}
             renderMessageExtras={renderMessageExtras}
             renderAssistantContent={(text) => (
               <MarkdownRenderer content={text} onNavigate={handleNavigate} />
