@@ -1,10 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { generateObject } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 
 function cs() { return getServerCurrencySymbol(); }
 
-const anthropic = new Anthropic({
+const anthropic = createAnthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
@@ -266,9 +267,7 @@ Your role is to provide executive-level insights that are:
 2. QUANTIFIED - Include specific numbers, percentages, and financial impacts using ${currencySymbol} symbol
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
-5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
-
-Respond in valid JSON format only. Do not include any text outside the JSON object.`;
+5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business`;
 
   const userPrompt = `Based on this portfolio data sourced from the database, generate an executive insight report:
 
@@ -321,75 +320,31 @@ Focus on industry-relevant issues for ${companyName}: operational efficiency, re
   try {
     console.log(`[ExecutiveInsights] Calling Anthropic API for configId=${configId.substring(0,8)}...`);
     const startTime = Date.now();
-    
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 90000);
-    
-    let response;
+
+    let object;
     try {
-      response = await anthropic.messages.create({
-        model: "claude-sonnet-4-5",
-        max_tokens: 4000,
-        messages: [
-          { role: "user", content: userPrompt }
-        ],
-        system: systemPrompt
-      }, { signal: controller.signal });
+      ({ object } = await generateObject({
+        model: anthropic("claude-sonnet-4-5"),
+        schema: ExecutiveInsightSchema,
+        system: systemPrompt,
+        prompt: userPrompt,
+        maxOutputTokens: 4000,
+        abortSignal: controller.signal,
+        providerOptions: {
+          anthropic: { structuredOutputMode: 'jsonTool' },
+        },
+      }));
     } finally {
       clearTimeout(timeout);
     }
-    
+
     console.log(`[ExecutiveInsights] Anthropic API responded in ${Date.now() - startTime}ms`);
 
-    const content = response.content[0];
-    if (content.type !== 'text') {
-      throw new Error('Unexpected response type');
-    }
-
-    const cleanedJson = content.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    let parsed;
-    try {
-      parsed = JSON.parse(cleanedJson);
-    } catch (parseErr) {
-      const jsonMatch = cleanedJson.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        try {
-          parsed = JSON.parse(jsonMatch[0]);
-        } catch (innerErr) {
-          let repaired = jsonMatch[0];
-          const openBraces = (repaired.match(/\{/g) || []).length;
-          const closeBraces = (repaired.match(/\}/g) || []).length;
-          const openBrackets = (repaired.match(/\[/g) || []).length;
-          const closeBrackets = (repaired.match(/\]/g) || []).length;
-          repaired = repaired.replace(/,\s*([}\]])/g, '$1');
-          repaired = repaired.replace(/,\s*$/, '');
-          for (let i = 0; i < openBrackets - closeBrackets; i++) repaired += ']';
-          for (let i = 0; i < openBraces - closeBraces; i++) repaired += '}';
-          console.log('[ExecutiveInsights] Attempting JSON repair...');
-          parsed = JSON.parse(repaired);
-        }
-      } else {
-        throw parseErr;
-      }
-    }
-    
-    if (parsed.keyRisks && !Array.isArray(parsed.keyRisks)) parsed.keyRisks = [];
-    if (parsed.opportunities && !Array.isArray(parsed.opportunities)) parsed.opportunities = [];
-    if (parsed.recommendations && !Array.isArray(parsed.recommendations)) parsed.recommendations = [];
-    if (parsed.kpiHighlights && !Array.isArray(parsed.kpiHighlights)) parsed.kpiHighlights = [];
-    if (Array.isArray(parsed.keyRisks)) parsed.keyRisks = parsed.keyRisks.filter((r: any) => r && r.title);
-    if (Array.isArray(parsed.opportunities)) parsed.opportunities = parsed.opportunities.filter((o: any) => o && o.title);
-    if (Array.isArray(parsed.recommendations)) parsed.recommendations = parsed.recommendations.filter((r: any) => r && r.action);
-    if (Array.isArray(parsed.kpiHighlights)) parsed.kpiHighlights = parsed.kpiHighlights.filter((k: any) => k && k.name);
-    
-    const validated = ExecutiveInsightSchema.safeParse(parsed);
-    if (!validated.success) {
-      console.warn('AI response validation failed:', validated.error.errors);
-      throw new Error('Invalid AI response structure');
-    }
-    
     const insight: ExecutiveInsight = {
-      ...validated.data,
+      ...object,
       generatedAt: new Date().toISOString()
     };
     

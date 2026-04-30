@@ -1,4 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { generateObject } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { db } from "./db";
 import {
@@ -18,7 +19,7 @@ import {
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 
-const anthropic = new Anthropic({
+const anthropic = createAnthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
@@ -123,6 +124,101 @@ CRITICAL RULES:
 
 If a field cannot be confidently extracted from the documents, OMIT it entirely. Empty arrays are acceptable. Never fabricate.`;
 
+// Schema enforced by the AI SDK so Claude returns directly-usable structured
+// data. Item-level fields use `.optional()` (rather than `.min(1)`) so that
+// occasional under-specified rows don't fail the whole extraction; the caller
+// already tolerates partial data per-table.
+const ExecutiveSchema = z.object({
+  title: z.string(),
+  name: z.string(),
+  since: z.string().optional(),
+  sourceQuote: z.string().optional(),
+});
+const CompanyFactsSchema = z.object({
+  employees: z.number().int().positive().optional(),
+  revenue: z.string().optional(),
+  currency: z.string().optional(),
+  ticker: z.string().optional(),
+  headquarters: z.string().optional(),
+  founded: z.string().optional(),
+  fiscalYear: z.string().optional(),
+  regulatoryBody: z.string().optional(),
+  tagline: z.string().optional(),
+  competitors: z.array(z.string()).optional(),
+});
+const FinKpiSchema = z.object({
+  name: z.string(),
+  value2024: z.string().optional(),
+  value2023: z.string().optional(),
+  target2025: z.string().optional(),
+  unit: z.string().optional(),
+  category: z.string().optional(),
+  sourceQuote: z.string().optional(),
+});
+const ClimateSchema = z.object({
+  category: z.string(),
+  name: z.string(),
+  value: z.number().optional(),
+  unit: z.string().optional(),
+  description: z.string().optional(),
+  targetValue: z.number().optional(),
+  targetYear: z.number().int().optional(),
+  baseYear: z.number().int().optional(),
+});
+const PolicySchema = z.object({
+  name: z.string(),
+  provider: z.string().optional(),
+  description: z.string().optional(),
+  sourceText: z.string().optional(),
+});
+const CapabilitySchema = z.object({
+  name: z.string(),
+  description: z.string().optional(),
+  owner: z.string().optional(),
+  type: z.string().optional(),
+  status: z.string().optional(),
+});
+const ChallengeSchema = z.object({
+  title: z.string(),
+  problem: z.string(),
+  solution: z.string(),
+  mechanism: z.string().optional(),
+  metrics: z.string().optional(),
+  themes: z.string().optional(),
+});
+const ExtInfSchema = z.object({
+  type: z.enum(["regulatory", "market", "technology"]),
+  name: z.string(),
+  description: z.string(),
+  impact: z.string().optional(),
+});
+const EntRiskSchema = z.object({
+  category: z.string(),
+  name: z.string(),
+  description: z.string(),
+  severity: z.enum(["low", "medium", "high"]).optional(),
+  trend: z.enum(["improving", "stable", "worsening"]).optional(),
+});
+const QuoteSchema = z.object({
+  speaker: z.string(),
+  role: z.string(),
+  quote: z.string(),
+  topic: z.string().optional(),
+});
+
+const GroundedFactsSchema = z.object({
+  executives: z.array(ExecutiveSchema),
+  companyFacts: CompanyFactsSchema,
+  financialKpis: z.array(FinKpiSchema),
+  climateMetrics: z.array(ClimateSchema),
+  policies: z.array(PolicySchema),
+  capabilities: z.array(CapabilitySchema),
+  challenges: z.array(ChallengeSchema),
+  externalInfluences: z.array(ExtInfSchema),
+  enterpriseRisks: z.array(EntRiskSchema),
+  executiveQuotes: z.array(QuoteSchema),
+});
+
 export async function extractGroundedFacts(
   companyName: string,
   documentTexts: Array<{ filename: string; text: string }>
@@ -135,168 +231,56 @@ export async function extractGroundedFacts(
     .map((d) => `--- Document: ${d.filename} ---\n${d.text.substring(0, 40000)}\n`)
     .join("\n");
 
-  const prompt = `${EXTRACTION_SYSTEM_PROMPT}
-
-COMPANY: ${companyName}
+  const prompt = `COMPANY: ${companyName}
 
 DOCUMENTS:
 ${docSummaries}
 
-Extract authoritative facts as a JSON object with this EXACT structure:
-{
-  "executives": [{"title":"CEO","name":"Full Name","since":"2018","sourceQuote":"verbatim quote"}],
-  "companyFacts": {"employees":0,"revenue":"<value with currency>","currency":"<ISO code>","ticker":"<exchange.symbol>","headquarters":"<city, country>","founded":"<year>","fiscalYear":"<FYxxxx>","regulatoryBody":"<primary regulator>","tagline":"<official tagline>","competitors":["<competitor 1>","<competitor 2>"]},
-  "financialKpis": [{"name":"<KPI name>","value2024":"<value>","value2023":"<value>","unit":"<unit>","category":"financial","sourceQuote":"<verbatim quote>"}],
-  "climateMetrics": [{"category":"operational","name":"Scope 1+2 Emissions","value":1234,"unit":"tCO2e","baseYear":2020,"targetValue":617,"targetYear":2030}],
-  "policies": [{"name":"<policy name>","provider":"<issuing body>","description":"<short description>"}],
-  "capabilities": [{"name":"Digital Claims Platform","description":"...","type":"business","owner":"COO"}],
-  "challenges": [{"title":"Climate Risk Pricing","problem":"...","solution":"...","mechanism":"...","metrics":"..."}],
-  "externalInfluences": [{"type":"regulatory","name":"IFRS 17 Adoption","description":"...","impact":"high"}],
-  "enterpriseRisks": [{"category":"strategic","name":"Climate Transition Risk","description":"...","severity":"high","trend":"worsening"}],
-  "executiveQuotes": [{"speaker":"<full name>","role":"<title>","quote":"<verbatim quote>","topic":"<topic>"}]
-}
+Extract authoritative facts using the structured schema. Field guidance:
+- executives: title (e.g. "CEO"), name, since (year), sourceQuote
+- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors
+- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote
+- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)
+- policies: name, provider, description
+- capabilities: name, description, type (e.g. "business" or "enabler"), owner
+- challenges: title, problem, solution, mechanism, metrics
+- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact
+- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")
+- executiveQuotes: speaker, role, quote, topic
 
-Return ONLY the JSON object. No markdown, no commentary. If a section has no extractable facts, return an empty array [].`;
+If a section has no extractable facts, return an empty array.`;
 
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 180000);
 
   try {
-    const message = await anthropic.messages.create(
-      {
-        model: "claude-sonnet-4-5",
-        max_tokens: 16000,
-        messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: anthropic("claude-sonnet-4-5"),
+      schema: GroundedFactsSchema,
+      system: EXTRACTION_SYSTEM_PROMPT,
+      prompt,
+      maxOutputTokens: 16000,
+      abortSignal: abort.signal,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
       },
-      { signal: abort.signal }
-    );
+    });
     clearTimeout(timer);
-
-    const responseText = message.content[0].type === "text" ? message.content[0].text : "";
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("No JSON in extraction response");
-
-    const rawParsed = JSON.parse(jsonMatch[0]);
-
-    // Validate Claude's output against a strict schema; coerce/drop malformed entries.
-    const ExecutiveSchema = z.object({
-      title: z.string().min(1),
-      name: z.string().min(1),
-      since: z.string().optional(),
-      sourceQuote: z.string().optional(),
-    });
-    const CompanyFactsSchema = z.object({
-      employees: z.number().int().positive().optional(),
-      revenue: z.string().optional(),
-      currency: z.string().optional(),
-      ticker: z.string().optional(),
-      headquarters: z.string().optional(),
-      founded: z.string().optional(),
-      fiscalYear: z.string().optional(),
-      regulatoryBody: z.string().optional(),
-      tagline: z.string().optional(),
-      competitors: z.array(z.string()).optional(),
-    }).partial();
-    const FinKpiSchema = z.object({
-      name: z.string().min(1),
-      value2024: z.string().optional(),
-      value2023: z.string().optional(),
-      target2025: z.string().optional(),
-      unit: z.string().optional(),
-      category: z.string().optional(),
-      sourceQuote: z.string().optional(),
-    });
-    const ClimateSchema = z.object({
-      category: z.string().min(1),
-      name: z.string().min(1),
-      value: z.union([z.number(), z.string()]).optional().transform((v) => {
-        if (v === undefined || v === "") return undefined;
-        const n = typeof v === "number" ? v : parseFloat(String(v));
-        return isNaN(n) ? undefined : n;
-      }),
-      unit: z.string().optional(),
-      description: z.string().optional(),
-      targetValue: z.union([z.number(), z.string()]).optional().transform((v) => {
-        if (v === undefined || v === "") return undefined;
-        const n = typeof v === "number" ? v : parseFloat(String(v));
-        return isNaN(n) ? undefined : n;
-      }),
-      targetYear: z.union([z.number(), z.string()]).optional().transform((v) => {
-        if (v === undefined || v === "") return undefined;
-        const n = typeof v === "number" ? v : parseInt(String(v), 10);
-        return isNaN(n) ? undefined : n;
-      }),
-      baseYear: z.union([z.number(), z.string()]).optional().transform((v) => {
-        if (v === undefined || v === "") return undefined;
-        const n = typeof v === "number" ? v : parseInt(String(v), 10);
-        return isNaN(n) ? undefined : n;
-      }),
-    });
-    const PolicySchema = z.object({
-      name: z.string().min(1),
-      provider: z.string().optional(),
-      description: z.string().optional(),
-      sourceText: z.string().optional(),
-    });
-    const CapabilitySchema = z.object({
-      name: z.string().min(1),
-      description: z.string().optional(),
-      owner: z.string().optional(),
-      type: z.string().optional(),
-      status: z.string().optional(),
-    });
-    const ChallengeSchema = z.object({
-      title: z.string().min(1),
-      problem: z.string().min(1),
-      solution: z.string().min(1),
-      mechanism: z.string().optional(),
-      metrics: z.string().optional(),
-      themes: z.string().optional(),
-    });
-    const ExtInfSchema = z.object({
-      type: z.enum(["regulatory", "market", "technology"]),
-      name: z.string().min(1),
-      description: z.string().min(1),
-      impact: z.string().optional(),
-    });
-    const EntRiskSchema = z.object({
-      category: z.string().min(1),
-      name: z.string().min(1),
-      description: z.string().min(1),
-      severity: z.enum(["low", "medium", "high"]).optional(),
-      trend: z.enum(["improving", "stable", "worsening"]).optional(),
-    });
-    const QuoteSchema = z.object({
-      speaker: z.string().min(1),
-      role: z.string().min(1),
-      quote: z.string().min(1),
-      topic: z.string().optional(),
-    });
-
-    const safeArr = <T>(input: any, schema: z.ZodType<T>): T[] => {
-      if (!Array.isArray(input)) return [];
-      const out: T[] = [];
-      for (const item of input) {
-        const r = schema.safeParse(item);
-        if (r.success) out.push(r.data);
-      }
-      return out;
-    };
 
     const facts: GroundedFacts = {
       source: documentTexts.map((d) => d.filename).join(", "),
       extractedAt: new Date().toISOString(),
       documents: documentTexts.map((d) => d.filename),
-      executives: safeArr(rawParsed.executives, ExecutiveSchema),
-      companyFacts: CompanyFactsSchema.safeParse(rawParsed.companyFacts || {}).data || {},
-      financialKpis: safeArr(rawParsed.financialKpis, FinKpiSchema),
-      climateMetrics: safeArr(rawParsed.climateMetrics, ClimateSchema) as any,
-      policies: safeArr(rawParsed.policies, PolicySchema),
-      capabilities: safeArr(rawParsed.capabilities, CapabilitySchema),
-      challenges: safeArr(rawParsed.challenges, ChallengeSchema),
-      externalInfluences: safeArr(rawParsed.externalInfluences, ExtInfSchema),
-      enterpriseRisks: safeArr(rawParsed.enterpriseRisks, EntRiskSchema),
-      executiveQuotes: safeArr(rawParsed.executiveQuotes, QuoteSchema),
+      executives: object.executives,
+      companyFacts: object.companyFacts,
+      financialKpis: object.financialKpis,
+      climateMetrics: object.climateMetrics,
+      policies: object.policies,
+      capabilities: object.capabilities,
+      challenges: object.challenges,
+      externalInfluences: object.externalInfluences,
+      enterpriseRisks: object.enterpriseRisks,
+      executiveQuotes: object.executiveQuotes,
     };
 
     const totalExtracted =

@@ -1,6 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { generateObject } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { z } from "zod";
 
-const anthropic = new Anthropic({
+const aiSdkAnthropic = createAnthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
@@ -38,6 +40,37 @@ interface ClarifyingQuestionGeneration {
     priority: "critical" | "high" | "normal" | "low";
   }[];
 }
+
+const ClarifyingQuestionGenerationSchema = z.object({
+  questions: z.array(z.object({
+    question: z.string(),
+    context: z.string(),
+    questionType: z.enum(["text", "choice", "confirmation"]),
+    options: z.array(z.string()).optional(),
+    impactArea: z.string(),
+    priority: z.enum(["critical", "high", "normal", "low"]),
+  })),
+});
+
+const QaReviewResultSchema = z.object({
+  status: z.enum(["passed", "failed", "needs_attention"]),
+  score: z.number().min(0).max(100),
+  analysis: z.string(),
+  issues: z.array(z.string()),
+  recommendations: z.array(z.string()),
+});
+
+const AdditionalToolsSuggestionSchema = z.object({
+  tools: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string(),
+    icon: z.string(),
+    category: z.string(),
+    priority: z.enum(["high", "medium", "low"]),
+    implementationNotes: z.string(),
+  })),
+});
 
 const SAFE_ONTOLOGY = `
 SAFe 6.0 PPM-ART Ontology:
@@ -117,6 +150,13 @@ export interface OntologyDetectionResult {
   suggestedMappingStrategy: string;
 }
 
+const OntologyDetectionSchema = z.object({
+  detectedOntology: z.enum(['safe', 'pmo', 'prince2', 'waterfall', 'kanban', 'custom']),
+  confidence: z.number().min(0).max(100),
+  indicators: z.array(z.string()),
+  suggestedMappingStrategy: z.string(),
+});
+
 export async function detectSourceOntology(
   sampleData: any[],
   sourceSystem: string
@@ -134,29 +174,23 @@ Detect if the data uses:
 - "kanban": Kanban/Agile generic (Board, Card, Sprint, Backlog)
 - "custom": Unknown/Custom terminology
 
-Respond in JSON:
-{
-  "detectedOntology": "safe|pmo|prince2|waterfall|kanban|custom",
-  "confidence": 0-100,
-  "indicators": ["list of field names or values that indicate this ontology"],
-  "suggestedMappingStrategy": "description of how to map this data to SAFe"
-}`;
+Provide:
+- detectedOntology: one of safe|pmo|prince2|waterfall|kanban|custom
+- confidence: 0-100
+- indicators: list of field names or values that indicate this ontology
+- suggestedMappingStrategy: description of how to map this data to SAFe`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL,
-      max_tokens: 1024,
-      messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: aiSdkAnthropic(DEFAULT_MODEL),
+      schema: OntologyDetectionSchema,
+      prompt,
+      maxOutputTokens: 1024,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
+      },
     });
-
-    const content = response.content[0];
-    if (content.type === "text") {
-      const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    }
-    throw new Error("Failed to parse AI response");
+    return object;
   } catch (error: any) {
     console.error("Ontology detection error:", error);
     return {
@@ -167,6 +201,31 @@ Respond in JSON:
     };
   }
 }
+
+const DataAnalysisResultSchema = z.object({
+  summary: z.string(),
+  pov: z.string(),
+  dataQualityScore: z.number().min(0).max(100),
+  recordCount: z.number().int().nonnegative(),
+  fieldAnalysis: z.array(z.object({
+    field: z.string(),
+    type: z.string(),
+    coverage: z.number().min(0).max(100),
+    issues: z.array(z.string()),
+  })),
+  safeMapping: z.array(z.object({
+    sourceEntity: z.string(),
+    targetEntity: z.string(),
+    confidence: z.number().min(0).max(100),
+    mappedFields: z.array(z.object({
+      source: z.string(),
+      target: z.string(),
+      transform: z.string().optional(),
+    })),
+  })),
+  issues: z.array(z.string()),
+  recommendations: z.array(z.string()),
+});
 
 export async function analyzeDataForIngestion(
   sampleData: any[],
@@ -190,36 +249,22 @@ ${SAFE_ONTOLOGY}
 6. **Issues**: Any data quality issues, missing required fields, inconsistencies
 7. **Recommendations**: Specific actions to improve data before ingestion
 
-Sample Data (${sampleData.length} records):
-${JSON.stringify(sampleData.slice(0, 10), null, 2)}
+Set recordCount to ${sampleData.length}.
 
-Respond in JSON format:
-{
-  "summary": "string",
-  "pov": "string",
-  "dataQualityScore": number,
-  "recordCount": ${sampleData.length},
-  "fieldAnalysis": [{ "field": "string", "type": "string", "coverage": number, "issues": ["string"] }],
-  "safeMapping": [{ "sourceEntity": "string", "targetEntity": "string", "confidence": number, "mappedFields": [{ "source": "string", "target": "string", "transform": "string optional" }] }],
-  "issues": ["string"],
-  "recommendations": ["string"]
-}`;
+Sample Data (${sampleData.length} records):
+${JSON.stringify(sampleData.slice(0, 10), null, 2)}`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL,
-      max_tokens: 4096,
-      messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: aiSdkAnthropic(DEFAULT_MODEL),
+      schema: DataAnalysisResultSchema,
+      prompt,
+      maxOutputTokens: 4096,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
+      },
     });
-
-    const content = response.content[0];
-    if (content.type === "text") {
-      const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    }
-    throw new Error("Failed to parse AI response");
+    return object;
   } catch (error: any) {
     console.error("AI analysis error:", error);
     return {
@@ -273,35 +318,25 @@ Generate 2-5 clarifying questions that would help:
 3. Confirm intended hierarchy placement in SAFe
 4. Validate field transformations
 
-Respond in JSON:
-{
-  "questions": [
-    {
-      "question": "Clear question text",
-      "context": "Why this question is important",
-      "questionType": "text|choice|confirmation",
-      "options": ["only for choice type"],
-      "impactArea": "mapping|quality|schema|hierarchy",
-      "priority": "critical|high|normal|low"
-    }
-  ]
-}`;
+For each question provide:
+- question: Clear question text
+- context: Why this question is important
+- questionType: one of text|choice|confirmation
+- options: only for choice type
+- impactArea: one of mapping|quality|schema|hierarchy
+- priority: one of critical|high|normal|low`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL,
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: aiSdkAnthropic(DEFAULT_MODEL),
+      schema: ClarifyingQuestionGenerationSchema,
+      prompt,
+      maxOutputTokens: 2048,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
+      },
     });
-
-    const content = response.content[0];
-    if (content.type === "text") {
-      const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    }
-    throw new Error("Failed to parse AI response");
+    return object;
   } catch (error: any) {
     console.error("Question generation error:", error);
     return { questions: [] };
@@ -350,32 +385,19 @@ Provide a QA review with:
 2. Score: 0-100
 3. Analysis: Detailed review findings
 4. Issues: Specific problems found
-5. Recommendations: How to fix issues
-
-Respond in JSON:
-{
-  "status": "passed|failed|needs_attention",
-  "score": number,
-  "analysis": "string",
-  "issues": ["string"],
-  "recommendations": ["string"]
-}`;
+5. Recommendations: How to fix issues`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL,
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: aiSdkAnthropic(DEFAULT_MODEL),
+      schema: QaReviewResultSchema,
+      prompt,
+      maxOutputTokens: 2048,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
+      },
     });
-
-    const content = response.content[0];
-    if (content.type === "text") {
-      const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    }
-    throw new Error("Failed to parse AI response");
+    return object;
   } catch (error: any) {
     console.error("QA review error:", error);
     return {
@@ -414,36 +436,26 @@ Suggest 5-10 additional tools that would be valuable. Consider:
 4. Quality monitoring
 5. Integration utilities
 
-Respond in JSON:
-{
-  "tools": [
-    {
-      "id": "kebab-case-id",
-      "name": "Display Name",
-      "description": "What the tool does",
-      "icon": "lucide icon name (e.g., Gauge, Shield, Workflow)",
-      "category": "data-governance|analytics|automation|quality|utility",
-      "priority": "high|medium|low",
-      "implementationNotes": "Brief notes on how to implement"
-    }
-  ]
-}`;
+For each tool provide:
+- id: kebab-case-id
+- name: Display Name
+- description: What the tool does
+- icon: lucide icon name (e.g., Gauge, Shield, Workflow)
+- category: one of data-governance|analytics|automation|quality|utility
+- priority: one of high|medium|low
+- implementationNotes: Brief notes on how to implement`;
 
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL,
-      max_tokens: 2048,
-      messages: [{ role: "user", content: prompt }],
+    const { object } = await generateObject({
+      model: aiSdkAnthropic(DEFAULT_MODEL),
+      schema: AdditionalToolsSuggestionSchema,
+      prompt,
+      maxOutputTokens: 2048,
+      providerOptions: {
+        anthropic: { structuredOutputMode: 'jsonTool' },
+      },
     });
-
-    const content = response.content[0];
-    if (content.type === "text") {
-      const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    }
-    throw new Error("Failed to parse AI response");
+    return object;
   } catch (error: any) {
     console.error("Tool suggestion error:", error);
     return { tools: [] };
