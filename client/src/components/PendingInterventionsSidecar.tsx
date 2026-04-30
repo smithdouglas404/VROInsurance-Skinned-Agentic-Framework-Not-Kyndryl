@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Wrench } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { agentColors } from '@/lib/designTokens';
+import { DashboardSurface } from '@/components/agent-first/DashboardShell';
+import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
+
+interface RawIntervention {
+  id: string;
+  type: string;
+  severity?: string;
+  title: string;
+  description: string;
+  projectId?: string;
+  projectName?: string;
+  confidence?: string;
+  suggestedAction?: string;
+  impact?: string;
+  status: string;
+  agentSource?: string;
+  createdAt?: string;
+}
+
+interface PendingInterventionsSidecarProps {
+  /** Agent name as expected by `/api/interventions?agent=` (e.g. "FinOps"). */
+  agent: string;
+  /** Optional click handler to drill into a project from a tool-call card. */
+  onNavigateToProject?: (projectId: string) => void;
+  /** Override the sidecar headline. Defaults to `${agent} tool calls`. */
+  title?: string;
+  /** Max interventions to show. Default 5. */
+  limit?: number;
+}
+
+export function PendingInterventionsSidecar({
+  agent,
+  onNavigateToProject,
+  title,
+  limit = 5,
+}: PendingInterventionsSidecarProps) {
+  const [interventions, setInterventions] = useState<RawIntervention[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const fetchInterventions = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/interventions?status=pending&agent=${encodeURIComponent(agent)}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      setInterventions((data.interventions ?? []).slice(0, limit));
+    } catch (e) {
+      console.warn('[PendingInterventionsSidecar] failed to fetch', e);
+    }
+  }, [agent, limit]);
+
+  useEffect(() => {
+    fetchInterventions();
+    const t = setInterval(fetchInterventions, 20000);
+    return () => clearInterval(t);
+  }, [fetchInterventions]);
+
+  const handleApprove = useCallback(
+    async (id: string) => {
+      setPendingId(id);
+      try {
+        const r = await fetch('/api/interventions/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ interventionId: id }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        toast({ title: 'Intervention approved', description: 'Agent cascade initiated.' });
+        fetchInterventions();
+      } catch (e: unknown) {
+        toast({
+          title: 'Approval failed',
+          description: e instanceof Error ? e.message : String(e),
+          variant: 'destructive',
+        });
+      } finally {
+        setPendingId(null);
+      }
+    },
+    [fetchInterventions, toast],
+  );
+
+  const handleDismiss = useCallback(
+    async (id: string) => {
+      setPendingId(id);
+      try {
+        const r = await fetch('/api/interventions/dismiss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ interventionId: id }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        toast({ title: 'Intervention dismissed' });
+        fetchInterventions();
+      } catch (e: unknown) {
+        toast({
+          title: 'Dismiss failed',
+          description: e instanceof Error ? e.message : String(e),
+          variant: 'destructive',
+        });
+      } finally {
+        setPendingId(null);
+      }
+    },
+    [fetchInterventions, toast],
+  );
+
+  return (
+    <DashboardSurface compact testId={`pending-interventions-${agent.toLowerCase()}`}>
+      <div className="flex items-center gap-2 mb-3">
+        <Wrench className="h-4 w-4" style={{ color: agentColors.accent }} />
+        <span className="text-sm font-semibold text-gray-900">{title ?? `${agent} tool calls`}</span>
+        <Badge variant="outline" className="ml-auto text-[10px] border-0 bg-amber-100 text-amber-700">
+          {interventions.length} pending
+        </Badge>
+      </div>
+      <div className="space-y-3">
+        {interventions.length === 0 && (
+          <div className="text-xs text-gray-500 text-center py-4 border border-dashed rounded-md">
+            No pending interventions. {agent} will queue tool calls here when action is needed.
+          </div>
+        )}
+        {interventions.map((iv) => {
+          const status: ToolCallStatus =
+            iv.status === 'pending' ? (pendingId === iv.id ? 'executing' : 'pending') : (iv.status as ToolCallStatus);
+          const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
+          return (
+            <ToolCallIntervention
+              key={iv.id}
+              toolName="proposeIntervention"
+              headline={iv.title}
+              description={iv.description}
+              input={{
+                type: iv.type,
+                severity: sev,
+                projectId: iv.projectId,
+                suggestedAction: iv.suggestedAction,
+                impact: iv.impact,
+              }}
+              status={status}
+              severity={sev}
+              confidence={iv.confidence ? parseFloat(iv.confidence) : undefined}
+              projectName={iv.projectName}
+              onProjectClick={
+                iv.projectId && onNavigateToProject ? () => onNavigateToProject(iv.projectId!) : undefined
+              }
+              agentSource={iv.agentSource ?? undefined}
+              onApprove={() => handleApprove(iv.id)}
+              onDismiss={() => handleDismiss(iv.id)}
+              testId={`tool-intervention-${iv.id}`}
+            />
+          );
+        })}
+      </div>
+    </DashboardSurface>
+  );
+}
+
+export default PendingInterventionsSidecar;

@@ -33,9 +33,14 @@ import { useFinOpsData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { DashboardShell } from '@/components/agent-first/DashboardShell';
+import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
+import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
+import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { agentColors } from '@/lib/designTokens';
 
 function cs() { return getActiveCurrencySymbol(); }
-
 
 function NavBar() {
   return (
@@ -50,6 +55,27 @@ function NavBar() {
         </nav>
       </div>
     </header>
+  );
+}
+
+function ViewModeToggle({ viewMode, setViewMode }: { viewMode: string; setViewMode: (v: 'realtime' | 'snapshot') => void }) {
+  return (
+    <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+      <button
+        onClick={() => setViewMode('realtime')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
+        data-testid="btn-realtime"
+      >
+        Real-time
+      </button>
+      <button
+        onClick={() => setViewMode('snapshot')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
+        data-testid="btn-snapshot"
+      >
+        Historical Trend
+      </button>
+    </div>
   );
 }
 
@@ -208,7 +234,7 @@ function SavingsOpportunityCard({ opportunity, mode }: { opportunity: Transforme
 }
 
 export default function FinOpsDashboard() {
-  const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
+  const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('finops');
   const { data: divisions = [] } = useSegments();
@@ -239,8 +265,24 @@ export default function FinOpsDashboard() {
   const totalSpent = costCategories.reduce((sum, c) => sum + c.spent, 0);
   const totalForecast = costCategories.reduce((sum, c) => sum + c.forecast, 0);
   const totalSavings = savingsOpportunities.reduce((sum, s) => sum + s.potential, 0);
-  const utilizationRate = Math.round((totalSpent / totalBudget) * 100);
-  const forecastVariance = ((totalForecast - totalBudget) / totalBudget) * 100;
+  const utilizationRate = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const forecastVariance = totalBudget > 0 ? ((totalForecast - totalBudget) / totalBudget) * 100 : 0;
+
+  const titleSlot = (
+    <>
+      <Badge className="bg-green-100 text-green-700 gap-1">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+        </span>
+        Live
+      </Badge>
+      <Badge variant="outline">{dataMode} Mode</Badge>
+      <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+        <Calculator className="h-3 w-3 mr-1" /> FinOps Agent
+      </Badge>
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -281,200 +323,192 @@ export default function FinOpsDashboard() {
                 </Button>
               </AlertDescription>
             </Alert>
-          ) : (<>
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-green-500 rounded-lg">
-                  <Calculator className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">FinOps Intelligence Center</h1>
-                  <p className="text-muted-foreground">Cost Optimization & Financial Analytics</p>
-                </div>
-                <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  Live
-                </Badge>
-                <Badge variant="outline" className="ml-2">{dataMode} Mode</Badge>
-              </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
-                <button
-                  onClick={() => setViewMode('realtime')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
-                  data-testid="btn-realtime"
-                >
-                  Real-time
-                </button>
-                <button
-                  onClick={() => setViewMode('snapshot')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-                  data-testid="btn-snapshot"
-                >
-                  Historical Trend
-                </button>
-              </div>
-            </div>
-          </div>
+          ) : (
+            <DashboardShell
+              title="FinOps Intelligence Center"
+              subtitle="Cost Optimization & Financial Analytics"
+              titleSlot={titleSlot}
+              actions={<ViewModeToggle viewMode={viewMode} setViewMode={setViewMode} />}
+              hero={
+                <GenerativeWidget
+                  endpoint="/api/agent/widget"
+                  prompt={`Compose a chart showing FY budget utilisation by reportable segment for the FinOps team. Use a bar chart with one bar per segment. Include a 1-2 sentence FinOps commentary highlighting which segments are running hottest against their forecast and where ${cs()}-denominated savings opportunities are largest.`}
+                  context={{ mode: dataMode.toLowerCase(), agent: 'finops', currency: cs() }}
+                  id={`finops-hero-widget-${dataMode}`}
+                  initialTitle="FinOps · composing budget utilisation read-out…"
+                  testId="finops-hero-widget"
+                />
+              }
+              sidecar={<PendingInterventionsSidecar agent="FinOps" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
+              testId="finops-shell"
+            >
+              <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
-          <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
-
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative transition-shadow" data-testid="metric-budget">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Total Budget</p>
-                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</p>
-                  </div>
-                  <DollarSign className="h-8 w-8 text-blue-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-spend">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">YTD Spend</p>
-                    <p className="text-2xl font-bold text-green-600">{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-green-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-forecast">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Forecast</p>
-                    <p className={`text-2xl font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatMoney(Number(totalForecast) || 0)}</p>
-                  </div>
-                  <BarChart3 className="h-8 w-8 text-amber-200" />
-                </div>
-                <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                  {forecastVariance > 0 ? '+' : ''}{forecastVariance.toFixed(1)}% vs budget
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-savings">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Savings Identified</p>
-                    <p className="text-2xl font-bold text-purple-600">{formatMoney(Number(totalSavings) || 0)}</p>
-                  </div>
-                  <PieChart className="h-8 w-8 text-purple-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-profit">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Group Profit</p>
-                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</p>
-                  </div>
-                  <Building2 className="h-8 w-8 text-blue-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">2024 actual</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="mb-8">
-            <AIRecommendations agentType="finops" />
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Reportable Segments Cost Performance</span>
-                  <Badge variant="outline" className="text-xs">Click to expand</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {costCategories.map((category, i) => (
-                    <CostCategoryCard key={i} category={category} mode={dataMode} />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Savings Opportunities</span>
-                  <Badge variant="outline" className="text-xs">From Segment Projects</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {savingsOpportunities.map((opportunity, i) => (
-                    <SavingsOpportunityCard key={i} opportunity={opportunity} mode={dataMode} />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle className="text-lg">Reportable Segments Financial Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {divisions.map((segment) => (
-                  <Link key={segment.id} href={`/segment/${segment.id}`}>
-                    <div 
-                      className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
-                      style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
-                    >
-                      <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                      <p className="text-2xl font-bold" style={{ color: segment.color }}>{formatFinancial(segment.profit2024)}</p>
-                      {hasFinancialData(segment.changePercent) ? (
-                        <div className="flex items-center gap-1 mt-1">
-                          {(segment.changePercent ?? 0) >= 0 ? (
-                            <ArrowUpRight className="h-4 w-4 text-green-500" />
-                          ) : (
-                            <ArrowDownRight className="h-4 w-4 text-red-500" />
-                          )}
-                          <span className={`text-sm font-medium ${(segment.changePercent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {formatPercent(segment.changePercent)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400 mt-1 inline-block">—</span>
-                      )}
-                      <p className="text-xs text-gray-400 mt-1">{segment.ceo}</p>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <Card className="relative transition-shadow" data-testid="metric-budget">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">Total Budget</p>
+                        <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</p>
+                      </div>
+                      <DollarSign className="h-8 w-8 text-blue-200" />
                     </div>
-                  </Link>
-                ))}
+                    <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-spend">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">YTD Spend</p>
+                        <p className="text-2xl font-bold text-green-600">{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</p>
+                      </div>
+                      <TrendingUp className="h-8 w-8 text-green-200" />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
+                  </CardContent>
+                </Card>
+                <Card className="relative transition-shadow" data-testid="metric-forecast">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">Forecast</p>
+                        <p className={`text-2xl font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatMoney(Number(totalForecast) || 0)}</p>
+                      </div>
+                      <BarChart3 className="h-8 w-8 text-amber-200" />
+                    </div>
+                    <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
+                      {forecastVariance > 0 ? '+' : ''}{forecastVariance.toFixed(1)}% vs budget
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-savings">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">Savings Identified</p>
+                        <p className="text-2xl font-bold text-purple-600">{formatMoney(Number(totalSavings) || 0)}</p>
+                      </div>
+                      <PieChart className="h-8 w-8 text-purple-200" />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
+                  </CardContent>
+                </Card>
+                <Card className="relative transition-shadow" data-testid="metric-profit">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-gray-500">Group Profit</p>
+                        <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</p>
+                      </div>
+                      <Building2 className="h-8 w-8 text-blue-200" />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">2024 actual</p>
+                  </CardContent>
+                </Card>
               </div>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Brain className="h-5 w-5" />
-                Cross-Agent Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CrossAgentActivityFeed maxItems={5} compact />
-            </CardContent>
-          </Card>
+              <AgentCommentary
+                agentName="FinOps Agent"
+                commentary={
+                  forecastVariance > 0
+                    ? `Forecast is trending ${forecastVariance.toFixed(1)}% above the FY budget — sustained drift typically precedes a re-baseline conversation. Recommend prioritising the highest-variance segments below and pulling forward the validated savings opportunities (currently ${formatMoney(totalSavings)} identified).`
+                    : `Forecast is ${Math.abs(forecastVariance).toFixed(1)}% under the FY budget envelope. Healthy headroom; the agent will continue tracking utilisation at ${utilizationRate}% YTD and surface savings as opportunities mature.`
+                }
+                reasoning="Computed from cost_categories (budget vs. forecast) joined to savings_opportunities (validated + in-progress). Currency-formatted via the active tenant configuration."
+                sources={[
+                  { label: 'cost_categories', caption: 'Tenant-scoped FY budget rows' },
+                  { label: 'savings_opportunities', caption: 'Validated + in-progress' },
+                  { label: 'live agent telemetry', caption: 'finops · last 5m' },
+                ]}
+                confidence={forecastVariance > 5 ? 0.78 : 0.86}
+                compact
+              />
 
-          <CrossAgentCollaboration />
-          </>)}
+              <AIRecommendations agentType="finops" />
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <AgentWidgetCard
+                  title="Reportable Segments Cost Performance"
+                  subtitle="Click any segment to expand the agent's analysis"
+                  icon={<DollarSign className="h-4 w-4" />}
+                  badges={<Badge variant="outline" className="text-xs">{costCategories.length} segments</Badge>}
+                  testId="widget-cost-performance"
+                >
+                  <div className="space-y-3">
+                    {costCategories.map((category, i) => (
+                      <CostCategoryCard key={i} category={category} mode={dataMode} />
+                    ))}
+                  </div>
+                </AgentWidgetCard>
+
+                <AgentWidgetCard
+                  title="Savings Opportunities"
+                  subtitle="Surfaced from segment projects"
+                  icon={<PieChart className="h-4 w-4" />}
+                  badges={<Badge variant="outline" className="text-xs">{formatMoney(totalSavings)} potential</Badge>}
+                  testId="widget-savings-opportunities"
+                >
+                  <div className="space-y-3">
+                    {savingsOpportunities.map((opportunity, i) => (
+                      <SavingsOpportunityCard key={i} opportunity={opportunity} mode={dataMode} />
+                    ))}
+                  </div>
+                </AgentWidgetCard>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Reportable Segments Financial Performance</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {divisions.map((segment) => (
+                      <Link key={segment.id} href={`/segment/${segment.id}`}>
+                        <div 
+                          className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
+                          style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
+                        >
+                          <p className="text-sm font-medium text-gray-500">{segment.name}</p>
+                          <p className="text-2xl font-bold" style={{ color: segment.color }}>{formatFinancial(segment.profit2024)}</p>
+                          {hasFinancialData(segment.changePercent) ? (
+                            <div className="flex items-center gap-1 mt-1">
+                              {(segment.changePercent ?? 0) >= 0 ? (
+                                <ArrowUpRight className="h-4 w-4 text-green-500" />
+                              ) : (
+                                <ArrowDownRight className="h-4 w-4 text-red-500" />
+                              )}
+                              <span className={`text-sm font-medium ${(segment.changePercent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {formatPercent(segment.changePercent)}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400 mt-1 inline-block">—</span>
+                          )}
+                          <p className="text-xs text-gray-400 mt-1">{segment.ceo}</p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Brain className="h-5 w-5" />
+                    Cross-Agent Activity
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <CrossAgentActivityFeed maxItems={5} compact />
+                </CardContent>
+              </Card>
+
+              <CrossAgentCollaboration />
+            </DashboardShell>
+          )}
         </main>
       </div>
 

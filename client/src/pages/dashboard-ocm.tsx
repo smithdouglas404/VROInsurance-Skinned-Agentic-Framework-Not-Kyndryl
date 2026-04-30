@@ -31,6 +31,12 @@ import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { DashboardShell } from '@/components/agent-first/DashboardShell';
+import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
+import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
+import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { agentColors } from '@/lib/designTokens';
 
 function NavBar() {
   return (
@@ -45,6 +51,27 @@ function NavBar() {
         </nav>
       </div>
     </header>
+  );
+}
+
+function ViewModeToggle({ viewMode, setViewMode }: { viewMode: string; setViewMode: (v: 'realtime' | 'snapshot') => void }) {
+  return (
+    <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+      <button
+        onClick={() => setViewMode('realtime')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
+        data-testid="btn-realtime"
+      >
+        Real-time
+      </button>
+      <button
+        onClick={() => setViewMode('snapshot')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
+        data-testid="btn-snapshot"
+      >
+        Historical Trend
+      </button>
+    </div>
   );
 }
 
@@ -184,9 +211,9 @@ function StakeholderCard({ group, mode }: { group: TransformedStakeholderGroup, 
   );
 }
 
-function TrainingCard({ program, mode }: { program: TransformedTrainingProgram, mode: DataMode }) {
+function TrainingCard({ program, mode: _mode }: { program: TransformedTrainingProgram, mode: DataMode }) {
   const [expanded, setExpanded] = useState(false);
-  const completionRate = Math.round((program.completed / program.enrolled) * 100);
+  const completionRate = program.enrolled > 0 ? Math.round((program.completed / program.enrolled) * 100) : 0;
 
   return (
     <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all">
@@ -245,7 +272,7 @@ function TrainingCard({ program, mode }: { program: TransformedTrainingProgram, 
 }
 
 export default function OCMDashboard() {
-  const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
+  const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('ocm');
   const [drillDownOpen, setDrillDownOpen] = useState(false);
@@ -271,12 +298,16 @@ export default function OCMDashboard() {
   
   const { readiness: readinessMetrics, stakeholders: stakeholderGroups, trainingPrograms, companyMetrics, isLoading, error } = useOCMData();
   
-  const avgReadiness = Math.round(readinessMetrics.reduce((sum, m) => sum + m.score, 0) / readinessMetrics.length);
+  const avgReadiness = readinessMetrics.length > 0 ? Math.round(readinessMetrics.reduce((sum, m) => sum + m.score, 0) / readinessMetrics.length) : 0;
   const totalCompleted = trainingPrograms.reduce((sum, p) => sum + p.completed, 0);
   const totalEnrolled = trainingPrograms.reduce((sum, p) => sum + p.enrolled, 0);
-  const avgSatisfaction = (trainingPrograms.reduce((sum, p) => sum + p.satisfaction, 0) / trainingPrograms.length).toFixed(1);
+  const completionRate = totalEnrolled > 0 ? Math.round((totalCompleted / totalEnrolled) * 100) : 0;
+  const avgSatisfaction = trainingPrograms.length > 0
+    ? (trainingPrograms.reduce((sum, p) => sum + p.satisfaction, 0) / trainingPrograms.length).toFixed(1)
+    : '0.0';
   
   const positiveStakeholders = stakeholderGroups.filter(g => g.sentiment === 'positive').length;
+  const negativeStakeholders = stakeholderGroups.filter(g => g.sentiment === 'negative' || g.sentiment === 'mixed').length;
 
   if (isLoading) {
     return (
@@ -328,6 +359,22 @@ export default function OCMDashboard() {
     );
   }
 
+  const titleSlot = (
+    <>
+      <Badge className="bg-green-100 text-green-700 gap-1">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+        </span>
+        Live
+      </Badge>
+      <Badge variant="outline">{dataMode} Mode</Badge>
+      <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+        <Users className="h-3 w-3 mr-1" /> OCM Agent
+      </Badge>
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
@@ -337,176 +384,167 @@ export default function OCMDashboard() {
         <AgentSidebar />
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-pink-500 rounded-lg">
-                  <Users className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">OCM Intelligence Console</h1>
-                  <p className="text-muted-foreground">OCM Intelligence & Adoption Operations</p>
-                </div>
-                <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  Live
-                </Badge>
-                <Badge variant="outline" className="ml-2">{dataMode} Mode</Badge>
-              </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
-                <button
-                  onClick={() => setViewMode('realtime')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
-                  data-testid="btn-realtime"
-                >
-                  Real-time
-                </button>
-                <button
-                  onClick={() => setViewMode('snapshot')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-                  data-testid="btn-snapshot"
-                >
-                  Historical Trend
-                </button>
-              </div>
+          <DashboardShell
+            title="OCM Intelligence Console"
+            subtitle="OCM Intelligence & Adoption Operations"
+            titleSlot={titleSlot}
+            actions={<ViewModeToggle viewMode={viewMode} setViewMode={setViewMode} />}
+            hero={
+              <GenerativeWidget
+                endpoint="/api/agent/widget"
+                prompt={`Compose a chart showing stakeholder engagement % across all stakeholder groups for the OCM team. Use a bar chart with one bar per stakeholder group ranked highest to lowest. Include a 1-2 sentence OCM commentary on which groups need engagement actions next, considering sentiment and ADKAR readiness across ${companyName}.`}
+                context={{ mode: dataMode.toLowerCase(), agent: 'ocm' }}
+                id={`ocm-hero-widget-${dataMode}`}
+                initialTitle="OCM · composing stakeholder engagement read-out…"
+                testId="ocm-hero-widget"
+              />
+            }
+            sidecar={<PendingInterventionsSidecar agent="OCM" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
+            testId="ocm-shell"
+          >
+            <ActionItemsPanel title="OCM Items Needing Attention" agentFilter="OCM" />
+
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <Card className="relative transition-shadow" data-testid="metric-readiness">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Change Readiness</p>
+                      <p className="text-2xl font-bold text-pink-600">{liveData.metrics.avgConfidence || avgReadiness}%</p>
+                    </div>
+                    <TrendingUp className="h-8 w-8 text-pink-200" />
+                  </div>
+                  <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-training">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Training Completion</p>
+                      <p className="text-2xl font-bold text-blue-600">{completionRate}%</p>
+                    </div>
+                    <BookOpen className="h-8 w-8 text-blue-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
+                </CardContent>
+              </Card>
+              <Card className="relative transition-shadow" data-testid="metric-sentiment">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Stakeholder Sentiment</p>
+                      <p className="text-2xl font-bold text-green-600">{positiveStakeholders}/{stakeholderGroups.length}</p>
+                    </div>
+                    <MessageSquare className="h-8 w-8 text-green-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">positive groups</p>
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-satisfaction">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Avg Satisfaction</p>
+                      <p className="text-2xl font-bold text-amber-600">{avgSatisfaction}/5</p>
+                    </div>
+                    <Award className="h-8 w-8 text-amber-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">training rating</p>
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-staff">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Impacted Staff</p>
+                      <p className="text-2xl font-bold text-purple-600">{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</p>
+                    </div>
+                    <Building2 className="h-8 w-8 text-purple-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">{companyName} employees</p>
+                </CardContent>
+              </Card>
             </div>
-          </div>
 
-          <ActionItemsPanel title="OCM Items Needing Attention" agentFilter="OCM" />
+            <AgentCommentary
+              agentName="OCM Agent"
+              commentary={
+                negativeStakeholders > 0
+                  ? `${negativeStakeholders} stakeholder group${negativeStakeholders === 1 ? '' : 's'} are tracking negative or mixed sentiment despite ${avgReadiness}% average ADKAR readiness. Recommend prioritising engagement plays on the lowest-sentiment groups before the next change wave — training completion is at ${completionRate}% and provides leverage.`
+                  : `All ${stakeholderGroups.length} stakeholder groups are tracking positive or neutral with ${avgReadiness}% average ADKAR readiness and ${completionRate}% training completion. OCM Agent will continue monitoring sentiment drift and surface interventions if signals shift.`
+              }
+              reasoning="Computed from ADKAR readiness scores + stakeholder sentiment + training completion. Live agent confidence from `useAgentData('ocm')`."
+              sources={[
+                { label: 'readiness_metrics', caption: 'ADKAR scoring per category' },
+                { label: 'stakeholder_groups', caption: 'Sentiment + engagement %' },
+                { label: 'training_programs', caption: 'Completion + satisfaction' },
+                { label: 'live agent telemetry', caption: 'ocm · last 5m' },
+              ]}
+              confidence={negativeStakeholders > 0 ? 0.72 : 0.84}
+              compact
+            />
 
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative transition-shadow" data-testid="metric-readiness">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Change Readiness</p>
-                    <p className="text-2xl font-bold text-pink-600">{liveData.metrics.avgConfidence || avgReadiness}%</p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-pink-200" />
-                </div>
-                <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-training">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Training Completion</p>
-                    <p className="text-2xl font-bold text-blue-600">{Math.round((totalCompleted / totalEnrolled) * 100)}%</p>
-                  </div>
-                  <BookOpen className="h-8 w-8 text-blue-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-sentiment">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Stakeholder Sentiment</p>
-                    <p className="text-2xl font-bold text-green-600">{positiveStakeholders}/{stakeholderGroups.length}</p>
-                  </div>
-                  <MessageSquare className="h-8 w-8 text-green-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">positive groups</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-satisfaction">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Avg Satisfaction</p>
-                    <p className="text-2xl font-bold text-amber-600">{avgSatisfaction}/5</p>
-                  </div>
-                  <Award className="h-8 w-8 text-amber-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">training rating</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-staff">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Impacted Staff</p>
-                    <p className="text-2xl font-bold text-purple-600">{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</p>
-                  </div>
-                  <Building2 className="h-8 w-8 text-purple-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{companyName} employees</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="mb-8">
             <AIRecommendations agentType="ocm" />
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>ADKAR Readiness</span>
-                  <Badge variant="outline" className="text-xs">Click to expand</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <AgentWidgetCard
+                title="ADKAR Readiness"
+                subtitle="Click any category to expand"
+                icon={<TrendingUp className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-xs">{readinessMetrics.length} categories</Badge>}
+                testId="widget-adkar-readiness"
+              >
                 <div className="space-y-3">
                   {readinessMetrics.map((metric, i) => (
                     <ReadinessMetricCard key={i} metric={metric} mode={dataMode} />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+              </AgentWidgetCard>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Segment Stakeholders</span>
-                  <Badge variant="outline" className="text-xs">From {companyName} Business Units</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+              <AgentWidgetCard
+                title="Segment Stakeholders"
+                subtitle={`From ${companyName} business units`}
+                icon={<MessageSquare className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-xs">{stakeholderGroups.length} groups</Badge>}
+                testId="widget-stakeholders"
+              >
                 <div className="space-y-3">
                   {stakeholderGroups.map((group, i) => (
                     <StakeholderCard key={i} group={group} mode={dataMode} />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+              </AgentWidgetCard>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Training Programs</span>
-                  <Badge variant="outline" className="text-xs">Strategic Plan 2025-2027</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+              <AgentWidgetCard
+                title="Training Programs"
+                subtitle="Strategic plan 2025-2027"
+                icon={<BookOpen className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-xs">{trainingPrograms.length} programs</Badge>}
+                testId="widget-training-programs"
+              >
                 <div className="space-y-3">
                   {trainingPrograms.map((program, i) => (
                     <TrainingCard key={i} program={program} mode={dataMode} />
                   ))}
                 </div>
+              </AgentWidgetCard>
+            </div>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Brain className="h-5 w-5" />
+                  Cross-Agent Activity
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CrossAgentActivityFeed maxItems={5} compact />
               </CardContent>
             </Card>
-          </div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Brain className="h-5 w-5" />
-                Cross-Agent Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CrossAgentActivityFeed maxItems={5} compact />
-            </CardContent>
-          </Card>
-
-          <CrossAgentCollaboration />
+            <CrossAgentCollaboration />
+          </DashboardShell>
         </main>
       </div>
 

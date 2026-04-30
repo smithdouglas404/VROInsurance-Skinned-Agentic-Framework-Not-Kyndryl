@@ -34,9 +34,14 @@ import {
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { DashboardShell } from '@/components/agent-first/DashboardShell';
+import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
+import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
+import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { agentColors } from '@/lib/designTokens';
 
 function cs() { return getActiveCurrencySymbol(); }
-
 
 function NavBar() {
   return (
@@ -51,6 +56,27 @@ function NavBar() {
         </nav>
       </div>
     </header>
+  );
+}
+
+function ViewModeToggle({ viewMode, setViewMode }: { viewMode: string; setViewMode: (v: 'realtime' | 'snapshot') => void }) {
+  return (
+    <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+      <button
+        onClick={() => setViewMode('realtime')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
+        data-testid="btn-realtime"
+      >
+        Real-time
+      </button>
+      <button
+        onClick={() => setViewMode('snapshot')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
+        data-testid="btn-snapshot"
+      >
+        Historical Trend
+      </button>
+    </div>
   );
 }
 
@@ -224,7 +250,7 @@ function DeadlineCard({ deadline, mode }: { deadline: TransformedDeadline, mode:
 }
 
 export default function PlanningDashboard() {
-  const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
+  const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
   const liveData = useAgentData('planning');
   const { data: divisions = [] } = useSegments();
@@ -252,7 +278,7 @@ export default function PlanningDashboard() {
   
   const completedPhases = milestones.filter(m => m.status === 'complete').length;
   const currentPhase = milestones.find(m => m.status === 'in-progress');
-  const overallProgress = Math.round(milestones.reduce((sum, m) => sum + m.progress, 0) / milestones.length);
+  const overallProgress = milestones.length > 0 ? Math.round(milestones.reduce((sum, m) => sum + m.progress, 0) / milestones.length) : 0;
   const totalBudget = milestones.reduce((sum, m) => sum + m.budget.planned, 0);
   const totalSpent = milestones.reduce((sum, m) => sum + m.budget.actual, 0);
   
@@ -314,6 +340,22 @@ export default function PlanningDashboard() {
     );
   }
 
+  const titleSlot = (
+    <>
+      <Badge className="bg-green-100 text-green-700 gap-1">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+        </span>
+        Live
+      </Badge>
+      <Badge variant="outline">{dataMode} Mode</Badge>
+      <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+        <Calendar className="h-3 w-3 mr-1" /> Planning Agent
+      </Badge>
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
@@ -323,200 +365,192 @@ export default function PlanningDashboard() {
         <AgentSidebar />
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-indigo-500 rounded-lg">
-                  <Calendar className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">Strategic Planning Console</h1>
-                  <p className="text-muted-foreground">Capacity Command & Planning Intelligence</p>
-                </div>
-                <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  Live
-                </Badge>
-                <Badge variant="outline" className="ml-2">{dataMode} Mode</Badge>
-              </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
-                <button
-                  onClick={() => setViewMode('realtime')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
-                  data-testid="btn-realtime"
-                >
-                  Real-time
-                </button>
-                <button
-                  onClick={() => setViewMode('snapshot')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-                  data-testid="btn-snapshot"
-                >
-                  Historical Trend
-                </button>
-              </div>
+          <DashboardShell
+            title="Strategic Planning Console"
+            subtitle="Capacity Command & Planning Intelligence"
+            titleSlot={titleSlot}
+            actions={<ViewModeToggle viewMode={viewMode} setViewMode={setViewMode} />}
+            hero={
+              <GenerativeWidget
+                endpoint="/api/agent/widget"
+                prompt={`Compose a chart that shows roadmap milestone progress (% complete) for the active programme. Use a bar chart with one bar per milestone in chronological order. Include a 1-2 sentence Planning commentary on which milestones are slipping vs. plan and which capacity moves the agent recommends next. Use ${cs()} for any currency references.`}
+                context={{ mode: dataMode.toLowerCase(), agent: 'planning', currency: cs() }}
+                id={`planning-hero-widget-${dataMode}`}
+                initialTitle="Planning · composing roadmap progress read-out…"
+                testId="planning-hero-widget"
+              />
+            }
+            sidecar={<PendingInterventionsSidecar agent="Planning" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
+            testId="planning-shell"
+          >
+            <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
+
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <Card className="relative transition-shadow" data-testid="metric-phase">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Current Phase</p>
+                      <p className="text-2xl font-bold text-indigo-600">{completedPhases + 1}/{milestones.length}</p>
+                    </div>
+                    <Flag className="h-8 w-8 text-indigo-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">{currentPhase?.name.replace('Phase ', '').split(':')[1]?.trim() || 'Development'}</p>
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-progress">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Overall Progress</p>
+                      <p className="text-2xl font-bold text-green-600">{liveData.metrics.avgConfidence || overallProgress}%</p>
+                    </div>
+                    <Target className="h-8 w-8 text-green-200" />
+                  </div>
+                  <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-budget">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Budget Status</p>
+                      <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</p>
+                    </div>
+                    <BarChart3 className="h-8 w-8 text-blue-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
+                </CardContent>
+              </Card>
+              <Card className="relative transition-shadow" data-testid="metric-deadlines">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Deadlines On Track</p>
+                      <p className="text-2xl font-bold text-green-600">{onTrackDeadlines}/{deadlines.length}</p>
+                    </div>
+                    <CheckCircle2 className="h-8 w-8 text-green-200" />
+                  </div>
+                  {(liveData.metrics.atRiskProjects || atRiskDeadlines) > 0 && (
+                    <p className="text-xs text-red-600 mt-2">{liveData.metrics.atRiskProjects || atRiskDeadlines} at risk</p>
+                  )}
+                </CardContent>
+              </Card>
+              <Card className="transition-shadow" data-testid="metric-projects">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-500">Active Projects</p>
+                      <p className="text-2xl font-bold text-purple-600">{liveData.metrics.totalProjects || inProgressProjects}</p>
+                    </div>
+                    <TrendingUp className="h-8 w-8 text-purple-200" />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">across group functions</p>
+                </CardContent>
+              </Card>
             </div>
-          </div>
 
-          <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
+            <AgentCommentary
+              agentName="Planning Agent"
+              commentary={
+                atRiskDeadlines > 0
+                  ? `${atRiskDeadlines} deadline${atRiskDeadlines === 1 ? '' : 's'} flagged at-risk. Roadmap is ${overallProgress}% complete with ${onTrackDeadlines}/${deadlines.length} commitments on-track. The agent recommends a capacity rebalance to the slipping milestones below before the next steering review.`
+                  : `Roadmap is ${overallProgress}% complete and ${onTrackDeadlines}/${deadlines.length} deadlines are on-track. Planning Agent is monitoring milestone burndown and will queue interventions if velocity dips below the threshold.`
+              }
+              reasoning="Computed from the milestone roadmap (status + progress) joined to deadline status. Live agent confidence from `useAgentData('planning')`."
+              sources={[
+                { label: 'milestones', caption: 'Roadmap rows for the active programme' },
+                { label: 'deadlines', caption: 'Tenant-scoped commitment dates' },
+                { label: 'live agent telemetry', caption: 'planning · last 5m' },
+              ]}
+              confidence={atRiskDeadlines > 0 ? 0.74 : 0.83}
+              compact
+            />
 
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
-            <Card className="relative transition-shadow" data-testid="metric-phase">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Current Phase</p>
-                    <p className="text-2xl font-bold text-indigo-600">{completedPhases + 1}/{milestones.length}</p>
-                  </div>
-                  <Flag className="h-8 w-8 text-indigo-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{currentPhase?.name.replace('Phase ', '').split(':')[1]?.trim() || 'Development'}</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-progress">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Overall Progress</p>
-                    <p className="text-2xl font-bold text-green-600">{liveData.metrics.avgConfidence || overallProgress}%</p>
-                  </div>
-                  <Target className="h-8 w-8 text-green-200" />
-                </div>
-                <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-budget">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Budget Status</p>
-                    <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</p>
-                  </div>
-                  <BarChart3 className="h-8 w-8 text-blue-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-deadlines">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Deadlines On Track</p>
-                    <p className="text-2xl font-bold text-green-600">{onTrackDeadlines}/{deadlines.length}</p>
-                  </div>
-                  <CheckCircle2 className="h-8 w-8 text-green-200" />
-                </div>
-                {(liveData.metrics.atRiskProjects || atRiskDeadlines) > 0 && (
-                  <p className="text-xs text-red-600 mt-2">{liveData.metrics.atRiskProjects || atRiskDeadlines} at risk</p>
-                )}
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-projects">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Active Projects</p>
-                    <p className="text-2xl font-bold text-purple-600">{liveData.metrics.totalProjects || inProgressProjects}</p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-purple-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">across group functions</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="mb-8">
             <AIRecommendations agentType="planning" />
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Program Roadmap</span>
-                  <Badge variant="outline" className="text-xs">From Segment Projects</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <AgentWidgetCard
+                title="Program Roadmap"
+                subtitle="Click any milestone to expand the agent's analysis"
+                icon={<Flag className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-xs">{milestones.length} milestones</Badge>}
+                testId="widget-roadmap"
+              >
                 <div className="space-y-3">
                   {milestones.map((milestone, i) => (
                     <MilestoneCard key={i} milestone={milestone} mode={dataMode} />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+              </AgentWidgetCard>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Upcoming Deadlines</span>
-                  <Badge variant="outline" className="text-xs">Click to expand</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+              <AgentWidgetCard
+                title="Upcoming Deadlines"
+                subtitle="Click any deadline to expand the agent's prediction"
+                icon={<CheckCircle2 className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-xs">{deadlines.length} commitments</Badge>}
+                testId="widget-deadlines"
+              >
                 <div className="space-y-3">
                   {deadlines.map((deadline, i) => (
                     <DeadlineCard key={i} deadline={deadline} mode={dataMode} />
                   ))}
                 </div>
+              </AgentWidgetCard>
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Reportable Segments Projects Pipeline</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {divisions.map((segment) => (
+                    <Link key={segment.id} href={`/segment/${segment.id}`}>
+                      <div 
+                        className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
+                        style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
+                      >
+                        <p className="text-sm font-medium text-gray-500">{segment.name}</p>
+                        <div className="flex items-center gap-2 mt-2">
+                          <span className="text-2xl font-bold" style={{ color: segment.color }}>
+                            {segment.potentialProjects.length}
+                          </span>
+                          <span className="text-sm text-gray-500">projects</span>
+                        </div>
+                        <div className="flex gap-2 mt-2">
+                          {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length > 0 && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length} active
+                            </Badge>
+                          )}
+                          {segment.potentialProjects.filter((p: any) => p.priority === 'high').length > 0 && (
+                            <Badge variant="destructive" className="text-[10px]">
+                              {segment.potentialProjects.filter((p: any) => p.priority === 'high').length} high priority
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
               </CardContent>
             </Card>
-          </div>
 
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle className="text-lg">Reportable Segments Projects Pipeline</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {divisions.map((segment) => (
-                  <Link key={segment.id} href={`/segment/${segment.id}`}>
-                    <div 
-                      className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
-                      style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
-                    >
-                      <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                      <div className="flex items-center gap-2 mt-2">
-                        <span className="text-2xl font-bold" style={{ color: segment.color }}>
-                          {segment.potentialProjects.length}
-                        </span>
-                        <span className="text-sm text-gray-500">projects</span>
-                      </div>
-                      <div className="flex gap-2 mt-2">
-                        {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length > 0 && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {segment.potentialProjects.filter((p: any) => p.status === 'in-progress').length} active
-                          </Badge>
-                        )}
-                        {segment.potentialProjects.filter((p: any) => p.priority === 'high').length > 0 && (
-                          <Badge variant="destructive" className="text-[10px]">
-                            {segment.potentialProjects.filter((p: any) => p.priority === 'high').length} high priority
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Brain className="h-5 w-5" />
+                  Cross-Agent Activity
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CrossAgentActivityFeed maxItems={5} compact />
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Brain className="h-5 w-5" />
-                Cross-Agent Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CrossAgentActivityFeed maxItems={5} compact />
-            </CardContent>
-          </Card>
-
-          <CrossAgentCollaboration />
+            <CrossAgentCollaboration />
+          </DashboardShell>
         </main>
       </div>
 
