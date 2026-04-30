@@ -47,6 +47,31 @@ interface HistoryResponse {
   messages: HistoryRow[];
 }
 
+// Tracks conversation ids the user has explicitly cleared from the UI, so we
+// don't silently rehydrate a "cleared" conversation when the chat panel
+// remounts (e.g. closing + reopening the floating Ask PM popover). The list
+// is per-browser and capped to avoid unbounded growth.
+const CLEARED_CONVERSATIONS_KEY = 'aiChat.clearedConversationIds';
+const CLEARED_MAX = 50;
+function readClearedConversationIds(): number[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CLEARED_CONVERSATIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((n) => typeof n === 'number') : [];
+  } catch { return []; }
+}
+function rememberClearedConversationId(id: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const existing = readClearedConversationIds();
+    if (existing.includes(id)) return;
+    const next = [...existing, id].slice(-CLEARED_MAX);
+    window.localStorage.setItem(CLEARED_CONVERSATIONS_KEY, JSON.stringify(next));
+  } catch { /* ignore quota / private-mode failures */ }
+}
+
 export function useAIChat(opts: UseAIChatOptions = {}) {
   // null = no conversation yet (will be created on first send by the server).
   const [conversationId, setConversationId] = useState<number | null>(null);
@@ -97,6 +122,9 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
         if (!r.ok || cancelled) return;
         const data = (await r.json()) as HistoryResponse;
         if (cancelled || !data.conversation || !Array.isArray(data.messages) || data.messages.length === 0) return;
+        // Honor an explicit user "clear" — don't silently rehydrate a
+        // conversation that was already cleared in this browser.
+        if (readClearedConversationIds().includes(data.conversation.id)) return;
         const restored: AIChatMessage[] = data.messages.map((m) => ({
           id: String(m.id),
           role: (m.role as 'user' | 'assistant' | 'system'),
@@ -118,11 +146,15 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
   }, [sendMessage]);
 
   const reset = useCallback(() => {
+    // Persist the cleared id so that even after the hook unmounts (panel close)
+    // and remounts later, the hydration effect skips this conversation.
+    const currentId = conversationIdRef.current;
+    if (typeof currentId === 'number') {
+      rememberClearedConversationId(currentId);
+    }
     setMessages([]);
     setConversationId(null);
-    // Mark history as already loaded so closing + re-opening the chat panel
-    // (which re-toggles `loadHistory`) does NOT silently restore the old
-    // conversation the user just cleared.
+    // Also short-circuit hydration in the *currently mounted* hook instance.
     setHistoryLoaded(true);
     clearError?.();
   }, [setMessages, clearError]);
