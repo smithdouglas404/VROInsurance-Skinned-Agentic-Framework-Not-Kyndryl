@@ -1,20 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { MarkdownRenderer } from "@/components/MarkdownRenderer";
-import {
-  MessageCircle,
-  Bot,
-  Sparkles,
-  X,
-  Maximize2,
-  Minimize2,
-  CheckCircle,
-  AlertCircle,
-  RotateCcw,
-} from "lucide-react";
+import { MessageCircle, CheckCircle, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { useLocation } from "wouter";
 import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
@@ -27,11 +14,10 @@ import {
 import { interventionEvents } from "@/lib/interventionEvents";
 import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
 import {
-  AIChat,
-  type AIChatHandle,
-  type AIChatInterceptHelpers,
-  type AIChatRenderHelpers,
-} from "@/components/AIChat";
+  FullScreenChat,
+  type FullScreenChatInterceptHelpers,
+  type FullScreenChatRenderHelpers,
+} from "@/components/FullScreenChat";
 import type { AIChatPageContext, AIChatMessage } from "@/hooks/useAIChat";
 
 const ALLOWED_CHAT_PAGE_TYPES: ReadonlyArray<NonNullable<AIChatPageContext["pageType"]>> = [
@@ -68,16 +54,18 @@ export function AskPMChat() {
     setChatOpen(open);
   };
 
+  // Honor external close (notification panel takes the foreground, etc).
   useEffect(() => {
     if (!chatOpenCtx && isOpen) {
       setIsOpenLocal(false);
     }
   }, [chatOpenCtx]);
 
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [pendingAction, setPendingAction] = useState<{ id: string; scenario: ActionScenario; originalText: string } | null>(null);
-  const [chatState, setChatState] = useState({ messageCount: 0, isLoading: false });
-  const chatRef = useRef<AIChatHandle>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    scenario: ActionScenario;
+    originalText: string;
+  } | null>(null);
   // Captures the scenario from the most recent confirm so that when the
   // server's UIMessage metadata returns its agentCascade ids, we can run the
   // existing visual cascade (toasts + simulation events + intervention
@@ -98,34 +86,21 @@ export function AskPMChat() {
     setIsOpen(false);
   };
 
-  const handleConfirmAction = async (helpers: AIChatRenderHelpers) => {
+  const handleConfirmAction = async (helpers: FullScreenChatRenderHelpers) => {
     if (!pendingAction) return;
     const { originalText, scenario } = pendingAction;
-    // Stash the scenario so onAgentCascade (fired from the server's UIMessage
-    // metadata once intervention + discussion exist) can run the same toast
-    // / simulation flow we used to dispatch locally — without re-creating any
-    // DB rows on the client.
     lastConfirmedScenarioRef.current = scenario;
     setPendingAction(null);
-    // Forward the original action text to the streaming endpoint. The server
-    // performs the keyword scan, creates BOTH the intervention and the
-    // discussion (with seed messages), persists the user + assistant turns,
-    // and ships the cascade ids back via UIMessage metadata.
     await helpers.sendText(`Confirmed. Please proceed with: ${originalText}`);
   };
 
   const handleAgentCascade = (cascade: { interventionId: string; discussionId: string }) => {
-    // Immediate notification refresh for any open Command Center surface —
-    // event-only, no extra DB row.
     interventionEvents.emitCreated(cascade.interventionId, {
       title: `PM Chat Action: ${context.entityName ?? "Portfolio"}`,
       status: "pending",
       agentSource: "PM Chat Assistant",
       projectName: context.entityName,
     });
-    // Replay the staged toast + simulation cascade so the user sees the same
-    // notification stream as before. dispatchAgentCascade does not touch the
-    // database — it only fires sonner toasts and simulation events.
     const scenario = lastConfirmedScenarioRef.current;
     lastConfirmedScenarioRef.current = null;
     if (scenario) {
@@ -133,7 +108,7 @@ export function AskPMChat() {
     }
   };
 
-  const handleCancelAction = (helpers: AIChatRenderHelpers) => {
+  const handleCancelAction = (helpers: FullScreenChatRenderHelpers) => {
     if (!pendingAction) return;
     helpers.setMessages((prev) => [
       ...prev,
@@ -143,7 +118,7 @@ export function AskPMChat() {
     setPendingAction(null);
   };
 
-  const interceptSend = (text: string, helpers: AIChatInterceptHelpers): boolean => {
+  const interceptSend = (text: string, helpers: FullScreenChatInterceptHelpers): boolean => {
     const actionIntent = parseActionIntent(text, {
       entityName: context.entityName,
       entityId: context.entityId,
@@ -166,7 +141,7 @@ export function AskPMChat() {
     return true;
   };
 
-  const renderMessageExtras = (message: AIChatMessage, helpers: AIChatRenderHelpers) => {
+  const renderMessageExtras = (message: AIChatMessage, helpers: FullScreenChatRenderHelpers) => {
     if (!pendingAction || message.id !== pendingAction.id) return null;
     return (
       <div className="flex gap-2 mt-3 pt-3 border-t border-amber-200">
@@ -193,117 +168,51 @@ export function AskPMChat() {
     );
   };
 
-  const handleClear = () => {
-    chatRef.current?.reset();
-    setPendingAction(null);
-  };
+  // Map the PageContext-driven suggestion strings into card objects for the
+  // full-screen empty state. Falls back to the component's defaults if the
+  // page didn't provide any context-specific prompts.
+  const suggestionCards = (suggestedQuestions ?? []).slice(0, 4).map((q) => ({
+    title: q.length > 60 ? q.slice(0, 57) + "…" : q,
+    prompt: q,
+  }));
 
-  if (!isOpen) {
-    return (
-      <motion.button
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        whileHover={{ scale: 1.05 }}
-        className={`fixed bottom-20 right-4 z-[45] bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ${notificationPanelOpen ? "max-md:right-auto max-md:left-4" : ""}`}
-        onClick={() => setIsOpen(true)}
-        data-testid="button-open-ask-pm"
-      >
-        <MessageCircle className="h-6 w-6" />
-        <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full">
-          AI
-        </span>
-      </motion.button>
-    );
-  }
+  const heroSubtitle = projects.length > 0
+    ? `Ask anything about your ${projects.length} projects, OKRs, KPIs, ARTs and active interventions.`
+    : "Ask anything about your portfolio, OKRs, KPIs and active interventions.";
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      className={`fixed z-50 ${
-        isExpanded
-          ? "inset-4"
-          : `bottom-20 right-4 w-[calc(100vw-2rem)] max-w-[420px] h-[min(600px,calc(100vh-6rem))] ${notificationPanelOpen ? "max-md:right-auto max-md:left-4" : ""}`
-      } transition-all duration-300`}
-    >
-      <Card className="h-full flex flex-col shadow-2xl border-purple-200">
-        <CardHeader className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-t-lg py-3 px-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Bot className="h-5 w-5" />
-              Ask the PM
-              <Badge variant="secondary" className="bg-white/20 text-white text-xs">
-                AI Powered
-              </Badge>
-            </CardTitle>
-            <div className="flex items-center gap-1">
-              {chatState.messageCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-white hover:bg-white/20"
-                  onClick={handleClear}
-                  title="Clear conversation"
-                  data-testid="button-clear-ask-pm"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-white hover:bg-white/20"
-                onClick={() => setIsExpanded(!isExpanded)}
-                data-testid="button-toggle-expand"
-                aria-label={isExpanded ? "Minimize chat" : "Maximize chat"}
-              >
-                {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-white hover:bg-white/20"
-                onClick={() => setIsOpen(false)}
-                data-testid="button-close-ask-pm"
-                aria-label="Close chat"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
+    <>
+      {!isOpen && (
+        <motion.button
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          whileHover={{ scale: 1.05 }}
+          className={`fixed bottom-20 right-4 z-[45] bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 ${notificationPanelOpen ? "max-md:right-auto max-md:left-4" : ""}`}
+          onClick={() => setIsOpen(true)}
+          data-testid="button-open-ask-pm"
+          aria-label="Open Ask the PM chat"
+        >
+          <MessageCircle className="h-6 w-6" />
+          <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded-full">
+            AI
+          </span>
+        </motion.button>
+      )}
 
-        <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-          <AIChat
-            ref={chatRef}
-            pageContext={pageContext}
-            loadHistory={isOpen}
-            interceptSend={interceptSend}
-            onAgentCascade={handleAgentCascade}
-            renderMessageExtras={renderMessageExtras}
-            renderAssistantContent={(text) => (
-              <MarkdownRenderer content={text} onNavigate={handleNavigate} />
-            )}
-            onStateChange={setChatState}
-            suggestedQuestions={suggestedQuestions}
-            emptyState={(
-              <div className="text-center py-6">
-                <Sparkles className="h-12 w-12 text-purple-400 mx-auto mb-3" />
-                <h3 className="font-semibold text-gray-800 mb-2">Welcome to Ask the PM</h3>
-                <p className="text-sm text-gray-600">
-                  I have access to all {projects.length} projects in your portfolio. Ask me about
-                  dependencies, status, risks, or anything else!
-                </p>
-              </div>
-            )}
-            placeholder="Ask about projects, dependencies, risks..."
-            className="flex-1 flex flex-col overflow-hidden"
-            messageListClassName="flex-1 p-4"
-            inputClassName="p-3 border-t bg-gray-50 flex gap-2"
-            testIdPrefix="ask-pm"
-          />
-        </CardContent>
-      </Card>
-    </motion.div>
+      <FullScreenChat
+        open={isOpen}
+        onClose={() => {
+          setIsOpen(false);
+          setPendingAction(null);
+        }}
+        pageContext={pageContext}
+        suggestions={suggestionCards.length > 0 ? suggestionCards : undefined}
+        interceptSend={interceptSend}
+        renderMessageExtras={renderMessageExtras}
+        onAgentCascade={handleAgentCascade}
+        onNavigate={handleNavigate}
+        heroSubtitle={heroSubtitle}
+      />
+    </>
   );
 }

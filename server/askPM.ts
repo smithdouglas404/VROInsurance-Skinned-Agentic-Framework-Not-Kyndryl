@@ -93,10 +93,57 @@ export interface PageContext {
   businessUnit?: string;
 }
 
+async function buildOkrKpiContext(): Promise<string> {
+  // OKRs (with key results) + KPIs are small enough to include globally
+  // and unlock "show me OKR progress" / "which KPIs are off-target"
+  // questions across the whole portfolio.
+  const [okrs, kpis, interventions] = await Promise.all([
+    storage.getOkrsWithKeyResults(),
+    storage.getKpis(),
+    storage.getInterventions(),
+  ]);
+
+  const okrSummary = okrs.length === 0 ? '  (none)' : okrs.slice(0, 30).map(o => {
+    const krs = (o.keyResults || []).slice(0, 4).map(kr => {
+      const cur = kr.currentValue ?? '0';
+      const tgt = kr.targetValue ?? '0';
+      const tgtNum = Number(tgt);
+      const pct = tgtNum ? Math.round((Number(cur) / tgtNum) * 100) : 0;
+      return `      • ${kr.description}: ${cur}/${tgt} ${kr.unit || ''} (${pct}%)`;
+    }).join('\n');
+    return `  - ${o.objective} [${o.status || 'active'}]\n${krs}`;
+  }).join('\n');
+
+  const kpiSummary = kpis.length === 0 ? '  (none)' : kpis.slice(0, 40).map(k => {
+    const cur = k.currentValue ?? 'n/a';
+    const tgt = k.targetValue ?? 'n/a';
+    return `  - ${k.name}: ${cur} / target ${tgt}${k.unit ? ` ${k.unit}` : ''}`;
+  }).join('\n');
+
+  const activeInterventions = interventions
+    .filter(i => i.status === 'pending' || i.status === 'active')
+    .slice(0, 15);
+  const intvSummary = activeInterventions.length === 0 ? '  (none)' : activeInterventions.map(i =>
+    `  - [${(i.severity || 'med').toUpperCase()}] ${i.title} — ${i.projectName || 'portfolio'} (${i.type})`
+  ).join('\n');
+
+  return `
+OKRs (${okrs.length} total — top 30 shown):
+${okrSummary}
+
+KPIs (${kpis.length} total — top 40 shown):
+${kpiSummary}
+
+ACTIVE INTERVENTIONS (${activeInterventions.length}):
+${intvSummary}
+`;
+}
+
 export async function buildAIChatSystemPrompt(pageContext?: PageContext): Promise<string> {
-  const [projectContext, safeContext, companyData] = await Promise.all([
+  const [projectContext, safeContext, okrKpiContext, companyData] = await Promise.all([
     buildProjectContext(),
     buildSAFe6Context(),
+    buildOkrKpiContext(),
     storage.getCompanyOverview()
   ]);
 
@@ -146,7 +193,10 @@ PROJECT PORTFOLIO CONTEXT (from database):
 ${projectContext}
 
 SAFe 6.0 HIERARCHY CONTEXT (from database):
-${safeContext}${contextHint}`;
+${safeContext}
+
+OBJECTIVES, KPIs & ACTIVE INTERVENTIONS (from database):
+${okrKpiContext}${contextHint}`;
 }
 
 export function applyCurrencyToText(text: string, currencySymbol: string): string {

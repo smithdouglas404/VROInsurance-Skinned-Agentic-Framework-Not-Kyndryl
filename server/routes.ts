@@ -1116,6 +1116,54 @@ export async function registerRoutes(
     }
   });
 
+  // List the current user's recent conversations for the full-screen chat
+  // sidebar. Each row carries id/title/createdAt — enough for the sidebar
+  // to render without an extra round trip per thread.
+  app.get("/api/ai/chat/conversations", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const limitRaw = parseInt((req.query.limit as string) || '50', 10);
+      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, limitRaw)) : 50;
+      const list = await storage.listConversations(userId, limit);
+      res.json({ conversations: list });
+    } catch (error: any) {
+      console.error('[AI Chat] list conversations error:', error);
+      res.status(500).json({ error: error.message || 'Failed to list conversations' });
+    }
+  });
+
+  // Delete a conversation (and all its messages). Ownership is enforced
+  // inside storage.deleteConversation; a non-owner sees a 404.
+  app.delete("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cid = parseInt(req.params.id, 10);
+      if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
+      const ok = await storage.deleteConversation(cid, userId);
+      if (!ok) return res.status(404).json({ error: 'conversation not found' });
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error('[AI Chat] delete conversation error:', error);
+      res.status(500).json({ error: error.message || 'Failed to delete conversation' });
+    }
+  });
+
+  // Rename a conversation. Used by the sidebar's inline edit affordance.
+  app.patch("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
+    try {
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cid = parseInt(req.params.id, 10);
+      if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
+      const title = typeof req.body?.title === 'string' ? req.body.title : '';
+      const updated = await storage.renameConversation(cid, userId, title);
+      if (!updated) return res.status(400).json({ error: 'rename failed (invalid title or not owner)' });
+      res.json({ conversation: updated });
+    } catch (error: any) {
+      console.error('[AI Chat] rename conversation error:', error);
+      res.status(500).json({ error: error.message || 'Failed to rename conversation' });
+    }
+  });
+
   // Hydrate the most recent conversation (or a specific one) so the client
   // can restore prior turns when the chat panel opens.
   app.get("/api/ai/chat/history", isAuthenticated, async (req, res) => {

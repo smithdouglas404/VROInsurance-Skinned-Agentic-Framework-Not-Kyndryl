@@ -27,6 +27,12 @@ export interface UseAIChatOptions {
   pageContext?: AIChatPageContext;
   /** Hydrate the most recent prior conversation from /api/ai/chat/history. */
   loadHistory?: boolean;
+  /**
+   * Hydrate a SPECIFIC conversation by id (used by the full-screen chat's
+   * sidebar to switch between past threads). Takes precedence over the
+   * "most recent" lookup when provided.
+   */
+  loadConversationId?: number | null;
   /** Fired when the server attaches an agentCascade to the assistant message metadata. */
   onAgentCascade?: (cascade: AgentCascadeIds, conversationId: number | null) => void;
 }
@@ -112,19 +118,32 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
     },
   });
 
-  // Lazy-hydrate the most recent prior conversation so users see past turns.
+  // Lazy-hydrate either a SPECIFIC conversation (loadConversationId) or
+  // the most recent prior one (loadHistory). When loadConversationId
+  // changes (e.g. user clicks a thread in the sidebar), refetch and
+  // replace the messages list — even if a previous load already
+  // happened. The "cleared conversations" guard only applies to the
+  // implicit "most recent" lookup.
+  const requestedConvId = opts.loadConversationId;
   useEffect(() => {
-    if (historyLoaded || !opts.loadHistory) return;
+    const wantsSpecific = typeof requestedConvId === 'number';
+    const wantsRecent = !wantsSpecific && opts.loadHistory && !historyLoaded;
+    if (!wantsSpecific && !wantsRecent) return;
+
     let cancelled = false;
     (async () => {
       try {
-        const r = await fetch('/api/ai/chat/history');
+        const url = wantsSpecific
+          ? `/api/ai/chat/history?conversationId=${requestedConvId}`
+          : '/api/ai/chat/history';
+        const r = await fetch(url);
         if (!r.ok || cancelled) return;
         const data = (await r.json()) as HistoryResponse;
-        if (cancelled || !data.conversation || !Array.isArray(data.messages) || data.messages.length === 0) return;
-        // Honor an explicit user "clear" — don't silently rehydrate a
-        // conversation that was already cleared in this browser.
-        if (readClearedConversationIds().includes(data.conversation.id)) return;
+        if (cancelled) return;
+        if (!data.conversation || !Array.isArray(data.messages)) return;
+        // Implicit-recent path honors the explicit user "clear" so we
+        // don't silently rehydrate a conversation they wiped.
+        if (!wantsSpecific && readClearedConversationIds().includes(data.conversation.id)) return;
         const restored: AIChatMessage[] = data.messages.map((m) => ({
           id: String(m.id),
           role: (m.role as 'user' | 'assistant' | 'system'),
@@ -139,18 +158,28 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
       }
     })();
     return () => { cancelled = true; };
-  }, [opts.loadHistory, historyLoaded, setMessages]);
+  }, [opts.loadHistory, requestedConvId, historyLoaded, setMessages]);
 
   const sendText = useCallback((text: string) => {
     return sendMessage({ text });
   }, [sendMessage]);
 
-  const reset = useCallback(() => {
-    // Persist the cleared id so that even after the hook unmounts (panel close)
-    // and remounts later, the hydration effect skips this conversation.
-    const currentId = conversationIdRef.current;
-    if (typeof currentId === 'number') {
-      rememberClearedConversationId(currentId);
+  /**
+   * Reset the local chat state. By default we ALSO record the current
+   * conversation id as "cleared" in localStorage so that
+   * `loadHistory: true` consumers (the legacy AIChat surfaces) won't
+   * silently re-hydrate the same thread on remount. Sidebar-driven
+   * navigation in the full-screen chat passes `rememberCleared: false`
+   * — switching threads is not a "clear" action and shouldn't suppress
+   * future implicit loads elsewhere.
+   */
+  const reset = useCallback((opts?: { rememberCleared?: boolean }) => {
+    const rememberCleared = opts?.rememberCleared ?? true;
+    if (rememberCleared) {
+      const currentId = conversationIdRef.current;
+      if (typeof currentId === 'number') {
+        rememberClearedConversationId(currentId);
+      }
     }
     setMessages([]);
     setConversationId(null);

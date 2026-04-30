@@ -481,6 +481,8 @@ export interface IStorage {
   createConversation(input: InsertConversation): Promise<Conversation>;
   getConversation(id: number, userId?: string | null): Promise<Conversation | undefined>;
   listConversations(userId: string, limit?: number): Promise<Conversation[]>;
+  deleteConversation(id: number, userId: string): Promise<boolean>;
+  renameConversation(id: number, userId: string, title: string): Promise<Conversation | undefined>;
   addMessage(input: InsertMessage): Promise<Message>;
   getMessages(conversationId: number, limit?: number): Promise<Message[]>;
 
@@ -3180,6 +3182,29 @@ export class DatabaseStorage implements IStorage {
       .where(eq(conversations.userId, userId))
       .orderBy(desc(conversations.createdAt))
       .limit(limit);
+  }
+
+  async deleteConversation(id: number, userId: string): Promise<boolean> {
+    // Ownership check first so users can't delete another user's threads.
+    const owned = await db.select({ id: conversations.id })
+      .from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+      .limit(1);
+    if (owned.length === 0) return false;
+    // No FK cascade on messages.conversationId — delete children first.
+    await db.delete(messages).where(eq(messages.conversationId, id));
+    await db.delete(conversations).where(eq(conversations.id, id));
+    return true;
+  }
+
+  async renameConversation(id: number, userId: string, title: string): Promise<Conversation | undefined> {
+    const trimmed = title.trim().slice(0, 200);
+    if (!trimmed) return undefined;
+    const [updated] = await db.update(conversations)
+      .set({ title: trimmed })
+      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+      .returning();
+    return updated;
   }
 
   async addMessage(input: InsertMessage): Promise<Message> {

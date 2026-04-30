@@ -139,6 +139,11 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
   - **Database**: `white_label_configs` table stores research data, brand colors, logo URLs, currency, locale, hero image, favicon, tagline, competitors, regulatory body, and application status
   - **Routes**: `/api/white-label/research`, `/api/white-label/upload-documents`, `/api/white-label/apply/:id`, `/api/white-label/switch/:id`, `/api/white-label/config/:id`, `/api/white-label/active`, `/api/white-label/favicon`, `/api/white-label/configs`
 
+## Recent Changes (Apr 2026)
+
+- **Ask the PM — full-screen Vercel AI Chatbot redesign**: The floating popover was replaced with a full-screen accessible dialog (`client/src/components/FullScreenChat.tsx`). Left sidebar lists past conversations (mobile drawer + desktop collapsible), centered max-w-3xl message column with autosizing composer (Enter sends / Shift+Enter newline / Stop button while streaming), hero greeting with 4 suggestion cards in the empty state. Switching threads, starting a new chat, and deleting a conversation all call `stop()` first to avoid stale-stream persistence. `useAIChat.reset()` now takes `{rememberCleared}` so sidebar navigation no longer poisons the "implicit history load" used by other AIChat consumers (AgentCommandCenter). New endpoints: `GET /api/ai/chat/conversations`, `PATCH /api/ai/chat/conversations/:id`, `DELETE /api/ai/chat/conversations/:id` — all ownership-checked; `storage.deleteConversation` cascades child messages first because there is no FK ON DELETE CASCADE.
+- **Ask the PM — entire-dataset context**: `buildAIChatSystemPrompt()` now also includes OKRs (with key results), KPIs and active interventions on top of projects/themes/streams/epics/ARTs/divisions, so the model can answer dataset-wide questions ("OKR progress this quarter", "which KPIs are off-target", "active interventions").
+
 ## Recent Changes (Feb 2026)
 
 - **AI Output Database Persistence**: All AI-generated outputs now saved to PostgreSQL:
