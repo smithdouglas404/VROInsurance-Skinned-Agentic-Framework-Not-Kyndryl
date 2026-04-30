@@ -13,6 +13,7 @@ import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAIChat, getMessageText } from "@/hooks/useAIChat";
 import {
   Brain,
   MessageSquare,
@@ -75,13 +76,6 @@ interface AgentMessage {
   agentColor: string;
   message: string;
   type: 'analysis' | 'recommendation' | 'question' | 'agreement' | 'action';
-}
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
 }
 
 async function fetchInterventions(): Promise<RiskIntervention[]> {
@@ -184,9 +178,10 @@ export default function AgentCommandCenterPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("interventions");
   const [selectedProject, setSelectedProject] = useState("all");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
+  const { messages: chatMessages, sendText: sendChat, isLoading: isTyping } = useAIChat({
+    pageContext: { pageType: 'portfolio' },
+  });
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
@@ -298,48 +293,11 @@ export default function AgentCommandCenterPage() {
     }
   };
 
-  const handleSendChat = async () => {
-    if (!chatInput.trim()) return;
-    
-    const userMessage: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      role: 'user',
-      content: chatInput,
-      timestamp: new Date()
-    };
-    setChatMessages(prev => [...prev, userMessage]);
+  const handleSendChat = (overrideText?: string) => {
+    const text = (overrideText ?? chatInput).trim();
+    if (!text || isTyping) return;
     setChatInput("");
-    setIsTyping(true);
-
-    try {
-      const response = await fetch('/api/ai/ask-pm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          question: chatInput, 
-          pageContext: { pageType: 'portfolio' }
-        })
-      });
-      
-      const data = await response.json();
-      const assistantMessage: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        role: 'assistant',
-        content: data.response || data.answer || 'I apologize, but I was unable to process your request.',
-        timestamp: new Date()
-      };
-      setChatMessages(prev => [...prev, assistantMessage]);
-    } catch (error) {
-      const errorMessage: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        role: 'assistant',
-        content: 'Sorry, I encountered an error. Please try again.',
-        timestamp: new Date()
-      };
-      setChatMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsTyping(false);
-    }
+    sendChat(text);
   };
 
   const handleRefreshDiscussions = () => {
@@ -961,8 +919,8 @@ export default function AgentCommandCenterPage() {
                             key={i}
                             className="w-full text-left p-3 text-sm bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200 transition-colors"
                             onClick={() => {
-                              setChatInput(q);
-                              handleSendChat();
+                              setChatInput("");
+                              handleSendChat(q);
                             }}
                             data-testid={`suggested-q-${i}`}
                           >
@@ -973,39 +931,40 @@ export default function AgentCommandCenterPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {chatMessages.map(message => (
-                        <motion.div
-                          key={message.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
-                        >
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                            message.role === 'user' 
-                              ? 'bg-blue-600' 
-                              : 'bg-gradient-to-r from-purple-600 to-indigo-600'
-                          }`}>
-                            {message.role === 'user' 
-                              ? <User className="h-5 w-5 text-white" />
-                              : <Bot className="h-5 w-5 text-white" />
-                            }
-                          </div>
-                          <div className={`flex-1 p-4 rounded-xl max-w-[80%] ${
-                            message.role === 'user'
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
-                          }`}>
-                            {message.role === 'assistant' ? (
-                              <MarkdownRenderer content={message.content} />
-                            ) : (
-                              <p className="text-sm">{message.content}</p>
-                            )}
-                            <p className={`text-xs mt-2 ${message.role === 'user' ? 'text-blue-200' : 'text-gray-400'}`}>
-                              {message.timestamp.toLocaleTimeString()}
-                            </p>
-                          </div>
-                        </motion.div>
-                      ))}
+                      {chatMessages.map(message => {
+                        const text = getMessageText(message);
+                        return (
+                          <motion.div
+                            key={message.id}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
+                            data-testid={`page-chat-message-${message.id}`}
+                          >
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+                              message.role === 'user'
+                                ? 'bg-blue-600'
+                                : 'bg-gradient-to-r from-purple-600 to-indigo-600'
+                            }`}>
+                              {message.role === 'user'
+                                ? <User className="h-5 w-5 text-white" />
+                                : <Bot className="h-5 w-5 text-white" />
+                              }
+                            </div>
+                            <div className={`flex-1 p-4 rounded-xl max-w-[80%] ${
+                              message.role === 'user'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
+                            }`}>
+                              {message.role === 'assistant' ? (
+                                <MarkdownRenderer content={text} />
+                              ) : (
+                                <p className="text-sm">{text}</p>
+                              )}
+                            </div>
+                          </motion.div>
+                        );
+                      })}
                       {isTyping && (
                         <div className="flex gap-3">
                           <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center">
@@ -1035,7 +994,7 @@ export default function AgentCommandCenterPage() {
                       data-testid="input-chat"
                     />
                     <Button
-                      onClick={handleSendChat}
+                      onClick={() => handleSendChat()}
                       disabled={!chatInput.trim() || isTyping}
                       className="bg-purple-600 hover:bg-purple-700"
                       data-testid="btn-send-chat"

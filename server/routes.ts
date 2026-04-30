@@ -29,7 +29,9 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
   }
 }
 import { registerCoPilotRoutes } from "./copilot";
-import { askPM } from "./askPM";
+import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
+import { streamText, convertToModelMessages, type UIMessage } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireRole } from "./roleMiddleware";
@@ -324,7 +326,7 @@ export async function registerRoutes(
   });
 
   // Chat message persistence endpoints
-  app.get("/api/chat/messages/:sessionId", async (req, res) => {
+  app.get("/api/chat/messages/:sessionId", isAuthenticated, async (req, res) => {
     try {
       const { sessionId } = req.params;
       const limit = parseInt(req.query.limit as string) || 100;
@@ -355,7 +357,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/chat/sessions", async (req, res) => {
+  app.get("/api/chat/sessions", isAuthenticated, async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 20;
       const sessions = await storage.getChatSessions(limit);
@@ -874,108 +876,161 @@ export async function registerRoutes(
     }
   });
 
-  const askPMSchema = z.object({
-    question: z.string().min(1, "Question is required").max(500, "Question too long"),
+  // Streaming AI Chat endpoint powered by Vercel AI SDK (`ai` package).
+  // Accepts UIMessage[] from `useChat` on the client, persists conversation
+  // history into the legacy chat_messages table (keyed by sessionId), runs
+  // the action-keyword cascade scan against the latest user turn, and pipes
+  // a UIMessageStream back so the client renders incremental tokens.
+  const aiChatBodySchema = z.object({
+    messages: z.array(z.any()).min(1, "messages required"),
     sessionId: z.string().optional(),
     pageContext: z.object({
       pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'segment', 'other']).optional(),
       entityId: z.string().optional(),
       entityName: z.string().optional(),
       businessUnit: z.string().optional()
-    }).optional()
+    }).optional(),
   });
 
-  app.post("/api/ai/ask-pm", isAuthenticated, async (req, res) => {
+  function extractUIMessageText(msg: any): string {
+    if (!msg) return '';
+    if (Array.isArray(msg.parts)) {
+      return msg.parts
+        .filter((p: any) => p && p.type === 'text' && typeof p.text === 'string')
+        .map((p: any) => p.text)
+        .join('');
+    }
+    if (typeof msg.content === 'string') return msg.content;
+    return '';
+  }
+
+  app.post("/api/ai/chat", isAuthenticated, async (req, res) => {
+    const parsed = aiChatBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0].message });
+    }
+
+    const { messages, pageContext, sessionId } = parsed.data;
+    const uiMessages = messages as UIMessage[];
+    const chatSessionId = sessionId || `session-${Date.now()}`;
+
+    // Persist the latest user turn (the one that triggered this request).
+    const lastMsg = uiMessages[uiMessages.length - 1];
+    const userText = extractUIMessageText(lastMsg);
+    if (lastMsg?.role === 'user' && userText) {
+      try {
+        await storage.createChatMessage({
+          sessionId: chatSessionId,
+          role: 'user',
+          content: userText,
+          pageContext: pageContext ? JSON.stringify(pageContext) : null,
+        });
+      } catch (persistErr) {
+        console.error('[AI Chat] Failed to persist user message:', persistErr);
+      }
+    }
+
+    // Action-keyword cascade scan on the latest user turn. If matched and we
+    // have an entity in context, create an intervention + discussion now and
+    // ship the IDs back to the client via UIMessage metadata so the chat UI
+    // can deep-link to them.
+    let agentCascade: { interventionId: string; discussionId: string } | null = null;
+    const actionKeywords = ['increase budget', 'extend deadline', 'reallocate', 'add resources', 'change priority', 'escalate', 'approve', 'delay', 'accelerate'];
+    const questionLower = userText.toLowerCase();
+    const triggersAction = actionKeywords.some(keyword => questionLower.includes(keyword));
+    if (triggersAction && pageContext?.entityId && pageContext?.entityName) {
+      const interventionType = questionLower.includes('budget') ? 'budget'
+        : questionLower.includes('deadline') || questionLower.includes('delay') ? 'timeline'
+        : questionLower.includes('resource') ? 'resource' : 'quality';
+      try {
+        const chatCfgId = await getActiveConfigId();
+        const intervention = await storage.createIntervention({
+          type: interventionType,
+          severity: 'medium',
+          title: `PM Chat Action: ${pageContext.entityName}`,
+          description: `Action requested via PM Chat: "${userText.substring(0, 100)}..."`,
+          projectId: pageContext.entityId,
+          projectName: pageContext.entityName,
+          confidence: '0.85',
+          suggestedAction: `Review and approve the requested change for ${pageContext.entityName}.`,
+          impact: 'Impact analysis pending - review recommended.',
+          status: 'pending',
+          agentSource: 'PM Chat Assistant',
+          configId: chatCfgId,
+        });
+        const discussion = await storage.createDiscussion({
+          topic: `PM Chat Request: ${pageContext.entityName}`,
+          status: 'active',
+          projectId: pageContext.entityId,
+          projectName: pageContext.entityName,
+          priority: 'medium',
+        });
+        await storage.addDiscussionMessage({
+          discussionId: discussion.id,
+          agentId: 'pm-chat',
+          agentName: 'PM Chat Assistant',
+          content: `User requested: "${userText}". AI analysis provided. Recommending agent review.`,
+          messageType: 'analysis',
+        });
+        await storage.addDiscussionMessage({
+          discussionId: discussion.id,
+          agentId: 'integrated-management',
+          agentName: 'Integrated Management Agent',
+          content: `Acknowledged. Evaluating impact on portfolio and dependent projects.`,
+          messageType: 'agreement',
+        });
+        agentCascade = { interventionId: intervention.id, discussionId: discussion.id };
+        console.log(`PM Chat triggered agent cascade for ${pageContext.entityName}`);
+      } catch (cascadeError) {
+        console.error('Failed to create agent cascade:', cascadeError);
+      }
+    }
+
     try {
-      const parsed = askPMSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: parsed.error.errors[0].message });
-      }
+      const systemPrompt = await buildAIChatSystemPrompt(pageContext);
+      const currencySymbol = getCurrentCurrencySymbol();
 
-      const { question, pageContext, sessionId } = parsed.data;
-      const chatSessionId = sessionId || `session-${Date.now()}`;
-
-      await storage.createChatMessage({
-        sessionId: chatSessionId,
-        role: 'user',
-        content: question,
-        pageContext: pageContext ? JSON.stringify(pageContext) : null,
+      const anthropic = createAnthropic({
+        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
       });
 
-      const response = await askPM(question, pageContext);
-
-      await storage.createChatMessage({
-        sessionId: chatSessionId,
-        role: 'assistant',
-        content: response,
-        pageContext: pageContext ? JSON.stringify(pageContext) : null,
+      const modelMessages = await convertToModelMessages(uiMessages);
+      const result = streamText({
+        model: anthropic('claude-sonnet-4-5'),
+        system: systemPrompt,
+        messages: modelMessages,
+        onFinish: async ({ text }) => {
+          try {
+            const corrected = applyCurrencyToText(text, currencySymbol);
+            await storage.createChatMessage({
+              sessionId: chatSessionId,
+              role: 'assistant',
+              content: corrected,
+              pageContext: pageContext ? JSON.stringify(pageContext) : null,
+            });
+          } catch (persistErr) {
+            console.error('[AI Chat] Failed to persist assistant message:', persistErr);
+          }
+        },
       });
-      
-      // Detect action keywords in user question and create agent cascade
-      const actionKeywords = ['increase budget', 'extend deadline', 'reallocate', 'add resources', 'change priority', 'escalate', 'approve', 'delay', 'accelerate'];
-      const questionLower = question.toLowerCase();
-      const triggersAction = actionKeywords.some(keyword => questionLower.includes(keyword));
-      
-      let agentCascade = null;
-      if (triggersAction && pageContext?.entityId && pageContext?.entityName) {
-        // Create an intervention based on PM Chat action
-        const interventionType = questionLower.includes('budget') ? 'budget' : 
-                                 questionLower.includes('deadline') || questionLower.includes('delay') ? 'timeline' :
-                                 questionLower.includes('resource') ? 'resource' : 'quality';
-        
-        try {
-          const chatCfgId = await getActiveConfigId();
-          const intervention = await storage.createIntervention({
-            type: interventionType,
-            severity: 'medium',
-            title: `PM Chat Action: ${pageContext.entityName}`,
-            description: `Action requested via PM Chat: "${question.substring(0, 100)}..."`,
-            projectId: pageContext.entityId,
-            projectName: pageContext.entityName,
-            confidence: '0.85',
-            suggestedAction: `Review and approve the requested change for ${pageContext.entityName}.`,
-            impact: 'Impact analysis pending - review recommended.',
-            status: 'pending',
-            agentSource: 'PM Chat Assistant',
-            configId: chatCfgId,
-          });
-          
-          // Also create a discussion about this action
-          const discussion = await storage.createDiscussion({
-            topic: `PM Chat Request: ${pageContext.entityName}`,
-            status: 'active',
-            projectId: pageContext.entityId,
-            projectName: pageContext.entityName,
-            priority: 'medium'
-          });
-          
-          await storage.addDiscussionMessage({
-            discussionId: discussion.id,
-            agentId: 'pm-chat',
-            agentName: 'PM Chat Assistant',
-            content: `User requested: "${question}". AI analysis provided. Recommending agent review.`,
-            messageType: 'analysis'
-          });
-          
-          await storage.addDiscussionMessage({
-            discussionId: discussion.id,
-            agentId: 'integrated-management',
-            agentName: 'Integrated Management Agent',
-            content: `Acknowledged. Evaluating impact on portfolio and dependent projects.`,
-            messageType: 'agreement'
-          });
-          
-          agentCascade = { interventionId: intervention.id, discussionId: discussion.id };
-          console.log(`PM Chat triggered agent cascade for ${pageContext.entityName}`);
-        } catch (cascadeError) {
-          console.error('Failed to create agent cascade:', cascadeError);
-        }
-      }
-      
-      res.json({ response, agentCascade, sessionId: chatSessionId });
+
+      result.pipeUIMessageStreamToResponse(res, {
+        messageMetadata: ({ part }) => {
+          if (part.type === 'finish') {
+            return { sessionId: chatSessionId, agentCascade };
+          }
+        },
+        onError: (err) => {
+          console.error('[AI Chat] stream error:', err);
+          return err instanceof Error ? err.message : String(err);
+        },
+      });
     } catch (error: any) {
-      console.error("Ask PM error:", error);
-      res.status(500).json({ error: error.message || "Failed to get AI response" });
+      console.error('[AI Chat] error:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: error.message || 'Failed to start AI chat stream' });
+      }
     }
   });
 

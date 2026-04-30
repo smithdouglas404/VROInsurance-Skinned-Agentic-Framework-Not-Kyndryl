@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
-import { 
-  MessageCircle, 
-  Send, 
-  Bot, 
-  User, 
+import {
+  MessageCircle,
+  Send,
+  Bot,
+  User,
   Loader2,
   Sparkles,
   X,
@@ -26,16 +26,27 @@ import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
 import { parseActionIntent, buildScenario, dispatchAgentCascade, type ActionScenario } from "@/lib/agentCascade";
 import { emitAgentIntervention } from "@/lib/commandCenterBridge";
 import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
+import { useAIChat, getMessageText, type AIChatPageContext } from "@/hooks/useAIChat";
+import type { UIMessage } from "ai";
 
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
-  actionScenario?: ActionScenario;
-  isActionConfirmation?: boolean;
+// PageContext from the app may carry pageType values our chat endpoint
+// doesn't model (e.g. 'overview', 'tool', 'framework'). Coerce them to
+// 'other' so the server-side Zod schema accepts the request.
+const ALLOWED_CHAT_PAGE_TYPES: ReadonlyArray<NonNullable<AIChatPageContext['pageType']>> =
+  ['dashboard', 'division', 'project', 'portfolio', 'segment', 'other'];
+function toChatPageType(raw?: string): AIChatPageContext['pageType'] {
+  if (!raw) return undefined;
+  return (ALLOWED_CHAT_PAGE_TYPES as ReadonlyArray<string>).includes(raw)
+    ? (raw as AIChatPageContext['pageType'])
+    : 'other';
 }
 
+// We tag client-only confirmation messages with a metadata flag so the
+// renderer can show the Yes/Cancel buttons. These messages are appended
+// directly to the useChat state and never hit the streaming endpoint.
+interface ActionMetadata {
+  actionScenario?: ActionScenario;
+}
 
 export function AskPMChat() {
   const [, setLocation] = useLocation();
@@ -53,50 +64,35 @@ export function AskPMChat() {
       setIsOpenLocal(false);
     }
   }, [chatOpenCtx]);
+
   const [isExpanded, setIsExpanded] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
   const [pendingAction, setPendingAction] = useState<ActionScenario | null>(null);
-  const [sessionId, setSessionId] = useState(() => `session-${Date.now()}`);
-  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  
+
   const suggestedQuestions = getSuggestedQuestions(context);
 
-  useEffect(() => {
-    if (isOpen && !historyLoaded) {
-      fetch(`/api/chat/sessions?limit=1`)
-        .then(res => res.json())
-        .then(sessions => {
-          if (sessions.length > 0) {
-            const prevSessionId = sessions[0].sessionId;
-            setSessionId(prevSessionId);
-            return fetch(`/api/chat/messages/${prevSessionId}?limit=50`);
-          }
-          return null;
-        })
-        .then(res => res?.json())
-        .then(dbMessages => {
-          if (dbMessages && dbMessages.length > 0) {
-            const restored: Message[] = dbMessages.map((m: any) => ({
-              id: m.id,
-              role: m.role as 'user' | 'assistant',
-              content: m.content,
-              timestamp: new Date(m.createdAt),
-            }));
-            setMessages(restored);
-          }
-          setHistoryLoaded(true);
-        })
-        .catch(err => {
-          console.warn('Failed to load chat history:', err);
-          setHistoryLoaded(true);
-        });
-    }
-  }, [isOpen, historyLoaded]);
-  
+  const { messages, sendText, setMessages, isLoading, reset } = useAIChat({
+    pageContext: {
+      pageType: toChatPageType(context.pageType),
+      entityId: context.entityId,
+      entityName: context.entityName,
+      businessUnit: context.businessUnit,
+    },
+    loadHistory: isOpen,
+  });
+
+  const appendLocalMessage = (role: 'user' | 'assistant', text: string, metadata?: ActionMetadata) => {
+    const msg: UIMessage = {
+      id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      role,
+      parts: [{ type: 'text', text }],
+      ...(metadata ? { metadata: metadata as any } : {}),
+    };
+    setMessages(prev => [...prev, msg]);
+  };
+
   const handleNavigate = (path: string) => {
     setLocation(path);
     setIsOpen(false);
@@ -104,24 +100,12 @@ export function AskPMChat() {
 
   const handleConfirmAction = async () => {
     if (!pendingAction) return;
-    
-    const confirmMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: 'Yes, confirm',
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, confirmMessage]);
-    
-    const executingMessage: Message = {
-      id: `assistant-${Date.now()}`,
-      role: 'assistant',
-      content: `Executing: ${pendingAction.trigger}...\n\nWatch the notifications as agents coordinate the changes.`,
-      timestamp: new Date(),
-      isActionConfirmation: true
-    };
-    setMessages(prev => [...prev, executingMessage]);
-    
+    appendLocalMessage('user', 'Yes, confirm');
+    appendLocalMessage(
+      'assistant',
+      `Executing: ${pendingAction.trigger}...\n\nWatch the notifications as agents coordinate the changes.`
+    );
+
     await emitAgentIntervention({
       type: 'resource',
       severity: 'medium',
@@ -134,39 +118,20 @@ export function AskPMChat() {
       impact: 'Action confirmed and executed via PM Chat interface.',
       agentSource: 'PM Chat'
     });
-    
+
     await dispatchAgentCascade(pendingAction);
-    
-    const completedMessage: Message = {
-      id: `assistant-complete-${Date.now()}`,
-      role: 'assistant',
-      content: `All agent actions completed successfully. The changes have been applied and all stakeholders have been notified.`,
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, completedMessage]);
-    
+
+    appendLocalMessage(
+      'assistant',
+      `All agent actions completed successfully. The changes have been applied and all stakeholders have been notified.`
+    );
     setPendingAction(null);
   };
 
   const handleCancelAction = () => {
     if (!pendingAction) return;
-    
-    const cancelMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: 'Cancel',
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, cancelMessage]);
-    
-    const cancelledMessage: Message = {
-      id: `assistant-${Date.now()}`,
-      role: 'assistant',
-      content: 'Action cancelled. No changes were made.',
-      timestamp: new Date()
-    };
-    setMessages(prev => [...prev, cancelledMessage]);
-    
+    appendLocalMessage('user', 'Cancel');
+    appendLocalMessage('assistant', 'Action cancelled. No changes were made.');
     setPendingAction(null);
   };
 
@@ -186,77 +151,29 @@ export function AskPMChat() {
     const messageText = question || input.trim();
     if (!messageText || isLoading) return;
 
-    const userMessage: Message = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: messageText,
-      timestamp: new Date()
-    };
-
-    setMessages(prev => [...prev, userMessage]);
-    setInput("");
-    setIsLoading(true);
-
     const actionIntent = parseActionIntent(messageText, { entityName: context.entityName, entityId: context.entityId });
-    
     if (actionIntent) {
       const scenario = buildScenario(actionIntent.scenarioType, actionIntent.params);
       if (scenario) {
-        const confirmMessage: Message = {
-          id: `assistant-${Date.now()}`,
-          role: 'assistant',
-          content: `**Action Detected:** ${scenario.trigger}\n\n${scenario.confirmMessage}\n\n**This will trigger the following agent actions:**\n${scenario.actions.map(a => `• ${a.icon} ${a.agentName}: ${a.action}`).join('\n')}\n\nWould you like me to proceed?`,
-          timestamp: new Date(),
-          actionScenario: scenario
-        };
-        setMessages(prev => [...prev, confirmMessage]);
+        appendLocalMessage('user', messageText);
+        appendLocalMessage(
+          'assistant',
+          `**Action Detected:** ${scenario.trigger}\n\n${scenario.confirmMessage}\n\n**This will trigger the following agent actions:**\n${scenario.actions.map(a => `• ${a.icon} ${a.agentName}: ${a.action}`).join('\n')}\n\nWould you like me to proceed?`,
+          { actionScenario: scenario }
+        );
         setPendingAction(scenario);
-        setIsLoading(false);
+        setInput("");
         return;
       }
     }
 
-    try {
-      const response = await fetch('/api/ai/ask-pm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          question: messageText,
-          sessionId,
-          pageContext: {
-            pageType: context.pageType,
-            entityId: context.entityId,
-            entityName: context.entityName,
-            businessUnit: context.businessUnit
-          }
-        })
-      });
+    setInput("");
+    sendText(messageText);
+  };
 
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to get response');
-      }
-
-      const assistantMessage: Message = {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        content: data.response,
-        timestamp: new Date()
-      };
-
-      setMessages(prev => [...prev, assistantMessage]);
-    } catch (error: any) {
-      const errorMessage: Message = {
-        id: `error-${Date.now()}`,
-        role: 'assistant',
-        content: `Sorry, I encountered an error: ${error.message}. Please try again.`,
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsLoading(false);
-    }
+  const handleClear = () => {
+    reset();
+    setPendingAction(null);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -289,8 +206,8 @@ export function AskPMChat() {
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       className={`fixed z-50 ${
-        isExpanded 
-          ? 'inset-4' 
+        isExpanded
+          ? 'inset-4'
           : `bottom-20 right-4 w-[calc(100vw-2rem)] max-w-[420px] h-[min(600px,calc(100vh-6rem))] ${notificationPanelOpen ? 'max-md:right-auto max-md:left-4' : ''}`
       } transition-all duration-300`}
     >
@@ -310,7 +227,7 @@ export function AskPMChat() {
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 text-white hover:bg-white/20"
-                  onClick={() => { setMessages([]); setPendingAction(null); }}
+                  onClick={handleClear}
                   title="Clear conversation"
                   data-testid="button-clear-ask-pm"
                 >
@@ -349,7 +266,7 @@ export function AskPMChat() {
                   <Sparkles className="h-12 w-12 text-purple-400 mx-auto mb-3" />
                   <h3 className="font-semibold text-gray-800 mb-2">Welcome to Ask the PM</h3>
                   <p className="text-sm text-gray-600">
-                    I have access to all {projects.length} projects in your portfolio. 
+                    I have access to all {projects.length} projects in your portfolio.
                     Ask me about dependencies, status, risks, or anything else!
                   </p>
                 </div>
@@ -369,71 +286,73 @@ export function AskPMChat() {
               </div>
             ) : (
               <div className="space-y-4">
-                {messages.map(message => (
-                  <motion.div
-                    key={message.id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
-                  >
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      message.role === 'user' 
-                        ? 'bg-blue-600' 
-                        : 'bg-gradient-to-r from-purple-600 to-indigo-600'
-                    }`}>
-                      {message.role === 'user' 
-                        ? <User className="h-4 w-4 text-white" />
-                        : <Bot className="h-4 w-4 text-white" />
-                      }
-                    </div>
-                    <div className={`flex-1 p-3 rounded-lg ${
-                      message.role === 'user'
-                        ? 'bg-blue-600 text-white'
-                        : message.actionScenario 
-                          ? 'bg-amber-50 border-2 border-amber-300 text-gray-800 shadow-sm'
-                          : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
-                    }`}>
-                      {message.role === 'assistant' ? (
-                        <MarkdownRenderer content={message.content} onNavigate={handleNavigate} />
-                      ) : (
-                        <div className="text-sm">{message.content}</div>
-                      )}
-                      {message.actionScenario && pendingAction && (
-                        <div className="flex gap-2 mt-3 pt-3 border-t border-amber-200">
-                          <Button 
-                            size="sm" 
-                            className="bg-green-600 hover:bg-green-700 text-white"
-                            onClick={handleConfirmAction}
-                            data-testid="button-confirm-action"
-                          >
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                            Yes, Proceed
-                          </Button>
-                          <Button 
-                            size="sm" 
-                            variant="outline"
-                            className="border-red-300 text-red-600 hover:bg-red-50"
-                            onClick={handleCancelAction}
-                            data-testid="button-cancel-action"
-                          >
-                            <AlertCircle className="h-4 w-4 mr-1" />
-                            Cancel
-                          </Button>
-                        </div>
-                      )}
-                      <div className={`text-xs mt-2 ${
-                        message.role === 'user' ? 'text-blue-200' : 'text-gray-400'
+                {messages.map(message => {
+                  const text = getMessageText(message);
+                  const meta = (message as any).metadata as ActionMetadata | undefined;
+                  const actionScenario = meta?.actionScenario;
+                  return (
+                    <motion.div
+                      key={message.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className={`flex gap-3 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}
+                      data-testid={`message-${message.role}-${message.id}`}
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        message.role === 'user'
+                          ? 'bg-blue-600'
+                          : 'bg-gradient-to-r from-purple-600 to-indigo-600'
                       }`}>
-                        {message.timestamp.toLocaleTimeString()}
+                        {message.role === 'user'
+                          ? <User className="h-4 w-4 text-white" />
+                          : <Bot className="h-4 w-4 text-white" />
+                        }
                       </div>
-                    </div>
-                  </motion.div>
-                ))}
+                      <div className={`flex-1 p-3 rounded-lg ${
+                        message.role === 'user'
+                          ? 'bg-blue-600 text-white'
+                          : actionScenario
+                            ? 'bg-amber-50 border-2 border-amber-300 text-gray-800 shadow-sm'
+                            : 'bg-white border border-gray-200 text-gray-800 shadow-sm'
+                      }`}>
+                        {message.role === 'assistant' ? (
+                          <MarkdownRenderer content={text} onNavigate={handleNavigate} />
+                        ) : (
+                          <div className="text-sm">{text}</div>
+                        )}
+                        {actionScenario && pendingAction && (
+                          <div className="flex gap-2 mt-3 pt-3 border-t border-amber-200">
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                              onClick={handleConfirmAction}
+                              data-testid="button-confirm-action"
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Yes, Proceed
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-red-300 text-red-600 hover:bg-red-50"
+                              onClick={handleCancelAction}
+                              data-testid="button-cancel-action"
+                            >
+                              <AlertCircle className="h-4 w-4 mr-1" />
+                              Cancel
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })}
                 {isLoading && (
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     className="flex gap-3"
+                    data-testid="ask-pm-loading"
                   >
                     <div className="w-8 h-8 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center">
                       <Loader2 className="h-4 w-4 text-white animate-spin" />
@@ -456,7 +375,7 @@ export function AskPMChat() {
                 variant="outline"
                 size="sm"
                 className="w-full mb-2 text-purple-600 border-purple-200 hover:bg-purple-50"
-                onClick={() => { setMessages([]); setPendingAction(null); }}
+                onClick={handleClear}
                 data-testid="button-new-chat"
               >
                 <RotateCcw className="h-3 w-3 mr-2" />

@@ -35,6 +35,7 @@ import { interventionEvents } from '@/lib/interventionEvents';
 import { useConfirmationToast } from '@/hooks/useConfirmationToast';
 import { TraceabilityDrawer } from '@/components/TraceabilityDrawer';
 import { usePMOProjects } from '@/hooks/usePortfolioData';
+import { useAIChat, getMessageText, type AIChatPageContext } from '@/hooks/useAIChat';
 
 interface RiskIntervention {
   id: string;
@@ -58,13 +59,6 @@ interface AgentMessage {
   agentColor: string;
   message: string;
   type: 'analysis' | 'recommendation' | 'question' | 'agreement' | 'action';
-}
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
 }
 
 const AGENT_COLORS: Record<string, string> = {
@@ -161,9 +155,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [interventions, setInterventions] = useState<RiskIntervention[]>([]);
   const [selectedIntervention, setSelectedIntervention] = useState<RiskIntervention | null>(null);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
   const [discussionMessages, setDiscussionMessages] = useState<AgentMessage[]>([]);
   const [isDiscussionPlaying, setIsDiscussionPlaying] = useState(true);
   const [discussionIndex, setDiscussionIndex] = useState(0);
@@ -173,6 +165,17 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   const { showConfirmation, selectedCode, drawerOpen, setDrawerOpen } = useConfirmationToast();
   const { pmoProjects } = usePMOProjects();
   const projects = pmoProjects.map(p => ({ id: p.id, name: p.name, status: p.status }));
+
+  const chatPageContext: AIChatPageContext = selectedProject === 'all'
+    ? { pageType: 'portfolio' }
+    : {
+        pageType: 'project',
+        entityId: selectedProject,
+        entityName: projects.find(p => p.id === selectedProject)?.name,
+      };
+  const { messages: chatMessages, sendText: sendChat, isLoading: isTyping, reset: resetChat } = useAIChat({
+    pageContext: chatPageContext,
+  });
 
   // Fetch interventions from database
   const fetchInterventions = useCallback(async () => {
@@ -342,48 +345,11 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
     });
   }, [interventions, selectedIntervention, showConfirmation]);
 
-  const handleSendChat = async () => {
-    if (!chatInput.trim()) return;
-    
-    const userMessage: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      role: 'user',
-      content: chatInput,
-      timestamp: new Date()
-    };
-    setChatMessages(prev => [...prev, userMessage]);
+  const handleSendChat = () => {
+    const text = chatInput.trim();
+    if (!text || isTyping) return;
     setChatInput('');
-    setIsTyping(true);
-
-    try {
-      const response = await fetch('/api/ai/ask-pm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          question: chatInput, 
-          projectContext: selectedProject !== 'all' ? projects.find(p => p.id === selectedProject)?.name : undefined 
-        })
-      });
-      
-      const data = await response.json();
-      const assistantMessage: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        role: 'assistant',
-        content: data.answer || 'I apologize, but I was unable to process your request.',
-        timestamp: new Date()
-      };
-      setChatMessages(prev => [...prev, assistantMessage]);
-    } catch (error) {
-      const errorMessage: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        role: 'assistant',
-        content: 'Sorry, I encountered an error. Please try again.',
-        timestamp: new Date()
-      };
-      setChatMessages(prev => [...prev, errorMessage]);
-    } finally {
-      setIsTyping(false);
-    }
+    sendChat(text);
   };
 
   const handleRestartDiscussion = () => {
@@ -849,27 +815,30 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {chatMessages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                        data-testid={`chat-message-${msg.id}`}
-                      >
+                    {chatMessages.map((msg) => {
+                      const text = getMessageText(msg);
+                      return (
                         <div
-                          className={`max-w-[80%] rounded-lg p-3 ${
-                            msg.role === 'user'
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-gray-100 text-gray-900'
-                          }`}
+                          key={msg.id}
+                          className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                          data-testid={`chat-message-${msg.id}`}
                         >
-                          {msg.role === 'assistant' ? (
-                            <MarkdownRenderer content={msg.content} />
-                          ) : (
-                            <p className="text-sm">{msg.content}</p>
-                          )}
+                          <div
+                            className={`max-w-[80%] rounded-lg p-3 ${
+                              msg.role === 'user'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-gray-100 text-gray-900'
+                            }`}
+                          >
+                            {msg.role === 'assistant' ? (
+                              <MarkdownRenderer content={text} />
+                            ) : (
+                              <p className="text-sm">{text}</p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {isTyping && (
                       <div className="flex justify-start" data-testid="chat-typing-indicator">
                         <div className="bg-gray-100 rounded-lg p-3">

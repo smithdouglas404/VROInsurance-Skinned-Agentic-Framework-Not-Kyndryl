@@ -1,14 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { storage, getServerCurrencySymbol } from './storage';
+import { generateText } from 'ai';
+import { createAnthropic } from '@ai-sdk/anthropic';
 
 function cs() { return getServerCurrencySymbol(); }
 
-const anthropic = new Anthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
-
-// Build SAFe 6.0 hierarchy context from database
 async function buildSAFe6Context(): Promise<string> {
   const [
     strategicThemes,
@@ -54,10 +49,9 @@ ${divisions.slice(0, 6).map(d => {
   return portfolioSummary + artSummary + divisionSummary;
 }
 
-// Build project context from database
 async function buildProjectContext(): Promise<string> {
   const projects = await storage.getProjects();
-  
+
   const totalBudget = projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal || '0') || 0), 0);
   const totalSpent = projects.reduce((sum, p) => sum + (parseFloat(p.budgetSpent || '0') || 0), 0);
   const greenCount = projects.filter(p => p.status === 'green' || p.status === 'active').length;
@@ -99,13 +93,13 @@ export interface PageContext {
   businessUnit?: string;
 }
 
-export async function askPM(question: string, pageContext?: PageContext): Promise<string> {
+export async function buildAIChatSystemPrompt(pageContext?: PageContext): Promise<string> {
   const [projectContext, safeContext, companyData] = await Promise.all([
     buildProjectContext(),
     buildSAFe6Context(),
     storage.getCompanyOverview()
   ]);
-  
+
   let contextHint = '';
   if (pageContext) {
     if (pageContext.pageType === 'division' && pageContext.entityName) {
@@ -123,12 +117,11 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
       contextHint = `\n\nCURRENT CONTEXT: The user is on the main dashboard. If they ask about "the project" or "this project" without specifying which one, ask them to clarify which project they mean.`;
     }
   }
-  
+
   const companyName = companyData?.companyName || 'Insurance Group';
-  
   const currencySymbol = cs();
-  
-  const systemPrompt = `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
+
+  return `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 
 All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context.
 
@@ -154,34 +147,31 @@ ${projectContext}
 
 SAFe 6.0 HIERARCHY CONTEXT (from database):
 ${safeContext}${contextHint}`;
-
-  try {
-    const message = await anthropic.messages.create({
-      model: "claude-sonnet-4-5",
-      max_tokens: 2048,
-      messages: [
-        {
-          role: "user",
-          content: question
-        }
-      ],
-      system: systemPrompt
-    });
-
-    const textContent = message.content.find(block => block.type === 'text');
-    let responseText = textContent ? textContent.text : 'I could not generate a response. Please try again.';
-    if (currencySymbol !== '€') {
-      responseText = responseText.replace(/€/g, currencySymbol);
-    }
-    if (currencySymbol !== '$') {
-      responseText = responseText.replace(/\$/g, currencySymbol);
-    }
-    if (currencySymbol !== '£') {
-      responseText = responseText.replace(/£/g, currencySymbol);
-    }
-    return responseText;
-  } catch (error: any) {
-    console.error('Anthropic API error:', error);
-    throw new Error(`Failed to get AI response: ${error.message}`);
-  }
 }
+
+export function applyCurrencyToText(text: string, currencySymbol: string): string {
+  let out = text;
+  if (currencySymbol !== '€') out = out.replace(/€/g, currencySymbol);
+  if (currencySymbol !== '$') out = out.replace(/\$/g, currencySymbol);
+  if (currencySymbol !== '£') out = out.replace(/£/g, currencySymbol);
+  return out;
+}
+
+export function getCurrentCurrencySymbol(): string { return cs(); }
+
+// Single-shot non-streaming helper. Used by endpoints (e.g. executive summary)
+// that need a complete answer rather than a streaming UI experience.
+export async function askPM(question: string, pageContext?: PageContext): Promise<string> {
+  const systemPrompt = await buildAIChatSystemPrompt(pageContext);
+  const anthropic = createAnthropic({
+    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+  });
+  const { text } = await generateText({
+    model: anthropic('claude-sonnet-4-5'),
+    system: systemPrompt,
+    prompt: question,
+  });
+  return applyCurrencyToText(text, cs());
+}
+
