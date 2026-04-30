@@ -708,3 +708,4 @@ export async function buildPortfolioContextString(opts?: { mode?: 'vro' | 'pmo' 
   ];
   return lines.join('\n');
 }
+

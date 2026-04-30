@@ -33,6 +33,7 @@ import { registerCoPilotRoutes } from "./copilot";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { agentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
+import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -1304,10 +1305,6 @@ export async function registerRoutes(
           ].join('\n')
         : '';
 
-      const anthropic = createAnthropic({
-        apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-        baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-      });
       const systemParts = [
         'You are an agent-first DASHBOARD composer (one tier above the single-surface composer).',
         'Compose a saveable dashboard layout: a short title, a 1-line intent, and 3-6 titled sections.',
@@ -1326,10 +1323,7 @@ export async function registerRoutes(
       if (userPreferences) systemParts.push(userPreferences);
       if (templateBlock) systemParts.push(templateBlock);
 
-      const result = streamObject({
-        model: anthropic('claude-sonnet-4-5'),
-        schema: layoutSpecSchema,
-        providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
+      const result = layoutComposeRunner.run({
         system: systemParts.join('\n\n'),
         prompt,
       });
