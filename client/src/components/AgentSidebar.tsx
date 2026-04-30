@@ -332,7 +332,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-brand-primary,#6366F1)]"></span>
               My Dashboards
             </span>
-            <Link href="/command-center" onClick={closeMobile} aria-label="Compose a new dashboard">
+            <Link href="/dashboard/composed/new" onClick={closeMobile} aria-label="Compose a new dashboard">
               <button
                 className="p-0.5 rounded hover:bg-gray-100 text-gray-400 hover:text-[var(--color-brand-primary,#6366F1)]"
                 data-testid="button-sidebar-compose-shortcut"
@@ -345,7 +345,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
         )}
         <div className="px-2 space-y-0.5 mb-1">
           {pinnedLayouts.length === 0 && !collapsed && (
-            <Link href="/command-center" onClick={closeMobile} aria-label="Compose a dashboard with the agent">
+            <Link href="/dashboard/composed/new" onClick={closeMobile} aria-label="Compose a dashboard with the agent">
               <div
                 className="mx-1 px-3 py-2 rounded-lg cursor-pointer transition-all flex items-center gap-2 text-xs text-gray-500 hover:bg-gray-50 border border-dashed border-gray-200"
                 data-testid="button-sidebar-compose-empty"

@@ -1,10 +1,19 @@
 import { useParams, useLocation } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, ChevronLeft } from 'lucide-react';
+import { useState } from 'react';
+import { Loader2, ChevronLeft, Sparkles } from 'lucide-react';
 import { LayoutSurface } from '@/components/agent-first/LayoutSurface';
 import { DashboardShell } from '@/components/agent-first/DashboardShell';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import type { LayoutSpec } from '@/components/agent-first/componentSpec';
+
+const EXAMPLE_PROMPTS = [
+  'Quarterly value-realisation review for the L&S portfolio',
+  'Show me a risk overview for AXA XL with timeline, projects, and a funnel chart',
+  'Executive dashboard: top initiatives, OKR progress, and at-risk programs',
+  'PMO health check across all divisions with stage breakdown',
+];
 
 interface LayoutRecord {
   id: string;
@@ -67,10 +76,20 @@ export default function ComposedDashboardPage() {
       }
       testId="composed-dashboard-page"
     >
-      {isNew ? (
+      {isNew && !composePrompt ? (
+        <ComposePromptForm
+          onSubmit={(prompt) => {
+            const params = new URLSearchParams();
+            params.set('prompt', prompt);
+            if (composeMode) params.set('mode', composeMode);
+            if (composeTemplateId) params.set('templateId', composeTemplateId);
+            navigate(`/dashboard/composed/new?${params.toString()}`);
+          }}
+        />
+      ) : isNew ? (
         <LayoutSurface
           compose={{
-            prompt: composePrompt ?? 'Compose an executive portfolio dashboard.',
+            prompt: composePrompt!,
             context: composeMode ? { mode: composeMode } : undefined,
             templateId: composeTemplateId,
           }}
@@ -91,5 +110,64 @@ export default function ComposedDashboardPage() {
         <LayoutSurface saved={{ id: layout.id, name: layout.name, pinned: layout.pinned, spec: layout.spec }} />
       ) : null}
     </DashboardShell>
+  );
+}
+
+function ComposePromptForm({ onSubmit }: { onSubmit: (prompt: string) => void }) {
+  const [prompt, setPrompt] = useState('');
+  const submit = () => {
+    const trimmed = prompt.trim();
+    if (trimmed) onSubmit(trimmed);
+  };
+  return (
+    <div className="max-w-2xl mx-auto py-8 space-y-6" data-testid="compose-prompt-form">
+      <div className="text-center space-y-2">
+        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[var(--color-brand-primary,#6366F1)]/10 text-[var(--color-brand-primary,#6366F1)]">
+          <Sparkles className="h-6 w-6" />
+        </div>
+        <h2 className="text-xl font-semibold text-slate-900">What dashboard would you like?</h2>
+        <p className="text-sm text-slate-500">
+          Describe what you want to see. The agent will assemble a multi-section dashboard from your portfolio data — you can then save and pin it.
+        </p>
+      </div>
+
+      <div className="flex gap-2">
+        <Input
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="e.g. Quarterly value-realisation review for the L&S portfolio"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') submit();
+          }}
+          data-testid="input-compose-prompt"
+          autoFocus
+        />
+        <Button
+          onClick={submit}
+          disabled={!prompt.trim()}
+          data-testid="button-submit-compose-prompt"
+          className="bg-[var(--color-brand-primary,#6366F1)] hover:bg-[var(--color-brand-primary,#6366F1)]/90"
+        >
+          Compose
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">Try one of these</p>
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLE_PROMPTS.map((example, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onSubmit(example)}
+              className="text-xs text-left px-3 py-2 rounded-md border border-slate-200 bg-white hover:border-[var(--color-brand-primary,#6366F1)] hover:bg-[var(--color-brand-primary,#6366F1)]/5 text-slate-700 transition-colors"
+              data-testid={`button-example-prompt-${i}`}
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
