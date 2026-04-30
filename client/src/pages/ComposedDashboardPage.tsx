@@ -29,8 +29,10 @@ export default function ComposedDashboardPage() {
   const layoutId = params.layoutId;
 
   const isNew = layoutId === 'new';
-  const composePrompt = isNew ? new URLSearchParams(window.location.search).get('prompt') ?? undefined : undefined;
-  const composeMode = (new URLSearchParams(window.location.search).get('mode') as 'vro' | 'pmo' | null) ?? undefined;
+  const composeQuery = isNew ? new URLSearchParams(window.location.search) : null;
+  const composePrompt = composeQuery?.get('prompt') ?? undefined;
+  const composeMode = (composeQuery?.get('mode') as 'vro' | 'pmo' | null) ?? undefined;
+  const composeTemplateId = composeQuery?.get('templateId') ?? undefined;
 
   const query = useQuery<{ layout: LayoutRecord }>({
     queryKey: ['/api/layouts', layoutId],
@@ -70,6 +72,7 @@ export default function ComposedDashboardPage() {
           compose={{
             prompt: composePrompt ?? 'Compose an executive portfolio dashboard.',
             context: composeMode ? { mode: composeMode } : undefined,
+            templateId: composeTemplateId,
           }}
         />
       ) : query.isLoading ? (

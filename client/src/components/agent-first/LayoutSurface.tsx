@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2 } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2, LayoutTemplate } from 'lucide-react';
 import {
   DndContext,
   PointerSensor,
@@ -45,8 +46,19 @@ import { apiRequest } from '@/lib/queryClient';
  */
 
 export interface LayoutSurfaceProps {
-  /** Compose mode: pass a prompt, optionally context (mode/focus). */
-  compose?: { prompt: string; context?: { mode?: 'vro' | 'pmo'; focus?: string } };
+  /**
+   * Compose mode: pass a prompt, optionally context (mode/focus), and an
+   * optional `templateId` pointing at one of the user's own saved layouts.
+   * When set, the server reads that layout and instructs the model to
+   * preserve its section structure (titles, ids, ordering) so the user
+   * gets back something that looks like their template, refilled with
+   * fresh data.
+   */
+  compose?: {
+    prompt: string;
+    context?: { mode?: 'vro' | 'pmo'; focus?: string };
+    templateId?: string;
+  };
   /** Saved mode: pass a hydrated layout record. */
   saved?: {
     id: string;
@@ -305,6 +317,7 @@ function SectionCard({
 export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
 
   // Compose mode owns its own working spec via useObject; saved mode owns
   // an in-memory editable copy that persists via PATCH on each change.
@@ -318,13 +331,17 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
 
   useEffect(() => {
     if (compose) {
-      composeStream.submit({ prompt: compose.prompt, context: compose.context });
+      composeStream.submit({
+        prompt: compose.prompt,
+        context: compose.context,
+        templateId: compose.templateId,
+      });
     }
     return () => {
       if (compose) composeStream.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compose?.prompt, compose?.context?.mode, compose?.context?.focus]);
+  }, [compose?.prompt, compose?.context?.mode, compose?.context?.focus, compose?.templateId]);
 
   const [working, setWorking] = useState<LayoutSpec | null>(saved?.spec ?? null);
   // Hydrate working spec when streaming completes / saved record swaps in.
@@ -504,6 +521,28 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
     moveSection(from, to);
   };
 
+  // "Use as template" — pre-seed a fresh compose call with the current
+  // saved layout's section structure. We hand off to the existing compose
+  // route (`/dashboard/composed/new`) with `templateId` in the query string;
+  // the server then reads the template via storage and instructs the model
+  // to preserve recurring section names.
+  const useAsTemplate = () => {
+    if (!saved) return;
+    const defaultPrompt = working?.intent || `New dashboard based on "${saved.name}"`;
+    const next = window.prompt(
+      `Compose a new dashboard using "${saved.name}" as a template.\n\nDescribe what the new dashboard should focus on:`,
+      defaultPrompt,
+    );
+    if (next == null) return;
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    const params = new URLSearchParams({
+      prompt: trimmed,
+      templateId: saved.id,
+    });
+    navigate(`/dashboard/composed/new?${params.toString()}`);
+  };
+
   // ---- Render ----------------------------------------------------------
 
   return (
@@ -589,6 +628,16 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
               >
                 {saved?.pinned ? <PinOff className="h-4 w-4 mr-1.5" /> : <Pin className="h-4 w-4 mr-1.5" />}
                 {saved?.pinned ? 'Unpin' : 'Pin to sidebar'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={useAsTemplate}
+                disabled={patchMutation.isPending}
+                data-testid="button-use-as-template"
+                title="Compose a new dashboard using this layout as a template"
+              >
+                <LayoutTemplate className="h-4 w-4 mr-1.5" />
+                Use as template
               </Button>
               <Button
                 variant="outline"
