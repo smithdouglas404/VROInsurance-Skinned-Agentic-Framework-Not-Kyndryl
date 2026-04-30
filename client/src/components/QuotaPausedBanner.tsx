@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { Pause, X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface QuotaStatus {
   isExhausted: boolean;
@@ -25,6 +26,10 @@ function formatCountdown(target: Date | null): string {
 export function QuotaPausedBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [, force] = useState(0);
+  const { toast } = useToast();
+
+  const wasExhaustedRef = useRef(false);
+  const lastWaitingCountRef = useRef(0);
 
   const { data } = useQuery<QuotaStatus>({
     queryKey: ["/api/research/quota-status"],
@@ -38,6 +43,35 @@ export function QuotaPausedBanner() {
       if (dismissed) setDismissed(false);
     }
   }, [data?.isExhausted, dismissed]);
+
+  // Detect transition from exhausted -> available and notify the user once.
+  // Only fires after we've actually observed an exhausted state in this
+  // session, so it won't trigger on the initial page load when quota is fine.
+  useEffect(() => {
+    if (!data) return;
+    if (data.isExhausted) {
+      wasExhaustedRef.current = true;
+      // Track the most recent waiting count so we can report how many
+      // jobs were freed up the moment the quota recovers (the API returns
+      // 0 once jobs leave the quota-wait state).
+      if (data.waitingJobsCount > 0) {
+        lastWaitingCountRef.current = data.waitingJobsCount;
+      }
+      return;
+    }
+    if (wasExhaustedRef.current) {
+      const resumed = lastWaitingCountRef.current;
+      const description = resumed > 0
+        ? `${resumed} job${resumed === 1 ? " is" : "s are"} running again.`
+        : "AI research is running again.";
+      toast({
+        title: "Research resumed",
+        description,
+      });
+      wasExhaustedRef.current = false;
+      lastWaitingCountRef.current = 0;
+    }
+  }, [data, toast]);
 
   useEffect(() => {
     if (!data?.isExhausted) return;
