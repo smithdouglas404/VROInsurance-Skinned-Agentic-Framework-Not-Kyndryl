@@ -7,7 +7,7 @@
 // LIVE tenant's dashboard even though the gatekeeper said the input was
 // clean — the worst-case data-loss path in the white-label flow.
 //
-// We exercise three invariants against a real Postgres instance, each
+// We exercise four invariants against a real Postgres instance, each
 // scoped to a unique configId so the tests cannot collide with the dev
 // tenant or with each other:
 //
@@ -22,6 +22,9 @@
 //      so a half-empty dashboard cannot be left behind. We force the
 //      failure with a NOT-NULL violation on `division_kpis.name` and
 //      verify the original tenant data is still intact.
+//   4. TENANT DELETION — `deleteWhiteLabelConfig` runs the same purge as
+//      re-apply, so deleting a tenant leaves zero `business_cases` (and
+//      every other config-scoped) rows behind for that configId.
 //
 // Cleanup: every config created here is recorded and torn down in `after`.
 
@@ -304,15 +307,14 @@ const CONFIG_SCOPED_TABLES: Array<{ name: string; table: TimestampedConfigTable 
   { name: 'sprints', table: sprints as TimestampedConfigTable },
   { name: 'programIncrements', table: programIncrements as TimestampedConfigTable },
   { name: 'epics', table: epics as TimestampedConfigTable },
+  { name: 'businessCases', table: businessCases as TimestampedConfigTable },
 ];
 
 after(async () => {
-  // Tear down every config we created — best-effort, and includes the
-  // businessCases table which `deleteWhiteLabelConfig` doesn't touch.
+  // Tear down every config we created — best-effort. `deleteWhiteLabelConfig`
+  // now purges `business_cases` alongside every other config-scoped table
+  // (see purgeConfigData), so no separate businessCases sweep is needed.
   for (const id of createdConfigIds) {
-    try {
-      await db.delete(businessCases).where(eq(businessCases.configId, id));
-    } catch { /* ignore */ }
     try {
       await deleteWhiteLabelConfig(id);
     } catch { /* ignore — config may have already been removed */ }
@@ -688,4 +690,49 @@ test('applyWhiteLabel: mid-flight insert failure rolls back the purge', async ()
     await db.select({ id: divisions.id }).from(divisions).where(eq(divisions.configId, configId))
   ).map(r => r.id).sort();
   assert.deepEqual(afterDivIds, baselineDivIds, 'baseline division ids must survive rollback');
+});
+
+// ---------------------------------------------------------------------------
+// 4. TENANT DELETION — `deleteWhiteLabelConfig` must purge `business_cases`
+//    alongside every other config-scoped dashboard table. Historically the
+//    purge skipped this table, so deleting a tenant left its business cases
+//    behind in the database forever, slowly polluting dev/prod (the same
+//    class of orphan-data bug that the cross-config integrity check at the
+//    end of `applyWhiteLabel` flags). This test guards against regression.
+// ---------------------------------------------------------------------------
+test('deleteWhiteLabelConfig: leaves zero business_cases rows for the deleted configId', async () => {
+  const { configId } = await createConfig('delete-business-cases');
+
+  // Apply once so the wizard auto-generates rich business cases for this
+  // tenant (generateRichBusinessCases creates up to 6 from the top projects).
+  await applyWhiteLabel(configId);
+
+  const baselineBusinessCases = await countRows(businessCases as ConfigScopedTable, configId);
+  assert.ok(
+    baselineBusinessCases > 0,
+    `baseline must have business_cases rows so the purge has something to clear (got ${baselineBusinessCases})`,
+  );
+
+  // Delete the tenant — purgeConfigData inside deleteWhiteLabelConfig must
+  // now clear business_cases alongside every other config-scoped table.
+  await deleteWhiteLabelConfig(configId);
+
+  // Drop the id from createdConfigIds so the after() teardown doesn't try
+  // to delete it a second time (deleteWhiteLabelConfig throws on missing).
+  const idx = createdConfigIds.indexOf(configId);
+  if (idx >= 0) createdConfigIds.splice(idx, 1);
+
+  const remainingBusinessCases = await countRows(businessCases as ConfigScopedTable, configId);
+  assert.equal(
+    remainingBusinessCases,
+    0,
+    `business_cases must be empty after deleteWhiteLabelConfig (got ${remainingBusinessCases} orphans)`,
+  );
+
+  // And the config row itself is gone — sanity check that the delete ran.
+  const remainingConfig = await db
+    .select({ id: whiteLabelConfigs.id })
+    .from(whiteLabelConfigs)
+    .where(eq(whiteLabelConfigs.id, configId));
+  assert.equal(remainingConfig.length, 0, 'whiteLabelConfigs row must be gone after delete');
 });

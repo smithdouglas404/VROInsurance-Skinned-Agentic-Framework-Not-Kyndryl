@@ -2771,6 +2771,7 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(capabilities).where(cfgFilter(capabilities));
   await tx.delete(researchJobs).where(cfgFilter(researchJobs));
   await tx.delete(uploadedDocumentFiles).where(cfgFilter(uploadedDocumentFiles));
+  await tx.delete(businessCases).where(cfgFilter(businessCases));
 }
 
 function generateRichBusinessCases(
@@ -4552,10 +4553,11 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     console.log(`[WhiteLabel] Inserted ${agentMemoryEntries.length} agent memory entries`);
 
     // ── Rich Business Cases — auto-generate from top projects ──
+    // (purgeConfigData has already cleared business_cases for this configId
+    // earlier in the transaction, so we can insert directly here.)
     try {
       const richCases = generateRichBusinessCases(research, configId, divisionIdMap);
       if (richCases.length > 0) {
-        await tx.delete(businessCases).where(eq(businessCases.configId, configId));
         for (const bc of richCases) {
           await tx.insert(businessCases).values(bc);
         }
