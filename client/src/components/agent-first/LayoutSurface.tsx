@@ -298,14 +298,23 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
   // Save the streamed compose result as a new layout row.
   const [saveName, setSaveName] = useState('');
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (opts: { pinned: boolean }) => {
       if (!working) throw new Error('Nothing to save yet.');
       const trimmed = saveName.trim() || working.title || 'Untitled dashboard';
-      const res = await apiRequest('POST', '/api/layouts', { name: trimmed, spec: working, pinned: false });
-      return (await res.json()) as { layout: { id: string; name: string } };
+      const res = await apiRequest('POST', '/api/layouts', {
+        name: trimmed,
+        spec: working,
+        pinned: opts.pinned,
+      });
+      return (await res.json()) as { layout: { id: string; name: string; pinned: boolean } };
     },
     onSuccess: (data) => {
-      toast({ title: 'Dashboard saved', description: `"${data.layout.name}" is now in My Dashboards.` });
+      toast({
+        title: data.layout.pinned ? 'Dashboard saved & pinned' : 'Dashboard saved',
+        description: data.layout.pinned
+          ? `"${data.layout.name}" is pinned to your sidebar.`
+          : `"${data.layout.name}" is now in My Dashboards.`,
+      });
       queryClient.invalidateQueries({ queryKey: ['/api/layouts'] });
       // Hop to the persisted view so the user sees their saved version.
       window.location.assign(`/dashboard/composed/${data.layout.id}`);
@@ -467,17 +476,30 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
                 data-testid="input-layout-name"
               />
               <Button
-                onClick={() => saveMutation.mutate()}
+                variant="outline"
+                onClick={() => saveMutation.mutate({ pinned: false })}
                 disabled={saveMutation.isPending || isStreaming}
                 data-testid="button-save-layout"
-                className="bg-[var(--color-brand-primary,#6366F1)] hover:opacity-90"
               >
                 {saveMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                 ) : (
                   <Save className="h-4 w-4 mr-1.5" />
                 )}
-                Save dashboard
+                Save
+              </Button>
+              <Button
+                onClick={() => saveMutation.mutate({ pinned: true })}
+                disabled={saveMutation.isPending || isStreaming}
+                data-testid="button-save-pin-layout"
+                className="bg-[var(--color-brand-primary,#6366F1)] hover:opacity-90"
+              >
+                {saveMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                ) : (
+                  <Pin className="h-4 w-4 mr-1.5" />
+                )}
+                Save & pin
               </Button>
             </>
           )}
