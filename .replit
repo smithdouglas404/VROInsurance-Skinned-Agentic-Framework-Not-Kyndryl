@@ -40,11 +40,11 @@ args = "Start application"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "test"
+args = "typecheck"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "typecheck"
+args = "test"
 
 [[workflows.workflow]]
 name = "Start application"
@@ -59,17 +59,6 @@ waitForPort = 5000
 outputType = "webview"
 
 [[workflows.workflow]]
-name = "test"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "node --import tsx --test tests/*.test.ts"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
 name = "typecheck"
 author = "agent"
 
@@ -79,6 +68,17 @@ args = "npm run check"
 
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow]]
+name = "test"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "TSX_TSCONFIG_PATH=tsconfig.test.json node --import tsx --test tests/*.test.ts"
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [agent]
 mockupState = "FULLSTACK"
