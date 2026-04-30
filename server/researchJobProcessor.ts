@@ -2,7 +2,7 @@ import { Queue, Worker, Job, QueueEvents } from "bullmq";
 import { getRedisConnection } from "./redis";
 import { db } from "./db";
 import { researchJobs, whiteLabelConfigs } from "@shared/schema";
-import { eq, sql, and, or } from "drizzle-orm";
+import { eq, sql, and, or, desc } from "drizzle-orm";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateResearchDataPreApply } from "./whiteLabelWizard";
 import { QuotaExhaustedError, checkQuotaAvailability, resetQuotaFlag } from "./perplexityClient";
 
@@ -15,6 +15,92 @@ let researchQueue: Queue | null = null;
 let researchWorker: Worker | null = null;
 let queueEvents: QueueEvents | null = null;
 let quotaCheckTimer: ReturnType<typeof setInterval> | null = null;
+
+// Tracks an in-flight quota pause so we only log one "auto-paused" notification
+// per pause cycle (and so we can compute pause duration when it resumes).
+let pauseLogged = false;
+let pauseStartedAt: number | null = null;
+
+function formatPauseDuration(ms: number): string {
+  if (ms <= 0) return "less than a second";
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))}s`;
+  const totalSeconds = Math.round(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return `${hours}h ${mins.toString().padStart(2, "0")}m`;
+}
+
+async function logQuotaPauseEvent(waitingJobsCount: number, startedAtOverride?: number): Promise<void> {
+  if (pauseLogged) return;
+  pauseLogged = true;
+  pauseStartedAt = startedAtOverride ?? Date.now();
+  try {
+    const { storage } = await import("./storage");
+    const { broadcastNotification } = await import("./websocket");
+    const jobsLabel = waitingJobsCount === 1 ? "1 job is" : `${waitingJobsCount} jobs are`;
+    const created = await storage.createNotification({
+      type: "warning",
+      title: "AI research auto-paused",
+      message: `Perplexity API quota exhausted. ${jobsLabel} waiting; the system will auto-resume once quota is restored.`,
+      severity: "warning",
+      source: "research-quota",
+      sourceId: `pause-${pauseStartedAt}`,
+    });
+    broadcastNotification({
+      id: created.id,
+      type: created.type,
+      title: created.title,
+      message: created.message,
+      severity: created.severity ?? undefined,
+      source: created.source ?? undefined,
+      sourceId: created.sourceId ?? undefined,
+      createdAt: created.createdAt ? created.createdAt.toISOString() : undefined,
+    });
+    console.log(`[Redis Queue] Logged quota pause notification (waiting=${waitingJobsCount})`);
+  } catch (err: any) {
+    pauseLogged = false;
+    pauseStartedAt = null;
+    console.error("[Redis Queue] Failed to log quota pause notification:", err?.message);
+  }
+}
+
+async function logQuotaResumeEvent(resumedJobsCount: number): Promise<void> {
+  if (!pauseLogged) return;
+  const startedAt = pauseStartedAt;
+  const durationMs = startedAt ? Date.now() - startedAt : 0;
+  pauseLogged = false;
+  pauseStartedAt = null;
+  try {
+    const { storage } = await import("./storage");
+    const { broadcastNotification } = await import("./websocket");
+    const jobsLabel = resumedJobsCount === 1 ? "1 job is" : `${resumedJobsCount} jobs are`;
+    const durationLabel = startedAt ? ` after ${formatPauseDuration(durationMs)}` : "";
+    const created = await storage.createNotification({
+      type: "success",
+      title: "AI research resumed",
+      message: `Perplexity quota restored${durationLabel}. ${jobsLabel} running again.`,
+      severity: "info",
+      source: "research-quota",
+      sourceId: startedAt ? `pause-${startedAt}` : undefined,
+    });
+    broadcastNotification({
+      id: created.id,
+      type: created.type,
+      title: created.title,
+      message: created.message,
+      severity: created.severity ?? undefined,
+      source: created.source ?? undefined,
+      sourceId: created.sourceId ?? undefined,
+      createdAt: created.createdAt ? created.createdAt.toISOString() : undefined,
+    });
+    console.log(`[Redis Queue] Logged quota resume notification (resumed=${resumedJobsCount}, duration=${formatPauseDuration(durationMs)})`);
+  } catch (err: any) {
+    console.error("[Redis Queue] Failed to log quota resume notification:", err?.message);
+  }
+}
 
 function updateJobProgress(jobId: string, progress: string, progressPercent: number, findings?: string) {
   const updates: any = { progress, updatedAt: new Date() };
@@ -151,6 +237,7 @@ async function checkQuotaAndResumeJobs() {
     if (available) {
       console.log(`[Redis Queue] Perplexity quota restored — resuming all ${waitingJobs.length} waiting job(s)`);
       resetQuotaFlag();
+      await logQuotaResumeEvent(waitingJobs.length);
       for (const job of waitingJobs) {
         const existingConfig = await db.select({ id: whiteLabelConfigs.id })
           .from(whiteLabelConfigs)
@@ -265,7 +352,58 @@ async function recoverStalledJobs() {
 
   if (quotaWaiting.length > 0) {
     console.log(`[Redis Queue] Found ${quotaWaiting.length} job(s) waiting for quota: ${quotaWaiting.map(j => j.companyName).join(", ")}`);
+    // Server restarted while a pause was in progress. Reconstruct the active
+    // pause from persisted state instead of blindly suppressing pause logging,
+    // so we still record a pause event if the previous process died before it
+    // managed to log one (or if quota-wait jobs predate this feature).
+    await reconstructActivePauseFromDb(quotaWaiting);
     ensureQuotaCheckRunning();
+  }
+}
+
+async function reconstructActivePauseFromDb(quotaWaiting: Array<{ updatedAt: Date | null }>): Promise<void> {
+  try {
+    const { notifications } = await import("@shared/schema");
+
+    const recentPause = await db.select({
+      createdAt: notifications.createdAt,
+    })
+      .from(notifications)
+      .where(and(
+        eq(notifications.source, "research-quota"),
+        eq(notifications.title, "AI research auto-paused"),
+      ))
+      .orderBy(desc(notifications.createdAt))
+      .limit(1);
+
+    const earliestQuotaWait = quotaWaiting
+      .map(j => (j.updatedAt ? new Date(j.updatedAt).getTime() : null))
+      .filter((t): t is number => typeof t === "number")
+      .sort((a, b) => a - b)[0] ?? null;
+
+    if (recentPause.length > 0 && recentPause[0].createdAt) {
+      const noteCreatedAt = new Date(recentPause[0].createdAt).getTime();
+      // Treat the latest pause notification as covering this in-flight pause
+      // when it was created on or after the oldest quota-wait job. Otherwise
+      // it belongs to a prior pause cycle and we need to log a fresh one.
+      if (earliestQuotaWait === null || noteCreatedAt >= earliestQuotaWait - 1000) {
+        pauseLogged = true;
+        pauseStartedAt = noteCreatedAt;
+        console.log(`[Redis Queue] Recovered active pause notification (started ${new Date(noteCreatedAt).toISOString()})`);
+        return;
+      }
+    }
+
+    // No covering pause notification exists — log one now using the oldest
+    // quota-wait job's updatedAt as the inferred pause start time. This
+    // guarantees every pause is recorded, even across crashes/deploys.
+    pauseLogged = false;
+    pauseStartedAt = null;
+    await logQuotaPauseEvent(quotaWaiting.length, earliestQuotaWait ?? undefined);
+  } catch (err: any) {
+    console.error("[Redis Queue] Failed to reconstruct active pause state:", err?.message);
+    pauseLogged = true;
+    pauseStartedAt = null;
   }
 }
 
@@ -345,6 +483,10 @@ export function startJobProcessor() {
           quotaCheckCount: 0,
           updatedAt: new Date(),
         }).where(eq(researchJobs.id, dbJobId));
+        const waitingCount = await db.select({ id: researchJobs.id })
+          .from(researchJobs)
+          .where(eq(researchJobs.status, "quota-wait"));
+        await logQuotaPauseEvent(waitingCount.length);
         ensureQuotaCheckRunning();
         return;
       }
