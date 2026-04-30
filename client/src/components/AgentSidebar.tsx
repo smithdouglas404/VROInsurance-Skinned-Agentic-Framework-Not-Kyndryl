@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { 
   Repeat, Calculator, Target, 
-  Shield, Calendar, Users, Sparkles, ChevronRight,
+  Shield, AlertTriangle, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight
 } from 'lucide-react';
@@ -29,7 +29,7 @@ const coreNavItems: NavItem[] = [
 
 
 interface Agent {
-  id: AgentType | 'policy';
+  id: AgentType | 'policy' | 'risk';
   name: string;
   shortName: string;
   icon: React.ElementType;
@@ -77,12 +77,21 @@ const agents: Agent[] = [
   },
   {
     id: 'governance',
-    name: 'Governance and Risk',
-    shortName: 'G&R',
+    name: 'Governance',
+    shortName: 'GOV',
     icon: Shield,
     href: '/dashboard/governance',
     color: 'bg-red-500',
-    description: 'Risk command center, compliance & policies'
+    description: 'Compliance & policies'
+  },
+  {
+    id: 'risk',
+    name: 'Risk',
+    shortName: 'RSK',
+    icon: AlertTriangle,
+    href: '/dashboard/risk',
+    color: 'bg-amber-500',
+    description: 'Agent-first risk command center'
   },
   {
     id: 'planning',
@@ -137,7 +146,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   };
 
   const getAgentMetrics = (agentId: string) => {
-    if (agentId === 'policy') return null;
+    if (agentId === 'policy' || agentId === 'risk') return null;
     const metrics = agentSummary[agentId as AgentType];
     return metrics;
   };
