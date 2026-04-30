@@ -1,4 +1,5 @@
-import type { Express } from "express";
+import type { Express, Response } from "express";
+import { randomUUID } from "crypto";
 import { createServer, type Server } from "http";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import { db } from "./db";
@@ -877,12 +878,25 @@ export async function registerRoutes(
   });
 
   // Streaming AI Chat endpoint powered by Vercel AI SDK (`ai` package).
-  // Accepts UIMessage[] from `useChat` on the client, persists conversation
-  // history into the legacy chat_messages table (keyed by sessionId), runs
+  // Accepts UIMessage[] from `useChat` on the client, persists each turn into
+  // the `conversations` + `messages` tables (scoped to the requester), runs
   // the action-keyword cascade scan against the latest user turn, and pipes
   // a UIMessageStream back so the client renders incremental tokens.
+
+  // Concrete shape for an incoming UIMessage. `parts` is intentionally loose
+  // (any `type`, optional `text`) so the schema accepts every part variant the
+  // SDK streams back, while still rejecting bodies that omit id/role/parts.
+  const uiMessagePartSchema = z.object({
+    type: z.string().min(1),
+    text: z.string().optional(),
+  }).passthrough();
+  const uiMessageSchema = z.object({
+    id: z.string().min(1),
+    role: z.enum(['user', 'assistant', 'system']),
+    parts: z.array(uiMessagePartSchema),
+  }).passthrough();
   const aiChatBodySchema = z.object({
-    messages: z.array(z.any()).min(1, "messages required"),
+    messages: z.array(uiMessageSchema).min(1, "messages required"),
     conversationId: z.number().int().positive().optional(),
     pageContext: z.object({
       pageType: z.enum(['dashboard', 'division', 'project', 'portfolio', 'segment', 'other']).optional(),
@@ -893,6 +907,39 @@ export async function registerRoutes(
   });
   type AIChatBody = z.infer<typeof aiChatBodySchema>;
   type AIChatPageContext = NonNullable<AIChatBody['pageContext']>;
+
+  // Typed shape for the (possibly authenticated) Express request. The auth
+  // integration is currently a no-op stub, so neither `req.user` nor
+  // `req.session.userId` are populated; for anonymous browsers we fall back to
+  // a stable cookie-based id (`chat_uid`) so each browser keeps its own
+  // history without leaking conversations across users.
+  interface AuthClaims { sub?: string }
+  interface MaybeAuthSession { userId?: string }
+  interface AuthedRequest {
+    user?: { claims?: AuthClaims };
+    session?: MaybeAuthSession;
+    headers: { cookie?: string };
+  }
+  function readChatUidCookie(req: AuthedRequest): string | undefined {
+    const header = req.headers.cookie;
+    if (!header) return undefined;
+    const match = /(?:^|;\s*)chat_uid=([^;]+)/.exec(header);
+    return match ? decodeURIComponent(match[1]) : undefined;
+  }
+  function getRequestUserId(req: AuthedRequest, res: Response): string {
+    const authed = req.user?.claims?.sub;
+    if (authed) return authed;
+    const sessionUid = req.session?.userId;
+    if (sessionUid) return sessionUid;
+    const existing = readChatUidCookie(req);
+    if (existing) return existing;
+    const fresh = `anon_${randomUUID()}`;
+    res.setHeader(
+      'Set-Cookie',
+      `chat_uid=${encodeURIComponent(fresh)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${60 * 60 * 24 * 365}`,
+    );
+    return fresh;
+  }
 
   function extractUIMessageText(msg: UIMessage | undefined): string {
     if (!msg) return '';
@@ -911,8 +958,7 @@ export async function registerRoutes(
       return res.status(400).json({ error: parsed.error.errors[0].message });
     }
 
-    const userId: string | null = (req as any).user?.claims?.sub || (req as any).session?.userId || null;
-    if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+    const userId = getRequestUserId(req as unknown as AuthedRequest, res);
 
     const { messages, pageContext } = parsed.data;
     const uiMessages = messages as UIMessage[];
@@ -1054,8 +1100,7 @@ export async function registerRoutes(
   // can restore prior turns when the chat panel opens.
   app.get("/api/ai/chat/history", isAuthenticated, async (req, res) => {
     try {
-      const userId: string | null = (req as any).user?.claims?.sub || (req as any).session?.userId || null;
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
 
       const idParam = req.query.conversationId as string | undefined;
       let conversation = undefined as Awaited<ReturnType<typeof storage.getConversation>>;

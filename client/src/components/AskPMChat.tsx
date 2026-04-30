@@ -21,10 +21,8 @@ import { usePageContext, getSuggestedQuestions } from "@/contexts/PageContext";
 import {
   parseActionIntent,
   buildScenario,
-  dispatchAgentCascade,
   type ActionScenario,
 } from "@/lib/agentCascade";
-import { emitAgentIntervention } from "@/lib/commandCenterBridge";
 import { useFloatingPanels } from "@/contexts/FloatingPanelContext";
 import {
   AIChat,
@@ -75,7 +73,7 @@ export function AskPMChat() {
   }, [chatOpenCtx]);
 
   const [isExpanded, setIsExpanded] = useState(false);
-  const [pendingAction, setPendingAction] = useState<{ id: string; scenario: ActionScenario } | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ id: string; scenario: ActionScenario; originalText: string } | null>(null);
   const [chatState, setChatState] = useState({ messageCount: 0, isLoading: false });
   const chatRef = useRef<AIChatHandle>(null);
 
@@ -95,39 +93,14 @@ export function AskPMChat() {
 
   const handleConfirmAction = async (helpers: AIChatRenderHelpers) => {
     if (!pendingAction) return;
-    const { scenario } = pendingAction;
-    helpers.setMessages((prev) => [
-      ...prev,
-      makeLocalMessage("user", "Yes, confirm"),
-      makeLocalMessage(
-        "assistant",
-        `Executing: ${scenario.trigger}...\n\nWatch the notifications as agents coordinate the changes.`,
-      ),
-    ]);
-
-    await emitAgentIntervention({
-      type: "resource",
-      severity: "medium",
-      title: `PM Chat Action: ${scenario.trigger}`,
-      description: `User confirmed action via PM Chat: "${scenario.trigger}". Agent cascade initiated.`,
-      projectId: context.entityId || "portfolio-wide",
-      projectName: context.entityName || "Portfolio",
-      confidence: 100,
-      suggestedAction: scenario.confirmMessage,
-      impact: "Action confirmed and executed via PM Chat interface.",
-      agentSource: "PM Chat",
-    });
-
-    await dispatchAgentCascade(scenario);
-
-    helpers.setMessages((prev) => [
-      ...prev,
-      makeLocalMessage(
-        "assistant",
-        "All agent actions completed successfully. The changes have been applied and all stakeholders have been notified.",
-      ),
-    ]);
+    const { originalText } = pendingAction;
     setPendingAction(null);
+    // Forward the original action text to the streaming endpoint. The server
+    // performs the keyword scan, creates BOTH the intervention and the
+    // discussion (with seed messages), persists the user + assistant turns,
+    // and ships the cascade ids back via UIMessage metadata so the chat
+    // surfaces (modal / page) refresh their queues automatically.
+    await helpers.sendText(`Confirmed. Please proceed with: ${originalText}`);
   };
 
   const handleCancelAction = (helpers: AIChatRenderHelpers) => {
@@ -159,7 +132,7 @@ export function AskPMChat() {
         promptId,
       ),
     ]);
-    setPendingAction({ id: promptId, scenario });
+    setPendingAction({ id: promptId, scenario, originalText: text });
     return true;
   };
 
