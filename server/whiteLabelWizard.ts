@@ -12,8 +12,10 @@ import {
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResults';
-import type AnthropicType from "@anthropic-ai/sdk";
-import type OpenAIType from "openai";
+import { z } from "zod";
+import type { AnthropicProvider } from "@ai-sdk/anthropic";
+import type { XaiProvider } from "@ai-sdk/xai";
+import { generateObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
@@ -23,34 +25,32 @@ import { deepResearchWithPerplexity, enrichDivisionGaps, getSegmentNumbersDirect
 
 function cs() { return getServerCurrencySymbol(); }
 
-// Lazy-loaded SDK clients (task #59). Importing the Anthropic and OpenAI
-// SDKs at module load adds ~600ms of pure parse time to anything that
+// Lazy-loaded AI SDK providers (task #72). Importing the AI SDK provider
+// packages at module load adds ~600ms of pure parse time to anything that
 // imports this file — including pure unit tests for `validateResearchDataPreApply`
-// that never call out to either SDK. Loading them on first use keeps tests
-// fast while preserving production behaviour.
-let anthropic: AnthropicType | null = null;
-async function getAnthropic(): Promise<AnthropicType> {
-  if (!anthropic) {
-    const { default: Anthropic } = await import("@anthropic-ai/sdk");
-    anthropic = new Anthropic({
+// that never call out to either provider. Loading them on first use keeps
+// tests fast while preserving production behaviour.
+let anthropicProvider: AnthropicProvider | null = null;
+async function getAnthropic(): Promise<AnthropicProvider> {
+  if (!anthropicProvider) {
+    const { createAnthropic } = await import("@ai-sdk/anthropic");
+    anthropicProvider = createAnthropic({
       apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
       baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-      timeout: 10 * 60 * 1000,
     });
   }
-  return anthropic;
+  return anthropicProvider;
 }
 
-let xai: OpenAIType | null = null;
-async function getXai(): Promise<OpenAIType> {
-  if (!xai) {
-    const { default: OpenAI } = await import("openai");
-    xai = new OpenAI({
+let xaiProvider: XaiProvider | null = null;
+async function getXai(): Promise<XaiProvider> {
+  if (!xaiProvider) {
+    const { createXai } = await import("@ai-sdk/xai");
+    xaiProvider = createXai({
       apiKey: process.env.XAI_API_KEY,
-      baseURL: "https://api.x.ai/v1",
     });
   }
-  return xai;
+  return xaiProvider;
 }
 
 export interface DivisionData {
@@ -1492,29 +1492,307 @@ Healthcare: HCAHPS, Readmission Rate, Operating Margin, Revenue/Bed, Average Len
 Manufacturing: OEE, Scrap Rate, On-Time Delivery, Inventory Days, Capacity Utilization
 Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix %`;
 
-  function parseJsonResponse(text: string, sectionName: string): any {
-    text = text.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-    const match = text.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error(`No JSON in ${sectionName} response`);
-    let jsonStr = match[0];
-    try {
-      return JSON.parse(jsonStr);
-    } catch (parseErr: any) {
-      jsonStr = jsonStr.replace(/,\s*([}\]])/g, "$1");
-      let depth = 0;
-      for (const ch of jsonStr) { if (ch === '{' || ch === '[') depth++; if (ch === '}' || ch === ']') depth--; }
-      while (depth > 0) { jsonStr += jsonStr.lastIndexOf('[') > jsonStr.lastIndexOf('{') ? ']' : '}'; depth--; }
-      return JSON.parse(jsonStr);
-    }
-  }
+  // ── Schemas for `generateObject` calls (task #72) ──
+  // These mirror the JSON shapes the wizard already expected when it was
+  // prompt-coercing free-form text out of Anthropic / xAI. Most fields are
+  // optional because the source data is often partial; the schemas are about
+  // *shape enforcement* (no parse failures, no markdown leakage), not strict
+  // value validation.
+  const basicsSchema = z.object({
+    companyName: z.string().optional(),
+    industry: z.string().optional(),
+    ticker: z.string().nullable().optional(),
+    headquarters: z.string().optional(),
+    ceo: z.string().optional(),
+    cfo: z.string().optional(),
+    cro: z.string().nullable().optional(),
+    employees: z.number().optional(),
+    revenue: z.string().optional(),
+    currency: z.string().optional(),
+    locale: z.string().optional(),
+    fiscalYear: z.string().optional(),
+    brandColors: z.object({
+      primary: z.string().optional(),
+      secondary: z.string().optional(),
+      accent: z.string().optional(),
+    }).optional(),
+    confidence: z.number().optional(),
+  });
 
-  async function callFormatter(sectionPrompt: string, sectionName: string, maxTokens = 4000): Promise<any> {
+  const divisionsListSchema = z.object({
+    divisions: z.array(z.object({
+      id: z.string().optional(),
+      name: z.string(),
+      head: z.string().nullable().optional(),
+      revenue: z.string().nullable().optional(),
+      revenueLastYear: z.string().nullable().optional(),
+      yoyChange: z.string().nullable().optional(),
+      description: z.string().optional(),
+      color: z.string().optional(),
+      level: z.string().optional(),
+      parentId: z.string().nullable().optional(),
+    })).default([]),
+  });
+
+  const strategySchema = z.object({
+    strategicPlan: z.object({
+      name: z.string().optional(),
+      period: z.string().optional(),
+      pillars: z.array(z.object({
+        name: z.string().optional(),
+        description: z.string().optional(),
+        targets: z.array(z.string()).optional(),
+      })).optional(),
+      financialTargets: z.record(z.string(), z.string()).optional(),
+    }).optional(),
+  });
+
+  const sustainabilitySchema = z.object({
+    sustainabilityData: z.object({
+      esgRating: z.string().optional(),
+      carbonTargets: z.array(z.string()).optional(),
+      climateMetrics: z.array(z.object({
+        name: z.string().optional(),
+        value: z.string().optional(),
+        unit: z.string().optional(),
+        target: z.string().optional(),
+      })).optional(),
+    }).optional(),
+  });
+
+  const leadershipSchema = z.object({
+    leadershipInsights: z.array(z.object({
+      leader: z.string().optional(),
+      role: z.string().optional(),
+      quote: z.string().optional(),
+      inferredOKR: z.string().optional(),
+      source: z.string().optional(),
+    })).default([]),
+  });
+
+  const questionsSchema = z.object({
+    questions: z.array(z.object({
+      id: z.string().optional(),
+      question: z.string().optional(),
+      context: z.string().optional(),
+      category: z.string().optional(),
+    })).default([]),
+  });
+
+  const segmentDetailSchema = z.object({
+    divisionName: z.string().optional(),
+    kpis: z.array(z.object({
+      name: z.string().optional(),
+      value2023: z.string().optional(),
+      value2024: z.string().optional(),
+      target2025: z.string().optional(),
+      unit: z.string().optional(),
+      trend: z.string().optional(),
+      status: z.string().optional(),
+      source: z.string().optional(),
+    })).default([]),
+    okrs: z.array(z.object({
+      objective: z.string().optional(),
+      keyResults: z.array(z.string()).optional(),
+      owner: z.string().optional(),
+      dueDate: z.string().optional(),
+    })).default([]),
+    risks: z.array(z.object({
+      type: z.string().optional(),
+      level: z.string().optional(),
+      description: z.string().optional(),
+      mitigation: z.string().optional(),
+    })).default([]),
+  });
+
+  const crossrefSchema = z.object({
+    divisionHeads: z.array(z.object({
+      divisionName: z.string(),
+      head: z.string().optional(),
+    })).default([]),
+    cfo: z.string().optional(),
+    cro: z.string().nullable().optional(),
+    ceo: z.string().optional(),
+  });
+
+  const enrichParseSchema = z.object({
+    divisionUpdates: z.array(z.object({
+      name: z.string(),
+      revenue: z.string().optional(),
+      head: z.string().optional(),
+      headTitle: z.string().optional(),
+    })).default([]),
+    cfo: z.string().optional(),
+    cfoSource: z.string().optional(),
+  });
+
+  const directRevenueSchema = z.object({
+    revenues: z.array(z.object({
+      name: z.string(),
+      revenue: z.string().optional(),
+    })).default([]),
+  });
+
+  const reportProjectsSchema = z.object({
+    projects: z.array(z.object({
+      name: z.string(),
+      description: z.string().optional(),
+      budget: z.union([z.string(), z.number()]).optional(),
+      priority: z.string().optional(),
+      division: z.string().optional(),
+      type: z.string().optional(),
+      features: z.array(z.string()).optional(),
+      source: z.string().optional(),
+    })).default([]),
+  });
+
+  const governanceSchema = z.object({
+    governance: z.object({
+      boardSize: z.number().optional(),
+      independentDirectors: z.number().optional(),
+      committees: z.array(z.string()).optional(),
+      complianceFrameworks: z.array(z.string()).optional(),
+      externalAuditor: z.string().optional(),
+      auditOpinion: z.string().optional(),
+      riskFramework: z.string().optional(),
+      governanceScore: z.number().optional(),
+      complianceItems: z.array(z.object({
+        name: z.string().optional(),
+        status: z.string().optional(),
+        description: z.string().optional(),
+        dueDate: z.string().optional(),
+        agentOwner: z.string().optional(),
+      })).optional(),
+    }).optional(),
+  });
+
+  const orgOkrSchema = z.object({
+    okrs: z.array(z.object({
+      objective: z.string(),
+      owner: z.string().optional(),
+      priority: z.string().optional(),
+      keyResults: z.array(z.object({
+        description: z.string().optional(),
+        metricName: z.string().optional(),
+        currentValue: z.string().optional(),
+        targetValue: z.string().optional(),
+        unit: z.string().optional(),
+        dataSource: z.string().optional(),
+      })).default([]),
+      fiscalYear: z.string().optional(),
+      dataSource: z.string().optional(),
+    })).default([]),
+  });
+
+  const businessMetricsSchema = z.object({
+    businessMetrics: z.array(z.object({
+      name: z.string(),
+      currentValue: z.string().optional(),
+      targetValue: z.string().optional(),
+      unit: z.string().optional(),
+      category: z.string().optional(),
+      source: z.string().optional(),
+    })).default([]),
+  });
+
+  const ocmSchema = z.object({
+    changeReadiness: z.string().optional(),
+    employeeEngagement: z.string().optional(),
+    trainingPrograms: z.array(z.object({
+      name: z.string().optional(),
+      scale: z.string().optional(),
+      budget: z.string().optional(),
+      status: z.string().optional(),
+    })).optional(),
+    adoptionMetrics: z.array(z.object({
+      name: z.string().optional(),
+      currentValue: z.string().optional(),
+      targetValue: z.string().optional(),
+      unit: z.string().optional(),
+    })).optional(),
+    stakeholderGroups: z.array(z.object({
+      name: z.string().optional(),
+      impact: z.string().optional(),
+      readiness: z.string().optional(),
+      strategy: z.string().optional(),
+    })).optional(),
+    communicationPlan: z.array(z.object({
+      audience: z.string().optional(),
+      channel: z.string().optional(),
+      frequency: z.string().optional(),
+      owner: z.string().optional(),
+    })).optional(),
+  });
+
+  const competitorBenchmarksSchema = z.object({
+    benchmarks: z.array(z.object({
+      benchmarkKey: z.string().optional(),
+      name: z.string().optional(),
+      value: z.number().optional(),
+      unit: z.string().optional(),
+      category: z.string().optional(),
+      industry: z.string().optional(),
+      source: z.string().optional(),
+      year: z.number().optional(),
+    })).default([]),
+  });
+
+  const epicsAndPiSchema = z.object({
+    epics: z.array(z.object({
+      id: z.string().optional(),
+      portfolioId: z.string().optional(),
+      valueStreamId: z.string().optional(),
+      name: z.string().optional(),
+      description: z.string().optional(),
+      type: z.string().optional(),
+      status: z.string().optional(),
+      owner: z.string().optional(),
+      hypothesis: z.string().optional(),
+      expectedOutcome: z.string().optional(),
+      acceptanceCriteria: z.string().optional(),
+      estimatedSize: z.string().optional(),
+      wsjfScore: z.string().optional(),
+      mvp: z.string().optional(),
+      estimatedCost: z.string().optional(),
+      estimatedBenefit: z.string().optional(),
+      budgetUnit: z.string().optional(),
+      targetPi: z.string().optional(),
+      actualPi: z.string().optional(),
+      progress: z.string().optional(),
+    })).default([]),
+    programIncrements: z.array(z.object({
+      id: z.string().optional(),
+      artId: z.string().optional(),
+      name: z.string().optional(),
+      description: z.string().optional(),
+      piNumber: z.string().optional(),
+      startDate: z.string().optional(),
+      endDate: z.string().optional(),
+      status: z.string().optional(),
+      committedPoints: z.string().optional(),
+      deliveredPoints: z.string().optional(),
+      predictability: z.string().optional(),
+      businessValue: z.string().optional(),
+    })).default([]),
+  });
+
+  // Migrated to Vercel AI SDK's `generateObject` (task #72). Each call site
+  // now supplies its own Zod schema, so the model returns schema-validated
+  // JSON directly — no manual extraction or "ask for JSON, parse, hope it's
+  // valid" fallback needed.
+  async function callFormatter<T>(
+    sectionPrompt: string,
+    sectionName: string,
+    schema: z.ZodType<T>,
+    maxTokens = 4000,
+  ): Promise<T | null> {
     const start = Date.now();
     console.log(`[Research] Formatting section: ${sectionName}...`);
-    const userContent = `You are a data formatter. Use ONLY the research data provided. Return ONLY valid JSON. No markdown, no explanation, just the JSON object.\n\n${sectionPrompt}`;
+    const userContent = `You are a data formatter. Use ONLY the research data provided.\n\n${sectionPrompt}`;
+    const systemContent = "You are a data formatter. Output must conform exactly to the requested JSON schema.";
     const TIMEOUT_MS = 35000;
 
-    const hardTimeout = <T>(promise: Promise<T>, label: string): Promise<T> => {
+    const hardTimeout = <R>(promise: Promise<R>, label: string): Promise<R> => {
       let timer: ReturnType<typeof setTimeout>;
       return Promise.race([
         promise.finally(() => clearTimeout(timer)),
@@ -1528,23 +1806,22 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
       const grokAbort = new AbortController();
       const grokTimer = setTimeout(() => grokAbort.abort(), TIMEOUT_MS);
       try {
-        const grokResponse = await hardTimeout(
-          (await getXai()).chat.completions.create({
-            model: "grok-3-mini",
-            max_tokens: maxTokens,
+        const grokResult = await hardTimeout(
+          generateObject({
+            model: (await getXai())("grok-3-mini"),
+            schema,
+            system: systemContent,
+            prompt: userContent,
             temperature: 0.3,
-            messages: [
-              { role: "system", content: "You are a data formatter. Return ONLY valid JSON. No markdown, no explanation, just the JSON object." },
-              { role: "user", content: userContent }
-            ],
-          }, { signal: grokAbort.signal }),
+            maxOutputTokens: maxTokens,
+            abortSignal: grokAbort.signal,
+          }),
           `Grok/${sectionName}`
         );
         clearTimeout(grokTimer);
-        const text = grokResponse.choices[0]?.message?.content || "";
         const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-        console.log(`[Research] Section ${sectionName} complete via Grok (${elapsed}s, ${text.length} chars)`);
-        return parseJsonResponse(text, sectionName);
+        console.log(`[Research] Section ${sectionName} complete via Grok (${elapsed}s)`);
+        return grokResult.object;
       } catch (grokErr: any) {
         clearTimeout(grokTimer);
         grokAbort.abort();
@@ -1555,21 +1832,21 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     const haikuAbort = new AbortController();
     const haikuTimer = setTimeout(() => haikuAbort.abort(), TIMEOUT_MS);
     try {
-      const haikuMsg = await hardTimeout(
-        (await getAnthropic()).messages.create({
-          model: "claude-haiku-4-5",
-          max_tokens: maxTokens,
-          messages: [
-            { role: "user", content: userContent }
-          ],
-        }, { signal: haikuAbort.signal }),
+      const haikuResult = await hardTimeout(
+        generateObject({
+          model: (await getAnthropic())("claude-haiku-4-5"),
+          schema,
+          system: systemContent,
+          prompt: userContent,
+          maxOutputTokens: maxTokens,
+          abortSignal: haikuAbort.signal,
+        }),
         `Haiku/${sectionName}`
       );
       clearTimeout(haikuTimer);
-      const text = haikuMsg.content[0]?.type === "text" ? haikuMsg.content[0].text : "";
       const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-      console.log(`[Research] Section ${sectionName} complete via Haiku fallback (${elapsed}s, ${text.length} chars)`);
-      return parseJsonResponse(text, sectionName);
+      console.log(`[Research] Section ${sectionName} complete via Haiku fallback (${elapsed}s)`);
+      return haikuResult.object;
     } catch (err: any) {
       clearTimeout(haikuTimer);
       haikuAbort.abort();
@@ -1584,7 +1861,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   const q1_basics = callFormatter(`${baseContext}
 Extract basic company facts. Return JSON:
 {"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"${cs()}17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
-Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", 2000);
+Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", basicsSchema, 2000);
 
   // Q2: Divisions — from direct Perplexity data + executive data
   const segmentDataBlock = directSegmentData?.content
@@ -1603,7 +1880,7 @@ RULES:
 - For INSURANCE companies: segments are typically Non-Life/P&C, Life, Health, Reinsurance, Distribution/Bancassurance — NOT parent group side businesses (hotels, real estate, wine, healthcare clinics)
 - If the research mentions a parent group with diversified businesses, ONLY include the segments relevant to THIS company's core industry
 - Do NOT include subsidiaries, sub-brands, or ancillary businesses as top-level divisions
-- A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", 4000);
+- A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", divisionsListSchema, 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -1612,25 +1889,25 @@ RULES:
   const q4_strategy = callFormatter(`${baseContext}
 What is the company's strategic plan? Return JSON:
 {"strategicPlan":{"name":"Plan name","period":"2025-2028","pillars":[{"name":"Pillar name","description":"Brief","targets":["target1","target2"]}],"financialTargets":{"revenue":"${cs()}20B","profit":"${cs()}1.5B","margin":"15%"}}}
-Include real strategic pillars, targets, and financial goals from the research.`, "strategy", 3000);
+Include real strategic pillars, targets, and financial goals from the research.`, "strategy", strategySchema, 3000);
 
   // Q5: Sustainability/ESG
   const q5_sustainability = callFormatter(`${baseContext}
 What are the company's ESG/sustainability metrics? Return JSON:
 {"sustainabilityData":{"esgRating":"AA","carbonTargets":["Net zero by 2040"],"climateMetrics":[{"name":"Carbon Emissions","value":"150K","unit":"tCO2e","target":"100K"}]}}
-Use real ESG data from the research where available.`, "sustainability", 2000);
+Use real ESG data from the research where available.`, "sustainability", sustainabilitySchema, 2000);
 
   // Q6: Leadership insights
   const q6_leadership = callFormatter(`${baseContext}
 Who are the key leaders and what are their strategic priorities? Return JSON:
 {"leadershipInsights":[{"leader":"Full Name","role":"CEO","quote":"Strategic priority or public statement","inferredOKR":"Drive digital transformation","source":"annual report"}]}
-Include 3-5 real leaders with their actual roles and known strategic priorities.`, "leadership", 3000);
+Include 3-5 real leaders with their actual roles and known strategic priorities.`, "leadership", leadershipSchema, 3000);
 
   // Q7: Questions for the user
   const q7_questions = callFormatter(`${baseContext}
 What information is missing or uncertain about this company that we should ask the user? Return JSON:
 {"questions":[{"id":"q1","question":"What is your target IT budget for 2025?","context":"We found ${cs()}X revenue but no IT spend data","category":"financial"},{"id":"q2","question":"Which divisions are prioritized for digital transformation?","context":"Multiple business lines identified","category":"strategic"}]}
-Generate 3-5 smart questions about gaps in the research data.`, "questions", 2000);
+Generate 3-5 smart questions about gaps in the research data.`, "questions", questionsSchema, 2000);
 
   // Run all in parallel — allSettled so one failure doesn't kill the whole batch
   const baseSettled = await Promise.allSettled([
@@ -1691,7 +1968,7 @@ What is the strategic OKR for "${div.name}"? One objective with 3 measurable key
 What is the main risk facing "${div.name}"?
 
 Return JSON:
-{"divisionName":"${div.name}","kpis":[{"name":"KPI name","value2023":"prior year value","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"data source"}],"okrs":[{"objective":"Strategic objective for this segment","keyResults":["KR1 with measurable target","KR2 with measurable target","KR3 with measurable target"],"owner":"${div.head || "Segment Head"}","dueDate":"2025-12-31"}],"risks":[{"type":"category","level":"high","description":"Risk description","mitigation":"Mitigation action"}]}`, `segment-${div.name.substring(0, 20)}`, 3000);
+{"divisionName":"${div.name}","kpis":[{"name":"KPI name","value2023":"prior year value","value2024":"current value","target2025":"target","unit":"%","trend":"up","status":"on-track","source":"data source"}],"okrs":[{"objective":"Strategic objective for this segment","keyResults":["KR1 with measurable target","KR2 with measurable target","KR3 with measurable target"],"owner":"${div.head || "Segment Head"}","dueDate":"2025-12-31"}],"risks":[{"type":"category","level":"high","description":"Risk description","mitigation":"Mitigation action"}]}`, `segment-${div.name.substring(0, 20)}`, segmentDetailSchema, 3000);
     });
 
     const segmentResults = await Promise.allSettled(segmentCalls);
@@ -1750,7 +2027,7 @@ Data: ${JSON.stringify(assembledSummary)}
 
 Return JSON:
 {"divisionHeads":[{"divisionName":"exact name","head":"Leader Name or Unknown"}],"cfo":"name or unknown","cro":"name or null"}
-Only return leaders you are confident about. Keep "Unknown" if no match.`, "crossref", 2000);
+Only return leaders you are confident about. Keep "Unknown" if no match.`, "crossref", crossrefSchema, 2000);
 
   if (q8_crossref?.divisionHeads) {
     for (const update of q8_crossref.divisionHeads) {
@@ -1808,8 +2085,8 @@ Only return leaders you are confident about. Keep "Unknown" if no match.`, "cros
   // After Haiku extraction + PDF fallback, check what's still missing and
   // ask Perplexity specifically about those gaps (division revenues, heads, CFO)
   // ═══════════════════════════════════════════════════════════════════════
-  const currentCeo = isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown");
-  const currentCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+  const currentCeo = isRealName(q8_crossref?.ceo) ? q8_crossref!.ceo! : (isRealName(basics?.ceo) ? basics!.ceo! : "Unknown");
+  const currentCfo = isRealName(q8_crossref?.cfo) ? q8_crossref!.cfo! : (isRealName(basics?.cfo) ? basics!.cfo! : "Unknown");
 
   try {
     console.log("[Research] Phase 3: Targeted Perplexity enrichment for remaining gaps...");
@@ -1863,9 +2140,9 @@ RULES:
 - Only include revenue if a REAL figure was found (never "TBD", "N/A", "not found", "0")
 - Only include head if a REAL person name was found (never "Unknown", "TBD")
 - Include cfo only if a real name was found
-- If nothing useful was found for a division, omit it from the array`, "perplexity-enrichment-parse", 3000);
+- If nothing useful was found for a division, omit it from the array`, "perplexity-enrichment-parse", enrichParseSchema, 3000);
 
-      if (enrichParse?.divisionUpdates?.length > 0) {
+      if (enrichParse?.divisionUpdates && enrichParse.divisionUpdates.length > 0) {
         let enrichedCount = 0;
         for (const update of enrichParse.divisionUpdates) {
           const div = mergedDivisions.find((d: any) => d.name === update.name);
@@ -1918,7 +2195,7 @@ RULES:
     const head = (d.head || "").toLowerCase().trim();
     return !head || head === "tbd" || head === "unknown" || head.includes("(group)");
   });
-  const finalCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+  const finalCfo = isRealName(q8_crossref?.cfo) ? q8_crossref!.cfo! : (isRealName(basics?.cfo) ? basics!.cfo! : "Unknown");
   const significantGaps = stillNeedingRevenue.length >= 2 || (stillNeedingHeads.length >= 3 && finalCfo === "Unknown");
 
   if (significantGaps) {
@@ -1929,12 +2206,21 @@ RULES:
       await finding("source", "Deep AI Validation", "Running comprehensive analysis for remaining gaps...", "🧠");
 
       p4Timer = setTimeout(() => p4Abort.abort(), 45000);
-      const sonnetResponse = await (await getAnthropic()).messages.create({
-        model: "claude-sonnet-4-5",
-        max_tokens: 6000,
-        messages: [{
-          role: "user",
-          content: `You are an expert corporate analyst validating extracted data for "${companyName}".
+      const sonnetValidationSchema = z.object({
+        divisionUpdates: z.array(z.object({
+          name: z.string(),
+          revenue: z.string().optional(),
+          head: z.string().optional(),
+        })).default([]),
+        cfo: z.string().optional(),
+        dataQualityNotes: z.array(z.string()).optional(),
+      });
+      const sonnetResult = await generateObject({
+        model: (await getAnthropic())("claude-sonnet-4-5"),
+        schema: sonnetValidationSchema,
+        maxOutputTokens: 6000,
+        abortSignal: p4Abort.signal,
+        prompt: `You are an expert corporate analyst validating extracted data for "${companyName}".
 
 ALL RESEARCH DATA COLLECTED:
 ${researchData.substring(0, 30000)}
@@ -1958,7 +2244,7 @@ TASK: Re-read ALL the research data above carefully. The data was already gather
 2. Executive names that appear in the research context but were missed during extraction
 3. The CFO name if mentioned anywhere in the data
 
-Return ONLY valid JSON:
+Return JSON:
 {
   "divisionUpdates": [
     {"name": "Exact Division Name from list above", "revenue": "Real figure with currency", "head": "Real person name"}
@@ -1971,58 +2257,48 @@ RULES:
 - "name" must EXACTLY match one of the division names listed
 - Only include fields where you found REAL data in the research text above
 - Never fabricate names or numbers — only extract what's actually in the research data
-- If you cannot find data for a gap, omit it from the response`
-        }],
-      }, { signal: p4Abort.signal });
+- If you cannot find data for a gap, omit it from the response`,
+      });
       clearTimeout(p4Timer);
 
-      const sonnetText = sonnetResponse.content[0]?.type === "text" ? sonnetResponse.content[0].text : "";
-      const jsonMatch = sonnetText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        try {
-          const sonnetParsed = JSON.parse(jsonMatch[0]);
+      const sonnetParsed = sonnetResult.object;
+      if (sonnetParsed.divisionUpdates?.length > 0) {
+        let sonnetPatched = 0;
+        for (const update of sonnetParsed.divisionUpdates) {
+          const div = mergedDivisions.find((d: any) => d.name === update.name);
+          if (!div) continue;
 
-          if (sonnetParsed.divisionUpdates?.length > 0) {
-            let sonnetPatched = 0;
-            for (const update of sonnetParsed.divisionUpdates) {
-              const div = mergedDivisions.find((d: any) => d.name === update.name);
-              if (!div) continue;
-
-              const revLower = (div.revenue || "").toLowerCase().trim();
-              const needsRev = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "unknown";
-              if (needsRev && update.revenue && isRealName(update.revenue)) {
-                console.log(`[Sonnet] 📊 Patching "${div.name}" revenue: "${div.revenue}" → "${update.revenue}"`);
-                div.revenue = update.revenue;
-                sonnetPatched++;
-              }
-
-              const headLower = (div.head || "").toLowerCase().trim();
-              const needsHead = !headLower || headLower === "tbd" || headLower === "unknown" || headLower.includes("(group)");
-              if (needsHead && update.head && isRealName(update.head)) {
-                console.log(`[Sonnet] 👤 Patching "${div.name}" head: "${div.head}" → "${update.head}"`);
-                div.head = update.head;
-                sonnetPatched++;
-              }
-            }
-            if (sonnetPatched > 0) {
-              await finding("extraction", "Sonnet Deep Validation", `${sonnetPatched} additional gaps filled`, "🧠");
-            }
-            console.log(`[Sonnet] Validation patched ${sonnetPatched} fields`);
+          const revLower = (div.revenue || "").toLowerCase().trim();
+          const needsRev = !revLower || revLower === "tbd" || revLower === "n/a" || revLower === "0" || revLower === "unknown";
+          if (needsRev && update.revenue && isRealName(update.revenue)) {
+            console.log(`[Sonnet] 📊 Patching "${div.name}" revenue: "${div.revenue}" → "${update.revenue}"`);
+            div.revenue = update.revenue;
+            sonnetPatched++;
           }
 
-          if (sonnetParsed.cfo && isRealName(sonnetParsed.cfo) && finalCfo === "Unknown") {
-            console.log(`[Sonnet] 👤 Found CFO: "${sonnetParsed.cfo}"`);
-            if (q8_crossref) q8_crossref.cfo = sonnetParsed.cfo;
-            else if (basics) basics.cfo = sonnetParsed.cfo;
-            await finding("extraction", "CFO Identified (Sonnet)", sonnetParsed.cfo, "👤");
+          const headLower = (div.head || "").toLowerCase().trim();
+          const needsHead = !headLower || headLower === "tbd" || headLower === "unknown" || headLower.includes("(group)");
+          if (needsHead && update.head && isRealName(update.head)) {
+            console.log(`[Sonnet] 👤 Patching "${div.name}" head: "${div.head}" → "${update.head}"`);
+            div.head = update.head;
+            sonnetPatched++;
           }
-
-          if (sonnetParsed.dataQualityNotes?.length > 0) {
-            console.log(`[Sonnet] Data quality notes: ${sonnetParsed.dataQualityNotes.join("; ")}`);
-          }
-        } catch (parseErr: any) {
-          console.warn(`[Sonnet] Failed to parse validation response: ${parseErr.message}`);
         }
+        if (sonnetPatched > 0) {
+          await finding("extraction", "Sonnet Deep Validation", `${sonnetPatched} additional gaps filled`, "🧠");
+        }
+        console.log(`[Sonnet] Validation patched ${sonnetPatched} fields`);
+      }
+
+      if (sonnetParsed.cfo && isRealName(sonnetParsed.cfo) && finalCfo === "Unknown") {
+        console.log(`[Sonnet] 👤 Found CFO: "${sonnetParsed.cfo}"`);
+        if (q8_crossref) q8_crossref.cfo = sonnetParsed.cfo;
+        else if (basics) basics.cfo = sonnetParsed.cfo;
+        await finding("extraction", "CFO Identified (Sonnet)", sonnetParsed.cfo, "👤");
+      }
+
+      if (sonnetParsed.dataQualityNotes && sonnetParsed.dataQualityNotes.length > 0) {
+        console.log(`[Sonnet] Data quality notes: ${sonnetParsed.dataQualityNotes.join("; ")}`);
       }
     } catch (err: any) {
       if (p4Timer) clearTimeout(p4Timer);
@@ -2091,9 +2367,9 @@ RULES:
 - Revenue must be a real number with currency (never null, TBD, N/A)
 - If exact segment revenue isn't stated but a closely related figure is mentioned (e.g., total premiums for that line of business), use that
 - If Perplexity says the company doesn't break out this segment, but mentions the TOTAL company revenue and # of segments, divide proportionally and label as "(est.)"
-- Always return SOMETHING for each division — worst case estimate from total company revenue`, "phase5-revenue-parse", 3000);
+- Always return SOMETHING for each division — worst case estimate from total company revenue`, "phase5-revenue-parse", directRevenueSchema, 3000);
 
-      if (directParsed?.revenues?.length > 0) {
+      if (directParsed?.revenues && directParsed.revenues.length > 0) {
         for (const update of directParsed.revenues) {
           const div = mergedDivisions.find(d => d.name === update.name);
           if (div && update.revenue && isRealName(update.revenue)) {
@@ -2154,8 +2430,8 @@ RULES:
     if (isRealName(d.head) && d.head !== null && !d.head.includes("(Group)")) filledFields++;
     if (isRealName(d.description)) filledFields++;
   }
-  const postEnrichCeo = isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown");
-  const postEnrichCfo = isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown");
+  const postEnrichCeo = isRealName(q8_crossref?.ceo) ? q8_crossref!.ceo! : (isRealName(basics?.ceo) ? basics!.ceo! : "Unknown");
+  const postEnrichCfo = isRealName(q8_crossref?.cfo) ? q8_crossref!.cfo! : (isRealName(basics?.cfo) ? basics!.cfo! : "Unknown");
   if (postEnrichCeo !== "Unknown") filledFields++;
   if (postEnrichCfo !== "Unknown") filledFields++;
   if (isRealName(basics?.revenue)) filledFields++;
@@ -2168,9 +2444,9 @@ RULES:
     industry: cleanValue(basics?.industry, "Unknown"),
     ticker: basics?.ticker || null,
     headquarters: cleanValue(basics?.headquarters),
-    ceo: isRealName(q8_crossref?.ceo) ? q8_crossref.ceo : (isRealName(basics?.ceo) ? basics.ceo : "Unknown"),
-    cfo: isRealName(q8_crossref?.cfo) ? q8_crossref.cfo : (isRealName(basics?.cfo) ? basics.cfo : "Unknown"),
-    cro: isRealName(q8_crossref?.cro) ? q8_crossref.cro : (isRealName(basics?.cro) ? basics.cro : null),
+    ceo: isRealName(q8_crossref?.ceo) ? q8_crossref!.ceo! : (isRealName(basics?.ceo) ? basics!.ceo! : "Unknown"),
+    cfo: isRealName(q8_crossref?.cfo) ? q8_crossref!.cfo! : (isRealName(basics?.cfo) ? basics!.cfo! : "Unknown"),
+    cro: isRealName(q8_crossref?.cro) ? q8_crossref!.cro! : (isRealName(basics?.cro) ? basics!.cro! : null),
     employees: basics?.employees || 0,
     revenue: cleanValue(basics?.revenue, "Unknown"),
     currency: cleanValue(basics?.currency, "EUR"),
@@ -2241,7 +2517,7 @@ Rules:
 Return JSON:
 {"projects":[{"name":"Project Name","description":"What this project does (under 80 chars)","budget":"15.5","priority":"critical|high|medium","division":"closest division name","type":"business|technology","features":["Feature 1","Feature 2"],"source":"press release / annual report / inferred from strategic plan / industry-typical"}]}
 
-Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Budget in millions (number only, no currency symbol).`, "report-projects", 8000);
+Return exactly 12-15 projects with roughly 9-10 business and 4-5 technology. Budget in millions (number only, no currency symbol).`, "report-projects", reportProjectsSchema, 8000);
 
   const rawReportProjects = q9_projects?.projects || [];
   if (rawReportProjects.length > 0) {
@@ -2299,7 +2575,7 @@ ${govResearchOnly}
 
 What is the governance structure of this company? Return JSON:
 {"governance":{"boardSize":12,"independentDirectors":8,"committees":["Audit","Risk","Remuneration"],"complianceFrameworks":["Solvency II","DORA","GDPR"],"externalAuditor":"PwC","auditOpinion":"unqualified","riskFramework":"Three Lines of Defense","governanceScore":78,"complianceItems":[{"name":"DORA Compliance","status":"in-progress","description":"Implementation","dueDate":"2025-01-17","agentOwner":"governance"}]}}
-Include real data from the research. 5-8 compliance items.`, "governance", 4000);
+Include real data from the research. 5-8 compliance items.`, "governance", governanceSchema, 4000);
 
   // Q10b: Organization-level OKRs — standalone call, direct question
   console.log(`[Research] Step 3a: Q10b org-level OKRs...`);
@@ -2311,7 +2587,7 @@ Projects: ${projectSummary}
 What are this company's top 4-6 strategic objectives? Each one should have a C-suite owner, measurable key results with current and target values, and connect to a real strategic priority.
 
 Return JSON:
-{"okrs":[{"objective":"Strategic objective statement","owner":"CEO or CxO name","priority":"critical","keyResults":[{"description":"Improve specific metric","metricName":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report 2024"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "org-okrs", 4000);
+{"okrs":[{"objective":"Strategic objective statement","owner":"CEO or CxO name","priority":"critical","keyResults":[{"description":"Improve specific metric","metricName":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","dataSource":"Annual Report 2024"}],"fiscalYear":"2025","dataSource":"Strategic Plan"}]}`, "org-okrs", orgOkrSchema, 4000);
 
   // Q10c: Business metrics — standalone call
   console.log(`[Research] Step 3a: Q10c business metrics...`);
@@ -2320,7 +2596,7 @@ Return JSON:
 What business metrics should a ${facts.industry} company track? Give 6-10 metrics with current and target values based on the research data. Mix financial, operational, and customer metrics.
 
 Return JSON:
-{"businessMetrics":[{"name":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report 2024"}]}`, "business-metrics", 3000);
+{"businessMetrics":[{"name":"Metric Name","currentValue":"94.5","targetValue":"92.0","unit":"%","category":"financial","source":"Annual Report 2024"}]}`, "business-metrics", businessMetricsSchema, 3000);
 
   // Run all three in parallel — allSettled so one failure doesn't kill the rest
   const [govSettled, okrSettled, metricsSettled] = await Promise.allSettled([q10a_governance, q10b_orgOkrs, q10c_metrics]);
@@ -2359,7 +2635,7 @@ ${govResearchOnly}
 Extract OCM data: change readiness (high/medium/low), employee engagement score, 3-5 training programs, 4-6 adoption metrics, 4-6 stakeholder groups, 4-5 communication plan items. Infer from industry norms if not in research.
 
 Return JSON:
-{"changeReadiness":"medium","employeeEngagement":"76%","trainingPrograms":[{"name":"Digital Skills Academy","scale":"5000 employees","budget":"2.5","status":"active"}],"adoptionMetrics":[{"name":"Digital Channel Adoption","currentValue":"62","targetValue":"85","unit":"%"}],"stakeholderGroups":[{"name":"Senior Leadership","impact":"high","readiness":"high","strategy":"Executive briefings"}],"communicationPlan":[{"audience":"All Employees","channel":"Town Hall","frequency":"Monthly","owner":"CHRO"}]}`, "ocm-data", 6000);
+{"changeReadiness":"medium","employeeEngagement":"76%","trainingPrograms":[{"name":"Digital Skills Academy","scale":"5000 employees","budget":"2.5","status":"active"}],"adoptionMetrics":[{"name":"Digital Channel Adoption","currentValue":"62","targetValue":"85","unit":"%"}],"stakeholderGroups":[{"name":"Senior Leadership","impact":"high","readiness":"high","strategy":"Executive briefings"}],"communicationPlan":[{"audience":"All Employees","channel":"Town Hall","frequency":"Monthly","owner":"CHRO"}]}`, "ocm-data", ocmSchema, 6000);
   const safeOcm = q11_ocm && typeof q11_ocm === "object" ? q11_ocm : null;
   console.log(`[Research] Q11 OCM: ${safeOcm ? "extracted" : "failed"}`);
 
@@ -2381,15 +2657,46 @@ Mix: 2 anomaly, 2 prediction, 2 recommendation, 1-2 threshold. Severities: 2 hig
 
 Return JSON:
 {"alerts":[{"title":"Alert Title","message":"Message with metrics","severity":"high","category":"risk","source":"source","sourceEntityType":"division","sourceEntityId":"div-slug","metadata":{"type":"anomaly","metric":"Metric","value":"current vs target","prediction":"Timeline prediction","recommendation":"Action steps","targetPersona":"CEO - Name","division":"Division","confidence":88,"actions":[{"label":"Action","type":"primary"},{"label":"Secondary","type":"secondary"}],"notifications":[{"label":"Send to CEO","recipient":"Name","channel":"email"}]}}]}`;
-    const sonnetMsg = await (await getAnthropic()).messages.create({
-      model: "claude-sonnet-4-5",
-      max_tokens: 8000,
-      messages: [{ role: "user", content: richAlertPrompt }],
-    }, { signal: q12Abort.signal });
+    const richAlertsSchema = z.object({
+      alerts: z.array(z.object({
+        title: z.string().optional(),
+        message: z.string().optional(),
+        severity: z.string().optional(),
+        category: z.string().optional(),
+        source: z.string().optional(),
+        sourceEntityType: z.string().optional(),
+        sourceEntityId: z.string().optional(),
+        metadata: z.object({
+          type: z.string().optional(),
+          metric: z.string().optional(),
+          value: z.string().optional(),
+          prediction: z.string().optional(),
+          recommendation: z.string().optional(),
+          targetPersona: z.string().optional(),
+          division: z.string().optional(),
+          confidence: z.number().optional(),
+          actions: z.array(z.object({
+            label: z.string().optional(),
+            type: z.string().optional(),
+          })).optional(),
+          notifications: z.array(z.object({
+            label: z.string().optional(),
+            recipient: z.string().optional(),
+            channel: z.string().optional(),
+          })).optional(),
+        }).optional(),
+      })).default([]),
+    });
+    const sonnetResult = await generateObject({
+      model: (await getAnthropic())("claude-sonnet-4-5"),
+      schema: richAlertsSchema,
+      maxOutputTokens: 8000,
+      abortSignal: q12Abort.signal,
+      prompt: richAlertPrompt,
+    });
     clearTimeout(q12Timer);
-    const text = sonnetMsg.content[0]?.type === "text" ? sonnetMsg.content[0].text : "";
-    console.log(`[Research] Section rich-alerts complete via Sonnet (${text.length} chars)`);
-    q12_richAlerts = parseJsonResponse(text, "rich-alerts");
+    console.log(`[Research] Section rich-alerts complete via Sonnet`);
+    q12_richAlerts = sonnetResult.object;
   } catch (err: any) {
     clearTimeout(q12Timer);
     q12Abort.abort();
@@ -2411,7 +2718,7 @@ ${perplexityContext ? `--- GENERAL RESEARCH ---\n${perplexityContext.substring(0
 Extract COMPETITOR BENCHMARKS for ${facts.companyName} in ${facts.industry}. Use REAL competitor names from research. 15-25 benchmarks: market share, financial ratios, ESG scores, operational metrics. Include ${facts.companyName} itself.
 
 Return JSON:
-{"benchmarks":[{"benchmarkKey":"competitor-slug-metric","name":"Competitor - Metric","value":22.5,"unit":"%","category":"financial","industry":"${facts.industry}","source":"Annual Reports 2024","year":2024}]}`, "competitor-benchmarks", 6000);
+{"benchmarks":[{"benchmarkKey":"competitor-slug-metric","name":"Competitor - Metric","value":22.5,"unit":"%","category":"financial","industry":"${facts.industry}","source":"Annual Reports 2024","year":2024}]}`, "competitor-benchmarks", competitorBenchmarksSchema, 6000);
   const safeCompetitorBenchmarks = q13_benchmarks?.benchmarks && Array.isArray(q13_benchmarks.benchmarks) ? q13_benchmarks.benchmarks : [];
   console.log(`[Research] Q13 competitor benchmarks: ${safeCompetitorBenchmarks.length}`);
   if (safeCompetitorBenchmarks.length > 0) {
@@ -2431,7 +2738,7 @@ Projects: ${projectSummary}
 Generate 8-12 Portfolio Epics (map to portfolio/value stream IDs above, WSJF 10-40, hypothesis, MVP, cost/benefit in ${facts.currency}, T-shirt size, progress %) and 4-6 Program Increments (reference ART IDs above, PI numbers, dates, committed/delivered points, predictability %).
 
 Return JSON:
-{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? `${cs()}M` : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", 8000);
+{"epics":[{"id":"epic-slug","portfolioId":"from-list","valueStreamId":"from-list","name":"Epic Name","description":"Description","type":"business","status":"implementing","owner":"Name","hypothesis":"If we...then...","expectedOutcome":"Outcome","acceptanceCriteria":"Criteria","estimatedSize":"L","wsjfScore":"28","mvp":"MVP definition","estimatedCost":"12","estimatedBenefit":"45","budgetUnit":"${facts.currency === "EUR" ? `${cs()}M` : "$M"}","targetPi":"PI 25.3","actualPi":"PI 25.2","progress":"42"}],"programIncrements":[{"id":"pi-slug","artId":"from-list","name":"PI 25.1 - Theme","description":"Description","piNumber":"25.1","startDate":"2025-01-15","endDate":"2025-03-26","status":"executing","committedPoints":"280","deliveredPoints":"265","predictability":"95","businessValue":"85"}]}`, "epics-pis", epicsAndPiSchema, 8000);
   const safeEpics = q14_epics?.epics && Array.isArray(q14_epics.epics) ? q14_epics.epics : [];
   const safePIs = q14_epics?.programIncrements && Array.isArray(q14_epics.programIncrements) ? q14_epics.programIncrements : [];
   console.log(`[Research] Q14 epics: ${safeEpics.length}, PIs: ${safePIs.length}`);
@@ -2446,14 +2753,14 @@ Return JSON:
     portfolios: generatedPortfolios,
     safeHierarchy: generatedSafe,
     interventions: generateInterventions(divs, facts.industry),
-    companyOkrs: Array.isArray(safeGovOkr?.okrs) ? safeGovOkr.okrs.filter((o: any) => o?.objective && typeof o.objective === "string") : [],
-    governanceData: safeGovOkr?.governance && typeof safeGovOkr.governance === "object" ? safeGovOkr.governance : undefined,
-    ocmData: safeOcm || undefined,
-    epicsData: safeEpics,
-    programIncrementsData: safePIs,
-    richAlerts: safeRichAlerts,
-    competitorBenchmarks: safeCompetitorBenchmarks,
-    businessMetrics: Array.isArray(safeGovOkr?.businessMetrics) ? safeGovOkr.businessMetrics.filter((m: any) => m?.name && m?.currentValue) : [],
+    companyOkrs: (Array.isArray(safeGovOkr?.okrs) ? safeGovOkr.okrs.filter((o: any) => o?.objective && typeof o.objective === "string") : []) as ResearchResult["companyOkrs"],
+    governanceData: (safeGovOkr?.governance && typeof safeGovOkr.governance === "object" ? safeGovOkr.governance : undefined) as ResearchResult["governanceData"],
+    ocmData: (safeOcm || undefined) as ResearchResult["ocmData"],
+    epicsData: safeEpics as ResearchResult["epicsData"],
+    programIncrementsData: safePIs as ResearchResult["programIncrementsData"],
+    richAlerts: safeRichAlerts as ResearchResult["richAlerts"],
+    competitorBenchmarks: safeCompetitorBenchmarks as ResearchResult["competitorBenchmarks"],
+    businessMetrics: (Array.isArray(safeGovOkr?.businessMetrics) ? safeGovOkr.businessMetrics.filter((m: any) => m?.name && m?.currentValue) : []) as ResearchResult["businessMetrics"],
     dataSources: sourcesList,
   };
 
@@ -2695,21 +3002,38 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 120000);
 
+  // The document-analysis prompt asks the model to return a *complete*
+  // updated research object, whose shape mirrors the ResearchResult
+  // interface (dozens of nested arrays). Encoding that full structure as a
+  // Zod schema would be brittle and constrain the model unnecessarily, so
+  // we use a permissive shape that requires only the two top-level keys
+  // and trusts the prompt for the inner detail — matching the previous
+  // free-form `JSON.parse` behaviour.
+  const docAnalysisSchema = z.object({
+    updatedResearch: z.record(z.string(), z.any()),
+    newQuestions: z.array(z.object({
+      id: z.string().optional(),
+      question: z.string().optional(),
+      context: z.string().optional(),
+      category: z.string().optional(),
+    })).optional(),
+  });
+
   try {
-    const docMessage = await (await getAnthropic()).messages.create({
-      model: "claude-sonnet-4-5",
-      max_tokens: 32000,
-      messages: [{ role: "user", content: prompt }],
-    }, { signal: docAbort.signal });
+    const docResult = await generateObject({
+      model: (await getAnthropic())("claude-sonnet-4-5"),
+      schema: docAnalysisSchema,
+      maxOutputTokens: 32000,
+      abortSignal: docAbort.signal,
+      prompt,
+    });
     clearTimeout(docTimer);
-
-    const docResponseText = docMessage.content[0].type === "text" ? docMessage.content[0].text : "";
-    const docJsonMatch = docResponseText.match(/\{[\s\S]*\}/);
-    if (!docJsonMatch) {
-      throw new Error("Failed to parse document analysis response");
-    }
-
-    return JSON.parse(docJsonMatch[0]);
+    return {
+      updatedResearch: docResult.object.updatedResearch as ResearchResult,
+      newQuestions: (docResult.object.newQuestions ?? []) as Array<{
+        id: string; question: string; context: string; category: string;
+      }>,
+    };
   } catch (err: any) {
     clearTimeout(docTimer);
     docAbort.abort();
