@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,10 +6,9 @@ import {
   Repeat, Target, CheckCircle2, Flag,
   AlertTriangle, ChevronDown, ChevronRight, Bot,
   Calendar, Shield, Brain, AlertCircle, RefreshCw,
-  Compass, Gauge, Sparkles, Wrench, Activity,
+  Compass, Gauge, Sparkles, Activity,
   Layers, TrendingUp,
 } from 'lucide-react';
-import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -36,37 +35,13 @@ import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions, formatMoney } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
-import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
-import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
-import { insightSpecSchema } from '@/components/agent-first/insightSpec';
-
-interface RawIntervention {
-  id: string;
-  type: string;
-  severity?: string;
-  title: string;
-  description: string;
-  projectId?: string;
-  projectName?: string;
-  confidence?: string;
-  suggestedAction?: string;
-  impact?: string;
-  status: string;
-  agentSource?: string;
-  createdAt?: string;
-}
-
-const HIGHLIGHT_TONE: Record<string, string> = {
-  positive: 'text-emerald-600',
-  negative: 'text-red-600',
-  neutral: 'text-gray-700',
-};
+import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 
 // ---------- Strategic plan helpers ----------
 
@@ -461,216 +436,6 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
 
 // ─── Agent-first composition helpers ──────────────────────────────────────
 
-interface TMOHeroProps {
-  prompt: string;
-  context: Record<string, unknown>;
-  fallbackTitle: string;
-  agentLabel: string;
-}
-
-function TMOHero({ prompt, context, fallbackTitle, agentLabel }: TMOHeroProps) {
-  const { object: insight, submit, isLoading, error } = useObject({
-    api: '/api/agent/insight',
-    schema: insightSpecSchema,
-    id: `tmo-insight-${context.dataMode ?? 'live'}`,
-  });
-
-  useEffect(() => {
-    submit({ prompt, context });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prompt, JSON.stringify(context)]);
-
-  return (
-    <DashboardSurface className="relative overflow-hidden" testId="tmo-hero">
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse at top right, rgba(20,184,166,0.12) 0%, rgba(20,184,166,0) 55%), radial-gradient(ellipse at bottom left, rgba(99,102,241,0.08) 0%, rgba(99,102,241,0) 55%)',
-        }}
-      />
-      <div className="relative grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <div
-              className="h-8 w-8 rounded-lg flex items-center justify-center"
-              style={{ background: agentColors.surfaceStrong, color: agentColors.accent }}
-            >
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: agentColors.accent }}>
-              {agentLabel} · streaming
-            </span>
-            {isLoading && (
-              <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
-                live
-              </Badge>
-            )}
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 tracking-tight" data-testid="tmo-hero-headline">
-            {insight?.headline ?? (isLoading ? 'Composing transformation read-out…' : fallbackTitle)}
-          </h2>
-          <p className="text-sm text-gray-700 leading-relaxed" data-testid="tmo-hero-summary">
-            {insight?.summary ?? (error ? `Insight failed: ${error.message}` : 'The agent is reviewing the live transformation snapshot…')}
-          </p>
-          {insight?.recommendations && insight.recommendations.length > 0 && (
-            <ul className="space-y-1.5 mt-2" data-testid="tmo-hero-recommendations">
-              {insight.recommendations
-                .filter((r): r is { title: string; rationale: string; priority?: 'critical' | 'high' | 'medium' | 'low' } =>
-                  !!r && typeof r.title === 'string' && typeof r.rationale === 'string')
-                .slice(0, 3)
-                .map((rec, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-                    <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0" style={{ color: agentColors.accent }} />
-                    <span>
-                      <span className="font-semibold text-gray-900">{rec.title}</span>
-                      {rec.priority && (
-                        <Badge variant="outline" className="ml-2 text-[10px] capitalize border-0 bg-gray-100 text-gray-700">
-                          {rec.priority}
-                        </Badge>
-                      )}
-                      <span className="block text-xs text-gray-600 mt-0.5">{rec.rationale}</span>
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </div>
-        {insight?.highlights && insight.highlights.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 content-start" data-testid="tmo-hero-highlights">
-            {insight.highlights
-              .filter((h): h is { label: string; value: string; delta?: string; tone?: 'positive' | 'negative' | 'neutral' } =>
-                !!h && typeof h.label === 'string' && typeof h.value === 'string')
-              .slice(0, 4)
-              .map((h, i) => (
-                <div key={i} className="rounded-lg border border-gray-200 bg-white/70 p-3">
-                  <div className="text-[11px] uppercase tracking-wide text-gray-500 truncate">{h.label}</div>
-                  <div className="text-lg font-semibold text-gray-900 tracking-tight">{h.value}</div>
-                  {h.delta && <div className={cn('text-[11px] mt-0.5', HIGHLIGHT_TONE[h.tone ?? 'neutral'])}>{h.delta}</div>}
-                </div>
-              ))}
-          </div>
-        )}
-      </div>
-    </DashboardSurface>
-  );
-}
-
-interface InterventionStreamProps {
-  agent: string;
-  emptyHint: string;
-  testId?: string;
-  onNavigate?: (projectId: string) => void;
-}
-
-function InterventionStream({ agent, emptyHint, testId, onNavigate }: InterventionStreamProps) {
-  const { toast } = useToast();
-  const [interventions, setInterventions] = useState<RawIntervention[]>([]);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-
-  const fetchInterventions = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({ status: 'pending', agent });
-      const r = await fetch(`/api/interventions?${params.toString()}`);
-      if (!r.ok) return;
-      const data = await r.json();
-      setInterventions((data.interventions ?? []).slice(0, 6));
-    } catch (e) {
-      console.warn(`[InterventionStream:${agent}] failed`, e);
-    }
-  }, [agent]);
-
-  useEffect(() => {
-    fetchInterventions();
-    const t = setInterval(fetchInterventions, 20000);
-    return () => clearInterval(t);
-  }, [fetchInterventions]);
-
-  const handleApprove = useCallback(async (id: string) => {
-    setPendingId(id);
-    try {
-      const r = await fetch('/api/interventions/approve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interventionId: id }),
-      });
-      if (!r.ok) throw new Error(await r.text());
-      toast({ title: 'Intervention approved', description: 'Agent cascade initiated.' });
-      fetchInterventions();
-    } catch (e: unknown) {
-      toast({ title: 'Approval failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
-    } finally {
-      setPendingId(null);
-    }
-  }, [fetchInterventions, toast]);
-
-  const handleDismiss = useCallback(async (id: string) => {
-    setPendingId(id);
-    try {
-      const r = await fetch('/api/interventions/dismiss', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interventionId: id }),
-      });
-      if (!r.ok) throw new Error(await r.text());
-      toast({ title: 'Intervention dismissed' });
-      fetchInterventions();
-    } catch (e: unknown) {
-      toast({ title: 'Dismiss failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
-    } finally {
-      setPendingId(null);
-    }
-  }, [fetchInterventions, toast]);
-
-  return (
-    <DashboardSurface compact testId={testId ?? 'intervention-stream'}>
-      <div className="flex items-center gap-2 mb-3">
-        <Wrench className="h-4 w-4 text-indigo-500" />
-        <span className="text-sm font-semibold text-gray-900">Pending tool calls</span>
-        <Badge variant="outline" className="ml-auto text-[10px] border-0 bg-amber-100 text-amber-700">
-          {interventions.length} pending
-        </Badge>
-      </div>
-      <div className="space-y-3">
-        {interventions.length === 0 && (
-          <div className="text-xs text-gray-500 text-center py-4 border border-dashed rounded-md">
-            {emptyHint}
-          </div>
-        )}
-        {interventions.map((iv) => {
-          const status: ToolCallStatus = iv.status === 'pending'
-            ? (pendingId === iv.id ? 'executing' : 'pending')
-            : (iv.status as ToolCallStatus);
-          const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
-          return (
-            <ToolCallIntervention
-              key={iv.id}
-              toolName="proposeIntervention"
-              headline={iv.title}
-              description={iv.description}
-              input={{
-                type: iv.type,
-                severity: sev,
-                projectId: iv.projectId,
-                suggestedAction: iv.suggestedAction,
-                impact: iv.impact,
-              }}
-              status={status}
-              severity={sev}
-              confidence={iv.confidence ? parseFloat(iv.confidence) : undefined}
-              projectName={iv.projectName}
-              onProjectClick={iv.projectId && onNavigate ? () => onNavigate(iv.projectId!) : undefined}
-              agentSource={iv.agentSource ?? undefined}
-              onApprove={() => handleApprove(iv.id)}
-              onDismiss={() => handleDismiss(iv.id)}
-              testId={`tool-intervention-${iv.id}`}
-            />
-          );
-        })}
-      </div>
-    </DashboardSurface>
-  );
-}
 
 // ─── Local KPI primitive (matches the agent-first surface tokens) ────────
 
@@ -921,19 +686,34 @@ export default function TMODashboard() {
             }
             actions={actions}
             hero={
-              <TMOHero
+              <GenerativeWidget
+                id={`tmo-hero-${dataMode}`}
+                endpoint="/api/agent/widget"
                 prompt={heroPrompt}
-                context={{ mode: 'vro', dataMode, companyName, planName }}
-                fallbackTitle={`"${planName}" — execution snapshot`}
-                agentLabel="TMO Agent"
+                context={{
+                  mode: 'vro',
+                  agent: 'TMO',
+                  dataMode,
+                  companyName,
+                  planName,
+                  kpis: {
+                    valueAtStakeM,
+                    atRiskInitiatives,
+                    totalInitiatives: initiatives.length,
+                    planProgressPct: planProgress.percent,
+                    planProgressLabel: planProgress.label,
+                    avgAdoption,
+                    segmentCount,
+                  },
+                }}
+                initialTitle={`"${planName}" — execution snapshot`}
+                testId="generative-widget-tmo-hero"
               />
             }
             sidecar={
-              <InterventionStream
+              <PendingInterventionsSidecar
                 agent="TMO"
-                emptyHint="No pending TMO interventions. The TMO Agent will queue tool calls here when action is needed."
-                testId="tmo-intervention-stream"
-                onNavigate={(id) => navigate(`/projects/${id}`)}
+                onNavigateToProject={(id) => navigate(`/projects/${id}`)}
               />
             }
             testId="dashboard-tmo"
@@ -996,6 +776,22 @@ export default function TMODashboard() {
                 testId="metric-capacity"
               />
             </div>
+
+            <AgentCommentary
+              agentName="TMO Agent"
+              commentary={
+                atRiskInitiatives > 0
+                  ? `${formatMoney(valueAtStakeM)} of value is in flight across ${initiatives.length} initiatives, with ${atRiskInitiatives} (${initiatives.length > 0 ? Math.round((atRiskInitiatives / initiatives.length) * 100) : 0}%) flagged at risk. Plan progress is ${planProgress.percent}% (${planProgress.label}). I would sequence pillars with concentrated at-risk load before the next steering review — capacity at ${avgAdoption}% across ${segmentCount} segments is the ceiling on how much we can absorb.`
+                  : `${formatMoney(valueAtStakeM)} of value is in flight across ${initiatives.length} initiatives with no at-risk flags. Plan progress is ${planProgress.percent}% (${planProgress.label}). With capacity at ${avgAdoption}%, I would propose accelerating the next pillar's stretch initiatives at the upcoming steering review.`
+              }
+              reasoning={`Value at stake aggregates the value impact across all ${initiatives.length} initiatives in "${planName}". At-risk count uses the canonical \`countInitiativesByStatus\` invariant (tested in tests/initiativeCounts.test.ts) so this number reconciles with the KPI strip and the Pillars widget.`}
+              sources={[
+                { label: 'Initiative portfolio', caption: `${initiatives.length} initiatives · ${planName}` },
+                { label: 'Adoption metrics', caption: `${segmentCount} segments · ${totalUsers.toLocaleString()} users` },
+              ]}
+              confidence={atRiskInitiatives > 0 ? 0.81 : 0.74}
+              testId="agent-commentary-tmo-headline"
+            />
 
             {/* Strategic Pillars — agent commentary on the headline pillar widget */}
             {planPillars.length > 0 && (

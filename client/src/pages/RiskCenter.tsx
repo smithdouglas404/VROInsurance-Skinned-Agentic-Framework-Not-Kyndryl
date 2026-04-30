@@ -61,13 +61,14 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
   }, [searchString]);
 
   useEffect(() => {
+    if (embedded) return;
     setPageContext({
       pageType: 'tool',
       entityId: isGovernanceRoute ? 'governance-and-risk' : 'risk-center',
       entityName: isGovernanceRoute ? 'Governance and Risk' : 'Risk Command Center',
       breadcrumb: ['Dashboard', isGovernanceRoute ? 'Governance and Risk' : 'Risk Center']
     });
-  }, [setPageContext, isGovernanceRoute]);
+  }, [setPageContext, isGovernanceRoute, embedded]);
 
   const riskAlerts = aiAlerts.filter(a => 
     a.title.toLowerCase().includes("risk") || 

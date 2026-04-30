@@ -37,6 +37,7 @@ import OKRDashboard from "@/pages/dashboard-okr";
 import GovernanceDashboard from "@/pages/dashboard-governance";
 import PlanningDashboard from "@/pages/dashboard-planning";
 import OCMDashboard from "@/pages/dashboard-ocm";
+import RiskDashboard from "@/pages/dashboard-risk";
 import ProjectDetailPage from "@/pages/ProjectDetailPage";
 import ProjectIngestionPage from "@/pages/ProjectIngestionPage";
 import AgentCommandCenterPage from "@/pages/AgentCommandCenterPage";
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/dashboard/governance" component={GovernanceDashboard} />
       <Route path="/dashboard/planning" component={PlanningDashboard} />
       <Route path="/dashboard/ocm" component={OCMDashboard} />
+      <Route path="/dashboard/risk" component={RiskDashboard} />
       <Route path="/value-proposition" component={ValueProposition} />
       <Route path="/segment/:id" component={SegmentPage} />
       <Route path="/division/:id" component={SegmentPage} />
