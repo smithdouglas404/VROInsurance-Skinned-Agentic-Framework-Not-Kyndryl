@@ -1151,6 +1151,7 @@ export async function registerRoutes(
       const result = streamObject({
         model: anthropic('claude-sonnet-4-5'),
         schema: widgetSpecSchema,
+        providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
           'You are an agent-first dashboard widget composer.',
           'Pick the smallest chart that conveys the answer.',
@@ -1186,6 +1187,7 @@ export async function registerRoutes(
       const result = streamObject({
         model: anthropic('claude-sonnet-4-5'),
         schema: insightSpecSchema,
+        providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
           'You are an agent-first executive insight composer.',
           context?.mode === 'pmo'
@@ -1225,6 +1227,7 @@ export async function registerRoutes(
       const result = streamObject({
         model: anthropic('claude-sonnet-4-5'),
         schema: componentSpecSchema,
+        providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
           'You are an agent-first generative-UI composer.',
           'You compose a small dashboard surface by selecting blocks from this fixed registry: KpiTile, BarChart, LineChart, AlertList, CommentaryBlock, RecommendationList.',
@@ -1314,6 +1317,7 @@ export async function registerRoutes(
       const result = streamObject({
         model: anthropic('claude-sonnet-4-5'),
         schema: layoutSpecSchema,
+        providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: systemParts.join('\n\n'),
         prompt,
       });

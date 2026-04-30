@@ -1,4 +1,4 @@
-import { useParams, useLocation } from 'wouter';
+import { useParams, useLocation, useSearch } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Loader2, ChevronLeft, Sparkles } from 'lucide-react';
@@ -38,7 +38,8 @@ export default function ComposedDashboardPage() {
   const layoutId = params.layoutId;
 
   const isNew = layoutId === 'new';
-  const composeQuery = isNew ? new URLSearchParams(window.location.search) : null;
+  const searchString = useSearch();
+  const composeQuery = isNew ? new URLSearchParams(searchString) : null;
   const composePrompt = composeQuery?.get('prompt') ?? undefined;
   const composeMode = (composeQuery?.get('mode') as 'vro' | 'pmo' | null) ?? undefined;
   const composeTemplateId = composeQuery?.get('templateId') ?? undefined;
