@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { streamTextResponse } from '@/lib/streamFetch';
 
 interface PageContext {
   pageName: string;
@@ -114,18 +115,15 @@ export function PageAgentWizard({ context, agentName = 'AI Agent', onDrillDown }
     setChatOpen(true);
     setChatLoading(true);
     setChatResponse('');
-    
+
     try {
-      const response = await fetch('/api/copilot/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, context }),
+      const finalText = await streamTextResponse({
+        url: '/api/copilot/chat',
+        body: { question, context },
+        onFirstChunk: () => setChatLoading(false),
+        onChunk: (accumulated) => setChatResponse(accumulated),
       });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setChatResponse(data.response);
-      } else {
+      if (!finalText) {
         setChatResponse(`I'd be happy to help you explore that. Based on the current ${context.pageName} data, I recommend reviewing the metrics displayed and drilling into any areas showing concerning trends. Would you like me to highlight specific areas?`);
       }
     } catch {

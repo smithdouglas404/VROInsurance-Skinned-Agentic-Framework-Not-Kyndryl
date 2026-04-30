@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { EntityDrilldown, AgentType } from '@/lib/dataHub';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { streamTextResponse } from '@/lib/streamFetch';
 
 interface AICoPilotProps {
   drilldown: EntityDrilldown;
@@ -113,12 +114,11 @@ function AgentCard({
     setChatOpen(true);
     setChatLoading(true);
     setChatResponse('');
-    
+
     try {
-      const response = await fetch('/api/copilot/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const finalText = await streamTextResponse({
+        url: '/api/copilot/chat',
+        body: {
           question,
           context: {
             pageName: drilldown.entityName,
@@ -126,14 +126,12 @@ function AgentCard({
             metrics: drilldown.metrics,
             bu: drilldown.bu,
             agentId: agent,
-          }
-        }),
+          },
+        },
+        onFirstChunk: () => setChatLoading(false),
+        onChunk: (accumulated) => setChatResponse(accumulated),
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        setChatResponse(data.response || 'I analyzed the data and here are my findings based on your question.');
-      } else {
+      if (!finalText) {
         setChatResponse(generateChatResponse(question, drilldown, agent));
       }
     } catch {
