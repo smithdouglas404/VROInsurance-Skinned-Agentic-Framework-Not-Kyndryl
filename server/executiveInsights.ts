@@ -78,6 +78,11 @@ interface ExecutiveInsight {
 const cachedInsights: Map<string, { insight: ExecutiveInsight; timestamp: number }> = new Map();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
+// Tracks in-flight regenerations per configId so that concurrent requests
+// (and stale-while-revalidate background refreshes) don't fire duplicate
+// Anthropic calls.
+const inFlightRegens: Map<string, Promise<ExecutiveInsight>> = new Map();
+
 async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | null> {
   try {
     const record = await storage.getLatestExecutiveInsight(configId);
@@ -235,21 +240,63 @@ export async function generateExecutiveInsights(forceRefresh = false): Promise<E
   const now = Date.now();
 
   if (!forceRefresh) {
+    // 1) Fresh in-memory cache → instant return.
     const cached = cachedInsights.get(configId);
     if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
       return cached.insight;
     }
 
+    // 2) Anything in the DB → return it immediately, even if it's stale.
+    //    If it IS stale, kick off a background regen so the next load is fresh.
+    //    Only the very first load (no DB record at all) ever blocks on Anthropic.
     const dbInsight = await loadFromDatabase(configId);
     if (dbInsight) {
       const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
-      if ((now - dbTimestamp) < CACHE_TTL_MS) {
-        cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
-        return dbInsight;
+      const isFresh = (now - dbTimestamp) < CACHE_TTL_MS;
+      cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
+
+      if (!isFresh) {
+        const ageHours = ((now - dbTimestamp) / (60 * 60 * 1000)).toFixed(1);
+        console.log(`[ExecutiveInsights] Serving stale DB record (${ageHours}h old) for configId=${configId.substring(0, 8)} — refreshing in background`);
+        // Fire and forget; deduped by configId via inFlightRegens.
+        runRegenInBackground(configId);
       }
+
+      return dbInsight;
     }
   }
 
+  // 3) Force refresh OR no DB record at all → block on a fresh regeneration,
+  //    but dedupe so concurrent callers share the same in-flight call.
+  return regenerateInsights(configId);
+}
+
+// Triggers a background regeneration without awaiting it. Safe to call
+// concurrently — duplicate calls share the same in-flight promise.
+function runRegenInBackground(configId: string): void {
+  if (inFlightRegens.has(configId)) return;
+  // We deliberately don't await this Promise; errors are logged inside
+  // regenerateInsights and inFlightRegens is cleaned up there too.
+  void regenerateInsights(configId);
+}
+
+async function regenerateInsights(configId: string): Promise<ExecutiveInsight> {
+  const existing = inFlightRegens.get(configId);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      return await doGenerateInsights(configId);
+    } finally {
+      inFlightRegens.delete(configId);
+    }
+  })();
+
+  inFlightRegens.set(configId, promise);
+  return promise;
+}
+
+async function doGenerateInsights(configId: string): Promise<ExecutiveInsight> {
   const context = await buildExecutiveContext();
   
   const companyOverview = await storage.getCompanyOverview();
