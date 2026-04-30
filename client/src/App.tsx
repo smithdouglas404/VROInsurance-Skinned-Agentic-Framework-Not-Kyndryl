@@ -10,6 +10,7 @@ import { SimulationProvider as EventSimulationProvider } from "@/contexts/Simula
 import { PageContextProvider } from "@/contexts/PageContext";
 import { LiveEventDrawer } from "@/components/LiveEventDrawer";
 import { FloatingAlertBanner } from "@/components/FloatingAlertBanner";
+import { QuotaPausedBanner } from "@/components/QuotaPausedBanner";
 import { CrossAgentActivityFeed } from "@/components/CrossAgentActivityFeed";
 import { AlertBubble } from "@/components/AlertBubble";
 import { AskPMChat } from "@/components/AskPMChat";
@@ -276,6 +277,7 @@ function App() {
                       <FloatingPanelProvider>
                         <SideNotificationPanel />
                         <LiveEventDrawer />
+                        <QuotaPausedBanner />
                         <ConditionalAskPMChat />
                         <Router />
                       </FloatingPanelProvider>

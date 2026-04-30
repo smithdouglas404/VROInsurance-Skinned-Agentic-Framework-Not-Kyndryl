@@ -9,7 +9,7 @@ import { QuotaExhaustedError, checkQuotaAvailability, resetQuotaFlag } from "./p
 const QUEUE_NAME = "research-jobs";
 const JOB_TIMEOUT_MS = 7 * 60 * 1000;
 const QUOTA_CHECK_POLL_MS = 60 * 1000;
-const MAX_QUOTA_CHECKS = 60;
+export const MAX_QUOTA_CHECKS = 60;
 
 let researchQueue: Queue | null = null;
 let researchWorker: Worker | null = null;

@@ -7,7 +7,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
-import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage } from "@shared/schema";
+import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -7317,6 +7317,45 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json(jobs);
     } catch (err: any) {
       res.status(500).json({ error: "Failed to get job queue" });
+    }
+  });
+
+  // Lightweight quota status for the global "research auto-paused" banner.
+  app.get("/api/research/quota-status", isAuthenticated, async (_req, res) => {
+    try {
+      const { isQuotaExhausted, getQuotaExhaustedAt } = await import("./perplexityClient");
+      const { MAX_QUOTA_CHECKS } = await import("./researchJobProcessor");
+      const exhausted = isQuotaExhausted();
+
+      let waitingJobsCount = 0;
+      let nextCheckAt: string | null = null;
+
+      if (exhausted) {
+        const rows = await db.select({
+          quotaRetryAt: researchJobs.quotaRetryAt,
+        })
+          .from(researchJobs)
+          .where(eq(researchJobs.status, "quota-wait"));
+
+        waitingJobsCount = rows.length;
+
+        const nextRetry = rows
+          .map(r => (r.quotaRetryAt ? new Date(r.quotaRetryAt).getTime() : null))
+          .filter((t): t is number => typeof t === "number")
+          .sort((a, b) => a - b)[0];
+        if (nextRetry) nextCheckAt = new Date(nextRetry).toISOString();
+      }
+
+      res.json({
+        isExhausted: exhausted,
+        exhaustedAt: getQuotaExhaustedAt(),
+        nextCheckAt,
+        waitingJobsCount,
+        maxChecks: MAX_QUOTA_CHECKS,
+      });
+    } catch (err: any) {
+      console.error("[quota-status] failed", err?.message);
+      res.status(500).json({ error: "Failed to get quota status" });
     }
   });
 
