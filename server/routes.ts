@@ -31,7 +31,7 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
 }
 import { registerCoPilotRoutes } from "./copilot";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
-import { streamText, convertToModelMessages, type UIMessage } from "ai";
+import { streamText, convertToModelMessages, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
@@ -1059,12 +1059,32 @@ export async function registerRoutes(
       });
 
       const modelMessages = await convertToModelMessages(uiMessages);
+
+      // In-stream currency normalization: rewrite any non-tenant currency
+      // symbols ($/€/£) on every text-delta as it streams to the client, so
+      // the live UI never briefly shows the wrong symbol before reload.
+      // Mirrors what `applyCurrencyToText` does to the persisted message.
+      const currencyTransform = () =>
+        new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+          transform(chunk, controller) {
+            if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+              controller.enqueue({ ...chunk, text: applyCurrencyToText(chunk.text, currencySymbol) });
+            } else {
+              controller.enqueue(chunk);
+            }
+          },
+        });
+
       const result = streamText({
         model: anthropic('claude-sonnet-4-5'),
         system: systemPrompt,
         messages: modelMessages,
+        experimental_transform: currencyTransform,
         onFinish: async ({ text }) => {
           try {
+            // Defensive: text passed to onFinish is the post-transform text,
+            // but we re-apply normalization in case any non-text chunk slipped
+            // raw symbols through.
             const corrected = applyCurrencyToText(text, currencySymbol);
             await storage.addMessage({
               conversationId: conversationId!,

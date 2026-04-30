@@ -120,6 +120,10 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
   const reset = useCallback(() => {
     setMessages([]);
     setConversationId(null);
+    // Mark history as already loaded so closing + re-opening the chat panel
+    // (which re-toggles `loadHistory`) does NOT silently restore the old
+    // conversation the user just cleared.
+    setHistoryLoaded(true);
     clearError?.();
   }, [setMessages, clearError]);
 
