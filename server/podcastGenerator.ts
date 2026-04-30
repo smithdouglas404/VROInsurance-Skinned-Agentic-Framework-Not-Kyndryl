@@ -1,9 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { generateText } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { storage, getServerCurrencySymbol } from './storage';
 
 function cs() { return getServerCurrencySymbol(); }
 
-const anthropic = new Anthropic({
+const anthropic = createAnthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
@@ -305,15 +306,12 @@ Output ONLY a JSON object. CRITICAL: Elise's lines MUST have "speaker": "host". 
   ]
 }`;
 
-  const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-5",
-    max_tokens: 6000,
+  const { text } = await generateText({
+    model: anthropic("claude-sonnet-4-5"),
+    maxOutputTokens: 6000,
     temperature: 1,
     system: systemPrompt,
-    messages: [
-      {
-        role: "user",
-        content: `Here's today's data dump from the ${companyName} Enterprise Transformation Dashboard. Everything here is real — pulled from the live database moments ago.
+    prompt: `Here's today's data dump from the ${companyName} Enterprise Transformation Dashboard. Everything here is real — pulled from the live database moments ago.
 
 Your job: Read through this, find the 3-4 most FASCINATING things, and write a conversation between Elise and Josh where they discover and react to these findings together. Make it sound like two smart friends geeking out over what they found — not two anchors reading the news.
 
@@ -322,11 +320,7 @@ The AI INTELLIGENCE FINDINGS section at the top is the gold mine. That's where t
 Go:
 
 ${context}`,
-      },
-    ],
   });
-
-  const text = response.content[0].type === "text" ? response.content[0].text : "";
 
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
