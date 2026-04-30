@@ -1379,6 +1379,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  app.get(
+    "/api/admin/widget-gallery/access",
+    isAuthenticated,
+    requireAdmin(),
+    async (_req, res) => {
+      res.json({ allowed: true });
+    },
+  );
+
   app.post("/api/admin/api-keys", requireAdmin(), async (req, res) => {
     try {
       const { key, value } = req.body;

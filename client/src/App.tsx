@@ -43,6 +43,7 @@ import AgentCommandCenterPage from "@/pages/AgentCommandCenterPage";
 import MCPConfigPage from "@/pages/MCPConfigPage";
 import SettingsPage from "@/pages/SettingsPage";
 import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
+import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
 
 function Router() {
   return (
@@ -70,6 +71,7 @@ function Router() {
       <Route path="/command-center" component={AgentCommandCenterPage} />
       <Route path="/mcp-config" component={MCPConfigPage} />
       <Route path="/settings" component={SettingsPage} />
+      <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
       <Route path="/white-label" component={WhiteLabelWizardPage} />
       <Route path="/select" component={WhiteLabelWizardPage} />
       <Route component={NotFound} />
