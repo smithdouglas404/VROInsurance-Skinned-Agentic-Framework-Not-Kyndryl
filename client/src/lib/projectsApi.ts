@@ -41,7 +41,7 @@ interface APIProject {
   id: string;
   name: string;
   description: string;
-  status: "green" | "amber" | "red";
+  status: "green" | "amber" | "red" | "active" | "at-risk" | "delayed" | "completed" | "critical";
   businessUnitId: string;
   startDate: string;
   endDate: string;

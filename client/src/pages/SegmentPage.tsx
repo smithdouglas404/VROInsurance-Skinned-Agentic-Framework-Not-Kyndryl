@@ -1176,20 +1176,24 @@ export default function SegmentPage() {
             </Card>
             
             {/* Projects Summary */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card className="p-4 bg-green-50 border-green-200">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              <Card className="p-4 bg-green-50 border-green-200" data-testid="kpi-on-track">
                 <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'green' || s === 'active' || s === 'completed'; }).length}</div>
                 <div className="text-sm text-green-600">On Track</div>
               </Card>
-              <Card className="p-4 bg-amber-50 border-amber-200">
+              <Card className="p-4 bg-amber-50 border-amber-200" data-testid="kpi-at-risk">
                 <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'amber' || s === 'at-risk'; }).length}</div>
                 <div className="text-sm text-amber-600">At Risk</div>
               </Card>
-              <Card className="p-4 bg-red-50 border-red-200">
-                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'red' || s === 'delayed' || s === 'critical'; }).length}</div>
+              <Card className="p-4 bg-orange-50 border-orange-200" data-testid="kpi-delayed">
+                <div className="text-2xl font-bold text-orange-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'delayed'; }).length}</div>
+                <div className="text-sm text-orange-600">Delayed</div>
+              </Card>
+              <Card className="p-4 bg-red-50 border-red-200" data-testid="kpi-critical">
+                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'red' || s === 'critical'; }).length}</div>
                 <div className="text-sm text-red-600">Critical</div>
               </Card>
-              <Card className="p-4 bg-blue-50 border-blue-200">
+              <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
                 <div className="text-2xl font-bold text-blue-700">{formatMoney(segmentProjects.reduce((sum, p) => sum + p.roiValue, 0))}</div>
                 <div className="text-sm text-blue-600">Total Expected ROI</div>
               </Card>
@@ -1217,21 +1221,35 @@ export default function SegmentPage() {
                         <div>
                           <CardTitle className="text-lg">{project.name}</CardTitle>
                           <div className="flex gap-2 mt-2 flex-wrap">
-                            <Badge variant={project.priority === "critical" || project.priority === "high" ? "destructive" : "secondary"}>
-                              {project.priority} priority
-                            </Badge>
-                            {(() => { const s = project.status as string; const isGreen = s === 'green' || s === 'active' || s === 'completed'; const isAmber = s === 'amber' || s === 'at-risk'; return (
-                            <Badge 
-                              variant="outline" 
-                              className={
-                                isGreen ? 'border-green-500 text-green-700 bg-green-50' :
+                            {(() => {
+                              const p = project.priority;
+                              const cls =
+                                p === 'critical' ? 'border-red-500 text-red-700 bg-red-50' :
+                                p === 'high' ? 'border-amber-500 text-amber-700 bg-amber-50' :
+                                p === 'medium' ? 'border-slate-400 text-slate-700 bg-slate-50' :
+                                'border-slate-300 text-slate-600 bg-slate-50';
+                              return (
+                                <Badge variant="outline" className={cls} data-testid={`badge-priority-${project.id}`}>
+                                  {p} priority
+                                </Badge>
+                              );
+                            })()}
+                            {(() => {
+                              const s = project.status as string;
+                              const isGreen = s === 'green' || s === 'active' || s === 'completed';
+                              const isAmber = s === 'amber' || s === 'at-risk';
+                              const isDelayed = s === 'delayed';
+                              const cls = isGreen ? 'border-green-500 text-green-700 bg-green-50' :
                                 isAmber ? 'border-amber-500 text-amber-700 bg-amber-50' :
-                                'border-red-500 text-red-700 bg-red-50'
-                              }
-                            >
-                              {isGreen ? 'On Track' : isAmber ? 'At Risk' : 'Critical'}
-                            </Badge>
-                            ); })()}
+                                isDelayed ? 'border-orange-500 text-orange-700 bg-orange-50' :
+                                'border-red-500 text-red-700 bg-red-50';
+                              const label = isGreen ? 'On Track' : isAmber ? 'At Risk' : isDelayed ? 'Delayed' : 'Critical';
+                              return (
+                                <Badge variant="outline" className={cls} data-testid={`badge-status-${project.id}`}>
+                                  {label}
+                                </Badge>
+                              );
+                            })()}
                             <Badge variant="outline" className="border-blue-500 text-blue-700">
                               <GitBranch className="h-3 w-3 mr-1" />
                               {getStageLabel(project.safeStage)}

@@ -113,7 +113,14 @@ export async function getPortfolioData() {
       id: p.id,
       name: p.name,
       bu: div?.name ?? '',
-      status: (p.status === 'red' || p.status === 'amber' || p.status === 'green') ? p.status : 'green',
+      status: (() => {
+        const s = p.status;
+        if (s === 'red' || s === 'amber' || s === 'green') return s;
+        if (s === 'active' || s === 'completed') return 'green';
+        if (s === 'at-risk') return 'amber';
+        if (s === 'delayed' || s === 'critical') return 'red';
+        return 'green';
+      })(),
       budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? `${cs()}m` },
       timeline: { elapsed: p.timelineElapsed ?? 0, total: p.timelineTotal ?? 0, unit: 'months' },
       deliverables: { completed: p.deliverablesDone ?? 0, total: p.deliverablesTotal ?? 0 },

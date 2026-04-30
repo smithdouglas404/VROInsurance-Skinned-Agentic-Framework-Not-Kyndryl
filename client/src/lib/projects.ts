@@ -41,8 +41,8 @@ export interface EnrichedProject {
   priority: ProjectPriority;
   aiRecommendation: string;
   
-  // PMO tracking fields
-  status: "green" | "amber" | "red";
+  // PMO tracking fields — actual values returned by /api/projects/enriched
+  status: "green" | "amber" | "red" | "active" | "at-risk" | "delayed" | "completed" | "critical";
   budget: { spent: number; total: number; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
