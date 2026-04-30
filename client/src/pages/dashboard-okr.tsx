@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'wouter';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
+import {
   Target, CheckCircle2, TrendingUp, AlertTriangle,
   ChevronRight, ChevronDown, Bot, DollarSign,
-  Building2, Repeat, Brain, AlertCircle, RefreshCw
+  Building2, Repeat, Brain, AlertCircle, RefreshCw,
+  Sparkles, Wrench,
 } from 'lucide-react';
+import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { formatValueInMillions } from '@/lib/formatters';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -22,16 +24,47 @@ import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
-import { 
+import {
   type DataMode,
   type TransformedObjective,
-  type TransformedEnterpriseOkr
+  type TransformedEnterpriseOkr,
 } from '@/lib/agentDataTransformers';
 import { useOKRData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { useToast } from '@/hooks/use-toast';
+import { agentColors } from '@/lib/designTokens';
+import { cn } from '@/lib/utils';
+import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
+import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
+import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
+import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
+import { insightSpecSchema } from '@/components/agent-first/insightSpec';
+
+interface RawIntervention {
+  id: string;
+  type: string;
+  severity?: string;
+  title: string;
+  description: string;
+  projectId?: string;
+  projectName?: string;
+  confidence?: string;
+  suggestedAction?: string;
+  impact?: string;
+  status: string;
+  agentSource?: string;
+  createdAt?: string;
+}
+
+const HIGHLIGHT_TONE: Record<string, string> = {
+  positive: 'text-emerald-600',
+  negative: 'text-red-600',
+  neutral: 'text-gray-700',
+};
 
 function NavBar() {
   return (
@@ -280,9 +313,245 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
   );
 }
 
+// ─── Agent-first composition helpers ──────────────────────────────────────
+
+function OKRHero({ prompt, context, fallbackTitle, agentLabel }: {
+  prompt: string;
+  context: Record<string, unknown>;
+  fallbackTitle: string;
+  agentLabel: string;
+}) {
+  const { object: insight, submit, isLoading, error } = useObject({
+    api: '/api/agent/insight',
+    schema: insightSpecSchema,
+    id: `okr-insight-${context.dataMode ?? 'live'}`,
+  });
+
+  useEffect(() => {
+    submit({ prompt, context });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prompt, JSON.stringify(context)]);
+
+  return (
+    <DashboardSurface className="relative overflow-hidden" testId="okr-hero">
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse at top right, rgba(249,115,22,0.12) 0%, rgba(249,115,22,0) 55%), radial-gradient(ellipse at bottom left, rgba(99,102,241,0.08) 0%, rgba(99,102,241,0) 55%)',
+        }}
+      />
+      <div className="relative grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-8 rounded-lg flex items-center justify-center bg-orange-50 text-orange-600">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <span className="text-xs font-semibold uppercase tracking-wide text-orange-600">
+              {agentLabel} · streaming
+            </span>
+            {isLoading && (
+              <Badge variant="outline" className="text-[10px] border-0 bg-orange-50 text-orange-700">live</Badge>
+            )}
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 tracking-tight" data-testid="okr-hero-headline">
+            {insight?.headline ?? (isLoading ? 'Composing OKR read-out…' : fallbackTitle)}
+          </h2>
+          <p className="text-sm text-gray-700 leading-relaxed" data-testid="okr-hero-summary">
+            {insight?.summary ?? (error ? `Insight failed: ${error.message}` : 'The OKR Agent is reviewing the live objective ladder…')}
+          </p>
+          {insight?.recommendations && insight.recommendations.length > 0 && (
+            <ul className="space-y-1.5 mt-2" data-testid="okr-hero-recommendations">
+              {insight.recommendations
+                .filter((r): r is { title: string; rationale: string; priority?: 'critical' | 'high' | 'medium' | 'low' } =>
+                  !!r && typeof r.title === 'string' && typeof r.rationale === 'string')
+                .slice(0, 3)
+                .map((rec, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                    <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0 text-orange-600" />
+                    <span>
+                      <span className="font-semibold text-gray-900">{rec.title}</span>
+                      {rec.priority && (
+                        <Badge variant="outline" className="ml-2 text-[10px] capitalize border-0 bg-gray-100 text-gray-700">
+                          {rec.priority}
+                        </Badge>
+                      )}
+                      <span className="block text-xs text-gray-600 mt-0.5">{rec.rationale}</span>
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+        {insight?.highlights && insight.highlights.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 content-start" data-testid="okr-hero-highlights">
+            {insight.highlights
+              .filter((h): h is { label: string; value: string; delta?: string; tone?: 'positive' | 'negative' | 'neutral' } =>
+                !!h && typeof h.label === 'string' && typeof h.value === 'string')
+              .slice(0, 4)
+              .map((h, i) => (
+                <div key={i} className="rounded-lg border border-gray-200 bg-white/70 p-3">
+                  <div className="text-[11px] uppercase tracking-wide text-gray-500 truncate">{h.label}</div>
+                  <div className="text-lg font-semibold text-gray-900 tracking-tight">{h.value}</div>
+                  {h.delta && <div className={cn('text-[11px] mt-0.5', HIGHLIGHT_TONE[h.tone ?? 'neutral'])}>{h.delta}</div>}
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+    </DashboardSurface>
+  );
+}
+
+function OKRInterventionStream({ onNavigate }: { onNavigate?: (projectId: string) => void }) {
+  const { toast } = useToast();
+  const [interventions, setInterventions] = useState<RawIntervention[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const fetchInterventions = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ status: 'pending', agent: 'OKR' });
+      const r = await fetch(`/api/interventions?${params.toString()}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      setInterventions((data.interventions ?? []).slice(0, 6));
+    } catch (e) {
+      console.warn('[OKRInterventionStream] failed', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchInterventions();
+    const t = setInterval(fetchInterventions, 20000);
+    return () => clearInterval(t);
+  }, [fetchInterventions]);
+
+  const handleApprove = useCallback(async (id: string) => {
+    setPendingId(id);
+    try {
+      const r = await fetch('/api/interventions/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionId: id }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast({ title: 'Intervention approved', description: 'OKR Agent cascade initiated.' });
+      fetchInterventions();
+    } catch (e: unknown) {
+      toast({ title: 'Approval failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    } finally {
+      setPendingId(null);
+    }
+  }, [fetchInterventions, toast]);
+
+  const handleDismiss = useCallback(async (id: string) => {
+    setPendingId(id);
+    try {
+      const r = await fetch('/api/interventions/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionId: id }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast({ title: 'Intervention dismissed' });
+      fetchInterventions();
+    } catch (e: unknown) {
+      toast({ title: 'Dismiss failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    } finally {
+      setPendingId(null);
+    }
+  }, [fetchInterventions, toast]);
+
+  return (
+    <DashboardSurface compact testId="okr-intervention-stream">
+      <div className="flex items-center gap-2 mb-3">
+        <Wrench className="h-4 w-4 text-orange-500" />
+        <span className="text-sm font-semibold text-gray-900">Pending tool calls</span>
+        <Badge variant="outline" className="ml-auto text-[10px] border-0 bg-amber-100 text-amber-700">
+          {interventions.length} pending
+        </Badge>
+      </div>
+      <div className="space-y-3">
+        {interventions.length === 0 && (
+          <div className="text-xs text-gray-500 text-center py-4 border border-dashed rounded-md">
+            No pending OKR interventions. The OKR Agent will queue tool calls here when objectives need rebalancing.
+          </div>
+        )}
+        {interventions.map((iv) => {
+          const status: ToolCallStatus = iv.status === 'pending'
+            ? (pendingId === iv.id ? 'executing' : 'pending')
+            : (iv.status as ToolCallStatus);
+          const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
+          return (
+            <ToolCallIntervention
+              key={iv.id}
+              toolName="proposeIntervention"
+              headline={iv.title}
+              description={iv.description}
+              input={{
+                type: iv.type,
+                severity: sev,
+                projectId: iv.projectId,
+                suggestedAction: iv.suggestedAction,
+                impact: iv.impact,
+              }}
+              status={status}
+              severity={sev}
+              confidence={iv.confidence ? parseFloat(iv.confidence) : undefined}
+              projectName={iv.projectName}
+              onProjectClick={iv.projectId && onNavigate ? () => onNavigate(iv.projectId!) : undefined}
+              agentSource={iv.agentSource ?? undefined}
+              onApprove={() => handleApprove(iv.id)}
+              onDismiss={() => handleDismiss(iv.id)}
+              testId={`tool-intervention-${iv.id}`}
+            />
+          );
+        })}
+      </div>
+    </DashboardSurface>
+  );
+}
+
+function AgentKpiTile({
+  label,
+  value,
+  caption,
+  tone = 'neutral',
+  icon,
+  testId,
+}: {
+  label: string;
+  value: string;
+  caption?: string;
+  tone?: 'positive' | 'negative' | 'neutral' | 'warning';
+  icon?: React.ReactNode;
+  testId?: string;
+}) {
+  const valueColor =
+    tone === 'positive' ? 'text-emerald-600'
+    : tone === 'negative' ? 'text-red-600'
+    : tone === 'warning' ? 'text-amber-600'
+    : 'text-gray-900';
+  return (
+    <DashboardSurface compact testId={testId}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wide text-gray-500">{label}</p>
+          <p className={cn('text-2xl font-semibold tracking-tight mt-0.5', valueColor)} data-testid={testId ? `${testId}-value` : undefined}>
+            {value}
+          </p>
+        </div>
+        {icon && <div className="text-gray-300 flex-shrink-0">{icon}</div>}
+      </div>
+      {caption && <p className="text-[11px] text-gray-500 mt-2">{caption}</p>}
+    </DashboardSurface>
+  );
+}
+
 export default function OKRDashboard() {
   const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
+  const [, navigate] = useLocation();
   const liveData = useAgentData('okr');
   const { data: divisions = [] } = useSegments();
   const { objectives, enterpriseOkrs, companyMetrics, isLoading, error } = useOKRData();
@@ -369,175 +638,201 @@ export default function OKRDashboard() {
   const onTrackCount = enterpriseOkrs.filter(o => o.status === 'on-track').length + objectives.filter(o => o.status === 'on-track').length;
   const atRiskCount = enterpriseOkrs.filter(o => o.status === 'at-risk').length + objectives.filter(o => o.status === 'at-risk').length;
 
+  const overallProgress = liveData.metrics.avgConfidence || avgProgress;
+  const totalValueAggregate = liveData.metrics.totalValue || totalValue;
+  const atRiskAggregate = liveData.metrics.atRiskProjects || atRiskCount;
+  const totalInitiativesAggregate = liveData.metrics.totalProjects || totalInitiatives;
+
+  const heroPrompt =
+    `Summarise ${companyName}'s OKR portfolio. ` +
+    `${enterpriseOkrs.length} enterprise objectives, ${objectives.length} division OKRs, average progress ${overallProgress}%. ` +
+    `Total value at stake: ${formatValueInMillions(totalValueAggregate)} across ${totalInitiativesAggregate} contributing initiatives. ` +
+    `${aheadCount} ahead, ${onTrackCount} on track, ${atRiskAggregate} at risk. ` +
+    `Recommend the top 3 actions an OKR lead should sequence next.`;
+
+  const titleSlot = (
+    <>
+      <Target className="h-5 w-5 text-orange-600" />
+      <Badge className="bg-green-100 text-green-700 gap-1">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+        </span>
+        Live
+      </Badge>
+      <Badge variant="outline">{dataMode} Mode</Badge>
+      <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+        <Brain className="h-3 w-3 mr-1" /> Agent-first
+      </Badge>
+    </>
+  );
+
+  const actions = (
+    <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1 shrink-0">
+      <button
+        onClick={() => setViewMode('realtime')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
+        data-testid="btn-realtime"
+      >
+        Real-time
+      </button>
+      <button
+        onClick={() => setViewMode('snapshot')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
+        data-testid="btn-snapshot"
+      >
+        Historical Trend
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
       <RouteBreadcrumb />
-      
+
       <div className="flex">
         <AgentSidebar />
-        
+
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="p-2 bg-orange-500 rounded-lg">
-                  <Target className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-2xl font-bold text-foreground">OKR Agent</h1>
-                  <p className="text-muted-foreground">Objectives, Key Results & Progress Tracking</p>
-                </div>
-                <Badge className="ml-4 bg-green-100 text-green-700 gap-1">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                  </span>
-                  Live
-                </Badge>
-                <Badge variant="outline" className="ml-2">{dataMode} Mode</Badge>
-              </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
-                <button
-                  onClick={() => setViewMode('realtime')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
-                  data-testid="btn-realtime"
-                >
-                  Real-time
-                </button>
-                <button
-                  onClick={() => setViewMode('snapshot')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-                  data-testid="btn-snapshot"
-                >
-                  Historical Trend
-                </button>
-              </div>
+          <DashboardShell
+            title="OKR Agent — Objective Ladder"
+            subtitle={`Enterprise objectives, division OKRs, key results, and the initiatives feeding them across ${companyName}.`}
+            titleSlot={titleSlot}
+            actions={actions}
+            hero={
+              <OKRHero
+                prompt={heroPrompt}
+                context={{ mode: 'vro', dataMode, companyName }}
+                fallbackTitle="OKR portfolio — performance snapshot"
+                agentLabel="OKR Agent"
+              />
+            }
+            sidecar={<OKRInterventionStream onNavigate={(id) => navigate(`/projects/${id}`)} />}
+            testId="dashboard-okr"
+          >
+            <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
+
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-3" data-testid="okr-kpi-strip">
+              <AgentKpiTile
+                label="Overall Progress"
+                value={`${overallProgress}%`}
+                tone="neutral"
+                icon={<Target className="h-7 w-7" />}
+                testId="metric-progress"
+              />
+              <AgentKpiTile
+                label="Total Value"
+                value={formatValueInMillions(totalValueAggregate)}
+                caption="across all OKRs"
+                tone="positive"
+                icon={<DollarSign className="h-7 w-7" />}
+                testId="metric-value"
+              />
+              <AgentKpiTile
+                label="Ahead"
+                value={String(aheadCount)}
+                caption="exceeding targets"
+                tone="positive"
+                icon={<TrendingUp className="h-7 w-7" />}
+                testId="metric-ahead"
+              />
+              <AgentKpiTile
+                label="On Track"
+                value={String(onTrackCount)}
+                caption="meeting targets"
+                tone="neutral"
+                icon={<CheckCircle2 className="h-7 w-7" />}
+                testId="metric-on-track"
+              />
+              <AgentKpiTile
+                label="At Risk"
+                value={String(atRiskAggregate)}
+                caption="needs attention"
+                tone={atRiskAggregate > 0 ? 'warning' : 'positive'}
+                icon={<AlertTriangle className="h-7 w-7" />}
+                testId="metric-at-risk"
+              />
+              <AgentKpiTile
+                label="Linked Initiatives"
+                value={String(totalInitiativesAggregate)}
+                caption="contributing"
+                tone="neutral"
+                icon={<Repeat className="h-7 w-7" />}
+                testId="metric-initiatives"
+              />
             </div>
-          </div>
 
-          <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
-
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
-            <Card className="relative transition-shadow" data-testid="metric-progress">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Overall Progress</p>
-                    <p className="text-2xl font-bold text-orange-600">{liveData.metrics.avgConfidence || avgProgress}%</p>
-                  </div>
-                  <Target className="h-8 w-8 text-orange-200" />
-                </div>
-                <Progress value={liveData.metrics.avgConfidence || avgProgress} className="h-1.5 mt-2" />
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-value">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Total Value</p>
-                    <p className="text-2xl font-bold text-green-600">{formatValueInMillions(liveData.metrics.totalValue || totalValue)}</p>
-                  </div>
-                  <DollarSign className="h-8 w-8 text-green-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">across all OKRs</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-ahead">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Ahead</p>
-                    <p className="text-2xl font-bold text-green-600">{aheadCount}</p>
-                  </div>
-                  <TrendingUp className="h-8 w-8 text-green-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">exceeding targets</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-on-track">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">On Track</p>
-                    <p className="text-2xl font-bold text-blue-600">{onTrackCount}</p>
-                  </div>
-                  <CheckCircle2 className="h-8 w-8 text-blue-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">meeting targets</p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-at-risk">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">At Risk</p>
-                    <p className="text-2xl font-bold text-amber-600">{liveData.metrics.atRiskProjects || atRiskCount}</p>
-                  </div>
-                  <AlertTriangle className="h-8 w-8 text-amber-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">needs attention</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-initiatives">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Linked Initiatives</p>
-                    <p className="text-2xl font-bold text-purple-600">{liveData.metrics.totalProjects || totalInitiatives}</p>
-                  </div>
-                  <Repeat className="h-8 w-8 text-purple-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">contributing</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="mb-8">
             <AIRecommendations agentType="okr" />
-          </div>
 
-          {enterpriseOkrs.length > 0 && (
-            <div className="space-y-4 mb-8">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Target className="h-5 w-5 text-orange-500" />
-                  Enterprise OKRs
-                </h2>
-                <Badge variant="outline" className="text-xs">{enterpriseOkrs.length} objectives</Badge>
+            {enterpriseOkrs.length > 0 && (
+              <AgentWidgetCard
+                title="Enterprise OKRs"
+                subtitle="Top-of-house objectives — expand to inspect key results"
+                icon={<Target className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-[10px]">{enterpriseOkrs.length} objectives</Badge>}
+                testId="card-enterprise-okrs"
+                commentary={{
+                  agentName: 'OKR Agent',
+                  commentary: `Enterprise OKRs hold ${enterpriseOkrs.filter((o) => o.status === 'on-track').length} on-track and ${enterpriseOkrs.filter((o) => o.status === 'at-risk').length} at-risk. The OKR Agent watches for cascading drift from these objectives down to division KRs.`,
+                  reasoning: 'Status is computed from the weighted progress of each OKR\'s key results. At-risk thresholds use the same envelope as initiative scoring.',
+                  sources: [{ label: 'Enterprise OKR ladder', caption: `${enterpriseOkrs.length} top-level objectives` }],
+                  confidence: 0.76,
+                  compact: true,
+                }}
+              >
+                <div className="space-y-3">
+                  {enterpriseOkrs.map((okr) => (
+                    <EnterpriseOkrCard key={okr.id} okr={okr} />
+                  ))}
+                </div>
+              </AgentWidgetCard>
+            )}
+
+            <AgentWidgetCard
+              title="Division OKRs"
+              subtitle="Click any objective to inspect key results and contributing initiatives"
+              icon={<Building2 className="h-4 w-4" />}
+              badges={<Badge variant="outline" className="text-[10px]">{objectives.length} OKRs</Badge>}
+              testId="card-division-okrs"
+              commentary={{
+                agentName: 'OKR Agent',
+                commentary: atRiskCount > 0
+                  ? `${atRiskCount} division OKRs are at risk. Priority is on objectives whose contributing initiatives are also flagged at-risk by the TMO Agent — those are the cascade points.`
+                  : `All division OKRs are on track or ahead. Capacity headroom can be reinvested into stretch KRs flagged by the OKR Agent next sync.`,
+                reasoning: 'Status combines the rolled-up KR progress with the status of contributing initiatives. Cross-agent signals from TMO are weighted at 0.4×.',
+                sources: [{ label: 'Division OKRs × contributing initiatives', caption: `${objectives.length} OKRs · ${totalInitiatives} initiatives` }],
+                confidence: 0.71,
+                compact: true,
+              }}
+            >
+              <div className="space-y-3">
+                {objectives.map((objective) => (
+                  <ObjectiveCard key={objective.id} objective={objective} mode={dataMode} />
+                ))}
               </div>
-              {enterpriseOkrs.map((okr) => (
-                <EnterpriseOkrCard key={okr.id} okr={okr} />
-              ))}
-            </div>
-          )}
+            </AgentWidgetCard>
 
-          <div className="space-y-4 mb-8">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-blue-500" />
-                Division OKRs
-              </h2>
-              <Badge variant="outline" className="text-xs">Click to expand for initiative details</Badge>
-            </div>
-            {objectives.map((objective) => (
-              <ObjectiveCard key={objective.id} objective={objective} mode={dataMode} />
-            ))}
-          </div>
+            <GenerativeWidget
+              endpoint="/api/agent/widget"
+              prompt={`Compose a chart that distributes the ${enterpriseOkrs.length + objectives.length} objectives across status buckets (ahead / on-track / at-risk). Use a pie chart with green/blue/amber colors. Include a 1-2 sentence OKR Agent commentary on the distribution and what action follows.`}
+              context={{ mode: 'vro', dataMode, companyName, totalOkrs: enterpriseOkrs.length + objectives.length }}
+              id={`gen-widget-okr-${dataMode}`}
+              initialTitle="Composing OKR status mix…"
+              testId="generative-widget-okr"
+            />
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Brain className="h-5 w-5" />
-                Cross-Agent Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+            <AgentWidgetCard
+              title="Cross-Agent Activity"
+              subtitle="Recent collaboration across OKR, TMO, FinOps, and Governance agents"
+              icon={<Brain className="h-4 w-4" />}
+              testId="card-cross-agent-activity"
+            >
               <CrossAgentActivityFeed maxItems={5} compact />
-            </CardContent>
-          </Card>
+            </AgentWidgetCard>
 
-          <CrossAgentCollaboration />
+            <CrossAgentCollaboration />
+          </DashboardShell>
         </main>
       </div>
 

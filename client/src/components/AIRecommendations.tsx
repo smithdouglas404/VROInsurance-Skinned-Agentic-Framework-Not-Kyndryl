@@ -529,6 +529,14 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
     enabled: !isDefault,
     staleTime: 30_000,
   });
+  // NOTE: All hooks must be called unconditionally above any early return.
+  // The default-tenant branch below also needs these hooks; calling them
+  // here keeps render-order stable when `isDefault` flips from true → false
+  // as the company config loads asynchronously.
+  const { setSelectedEvent } = useSimulation();
+  const { toast } = useToast();
+  const [activeActions, setActiveActions] = useState<Set<string>>(new Set());
+  const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
 
   if (!isDefault) {
     if (isLoadingTenantRecs) {
@@ -602,11 +610,7 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   }
   const recommendations = recommendationsByAgent[effectiveAgent] || vroRecommendations;
   const displayLabel = agentLabels[effectiveAgent];
-  const { setSelectedEvent } = useSimulation();
-  const { toast } = useToast();
-  const [activeActions, setActiveActions] = useState<Set<string>>(new Set());
-  const [completedActions, setCompletedActions] = useState<Set<string>>(new Set());
-  
+
   const handleActionClick = async (rec: Recommendation) => {
     const actionKey = `${effectiveAgent}-${rec.id}`;
     

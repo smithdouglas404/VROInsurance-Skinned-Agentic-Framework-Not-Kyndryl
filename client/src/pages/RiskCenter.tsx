@@ -20,7 +20,18 @@ import { useAIAlerts, useRiskData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ScatterChart, Scatter, ZAxis, Cell } from "recharts";
 
-export default function RiskCenter() {
+interface RiskCenterProps {
+  /**
+   * When true, RiskCenter renders only the tabs + drill-down drawer, omitting
+   * its own outer chrome (min-h-screen wrapper, RouteBreadcrumb, slate header
+   * and the headline 3-lines-of-defence + risk radar overview). Use this when
+   * embedding inside an agent-first DashboardShell that already provides hero
+   * + governance overview widgets.
+   */
+  embedded?: boolean;
+}
+
+export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
   const [currentPath, navigate] = useLocation();
   const isGovernanceRoute = currentPath.startsWith('/dashboard/governance');
   const searchString = useSearch();
@@ -87,17 +98,17 @@ export default function RiskCenter() {
     horizon: risk.horizon
   }));
 
-  return (
-    <div className="min-h-screen bg-[#F6F6F6]">
+  const headerSection = embedded ? null : (
+    <>
       <RouteBreadcrumb />
       <header className="bg-gradient-to-r from-slate-800 to-slate-600 text-white shadow-lg">
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center gap-4">
             <Link href="/dashboard">
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="text-white hover:bg-slate-700" 
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-white hover:bg-slate-700"
                 onClick={() => navigate('/dashboard')}
                 data-testid="button-back"
                 aria-label="Go back to dashboard"
@@ -123,10 +134,12 @@ export default function RiskCenter() {
           </div>
         </div>
       </header>
+    </>
+  );
 
-      <main className="container mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-          <Card className="lg:col-span-2 cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('governance', 'risk-governance-framework')} data-testid="card-risk-governance-framework">
+  const overviewSection = embedded ? null : (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+      <Card className="lg:col-span-2 cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('governance', 'risk-governance-framework')} data-testid="card-risk-governance-framework">
             <CardHeader>
               <CardTitle>Enterprise Risk Governance Framework</CardTitle>
               <CardDescription>Risk governance model</CardDescription>
@@ -175,9 +188,11 @@ export default function RiskCenter() {
               </ResponsiveContainer>
             </CardContent>
           </Card>
-        </div>
+    </div>
+  );
 
-        <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'categories'} className="space-y-6">
+  const tabsSection = (
+    <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'categories'} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="categories" data-testid="tab-categories">Risk Categories</TabsTrigger>
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>
@@ -420,7 +435,29 @@ export default function RiskCenter() {
           <TabsContent value="policies" className="space-y-4">
             <PolicyLibraryTab />
           </TabsContent>
-        </Tabs>
+    </Tabs>
+  );
+
+  if (embedded) {
+    return (
+      <>
+        {tabsSection}
+        <DrillDownDrawer
+          isOpen={selectedEntity !== null}
+          onClose={() => setSelectedEntity(null)}
+          entityType={selectedEntity?.type || ''}
+          entityId={selectedEntity?.id || ''}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F6F6F6]">
+      {headerSection}
+      <main className="container mx-auto px-4 py-6">
+        {overviewSection}
+        {tabsSection}
       </main>
 
       <DrillDownDrawer

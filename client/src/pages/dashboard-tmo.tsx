@@ -1,13 +1,15 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'wouter';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link, useLocation } from 'wouter';
 import { usePageContext } from "@/contexts/PageContext";
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Repeat, Users, Target, CheckCircle2, Flag,
+import {
+  Repeat, Target, CheckCircle2, Flag,
   AlertTriangle, ChevronDown, ChevronRight, Bot,
-  Building2, Calendar, Shield, Brain, AlertCircle, RefreshCw,
-  Compass, Gauge, Sparkles
+  Calendar, Shield, Brain, AlertCircle, RefreshCw,
+  Compass, Gauge, Sparkles, Wrench, Activity,
+  Layers, TrendingUp,
 } from 'lucide-react';
+import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -22,7 +24,7 @@ import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
-import { 
+import {
   type DataMode,
   type TransformedAdoptionMetric,
   type TransformedInitiative
@@ -34,6 +36,37 @@ import { ActionItemsPanel } from "@/components/ActionItemsPanel";
 import { formatValueInMillions, formatMoney } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { useToast } from '@/hooks/use-toast';
+import { agentColors } from '@/lib/designTokens';
+import { cn } from '@/lib/utils';
+import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
+import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
+import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
+import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
+import { insightSpecSchema } from '@/components/agent-first/insightSpec';
+
+interface RawIntervention {
+  id: string;
+  type: string;
+  severity?: string;
+  title: string;
+  description: string;
+  projectId?: string;
+  projectName?: string;
+  confidence?: string;
+  suggestedAction?: string;
+  impact?: string;
+  status: string;
+  agentSource?: string;
+  createdAt?: string;
+}
+
+const HIGHLIGHT_TONE: Record<string, string> = {
+  positive: 'text-emerald-600',
+  negative: 'text-red-600',
+  neutral: 'text-gray-700',
+};
 
 // ---------- Strategic plan helpers ----------
 
@@ -426,9 +459,261 @@ function InitiativeCard({ initiative, mode }: { initiative: TransformedInitiativ
   );
 }
 
+// ─── Agent-first composition helpers ──────────────────────────────────────
+
+interface TMOHeroProps {
+  prompt: string;
+  context: Record<string, unknown>;
+  fallbackTitle: string;
+  agentLabel: string;
+}
+
+function TMOHero({ prompt, context, fallbackTitle, agentLabel }: TMOHeroProps) {
+  const { object: insight, submit, isLoading, error } = useObject({
+    api: '/api/agent/insight',
+    schema: insightSpecSchema,
+    id: `tmo-insight-${context.dataMode ?? 'live'}`,
+  });
+
+  useEffect(() => {
+    submit({ prompt, context });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prompt, JSON.stringify(context)]);
+
+  return (
+    <DashboardSurface className="relative overflow-hidden" testId="tmo-hero">
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse at top right, rgba(20,184,166,0.12) 0%, rgba(20,184,166,0) 55%), radial-gradient(ellipse at bottom left, rgba(99,102,241,0.08) 0%, rgba(99,102,241,0) 55%)',
+        }}
+      />
+      <div className="relative grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <div
+              className="h-8 w-8 rounded-lg flex items-center justify-center"
+              style={{ background: agentColors.surfaceStrong, color: agentColors.accent }}
+            >
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: agentColors.accent }}>
+              {agentLabel} · streaming
+            </span>
+            {isLoading && (
+              <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+                live
+              </Badge>
+            )}
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 tracking-tight" data-testid="tmo-hero-headline">
+            {insight?.headline ?? (isLoading ? 'Composing transformation read-out…' : fallbackTitle)}
+          </h2>
+          <p className="text-sm text-gray-700 leading-relaxed" data-testid="tmo-hero-summary">
+            {insight?.summary ?? (error ? `Insight failed: ${error.message}` : 'The agent is reviewing the live transformation snapshot…')}
+          </p>
+          {insight?.recommendations && insight.recommendations.length > 0 && (
+            <ul className="space-y-1.5 mt-2" data-testid="tmo-hero-recommendations">
+              {insight.recommendations
+                .filter((r): r is { title: string; rationale: string; priority?: 'critical' | 'high' | 'medium' | 'low' } =>
+                  !!r && typeof r.title === 'string' && typeof r.rationale === 'string')
+                .slice(0, 3)
+                .map((rec, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                    <CheckCircle2 className="h-4 w-4 mt-0.5 flex-shrink-0" style={{ color: agentColors.accent }} />
+                    <span>
+                      <span className="font-semibold text-gray-900">{rec.title}</span>
+                      {rec.priority && (
+                        <Badge variant="outline" className="ml-2 text-[10px] capitalize border-0 bg-gray-100 text-gray-700">
+                          {rec.priority}
+                        </Badge>
+                      )}
+                      <span className="block text-xs text-gray-600 mt-0.5">{rec.rationale}</span>
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+        {insight?.highlights && insight.highlights.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 content-start" data-testid="tmo-hero-highlights">
+            {insight.highlights
+              .filter((h): h is { label: string; value: string; delta?: string; tone?: 'positive' | 'negative' | 'neutral' } =>
+                !!h && typeof h.label === 'string' && typeof h.value === 'string')
+              .slice(0, 4)
+              .map((h, i) => (
+                <div key={i} className="rounded-lg border border-gray-200 bg-white/70 p-3">
+                  <div className="text-[11px] uppercase tracking-wide text-gray-500 truncate">{h.label}</div>
+                  <div className="text-lg font-semibold text-gray-900 tracking-tight">{h.value}</div>
+                  {h.delta && <div className={cn('text-[11px] mt-0.5', HIGHLIGHT_TONE[h.tone ?? 'neutral'])}>{h.delta}</div>}
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+    </DashboardSurface>
+  );
+}
+
+interface InterventionStreamProps {
+  agent: string;
+  emptyHint: string;
+  testId?: string;
+  onNavigate?: (projectId: string) => void;
+}
+
+function InterventionStream({ agent, emptyHint, testId, onNavigate }: InterventionStreamProps) {
+  const { toast } = useToast();
+  const [interventions, setInterventions] = useState<RawIntervention[]>([]);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const fetchInterventions = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({ status: 'pending', agent });
+      const r = await fetch(`/api/interventions?${params.toString()}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      setInterventions((data.interventions ?? []).slice(0, 6));
+    } catch (e) {
+      console.warn(`[InterventionStream:${agent}] failed`, e);
+    }
+  }, [agent]);
+
+  useEffect(() => {
+    fetchInterventions();
+    const t = setInterval(fetchInterventions, 20000);
+    return () => clearInterval(t);
+  }, [fetchInterventions]);
+
+  const handleApprove = useCallback(async (id: string) => {
+    setPendingId(id);
+    try {
+      const r = await fetch('/api/interventions/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionId: id }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast({ title: 'Intervention approved', description: 'Agent cascade initiated.' });
+      fetchInterventions();
+    } catch (e: unknown) {
+      toast({ title: 'Approval failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    } finally {
+      setPendingId(null);
+    }
+  }, [fetchInterventions, toast]);
+
+  const handleDismiss = useCallback(async (id: string) => {
+    setPendingId(id);
+    try {
+      const r = await fetch('/api/interventions/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interventionId: id }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast({ title: 'Intervention dismissed' });
+      fetchInterventions();
+    } catch (e: unknown) {
+      toast({ title: 'Dismiss failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    } finally {
+      setPendingId(null);
+    }
+  }, [fetchInterventions, toast]);
+
+  return (
+    <DashboardSurface compact testId={testId ?? 'intervention-stream'}>
+      <div className="flex items-center gap-2 mb-3">
+        <Wrench className="h-4 w-4 text-indigo-500" />
+        <span className="text-sm font-semibold text-gray-900">Pending tool calls</span>
+        <Badge variant="outline" className="ml-auto text-[10px] border-0 bg-amber-100 text-amber-700">
+          {interventions.length} pending
+        </Badge>
+      </div>
+      <div className="space-y-3">
+        {interventions.length === 0 && (
+          <div className="text-xs text-gray-500 text-center py-4 border border-dashed rounded-md">
+            {emptyHint}
+          </div>
+        )}
+        {interventions.map((iv) => {
+          const status: ToolCallStatus = iv.status === 'pending'
+            ? (pendingId === iv.id ? 'executing' : 'pending')
+            : (iv.status as ToolCallStatus);
+          const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
+          return (
+            <ToolCallIntervention
+              key={iv.id}
+              toolName="proposeIntervention"
+              headline={iv.title}
+              description={iv.description}
+              input={{
+                type: iv.type,
+                severity: sev,
+                projectId: iv.projectId,
+                suggestedAction: iv.suggestedAction,
+                impact: iv.impact,
+              }}
+              status={status}
+              severity={sev}
+              confidence={iv.confidence ? parseFloat(iv.confidence) : undefined}
+              projectName={iv.projectName}
+              onProjectClick={iv.projectId && onNavigate ? () => onNavigate(iv.projectId!) : undefined}
+              agentSource={iv.agentSource ?? undefined}
+              onApprove={() => handleApprove(iv.id)}
+              onDismiss={() => handleDismiss(iv.id)}
+              testId={`tool-intervention-${iv.id}`}
+            />
+          );
+        })}
+      </div>
+    </DashboardSurface>
+  );
+}
+
+// ─── Local KPI primitive (matches the agent-first surface tokens) ────────
+
+function AgentKpiTile({
+  label,
+  value,
+  caption,
+  tone = 'neutral',
+  icon,
+  testId,
+}: {
+  label: string;
+  value: string;
+  caption?: string;
+  tone?: 'positive' | 'negative' | 'neutral' | 'warning';
+  icon?: React.ReactNode;
+  testId?: string;
+}) {
+  const valueColor =
+    tone === 'positive' ? 'text-emerald-600'
+    : tone === 'negative' ? 'text-red-600'
+    : tone === 'warning' ? 'text-amber-600'
+    : 'text-gray-900';
+  return (
+    <DashboardSurface compact testId={testId}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-wide text-gray-500">{label}</p>
+          <p className={cn('text-2xl font-semibold tracking-tight mt-0.5', valueColor)} data-testid={testId ? `${testId}-value` : undefined}>
+            {value}
+          </p>
+        </div>
+        {icon && <div className="text-gray-300 flex-shrink-0">{icon}</div>}
+      </div>
+      {caption && <p className="text-[11px] text-gray-500 mt-2">{caption}</p>}
+    </DashboardSurface>
+  );
+}
+
 export default function TMODashboard() {
   const { dataMode, setDataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
+  const [, navigate] = useLocation();
   const liveData = useAgentData('tmo');
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
@@ -570,170 +855,170 @@ export default function TMODashboard() {
   } = countInitiativesByStatus(initiatives);
   const segmentCount = adoptionMetrics.length || divisions.length;
 
+  const heroSubtitle = `${companyName}'s enterprise transformation plan — execution health, value delivery, and pillar progress.`;
+  const heroPrompt =
+    `Summarise ${companyName}'s "${planName}" transformation programme. ` +
+    `Highlight value-at-stake (${formatMoney(valueAtStakeM)}), at-risk initiatives (${atRiskInitiatives} of ${initiatives.length}), ` +
+    `plan progress (${planProgress.percent}% — ${planProgress.label}), and adoption (${avgAdoption}% across ${segmentCount} segments). ` +
+    `Recommend the top 3 actions a TMO lead should sequence next.`;
+
+  const titleSlot = (
+    <>
+      <Badge variant="outline" className="text-xs" data-testid="badge-plan-period">
+        {strategicPlanPeriod || '—'}
+      </Badge>
+      <Badge className="bg-green-100 text-green-700 gap-1">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
+        </span>
+        Live
+      </Badge>
+      <Badge variant="outline">{dataMode} Mode</Badge>
+      <Badge variant="outline" className="text-[10px] border-0" style={{ background: agentColors.surface, color: agentColors.text }}>
+        <Brain className="h-3 w-3 mr-1" /> Agent-first
+      </Badge>
+    </>
+  );
+
+  const actions = (
+    <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1 shrink-0">
+      <button
+        onClick={() => setViewMode('realtime')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
+        data-testid="btn-realtime"
+      >
+        Real-time
+      </button>
+      <button
+        onClick={() => setViewMode('snapshot')}
+        className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
+        data-testid="btn-snapshot"
+      >
+        Historical Trend
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />
       <RouteBreadcrumb />
-      
+
       <div className="flex">
         <AgentSidebar />
-        
+
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
-          {/* Strategic narrative hero — anchored on the company's named transformation plan */}
-          <div className="mb-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="p-2 bg-gradient-to-br from-teal-500 to-blue-600 rounded-lg shrink-0">
-                  <Compass className="h-6 w-6 text-white" />
+          <DashboardShell
+            title={`"${planName}" — Transformation Hub`}
+            subtitle={heroSubtitle}
+            titleSlot={
+              <>
+                <Compass className="h-5 w-5 text-teal-600" />
+                <span data-testid="text-tmo-plan-name" className="sr-only">{planName}</span>
+                {titleSlot}
+              </>
+            }
+            actions={actions}
+            hero={
+              <TMOHero
+                prompt={heroPrompt}
+                context={{ mode: 'vro', dataMode, companyName, planName }}
+                fallbackTitle={`"${planName}" — execution snapshot`}
+                agentLabel="TMO Agent"
+              />
+            }
+            sidecar={
+              <InterventionStream
+                agent="TMO"
+                emptyHint="No pending TMO interventions. The TMO Agent will queue tool calls here when action is needed."
+                testId="tmo-intervention-stream"
+                onNavigate={(id) => navigate(`/projects/${id}`)}
+              />
+            }
+            testId="dashboard-tmo"
+          >
+            {Object.keys(planFinancialTargets).length > 0 && (
+              <DashboardSurface compact testId="tmo-plan-targets">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                  <span className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mr-2">Financial targets</span>
+                  {Object.entries(planFinancialTargets).slice(0, 4).map(([k, v]) => (
+                    <span key={k} className="text-gray-600" data-testid={`plan-target-${k}`}>
+                      <span className="text-gray-400">{k}:</span> <span className="font-medium text-gray-800">{String(v)}</span>
+                    </span>
+                  ))}
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-2xl font-bold text-foreground" data-testid="text-tmo-plan-name">
-                      "{planName}"
-                    </h1>
-                    <Badge variant="outline" className="text-xs" data-testid="badge-plan-period">
-                      {strategicPlanPeriod || '—'}
-                    </Badge>
-                    <Badge className="bg-green-100 text-green-700 gap-1">
-                      <span className="relative flex h-1.5 w-1.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-green-500"></span>
-                      </span>
-                      Live
-                    </Badge>
-                    <Badge variant="outline">{dataMode} Mode</Badge>
-                  </div>
-                  <p className="text-muted-foreground text-sm mt-1">
-                    {companyName}'s enterprise transformation plan — execution health, value delivery, and pillar progress.
-                  </p>
-                  {Object.keys(planFinancialTargets).length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs">
-                      {Object.entries(planFinancialTargets).slice(0, 4).map(([k, v]) => (
-                        <span key={k} className="text-gray-600" data-testid={`plan-target-${k}`}>
-                          <span className="text-gray-400">{k}:</span> <span className="font-medium text-gray-800">{String(v)}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1 shrink-0">
-                <button
-                  onClick={() => setViewMode('realtime')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'realtime' ? 'bg-white shadow-sm text-green-700' : 'text-gray-500'}`}
-                  data-testid="btn-realtime"
-                >
-                  Real-time
-                </button>
-                <button
-                  onClick={() => setViewMode('snapshot')}
-                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${viewMode === 'snapshot' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-                  data-testid="btn-snapshot"
-                >
-                  Historical Trend
-                </button>
-              </div>
+              </DashboardSurface>
+            )}
+
+            <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
+
+            {/* Strategic KPI strip — agent-first surfaces */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="tmo-kpi-strip">
+              <AgentKpiTile
+                label="Plan Progress"
+                value={`${planProgress.percent}%`}
+                caption={planProgress.label}
+                tone="neutral"
+                icon={<Calendar className="h-7 w-7" />}
+                testId="metric-plan-progress"
+              />
+              <AgentKpiTile
+                label="Value at Stake"
+                value={valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
+                caption={`across ${initiatives.length} initiatives`}
+                tone="positive"
+                icon={<Sparkles className="h-7 w-7" />}
+                testId="metric-value-at-stake"
+              />
+              <AgentKpiTile
+                label="Active Initiatives"
+                value={String(initiatives.length)}
+                caption={`${completeInitiatives} complete · ${onTrackInitiatives} on track`}
+                tone="neutral"
+                icon={<Repeat className="h-7 w-7" />}
+                testId="metric-initiatives"
+              />
+              <AgentKpiTile
+                label="At Risk"
+                value={String(atRiskInitiatives)}
+                caption={initiatives.length > 0 ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio` : 'No active portfolio'}
+                tone={atRiskInitiatives > 0 ? 'negative' : 'positive'}
+                icon={<AlertTriangle className="h-7 w-7" />}
+                testId="metric-at-risk"
+              />
+              <AgentKpiTile
+                label="Capacity"
+                value={`${avgAdoption}%`}
+                caption={`${totalUsers.toLocaleString()} users · ${segmentCount} segments${companyMetrics?.totalEmployees ? ` · ${companyMetrics.totalEmployees.toLocaleString()} workforce` : ''}`}
+                tone="neutral"
+                icon={<Gauge className="h-7 w-7" />}
+                testId="metric-capacity"
+              />
             </div>
-          </div>
 
-          <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
-
-          {/* Strategic KPI strip — value-at-stake, plan-period progress, execution health, capacity */}
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8" data-testid="tmo-kpi-strip">
-            <Card className="relative transition-shadow" data-testid="metric-adoption">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Plan Progress</p>
-                    <p className="text-2xl font-bold text-blue-600" data-testid="metric-plan-progress">{planProgress.percent}%</p>
-                  </div>
-                  <Calendar className="h-8 w-8 text-blue-200" />
-                </div>
-                <Progress value={planProgress.percent} className="h-1.5 mt-2" />
-                <p className="text-[10px] text-gray-500 mt-1">{planProgress.label}</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-value-at-stake">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Value at Stake</p>
-                    <p className="text-2xl font-bold text-emerald-600" data-testid="value-at-stake">
-                      {valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
-                    </p>
-                  </div>
-                  <Sparkles className="h-8 w-8 text-emerald-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">across {initiatives.length} initiatives</p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-initiatives">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Active Initiatives</p>
-                    {/* Use initiatives.length (not liveData.metrics.totalProjects) so the
-                        headline always reconciles with the complete/on-track/at-risk breakdown
-                        beneath it — they must come from the same source of truth. */}
-                    <p className="text-2xl font-bold text-purple-600">{initiatives.length}</p>
-                  </div>
-                  <Repeat className="h-8 w-8 text-purple-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">
-                  <span className="text-green-600 font-medium">{completeInitiatives} complete</span>
-                  {' · '}
-                  <span>{onTrackInitiatives} on track</span>
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="relative transition-shadow" data-testid="metric-at-risk">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">At Risk</p>
-                    <p className={`text-2xl font-bold ${atRiskInitiatives > 0 ? 'text-red-600' : 'text-green-600'}`} data-testid="value-at-risk">
-                      {atRiskInitiatives}
-                    </p>
-                  </div>
-                  <AlertTriangle className="h-8 w-8 text-red-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">
-                  {initiatives.length > 0
-                    ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio`
-                    : 'No active portfolio'}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="transition-shadow" data-testid="metric-capacity">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-gray-500">Capacity</p>
-                    <p className="text-2xl font-bold text-teal-600" data-testid="value-capacity">{avgAdoption}%</p>
-                  </div>
-                  <Gauge className="h-8 w-8 text-teal-200" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{totalUsers.toLocaleString()} users · {segmentCount} segments</p>
-                {companyMetrics?.totalEmployees ? (
-                  <p className="text-[10px] text-gray-400 italic mt-0.5">Workforce: {companyMetrics.totalEmployees.toLocaleString()}</p>
-                ) : null}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Strategic Pillars — group initiatives under the named pillars of the plan */}
-          {planPillars.length > 0 && (
-            <Card className="mb-8" data-testid="card-strategic-pillars">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Flag className="h-5 w-5 text-blue-600" />
-                    Strategic Pillars — "{planName}"
-                  </span>
-                  <Badge variant="outline" className="text-xs">{planPillars.length} pillars · {initiatives.length} initiatives</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            {/* Strategic Pillars — agent commentary on the headline pillar widget */}
+            {planPillars.length > 0 && (
+              <AgentWidgetCard
+                title={`Strategic Pillars — "${planName}"`}
+                subtitle={`${planPillars.length} pillars · ${initiatives.length} initiatives`}
+                icon={<Flag className="h-4 w-4" />}
+                testId="card-strategic-pillars"
+                badges={
+                  <Badge variant="outline" className="text-[10px]">{pillarBuckets.length} buckets</Badge>
+                }
+                commentary={{
+                  agentName: 'TMO Agent',
+                  commentary: `${pillarBuckets.filter((b) => b.items.some((i) => i.status === 'at-risk')).length} of ${pillarBuckets.length} pillars contain at-risk initiatives. Capacity (${avgAdoption}%) is the leading indicator — pillars with concentrated at-risk load should be replanned before next steering review.`,
+                  reasoning: 'Pillar buckets are matched by keyword overlap between initiative metadata and the strategic plan pillar names. Health % weights complete initiatives 1.0 and on-track 0.7 of total bucket size.',
+                  sources: [
+                    { label: 'Strategic plan pillars', caption: `${planName}` },
+                    { label: 'Initiative status counts', caption: `${initiatives.length} active initiatives` },
+                  ],
+                  confidence: 0.78,
+                  compact: true,
+                }}
+              >
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                   {pillarBuckets.map((bucket, idx) => {
                     const total = bucket.items.length;
@@ -764,61 +1049,81 @@ export default function TMODashboard() {
                     );
                   })}
                 </div>
-              </CardContent>
-            </Card>
-          )}
+              </AgentWidgetCard>
+            )}
 
-          <div className="mb-8">
             <AIRecommendations agentType="tmo" />
-          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Segment Adoption Rates</span>
-                  <Badge variant="outline" className="text-xs">From {companyName} Business Units</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <AgentWidgetCard
+                title="Segment Adoption Rates"
+                subtitle={`Live trajectories across ${companyName} business units`}
+                icon={<Activity className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-[10px]">{adoptionMetrics.length} segments</Badge>}
+                testId="card-segment-adoption"
+              >
                 <div className="space-y-2">
                   {adoptionMetrics.map((metric, i) => (
                     <AdoptionMetricCard key={i} metric={metric} mode={dataMode} />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
+                <AgentCommentary
+                  agentName="TMO Agent"
+                  commentary={`Average adoption is ${avgAdoption}% — ${adoptionMetrics.filter((m) => m.adoption / Math.max(1, m.target) >= 0.85).length} of ${adoptionMetrics.length} segments are on their planned trajectory. Behind-plan segments compress capacity downstream of the plan's mid-point.`}
+                  reasoning="Each sparkline is a logistic S-curve calibrated to pass through the segment's current adoption % at 70% horizontal travel; the marker indicates today's position vs. the segment-specific target."
+                  sources={[{ label: 'Segment adoption metrics', caption: `${companyName} business units` }]}
+                  confidence={0.74}
+                  compact
+                  className="mt-3"
+                />
+              </AgentWidgetCard>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center justify-between">
-                  <span>Active Change Initiatives</span>
-                  <Badge variant="outline" className="text-xs">Sorted by criticality</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+              <AgentWidgetCard
+                title="Active Change Initiatives"
+                subtitle="Ranked by criticality (value × status × user pressure)"
+                icon={<Layers className="h-4 w-4" />}
+                badges={<Badge variant="outline" className="text-[10px]">{initiativesByCriticality.length} ranked</Badge>}
+                testId="card-active-initiatives"
+              >
                 <div className="space-y-3" data-testid="initiative-list-sorted">
                   {initiativesByCriticality.map((initiative) => (
                     <InitiativeCard key={initiative.id} initiative={initiative} mode={dataMode} />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+                <AgentCommentary
+                  agentName="TMO Agent"
+                  commentary={atRiskInitiatives > 0
+                    ? `${atRiskInitiatives} initiative${atRiskInitiatives === 1 ? ' is' : 's are'} at risk and surface to the top of the criticality stack. The TMO Agent recommends reviewing the top 2 with their respective programme owners before the next steering committee.`
+                    : `No initiatives are currently at risk. The criticality ranking surfaces the highest-value items first so steering attention compounds on outcomes that matter most.`}
+                  reasoning="Criticality = max(|value impact|, $1M floor) × status weight (at-risk 2.5×, on-track 1×, complete 0.4×) × user pressure (1× to 3× based on impacted users)."
+                  sources={[{ label: 'Initiative status × value impact', caption: `${initiatives.length} initiatives` }]}
+                  confidence={0.72}
+                  compact
+                  className="mt-3"
+                />
+              </AgentWidgetCard>
+            </div>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Brain className="h-5 w-5" />
-                Cross-Agent Activity
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+            <GenerativeWidget
+              endpoint="/api/agent/widget"
+              prompt={`Compose a chart that ranks the top change initiatives by absolute value impact (revenue + cost savings), colored by status (complete / on-track / at-risk). Use a bar chart. Limit to 8 bars. Include a 1-2 sentence TMO Agent commentary on the value concentration.`}
+              context={{ mode: 'vro', dataMode, companyName, initiativeCount: initiatives.length }}
+              id={`gen-widget-tmo-${dataMode}`}
+              initialTitle="Composing initiative-value chart…"
+              testId="generative-widget-tmo"
+            />
+
+            <AgentWidgetCard
+              title="Cross-Agent Activity"
+              subtitle="Recent collaboration across TMO, FinOps, OCM, and Governance agents"
+              icon={<Brain className="h-4 w-4" />}
+              testId="card-cross-agent-activity"
+            >
               <CrossAgentActivityFeed maxItems={5} compact />
-            </CardContent>
-          </Card>
+            </AgentWidgetCard>
 
-          <CrossAgentCollaboration />
+            <CrossAgentCollaboration />
+          </DashboardShell>
         </main>
       </div>
 
