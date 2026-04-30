@@ -1,6 +1,22 @@
 import { z } from 'zod';
 
 /**
+ * Per-widget grid placement. `colSpan` lets a block claim 1 (narrow) or 2
+ * (wide) of the section's two columns. `rowSpan` lets a block claim two rows
+ * for tall visualisations. Both default to 1 (narrow / single row) when
+ * unset. Optional everywhere so existing layouts and the agent's basic
+ * one-per-row outputs keep working unchanged.
+ */
+export const blockLayoutSchema = z
+  .object({
+    colSpan: z.union([z.literal(1), z.literal(2)]).optional(),
+    rowSpan: z.union([z.literal(1), z.literal(2)]).optional(),
+  })
+  .optional();
+
+export type BlockLayout = z.infer<typeof blockLayoutSchema>;
+
+/**
  * Client mirror of `componentSpecSchema` from `server/agentTools.ts` (kept
  * in sync with the server, which is authoritative). Used by `useObject`
  * to validate streamed deltas in `<AgentSurface>`.
@@ -12,6 +28,7 @@ export const componentSpecSchema = z.object({
       z.discriminatedUnion('component', [
         z.object({
           component: z.literal('KpiTile'),
+          layout: blockLayoutSchema,
           label: z.string(),
           value: z.string(),
           delta: z.string().optional(),
@@ -21,6 +38,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('BarChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           series: z
@@ -29,12 +47,14 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('LineChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           series: z.array(z.object({ label: z.string(), value: z.number() })).max(40),
         }),
         z.object({
           component: z.literal('AlertList'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -49,6 +69,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('CommentaryBlock'),
+          layout: blockLayoutSchema,
           tone: z.enum(['positive', 'negative', 'neutral']).default('neutral'),
           title: z.string().optional(),
           body: z.string(),
@@ -56,6 +77,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('RecommendationList'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -67,15 +89,16 @@ export const componentSpecSchema = z.object({
             )
             .max(6),
         }),
-        // ----- Extended registry (Task #108) -----
         z.object({
           component: z.literal('DataTable'),
+          layout: blockLayoutSchema,
           title: z.string(),
           columns: z.array(z.string()).min(1).max(6),
           rows: z.array(z.array(z.string())).max(20),
         }),
         z.object({
           component: z.literal('Timeline'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -90,6 +113,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('ComparisonGrid'),
+          layout: blockLayoutSchema,
           title: z.string(),
           leftLabel: z.string(),
           rightLabel: z.string(),
@@ -99,6 +123,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('FunnelChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           stages: z
@@ -108,6 +133,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('ProjectCard'),
+          layout: blockLayoutSchema,
           name: z.string(),
           status: z.enum(['on-track', 'at-risk', 'off-track', 'on-hold', 'done']).default('on-track'),
           owner: z.string().optional(),

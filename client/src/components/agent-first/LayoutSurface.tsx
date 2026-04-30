@@ -2,9 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles } from 'lucide-react';
+import { Loader2, Pin, PinOff, Save, Pencil, Trash2, GripVertical, X, ArrowUp, ArrowDown, Sparkles, Maximize2, Minimize2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { layoutSpecSchema, type LayoutSpec, type LayoutSection, type ComponentBlock } from './componentSpec';
+import {
+  moveBlockInSpec,
+  moveSectionInSpec,
+  removeBlockInSpec,
+  removeSectionInSpec,
+  resizeBlockInSpec,
+} from './layoutSpecMutations';
 import { renderAgentBlock } from './AgentSurface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,6 +72,9 @@ function SectionCard({
   onMove,
   onRemove,
   onRename,
+  onMoveBlock,
+  onRemoveBlock,
+  onResizeBlock,
 }: {
   section: LayoutSection;
   index: number;
@@ -73,6 +83,9 @@ function SectionCard({
   onMove?: (from: number, to: number) => void;
   onRemove?: (index: number) => void;
   onRename?: (index: number, title: string) => void;
+  onMoveBlock?: (sectionIdx: number, blockFrom: number, blockTo: number) => void;
+  onRemoveBlock?: (sectionIdx: number, blockIdx: number) => void;
+  onResizeBlock?: (sectionIdx: number, blockIdx: number, colSpan: 1 | 2) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(section.title);
@@ -168,8 +181,77 @@ function SectionCard({
           </div>
         )}
       </header>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {section.blocks.map((b, i) => renderAgentBlock(b, i))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 auto-rows-min">
+        {section.blocks.map((b, i) => {
+          const blockTotal = section.blocks.length;
+          const inner = renderAgentBlock(b, i);
+          const layout = (b as { layout?: { colSpan?: 1 | 2; rowSpan?: 1 | 2 } }).layout;
+          const colSpanClass = layout?.colSpan === 2 ? 'sm:col-span-2' : 'sm:col-span-1';
+          const rowSpanClass = layout?.rowSpan === 2 ? 'sm:row-span-2' : '';
+          if (!editable) return <div key={i} className={cn(colSpanClass, rowSpanClass)}>{inner}</div>;
+          const isWide = layout?.colSpan === 2;
+          return (
+            <div
+              key={i}
+              className={cn(
+                'group relative rounded-md border border-transparent hover:border-slate-200 transition-colors',
+                colSpanClass,
+                rowSpanClass,
+              )}
+              data-testid={`layout-block-${section.id}-${i}`}
+            >
+              {inner}
+              <div className="absolute top-1 right-1 hidden group-hover:flex items-center gap-0.5 rounded bg-white/90 backdrop-blur-sm border border-slate-200 shadow-sm p-0.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-slate-500 hover:text-slate-700"
+                  onClick={() => onResizeBlock?.(index, i, isWide ? 1 : 2)}
+                  data-testid={`button-block-resize-${section.id}-${i}`}
+                  title={isWide ? 'Make widget narrow (1 column)' : 'Make widget wide (2 columns)'}
+                  aria-label={isWide ? 'Make widget narrow' : 'Make widget wide'}
+                >
+                  {isWide ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-slate-500 hover:text-slate-700 disabled:opacity-30"
+                  disabled={i === 0}
+                  onClick={() => onMoveBlock?.(index, i, i - 1)}
+                  data-testid={`button-block-up-${section.id}-${i}`}
+                  title="Move widget up"
+                  aria-label="Move widget up"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-slate-500 hover:text-slate-700 disabled:opacity-30"
+                  disabled={i === blockTotal - 1}
+                  onClick={() => onMoveBlock?.(index, i, i + 1)}
+                  data-testid={`button-block-down-${section.id}-${i}`}
+                  title="Move widget down"
+                  aria-label="Move widget down"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-rose-500 hover:text-rose-700"
+                  onClick={() => onRemoveBlock?.(index, i)}
+                  data-testid={`button-block-remove-${section.id}-${i}`}
+                  title="Remove widget"
+                  aria-label="Remove widget"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </motion.section>
   );
@@ -274,10 +356,7 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
   const moveSection = (from: number, to: number) => {
     if (!working) return;
     if (to < 0 || to >= sections.length) return;
-    const next = sections.slice();
-    const [picked] = next.splice(from, 1);
-    next.splice(to, 0, picked);
-    const updated = { ...working, sections: next };
+    const updated = moveSectionInSpec(working, from, to);
     setWorking(updated);
     if (saved) patchMutation.mutate({ spec: updated });
   };
@@ -292,9 +371,41 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
       });
       return;
     }
-    const next = sections.slice();
-    next.splice(idx, 1);
-    const updated = { ...working, sections: next };
+    const updated = removeSectionInSpec(working, idx);
+    setWorking(updated);
+    if (saved) patchMutation.mutate({ spec: updated });
+  };
+
+  const moveBlock = (sectionIdx: number, from: number, to: number) => {
+    if (!working) return;
+    const target = sections[sectionIdx];
+    if (!target) return;
+    if (to < 0 || to >= target.blocks.length) return;
+    const updated = moveBlockInSpec(working, sectionIdx, from, to);
+    setWorking(updated);
+    if (saved) patchMutation.mutate({ spec: updated });
+  };
+
+  const removeBlock = (sectionIdx: number, blockIdx: number) => {
+    if (!working) return;
+    const target = sections[sectionIdx];
+    if (!target) return;
+    if (target.blocks.length <= 1) {
+      toast({
+        title: 'Cannot remove the last widget in a section',
+        description: 'Remove the whole section instead, or add another widget first.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    const updated = removeBlockInSpec(working, sectionIdx, blockIdx);
+    setWorking(updated);
+    if (saved) patchMutation.mutate({ spec: updated });
+  };
+
+  const resizeBlock = (sectionIdx: number, blockIdx: number, colSpan: 1 | 2) => {
+    if (!working) return;
+    const updated = resizeBlockInSpec(working, sectionIdx, blockIdx, { colSpan });
     setWorking(updated);
     if (saved) patchMutation.mutate({ spec: updated });
   };
@@ -441,6 +552,9 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
             onMove={editable ? moveSection : undefined}
             onRemove={editable ? removeSection : undefined}
             onRename={editable ? renameSection : undefined}
+            onMoveBlock={editable ? moveBlock : undefined}
+            onRemoveBlock={editable ? removeBlock : undefined}
+            onResizeBlock={editable ? resizeBlock : undefined}
           />
         ))}
       </div>

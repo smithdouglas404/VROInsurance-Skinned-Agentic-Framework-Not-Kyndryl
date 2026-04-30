@@ -372,6 +372,18 @@ export const widgetSpecSchema = z.object({
 });
 
 /**
+ * Per-widget grid placement. `colSpan` lets a block claim 1 (narrow) or 2
+ * (wide) of the section's two columns. `rowSpan` lets a block claim two rows
+ * for tall visualisations. Both default to 1 when unset.
+ */
+export const blockLayoutSchema = z
+  .object({
+    colSpan: z.union([z.literal(1), z.literal(2)]).optional(),
+    rowSpan: z.union([z.literal(1), z.literal(2)]).optional(),
+  })
+  .optional();
+
+/**
  * `componentSpecSchema` is the agent-first answer to `streamUI` for non-RSC
  * apps (Vite + Express here). The Vercel `streamUI` API ships React Server
  * Components down the wire — but we have no RSC runtime, so we instead let
@@ -390,6 +402,7 @@ export const componentSpecSchema = z.object({
       z.discriminatedUnion('component', [
         z.object({
           component: z.literal('KpiTile'),
+          layout: blockLayoutSchema,
           label: z.string(),
           value: z.string(),
           delta: z.string().optional(),
@@ -399,6 +412,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('BarChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           series: z
@@ -407,6 +421,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('LineChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           series: z
@@ -415,6 +430,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('AlertList'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -429,6 +445,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('CommentaryBlock'),
+          layout: blockLayoutSchema,
           tone: z.enum(['positive', 'negative', 'neutral']).default('neutral'),
           title: z.string().optional(),
           body: z.string(),
@@ -436,6 +453,7 @@ export const componentSpecSchema = z.object({
         }),
         z.object({
           component: z.literal('RecommendationList'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -447,10 +465,9 @@ export const componentSpecSchema = z.object({
             )
             .max(6),
         }),
-        // ----- Extended registry (Task #108) ---------------------------------
-        // DataTable: small fact tables (e.g. top-5 over-budget projects).
         z.object({
           component: z.literal('DataTable'),
+          layout: blockLayoutSchema,
           title: z.string(),
           columns: z.array(z.string()).min(1).max(6),
           rows: z.array(z.array(z.string())).max(20),
@@ -458,6 +475,7 @@ export const componentSpecSchema = z.object({
         // Timeline: ordered chronological steps (delivery milestones, PI plan).
         z.object({
           component: z.literal('Timeline'),
+          layout: blockLayoutSchema,
           title: z.string(),
           items: z
             .array(
@@ -473,6 +491,7 @@ export const componentSpecSchema = z.object({
         // ComparisonGrid: two columns of pros/cons or option-A vs option-B.
         z.object({
           component: z.literal('ComparisonGrid'),
+          layout: blockLayoutSchema,
           title: z.string(),
           leftLabel: z.string(),
           rightLabel: z.string(),
@@ -483,6 +502,7 @@ export const componentSpecSchema = z.object({
         // FunnelChart: ordered drop-off stages (intake → approved → in-flight → done).
         z.object({
           component: z.literal('FunnelChart'),
+          layout: blockLayoutSchema,
           title: z.string(),
           unit: z.string().optional(),
           stages: z
@@ -494,6 +514,7 @@ export const componentSpecSchema = z.object({
         // composed from multiple project mini-cards.
         z.object({
           component: z.literal('ProjectCard'),
+          layout: blockLayoutSchema,
           name: z.string(),
           status: z.enum(['on-track', 'at-risk', 'off-track', 'on-hold', 'done']).default('on-track'),
           owner: z.string().optional(),

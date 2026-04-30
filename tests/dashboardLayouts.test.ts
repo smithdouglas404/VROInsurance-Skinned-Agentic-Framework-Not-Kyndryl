@@ -1,18 +1,3 @@
-// Task #108 — schema regression for the agent-composed dashboard system.
-//
-// We exercise three things without booting the server / opening the DB:
-//   1. The client/server mirrored `componentSpecSchema` accepts every new
-//      component type (DataTable, Timeline, ComparisonGrid, FunnelChart,
-//      ProjectCard) and still accepts the original ones.
-//   2. The `layoutSpecSchema` round-trips the same multi-section LayoutSpec
-//      that the agent endpoint returns and the LayoutSurface renders.
-//   3. The Drizzle `insertDashboardLayoutSchema` accepts a valid row and
-//      rejects shapes the REST endpoints would otherwise persist.
-//
-// These tests guard against silent shape-drift between the agent prompt
-// (server/agentTools.ts), the client mirror (componentSpec.ts), and the
-// persisted DB row — the three places the same JSON has to look the same.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -21,6 +6,13 @@ import {
   layoutSpecSchema,
   COMPONENT_REGISTRY,
 } from '../client/src/components/agent-first/componentSpec.ts';
+import {
+  moveBlockInSpec,
+  moveSectionInSpec,
+  removeBlockInSpec,
+  removeSectionInSpec,
+  renameSectionInSpec,
+} from '../client/src/components/agent-first/layoutSpecMutations.ts';
 import { insertDashboardLayoutSchema } from '../shared/schema.ts';
 
 // ─── componentSpecSchema ────────────────────────────────────────────────────
@@ -219,6 +211,115 @@ test('insertDashboardLayoutSchema accepts a valid row', () => {
   });
   assert.equal(parsed.name, 'My France L&S quarterly');
   assert.equal(parsed.pinned, true);
+});
+
+// ─── Spec mutations (block-level + section-level reorder/remove) ──────────
+
+const editableSpec = {
+  title: 'Editable',
+  intent: 'Editable layout for mutation tests',
+  sections: [
+    {
+      id: 'top',
+      title: 'Top',
+      width: 'full' as const,
+      blocks: [
+        { component: 'KpiTile' as const, label: 'A', value: '1' },
+        { component: 'KpiTile' as const, label: 'B', value: '2' },
+        { component: 'KpiTile' as const, label: 'C', value: '3' },
+      ],
+    },
+    {
+      id: 'bottom',
+      title: 'Bottom',
+      width: 'half' as const,
+      blocks: [{ component: 'CommentaryBlock' as const, body: 'hi' }],
+    },
+  ],
+};
+
+test('moveBlockInSpec reorders blocks within a section and stays valid', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  const moved = moveBlockInSpec(spec, 0, 0, 2);
+  // Validate against the schema — proves the result still round-trips.
+  const reparsed = layoutSpecSchema.parse(moved);
+  assert.deepEqual(
+    reparsed.sections[0].blocks.map((b) => (b as any).label),
+    ['B', 'C', 'A'],
+  );
+  // Original spec is untouched (immutability).
+  assert.equal((spec.sections[0].blocks[0] as any).label, 'A');
+  // Sibling section unaffected.
+  assert.equal(reparsed.sections[1].blocks.length, 1);
+});
+
+test('moveBlockInSpec is a no-op when indices are out of range', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  assert.equal(moveBlockInSpec(spec, 99, 0, 1), spec);
+  assert.equal(moveBlockInSpec(spec, 0, -1, 0), spec);
+  assert.equal(moveBlockInSpec(spec, 0, 0, 99), spec);
+});
+
+test('removeBlockInSpec drops the targeted block and stays valid', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  const removed = removeBlockInSpec(spec, 0, 1);
+  const reparsed = layoutSpecSchema.parse(removed);
+  assert.deepEqual(
+    reparsed.sections[0].blocks.map((b) => (b as any).label),
+    ['A', 'C'],
+  );
+});
+
+test('moveSectionInSpec swaps section order and stays valid', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  const moved = moveSectionInSpec(spec, 0, 1);
+  const reparsed = layoutSpecSchema.parse(moved);
+  assert.deepEqual(
+    reparsed.sections.map((s) => s.id),
+    ['bottom', 'top'],
+  );
+});
+
+test('removeSectionInSpec drops the targeted section and stays valid', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  const removed = removeSectionInSpec(spec, 1);
+  const reparsed = layoutSpecSchema.parse(removed);
+  assert.equal(reparsed.sections.length, 1);
+  assert.equal(reparsed.sections[0].id, 'top');
+});
+
+test('renameSectionInSpec updates only the targeted section', () => {
+  const spec = layoutSpecSchema.parse(editableSpec);
+  const renamed = renameSectionInSpec(spec, 0, 'Renamed top');
+  const reparsed = layoutSpecSchema.parse(renamed);
+  assert.equal(reparsed.sections[0].title, 'Renamed top');
+  assert.equal(reparsed.sections[1].title, 'Bottom');
+});
+
+// ─── Round-trip: spec → insert payload → mutate → re-validate ──────────────
+
+test('full round-trip: insert payload mutates and re-validates', () => {
+  // 1. Persist shape (what /api/layouts POST receives).
+  const insert = insertDashboardLayoutSchema.parse({
+    configId: 'cfg-axa',
+    userId: 'user-1',
+    name: 'France L&S',
+    spec: editableSpec,
+    pinned: false,
+  });
+  // 2. Simulate fetch: the spec field comes back as JSON.
+  const fetched = layoutSpecSchema.parse(insert.spec);
+  // 3. User reorders a widget, then removes another.
+  const afterMove = moveBlockInSpec(fetched, 0, 0, 2);
+  const afterRemove = removeBlockInSpec(afterMove, 0, 0);
+  // 4. PATCH payload must still satisfy insertDashboardLayoutSchema.partial().
+  const patch = insertDashboardLayoutSchema.partial().parse({ spec: afterRemove });
+  // 5. And the spec field must still satisfy the LayoutSpec contract.
+  const reparsed = layoutSpecSchema.parse(patch.spec);
+  assert.deepEqual(
+    reparsed.sections[0].blocks.map((b) => (b as any).label),
+    ['C', 'A'],
+  );
 });
 
 test('insertDashboardLayoutSchema requires configId/userId/name/spec', () => {

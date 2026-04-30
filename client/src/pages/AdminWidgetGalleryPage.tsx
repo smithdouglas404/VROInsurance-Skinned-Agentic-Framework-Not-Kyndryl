@@ -598,7 +598,7 @@ export default function AdminWidgetGalleryPage() {
 
         <section className="mb-12" data-testid="gallery-section-extended-components">
           <div className="mb-3">
-            <h2 className="text-lg font-semibold text-gray-900">Extended agent components (Task #108)</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Extended agent components</h2>
             <p className="text-xs text-gray-500">
               DataTable, Timeline, ComparisonGrid, FunnelChart, ProjectCard — used by{' '}
               <code className="font-mono">/api/agent/component</code> and the new layout endpoint.
