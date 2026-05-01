@@ -781,6 +781,14 @@ default `getQueryFn` attach `x-config-id` to every fetch. This is what
 makes per-request scoping reachable from real browser sessions, not just
 from cURL or tests.
 
+**Per-tab override.** The outbound header resolver also checks for a
+per-tab tenant override before the global id: if the URL contains
+`?tenant=<configId>` (persisted into `localStorage.tenantOverride` on
+first read), that value is used instead. This lets two browser sessions
+on the same deployment view different tenants concurrently — one operator
+switching `/api/white-label/active` no longer leaks into the other
+session, because each session pins its own override.
+
 ### Authorization caveat
 
 The current resolver only validates that the supplied `x-config-id` is

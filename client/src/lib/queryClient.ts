@@ -7,18 +7,46 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
-// Per-request tenant transport. The CompanyConfigProvider sets the active
+// Per-request tenant transport. CompanyConfigProvider sets the active
 // white-label config id here whenever the active tenant changes; every fetch
 // below attaches it as `x-config-id` so the server's getRequestConfigId(req)
 // resolver scopes storage queries to the user's tenant instead of falling
 // back to the global active config. See docs/agent-first-architecture.md.
+//
+// Per-tab override (?tenant=<id> in the URL OR `tenantOverride` in
+// localStorage) takes precedence over the global active id. This lets two
+// browser sessions on the same deployment view different tenants
+// concurrently without one operator's tenant switch leaking into the other
+// session.
+const TENANT_OVERRIDE_KEY = "tenantOverride";
 let activeConfigId: string | null = null;
+
 export function setActiveConfigIdHeader(id: string | null): void {
   activeConfigId = id && id.length > 0 ? id : null;
 }
+
+function readTenantOverride(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get("tenant");
+    if (fromUrl) {
+      window.localStorage?.setItem(TENANT_OVERRIDE_KEY, fromUrl);
+      return fromUrl;
+    }
+    return window.localStorage?.getItem(TENANT_OVERRIDE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveOutboundTenantId(): string | null {
+  return readTenantOverride() || activeConfigId;
+}
+
 function tenantHeaders(base?: Record<string, string>): Record<string, string> {
   const h: Record<string, string> = { ...(base || {}) };
-  if (activeConfigId) h["x-config-id"] = activeConfigId;
+  const id = resolveOutboundTenantId();
+  if (id) h["x-config-id"] = id;
   return h;
 }
 
