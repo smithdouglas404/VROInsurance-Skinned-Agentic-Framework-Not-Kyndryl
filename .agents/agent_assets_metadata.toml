@@ -24,3 +24,9 @@ id = "9B6S51UD1CGMVP-BHLuk9"
 uri = "file:///tmp/comparison_table.md"
 type = "text"
 title = "Research Re-Run Comparison: Old vs New"
+
+[[outputs]]
+id = "JV2eI0JOr2HxTRjJMwJK6"
+uri = "file://docs/agent-first-architecture.md"
+type = "text"
+title = "Agent-First Dashboard Architecture"
