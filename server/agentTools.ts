@@ -647,13 +647,14 @@ export function summarizeLayoutSpecForPrompt(spec: unknown): string {
  */
 export async function buildUserLayoutPreferencesContext(
   userId: string,
-  opts: { limit?: number; excludeId?: string } = {},
+  opts: { limit?: number; excludeId?: string; configId?: string } = {},
 ): Promise<string> {
   const limit = opts.limit ?? 5;
-  const layouts = await storage.listDashboardLayouts(userId, {
-    pinnedOnly: true,
-    limit: Math.max(limit, 1),
-  });
+  const layouts = await storage.listDashboardLayouts(
+    userId,
+    { pinnedOnly: true, limit: Math.max(limit, 1) },
+    opts.configId,
+  );
   const sample = layouts.filter((l) => l.id !== opts.excludeId).slice(0, limit);
   if (sample.length === 0) return '';
 

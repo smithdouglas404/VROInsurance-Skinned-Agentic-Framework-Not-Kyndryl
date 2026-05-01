@@ -3,6 +3,13 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 
+// Tenant scoping (Task #121): the insight generator runs as a scheduled
+// background job and as an on-demand request handler that aggregates a
+// snapshot of the active tenant. The single `getActiveConfigId()` call
+// below resolves to the *globally* active white-label config — when called
+// from a request handler that needs a different tenant, refactor to thread a
+// configId argument in.
+
 function cs() { return getServerCurrencySymbol(); }
 
 const anthropic = createAnthropic({

@@ -4,6 +4,15 @@ import { db } from "./db";
 import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 
+// Tenant scoping (Task #121): this module runs as a background simulator
+// driven by `setInterval`, with no Express request context. All
+// `getActiveConfigId()` calls below resolve to the *globally* active
+// white-label config (the most recently applied tenant). That is the
+// intentional contract — when a different tenant is being served per request
+// at the API layer, the simulator continues to populate data for whichever
+// tenant the operator most recently switched into. To target a specific
+// tenant, swap the global resolver for a concrete configId at the call site.
+
 export const AGENTS = [
   { id: 'finops', name: 'FinOps Agent', focus: 'budget, cost, CPI, spending, financial', autonomy: 'full' },
   { id: 'tmo', name: 'TMO Agent', focus: 'schedule, timeline, SPI, velocity, sprints', autonomy: 'full' },

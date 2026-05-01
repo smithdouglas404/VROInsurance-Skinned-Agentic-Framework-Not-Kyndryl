@@ -121,6 +121,71 @@ export function invalidateConfigCache() {
   cachedConfigIdTime = 0;
   cachedCurrencySymbol = null;
   cachedCurrencySymbolTime = 0;
+  knownConfigIds.clear();
+  knownConfigIdsTime = 0;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Per-request tenant resolver (Task #121)
+//
+// `getActiveConfigId()` above returns the most-recently-applied white-label
+// config — a global singleton suitable for background jobs, cron, and the
+// white-label wizard, none of which have a request context.
+//
+// `getRequestConfigId(req)` is the request-scoped variant. It reads the
+// `x-config-id` request header (the tenant transport), validates that the
+// supplied id corresponds to a real white-label config (so the header can't
+// be used to inject arbitrary strings into `WHERE config_id = $1`), and
+// falls back to the global active config if no header is present. This is
+// what every `/api/*` handler that touches tenant-scoped data should call.
+//
+// The whitelist of valid configIds is cached for 30s so we don't pay an
+// extra round-trip on every request. The cache is invalidated whenever a
+// new white-label config is applied (`invalidateConfigCache`).
+// ────────────────────────────────────────────────────────────────────────────
+
+const knownConfigIds = new Set<string>();
+let knownConfigIdsTime = 0;
+const KNOWN_CONFIG_TTL_MS = 30_000;
+
+async function isKnownConfigId(candidate: string): Promise<boolean> {
+  const now = Date.now();
+  if (knownConfigIds.has(candidate) && (now - knownConfigIdsTime) < KNOWN_CONFIG_TTL_MS) {
+    return true;
+  }
+  if ((now - knownConfigIdsTime) >= KNOWN_CONFIG_TTL_MS) {
+    try {
+      const rows = await db.select({ id: whiteLabelConfigs.id }).from(whiteLabelConfigs);
+      knownConfigIds.clear();
+      for (const r of rows) knownConfigIds.add(r.id);
+      knownConfigIds.add('default');
+      knownConfigIdsTime = now;
+    } catch {
+      // If the lookup fails, refuse to validate and let the caller fall back
+      // to the global active config — never echo the header through unchecked.
+      return false;
+    }
+  }
+  return knownConfigIds.has(candidate);
+}
+
+export interface TenantRequestLike {
+  headers?: Record<string, string | string[] | undefined> | { [key: string]: any };
+}
+
+export async function getRequestConfigId(req: TenantRequestLike | undefined | null): Promise<string> {
+  const headers = req?.headers as Record<string, string | string[] | undefined> | undefined;
+  const raw = headers?.['x-config-id'] ?? headers?.['X-Config-Id'];
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof candidate === 'string') {
+    const trimmed = candidate.trim();
+    if (trimmed && /^[a-zA-Z0-9_\-]+$/.test(trimmed)) {
+      if (await isKnownConfigId(trimmed)) {
+        return trimmed;
+      }
+    }
+  }
+  return getActiveConfigId();
 }
 
 let cachedCurrencySymbol: string | null = null;
@@ -212,11 +277,15 @@ export interface IStorage {
   getBusinessUnits(): Promise<BusinessUnit[]>;
   getBusinessUnit(id: string): Promise<BusinessUnit | undefined>;
   createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
-  getProjects(): Promise<Project[]>;
-  getProject(id: string): Promise<Project | undefined>;
-  createProject(project: InsertProject): Promise<Project>;
-  deleteProject(id: string): Promise<void>;
-  getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]>;
+  // Tenant-scoped reads/writes. Pass an explicit `configId` from a request
+  // handler (via `getRequestConfigId(req)`) to scope to that tenant; omit it
+  // and the implementation falls back to the global active config (background
+  // jobs, single-tenant demo).
+  getProjects(configId?: string): Promise<Project[]>;
+  getProject(id: string, configId?: string): Promise<Project | undefined>;
+  createProject(project: InsertProject, configId?: string): Promise<Project>;
+  deleteProject(id: string, configId?: string): Promise<void>;
+  getProjectsByBusinessUnit(businessUnitId: string, configId?: string): Promise<Project[]>;
   linkPolicyToBusinessUnit(link: InsertPolicyBusinessUnitLink): Promise<PolicyBusinessUnitLink>;
   unlinkPolicyFromBusinessUnit(policyId: string, businessUnitId: string): Promise<void>;
   getBusinessUnitsForPolicy(policyId: string): Promise<BusinessUnit[]>;
@@ -235,14 +304,14 @@ export interface IStorage {
   createAgentTask(task: InsertAgentTaskQueue): Promise<AgentTaskQueue>;
   updateAgentTaskStatus(taskId: string, status: string): Promise<void>;
   
-  getInterventions(status?: string): Promise<Intervention[]>;
+  getInterventions(status?: string, configId?: string): Promise<Intervention[]>;
   getBusinessCases(): Promise<any[]>;
   createBusinessCase(bc: any): Promise<any>;
-  createIntervention(intervention: InsertIntervention): Promise<Intervention>;
-  updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention>;
+  createIntervention(intervention: InsertIntervention, configId?: string): Promise<Intervention>;
+  updateInterventionStatus(id: string, status: string, userId?: string, configId?: string): Promise<Intervention>;
   
-  getDiscussions(status?: string): Promise<AgentDiscussion[]>;
-  createDiscussion(discussion: InsertAgentDiscussion): Promise<AgentDiscussion>;
+  getDiscussions(status?: string, configId?: string): Promise<AgentDiscussion[]>;
+  createDiscussion(discussion: InsertAgentDiscussion, configId?: string): Promise<AgentDiscussion>;
   getDiscussionMessages(discussionId: string): Promise<DiscussionMessage[]>;
   addDiscussionMessage(message: InsertDiscussionMessage): Promise<DiscussionMessage>;
   
@@ -257,17 +326,17 @@ export interface IStorage {
   createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
   getOkrsWithKeyResults(): Promise<(Okr & { keyResults: KeyResult[] })[]>;
   
-  getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]>;
-  createKpi(kpi: InsertKpi): Promise<Kpi>;
-  updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null>;
+  getKpis(projectId?: string, businessUnitId?: string, configId?: string): Promise<Kpi[]>;
+  createKpi(kpi: InsertKpi, configId?: string): Promise<Kpi>;
+  updateKpi(id: string, updates: Partial<InsertKpi>, configId?: string): Promise<Kpi | null>;
   
   getAgentActivityLog(limit?: number): Promise<AgentActivityLog[]>;
   createAgentActivityLog(activity: InsertAgentActivityLog): Promise<AgentActivityLog>;
   clearAgentActivityLog(): Promise<void>;
   
-  getAlerts(status?: string, category?: string): Promise<Alert[]>;
-  createAlert(alert: InsertAlert): Promise<Alert>;
-  updateAlertStatus(id: string, status: string, userId?: string): Promise<Alert>;
+  getAlerts(status?: string, category?: string, configId?: string): Promise<Alert[]>;
+  createAlert(alert: InsertAlert, configId?: string): Promise<Alert>;
+  updateAlertStatus(id: string, status: string, userId?: string, configId?: string): Promise<Alert>;
   
   seedDemoInterventions(): Promise<void>;
   clearInterventions(): Promise<void>;
@@ -479,14 +548,16 @@ export interface IStorage {
   createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
   getChatSessions(limit?: number): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
 
-  // AI Chat (conversations + messages — Vercel AI SDK rebuild)
-  createConversation(input: InsertConversation): Promise<Conversation>;
-  getConversation(id: number, userId?: string | null): Promise<Conversation | undefined>;
-  listConversations(userId: string, limit?: number): Promise<Conversation[]>;
-  deleteConversation(id: number, userId: string): Promise<boolean>;
-  renameConversation(id: number, userId: string, title: string): Promise<Conversation | undefined>;
+  // AI Chat (conversations + messages — Vercel AI SDK rebuild). Tenant-scoped
+  // via the optional `configId` parameter; if omitted, scoping falls back to
+  // the global active config (legacy callers, single-tenant demo).
+  createConversation(input: InsertConversation, configId?: string): Promise<Conversation>;
+  getConversation(id: number, userId?: string | null, configId?: string): Promise<Conversation | undefined>;
+  listConversations(userId: string, limit?: number, configId?: string): Promise<Conversation[]>;
+  deleteConversation(id: number, userId: string, configId?: string): Promise<boolean>;
+  renameConversation(id: number, userId: string, title: string, configId?: string): Promise<Conversation | undefined>;
   addMessage(input: InsertMessage): Promise<Message>;
-  getMessages(conversationId: number, limit?: number): Promise<Message[]>;
+  getMessages(conversationId: number, limit?: number, configId?: string): Promise<Message[]>;
 
   // Executive Insight Methods (AI-generated reports persistence)
   getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined>;
@@ -507,18 +578,20 @@ export interface IStorage {
   deleteOldPodcasts(keepCount: number): Promise<number>;
   getTodayPodcastCount(): Promise<number>;
 
-  // Dashboard Layouts (agent-composed multi-widget surfaces)
-  listDashboardLayouts(userId: string, opts?: { pinnedOnly?: boolean; limit?: number }): Promise<DashboardLayout[]>;
-  getDashboardLayout(id: string, userId: string): Promise<DashboardLayout | undefined>;
+  // Dashboard Layouts (agent-composed multi-widget surfaces). Tenant-scoped
+  // via the optional `configId` parameter.
+  listDashboardLayouts(userId: string, opts?: { pinnedOnly?: boolean; limit?: number }, configId?: string): Promise<DashboardLayout[]>;
+  getDashboardLayout(id: string, userId: string, configId?: string): Promise<DashboardLayout | undefined>;
   /** Returns the user's tenant-scoped default-template layout, if any. */
-  getDefaultDashboardLayout(userId: string): Promise<DashboardLayout | undefined>;
-  createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout>;
+  getDefaultDashboardLayout(userId: string, configId?: string): Promise<DashboardLayout | undefined>;
+  createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>, configId?: string): Promise<DashboardLayout>;
   updateDashboardLayout(
     id: string,
     userId: string,
     updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
+    configId?: string,
   ): Promise<DashboardLayout | undefined>;
-  deleteDashboardLayout(id: string, userId: string): Promise<boolean>;
+  deleteDashboardLayout(id: string, userId: string, configId?: string): Promise<boolean>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -599,22 +672,42 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getProjects(): Promise<Project[]> {
-    const cfgId = await getActiveConfigId();
+  async getProjects(configId?: string): Promise<Project[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(projects).where(eq(projects.configId, cfgId));
   }
 
-  async getProject(id: string): Promise<Project | undefined> {
+  async getProject(id: string, configId?: string): Promise<Project | undefined> {
+    // When `configId` is provided, gate the lookup so a foreign-tenant
+    // projectId returns undefined rather than leaking the row. When omitted
+    // (background jobs, legacy callers), the historical un-scoped lookup
+    // behaviour is preserved.
+    if (configId) {
+      const result = await db.select().from(projects)
+        .where(and(eq(projects.id, id), eq(projects.configId, configId)))
+        .limit(1);
+      return result[0];
+    }
     const result = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
     return result[0];
   }
 
-  async createProject(proj: InsertProject): Promise<Project> {
-    const result = await db.insert(projects).values(proj).returning();
+  async createProject(proj: InsertProject, configId?: string): Promise<Project> {
+    const cfgId = configId ?? proj.configId ?? await getActiveConfigId();
+    const result = await db.insert(projects).values({ ...proj, configId: cfgId }).returning();
     return result[0];
   }
 
-  async deleteProject(id: string): Promise<void> {
+  async deleteProject(id: string, configId?: string): Promise<void> {
+    // If a configId is supplied, refuse to delete a project that doesn't
+    // belong to that tenant. Background callers (no configId) preserve the
+    // existing un-scoped behaviour.
+    if (configId) {
+      const owned = await db.select({ id: projects.id }).from(projects)
+        .where(and(eq(projects.id, id), eq(projects.configId, configId)))
+        .limit(1);
+      if (owned.length === 0) return;
+    }
     await db.delete(tasks).where(eq(tasks.projectId, id));
     await db.delete(stories).where(eq(stories.projectId, id));
     await db.delete(features).where(eq(features.projectId, id));
@@ -630,8 +723,8 @@ export class DatabaseStorage implements IStorage {
     await db.delete(projects).where(eq(projects.id, id));
   }
 
-  async getProjectsByBusinessUnit(businessUnitId: string): Promise<Project[]> {
-    const cfgId = await getActiveConfigId();
+  async getProjectsByBusinessUnit(businessUnitId: string, configId?: string): Promise<Project[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(projects).where(and(eq(projects.businessUnitId, businessUnitId), eq(projects.configId, cfgId)));
   }
 
@@ -840,8 +933,8 @@ export class DatabaseStorage implements IStorage {
       .where(eq(agentTaskQueue.id, taskId));
   }
 
-  async getInterventions(status?: string): Promise<Intervention[]> {
-    const cfgId = await getActiveConfigId();
+  async getInterventions(status?: string, configId?: string): Promise<Intervention[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     const cfgFilter = eq(interventions.configId, cfgId);
     if (status) {
       return await db.select().from(interventions)
@@ -853,8 +946,9 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(interventions.createdAt));
   }
 
-  async createIntervention(intervention: InsertIntervention): Promise<Intervention> {
-    const result = await db.insert(interventions).values(intervention).returning();
+  async createIntervention(intervention: InsertIntervention, configId?: string): Promise<Intervention> {
+    const cfgId = configId ?? intervention.configId ?? await getActiveConfigId();
+    const result = await db.insert(interventions).values({ ...intervention, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -871,8 +965,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention> {
-    const cfgId = await getActiveConfigId();
+  async updateInterventionStatus(id: string, status: string, userId?: string, configId?: string): Promise<Intervention> {
+    const cfgId = configId ?? await getActiveConfigId();
     const updates: any = { status };
     if (status === 'approved') {
       updates.approvedAt = new Date();
@@ -893,8 +987,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getDiscussions(status?: string): Promise<AgentDiscussion[]> {
-    const cfgId = await getActiveConfigId();
+  async getDiscussions(status?: string, configId?: string): Promise<AgentDiscussion[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (status) {
       return await db.select().from(agentDiscussions)
         .where(and(eq(agentDiscussions.status, status), eq(agentDiscussions.configId, cfgId)))
@@ -905,8 +999,8 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(agentDiscussions.createdAt));
   }
 
-  async createDiscussion(discussion: InsertAgentDiscussion): Promise<AgentDiscussion> {
-    const cfgId = await getActiveConfigId();
+  async createDiscussion(discussion: InsertAgentDiscussion, configId?: string): Promise<AgentDiscussion> {
+    const cfgId = configId ?? discussion.configId ?? await getActiveConfigId();
     const result = await db.insert(agentDiscussions).values({ ...discussion, configId: cfgId }).returning();
     return result[0];
   }
@@ -983,8 +1077,8 @@ export class DatabaseStorage implements IStorage {
     await db.delete(agentActivityLog).where(eq(agentActivityLog.configId, cfgId));
   }
 
-  async getAlerts(status?: string, category?: string): Promise<Alert[]> {
-    const cfgId = await getActiveConfigId();
+  async getAlerts(status?: string, category?: string, configId?: string): Promise<Alert[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     const cfgFilter = eq(alerts.configId, cfgId);
     if (status && category) {
       return await db.select().from(alerts)
@@ -1002,12 +1096,13 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(alerts).where(cfgFilter).orderBy(desc(alerts.createdAt));
   }
 
-  async createAlert(alert: InsertAlert): Promise<Alert> {
-    const result = await db.insert(alerts).values(alert).returning();
+  async createAlert(alert: InsertAlert, configId?: string): Promise<Alert> {
+    const cfgId = configId ?? alert.configId ?? await getActiveConfigId();
+    const result = await db.insert(alerts).values({ ...alert, configId: cfgId }).returning();
     return result[0];
   }
 
-  async updateAlertStatus(id: string, status: string, userId?: string): Promise<Alert> {
+  async updateAlertStatus(id: string, status: string, userId?: string, configId?: string): Promise<Alert> {
     const updates: any = { status };
     if (status === 'acknowledged') {
       updates.acknowledgedBy = userId;
@@ -1016,9 +1111,14 @@ export class DatabaseStorage implements IStorage {
       updates.resolvedBy = userId;
       updates.resolvedAt = new Date();
     }
+    // When configId is supplied, refuse to update alerts owned by another
+    // tenant. Background callers preserve un-scoped behaviour.
+    const where = configId
+      ? and(eq(alerts.id, id), eq(alerts.configId, configId))
+      : eq(alerts.id, id);
     const result = await db.update(alerts)
       .set(updates)
-      .where(eq(alerts.id, id))
+      .where(where)
       .returning();
     return result[0];
   }
@@ -1815,8 +1915,8 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getKpis(projectId?: string, businessUnitId?: string): Promise<Kpi[]> {
-    const cfgId = await getActiveConfigId();
+  async getKpis(projectId?: string, businessUnitId?: string, configId?: string): Promise<Kpi[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (projectId) {
       return await db.select().from(kpis).where(and(eq(kpis.projectId, projectId), eq(kpis.configId, cfgId)));
     }
@@ -1826,14 +1926,18 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(kpis).where(eq(kpis.configId, cfgId));
   }
 
-  async createKpi(kpi: InsertKpi): Promise<Kpi> {
-    const cfgId = await getActiveConfigId();
+  async createKpi(kpi: InsertKpi, configId?: string): Promise<Kpi> {
+    const cfgId = configId ?? kpi.configId ?? await getActiveConfigId();
     const result = await db.insert(kpis).values({ ...kpi, configId: cfgId }).returning();
     return result[0];
   }
 
-  async updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null> {
-    const result = await db.update(kpis).set({ ...updates, updatedAt: new Date() }).where(eq(kpis.id, id)).returning();
+  async updateKpi(id: string, updates: Partial<InsertKpi>, configId?: string): Promise<Kpi | null> {
+    // When configId is supplied, refuse to update KPIs owned by another tenant.
+    const where = configId
+      ? and(eq(kpis.id, id), eq(kpis.configId, configId))
+      : eq(kpis.id, id);
+    const result = await db.update(kpis).set({ ...updates, updatedAt: new Date() }).where(where).returning();
     return result[0] || null;
   }
 
@@ -3185,31 +3289,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   // --- AI Chat (conversations + messages, Vercel AI SDK rebuild) ---
-  async createConversation(input: InsertConversation): Promise<Conversation> {
-    const [created] = await db.insert(conversations).values(input).returning();
+  // Tenant scoping: `conversations.configId` is the source of truth.
+  // `messages` rows inherit scoping from their parent conversation (no
+  // configId column). Pass an explicit `configId` to enforce per-tenant
+  // isolation; omit it to fall back to the global active config.
+  async createConversation(input: InsertConversation, configId?: string): Promise<Conversation> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const [created] = await db.insert(conversations).values({ ...input, configId: cfgId }).returning();
     return created;
   }
 
-  async getConversation(id: number, userId?: string | null): Promise<Conversation | undefined> {
-    const condition = userId
-      ? and(eq(conversations.id, id), eq(conversations.userId, userId))
-      : eq(conversations.id, id);
-    const [row] = await db.select().from(conversations).where(condition).limit(1);
+  async getConversation(id: number, userId?: string | null, configId?: string): Promise<Conversation | undefined> {
+    const filters = [eq(conversations.id, id)] as any[];
+    if (userId) filters.push(eq(conversations.userId, userId));
+    if (configId) filters.push(eq(conversations.configId, configId));
+    const [row] = await db.select().from(conversations).where(and(...filters)).limit(1);
     return row;
   }
 
-  async listConversations(userId: string, limit: number = 20): Promise<Conversation[]> {
+  async listConversations(userId: string, limit: number = 20, configId?: string): Promise<Conversation[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(conversations)
-      .where(eq(conversations.userId, userId))
+      .where(and(eq(conversations.userId, userId), eq(conversations.configId, cfgId)))
       .orderBy(desc(conversations.createdAt))
       .limit(limit);
   }
 
-  async deleteConversation(id: number, userId: string): Promise<boolean> {
-    // Ownership check first so users can't delete another user's threads.
+  async deleteConversation(id: number, userId: string, configId?: string): Promise<boolean> {
+    // Ownership check first so users can't delete another user's threads — and
+    // tenants can't delete each other's threads when configId is provided.
+    const filters = [eq(conversations.id, id), eq(conversations.userId, userId)] as any[];
+    if (configId) filters.push(eq(conversations.configId, configId));
     const owned = await db.select({ id: conversations.id })
       .from(conversations)
-      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+      .where(and(...filters))
       .limit(1);
     if (owned.length === 0) return false;
     // No FK cascade on messages.conversationId — delete children first.
@@ -3218,22 +3331,36 @@ export class DatabaseStorage implements IStorage {
     return true;
   }
 
-  async renameConversation(id: number, userId: string, title: string): Promise<Conversation | undefined> {
+  async renameConversation(id: number, userId: string, title: string, configId?: string): Promise<Conversation | undefined> {
     const trimmed = title.trim().slice(0, 200);
     if (!trimmed) return undefined;
+    const filters = [eq(conversations.id, id), eq(conversations.userId, userId)] as any[];
+    if (configId) filters.push(eq(conversations.configId, configId));
     const [updated] = await db.update(conversations)
       .set({ title: trimmed })
-      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+      .where(and(...filters))
       .returning();
     return updated;
   }
 
   async addMessage(input: InsertMessage): Promise<Message> {
+    // Messages inherit tenant scope from `conversations.configId`. Callers are
+    // expected to first load the parent conversation via `getConversation()`
+    // with a configId to ensure write authorisation; we don't re-validate
+    // here to keep the cascade hot path cheap.
     const [created] = await db.insert(messages).values(input).returning();
     return created;
   }
 
-  async getMessages(conversationId: number, limit: number = 200): Promise<Message[]> {
+  async getMessages(conversationId: number, limit: number = 200, configId?: string): Promise<Message[]> {
+    if (configId) {
+      // Enforce tenant scope by joining through the parent conversation.
+      const owned = await db.select({ id: conversations.id })
+        .from(conversations)
+        .where(and(eq(conversations.id, conversationId), eq(conversations.configId, configId)))
+        .limit(1);
+      if (owned.length === 0) return [];
+    }
     return await db.select().from(messages)
       .where(eq(messages.conversationId, conversationId))
       .orderBy(messages.createdAt)
@@ -3340,8 +3467,9 @@ export class DatabaseStorage implements IStorage {
   async listDashboardLayouts(
     userId: string,
     opts: { pinnedOnly?: boolean; limit?: number } = {},
+    configId?: string,
   ): Promise<DashboardLayout[]> {
-    const cfgId = await getActiveConfigId();
+    const cfgId = configId ?? await getActiveConfigId();
     const where = opts.pinnedOnly
       ? and(
           eq(dashboardLayouts.configId, cfgId),
@@ -3357,8 +3485,8 @@ export class DatabaseStorage implements IStorage {
       .limit(Math.min(Math.max(opts.limit ?? 50, 1), 100));
   }
 
-  async getDashboardLayout(id: string, userId: string): Promise<DashboardLayout | undefined> {
-    const cfgId = await getActiveConfigId();
+  async getDashboardLayout(id: string, userId: string, configId?: string): Promise<DashboardLayout | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
     const [row] = await db
       .select()
       .from(dashboardLayouts)
@@ -3373,8 +3501,8 @@ export class DatabaseStorage implements IStorage {
     return row;
   }
 
-  async getDefaultDashboardLayout(userId: string): Promise<DashboardLayout | undefined> {
-    const cfgId = await getActiveConfigId();
+  async getDefaultDashboardLayout(userId: string, configId?: string): Promise<DashboardLayout | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
     const [row] = await db
       .select()
       .from(dashboardLayouts)
@@ -3389,8 +3517,8 @@ export class DatabaseStorage implements IStorage {
     return row;
   }
 
-  async createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout> {
-    const cfgId = await getActiveConfigId();
+  async createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>, configId?: string): Promise<DashboardLayout> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (input.isDefaultTemplate) {
       return await db.transaction(async (tx) => {
         await tx
@@ -3421,8 +3549,9 @@ export class DatabaseStorage implements IStorage {
     id: string,
     userId: string,
     updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
+    configId?: string,
   ): Promise<DashboardLayout | undefined> {
-    const cfgId = await getActiveConfigId();
+    const cfgId = configId ?? await getActiveConfigId();
     const patch: Record<string, unknown> = { updatedAt: new Date() };
     if (updates.name !== undefined) patch.name = updates.name;
     if (updates.spec !== undefined) patch.spec = updates.spec;
@@ -3486,8 +3615,8 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async deleteDashboardLayout(id: string, userId: string): Promise<boolean> {
-    const cfgId = await getActiveConfigId();
+  async deleteDashboardLayout(id: string, userId: string, configId?: string): Promise<boolean> {
+    const cfgId = configId ?? await getActiveConfigId();
     const result = await db
       .delete(dashboardLayouts)
       .where(

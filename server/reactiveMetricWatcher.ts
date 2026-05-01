@@ -1,6 +1,13 @@
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import type { InsertIntervention, InsertProjectMetric, ProjectMetric } from "@shared/schema";
 
+// Tenant scoping (Task #121): this watcher is invoked from background timers
+// and metric-write hooks that have no Express request context, so all
+// `getActiveConfigId()` calls below resolve to the *globally* active
+// white-label config. Interventions/alerts created here are stamped against
+// that global tenant by design — request-driven writes use
+// `getRequestConfigId(req)` from server/routes.ts instead.
+
 function cs() { return getServerCurrencySymbol(); }
 
 interface ThresholdConfig {

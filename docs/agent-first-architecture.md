@@ -702,7 +702,87 @@ Status: **156 / 156 tests passing**, `npm run check` clean.
 
 ---
 
-## 13. Demo Cheat-Sheet
+## 13. Tenant Scoping (per-request resolver)
+
+The dashboard is multi-tenant — every white-label config is its own logical
+tenant, identified by `whiteLabelConfigs.id` (`configId`). Most user-data
+tables (`projects`, `policies`, `businessUnits`, `kpis`, `alerts`,
+`interventions`, `conversations`, `dashboardLayouts`, …) carry a `configId`
+column and are scoped at the storage layer.
+
+### Two resolvers, two contracts
+
+| Resolver | File | When to use |
+|---|---|---|
+| `getActiveConfigId()` | `server/storage.ts` | Background jobs and any caller without an Express request — returns the **globally** most-recently-applied tenant. Cached for 30s. |
+| `getRequestConfigId(req)` | `server/storage.ts` | Every `/api/*` handler that touches tenant-scoped data — returns the **per-request** tenant. |
+
+### Transport
+
+`getRequestConfigId(req)` reads the `x-config-id` HTTP header. The value is:
+
+1. Trimmed and regex-checked (`/^[a-zA-Z0-9_\-]+$/`) so it can never carry SQL
+   metacharacters into a `WHERE config_id = $1` clause.
+2. Looked up against a 30-second cached whitelist of real
+   `whiteLabelConfigs.id` values. Unknown / spoofed ids are rejected.
+3. Fallback to `getActiveConfigId()` when the header is missing or invalid —
+   so existing single-tenant clients keep working.
+
+The whitelist cache is invalidated by `invalidateConfigCache()` whenever a
+new white-label config is applied (so a freshly-onboarded tenant becomes
+addressable within one request, not 30 seconds later).
+
+### Storage signatures
+
+The IStorage interface methods that touch tenant-scoped data accept
+`configId?: string` as an **optional final** parameter. Implementations use
+the supplied id when present and fall back to `getActiveConfigId()`
+otherwise. Callers are expected to:
+
+- Resolve the per-request id once at the route boundary
+  (`const cfgId = await getRequestConfigId(req)`),
+- Thread `cfgId` into every storage call inside the handler.
+
+Currently scoped: `getProjects`, `getProject`, `createProject`,
+`deleteProject`, `getProjectsByBusinessUnit`, `getInterventions`,
+`createIntervention`, `updateInterventionStatus`, `getKpis`, `createKpi`,
+`updateKpi`, `getAlerts`, `createAlert`, `updateAlertStatus`,
+`createConversation`, `getConversation`, `listConversations`,
+`deleteConversation`, `renameConversation`, `getMessages`, the dashboard
+layout suite, and the executive insight history methods.
+
+### Schema gaps that are intentional
+
+A handful of tables deliberately have **no** `configId`:
+
+- Junction tables (`policyBusinessUnitLinks`, `policyProjectLinks`, …) —
+  scoping is inherited from their endpoints.
+- Integration plumbing (`mcpServers`, `oauthCredentials`, `sourceSystems`)
+  — global registry shared across tenants.
+- Reference data (`projectTemplates`) — read-only catalog.
+- `messages` — inherits scope from its parent `conversations` row via
+  `conversationId` FK; tests against the parent enforce isolation.
+
+### Background callers (global by design)
+
+`server/agentSimulation.ts`, `server/reactiveMetricWatcher.ts`,
+`server/executiveInsights.ts`, `server/portfolioData.ts`, and the
+white-label wizard run from timers / cron / boot, with no Express request.
+They keep `getActiveConfigId()` and write against the operator's most
+recently selected tenant — see the header comment in each file.
+
+### Verification
+
+- `tests/perRequestTenantScoping.test.ts` exercises the resolver
+  (valid / unknown / illegal / missing headers) and proves cross-tenant
+  isolation through `storage.getProjects(configId)` and
+  `storage.getProject(id, configId)`.
+- Manual cURL: two requests to `/api/projects` carrying different
+  `x-config-id` headers return only the matching tenant's projects.
+
+---
+
+## 14. Demo Cheat-Sheet
 
 | Goal | Action |
 |---|---|

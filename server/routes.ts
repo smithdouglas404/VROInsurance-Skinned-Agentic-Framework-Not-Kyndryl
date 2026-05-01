@@ -1,7 +1,7 @@
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { createServer, type Server } from "http";
-import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { storage, getActiveConfigId, getRequestConfigId, getServerCurrencySymbol } from './storage';
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
@@ -642,9 +642,10 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/projects", async (_req, res) => {
+  app.get("/api/projects", async (req, res) => {
     try {
-      const projects = await storage.getProjects();
+      const cfgId = await getRequestConfigId(req);
+      const projects = await storage.getProjects(cfgId);
       res.json(projects);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch projects" });
@@ -961,6 +962,9 @@ export async function registerRoutes(
     }
 
     const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+    // Per-request tenant id (Task #121). Falls back to the global active
+    // config when the client doesn't send `x-config-id`.
+    const requestCfgId = await getRequestConfigId(req);
 
     const { messages, pageContext } = parsed.data;
     const uiMessages = messages as UIMessage[];
@@ -968,17 +972,18 @@ export async function registerRoutes(
     const lastMsg = uiMessages[uiMessages.length - 1];
     const userText = extractUIMessageText(lastMsg);
 
-    // Ensure a conversations row exists for this chat, scoped to this user.
-    // Existing conversations must belong to the requester; otherwise we fall
-    // through to create a fresh one to prevent cross-user history leaks.
+    // Ensure a conversations row exists for this chat, scoped to this user
+    // *and* this tenant. Existing conversations must belong to the requester
+    // and to the active tenant; otherwise we fall through to create a fresh
+    // one to prevent cross-user / cross-tenant history leaks.
     let conversationId = parsed.data.conversationId;
     if (conversationId) {
-      const existing = await storage.getConversation(conversationId, userId);
+      const existing = await storage.getConversation(conversationId, userId, requestCfgId);
       if (!existing) conversationId = undefined; // fall through to create
     }
     if (!conversationId) {
       const titleSeed = (userText || 'AI Chat').trim().slice(0, 80) || 'AI Chat';
-      const created = await storage.createConversation({ userId, title: titleSeed });
+      const created = await storage.createConversation({ userId, title: titleSeed }, requestCfgId);
       conversationId = created.id;
     }
 
@@ -1008,7 +1013,7 @@ export async function registerRoutes(
         : questionLower.includes('deadline') || questionLower.includes('delay') ? 'timeline'
         : questionLower.includes('resource') ? 'resource' : 'quality';
       try {
-        const chatCfgId = await getActiveConfigId();
+        const chatCfgId = requestCfgId;
         const intervention = await storage.createIntervention({
           type: interventionType,
           severity: 'medium',
@@ -1029,7 +1034,7 @@ export async function registerRoutes(
           projectId: pageContext.entityId,
           projectName: pageContext.entityName,
           priority: 'medium',
-        });
+        }, chatCfgId);
         await storage.addDiscussionMessage({
           discussionId: discussion.id,
           agentId: 'pm-chat',
@@ -1275,13 +1280,14 @@ export async function registerRoutes(
       }
       const { prompt, context, templateId } = parsed.data;
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
 
       let resolvedTemplate = templateId
-        ? await storage.getDashboardLayout(templateId, userId)
+        ? await storage.getDashboardLayout(templateId, userId, cfgId)
         : undefined;
       let usedDefaultTemplate = false;
       if (!templateId) {
-        const fallback = await storage.getDefaultDashboardLayout(userId);
+        const fallback = await storage.getDefaultDashboardLayout(userId, cfgId);
         if (fallback) {
           resolvedTemplate = fallback;
           usedDefaultTemplate = true;
@@ -1291,7 +1297,7 @@ export async function registerRoutes(
 
       const [portfolioContext, userPreferences] = await Promise.all([
         buildPortfolioContextString({ mode: context?.mode }),
-        buildUserLayoutPreferencesContext(userId, { excludeId: effectiveTemplateId }),
+        buildUserLayoutPreferencesContext(userId, { excludeId: effectiveTemplateId, configId: cfgId }),
       ]);
 
       const templateBlock = resolvedTemplate
@@ -1365,10 +1371,11 @@ export async function registerRoutes(
   app.get('/api/layouts', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const pinnedOnly = req.query.pinned === '1' || req.query.pinned === 'true';
       const limitRaw = parseInt((req.query.limit as string) || '50', 10);
       const limit = Number.isFinite(limitRaw) ? limitRaw : 50;
-      const layouts = await storage.listDashboardLayouts(userId, { pinnedOnly, limit });
+      const layouts = await storage.listDashboardLayouts(userId, { pinnedOnly, limit }, cfgId);
       res.json({ layouts });
     } catch (error: any) {
       console.error('[Layouts] list error:', error);
@@ -1380,7 +1387,8 @@ export async function registerRoutes(
   app.get('/api/layouts/default', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const layout = await storage.getDefaultDashboardLayout(userId);
+      const cfgId = await getRequestConfigId(req);
+      const layout = await storage.getDefaultDashboardLayout(userId, cfgId);
       res.json({ layout: layout ?? null });
     } catch (error: any) {
       console.error('[Layouts] default lookup error:', error);
@@ -1391,7 +1399,8 @@ export async function registerRoutes(
   app.get('/api/layouts/:id', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const layout = await storage.getDashboardLayout(req.params.id, userId);
+      const cfgId = await getRequestConfigId(req);
+      const layout = await storage.getDashboardLayout(req.params.id, userId, cfgId);
       if (!layout) return res.status(404).json({ error: 'layout not found' });
       res.json({ layout });
     } catch (error: any) {
@@ -1403,6 +1412,7 @@ export async function registerRoutes(
   app.post('/api/layouts', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const parsed = layoutSaveBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
@@ -1414,7 +1424,7 @@ export async function registerRoutes(
         spec,
         pinned: pinned ?? false,
         isDefaultTemplate: isDefaultTemplate ?? false,
-      });
+      }, cfgId);
       res.status(201).json({ layout });
     } catch (error: any) {
       console.error('[Layouts] create error:', error);
@@ -1425,6 +1435,7 @@ export async function registerRoutes(
   app.patch('/api/layouts/:id', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const parsed = layoutPatchBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
@@ -1434,7 +1445,7 @@ export async function registerRoutes(
         spec: parsed.data.spec,
         pinned: parsed.data.pinned,
         isDefaultTemplate: parsed.data.isDefaultTemplate,
-      });
+      }, cfgId);
       if (!updated) return res.status(404).json({ error: 'layout not found' });
       res.json({ layout: updated });
     } catch (error: any) {
@@ -1446,7 +1457,8 @@ export async function registerRoutes(
   app.delete('/api/layouts/:id', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const ok = await storage.deleteDashboardLayout(req.params.id, userId);
+      const cfgId = await getRequestConfigId(req);
+      const ok = await storage.deleteDashboardLayout(req.params.id, userId, cfgId);
       if (!ok) return res.status(404).json({ error: 'layout not found' });
       res.json({ success: true });
     } catch (error: any) {
@@ -1461,9 +1473,10 @@ export async function registerRoutes(
   app.get("/api/ai/chat/conversations", isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const limitRaw = parseInt((req.query.limit as string) || '50', 10);
       const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, limitRaw)) : 50;
-      const list = await storage.listConversations(userId, limit);
+      const list = await storage.listConversations(userId, limit, cfgId);
       res.json({ conversations: list });
     } catch (error: any) {
       console.error('[AI Chat] list conversations error:', error);
@@ -1476,9 +1489,10 @@ export async function registerRoutes(
   app.delete("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const cid = parseInt(req.params.id, 10);
       if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
-      const ok = await storage.deleteConversation(cid, userId);
+      const ok = await storage.deleteConversation(cid, userId, cfgId);
       if (!ok) return res.status(404).json({ error: 'conversation not found' });
       res.json({ success: true });
     } catch (error: any) {
@@ -1491,10 +1505,11 @@ export async function registerRoutes(
   app.patch("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
       const cid = parseInt(req.params.id, 10);
       if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
       const title = typeof req.body?.title === 'string' ? req.body.title : '';
-      const updated = await storage.renameConversation(cid, userId, title);
+      const updated = await storage.renameConversation(cid, userId, title, cfgId);
       if (!updated) return res.status(400).json({ error: 'rename failed (invalid title or not owner)' });
       res.json({ conversation: updated });
     } catch (error: any) {
@@ -1508,19 +1523,20 @@ export async function registerRoutes(
   app.get("/api/ai/chat/history", isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
+      const cfgId = await getRequestConfigId(req);
 
       const idParam = req.query.conversationId as string | undefined;
       let conversation = undefined as Awaited<ReturnType<typeof storage.getConversation>>;
       if (idParam) {
         const cid = parseInt(idParam, 10);
         if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversationId' });
-        conversation = await storage.getConversation(cid, userId);
+        conversation = await storage.getConversation(cid, userId, cfgId);
       } else {
-        const recent = await storage.listConversations(userId, 1);
+        const recent = await storage.listConversations(userId, 1, cfgId);
         conversation = recent[0];
       }
       if (!conversation) return res.json({ conversation: null, messages: [] });
-      const msgs = await storage.getMessages(conversation.id, 200);
+      const msgs = await storage.getMessages(conversation.id, 200, cfgId);
       res.json({ conversation, messages: msgs });
     } catch (error: any) {
       console.error('[AI Chat] history error:', error);
@@ -2643,9 +2659,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/interventions", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const status = req.query.status as string | undefined;
       const agent = req.query.agent as string | undefined;
-      let interventions = await storage.getInterventions(status);
+      let interventions = await storage.getInterventions(status, cfgId);
       
       // Filter by agent if specified
       if (agent) {
@@ -2668,8 +2685,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const postCfgId = await getActiveConfigId();
-      const intervention = await storage.createIntervention({ ...parsed.data, configId: postCfgId });
+      const postCfgId = await getRequestConfigId(req);
+      const intervention = await storage.createIntervention({ ...parsed.data, configId: postCfgId }, postCfgId);
       
       if (intervention.severity === 'critical' || intervention.severity === 'high') {
         broadcastCriticalAlert({
@@ -2691,11 +2708,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/interventions/approve", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { interventionId, userId } = req.body;
       if (!interventionId) {
         return res.status(400).json({ error: "Intervention ID is required" });
       }
-      const intervention = await storage.updateInterventionStatus(interventionId, 'approved', userId);
+      const intervention = await storage.updateInterventionStatus(interventionId, 'approved', userId, cfgId);
       console.log(`Intervention ${interventionId} approved`);
       res.json({ 
         success: true, 
@@ -2710,11 +2728,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/interventions/dismiss", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { interventionId, userId } = req.body;
       if (!interventionId) {
         return res.status(400).json({ error: "Intervention ID is required" });
       }
-      const intervention = await storage.updateInterventionStatus(interventionId, 'dismissed', userId);
+      const intervention = await storage.updateInterventionStatus(interventionId, 'dismissed', userId, cfgId);
       console.log(`Intervention ${interventionId} dismissed`);
       res.json({ 
         success: true, 
@@ -2770,8 +2789,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Agent discussion endpoints with database persistence (both /api/discussions and /api/agent-discussions)
   const discussionsHandler = async (req: any, res: any) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const status = req.query.status as string | undefined;
-      const discussions = await storage.getDiscussions(status);
+      const discussions = await storage.getDiscussions(status, cfgId);
       res.json({ discussions });
     } catch (error: any) {
       console.error("Get discussions error:", error);
@@ -2783,12 +2803,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   const createDiscussionHandler = async (req: any, res: any) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { insertAgentDiscussionSchema } = await import("@shared/schema");
       const parsed = insertAgentDiscussionSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const discussion = await storage.createDiscussion(parsed.data);
+      const discussion = await storage.createDiscussion(parsed.data, cfgId);
       res.json(discussion);
     } catch (error: any) {
       console.error("Create discussion error:", error);
@@ -2831,7 +2852,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.post("/api/agent-discussions/:discussionId/messages", isAuthenticated, addMessageHandler);
 
   // Seed Command Center with sample data endpoint
-  app.post("/api/command-center/seed", requireAdmin(), async (_req, res) => {
+  app.post("/api/command-center/seed", requireAdmin(), async (req, res) => {
     try {
       const sampleInterventions = [
         {
@@ -2888,10 +2909,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
       ];
 
-      const seedCfgId = await getActiveConfigId();
+      const seedCfgId = await getRequestConfigId(req);
       const createdInterventions = [];
       for (const intervention of sampleInterventions) {
-        const created = await storage.createIntervention({ ...intervention, configId: seedCfgId } as any);
+        const created = await storage.createIntervention({ ...intervention, configId: seedCfgId } as any, seedCfgId);
         createdInterventions.push(created);
       }
 
@@ -2902,7 +2923,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         projectId: 'proj-climate-analytics',
         projectName: 'Climate Transition Analytics',
         priority: 'high'
-      });
+      }, seedCfgId);
 
       const discussionMessages = [
         {
@@ -7412,9 +7433,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/challenges", async (_req, res) => {
+  app.get("/api/challenges", async (req, res) => {
     try {
-      const cfgId = await getActiveConfigId();
+      const cfgId = await getRequestConfigId(req);
       const allChallenges = await db.select().from(challengesTable).where(eq(challengesTable.configId, cfgId));
       res.json(allChallenges);
     } catch (error) {

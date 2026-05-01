@@ -3,6 +3,12 @@ import { projects as projectsTable, divisions as divisionsTable, divisionKpis, d
 import { eq } from "drizzle-orm";
 import { getActiveConfigId, getServerCurrencySymbol } from './storage';
 
+// Tenant scoping (Task #121): functions in this module are called from both
+// request handlers (where the global resolver is fine because they aggregate
+// data the user expects to see for the active tenant) and background jobs.
+// To target a specific tenant per request, callers should pass the tenant id
+// explicitly down to the storage methods rather than re-reading it here.
+
 function cs() { return getServerCurrencySymbol(); }
 
 interface AISignal { type: string; message: string; confidence: number; dataSource: string; }

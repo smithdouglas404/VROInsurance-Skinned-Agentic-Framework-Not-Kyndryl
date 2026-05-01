@@ -1970,6 +1970,7 @@ export type ChallengeRecord = typeof challenges.$inferSelect;
 
 export const chatMessages = pgTable("chat_messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id"),
   sessionId: varchar("session_id").notNull(),
   role: text("role").notNull(), // user, assistant
   content: text("content").notNull(),
@@ -2174,8 +2175,13 @@ export function normalizeSafeStage(value: unknown): SafePortfolioStage {
 }
 
 
+// `configId` is nullable to keep the column backwards-compatible with rows
+// inserted before Task #121 added per-request tenant scoping. Reads and
+// writes from the request layer always populate it; legacy unscoped rows are
+// invisible to per-tenant queries by design.
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
+  configId: text("config_id"),
   userId: varchar("user_id"),
   title: text("title").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
