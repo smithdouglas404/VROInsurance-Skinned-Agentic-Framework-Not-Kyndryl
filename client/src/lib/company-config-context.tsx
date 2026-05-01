@@ -2,6 +2,7 @@ import { getActiveCurrencySymbol } from './utils';
 import { createContext, useContext, useEffect, useRef, ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
+import { setActiveConfigIdHeader } from "./queryClient";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -260,8 +261,12 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
 
   // Invalidate all tenant-scoped caches when the active tenant changes,
   // so every hook refetches with the new tenant's data instead of serving stale rows.
+  // Also publish the active config id to the API layer so subsequent requests
+  // attach the `x-config-id` header and the server's getRequestConfigId(req)
+  // resolves the per-request tenant instead of falling back to global state.
   const prevTenantId = useRef<string | null>(null);
   useEffect(() => {
+    setActiveConfigIdHeader(config.id || null);
     if (prevTenantId.current !== null && prevTenantId.current !== config.id) {
       queryClient.invalidateQueries({
         predicate: (q) => {

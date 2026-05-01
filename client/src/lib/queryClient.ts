@@ -7,6 +7,21 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+// Per-request tenant transport. The CompanyConfigProvider sets the active
+// white-label config id here whenever the active tenant changes; every fetch
+// below attaches it as `x-config-id` so the server's getRequestConfigId(req)
+// resolver scopes storage queries to the user's tenant instead of falling
+// back to the global active config. See docs/agent-first-architecture.md.
+let activeConfigId: string | null = null;
+export function setActiveConfigIdHeader(id: string | null): void {
+  activeConfigId = id && id.length > 0 ? id : null;
+}
+function tenantHeaders(base?: Record<string, string>): Record<string, string> {
+  const h: Record<string, string> = { ...(base || {}) };
+  if (activeConfigId) h["x-config-id"] = activeConfigId;
+  return h;
+}
+
 export async function apiRequest(
   method: string,
   url: string,
@@ -14,7 +29,7 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: tenantHeaders(data ? { "Content-Type": "application/json" } : undefined),
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -30,6 +45,7 @@ export const getQueryFn: <T>(options: {
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
     const res = await fetch(queryKey.join("/") as string, {
+      headers: tenantHeaders(),
       credentials: "include",
     });
 

@@ -771,12 +771,38 @@ white-label wizard run from timers / cron / boot, with no Express request.
 They keep `getActiveConfigId()` and write against the operator's most
 recently selected tenant — see the header comment in each file.
 
+### Browser transport
+
+The client publishes the active tenant id to the API layer via
+`setActiveConfigIdHeader(id)` (see `client/src/lib/queryClient.ts`).
+`CompanyConfigProvider` calls it whenever `/api/white-label/active`
+resolves a new tenant; from that point on, both `apiRequest()` and the
+default `getQueryFn` attach `x-config-id` to every fetch. This is what
+makes per-request scoping reachable from real browser sessions, not just
+from cURL or tests.
+
+### Authorization caveat
+
+The current resolver only validates that the supplied `x-config-id` is
+**syntactically valid** and **exists** in `whiteLabelConfigs`. It does
+**not** yet verify that the authenticated user is a member of that
+tenant. Because Replit Auth has no per-user → tenant mapping in the
+schema today, an authenticated caller who knows another tenant's
+`configId` could read scoped data through the wired endpoints. Closing
+this gap requires a `userTenants` (or equivalent) table and is tracked
+as a follow-up. Until then, treat `x-config-id` as a "which tenant
+am I viewing" hint, not as an access-control boundary.
+
 ### Verification
 
 - `tests/perRequestTenantScoping.test.ts` exercises the resolver
   (valid / unknown / illegal / missing headers) and proves cross-tenant
   isolation through `storage.getProjects(configId)` and
   `storage.getProject(id, configId)`.
+- `tests/perRequestTenantScopingRest.test.ts` boots the real Express app
+  and proves the resolver runs at the HTTP boundary: two `GET /api/projects`
+  requests carrying different `x-config-id` headers return only the
+  matching tenant's projects, and a spoofed/unknown header is rejected.
 - Manual cURL: two requests to `/api/projects` carrying different
   `x-config-id` headers return only the matching tenant's projects.
 
