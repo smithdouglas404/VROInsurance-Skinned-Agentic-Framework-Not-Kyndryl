@@ -97,7 +97,7 @@ test('getRequestConfigId is case-insensitive for the header name', async (t) => 
     t.skip('DATABASE_URL not set');
     return;
   }
-  const resolved = await getRequestConfigId(fakeReq({ 'X-Config-Id': cfgIdB } as any));
+  const resolved = await getRequestConfigId(fakeReq({ 'X-Config-Id': cfgIdB }));
   assert.equal(resolved, cfgIdB);
 });
 
@@ -190,4 +190,67 @@ test('storage.updateInterventionStatus(id, status, _, configId) rejects cross-te
   // Same-tenant update succeeds and flips status.
   const updated = await storage.updateInterventionStatus(interventionAId, 'approved', undefined, cfgIdA);
   assert.equal(updated.status, 'approved');
+});
+
+test('dashboard layouts and conversations are isolated across tenants', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+
+  const userId = `user-${tag}`;
+
+  // A layout owned by tenant A and a layout owned by tenant B, same userId.
+  // The userId-scoped read for tenant B must NOT return tenant A's layout.
+  const layoutA = await storage.createDashboardLayout(
+    {
+      userId,
+      name: `A layout ${tag}`,
+      spec: { sections: [], title: 'A', intent: 'a' } as any,
+      pinned: true,
+      isDefaultTemplate: false,
+    },
+    cfgIdA,
+  );
+  const layoutB = await storage.createDashboardLayout(
+    {
+      userId,
+      name: `B layout ${tag}`,
+      spec: { sections: [], title: 'B', intent: 'b' } as any,
+      pinned: true,
+      isDefaultTemplate: false,
+    },
+    cfgIdB,
+  );
+
+  try {
+    const seenByA = await storage.listDashboardLayouts(userId, undefined, cfgIdA);
+    const seenByB = await storage.listDashboardLayouts(userId, undefined, cfgIdB);
+    assert.ok(seenByA.some((l) => l.id === layoutA.id), 'tenant A sees its own layout');
+    assert.ok(!seenByA.some((l) => l.id === layoutB.id), 'tenant A must NOT see tenant B layout');
+    assert.ok(seenByB.some((l) => l.id === layoutB.id), 'tenant B sees its own layout');
+    assert.ok(!seenByB.some((l) => l.id === layoutA.id), 'tenant B must NOT see tenant A layout');
+
+    // Direct fetch of A's layout id while scoped to B must return undefined.
+    const cross = await storage.getDashboardLayout(layoutA.id, userId, cfgIdB);
+    assert.equal(cross, undefined, 'cross-tenant layout fetch must return undefined');
+
+    // Conversations: same shape — same userId, two tenants, no leakage.
+    const convA = await storage.createConversation({ userId, title: `A conv ${tag}` }, cfgIdA);
+    const convB = await storage.createConversation({ userId, title: `B conv ${tag}` }, cfgIdB);
+    try {
+      const convsByA = await storage.listConversations(userId, 50, cfgIdA);
+      const convsByB = await storage.listConversations(userId, 50, cfgIdB);
+      assert.ok(convsByA.some((c) => c.id === convA.id), 'tenant A sees its conv');
+      assert.ok(!convsByA.some((c) => c.id === convB.id), 'tenant A must NOT see tenant B conv');
+      assert.ok(convsByB.some((c) => c.id === convB.id), 'tenant B sees its conv');
+      assert.ok(!convsByB.some((c) => c.id === convA.id), 'tenant B must NOT see tenant A conv');
+    } finally {
+      await storage.deleteConversation(convA.id, userId, cfgIdA).catch(() => {});
+      await storage.deleteConversation(convB.id, userId, cfgIdB).catch(() => {});
+    }
+  } finally {
+    await storage.deleteDashboardLayout(layoutA.id, userId, cfgIdA).catch(() => {});
+    await storage.deleteDashboardLayout(layoutB.id, userId, cfgIdB).catch(() => {});
+  }
 });

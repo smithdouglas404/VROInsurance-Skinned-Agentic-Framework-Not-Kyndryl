@@ -319,12 +319,12 @@ export interface IStorage {
   getAllProjectMetrics(): Promise<ProjectMetric[]>;
   upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric>;
   
-  getOkrs(businessUnitId?: string): Promise<Okr[]>;
+  getOkrs(businessUnitId?: string, configId?: string): Promise<Okr[]>;
   getOkr(id: string): Promise<Okr | undefined>;
   createOkr(okr: InsertOkr): Promise<Okr>;
   getKeyResults(okrId: string): Promise<KeyResult[]>;
   createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
-  getOkrsWithKeyResults(): Promise<(Okr & { keyResults: KeyResult[] })[]>;
+  getOkrsWithKeyResults(configId?: string): Promise<(Okr & { keyResults: KeyResult[] })[]>;
   
   getKpis(projectId?: string, businessUnitId?: string, configId?: string): Promise<Kpi[]>;
   createKpi(kpi: InsertKpi, configId?: string): Promise<Kpi>;
@@ -362,7 +362,7 @@ export interface IStorage {
   upsertProjectFinancials(financials: InsertProjectFinancials): Promise<ProjectFinancials>;
   getRisks(projectId: string): Promise<Risk[]>;
   createRisk(risk: InsertRisk): Promise<Risk>;
-  getFullProject(projectId: string): Promise<{
+  getFullProject(projectId: string, configId?: string): Promise<{
     project: Project;
     features: Feature[];
     stories: Story[];
@@ -544,9 +544,9 @@ export interface IStorage {
   getRecentAuditTrail(limit?: number): Promise<AuditTrail[]>;
 
   // Chat Message Methods (AI PM Chat persistence)
-  getChatMessages(sessionId: string, limit?: number): Promise<ChatMessage[]>;
-  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
-  getChatSessions(limit?: number): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
+  getChatMessages(sessionId: string, limit?: number, configId?: string): Promise<ChatMessage[]>;
+  createChatMessage(message: InsertChatMessage, configId?: string): Promise<ChatMessage>;
+  getChatSessions(limit?: number, configId?: string): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]>;
 
   // AI Chat (conversations + messages — Vercel AI SDK rebuild). Tenant-scoped
   // via the optional `configId` parameter; if omitted, scoping falls back to
@@ -1839,7 +1839,7 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getFullProject(projectId: string): Promise<{
+  async getFullProject(projectId: string, configId?: string): Promise<{
     project: Project;
     features: Feature[];
     stories: Story[];
@@ -1850,7 +1850,7 @@ export class DatabaseStorage implements IStorage {
     financials: ProjectFinancials | undefined;
     risks: Risk[];
   } | undefined> {
-    const project = await this.getProject(projectId);
+    const project = await this.getProject(projectId, configId);
     if (!project) return undefined;
 
     const [projectFeatures, projectStories, projectTasks, projectResources, projectMilestones, projectDependencies, projectFinancialsData, projectRisks] = await Promise.all([
@@ -1877,8 +1877,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getOkrs(businessUnitId?: string): Promise<Okr[]> {
-    const cfgId = await getActiveConfigId();
+  async getOkrs(businessUnitId?: string, configId?: string): Promise<Okr[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (businessUnitId) {
       return await db.select().from(okrs).where(and(eq(okrs.businessUnitId, businessUnitId), eq(okrs.configId, cfgId)));
     }
@@ -1904,8 +1904,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getOkrsWithKeyResults(): Promise<(Okr & { keyResults: KeyResult[] })[]> {
-    const allOkrs = await this.getOkrs();
+  async getOkrsWithKeyResults(configId?: string): Promise<(Okr & { keyResults: KeyResult[] })[]> {
+    const allOkrs = await this.getOkrs(undefined, configId);
     const result = await Promise.all(
       allOkrs.map(async (okr) => ({
         ...okr,
@@ -3259,24 +3259,31 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getChatMessages(sessionId: string, limit: number = 100): Promise<ChatMessage[]> {
+  async getChatMessages(sessionId: string, limit: number = 100, configId?: string): Promise<ChatMessage[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(chatMessages)
-      .where(eq(chatMessages.sessionId, sessionId))
+      .where(and(
+        eq(chatMessages.sessionId, sessionId),
+        eq(chatMessages.configId, cfgId),
+      ))
       .orderBy(chatMessages.createdAt)
       .limit(limit);
   }
 
-  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
-    const [created] = await db.insert(chatMessages).values(message).returning();
+  async createChatMessage(message: InsertChatMessage, configId?: string): Promise<ChatMessage> {
+    const cfgId = configId ?? message.configId ?? await getActiveConfigId();
+    const [created] = await db.insert(chatMessages).values({ ...message, configId: cfgId }).returning();
     return created;
   }
 
-  async getChatSessions(limit: number = 20): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]> {
+  async getChatSessions(limit: number = 20, configId?: string): Promise<{ sessionId: string; lastMessage: string; createdAt: Date | null }[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     const result = await db.select({
       sessionId: chatMessages.sessionId,
       lastMessage: chatMessages.content,
       createdAt: chatMessages.createdAt,
     }).from(chatMessages)
+      .where(eq(chatMessages.configId, cfgId))
       .orderBy(desc(chatMessages.createdAt))
       .limit(limit * 2);
     const seen = new Map<string, { sessionId: string; lastMessage: string; createdAt: Date | null }>();

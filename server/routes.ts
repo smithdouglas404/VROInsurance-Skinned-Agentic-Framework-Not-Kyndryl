@@ -32,7 +32,7 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
 import { registerCoPilotRoutes } from "./copilot";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
-import { agentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
+import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
@@ -308,8 +308,9 @@ export async function registerRoutes(
 
   app.get("/api/insights/executive/history", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const limit = parseInt(req.query.limit as string) || 10;
-      const history = await storage.getExecutiveInsightHistory(limit);
+      const history = await storage.getExecutiveInsightHistory(limit, cfgId);
       const parsed = history.map(record => ({
         id: record.id,
         headline: record.headline,
@@ -331,9 +332,10 @@ export async function registerRoutes(
   // Chat message persistence endpoints
   app.get("/api/chat/messages/:sessionId", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { sessionId } = req.params;
       const limit = parseInt(req.query.limit as string) || 100;
-      const messages = await storage.getChatMessages(sessionId, limit);
+      const messages = await storage.getChatMessages(sessionId, limit, cfgId);
       res.json(messages);
     } catch (error: any) {
       console.error("Chat messages error:", error);
@@ -343,6 +345,7 @@ export async function registerRoutes(
 
   app.post("/api/chat/messages", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { sessionId, role, content, pageContext } = req.body;
       if (!sessionId || !role || !content) {
         return res.status(400).json({ error: "sessionId, role, and content are required" });
@@ -352,7 +355,7 @@ export async function registerRoutes(
         role,
         content,
         pageContext: pageContext ? JSON.stringify(pageContext) : null,
-      });
+      }, cfgId);
       res.json(message);
     } catch (error: any) {
       console.error("Chat message save error:", error);
@@ -362,8 +365,9 @@ export async function registerRoutes(
 
   app.get("/api/chat/sessions", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const limit = parseInt(req.query.limit as string) || 20;
-      const sessions = await storage.getChatSessions(limit);
+      const sessions = await storage.getChatSessions(limit, cfgId);
       res.json(sessions);
     } catch (error: any) {
       console.error("Chat sessions error:", error);
@@ -728,6 +732,7 @@ export async function registerRoutes(
 
   app.get("/api/policies/:id/impact-analysis", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const policy = await storage.getPolicy(req.params.id);
       if (!policy) {
         return res.status(404).json({ error: "Policy not found" });
@@ -736,7 +741,7 @@ export async function registerRoutes(
       const linkedDivisions = await storage.getBusinessUnitsForPolicy(req.params.id);
       const linkedProjects = await storage.getProjectsForPolicy(req.params.id);
       
-      const allProjects = await storage.getProjects();
+      const allProjects = await storage.getProjects(cfgId);
       const potentialImpact = allProjects.filter(p => 
         linkedDivisions.some(d => d.id === p.divisionId) &&
         !linkedProjects.some(lp => lp.id === p.id)
@@ -1057,7 +1062,7 @@ export async function registerRoutes(
     }
 
     try {
-      const systemPrompt = await buildAIChatSystemPrompt(pageContext);
+      const systemPrompt = await buildAIChatSystemPrompt(pageContext, requestCfgId);
       const currencySymbol = getCurrentCurrencySymbol();
 
       const anthropic = createAnthropic({
@@ -1086,7 +1091,7 @@ export async function registerRoutes(
         model: anthropic('claude-sonnet-4-5'),
         system: systemPrompt,
         messages: modelMessages,
-        tools: agentTools,
+        tools: buildAgentTools(requestCfgId),
         // Multi-step tool loop: model can call a tool, see the result, then
         // either call another tool or produce its final user-facing message.
         // 5 steps is enough for: snapshot -> deep-dive -> propose -> respond.
@@ -1129,8 +1134,10 @@ export async function registerRoutes(
   });
 
   // Shared body shape for the three agent streamObject endpoints below.
-  // Tenant scoping is enforced inside `buildPortfolioContextString` via the
-  // storage layer (`getActiveConfigId`).
+  // Tenant scoping is enforced explicitly: each handler resolves the caller's
+  // configId via `getRequestConfigId(req)` and threads it into
+  // `buildPortfolioContextString(cfgId, …)` so the seeded model context only
+  // contains rows belonging to that tenant.
   const agentObjectBodySchema = z.object({
     prompt: z.string().min(2).max(500),
     context: z
@@ -1149,7 +1156,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const cfgId = await getRequestConfigId(req);
+      const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = createAnthropic({
         apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
@@ -1185,7 +1193,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const cfgId = await getRequestConfigId(req);
+      const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = createAnthropic({
         apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
@@ -1225,7 +1234,8 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const portfolioContext = await buildPortfolioContextString({ mode: context?.mode });
+      const cfgId = await getRequestConfigId(req);
+      const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = createAnthropic({
         apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
@@ -1296,7 +1306,7 @@ export async function registerRoutes(
       const effectiveTemplateId = resolvedTemplate?.id;
 
       const [portfolioContext, userPreferences] = await Promise.all([
-        buildPortfolioContextString({ mode: context?.mode }),
+        buildPortfolioContextString(cfgId, { mode: context?.mode }),
         buildUserLayoutPreferencesContext(userId, { excludeId: effectiveTemplateId, configId: cfgId }),
       ]);
 
@@ -1546,6 +1556,7 @@ export async function registerRoutes(
 
   app.post("/api/ai/executive-summary", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { projectId, projectName, projectData } = req.body;
       if (!projectId) {
         return res.status(400).json({ error: "Project ID is required" });
@@ -1566,7 +1577,7 @@ Dependencies: ${projectData.dependencies || 'None'}
 
 Format the response with clear sections: Strategic Value, Current Status, Key Risks, Recommended Actions.`;
 
-      const response = await askPM(prompt, { pageType: 'project', entityId: projectId, entityName: projectName });
+      const response = await askPM(prompt, { pageType: 'project', entityId: projectId, entityName: projectName }, cfgId);
       res.json({ summary: response });
     } catch (error: any) {
       console.error("Executive summary error:", error);
@@ -1644,9 +1655,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // so the Project Ingestion dropdown can clone or reference live portfolio entries.
   app.get("/api/templates", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const allowed = new Set(["active", "at-risk", "delayed", "completed", "on-track"]);
       const [allProjects, allDivisions] = await Promise.all([
-        storage.getProjects(),
+        storage.getProjects(cfgId),
         storage.getDivisions(),
       ]);
       const divisionById = new Map(allDivisions.map(d => [d.id, d.name]));
@@ -1684,6 +1696,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/templates/:name", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const slug = req.params.name.replace('.json', '');
 
       // Try slug-based template first; if not found, treat the param as a real
@@ -1694,7 +1707,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (template) {
         templateData = JSON.parse(template.templateData);
       } else {
-        const project = await storage.getProject(slug);
+        const project = await storage.getProject(slug, cfgId);
         if (!project) {
           return res.status(404).json({ error: "Template not found" });
         }
@@ -1831,7 +1844,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const [dbRisks, dbFinancials, dbProject] = await Promise.all([
           storage.getRisks(projectId),
           storage.getProjectFinancials(projectId),
-          storage.getProject(projectId),
+          storage.getProject(projectId, cfgId),
         ]);
         if (dbRisks.length > 0) {
           templateData.risks = dbRisks.map(r => ({
@@ -1926,6 +1939,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/projects/ingest", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const projectData = req.body;
       if (!projectData.name || !projectData.bu) {
         return res.status(400).json({ error: "Project name and business unit are required" });
@@ -1956,7 +1970,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         budgetSpent: projectData.budget?.spent?.toString(),
         budgetTotal: projectData.budget?.total?.toString(),
         budgetUnit: projectData.budget?.unit || `${cs()}m`
-      });
+      }, cfgId);
 
       // Store features, stories, tasks
       if (projectData.features && Array.isArray(projectData.features)) {
@@ -2128,7 +2142,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Full project with SAFe hierarchy
   app.get("/api/projects/:id/full", async (req, res) => {
     try {
-      const fullProject = await storage.getFullProject(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const fullProject = await storage.getFullProject(req.params.id, cfgId);
       if (!fullProject) {
         return res.status(404).json({ error: "Project not found" });
       }
@@ -2140,6 +2155,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/external-influences", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const allDeps = await storage.getAllDependencies();
       const externalTypes = ['regulatory', 'market', 'technology'];
       const externalDeps = allDeps.filter(d => externalTypes.includes(d.dependencyType || ''));
@@ -2159,7 +2175,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         });
       }
 
-      const allProjects = await storage.getProjects();
+      const allProjects = await storage.getProjects(cfgId);
       const projectMap = new Map(allProjects.map(p => [p.id, p.name]));
 
       const typeLabels: Record<string, string> = {
@@ -2198,8 +2214,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Agent Dashboard Data - single endpoint for all 6 agent dashboards
-  app.get("/api/agent-dashboard-data", async (_req, res) => {
+  app.get("/api/agent-dashboard-data", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const [
         allDivisions,
         allProjects,
@@ -2209,8 +2226,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         allOkrsWithKr,
       ] = await Promise.all([
         storage.getDivisions(),
-        storage.getProjects(),
-        storage.getProjects().then(async ps => {
+        storage.getProjects(cfgId),
+        storage.getProjects(cfgId).then(async ps => {
           const fins = [];
           for (const p of ps) {
             const f = await storage.getProjectFinancials(p.id);
@@ -2451,9 +2468,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // All projects with counts and full related data (enriched list)
   app.get("/api/projects/enriched", async (req, res) => {
     try {
-      const allProjects = await storage.getProjects();
-      const allAlerts = await storage.getAlerts();
-      const allInterventions = await storage.getInterventions();
+      const cfgId = await getRequestConfigId(req);
+      const allProjects = await storage.getProjects(cfgId);
+      const allAlerts = await storage.getAlerts(undefined, undefined, cfgId);
+      const allInterventions = await storage.getInterventions(undefined, cfgId);
       
       // Fetch SAFe hierarchy data for enrichment
       const [allPortfolios, allValueStreams, allArts, allTeams, allPIs] = await Promise.all([
@@ -2589,11 +2607,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/projects/by-division/:divisionId", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { divisionId } = req.params;
-      const allProjects = await storage.getProjects();
+      const allProjects = await storage.getProjects(cfgId);
       const filtered = allProjects.filter(p => p.divisionId === divisionId);
-      const allAlerts = await storage.getAlerts();
-      const allInterventions = await storage.getInterventions();
+      const allAlerts = await storage.getAlerts(undefined, undefined, cfgId);
+      const allInterventions = await storage.getInterventions(undefined, cfgId);
       
       const enrichedList = await Promise.all(filtered.map(async (p) => {
         const [feats, strs, tsks, ress, deps, mils, risks] = await Promise.all([
@@ -3005,9 +3024,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Seed all projects from templates
-  app.post("/api/demo/seed-projects", requireAdmin(), async (_req, res) => {
+  app.post("/api/demo/seed-projects", requireAdmin(), async (req, res) => {
     try {
-      const existingProjects = await storage.getProjects();
+      const cfgId = await getRequestConfigId(req);
+      const existingProjects = await storage.getProjects(cfgId);
       if (existingProjects.length > 5) {
         return res.json({ success: true, message: `${existingProjects.length} projects already exist, skipping seed.` });
       }
@@ -3044,7 +3064,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             budgetSpent: projectData.budget?.spent?.toString(),
             budgetTotal: projectData.budget?.total?.toString(),
             budgetUnit: projectData.budget?.unit || `${cs()}m`
-          });
+          }, cfgId);
           
           // Create features/stories/tasks if present
           if (projectData.features?.length) {
@@ -3162,10 +3182,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Alerts API
   app.get("/api/alerts", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { status, category } = req.query;
       const alertsList = await storage.getAlerts(
         status as string | undefined,
-        category as string | undefined
+        category as string | undefined,
+        cfgId,
       );
       res.json({ alerts: alertsList });
     } catch (error: any) {
@@ -3176,12 +3198,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/alerts", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { insertAlertSchema } = await import("@shared/schema");
       const parsed = insertAlertSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const alert = await storage.createAlert(parsed.data);
+      const alert = await storage.createAlert(parsed.data, cfgId);
       res.json({ success: true, alert });
     } catch (error: any) {
       console.error("Create alert error:", error);
@@ -3191,6 +3214,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.patch("/api/alerts/:id/status", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const alertStatusSchema = z.object({
         status: z.string().min(1),
         userId: z.string().optional(),
@@ -3200,7 +3224,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { status, userId } = parsed.data;
-      const alert = await storage.updateAlertStatus(req.params.id, status, userId);
+      const alert = await storage.updateAlertStatus(req.params.id, status, userId, cfgId);
       res.json({ success: true, alert });
     } catch (error: any) {
       console.error("Update alert status error:", error);
@@ -3208,8 +3232,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/demo/seed-alerts", requireAdmin(), async (_req, res) => {
+  app.post("/api/demo/seed-alerts", requireAdmin(), async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const demoAlerts = [
         {
           title: 'Budget Threshold Exceeded',
@@ -3319,7 +3344,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       ];
 
       for (const alert of demoAlerts) {
-        await storage.createAlert(alert);
+        await storage.createAlert(alert, cfgId);
       }
 
       res.json({ success: true, count: demoAlerts.length });
@@ -3477,10 +3502,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // KPI endpoints
   app.get("/api/kpis", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { projectId, businessUnitId } = req.query;
       const allKpis = await storage.getKpis(
         projectId as string | undefined, 
-        businessUnitId as string | undefined
+        businessUnitId as string | undefined,
+        cfgId,
       );
       res.json({ kpis: allKpis });
     } catch (error: any) {
@@ -3491,11 +3518,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/kpis", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const kpi = req.body;
       if (!kpi || !kpi.id || !kpi.name) {
         return res.status(400).json({ error: "KPI id and name are required" });
       }
-      const created = await storage.createKpi(kpi);
+      const created = await storage.createKpi(kpi, cfgId);
       res.json({ success: true, kpi: created });
     } catch (error: any) {
       console.error("Create KPI error:", error);
@@ -3505,9 +3533,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.patch("/api/kpis/:id", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { id } = req.params;
       const updates = req.body;
-      const updated = await storage.updateKpi(id, updates);
+      const updated = await storage.updateKpi(id, updates, cfgId);
       if (!updated) {
         return res.status(404).json({ error: "KPI not found" });
       }
@@ -3521,6 +3550,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Seed OKRs and KPIs endpoint
   app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { okrs: okrData, kpis: kpiData } = req.body;
       const createdOkrs = [];
       const createdKpis = [];
@@ -3542,7 +3572,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       if (kpiData && Array.isArray(kpiData)) {
         for (const kpi of kpiData) {
-          const created = await storage.createKpi(kpi);
+          const created = await storage.createKpi(kpi, cfgId);
           createdKpis.push(created);
         }
       }
@@ -4209,8 +4239,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // SAFe Schema Counts - for Schema Explorer
-  app.get("/api/safe/schema-counts", async (_req, res) => {
+  app.get("/api/safe/schema-counts", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const [portfolios, themes, valueStreams, arts, teams, pis, epics, projects, risks] = await Promise.all([
         storage.getPortfolios(),
         storage.getStrategicThemes(),
@@ -4219,7 +4250,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         storage.getTeams(),
         storage.getProgramIncrements(),
         storage.getEpics(),
-        storage.getProjects(),
+        storage.getProjects(cfgId),
         storage.getEnterpriseRisks()
       ]);
       
@@ -4473,8 +4504,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // AI ALERTS API - Full AI alerts with predictions and recommendations (DB-backed)
   // ============================================================================
 
-  app.get("/api/ai-alerts", async (_req, res) => {
+  app.get("/api/ai-alerts", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       interface AIAlertResponse {
         id: number | string;
         type: string;
@@ -4495,7 +4527,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         notifications: { recipient: string; channel: string }[];
       }
 
-      const allAlerts = await storage.getAlerts();
+      const allAlerts = await storage.getAlerts(undefined, undefined, cfgId);
       const dbAlerts: AIAlertResponse[] = allAlerts
         .filter(a => {
           if (!a.metadata) return false;
@@ -4527,8 +4559,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         });
 
       const divisions = await storage.getDivisions();
-      const allProjects = await storage.getProjects();
-      const allKpis = await storage.getKpis();
+      const allProjects = await storage.getProjects(cfgId);
+      const allKpis = await storage.getKpis(undefined, undefined, cfgId);
       const allOkrs = await storage.getOkrs();
       const allRisks = await storage.getEnterpriseRisks();
 
@@ -6314,11 +6346,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Sourced from value_streams table (which is populated from authoritative
   // company filings, e.g. AXA 2024 Annual Report segment structure).
   // ============================================================================
-  app.get("/api/value-streams/dashboard", async (_req, res) => {
+  app.get("/api/value-streams/dashboard", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const [streams, projects, allMetrics] = await Promise.all([
         storage.getValueStreams(),
-        storage.getProjects(),
+        storage.getProjects(cfgId),
         storage.getVroMetrics(),
       ]);
 
@@ -6588,9 +6621,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // ALERTS API - Active alerts from database
   // ============================================================================
 
-  app.get("/api/alerts/active", async (_req, res) => {
+  app.get("/api/alerts/active", async (req, res) => {
     try {
-      const activeAlerts = await storage.getAlerts("active");
+      const cfgId = await getRequestConfigId(req);
+      const activeAlerts = await storage.getAlerts("active", undefined, cfgId);
       res.json(activeAlerts);
     } catch (error: any) {
       console.error("Get active alerts error:", error);
@@ -6602,9 +6636,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // PORTFOLIO METRICS API - Calculated aggregates from project data
   // ============================================================================
 
-  app.get("/api/portfolio/metrics", async (_req, res) => {
+  app.get("/api/portfolio/metrics", async (req, res) => {
     try {
-      const projects = await storage.getProjects();
+      const cfgId = await getRequestConfigId(req);
+      const projects = await storage.getProjects(cfgId);
       
       const totalProjects = projects.length;
       const projectsByStatus = {
@@ -6790,7 +6825,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Get metrics by business unit
   app.get("/api/portfolio/metrics/:businessUnitId", async (req, res) => {
     try {
-      const projects = await storage.getProjectsByBusinessUnit(req.params.businessUnitId);
+      const cfgId = await getRequestConfigId(req);
+      const projects = await storage.getProjectsByBusinessUnit(req.params.businessUnitId, cfgId);
       
       const totalProjects = projects.length;
       const totalBudget = projects.reduce((sum, p) => {
@@ -7080,12 +7116,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "Invalid request body", details: parseResult.error.issues });
       }
       
+      const cfgId = await getRequestConfigId(req);
       const job = await storage.createExportJob({
         ...parseResult.data,
         status: 'pending',
       });
 
-      // Simulate export processing (in production, this would be a background job)
+      // Simulate export processing (in production, this would be a background job).
+      // We capture cfgId from the request scope so the deferred work runs against
+      // the same tenant the export was requested for.
       setTimeout(async () => {
         try {
           let data: any[] = [];
@@ -7093,7 +7132,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           
           switch (parseResult.data.exportType) {
             case 'projects':
-              data = await storage.getProjects();
+              data = await storage.getProjects(cfgId);
               rowCount = data.length;
               break;
             case 'metrics':
@@ -7101,7 +7140,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               rowCount = data.length;
               break;
             default:
-              data = await storage.getProjects();
+              data = await storage.getProjects(cfgId);
               rowCount = data.length;
           }
 
@@ -7138,6 +7177,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/export-jobs/:id/download", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const job = await storage.getExportJob(req.params.id);
       if (!job) {
         return res.status(404).json({ error: "Export job not found" });
@@ -7150,13 +7190,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       let data: any[] = [];
       switch (job.exportType) {
         case 'projects':
-          data = await storage.getProjects();
+          data = await storage.getProjects(cfgId);
           break;
         case 'metrics':
           data = await storage.getVroMetrics();
           break;
         default:
-          data = await storage.getProjects();
+          data = await storage.getProjects(cfgId);
       }
 
       if (job.format === 'json') {
@@ -8385,7 +8425,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     const projectId = req.params.id;
     const refresh = req.query.refresh === "1" || req.query.refresh === "true";
     try {
-      const project = await storage.getProject(projectId);
+      const cfgId = await getRequestConfigId(req);
+      const project = await storage.getProject(projectId, cfgId);
       if (!project) return res.status(404).json({ error: "Project not found" });
 
       const cacheKey = projectId;

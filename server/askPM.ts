@@ -49,8 +49,8 @@ ${divisions.slice(0, 6).map(d => {
   return portfolioSummary + artSummary + divisionSummary;
 }
 
-async function buildProjectContext(): Promise<string> {
-  const projects = await storage.getProjects();
+async function buildProjectContext(configId?: string): Promise<string> {
+  const projects = await storage.getProjects(configId);
 
   const totalBudget = projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal || '0') || 0), 0);
   const totalSpent = projects.reduce((sum, p) => sum + (parseFloat(p.budgetSpent || '0') || 0), 0);
@@ -93,14 +93,16 @@ export interface PageContext {
   businessUnit?: string;
 }
 
-async function buildOkrKpiContext(): Promise<string> {
+async function buildOkrKpiContext(configId?: string): Promise<string> {
   // OKRs (with key results) + KPIs are small enough to include globally
   // and unlock "show me OKR progress" / "which KPIs are off-target"
-  // questions across the whole portfolio.
+  // questions across the whole portfolio. KPIs and interventions are
+  // tenant-scoped via `configId` so the prompt only ever sees rows for
+  // the request's tenant.
   const [okrs, kpis, interventions] = await Promise.all([
-    storage.getOkrsWithKeyResults(),
-    storage.getKpis(),
-    storage.getInterventions(),
+    storage.getOkrsWithKeyResults(configId),
+    storage.getKpis(undefined, undefined, configId),
+    storage.getInterventions(undefined, configId),
   ]);
 
   const okrSummary = okrs.length === 0 ? '  (none)' : okrs.slice(0, 30).map(o => {
@@ -139,11 +141,17 @@ ${intvSummary}
 `;
 }
 
-export async function buildAIChatSystemPrompt(pageContext?: PageContext): Promise<string> {
+export async function buildAIChatSystemPrompt(
+  pageContext?: PageContext,
+  configId?: string,
+): Promise<string> {
+  // `configId` is the per-request tenant resolved by `getRequestConfigId(req)`.
+  // It MUST be threaded through to every tenant-scoped storage call below so
+  // the seeded prompt only contains data the caller is allowed to see.
   const [projectContext, safeContext, okrKpiContext, companyData] = await Promise.all([
-    buildProjectContext(),
+    buildProjectContext(configId),
     buildSAFe6Context(),
-    buildOkrKpiContext(),
+    buildOkrKpiContext(configId),
     storage.getCompanyOverview()
   ]);
 
@@ -211,8 +219,12 @@ export function getCurrentCurrencySymbol(): string { return cs(); }
 
 // Single-shot non-streaming helper. Used by endpoints (e.g. executive summary)
 // that need a complete answer rather than a streaming UI experience.
-export async function askPM(question: string, pageContext?: PageContext): Promise<string> {
-  const systemPrompt = await buildAIChatSystemPrompt(pageContext);
+export async function askPM(
+  question: string,
+  pageContext?: PageContext,
+  configId?: string,
+): Promise<string> {
+  const systemPrompt = await buildAIChatSystemPrompt(pageContext, configId);
   const anthropic = createAnthropic({
     apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
     baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,

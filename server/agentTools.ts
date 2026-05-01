@@ -1,17 +1,21 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { storage, getServerCurrencySymbol } from './storage';
 import { broadcastCriticalAlert } from './websocket';
 import type { Project, Risk, Intervention } from '@shared/schema';
 
 /**
  * Agent tool definitions used by the dashboard's chat / Command Center.
  *
- * Every tool is tenant-scoped via `getActiveConfigId()` and currency-aware
- * via `getServerCurrencySymbol()`. Tools are small and composable so a
- * multi-step `streamText` loop can chain them (e.g. fetchPortfolioSnapshot
- * → proposeIntervention → recommendInterventionDecision). No tool mutates
- * intervention status — that stays a server-authenticated human action.
+ * Every tool is tenant-scoped: `buildAgentTools(cfgId)` returns a closure
+ * over the request's `configId` (resolved from the `x-config-id` header by
+ * `getRequestConfigId(req)`), and every storage call inside the closure
+ * passes `configId` explicitly. Currency is resolved from the global active
+ * config via `getServerCurrencySymbol()`. Tools are small and composable so
+ * a multi-step `streamText` loop can chain them (e.g.
+ * fetchPortfolioSnapshot → proposeIntervention →
+ * recommendInterventionDecision). No tool mutates intervention status —
+ * that stays a server-authenticated human action.
  */
 
 // ---------------------------------------------------------------------------
@@ -52,10 +56,23 @@ function summarizeRisks(risks: Risk[]) {
 }
 
 // ---------------------------------------------------------------------------
-// Tool: fetchPortfolioSnapshot
+// Tool factory
 // ---------------------------------------------------------------------------
+//
+// Each tool's `execute` closure must run scoped to a single tenant. The
+// per-request `configId` is resolved at the route boundary via
+// `getRequestConfigId(req)` and threaded into `buildAgentTools(cfgId)` so the
+// LLM can never read or write data belonging to another tenant. We DO NOT
+// export a singleton `agentTools` map — see PR #121 for the rationale (a
+// singleton would silently fall back to the globally-active config and break
+// concurrent multi-tenant usage).
 
-const fetchPortfolioSnapshot = tool({
+export function buildAgentTools(configId: string) {
+  if (!configId) {
+    throw new Error('buildAgentTools requires a non-empty configId');
+  }
+
+  const fetchPortfolioSnapshot = tool({
   description:
     'Return a tenant-scoped snapshot of the active portfolio: projects with budget utilisation, status counts, top risks, and the configured currency symbol. Use this whenever you need quantitative grounding before commenting on the portfolio.',
   inputSchema: z.object({
@@ -73,7 +90,7 @@ const fetchPortfolioSnapshot = tool({
   }),
   execute: async ({ limit, statusFilter }) => {
     const currency = getServerCurrencySymbol();
-    const allProjects = await storage.getProjects();
+    const allProjects = await storage.getProjects(configId);
     const projectsSummarized = allProjects.map(pickProjectSummary);
 
     const filtered = statusFilter === 'all'
@@ -118,14 +135,12 @@ const fetchProjectDeepDive = tool({
   }),
   execute: async ({ projectId }) => {
     const currency = getServerCurrencySymbol();
-    const cfgId = await getActiveConfigId();
-    const project = await storage.getProject(projectId);
-    // SECURITY: storage.getProject does not enforce a configId filter (it
-    // is also used by background jobs that operate cross-tenant). The LLM
-    // is fed user-supplied projectIds, so we MUST gate access here. Treat a
-    // foreign-tenant project the same as "not found" to avoid leaking that
-    // an id exists in another tenant.
-    if (!project || project.configId !== cfgId) {
+    const project = await storage.getProject(projectId, configId);
+    // SECURITY: storage.getProject(_, configId) treats foreign-tenant ids
+    // as not-found. We still belt-and-brace the configId match below in
+    // case future storage refactors loosen that contract — leaking the
+    // existence of an id in another tenant is itself a side-channel.
+    if (!project || project.configId !== configId) {
       return { error: 'Project not found', projectId };
     }
     const [risks, metrics] = await Promise.all([
@@ -167,7 +182,7 @@ const listOpenInterventions = tool({
     limit: z.number().int().min(1).max(20).default(8),
   }),
   execute: async ({ severity, limit }) => {
-    const all = await storage.getInterventions('pending');
+    const all = await storage.getInterventions('pending', configId);
     const filtered = severity ? all.filter((i) => (i.severity ?? '').toLowerCase() === severity) : all;
     return {
       total: all.length,
@@ -209,15 +224,13 @@ const proposeIntervention = tool({
     agentSource: z.string().default('Command Center Agent'),
   }),
   execute: async (input) => {
-    const cfgId = await getActiveConfigId();
-
     // Tenant-validate any supplied projectId so the model cannot attach a
     // proposed intervention to a project belonging to another tenant.
     let safeProjectId: string | null = null;
     let safeProjectName: string | null = input.projectName ?? null;
     if (input.projectId) {
-      const proj = await storage.getProject(input.projectId);
-      if (proj && proj.configId === cfgId) {
+      const proj = await storage.getProject(input.projectId, configId);
+      if (proj && proj.configId === configId) {
         safeProjectId = proj.id;
         safeProjectName = safeProjectName ?? proj.name;
       }
@@ -235,7 +248,7 @@ const proposeIntervention = tool({
       impact: input.impact,
       status: 'pending',
       agentSource: input.agentSource,
-      configId: cfgId,
+      configId,
     });
 
     if (intervention.severity === 'critical' || intervention.severity === 'high') {
@@ -295,9 +308,8 @@ const recommendInterventionDecision = tool({
     // We still verify the intervention exists in the active tenant so the
     // model cannot fabricate ids and mislead the operator. We read via
     // storage.getInterventions (tenant-scoped) and look the id up locally.
-    const cfgId = await getActiveConfigId();
-    const all = await storage.getInterventions();
-    const target = all.find((i) => i.id === interventionId && i.configId === cfgId);
+    const all = await storage.getInterventions(undefined, configId);
+    const target = all.find((i) => i.id === interventionId && i.configId === configId);
     if (!target) {
       return {
         ok: false,
@@ -320,19 +332,16 @@ const recommendInterventionDecision = tool({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Public surface
-// ---------------------------------------------------------------------------
+  return {
+    fetchPortfolioSnapshot,
+    fetchProjectDeepDive,
+    listOpenInterventions,
+    proposeIntervention,
+    recommendInterventionDecision,
+  } as const;
+}
 
-export const agentTools = {
-  fetchPortfolioSnapshot,
-  fetchProjectDeepDive,
-  listOpenInterventions,
-  proposeIntervention,
-  recommendInterventionDecision,
-} as const;
-
-export type AgentToolSet = typeof agentTools;
+export type AgentToolSet = ReturnType<typeof buildAgentTools>;
 
 /**
  * The agent-first widget spec. Mirrored on the client so `useObject` can
@@ -680,11 +689,21 @@ export async function buildUserLayoutPreferencesContext(
  * pre-compute the snapshot server-side (rather than letting the model loop)
  * so streamObject endpoints stay single-shot and fast.
  */
-export async function buildPortfolioContextString(opts?: { mode?: 'vro' | 'pmo' }) {
+export async function buildPortfolioContextString(
+  configIdOrOpts?: string | { mode?: 'vro' | 'pmo' },
+  maybeOpts?: { mode?: 'vro' | 'pmo' },
+) {
+  // Backward-compatible signature: callers may pass either
+  //   buildPortfolioContextString({ mode })            (legacy, global)
+  //   buildPortfolioContextString(cfgId, { mode })     (per-request)
+  // Per-request callers MUST pass an explicit cfgId for tenant isolation.
+  const configId = typeof configIdOrOpts === 'string' ? configIdOrOpts : undefined;
+  const opts = typeof configIdOrOpts === 'object' ? configIdOrOpts : maybeOpts;
+
   const currency = getServerCurrencySymbol();
-  const projectsRaw = await storage.getProjects();
+  const projectsRaw = await storage.getProjects(configId);
   const projectsList = projectsRaw.map(pickProjectSummary);
-  const interventions = await storage.getInterventions('pending');
+  const interventions = await storage.getInterventions('pending', configId);
 
   const totalBudget = projectsList.reduce((s, p) => s + p.budgetTotal, 0);
   const totalSpent = projectsList.reduce((s, p) => s + p.budgetSpent, 0);
