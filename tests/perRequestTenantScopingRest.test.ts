@@ -86,16 +86,36 @@ test('GET /api/projects with x-config-id header returns ONLY that tenant\'s proj
   assert.ok(!seenByB.some((p: any) => p.id === projectAId), 'Tenant B REST call must NOT see Tenant A project');
 });
 
-test('GET /api/projects with a spoofed/invalid x-config-id header falls back to the global tenant (does not echo the spoof)', async (t) => {
+test('GET /api/projects with a spoofed/invalid x-config-id header cannot return either private tenant\'s rows', async (t) => {
   if (!dbAvailable) {
     t.skip('DATABASE_URL not set');
     return;
   }
   const spoofed = `not-a-real-tenant-${tag}`;
   const result = await getProjectsWithHeader(spoofed);
-  // Result is whatever the global tenant has — it must NOT be tenant A or B's
-  // private rows just because someone supplied the (unknown) header value.
+  // The unknown header must be rejected and the resolver must fall back to
+  // the global active tenant. Since the global tenant is neither A nor B
+  // (they were just seeded with synthetic ids that are NOT the active config),
+  // neither of the private projects must appear in the response.
   assert.ok(Array.isArray(result), 'response must still be a JSON array');
-  assert.ok(!result.some((p: any) => p.id === projectAId && result.some((q: any) => q.id === projectBId)),
-    'spoofed header must not unlock both private tenants in one response');
+  assert.ok(!result.some((p: any) => p.id === projectAId),
+    'spoofed header must not return Tenant A\'s private project');
+  assert.ok(!result.some((p: any) => p.id === projectBId),
+    'spoofed header must not return Tenant B\'s private project');
+});
+
+test('GET /api/projects with an injection-style x-config-id payload is rejected (no leak)', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+  // SQL-injection / quote-injection style payloads must fail the regex
+  // gate inside getRequestConfigId before the whitelist lookup runs.
+  const payload = `${cfgIdA}' OR '1'='1`;
+  const result = await getProjectsWithHeader(payload);
+  assert.ok(Array.isArray(result));
+  assert.ok(!result.some((p: any) => p.id === projectAId),
+    'injection payload must not unlock Tenant A\'s rows');
+  assert.ok(!result.some((p: any) => p.id === projectBId),
+    'injection payload must not unlock Tenant B\'s rows');
 });
