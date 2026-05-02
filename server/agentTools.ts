@@ -236,7 +236,11 @@ const proposeIntervention = tool({
       }
     }
 
-    const intervention: Intervention = await storage.createIntervention({
+    // Tenant guardrail (Task #126): route the write through the
+    // tenant-scoped view so the configId is bound at the type level and a
+    // future refactor cannot silently drop it. The scoped binding is what
+    // `tests/scopedStorageGuardrail.test.ts` enforces for this file.
+    const intervention: Intervention = await storage.scoped(configId).createIntervention({
       type: input.type,
       severity: input.severity,
       title: input.title,
@@ -248,7 +252,6 @@ const proposeIntervention = tool({
       impact: input.impact,
       status: 'pending',
       agentSource: input.agentSource,
-      configId,
     });
 
     if (intervention.severity === 'critical' || intervention.severity === 'high') {

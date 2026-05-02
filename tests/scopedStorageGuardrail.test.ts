@@ -1,21 +1,36 @@
-// Guardrail test for Task #123.
+// Guardrail test for Task #123 — extended in Task #126.
 //
 // The six write methods listed in `SENSITIVE_METHODS` are now exposed on a
 // tenant-scoped storage view (`storage.scoped(cfgId).foo(...)`) whose `cfgId`
 // is mandatory at the type level. The original `IStorage.foo(..., configId?)`
 // methods still exist for background jobs that legitimately have no request
-// context, but request handlers in `server/routes.ts` MUST go through the
+// context, but ANY code that runs in a request context MUST go through the
 // scoped view so the tenant id can never be silently dropped.
 //
-// This test scans `server/routes.ts` and asserts that no direct call to the
-// sensitive methods on the bare `storage` symbol survives. New leaks of the
-// shape `storage.createProject(...)` (without `.scoped(...)` in front) will
-// fail this test in CI before they ship.
+// Task #123 originally only scanned `server/routes.ts`. Task #126 extends the
+// scan to every other request-entry file in `server/` — currently:
 //
-// To extend the guardrail, add a method name to `SENSITIVE_METHODS`. To grant
-// a deliberate exception, add a comment trailing with `// scoped-exempt` on
-// the offending line — the scan will skip it. Keep exemptions rare and
-// justified; background jobs do not live in `server/routes.ts`.
+//   - `server/routes.ts`         (REST endpoints)
+//   - `server/agentTools.ts`     (per-request agent tool callbacks; the
+//                                 `buildAgentTools(cfgId)` factory closes
+//                                 over the request's configId and the
+//                                 tools execute inside `streamText` loops)
+//   - `server/webhookHandler.ts` (HTTP webhook receivers — Jira et al.)
+//   - `server/websocket.ts`      (WebSocket connection handlers)
+//
+// New leaks of the shape `storage.createProject(...)` (without `.scoped(...)`
+// in front) in any of these files will fail this test in CI before they
+// ship. When a NEW request-entry file is added (a new SSE endpoint, a new
+// WebSocket route, a new agent-tool factory, …) it MUST be added to
+// `REQUEST_ENTRY_FILES` below so the same guardrail applies.
+//
+// To extend the guardrail, add a method name to `SENSITIVE_METHODS` or a
+// path to `REQUEST_ENTRY_FILES`. To grant a deliberate exception, add a
+// comment trailing with `// scoped-exempt` on the offending line — the scan
+// will skip it. Keep exemptions rare and justified; background jobs (the
+// agent simulator, the sync scheduler, the reactive metric watcher's
+// periodic loop, the integration adapter clients, …) do not live in any of
+// the request-entry files above and so are not scanned by this guardrail.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,12 +66,21 @@ const SENSITIVE_METHODS = [
 ] as const;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ROUTES_PATH = path.resolve(here, '..', 'server', 'routes.ts');
+const SERVER_DIR = path.resolve(here, '..', 'server');
 
-test('server/routes.ts only calls sensitive write methods through storage.scoped(...)', () => {
-  const source = readFileSync(ROUTES_PATH, 'utf-8');
+// Inventory of every file in `server/` that runs inside a request context
+// and could therefore plausibly perform tenant-scoped writes. Add new
+// request-entry files here when they are introduced.
+const REQUEST_ENTRY_FILES = [
+  path.join(SERVER_DIR, 'routes.ts'),
+  path.join(SERVER_DIR, 'agentTools.ts'),
+  path.join(SERVER_DIR, 'webhookHandler.ts'),
+  path.join(SERVER_DIR, 'websocket.ts'),
+] as const;
+
+function scanFile(filePath: string): string[] {
+  const source = readFileSync(filePath, 'utf-8');
   const lines = source.split('\n');
-
   const violations: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -66,19 +90,26 @@ test('server/routes.ts only calls sensitive write methods through storage.scoped
       // and any locally-bound tenant view (`tenant.<method>(`, `seedTenant.<method>(`).
       const re = new RegExp(`\\bstorage\\.${method}\\(`);
       if (re.test(line)) {
-        violations.push(`  ${ROUTES_PATH}:${i + 1}: ${line.trim()}`);
+        violations.push(`  ${filePath}:${i + 1}: ${line.trim()}`);
       }
     }
   }
+  return violations;
+}
 
-  assert.equal(
-    violations.length,
-    0,
-    `Found ${violations.length} unscoped tenant-write call(s) in server/routes.ts. ` +
-      `Use storage.scoped(cfgId).<method>(...) instead so the tenant id is required ` +
-      `at the type level (Task #123). Offending lines:\n${violations.join('\n')}`,
-  );
-});
+for (const filePath of REQUEST_ENTRY_FILES) {
+  const relPath = path.relative(path.resolve(here, '..'), filePath);
+  test(`${relPath} only calls sensitive write methods through storage.scoped(...)`, () => {
+    const violations = scanFile(filePath);
+    assert.equal(
+      violations.length,
+      0,
+      `Found ${violations.length} unscoped tenant-write call(s) in ${relPath}. ` +
+        `Use storage.scoped(cfgId).<method>(...) instead so the tenant id is required ` +
+        `at the type level (Task #123/#126). Offending lines:\n${violations.join('\n')}`,
+    );
+  });
+}
 
 test('storage.scoped(cfgId) returns a view with all sensitive methods bound', () => {
   const view = storage.scoped('default');
