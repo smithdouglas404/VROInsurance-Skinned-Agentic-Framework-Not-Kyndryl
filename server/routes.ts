@@ -350,12 +350,12 @@ export async function registerRoutes(
       if (!sessionId || !role || !content) {
         return res.status(400).json({ error: "sessionId, role, and content are required" });
       }
-      const message = await storage.createChatMessage({
+      const message = await storage.scoped(cfgId).createChatMessage({
         sessionId,
         role,
         content,
         pageContext: pageContext ? JSON.stringify(pageContext) : null,
-      }, cfgId);
+      });
       res.json(message);
     } catch (error: any) {
       console.error("Chat message save error:", error);
@@ -542,6 +542,7 @@ export async function registerRoutes(
 
   app.post("/api/policies/parse", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const parsed = parsePolicyRequestSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
@@ -550,7 +551,7 @@ export async function registerRoutes(
       const { text, name, provider, documentId } = parsed.data;
       const generatedCode = await parsePolicyDocument(text);
       
-      const policy = await storage.createPolicy({
+      const policy = await storage.scoped(cfgId).createPolicy({
         name: name || "Untitled Policy",
         provider: provider || null,
         documentId: documentId || null,
@@ -568,6 +569,7 @@ export async function registerRoutes(
 
   app.post("/api/policies", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { name, kind, description, url, provider, sourceText, generatedCode, codeFormat, attachedAgents } = req.body || {};
       if (!name || typeof name !== 'string' || !name.trim()) {
         return res.status(400).json({ error: "name required" });
@@ -601,7 +603,7 @@ export async function registerRoutes(
 
       // Cap payload sizes
       const cap = (s: any, n: number) => (typeof s === 'string' ? s.slice(0, n) : s);
-      const created = await storage.createPolicy({
+      const created = await storage.scoped(cfgId).createPolicy({
         name: cap(name.trim(), 300),
         kind: k,
         description: description ? cap(String(description), 1000) : null,
@@ -988,14 +990,14 @@ export async function registerRoutes(
     }
     if (!conversationId) {
       const titleSeed = (userText || 'AI Chat').trim().slice(0, 80) || 'AI Chat';
-      const created = await storage.createConversation({ userId, title: titleSeed }, requestCfgId);
+      const created = await storage.scoped(requestCfgId).createConversation({ userId, title: titleSeed });
       conversationId = created.id;
     }
 
     // Persist the latest user turn (the one that triggered this request).
     if (lastMsg?.role === 'user' && userText) {
       try {
-        await storage.addMessage({
+        await storage.scoped(requestCfgId).addMessage({
           conversationId,
           role: 'user',
           content: userText,
@@ -1102,7 +1104,7 @@ export async function registerRoutes(
             // but we re-apply normalization in case any non-text chunk slipped
             // raw symbols through.
             const corrected = applyCurrencyToText(text, currencySymbol);
-            await storage.addMessage({
+            await storage.scoped(requestCfgId).addMessage({
               conversationId: conversationId!,
               role: 'assistant',
               content: corrected,
@@ -1427,13 +1429,13 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { name, spec, pinned, isDefaultTemplate } = parsed.data;
-      const layout = await storage.createDashboardLayout({
+      const layout = await storage.scoped(cfgId).createDashboardLayout({
         userId,
         name: name.trim(),
         spec,
         pinned: pinned ?? false,
         isDefaultTemplate: isDefaultTemplate ?? false,
-      }, cfgId);
+      });
       res.status(201).json({ layout });
     } catch (error: any) {
       console.error('[Layouts] create error:', error);
@@ -1449,12 +1451,12 @@ export async function registerRoutes(
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
-      const updated = await storage.updateDashboardLayout(req.params.id, userId, {
+      const updated = await storage.scoped(cfgId).updateDashboardLayout(req.params.id, userId, {
         name: parsed.data.name?.trim(),
         spec: parsed.data.spec,
         pinned: parsed.data.pinned,
         isDefaultTemplate: parsed.data.isDefaultTemplate,
-      }, cfgId);
+      });
       if (!updated) return res.status(404).json({ error: 'layout not found' });
       res.json({ layout: updated });
     } catch (error: any) {
@@ -2767,12 +2769,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Audit Trail endpoints for traceability
   app.post("/api/audit-trail", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { insertAuditTrailSchema } = await import("@shared/schema");
       const parsed = insertAuditTrailSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const entry = await storage.createAuditTrail(parsed.data);
+      const entry = await storage.scoped(cfgId).createAuditTrail(parsed.data);
       res.json({ success: true, confirmationCode: entry.confirmationCode, entry });
     } catch (error: any) {
       console.error("Create audit trail error:", error);
@@ -3482,15 +3485,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/okrs", isAuthenticated, async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
+      const tenant = storage.scoped(cfgId);
       const { okr, keyResults: krs } = req.body;
       if (!okr || !okr.id || !okr.objective) {
         return res.status(400).json({ error: "OKR id and objective are required" });
       }
-      const createdOkr = await storage.createOkr(okr);
+      const createdOkr = await tenant.createOkr(okr);
       const createdKrs = [];
       if (krs && Array.isArray(krs)) {
         for (const kr of krs) {
-          const created = await storage.createKeyResult({ ...kr, okrId: createdOkr.id });
+          const created = await tenant.createKeyResult({ ...kr, okrId: createdOkr.id });
           createdKrs.push(created);
         }
       }
@@ -3525,7 +3530,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!kpi || !kpi.id || !kpi.name) {
         return res.status(400).json({ error: "KPI id and name are required" });
       }
-      const created = await storage.createKpi(kpi, cfgId);
+      const created = await storage.scoped(cfgId).createKpi(kpi);
       res.json({ success: true, kpi: created });
     } catch (error: any) {
       console.error("Create KPI error:", error);
@@ -3538,7 +3543,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgId = await getRequestConfigId(req);
       const { id } = req.params;
       const updates = req.body;
-      const updated = await storage.updateKpi(id, updates, cfgId);
+      const updated = await storage.scoped(cfgId).updateKpi(id, updates);
       if (!updated) {
         return res.status(404).json({ error: "KPI not found" });
       }
@@ -3553,6 +3558,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
+      const tenant = storage.scoped(cfgId);
       const { okrs: okrData, kpis: kpiData } = req.body;
       const createdOkrs = [];
       const createdKpis = [];
@@ -3560,11 +3566,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (okrData && Array.isArray(okrData)) {
         for (const item of okrData) {
           const { keyResults: krs, ...okr } = item;
-          const createdOkr = await storage.createOkr(okr);
+          const createdOkr = await tenant.createOkr(okr);
           const createdKrs = [];
           if (krs && Array.isArray(krs)) {
             for (const kr of krs) {
-              const created = await storage.createKeyResult({ ...kr, okrId: createdOkr.id });
+              const created = await tenant.createKeyResult({ ...kr, okrId: createdOkr.id });
               createdKrs.push(created);
             }
           }
@@ -3574,7 +3580,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       if (kpiData && Array.isArray(kpiData)) {
         for (const kpi of kpiData) {
-          const created = await storage.createKpi(kpi, cfgId);
+          const created = await tenant.createKpi(kpi);
           createdKpis.push(created);
         }
       }

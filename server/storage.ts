@@ -287,12 +287,35 @@ export function serverLocalizeText(text: string, currencySymbol: string): string
 export interface TenantScopedStorage {
   /** The configId all calls on this view are bound to. */
   readonly configId: string;
+  // Originally locked down in Task #123.
   createProject(project: InsertProject): Promise<Project>;
   createIntervention(intervention: InsertIntervention): Promise<Intervention>;
   updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention>;
   createDiscussion(discussion: InsertAgentDiscussion): Promise<AgentDiscussion>;
   createAlert(alert: InsertAlert): Promise<Alert>;
   updateAlertStatus(id: string, status: string, userId?: string): Promise<Alert>;
+  // Added in Task #125 — the rest of the tenant-scoped writes that previously
+  // defaulted to `getActiveConfigId()` if a request handler forgot to thread
+  // the configId. Same contract: domain arguments only; configId is bound
+  // once via `storage.scoped(cfgId)` and threaded through internally.
+  createPolicy(policy: InsertPolicy): Promise<Policy>;
+  createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
+  createKpi(kpi: InsertKpi): Promise<Kpi>;
+  updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null>;
+  createOkr(okr: InsertOkr): Promise<Okr>;
+  createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
+  upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric>;
+  createAuditTrail(entry: InsertAuditTrail): Promise<AuditTrail>;
+  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
+  createConversation(input: InsertConversation): Promise<Conversation>;
+  addMessage(input: InsertMessage): Promise<Message>;
+  saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord>;
+  createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>): Promise<DashboardLayout>;
+  updateDashboardLayout(
+    id: string,
+    userId: string,
+    updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
+  ): Promise<DashboardLayout | undefined>;
 }
 
 export interface IStorage {
@@ -308,11 +331,11 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   getPolicies(): Promise<Policy[]>;
   getPolicy(id: string): Promise<Policy | undefined>;
-  createPolicy(policy: InsertPolicy): Promise<Policy>;
+  createPolicy(policy: InsertPolicy, configId?: string): Promise<Policy>;
   deletePolicy(id: string): Promise<void>;
   getBusinessUnits(): Promise<BusinessUnit[]>;
   getBusinessUnit(id: string): Promise<BusinessUnit | undefined>;
-  createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
+  createBusinessUnit(bu: InsertBusinessUnit, configId?: string): Promise<BusinessUnit>;
   // Tenant-scoped reads/writes. Pass an explicit `configId` from a request
   // handler (via `getRequestConfigId(req)`) to scope to that tenant; omit it
   // and the implementation falls back to the global active config (background
@@ -353,13 +376,13 @@ export interface IStorage {
   
   getProjectMetrics(projectId: string): Promise<ProjectMetric[]>;
   getAllProjectMetrics(): Promise<ProjectMetric[]>;
-  upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric>;
+  upsertProjectMetric(metric: InsertProjectMetric, configId?: string): Promise<ProjectMetric>;
   
   getOkrs(businessUnitId?: string, configId?: string): Promise<Okr[]>;
   getOkr(id: string): Promise<Okr | undefined>;
-  createOkr(okr: InsertOkr): Promise<Okr>;
+  createOkr(okr: InsertOkr, configId?: string): Promise<Okr>;
   getKeyResults(okrId: string): Promise<KeyResult[]>;
-  createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
+  createKeyResult(kr: InsertKeyResult, configId?: string): Promise<KeyResult>;
   getOkrsWithKeyResults(configId?: string): Promise<(Okr & { keyResults: KeyResult[] })[]>;
   
   getKpis(projectId?: string, businessUnitId?: string, configId?: string): Promise<Kpi[]>;
@@ -575,7 +598,7 @@ export interface IStorage {
   deleteProjectTemplate(id: string): Promise<void>;
   
   // Audit Trail Methods
-  createAuditTrail(entry: InsertAuditTrail): Promise<AuditTrail>;
+  createAuditTrail(entry: InsertAuditTrail, configId?: string): Promise<AuditTrail>;
   getAuditTrailByCode(confirmationCode: string): Promise<AuditTrail | undefined>;
   getRecentAuditTrail(limit?: number): Promise<AuditTrail[]>;
 
@@ -592,13 +615,13 @@ export interface IStorage {
   listConversations(userId: string, limit?: number, configId?: string): Promise<Conversation[]>;
   deleteConversation(id: number, userId: string, configId?: string): Promise<boolean>;
   renameConversation(id: number, userId: string, title: string, configId?: string): Promise<Conversation | undefined>;
-  addMessage(input: InsertMessage): Promise<Message>;
+  addMessage(input: InsertMessage, configId?: string): Promise<Message>;
   getMessages(conversationId: number, limit?: number, configId?: string): Promise<Message[]>;
 
   // Executive Insight Methods (AI-generated reports persistence)
   getLatestExecutiveInsight(configId?: string): Promise<ExecutiveInsightRecord | undefined>;
   getExecutiveInsightHistory(limit?: number, configId?: string): Promise<ExecutiveInsightRecord[]>;
-  saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord>;
+  saveExecutiveInsight(insight: InsertExecutiveInsight, configId?: string): Promise<ExecutiveInsightRecord>;
 
   // Impact Analysis Methods (what-if analysis persistence)
   getImpactAnalyses(entityId?: string, limit?: number): Promise<ImpactAnalysisRecord[]>;
@@ -643,6 +666,7 @@ export class DatabaseStorage implements IStorage {
     }
     return {
       configId,
+      // Task #123 — original six.
       createProject: (project) => this.createProject(project, configId),
       createIntervention: (intervention) => this.createIntervention(intervention, configId),
       updateInterventionStatus: (id, status, userId) =>
@@ -651,6 +675,22 @@ export class DatabaseStorage implements IStorage {
       createAlert: (alert) => this.createAlert(alert, configId),
       updateAlertStatus: (id, status, userId) =>
         this.updateAlertStatus(id, status, userId, configId),
+      // Task #125 — the rest of the leak-prone tenant writes.
+      createPolicy: (policy) => this.createPolicy(policy, configId),
+      createBusinessUnit: (bu) => this.createBusinessUnit(bu, configId),
+      createKpi: (kpi) => this.createKpi(kpi, configId),
+      updateKpi: (id, updates) => this.updateKpi(id, updates, configId),
+      createOkr: (okr) => this.createOkr(okr, configId),
+      createKeyResult: (kr) => this.createKeyResult(kr, configId),
+      upsertProjectMetric: (metric) => this.upsertProjectMetric(metric, configId),
+      createAuditTrail: (entry) => this.createAuditTrail(entry, configId),
+      createChatMessage: (message) => this.createChatMessage(message, configId),
+      createConversation: (input) => this.createConversation(input, configId),
+      addMessage: (input) => this.addMessage(input, configId),
+      saveExecutiveInsight: (insight) => this.saveExecutiveInsight(insight, configId),
+      createDashboardLayout: (input) => this.createDashboardLayout(input, configId),
+      updateDashboardLayout: (id, userId, updates) =>
+        this.updateDashboardLayout(id, userId, updates, configId),
     };
   }
 
@@ -684,8 +724,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async createPolicy(insertPolicy: InsertPolicy): Promise<Policy> {
-    const cfgId = await getActiveConfigId();
+  async createPolicy(insertPolicy: InsertPolicy, configId?: string): Promise<Policy> {
+    const cfgId = configId ?? insertPolicy.configId ?? await getActiveConfigId();
     const result = await db.insert(policies).values({ ...insertPolicy, configId: cfgId }).returning();
     return result[0];
   }
@@ -722,8 +762,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit> {
-    const cfgId = await getActiveConfigId();
+  async createBusinessUnit(bu: InsertBusinessUnit, configId?: string): Promise<BusinessUnit> {
+    const cfgId = configId ?? bu.configId ?? await getActiveConfigId();
     const result = await db.insert(businessUnits).values({ ...bu, configId: cfgId }).returning();
     return result[0];
   }
@@ -1085,8 +1125,8 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(projectMetrics.lastUpdated));
   }
 
-  async upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric> {
-    const cfgId = await getActiveConfigId();
+  async upsertProjectMetric(metric: InsertProjectMetric, configId?: string): Promise<ProjectMetric> {
+    const cfgId = configId ?? metric.configId ?? await getActiveConfigId();
     const existing = await db.select().from(projectMetrics)
       .where(and(
         eq(projectMetrics.projectId, metric.projectId),
@@ -1099,6 +1139,7 @@ export class DatabaseStorage implements IStorage {
       const result = await db.update(projectMetrics)
         .set({
           ...metric,
+          configId: cfgId,
           previousValue: existing[0].currentValue,
           lastUpdated: new Date()
         })
@@ -1106,7 +1147,7 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result[0];
     } else {
-      const result = await db.insert(projectMetrics).values(metric).returning();
+      const result = await db.insert(projectMetrics).values({ ...metric, configId: cfgId }).returning();
       return result[0];
     }
   }
@@ -1946,8 +1987,9 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async createOkr(okr: InsertOkr): Promise<Okr> {
-    const result = await db.insert(okrs).values(okr).returning();
+  async createOkr(okr: InsertOkr, configId?: string): Promise<Okr> {
+    const cfgId = configId ?? okr.configId ?? await getActiveConfigId();
+    const result = await db.insert(okrs).values({ ...okr, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -1955,8 +1997,9 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(keyResults).where(eq(keyResults.okrId, okrId));
   }
 
-  async createKeyResult(kr: InsertKeyResult): Promise<KeyResult> {
-    const result = await db.insert(keyResults).values(kr).returning();
+  async createKeyResult(kr: InsertKeyResult, configId?: string): Promise<KeyResult> {
+    const cfgId = configId ?? kr.configId ?? await getActiveConfigId();
+    const result = await db.insert(keyResults).values({ ...kr, configId: cfgId }).returning();
     return result[0];
   }
 
@@ -3295,8 +3338,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Audit Trail Methods
-  async createAuditTrail(entry: InsertAuditTrail): Promise<AuditTrail> {
-    const cfgId = await getActiveConfigId();
+  async createAuditTrail(entry: InsertAuditTrail, configId?: string): Promise<AuditTrail> {
+    const cfgId = configId ?? entry.configId ?? await getActiveConfigId();
     const result = await db.insert(auditTrail).values({ ...entry, configId: cfgId }).returning();
     return result[0];
   }
@@ -3406,11 +3449,25 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async addMessage(input: InsertMessage): Promise<Message> {
-    // Messages inherit tenant scope from `conversations.configId`. Callers are
-    // expected to first load the parent conversation via `getConversation()`
-    // with a configId to ensure write authorisation; we don't re-validate
-    // here to keep the cascade hot path cheap.
+  async addMessage(input: InsertMessage, configId?: string): Promise<Message> {
+    // Messages inherit tenant scope from `conversations.configId` (no per-row
+    // configId column). When `configId` is provided — i.e. via the
+    // `storage.scoped(cfgId).addMessage(...)` surface — we verify the parent
+    // conversation belongs to that tenant before inserting, so a leaked or
+    // forged conversationId can't smuggle a message into another tenant's
+    // thread. Background callers (no configId) preserve the historical
+    // behaviour and skip the check to keep the cascade hot path cheap.
+    if (configId) {
+      const [parent] = await db.select({ id: conversations.id })
+        .from(conversations)
+        .where(and(eq(conversations.id, input.conversationId), eq(conversations.configId, configId)))
+        .limit(1);
+      if (!parent) {
+        throw new Error(
+          `addMessage: conversation ${input.conversationId} not found in tenant ${configId}`,
+        );
+      }
+    }
     const [created] = await db.insert(messages).values(input).returning();
     return created;
   }
@@ -3447,8 +3504,9 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async saveExecutiveInsight(insight: InsertExecutiveInsight): Promise<ExecutiveInsightRecord> {
-    const [created] = await db.insert(executiveInsights).values(insight).returning();
+  async saveExecutiveInsight(insight: InsertExecutiveInsight, configId?: string): Promise<ExecutiveInsightRecord> {
+    const cfgId = configId ?? insight.configId ?? await getActiveConfigId();
+    const [created] = await db.insert(executiveInsights).values({ ...insight, configId: cfgId }).returning();
     return created;
   }
 

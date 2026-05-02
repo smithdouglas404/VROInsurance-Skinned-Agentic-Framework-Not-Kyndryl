@@ -26,12 +26,28 @@ import path from 'node:path';
 import { storage } from '../server/storage.ts';
 
 const SENSITIVE_METHODS = [
+  // Task #123 — original six.
   'createProject',
   'createIntervention',
   'updateInterventionStatus',
   'createDiscussion',
   'createAlert',
   'updateAlertStatus',
+  // Task #125 — the rest of the leak-prone tenant writes.
+  'createPolicy',
+  'createBusinessUnit',
+  'createKpi',
+  'updateKpi',
+  'createOkr',
+  'createKeyResult',
+  'upsertProjectMetric',
+  'createAuditTrail',
+  'createChatMessage',
+  'createConversation',
+  'addMessage',
+  'saveExecutiveInsight',
+  'createDashboardLayout',
+  'updateDashboardLayout',
 ] as const;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
