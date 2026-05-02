@@ -1018,8 +1018,8 @@ export async function registerRoutes(
         : questionLower.includes('deadline') || questionLower.includes('delay') ? 'timeline'
         : questionLower.includes('resource') ? 'resource' : 'quality';
       try {
-        const chatCfgId = requestCfgId;
-        const intervention = await storage.createIntervention({
+        const tenant = storage.scoped(requestCfgId);
+        const intervention = await tenant.createIntervention({
           type: interventionType,
           severity: 'medium',
           title: `PM Chat Action: ${pageContext.entityName}`,
@@ -1031,15 +1031,14 @@ export async function registerRoutes(
           impact: 'Impact analysis pending - review recommended.',
           status: 'pending',
           agentSource: 'PM Chat Assistant',
-          configId: chatCfgId,
         });
-        const discussion = await storage.createDiscussion({
+        const discussion = await tenant.createDiscussion({
           topic: `PM Chat Request: ${pageContext.entityName}`,
           status: 'active',
           projectId: pageContext.entityId,
           projectName: pageContext.entityName,
           priority: 'medium',
-        }, chatCfgId);
+        });
         await storage.addDiscussionMessage({
           discussionId: discussion.id,
           agentId: 'pm-chat',
@@ -1946,7 +1945,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       
       // Create project with full SAFe data
-      const project = await storage.createProject({
+      const project = await storage.scoped(cfgId).createProject({
         name: projectData.name,
         description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
         businessUnitId: projectData.bu,
@@ -1970,7 +1969,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         budgetSpent: projectData.budget?.spent?.toString(),
         budgetTotal: projectData.budget?.total?.toString(),
         budgetUnit: projectData.budget?.unit || `${cs()}m`
-      }, cfgId);
+      });
 
       // Store features, stories, tasks
       if (projectData.features && Array.isArray(projectData.features)) {
@@ -2705,7 +2704,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const postCfgId = await getRequestConfigId(req);
-      const intervention = await storage.createIntervention({ ...parsed.data, configId: postCfgId }, postCfgId);
+      const intervention = await storage.scoped(postCfgId).createIntervention(parsed.data);
       
       if (intervention.severity === 'critical' || intervention.severity === 'high') {
         broadcastCriticalAlert({
@@ -2732,7 +2731,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!interventionId) {
         return res.status(400).json({ error: "Intervention ID is required" });
       }
-      const intervention = await storage.updateInterventionStatus(interventionId, 'approved', userId, cfgId);
+      const intervention = await storage.scoped(cfgId).updateInterventionStatus(interventionId, 'approved', userId);
       console.log(`Intervention ${interventionId} approved`);
       res.json({ 
         success: true, 
@@ -2752,7 +2751,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!interventionId) {
         return res.status(400).json({ error: "Intervention ID is required" });
       }
-      const intervention = await storage.updateInterventionStatus(interventionId, 'dismissed', userId, cfgId);
+      const intervention = await storage.scoped(cfgId).updateInterventionStatus(interventionId, 'dismissed', userId);
       console.log(`Intervention ${interventionId} dismissed`);
       res.json({ 
         success: true, 
@@ -2828,7 +2827,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const discussion = await storage.createDiscussion(parsed.data, cfgId);
+      const discussion = await storage.scoped(cfgId).createDiscussion(parsed.data);
       res.json(discussion);
     } catch (error: any) {
       console.error("Create discussion error:", error);
@@ -2929,20 +2928,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       ];
 
       const seedCfgId = await getRequestConfigId(req);
+      const seedTenant = storage.scoped(seedCfgId);
       const createdInterventions = [];
       for (const intervention of sampleInterventions) {
-        const created = await storage.createIntervention({ ...intervention, configId: seedCfgId } as any, seedCfgId);
+        const created = await seedTenant.createIntervention(intervention as any);
         createdInterventions.push(created);
       }
 
       // Create a sample agent discussion
-      const discussion = await storage.createDiscussion({
+      const discussion = await seedTenant.createDiscussion({
         topic: 'Climate Analytics Risk Assessment',
         status: 'active',
         projectId: 'proj-climate-analytics',
         projectName: 'Climate Transition Analytics',
         priority: 'high'
-      }, seedCfgId);
+      });
 
       const discussionMessages = [
         {
@@ -3033,13 +3033,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       
       const templates = await storage.getProjectTemplates();
+      const seedProjectsTenant = storage.scoped(cfgId);
       let created = 0;
       
       for (const template of templates) {
         try {
           const projectData = JSON.parse(template.templateData);
           
-          const project = await storage.createProject({
+          const project = await seedProjectsTenant.createProject({
             name: projectData.name,
             description: projectData.description || `${projectData.name} - SAFe 6.0 Managed Project`,
             businessUnitId: projectData.bu,
@@ -3064,7 +3065,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             budgetSpent: projectData.budget?.spent?.toString(),
             budgetTotal: projectData.budget?.total?.toString(),
             budgetUnit: projectData.budget?.unit || `${cs()}m`
-          }, cfgId);
+          });
           
           // Create features/stories/tasks if present
           if (projectData.features?.length) {
@@ -3204,7 +3205,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
-      const alert = await storage.createAlert(parsed.data, cfgId);
+      const alert = await storage.scoped(cfgId).createAlert(parsed.data);
       res.json({ success: true, alert });
     } catch (error: any) {
       console.error("Create alert error:", error);
@@ -3224,7 +3225,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const { status, userId } = parsed.data;
-      const alert = await storage.updateAlertStatus(req.params.id, status, userId, cfgId);
+      const alert = await storage.scoped(cfgId).updateAlertStatus(req.params.id, status, userId);
       res.json({ success: true, alert });
     } catch (error: any) {
       console.error("Update alert status error:", error);
@@ -3343,8 +3344,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
       ];
 
+      const seedAlertsTenant = storage.scoped(cfgId);
       for (const alert of demoAlerts) {
-        await storage.createAlert(alert, cfgId);
+        await seedAlertsTenant.createAlert(alert);
       }
 
       res.json({ success: true, count: demoAlerts.length });

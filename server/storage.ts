@@ -267,7 +267,43 @@ export function serverLocalizeText(text: string, currencySymbol: string): string
   return text.replace(/\u20AC/g, currencySymbol);
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// Tenant-scoped write surface (Task #123)
+//
+// A small, deliberately narrow view over the most data-leak-prone write
+// methods. The companion `IStorage` versions accept an *optional* `configId`
+// so background jobs (which run without a request context) can keep working,
+// but that optionality has historically tempted request-handler code to omit
+// the tenant id and silently fall back to the global active config.
+//
+// `TenantScopedStorage` removes the temptation by making the scoping mandatory
+// at the type level: every method takes its domain arguments only — the
+// `configId` is captured once via `storage.scoped(cfgId)` and threaded through
+// internally. New request handlers should call `storage.scoped(cfgId).foo(...)`
+// instead of `storage.foo(..., cfgId)` so the type system, not code review,
+// guards against future leaks. The `tests/scopedStorageGuardrail.test.ts`
+// guardrail enforces this in CI for `server/routes.ts`.
+// ────────────────────────────────────────────────────────────────────────────
+export interface TenantScopedStorage {
+  /** The configId all calls on this view are bound to. */
+  readonly configId: string;
+  createProject(project: InsertProject): Promise<Project>;
+  createIntervention(intervention: InsertIntervention): Promise<Intervention>;
+  updateInterventionStatus(id: string, status: string, userId?: string): Promise<Intervention>;
+  createDiscussion(discussion: InsertAgentDiscussion): Promise<AgentDiscussion>;
+  createAlert(alert: InsertAlert): Promise<Alert>;
+  updateAlertStatus(id: string, status: string, userId?: string): Promise<Alert>;
+}
+
 export interface IStorage {
+  /**
+   * Returns a tenant-scoped view of the most-sensitive write methods. The
+   * returned object's methods all require the configId to be threaded —
+   * which has already been done for you by binding it once here. Pass the
+   * configId resolved from `getRequestConfigId(req)`.
+   */
+  scoped(configId: string): TenantScopedStorage;
+
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getPolicies(): Promise<Policy[]>;
@@ -598,6 +634,26 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool);
 
 export class DatabaseStorage implements IStorage {
+  scoped(configId: string): TenantScopedStorage {
+    if (typeof configId !== 'string' || configId.length === 0) {
+      // Fail loud and immediately; the whole point of `.scoped()` is that the
+      // tenant id can never be silently dropped. Callers must resolve a real
+      // configId via `getRequestConfigId(req)` before binding.
+      throw new Error('storage.scoped(configId) requires a non-empty configId');
+    }
+    return {
+      configId,
+      createProject: (project) => this.createProject(project, configId),
+      createIntervention: (intervention) => this.createIntervention(intervention, configId),
+      updateInterventionStatus: (id, status, userId) =>
+        this.updateInterventionStatus(id, status, userId, configId),
+      createDiscussion: (discussion) => this.createDiscussion(discussion, configId),
+      createAlert: (alert) => this.createAlert(alert, configId),
+      updateAlertStatus: (id, status, userId) =>
+        this.updateAlertStatus(id, status, userId, configId),
+    };
+  }
+
   async getUser(id: string): Promise<User | undefined> {
     const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
     return result[0];

@@ -17,6 +17,15 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 
 **White-label dynamic override**: `company-config-context.tsx` calls `document.documentElement.style.setProperty()` to override CSS vars at runtime when a white-label config is active. All brand/semantic tokens are updated including hover states.
 
+## Recent Changes (May 2026)
+
+- **Mandatory Tenant Scoping for Sensitive Writes (May 2 2026, task #123)**:
+  - **Problem**: Task #121 wired the per-request tenant resolver through `IStorage` by adding an *optional* trailing `configId?` to ~70 methods. Optionality was pragmatic for that refactor (background jobs, cron, the white-label wizard all still need an un-scoped variant), but it left a footgun: a future request handler could omit the configId on `storage.createProject(...)` and silently fall back to the global active config — exactly the leak we were preventing.
+  - **Solution**: Added a `TenantScopedStorage` interface and `storage.scoped(configId)` method (`server/storage.ts`) that returns a typed view binding configId once. The view exposes the six most leak-prone writes (`createProject`, `createIntervention`, `updateInterventionStatus`, `createDiscussion`, `createAlert`, `updateAlertStatus`) with the configId argument *removed* from their signatures — so the type system, not code review, forces request handlers to thread the tenant id. `scoped('')` / `scoped(undefined)` throw immediately so the binding can never be silently dropped at runtime either.
+  - **Routes migration**: All 12 call sites in `server/routes.ts` (POST/PATCH `/api/interventions{,/approve,/dismiss}`, `/api/discussions`, `/api/alerts{,/:id/status}`, `/api/projects/ingest`, `/api/demo/seed-{command-center,projects,alerts}`, the PM-Chat agent cascade) now go through `storage.scoped(cfgId).foo(...)` (or a hoisted `const tenant = storage.scoped(cfgId)` for loop bodies). Background callers in `*Client.ts`, `agentSimulation.ts`, `reactiveMetricWatcher.ts`, `agentTools.ts` legitimately keep the un-scoped legacy variant — they have no request context.
+  - **Guardrail**: New `tests/scopedStorageGuardrail.test.ts` scans `server/routes.ts` and fails if any of the six method names appear on the bare `storage` symbol (i.e. without `.scoped(...)` in front). Also asserts the scoped view exposes every method and that `.scoped()` rejects empty configIds. To intentionally exempt a line, append `// scoped-exempt`.
+  - **Validated**: `npm run check` green; 171/171 tests pass (added 3 new ones). Verified the guardrail by injecting a fake direct call — test failed with the exact "use storage.scoped(...)" message before being restored.
+
 ## Recent Changes (Apr 2026)
 
 - **Default Template for Saved Dashboards (Apr 30 2026, task #114)**:
