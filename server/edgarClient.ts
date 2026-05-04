@@ -202,12 +202,13 @@ export async function searchEdgarCompany(companyName: string): Promise<EdgarFili
   let searchTerm: string;
   if (isShortQuery) {
     const secMatches = await lookupSecTicker(companyName);
-    if (secMatches.length > 0) {
-      searchTerm = `"${secMatches[0].companyName}"`;
-      console.log(`[EDGAR] Short query "${companyName}" → resolved via SEC tickers to "${secMatches[0].companyName}"`);
+    const exactTickerMatch = secMatches.length > 0 && secMatches[0].ticker === companyName.trim().toUpperCase() ? secMatches[0] : null;
+    if (exactTickerMatch) {
+      searchTerm = `"${exactTickerMatch.companyName}"`;
+      console.log(`[EDGAR] Short query "${companyName}" → resolved via SEC ticker to "${exactTickerMatch.companyName}"`);
     } else {
       searchTerm = companyName.trim();
-      console.log(`[EDGAR] Short query "${companyName}" → using unquoted search (no SEC ticker match)`);
+      console.log(`[EDGAR] Short query "${companyName}" → using unquoted search (no exact SEC ticker match)`);
     }
   } else {
     searchTerm = `"${companyName}"`;
