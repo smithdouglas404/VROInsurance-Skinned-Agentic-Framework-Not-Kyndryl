@@ -777,9 +777,9 @@ function DashboardContent() {
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500" />
                 </div>
               ) : (() => {
-                const topLevel = divisions.filter((d: any) => !d.parentId || d.level === 'division');
-                const segments = divisions.filter((d: any) => d.parentId && d.level === 'segment');
-                const hasHierarchy = segments.length > 0;
+                const topLevel = divisions.filter((d: any) => !d.parentId && (d.level === 'segment' || d.level === 'support'));
+                const childDivisions = divisions.filter((d: any) => d.parentId && d.level === 'division');
+                const hasHierarchy = topLevel.length > 0 && childDivisions.length > 0;
 
                 if (!hasHierarchy) {
                   return (
@@ -822,7 +822,7 @@ function DashboardContent() {
                 return (
                   <div className="space-y-4">
                     {topLevel.map((div: any) => {
-                      const childSegments = segments.filter((s: any) => s.parentId === div.id);
+                      const childSegments = childDivisions.filter((s: any) => s.parentId === div.id);
                       return (
                         <div key={div.id} className="rounded-lg border bg-white overflow-hidden" data-testid={`division-group-${div.id}`}>
                           <div 

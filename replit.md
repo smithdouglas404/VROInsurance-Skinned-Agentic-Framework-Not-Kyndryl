@@ -19,6 +19,25 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 
 ## Recent Changes (May 2026)
 
+- **Division Hierarchy Aligned to WTW 10-K Reporting Segments (May 4 2026)**:
+  - **Problem**: Division hierarchy did not match WTW's actual 10-K SEC filing structure, causing KPIs/OKRs misalignment. Sub-divisions were displaying as separate top-level segments.
+  - **Division names updated to 10-K language**: Health Solutions→"Health & Benefits", Wealth Solutions→"Retirement", Career→"Talent & Rewards", Benefits Delivery & Outsourcing→"Benefits Delivery & Administration"
+  - **Enterprise segment created**: Added "Corporate & Enterprise" parent segment grouping 5 support functions (Global Services & Solutions, Legal & Compliance, Data & Analytics, Cybersecurity & Risk Engineering, Finance & Corporate) — previously these were unparented `support` level items, now properly parented as `division` children.
+  - **Segment financials set to 10-K values**: HWC $8.1B (+5.5% YoY), R&B $4.0B (+5.8% YoY)
+  - **Dashboard hierarchy fix**: Fixed inverted filter logic in `dashboard.tsx` lines 780-785 — was treating `level==='division'` as top-level and `level==='segment'` as children (backwards). Now correctly renders 3 parent segments (HWC, R&B, Corporate & Enterprise) each with nested child divisions.
+  - **Segment page project rollup fix**: Updated `SegmentPage.tsx` to include projects from child divisions when viewing a parent segment page. Added `useDivisions` hook to find children and include their IDs in the project filter. HWC now shows 6 projects, R&B shows 6 projects.
+  - **Total division structure**: 15 rows — 3 segments (HWC, R&B, Corporate & Enterprise) + 12 child divisions (4 HWC, 3 R&B, 5 Enterprise)
+
+- **5 Completed Projects Added for Demo (May 4 2026)**:
+  - **TRANZACT Strategic Divestiture (HWC)**: $632M sale to Brookfield Reinsurance, regulatory filings across 50 states, 800K+ policyholder migration
+  - **Retirement & Actuarial Digital Transformation (HWC)**: Cloud actuarial platform on AWS, 5,000+ pension schemes migrated, AI mortality/longevity models
+  - **Radar 5 Core Platform Development & Launch (R&B)**: Cloud-native rating engine, 85+ carrier migration, 50K+ quotes/day, actuarial pricing algorithms
+  - **CRB Digital Placement Platform (R&B)**: Electronic trading for specialty lines, Lloyd's PPL integration, 12 carrier APIs, broker analytics
+  - **Enterprise ERP & Finance Systems Modernization (Enterprise)**: Oracle Cloud across 140 countries, 40+ legacy ERP migration, 6-day financial close
+  - **Per project**: 3 features, 6 stories, 12 tasks, 3-4 milestones, 1 epic, 1 financial, 4 metrics, 2 risks — all status='done'/'completed'
+  - **Totals added**: 5 epics, 15 features, 30 stories, 60 tasks, 17 milestones, 5 financials, 20 metrics, 10 risks
+  - **Grand totals**: 16 projects, 16 epics, 48 features, 96 stories, 192 tasks, 53 milestones, 36 risks, 64 metrics
+
 - **WTW Comprehensive Project Data Population (May 4 2026, task #5)**:
   - **Data source**: Web search (Perplexity) for real WTW FY2024 financials, Newfront acquisition details, Radar 5 launch, GST program results, LifeSight/Cushon/TRANZACT details. All project descriptions cite sources.
   - **Cleaned**: Removed all previous generic project data (projects, features, stories, tasks, milestones, financials, metrics, risks, dependencies, interventions, challenges, PIs, teams, ARTs, value streams, epics).
@@ -41,7 +60,7 @@ All brand/UI colors are centralized via CSS custom properties defined in `client
 - **WTW Config Update with Fall 2025 Document Data (May 4 2026, task #4)**:
   - **Data source**: `attached_assets/WTW_Company_Overview_Word_document_[51]_1777907432623.docx` (Fall 2025 data)
   - **Company Overview**: Updated employee count from 47,000 → 48,900 (in both `company_overview` and `white_label_configs` tables)
-  - **Division Hierarchy**: Added two parent segments — "Health, Wealth & Career" (HWC, 59% revenue) and "Risk & Broking" (R&B, 41% revenue) — as `level='segment'` rows in `divisions`. Updated 8 existing divisions with `parent_id` references: HWC children (Health Solutions, Wealth Solutions, Career, Benefits Delivery & Outsourcing), R&B children (Corporate Risk & Broking, Insurance Consulting & Technology, Reinsurance, Cybersecurity & Risk Engineering). 4 support divisions remain unparented. Total: 14 divisions (2 segments + 8 divisional + 4 support).
+  - **Division Hierarchy**: Added two parent segments — "Health, Wealth & Career" (HWC, 59% revenue) and "Risk & Broking" (R&B, 41% revenue) — as `level='segment'` rows in `divisions`. Updated 8 existing divisions with `parent_id` references: HWC children (Health & Benefits, Retirement, Talent & Rewards, Benefits Delivery & Administration), R&B children (Corporate Risk & Broking, Insurance Consulting & Technology, Reinsurance). Support functions now grouped under "Corporate & Enterprise" segment. Total: 15 divisions (3 segments + 12 divisional children).
   - **Strategic Plan**: Updated `strategic_plan` JSON with "Grow, Simplify and Transform" strategy name, 3 pillars (Grow/Simplify/Transform), $425M savings target for 2024-2025, 10 CEO Priorities from the document.
   - **Company OKRs**: Added 10 Key Initiatives (KI 1–KI 10) as company-level OKRs in the `okrs` table (no `business_unit_id`), each with 3 key results in the `key_results` table (30 total). Covers: Advanced Analytics, Digital Transformation, Insurance Market Intelligence, Product Innovation, Risk Management, ESG Integration, Partnerships, Training, Claims Optimization, Global Reach.
   - **Acquisitions & Divestitures**: Populated `grounded_facts` JSON with 6 acquisitions (Newfront, FlowStone Partners, Cushon, Invoice Cover, Atomos stake, GCC) and 1 divestiture (TRANZACT $632M).

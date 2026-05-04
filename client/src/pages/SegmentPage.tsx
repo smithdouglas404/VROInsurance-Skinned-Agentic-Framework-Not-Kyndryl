@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useAIAlerts, useBenchmarks, useFullDivision, useRiskData } from "@/hooks/useCompanyData";
+import { useAIAlerts, useBenchmarks, useDivisions, useFullDivision, useRiskData } from "@/hooks/useCompanyData";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
@@ -293,6 +293,7 @@ export default function SegmentPage() {
   
   // Fetch all enriched projects (properly mapped with safe/deliverables/etc)
   const { data: enrichedProjects = [], isLoading: isLoadingProjects } = useEnrichedProjects();
+  const { data: allDivisions = [] } = useDivisions();
   
   // Filter to this segment's division
   const segmentNames = segmentNameMapping[segmentKey] || segmentNameMapping['default'] || [];
@@ -304,9 +305,14 @@ export default function SegmentPage() {
       if (divisionId === 'non-motor') variants.add('div-nonmotor');
       if (divisionId === 'bancassurance') variants.add('div-bancassurance');
       if (divisionId.startsWith('div-')) variants.add(divisionId.replace('div-', ''));
+      const childDivs = allDivisions.filter((d: any) => d.parentId === divisionId);
+      for (const child of childDivs) {
+        variants.add(child.id);
+        if (child.id.startsWith('div-')) variants.add(child.id.replace('div-', ''));
+      }
     }
     return variants;
-  }, [divisionId]);
+  }, [divisionId, allDivisions]);
   const segmentProjects = useMemo(() => {
     if (allDivisionIdVariants.size > 0) {
       const byDivision = enrichedProjects.filter(p => allDivisionIdVariants.has(p.divisionId || ''));
