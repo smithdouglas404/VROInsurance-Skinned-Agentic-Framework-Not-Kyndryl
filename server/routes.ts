@@ -7533,15 +7533,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           });
         }
       }
-      sourceCounts["FMP"] = fmpResults.length;
+      sourceCounts["FMP"] = candidates.length;
 
       const trimmedQuery = searchQuery.trim();
       const looksLikeTicker = /^[A-Za-z]{1,5}$/.test(trimmedQuery);
       if (looksLikeTicker) {
         try {
           const secMatches = await lookupSecTicker(trimmedQuery.toUpperCase());
+          const exactMatch = secMatches.length > 0 && secMatches[0].ticker === trimmedQuery.toUpperCase() ? [secMatches[0]] : [];
           let secAdded = 0;
-          for (const m of secMatches) {
+          for (const m of exactMatch) {
             const key = m.companyName.toLowerCase();
             if (!seen.has(key)) {
               seen.add(key);
@@ -7556,8 +7557,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             }
           }
           sourceCounts["SEC Ticker"] = secAdded;
-          if (secMatches.length > 0) {
-            console.log(`[CompanySearch] SEC ticker lookup: ${secMatches.length} match(es), ${secAdded} new`);
+          if (exactMatch.length > 0) {
+            console.log(`[CompanySearch] SEC ticker lookup: exact match for "${trimmedQuery.toUpperCase()}" → ${exactMatch[0].companyName}`);
           }
         } catch (e) {
           console.log(`[CompanySearch] SEC ticker lookup failed (non-fatal):`, e);
