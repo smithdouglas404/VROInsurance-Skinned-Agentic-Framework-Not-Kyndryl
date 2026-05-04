@@ -41,6 +41,8 @@ async function fmpFetch(path: string): Promise<any | null> {
   } catch (err: any) {
     if (err?.name === "AbortError") {
       console.warn("[FMP] Request timed out");
+    } else {
+      console.warn(`[FMP] Network error: ${err?.message || err}`);
     }
     return null;
   } finally {
@@ -147,6 +149,8 @@ const KNOWN_TICKERS: Record<string, string> = {
   "amazon": "AMZN",
   "alphabet": "GOOGL",
   "google": "GOOGL",
+  "goog": "GOOGL",
+  "googl": "GOOGL",
   "meta": "META",
   "meta platforms": "META",
   "facebook": "META",
