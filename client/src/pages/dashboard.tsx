@@ -55,6 +55,7 @@ import { useAIAlerts, useClimateData, useRiskData } from "@/hooks/useCompanyData
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { PodcastPlayer } from "@/components/PodcastPlayer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
+import { MAActivityPanel, ExtendedLeadershipPanel } from "@/components/CompanyProfilePanel";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { Globe, Radio } from "lucide-react";
 import { MobileMenuButton } from "@/components/AgentSidebar";
@@ -931,6 +932,28 @@ function DashboardContent() {
                 </div>
               </div>
             </div>
+
+            <CollapsibleSection
+              storageKey="portfolios-leadership-team"
+              defaultExpanded={true}
+              icon={<Briefcase className="h-4 w-4 text-blue-600" />}
+              title="Leadership Team"
+              summary="Core executives & extended technology leaders"
+              data-testid="collapsible-leadership-team"
+            >
+              <ExtendedLeadershipPanel />
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              storageKey="portfolios-ma-activity"
+              defaultExpanded={true}
+              icon={<TrendingUp className="h-4 w-4 text-green-600" />}
+              title="M&A Activity"
+              summary="Recent acquisitions & divestitures"
+              data-testid="collapsible-ma-activity"
+            >
+              <MAActivityPanel />
+            </CollapsibleSection>
 
             {/* Autonomous Risk Mitigation */}
             <AutonomousRiskAgent onNavigateToProject={(id) => navigate(`/project/${id}`)} />

@@ -63,6 +63,40 @@ export interface SustainabilityConfig {
   climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
 }
 
+export interface AcquisitionConfig {
+  name: string;
+  announced?: string;
+  completed?: string;
+  date?: string;
+  location?: string;
+  description?: string;
+  rationale?: string;
+}
+
+export interface DivestitureConfig {
+  name: string;
+  date?: string;
+  value?: string;
+  description?: string;
+}
+
+export interface AdditionalExecutiveConfig {
+  title: string;
+  name: string;
+  location?: string;
+  focus?: string;
+  since?: string;
+}
+
+export interface GroundedFactsConfig {
+  acquisitions?: AcquisitionConfig[];
+  divestitures?: DivestitureConfig[];
+  additionalExecutives?: AdditionalExecutiveConfig[];
+  keyBusinessChallenges?: string[];
+  rebranding?: string;
+  strategicOfferings?: string[];
+}
+
 export interface ProjectConfig {
   id: string;
   name: string;
@@ -106,6 +140,7 @@ export interface CompanyConfig {
   strategicPlan: StrategicPlanConfig;
   sustainabilityData: SustainabilityConfig;
   projects: ProjectConfig[];
+  groundedFacts?: GroundedFactsConfig;
   leadershipInsights?: Array<{
     leader: string;
     role: string;
@@ -206,6 +241,17 @@ function parseConfig(raw: any): CompanyConfig {
   const projectsData = typeof raw.projectsData === "string"
     ? JSON.parse(raw.projectsData || "[]")
     : (raw.projectsData || []);
+  const groundedFactsRaw = typeof raw.groundedFacts === "string"
+    ? (() => { try { return JSON.parse(raw.groundedFacts || "{}"); } catch { return {}; } })()
+    : (raw.groundedFacts || {});
+  const groundedFacts: GroundedFactsConfig = {
+    acquisitions: Array.isArray(groundedFactsRaw.acquisitions) ? groundedFactsRaw.acquisitions : undefined,
+    divestitures: Array.isArray(groundedFactsRaw.divestitures) ? groundedFactsRaw.divestitures : undefined,
+    additionalExecutives: Array.isArray(groundedFactsRaw.additionalExecutives) ? groundedFactsRaw.additionalExecutives : undefined,
+    keyBusinessChallenges: Array.isArray(groundedFactsRaw.keyBusinessChallenges) ? groundedFactsRaw.keyBusinessChallenges : undefined,
+    rebranding: typeof groundedFactsRaw.rebranding === "string" ? groundedFactsRaw.rebranding : undefined,
+    strategicOfferings: Array.isArray(groundedFactsRaw.strategicOfferings) ? groundedFactsRaw.strategicOfferings : undefined,
+  };
 
   return {
     id: raw.id || "default",
@@ -230,6 +276,7 @@ function parseConfig(raw: any): CompanyConfig {
     strategicPlan: strategicPlan.name ? strategicPlan : (aiResearch.strategicPlan || DEFAULT_COMPANY_CONFIG.strategicPlan),
     sustainabilityData: sustainabilityData.esgRating ? sustainabilityData : (aiResearch.sustainabilityData || DEFAULT_COMPANY_CONFIG.sustainabilityData),
     projects: projectsData.length > 0 ? projectsData : (aiResearch.projects || []),
+    groundedFacts,
     leadershipInsights: aiResearch.leadershipInsights,
     competitors: parseCompetitors(raw.competitors) || aiResearch.competitors || [],
     regulatoryBody: raw.regulatoryBody || aiResearch.regulatoryBody,
