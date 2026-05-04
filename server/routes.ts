@@ -8629,5 +8629,15 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
+  app.post("/api/admin/migrations/wtw-fall2025", requireAdmin(), async (_req, res) => {
+    try {
+      const { applyWtwFall2025Update } = await import("./migrations/wtw-fall2025-update");
+      const result = await applyWtwFall2025Update();
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
+  });
+
   return httpServer;
 }

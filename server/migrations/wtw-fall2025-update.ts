@@ -38,7 +38,7 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
     financialTargets: {
       savingsTarget: "$425M",
       savingsTimeline: "2024-2025",
-      revenueTarget: "Over $9B",
+      revenueTarget: "$9.9B",
       marginTarget: "23%+ adjusted operating margin",
       focusAreas: [
         "Real estate rationalization",
@@ -156,7 +156,7 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
   changes.push("divisions: added HWC and R&B parent segments");
 
   const hwcChildren = [`${CFG}-div-0`, `${CFG}-div-1`, `${CFG}-div-2`, `${CFG}-div-5`];
-  const rbChildren = [`${CFG}-div-3`, `${CFG}-div-4`, `${CFG}-div-6`, `${CFG}-div-10`];
+  const rbChildren = [`${CFG}-div-3`, `${CFG}-div-4`, `${CFG}-div-6`];
 
   await db.update(divisions)
     .set({ parentId: `${CFG}-seg-hwc`, level: "division" })
@@ -165,7 +165,7 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
   await db.update(divisions)
     .set({ parentId: `${CFG}-seg-rb`, level: "division" })
     .where(and(inArray(divisions.id, rbChildren), eq(divisions.configId, CFG)));
-  changes.push("divisions: linked 8 children to HWC/R&B parents");
+  changes.push("divisions: linked 7 children to HWC(4)/R&B(3) parents; div-10 remains standalone support");
 
   const kiObjectives = [
     { id: `${CFG}-ki-1`, objective: "KI 1: Advanced Analytics — Leverage data analytics and modeling to provide insurers with risk assessment and underwriting insights, optimizing pricing strategies", priority: "Digital Transformation", owner: "CTO" },
@@ -303,8 +303,7 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
 
   await db.update(divisions)
     .set({
-      ceo: "Kate Harb / Haibo Lu",
-      description: "Enterprise data platforms, advanced analytics, AI/ML capabilities, and data strategy. Led by Chief Data Strategy Kate Harb (UK) and Haibo Lu."
+      description: "Enterprise data platforms, advanced analytics, AI/ML capabilities, and data strategy. Kate Harb serves as Chief Data Strategy (UK), driving enterprise data governance and analytics modernization."
     })
     .where(and(eq(divisions.id, `${CFG}-div-9`), eq(divisions.configId, CFG)));
 
@@ -320,7 +319,7 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
       description: "Cyber risk consulting, risk engineering, security advisory, and digital platform integration. Supports Dermot Sargent (Global Digital Platforms Leader) vision for InsurTech solutions."
     })
     .where(and(eq(divisions.id, `${CFG}-div-10`), eq(divisions.configId, CFG)));
-  changes.push("divisions: CTO/CDO/Digital Platforms leader assignments on div-7, div-9, div-10");
+  changes.push("divisions: CTO assignment on div-7, Kate Harb (CDO) reference on div-9, Digital Platforms leader on div-10");
 
   const businessChallengeRisks = [
     { divisionId: `${CFG}-div-1`, type: "Market Volatility", level: "high", description: "Fluctuations in financial markets impact investment performance, making it challenging to deliver consistent returns and meet client expectations in retirement and investment advisory", mitigation: "Diversified portfolio strategies, dynamic asset-liability modeling, expanded delegated investment solutions with hedging capabilities", configId: CFG },
