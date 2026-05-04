@@ -7535,29 +7535,34 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       sourceCounts["FMP"] = fmpResults.length;
 
-      try {
-        const secMatches = await lookupSecTicker(searchQuery);
-        let secAdded = 0;
-        for (const m of secMatches) {
-          const key = m.companyName.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            candidates.push({
-              name: m.companyName,
-              ticker: m.ticker,
-              exchange: "SEC (CIK: " + m.cik + ")",
-              currency: "USD",
-              source: "SEC Ticker" as CandidateSource,
-            });
-            secAdded++;
+      const looksLikeTicker = /^[A-Z]{1,5}$/.test(searchQuery.trim());
+      if (looksLikeTicker) {
+        try {
+          const secMatches = await lookupSecTicker(searchQuery);
+          let secAdded = 0;
+          for (const m of secMatches) {
+            const key = m.companyName.toLowerCase();
+            if (!seen.has(key)) {
+              seen.add(key);
+              candidates.push({
+                name: m.companyName,
+                ticker: m.ticker,
+                exchange: "SEC (CIK: " + m.cik + ")",
+                currency: "USD",
+                source: "SEC Ticker" as CandidateSource,
+              });
+              secAdded++;
+            }
           }
+          sourceCounts["SEC Ticker"] = secAdded;
+          if (secMatches.length > 0) {
+            console.log(`[CompanySearch] SEC ticker lookup: ${secMatches.length} match(es), ${secAdded} new`);
+          }
+        } catch (e) {
+          console.log(`[CompanySearch] SEC ticker lookup failed (non-fatal):`, e);
+          sourceCounts["SEC Ticker"] = 0;
         }
-        sourceCounts["SEC Ticker"] = secAdded;
-        if (secMatches.length > 0) {
-          console.log(`[CompanySearch] SEC ticker lookup: ${secMatches.length} match(es), ${secAdded} new`);
-        }
-      } catch (e) {
-        console.log(`[CompanySearch] SEC ticker lookup failed (non-fatal):`, e);
+      } else {
         sourceCounts["SEC Ticker"] = 0;
       }
 
