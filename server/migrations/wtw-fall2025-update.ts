@@ -342,6 +342,43 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
   }
   changes.push("division_risks: 10 business challenges distributed as risks across relevant divisions");
 
+  const aiResearchPatches: Record<string, unknown> = {
+    employees: 48900,
+    strategicPlan: {
+      name: "Grow, Simplify and Transform",
+      period: "2024-2026",
+      pillars: [
+        { name: "Grow", description: "Drive sustainable growth by expanding market presence, diversifying service offerings, and accelerating M&A activity in high-growth sectors" },
+        { name: "Simplify", description: "Real estate rationalization, process optimization, and reducing reliance on low-margin assets to improve operational efficiency and margins" },
+        { name: "Transform", description: "Technology modernization, AI integration into claims/HR services, digital transformation, and ESG/climate risk consulting capabilities" }
+      ],
+      financialTargets: {
+        savingsTarget: "$425M",
+        savingsTimeline: "2024-2025",
+        revenueTarget: "$9.9B",
+        marginTarget: "23%+ adjusted operating margin",
+        focusAreas: ["Real estate rationalization", "Technology modernization", "Process optimization", "AI-driven specialty brokerage", "ESG/Climate risk consulting"]
+      },
+      ceoPriorities: [
+        "Client-Centric Innovation", "Growth and Market Expansion", "Digital Transformation", "Talent Development", "Sustainability and Corporate Responsibility",
+        "Operational Efficiency", "Risk Management Leadership", "Strategic Partnerships", "Adaptability to Market Change", "Stakeholder Engagement"
+      ]
+    },
+    acquisitions: groundedFacts.acquisitions,
+    divestitures: groundedFacts.divestitures,
+    additionalExecutives: groundedFacts.additionalExecutives,
+    businessChallenges: groundedFacts.keyBusinessChallenges
+  };
+
+  for (const [key, value] of Object.entries(aiResearchPatches)) {
+    await db.execute(sql`
+      UPDATE white_label_configs
+      SET ai_research_data = jsonb_set(ai_research_data::jsonb, ${`{${key}}`}::text[], ${JSON.stringify(value)}::jsonb)::text
+      WHERE id = ${CFG}
+    `);
+  }
+  changes.push("aiResearchData: patched employees, strategicPlan, acquisitions, divestitures, additionalExecutives, businessChallenges");
+
   return {
     success: true,
     summary: `WTW Fall 2025 update applied:\n${changes.map(c => `  - ${c}`).join("\n")}`
