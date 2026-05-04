@@ -4929,7 +4929,155 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
       }
 
-      const allInsights = [...dbAlerts, ...generatedAlerts];
+      // ---- Curated WTW demo alerts (gated to WTW tenant only) ----
+      const WTW_CFG = '1e6aa80a-cbe0-4b04-86f6-00b7623d085e';
+      const curatedAlerts: AIAlertResponse[] = [];
+      if (cfgId === WTW_CFG) {
+        const now = new Date();
+        curatedAlerts.push(
+          {
+            id: 'wtw-curated-newfront',
+            type: 'recommendation',
+            severity: 'warning',
+            title: 'Newfront Integration — Producer Attrition Trending Above Plan',
+            description: 'Q1 voluntary producer attrition in the acquired Newfront book is running at 8.4% vs. 6.0% retention assumption baked into the deal model. Three top-quartile producers signaled retention concerns in the last 30 days.',
+            metric: 'Producer Retention',
+            value: '91.6% (target 94%)',
+            prediction: 'If attrition holds at current pace through Q2, deal IRR slips ~120 bps and 2026 commission revenue lands roughly $14M below underwritten plan.',
+            recommendation: 'Activate retention package for top-25 producer cohort within 14 days. CRB to align comp grid with Newfront tech-stack roadmap to neutralize the two main attrition drivers cited in exit interviews.',
+            targetPersona: 'Adam Garrard (CRB) / TMO Lead',
+            division: 'Corporate Risk & Broking',
+            timestamp: now,
+            confidence: 87,
+            source: 'M&A Integration Tracker',
+            actions: [
+              { label: 'Open Newfront Workstream', type: 'primary' },
+              { label: 'Retention Package Brief', type: 'secondary' },
+            ],
+            notifications: [
+              { recipient: 'Adam Garrard', channel: 'email' },
+              { recipient: 'TMO Lead', channel: 'teams' },
+            ],
+          },
+          {
+            id: 'wtw-curated-gst-savings',
+            type: 'prediction',
+            severity: 'critical',
+            title: 'Grow, Simplify & Transform — $425M Savings Run-Rate Trailing by $38M',
+            description: 'Cumulative annualized savings stand at $387M against the $425M end-of-program commitment. Real estate rationalization is on plan; technology consolidation and offshoring waves are the principal drag.',
+            metric: 'GST Run-Rate Savings',
+            value: '$387M (91% of target)',
+            prediction: 'Without an additional intervention by mid-Q2, the program closes the year ~$38M short. That gap directly compresses the 23%+ adjusted operating margin commitment by ~50 bps.',
+            recommendation: 'Re-sequence GSS technology consolidation to pull two Q4 waves into Q3. Pair with finance-led validation of the Manila and Mumbai offshoring case to lock in run-rate before year-end count.',
+            targetPersona: 'Andrew Krasner (CFO) / Matt Furman (GSS)',
+            division: 'Global Services & Solutions',
+            timestamp: now,
+            confidence: 92,
+            source: 'Transformation Value Engine',
+            actions: [
+              { label: 'Open GST Tracker', type: 'primary' },
+              { label: 'Re-Sequence Plan', type: 'secondary' },
+            ],
+            notifications: [
+              { recipient: 'Andrew Krasner', channel: 'email' },
+              { recipient: 'Matt Furman', channel: 'teams' },
+            ],
+          },
+          {
+            id: 'wtw-curated-tranzact',
+            type: 'recommendation',
+            severity: 'warning',
+            title: 'TRANZACT Divestiture — TSA Exit Slipping by ~6 Weeks',
+            description: 'Two of seven Transition Services Agreements (payroll, contact-center telephony) are tracking 4-6 weeks beyond the planned exit window. Buyer IT readiness is the principal blocker, not WTW dependency.',
+            metric: 'TSA Exit Progress',
+            value: '5/7 on plan',
+            prediction: 'Each additional month of TSA coverage costs ~$0.9M in stranded cost and delays the $1.0B+ proceeds-driven balance-sheet redeployment narrative for the Q3 earnings call.',
+            recommendation: 'Escalate to buyer CIO with a joint 30-day cutover plan. In parallel, model a fee uplift on extended TSAs so the carry cost is recovered rather than absorbed.',
+            targetPersona: 'Andrew Krasner (CFO) / TMO Lead',
+            division: 'Benefits Delivery & Administration',
+            timestamp: now,
+            confidence: 84,
+            source: 'Divestiture PMO',
+            actions: [
+              { label: 'Open TRANZACT Workstream', type: 'primary' },
+              { label: 'TSA Exit Tracker', type: 'secondary' },
+            ],
+            notifications: [
+              { recipient: 'Andrew Krasner', channel: 'email' },
+            ],
+          },
+          {
+            id: 'wtw-curated-cushon',
+            type: 'success',
+            severity: 'success',
+            title: 'Cushon Integration — DC Master Trust Net Flows Beating Plan',
+            description: 'Workplace savings net inflows are tracking 18% ahead of the integration business case. LifeSight + Cushon combined AUM crossed £18.4B in April, four months ahead of the synergy schedule.',
+            metric: 'DC Net Inflows',
+            value: '+18% vs. plan',
+            prediction: 'At current trajectory, Retirement segment delivers an additional ~£6M of fee revenue in 2026 above the integration model, with margin expansion of 60-80 bps.',
+            recommendation: 'Lock in the over-performance by accelerating the planned advisor-led adviser distribution channel into Q3 rather than Q4. Codify the Cushon onboarding playbook for use in future bolt-ons.',
+            targetPersona: 'Mark Elliot (Retirement) / Julie Gebauer (HWC)',
+            division: 'Retirement',
+            timestamp: now,
+            confidence: 90,
+            source: 'Integration Value Engine',
+            actions: [
+              { label: 'View Retirement Portfolio', type: 'primary' },
+              { label: 'Share Playbook', type: 'secondary' },
+            ],
+            notifications: [],
+          },
+          {
+            id: 'wtw-curated-radar5',
+            type: 'recommendation',
+            severity: 'warning',
+            title: 'Radar 5 Launch — Client Migration Capacity Constrained',
+            description: 'Radar 5 platform readiness is GREEN, but the migration squad can absorb 6 carrier migrations per quarter against a backlog of 14 contracted go-lives in H2. Bottleneck is implementation engineering, not product.',
+            metric: 'Migration Throughput',
+            value: '6/qtr vs. 14 demand',
+            prediction: 'Without added capacity, eight contracted carriers slip into 2027 — putting roughly £9M of recurring software revenue at risk and eroding the launch narrative.',
+            recommendation: 'Stand up a partner-led migration cell with two of our existing systems-integrator partners under a fixed-price-per-migration model. Sequence the Tier-1 carriers in-house, partner-deliver the Tier-2/3.',
+            targetPersona: 'Anne Bodnar (ICT) / CTO',
+            division: 'Insurance Consulting & Technology',
+            timestamp: now,
+            confidence: 86,
+            source: 'Delivery Capacity Engine',
+            actions: [
+              { label: 'View Radar 5 Plan', type: 'primary' },
+              { label: 'Partner Cell Brief', type: 'secondary' },
+            ],
+            notifications: [
+              { recipient: 'Anne Bodnar', channel: 'email' },
+            ],
+          },
+          {
+            id: 'wtw-curated-cyber',
+            type: 'prediction',
+            severity: 'critical',
+            title: 'Zero-Trust Program — Two Crown-Jewel Systems Behind Hardening Schedule',
+            description: 'Phase-2 zero-trust rollout has hardened 11 of 13 crown-jewel systems. The two outstanding (broking placement and global benefits administration) are the highest-impact in the residual-risk model.',
+            metric: 'Crown-Jewel Coverage',
+            value: '11/13 hardened',
+            prediction: 'The two outstanding systems carry an estimated $42M expected loss exposure in the cyber loss model. Each additional quarter of delay raises annualized expected loss by ~$3.5M.',
+            recommendation: 'Bring forward identity segmentation on both systems by re-prioritizing the broader IAM modernization wave. Engage the cyber underwriting team to align disclosure for the 2026 cyber tower renewal.',
+            targetPersona: 'Scott Shackelford (Cyber) / CISO',
+            division: 'Cybersecurity & Risk Engineering',
+            timestamp: now,
+            confidence: 89,
+            source: 'Cyber Risk Engine',
+            actions: [
+              { label: 'Open Cyber Roadmap', type: 'primary' },
+              { label: 'Re-Prioritization Brief', type: 'secondary' },
+            ],
+            notifications: [
+              { recipient: 'Scott Shackelford', channel: 'email' },
+              { recipient: 'CISO', channel: 'teams' },
+            ],
+          },
+        );
+      }
+
+      const allInsights = [...curatedAlerts, ...dbAlerts, ...generatedAlerts];
       const severityOrder: Record<string, number> = { critical: 0, high: 1, warning: 2, medium: 3, info: 4, low: 5, success: 6 };
       allInsights.sort((a, b) => (severityOrder[a.severity] ?? 4) - (severityOrder[b.severity] ?? 4));
       

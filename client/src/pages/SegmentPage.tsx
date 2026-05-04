@@ -108,6 +108,10 @@ const segmentNameMapping: Record<string, string[]> = {
   'div-bancassurance': ['Distribution'],
   'corporate': ['Corporate & Holding'],
   'div-corporate': ['Corporate & Holding'],
+  // WTW reportable segments → constituent division names (used to filter AI alerts)
+  'seg-rb': ['Risk & Broking', 'Corporate Risk & Broking', 'Reinsurance', 'Insurance Consulting & Technology'],
+  'seg-hwc': ['Health, Wealth & Career', 'Health & Benefits', 'Retirement', 'Talent & Rewards', 'Benefits Delivery & Administration'],
+  'seg-enterprise': ['Corporate & Enterprise', 'Enterprise', 'Cybersecurity & Risk Engineering', 'Data & Analytics', 'Global Services & Solutions', 'Finance & Corporate', 'Legal & Compliance'],
   'default': ['Motor Insurance', 'Non-Motor Insurance', 'Health Insurance', 'Life Insurance', 'Agency Network', 'Distribution', 'Corporate & Holding']
 };
 
@@ -205,7 +209,13 @@ const divIdToSlug: Record<string, string> = {
 };
 
 function resolveSegmentKey(id: string): string {
-  return legacySlugs[id] || divIdToSlug[id] || id;
+  if (legacySlugs[id]) return legacySlugs[id];
+  if (divIdToSlug[id]) return divIdToSlug[id];
+  // Strip optional config UUID prefix and return the trailing seg-*/div-* slug
+  // e.g. "1e6aa80a-...-seg-rb" -> "seg-rb", "1e6aa80a-...-div-3" -> "div-3"
+  const tailMatch = id.match(/(seg-[a-z0-9-]+|div-[a-z0-9-]+)$/i);
+  if (tailMatch) return tailMatch[1];
+  return id;
 }
 
 // Helper to parse keyResults JSON string
