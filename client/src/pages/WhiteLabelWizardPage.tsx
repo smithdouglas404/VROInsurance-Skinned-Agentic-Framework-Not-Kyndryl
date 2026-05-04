@@ -438,9 +438,11 @@ export default function WhiteLabelWizardPage() {
     setUploadedFiles(prev => prev.filter((_, i) => i !== index));
   }, []);
 
-  const handleStartResearch = () => {
-    if (companyName.trim()) {
-      researchMutation.mutate(companyName.trim());
+  const handleStartResearch = (nameOverride?: string) => {
+    const name = (nameOverride || companyName).trim();
+    if (name) {
+      setCompanyName(name);
+      researchMutation.mutate(name);
     }
   };
 
@@ -1270,7 +1272,7 @@ function Step1CompanyInput({
   setCompanyName: (v: string) => void;
   logoPreview: string | null;
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onNext: () => void;
+  onNext: (nameOverride?: string) => void;
   onBack: () => void;
   isLoading: boolean;
   error?: string;
@@ -1322,6 +1324,14 @@ function Step1CompanyInput({
   const handleSelectCandidate = (c: CompanyCandidate) => {
     setSelectedCandidate(c);
     setCompanyName(c.name);
+  };
+
+  const handleProceedWithSearchName = () => {
+    const name = searchQuery.trim();
+    if (name) {
+      setCompanyName(name);
+      onNext(name);
+    }
   };
 
   return (
@@ -1420,7 +1430,25 @@ function Step1CompanyInput({
           {hasSearched && candidates.length === 0 && !searchError && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
               <p className="text-sm text-slate-600 mb-2">No matches found for "{searchQuery.trim()}"</p>
-              <p className="text-xs text-slate-500">Try a different spelling, the parent company name, or a stock ticker symbol.</p>
+              <p className="text-xs text-slate-500 mb-4">Try a different spelling, the parent company name, or a stock ticker symbol.</p>
+              <div className="border-t border-slate-200 pt-4">
+                <p className="text-sm font-medium text-slate-700 mb-3">Or continue with this company name:</p>
+                <button
+                  onClick={handleProceedWithSearchName}
+                  disabled={isLoading || !searchQuery.trim()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-medium transition-all"
+                  data-testid="button-proceed-not-found"
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Brain className="w-4 h-4" />
+                  )}
+                  Research "{searchQuery.trim()}" with AI
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <p className="text-xs text-slate-400 mt-2">The AI will research using this name. You can also upload documents in the next step.</p>
+              </div>
             </div>
           )}
 
@@ -1502,7 +1530,7 @@ function Step1CompanyInput({
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
             <button
-              onClick={onNext}
+              onClick={() => onNext()}
               disabled={!selectedCandidate || isLoading}
               className="flex-[2] py-4 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all text-white"
               data-testid="button-start-research"
