@@ -61,9 +61,7 @@ export async function lookupSecTicker(query: string): Promise<SecTickerMatch[]> 
   if (exact) {
     results.push({
       ticker: exact.ticker,
-      companyName: exact.title.split(/\s+/).map(w =>
-        w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
-      ).join(" "),
+      companyName: exact.title,
       cik: String(exact.cik_str),
     });
   }
@@ -76,9 +74,7 @@ export async function lookupSecTicker(query: string): Promise<SecTickerMatch[]> 
       if (title.includes(lowerQuery) && !(exact && entry.ticker === exact.ticker)) {
         results.push({
           ticker: entry.ticker,
-          companyName: entry.title.split(/\s+/).map(w =>
-            w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
-          ).join(" "),
+          companyName: entry.title,
           cik: String(entry.cik_str),
         });
         count++;
