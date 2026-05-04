@@ -285,6 +285,64 @@ export async function applyWtwFall2025Update(): Promise<{ success: boolean; summ
   }
   changes.push("division_risks: 4 risks for HWC and R&B segments");
 
+  await db.update(divisionKpis)
+    .set({ target2025: "425", value2024: "280" })
+    .where(and(eq(divisionKpis.divisionId, `${CFG}-div-7`), eq(divisionKpis.name, "Cost Reduction"), eq(divisionKpis.configId, CFG)));
+
+  await db.update(divisionOkrs)
+    .set({
+      objective: "Drive operational transformation delivering $425M in savings through real estate rationalization, technology modernization, and process optimization",
+      keyResults: JSON.stringify([
+        { result: "Achieve $425M in cumulative run-rate savings by end of 2025", progress: 0 },
+        { result: "Migrate 80% of workloads to cloud", progress: 0 },
+        { result: "Deploy GenAI productivity tools across all segments", progress: 0 }
+      ])
+    })
+    .where(and(eq(divisionOkrs.divisionId, `${CFG}-div-7`), eq(divisionOkrs.configId, CFG)));
+  changes.push("div-7 (Global Services): KPI/OKR updated with $425M savings target");
+
+  await db.update(divisions)
+    .set({
+      ceo: "Kate Harb / Haibo Lu",
+      description: "Enterprise data platforms, advanced analytics, AI/ML capabilities, and data strategy. Led by Chief Data Strategy Kate Harb (UK) and Haibo Lu."
+    })
+    .where(and(eq(divisions.id, `${CFG}-div-9`), eq(divisions.configId, CFG)));
+
+  await db.update(divisions)
+    .set({
+      ceo: "Matt Furman / Srini Surapaneni (CTO)",
+      description: "Shared services, technology infrastructure, operational excellence, real estate rationalization, and $425M Grow, Simplify and Transform savings delivery. CTO Srini Surapaneni drives technology modernization."
+    })
+    .where(and(eq(divisions.id, `${CFG}-div-7`), eq(divisions.configId, CFG)));
+
+  await db.update(divisions)
+    .set({
+      description: "Cyber risk consulting, risk engineering, security advisory, and digital platform integration. Supports Dermot Sargent (Global Digital Platforms Leader) vision for InsurTech solutions."
+    })
+    .where(and(eq(divisions.id, `${CFG}-div-10`), eq(divisions.configId, CFG)));
+  changes.push("divisions: CTO/CDO/Digital Platforms leader assignments on div-7, div-9, div-10");
+
+  const businessChallengeRisks = [
+    { divisionId: `${CFG}-div-1`, type: "Market Volatility", level: "high", description: "Fluctuations in financial markets impact investment performance, making it challenging to deliver consistent returns and meet client expectations in retirement and investment advisory", mitigation: "Diversified portfolio strategies, dynamic asset-liability modeling, expanded delegated investment solutions with hedging capabilities", configId: CFG },
+    { divisionId: `${CFG}-div-4`, type: "Regulatory Change Pressure", level: "high", description: "Insurance industry subject to evolving regulations across 140+ countries requiring significant adjustments to compliance processes, pricing models, and advisory offerings", mitigation: "Regulatory change monitoring platform, proactive engagement with regulators, IFRS 17/Solvency II specialized advisory teams", configId: CFG },
+    { divisionId: `${CFG}-div-3`, type: "InsurTech Disruption", level: "high", description: "Rapid InsurTech and FinTech advancements create competitive pressure. Must constantly innovate and adopt new technologies to remain relevant in commercial risk broking", mitigation: "Newfront acquisition for agentic AI capabilities, unified global placement platform, strategic InsurTech partnerships", configId: CFG },
+    { divisionId: `${CFG}-div-2`, type: "Talent War in Advisory", level: "high", description: "Attracting and retaining skilled advisory professionals is fierce. Shortage of talent in compensation, rewards, and workforce analytics hinders ability to deliver high-quality services", mitigation: "Skills-based build strategy, personalized total rewards via digital platforms, investment in training and certification programs", configId: CFG },
+    { divisionId: `${CFG}-div-0`, type: "Rising Client Sophistication", level: "medium", description: "Clients becoming more sophisticated and demanding personalized health benefits services. Investments in resources, technology, and customized solutions can be costly", mitigation: "Digital health platform modernization, AI-powered benefits analytics, modular service architecture for client customization", configId: CFG },
+    { divisionId: `${CFG}-div-1`, type: "ESG Integration Complexity", level: "medium", description: "Growing importance of ESG factors in investment advisory is resource-intensive and complex. Must integrate ESG scoring across all investment mandates", mitigation: "ESG risk assessment frameworks, dedicated sustainability consulting team, industry consortium participation for standard-setting", configId: CFG },
+    { divisionId: `${CFG}-div-11`, type: "Macroeconomic Headwinds", level: "high", description: "Economic downturns, geopolitical tensions, and macroeconomic factors impact client demand and investment strategies, affecting revenue growth and profitability across all segments", mitigation: "Geographic diversification across 140+ countries, counter-cyclical service mix, disciplined cost management and M&A strategy", configId: CFG },
+    { divisionId: `${CFG}-div-11`, type: "M&A Integration Risk", level: "high", description: "Active M&A program (Newfront, FlowStone, Cushon, Invoice Cover, GCC) creates integration challenges with different cultures, systems, and processes impacting operational efficiency", mitigation: "Dedicated integration PMO, phased technology migration, cultural alignment programs, post-merger synergy tracking against $425M target", configId: CFG },
+    { divisionId: `${CFG}-div-10`, type: "Enterprise Cyber Threat", level: "high", description: "Increased reliance on digital solutions faces heightened cybersecurity threats. Protecting sensitive client data and maintaining trust is crucial for business relationships", mitigation: "Zero-trust architecture, continuous penetration testing, dedicated cyber risk engineering team, client data encryption at rest and in transit", configId: CFG },
+    { divisionId: `${CFG}-div-6`, type: "Competitive Market Pressure", level: "medium", description: "Advisory and reinsurance broking markets are highly competitive. Must differentiate through unique offerings, technology-enabled placement, and exceptional client service", mitigation: "Reinsurance JV re-entry for treaty broking, parametric insurance analytics, capital markets advisory expansion in Asia-Pacific", configId: CFG }
+  ];
+
+  for (const risk of businessChallengeRisks) {
+    const existing = await db.select().from(divisionRisks).where(and(eq(divisionRisks.divisionId, risk.divisionId), eq(divisionRisks.type, risk.type), eq(divisionRisks.configId, CFG)));
+    if (existing.length === 0) {
+      await db.insert(divisionRisks).values(risk);
+    }
+  }
+  changes.push("division_risks: 10 business challenges distributed as risks across relevant divisions");
+
   return {
     success: true,
     summary: `WTW Fall 2025 update applied:\n${changes.map(c => `  - ${c}`).join("\n")}`
