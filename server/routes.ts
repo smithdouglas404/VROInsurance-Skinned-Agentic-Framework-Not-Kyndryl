@@ -7535,10 +7535,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       sourceCounts["FMP"] = fmpResults.length;
 
-      const looksLikeTicker = /^[A-Z]{1,5}$/.test(searchQuery.trim());
+      const trimmedQuery = searchQuery.trim();
+      const looksLikeTicker = /^[A-Za-z]{1,5}$/.test(trimmedQuery);
       if (looksLikeTicker) {
         try {
-          const secMatches = await lookupSecTicker(searchQuery);
+          const secMatches = await lookupSecTicker(trimmedQuery.toUpperCase());
           let secAdded = 0;
           for (const m of secMatches) {
             const key = m.companyName.toLowerCase();
