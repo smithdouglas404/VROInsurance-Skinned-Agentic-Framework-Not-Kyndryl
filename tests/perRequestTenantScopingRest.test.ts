@@ -13,7 +13,7 @@ import type { AddressInfo } from 'net';
 import { inArray } from 'drizzle-orm';
 
 import { db } from '../server/db.ts';
-import { whiteLabelConfigs, projects } from '../shared/schema.ts';
+import { whiteLabelConfigs, projects, okrs } from '../shared/schema.ts';
 import { invalidateConfigCache } from '../server/storage.ts';
 import { registerRoutes } from '../server/routes.ts';
 
@@ -24,6 +24,8 @@ const cfgIdA = `rest-tenant-a-${tag}`;
 const cfgIdB = `rest-tenant-b-${tag}`;
 const projectAId = `rest-proj-a-${tag}`;
 const projectBId = `rest-proj-b-${tag}`;
+const okrAId = `rest-okr-a-${tag}`;
+const okrBId = `rest-okr-b-${tag}`;
 
 let httpServer: HttpServer | undefined;
 let baseUrl = '';
@@ -37,6 +39,10 @@ before(async () => {
   await db.insert(projects).values([
     { id: projectAId, name: `REST A ${tag}`, configId: cfgIdA },
     { id: projectBId, name: `REST B ${tag}`, configId: cfgIdB },
+  ]);
+  await db.insert(okrs).values([
+    { id: okrAId, objective: `KI: REST A objective ${tag}`, configId: cfgIdA },
+    { id: okrBId, objective: `KI: REST B objective ${tag}`, configId: cfgIdB },
   ]);
   invalidateConfigCache();
 
@@ -55,6 +61,7 @@ after(async () => {
     httpServer = undefined;
   }
   if (!dbAvailable) return;
+  await db.delete(okrs).where(inArray(okrs.id, [okrAId, okrBId]));
   await db.delete(projects).where(inArray(projects.id, [projectAId, projectBId]));
   await db.delete(whiteLabelConfigs).where(inArray(whiteLabelConfigs.id, [cfgIdA, cfgIdB]));
   invalidateConfigCache();
@@ -66,6 +73,15 @@ async function getProjectsWithHeader(headerValue?: string): Promise<any[]> {
   const res = await fetch(`${baseUrl}/api/projects`, { headers });
   assert.equal(res.status, 200, `GET /api/projects with header=${headerValue} should be 200`);
   return res.json();
+}
+
+async function getOkrsWithHeader(headerValue?: string): Promise<any[]> {
+  const headers: Record<string, string> = {};
+  if (headerValue !== undefined) headers['x-config-id'] = headerValue;
+  const res = await fetch(`${baseUrl}/api/okrs`, { headers });
+  assert.equal(res.status, 200, `GET /api/okrs with header=${headerValue} should be 200`);
+  const body = await res.json();
+  return body.okrs || [];
 }
 
 test('GET /api/projects with x-config-id header returns ONLY that tenant\'s projects', async (t) => {
@@ -118,4 +134,38 @@ test('GET /api/projects with an injection-style x-config-id payload is rejected 
     'injection payload must not unlock Tenant A\'s rows');
   assert.ok(!result.some((p: any) => p.id === projectBId),
     'injection payload must not unlock Tenant B\'s rows');
+});
+
+// Regression for the CEO Priorities panel data path. The widget consumes
+// /api/okrs to render priority↔Key Initiative linkage; without per-request
+// scoping it would mix in OKRs from other tenants, producing incorrect
+// linkage on multi-tenant setups. This locks the route to x-config-id.
+test('GET /api/okrs with x-config-id header returns ONLY that tenant\'s OKRs (CEO Priorities linkage source)', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+
+  const seenByA = await getOkrsWithHeader(cfgIdA);
+  const seenByB = await getOkrsWithHeader(cfgIdB);
+
+  assert.ok(seenByA.some((o: any) => o.id === okrAId), 'Tenant A should see its own OKR');
+  assert.ok(!seenByA.some((o: any) => o.id === okrBId), 'Tenant A must NOT see Tenant B OKR');
+
+  assert.ok(seenByB.some((o: any) => o.id === okrBId), 'Tenant B should see its own OKR');
+  assert.ok(!seenByB.some((o: any) => o.id === okrAId), 'Tenant B must NOT see Tenant A OKR');
+});
+
+test('GET /api/okrs with a spoofed x-config-id cannot leak either private tenant\'s OKRs', async (t) => {
+  if (!dbAvailable) {
+    t.skip('DATABASE_URL not set');
+    return;
+  }
+  const spoofed = `not-a-real-tenant-${tag}`;
+  const result = await getOkrsWithHeader(spoofed);
+  assert.ok(Array.isArray(result));
+  assert.ok(!result.some((o: any) => o.id === okrAId),
+    'spoofed header must not return Tenant A\'s private OKR');
+  assert.ok(!result.some((o: any) => o.id === okrBId),
+    'spoofed header must not return Tenant B\'s private OKR');
 });

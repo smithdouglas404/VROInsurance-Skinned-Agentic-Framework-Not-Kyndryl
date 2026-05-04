@@ -42,6 +42,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { CEOPrioritiesPanel } from '@/components/CEOPrioritiesPanel';
 
 // ---------- Strategic plan helpers ----------
 
@@ -484,10 +485,11 @@ export default function TMODashboard() {
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
   const companyConfig = useCompanyConfig();
-  const { companyName, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
+  const { companyName, ceo, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
   const planName = strategicPlan?.name || 'Strategic Transformation Plan';
   const planPillars = strategicPlan?.pillars || [];
   const planFinancialTargets = strategicPlan?.financialTargets || {};
+  const ceoPriorities = strategicPlan?.ceoPriorities || [];
   const planProgress = useMemo(() => computePlanProgress(strategicPlanPeriod), [strategicPlanPeriod]);
 
   // Update page context for Ask PM
@@ -792,6 +794,15 @@ export default function TMODashboard() {
               confidence={atRiskInitiatives > 0 ? 0.81 : 0.74}
               testId="agent-commentary-tmo-headline"
             />
+
+            {/* CEO Priorities — strategic agenda visible alongside the pillars */}
+            {ceoPriorities.length > 0 && (
+              <CEOPrioritiesPanel
+                ceo={ceo}
+                ceoPriorities={ceoPriorities}
+                pillars={planPillars}
+              />
+            )}
 
             {/* Strategic Pillars — agent commentary on the headline pillar widget */}
             {planPillars.length > 0 && (

@@ -55,6 +55,7 @@ export interface StrategicPlanConfig {
   period: string;
   pillars: Array<{ name: string; description: string; targets: string[] }>;
   financialTargets: Record<string, string>;
+  ceoPriorities?: string[];
 }
 
 export interface SustainabilityConfig {

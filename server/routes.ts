@@ -3458,7 +3458,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/okrs", async (req, res) => {
     try {
       const { businessUnitId } = req.query;
-      const allOkrs = await storage.getOkrsWithKeyResults();
+      const cfgId = await getRequestConfigId(req);
+      const allOkrs = await storage.getOkrsWithKeyResults(cfgId);
       if (businessUnitId) {
         const filtered = allOkrs.filter(o => o.businessUnitId === businessUnitId);
         return res.json({ okrs: filtered });
@@ -3472,8 +3473,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/okrs/:id", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const okr = await storage.getOkr(req.params.id);
-      if (!okr) {
+      // Refuse to leak an OKR owned by another tenant.
+      if (!okr || okr.configId !== cfgId) {
         return res.status(404).json({ error: "OKR not found" });
       }
       const keyResultsList = await storage.getKeyResults(req.params.id);
