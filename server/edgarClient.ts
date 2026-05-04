@@ -2,6 +2,92 @@ const USER_AGENT = process.env.EDGAR_USER_AGENT || "EnterpriseDashboard/1.0 (ent
 const EDGAR_TIMEOUT_MS = 10000;
 const ALLOWED_HOSTS = ["sec.gov", "www.sec.gov", "efts.sec.gov", "data.sec.gov"];
 
+interface SecTickerEntry {
+  cik_str: number;
+  ticker: string;
+  title: string;
+}
+
+let secTickerCache: Map<string, SecTickerEntry> | null = null;
+let secTickerCacheTime = 0;
+const SEC_TICKER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function loadSecTickers(): Promise<Map<string, SecTickerEntry>> {
+  if (secTickerCache && Date.now() - secTickerCacheTime < SEC_TICKER_CACHE_TTL_MS) {
+    return secTickerCache;
+  }
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), EDGAR_TIMEOUT_MS);
+    const res = await fetch("https://www.sec.gov/files/company_tickers.json", {
+      headers: { "User-Agent": USER_AGENT, "Accept": "application/json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) {
+      console.warn(`[EDGAR] SEC tickers fetch failed: ${res.status}`);
+      return secTickerCache || new Map();
+    }
+    const data = await res.json();
+    const map = new Map<string, SecTickerEntry>();
+    for (const key of Object.keys(data)) {
+      const entry = data[key] as SecTickerEntry;
+      if (entry.ticker) {
+        map.set(entry.ticker.toUpperCase(), entry);
+      }
+    }
+    secTickerCache = map;
+    secTickerCacheTime = Date.now();
+    console.log(`[EDGAR] Loaded SEC company tickers: ${map.size} entries`);
+    return map;
+  } catch (err: any) {
+    console.warn(`[EDGAR] Failed to load SEC tickers:`, err?.message || err);
+    return secTickerCache || new Map();
+  }
+}
+
+export interface SecTickerMatch {
+  ticker: string;
+  companyName: string;
+  cik: string;
+}
+
+export async function lookupSecTicker(query: string): Promise<SecTickerMatch[]> {
+  const tickers = await loadSecTickers();
+  if (tickers.size === 0) return [];
+  const upper = query.toUpperCase().trim();
+  const results: SecTickerMatch[] = [];
+  const exact = tickers.get(upper);
+  if (exact) {
+    results.push({
+      ticker: exact.ticker,
+      companyName: exact.title.split(/\s+/).map(w =>
+        w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+      ).join(" "),
+      cik: String(exact.cik_str),
+    });
+  }
+  if (upper.length >= 2) {
+    const lowerQuery = query.toLowerCase().trim();
+    let count = 0;
+    for (const [, entry] of tickers) {
+      if (count >= 10) break;
+      const title = entry.title.toLowerCase();
+      if (title.includes(lowerQuery) && !(exact && entry.ticker === exact.ticker)) {
+        results.push({
+          ticker: entry.ticker,
+          companyName: entry.title.split(/\s+/).map(w =>
+            w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+          ).join(" "),
+          cik: String(entry.cik_str),
+        });
+        count++;
+      }
+    }
+  }
+  return results;
+}
+
 interface EdgarSearchHit {
   display_names: string[];
   ciks: string[];
@@ -112,7 +198,21 @@ async function fetchWithRetry(url: string, retries = 2): Promise<Response> {
 export async function searchEdgarCompany(companyName: string): Promise<EdgarFiling[]> {
   const forms = ["10-K", "20-F", "10-K/A", "20-F/A"];
   const formQuery = forms.join(",");
-  const encoded = encodeURIComponent(`"${companyName}"`);
+  const isShortQuery = companyName.trim().length <= 5 && !/\s/.test(companyName.trim());
+  let searchTerm: string;
+  if (isShortQuery) {
+    const secMatches = await lookupSecTicker(companyName);
+    if (secMatches.length > 0) {
+      searchTerm = `"${secMatches[0].companyName}"`;
+      console.log(`[EDGAR] Short query "${companyName}" → resolved via SEC tickers to "${secMatches[0].companyName}"`);
+    } else {
+      searchTerm = companyName.trim();
+      console.log(`[EDGAR] Short query "${companyName}" → using unquoted search (no SEC ticker match)`);
+    }
+  } else {
+    searchTerm = `"${companyName}"`;
+  }
+  const encoded = encodeURIComponent(searchTerm);
   const url = `https://efts.sec.gov/LATEST/search-index?q=${encoded}&forms=${formQuery}&dateRange=custom&startdt=2023-01-01&enddt=2026-12-31`;
 
   try {

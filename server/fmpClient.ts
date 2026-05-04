@@ -140,6 +140,76 @@ const KNOWN_TICKERS: Record<string, string> = {
   "astrazeneca": "AZN.L",
   "glaxosmithkline": "GSK.L",
   "gsk": "GSK.L",
+  "willis towers watson": "WTW",
+  "wtw": "WTW",
+  "apple": "AAPL",
+  "microsoft": "MSFT",
+  "amazon": "AMZN",
+  "alphabet": "GOOGL",
+  "google": "GOOGL",
+  "meta": "META",
+  "meta platforms": "META",
+  "facebook": "META",
+  "tesla": "TSLA",
+  "nvidia": "NVDA",
+  "jpmorgan": "JPM",
+  "jpmorgan chase": "JPM",
+  "jp morgan": "JPM",
+  "johnson & johnson": "JNJ",
+  "visa": "V",
+  "mastercard": "MA",
+  "walmart": "WMT",
+  "procter & gamble": "PG",
+  "unitedhealth": "UNH",
+  "home depot": "HD",
+  "bank of america": "BAC",
+  "pfizer": "PFE",
+  "coca-cola": "KO",
+  "coca cola": "KO",
+  "pepsico": "PEP",
+  "disney": "DIS",
+  "walt disney": "DIS",
+  "netflix": "NFLX",
+  "intel": "INTC",
+  "cisco": "CSCO",
+  "adobe": "ADBE",
+  "salesforce": "CRM",
+  "oracle": "ORCL",
+  "ibm": "IBM",
+  "goldman sachs": "GS",
+  "morgan stanley": "MS",
+  "citigroup": "C",
+  "wells fargo": "WFC",
+  "american express": "AXP",
+  "berkshire hathaway": "BRK-B",
+  "aon": "AON",
+  "marsh mclennan": "MMC",
+  "marsh & mclennan": "MMC",
+  "cigna": "CI",
+  "aetna": "CVS",
+  "metlife": "MET",
+  "prudential financial": "PRU",
+  "travelers": "TRV",
+  "chubb": "CB",
+  "aflac": "AFL",
+  "progressive": "PGR",
+  "allstate": "ALL",
+  "hartford": "HIG",
+  "swiss re": "SREN.SW",
+  "hannover re": "HNR1.DE",
+  "scor": "SCR.PA",
+  "mapfre": "MAP.MC",
+  "aegon": "AGN.AS",
+  "aviva": "AV.L",
+  "prudential plc": "PRU.L",
+  "legal & general": "LGEN.L",
+  "zurich insurance": "ZURN.SW",
+  "tokio marine": "8766.T",
+  "manulife": "MFC",
+  "sun life": "SLF",
+  "intact financial": "IFC.TO",
+  "ping an": "2318.HK",
+  "aia group": "1299.HK",
 };
 
 function lookupKnownTicker(companyName: string): string | null {
@@ -187,19 +257,28 @@ export interface FmpSearchResult {
 }
 
 export async function searchFmpCompanies(query: string): Promise<FmpSearchResult[]> {
-  if (!getApiKey()) return [];
+  if (!getApiKey()) {
+    console.log("[FMP] No FMP_API_KEY configured — skipping FMP search");
+    return [];
+  }
+  console.log(`[FMP] Searching for "${query}"...`);
   let data = await fmpFetch(`/stable/search?query=${encodeURIComponent(query)}&limit=10`);
   if (!data || !Array.isArray(data) || data.length === 0) {
     data = await fmpFetch(`/api/v3/search?query=${encodeURIComponent(query)}&limit=10`);
   }
-  if (!Array.isArray(data)) return [];
-  return data.map((d: any) => ({
+  if (!Array.isArray(data)) {
+    console.log(`[FMP] Search returned no results for "${query}"`);
+    return [];
+  }
+  const results = data.map((d: any) => ({
     symbol: d.symbol || "",
     name: d.name || "",
     currency: d.currency || undefined,
     stockExchange: d.stockExchange || undefined,
     exchangeShortName: d.exchangeShortName || undefined,
   })).filter((d: FmpSearchResult) => d.symbol && d.name);
+  console.log(`[FMP] Found ${results.length} results for "${query}"`);
+  return results;
 }
 
 export async function searchFmpTicker(companyName: string): Promise<string | null> {

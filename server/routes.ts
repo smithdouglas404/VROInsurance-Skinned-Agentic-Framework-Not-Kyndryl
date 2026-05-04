@@ -7,6 +7,7 @@ import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks,
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
+import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
@@ -7513,16 +7514,53 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const searchQuery = query.trim().substring(0, 100);
       console.log(`[CompanySearch] Searching for "${searchQuery}"...`);
 
-      const fmpResults = await searchFmpCompanies(searchQuery);
-      const candidates: Array<{ name: string; ticker?: string; exchange?: string; currency?: string; source: "FMP" | "EDGAR" | "Perplexity" }> = fmpResults.map((r) => ({
-        name: r.name,
-        ticker: r.symbol,
-        exchange: r.exchangeShortName || r.stockExchange || undefined,
-        currency: r.currency || undefined,
-        source: "FMP" as const,
-      }));
+      type CandidateSource = "FMP" | "EDGAR" | "SEC Ticker" | "Perplexity";
+      const candidates: Array<{ name: string; ticker?: string; exchange?: string; currency?: string; source: CandidateSource }> = [];
+      const seen = new Set<string>();
+      const sourceCounts: Record<string, number> = {};
 
-      const seen = new Set(candidates.map(c => c.name.toLowerCase()));
+      const fmpResults = await searchFmpCompanies(searchQuery);
+      for (const r of fmpResults) {
+        const key = r.name.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          candidates.push({
+            name: r.name,
+            ticker: r.symbol,
+            exchange: r.exchangeShortName || r.stockExchange || undefined,
+            currency: r.currency || undefined,
+            source: "FMP" as CandidateSource,
+          });
+        }
+      }
+      sourceCounts["FMP"] = fmpResults.length;
+
+      try {
+        const secMatches = await lookupSecTicker(searchQuery);
+        let secAdded = 0;
+        for (const m of secMatches) {
+          const key = m.companyName.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            candidates.push({
+              name: m.companyName,
+              ticker: m.ticker,
+              exchange: "SEC (CIK: " + m.cik + ")",
+              currency: "USD",
+              source: "SEC Ticker" as CandidateSource,
+            });
+            secAdded++;
+          }
+        }
+        sourceCounts["SEC Ticker"] = secAdded;
+        if (secMatches.length > 0) {
+          console.log(`[CompanySearch] SEC ticker lookup: ${secMatches.length} match(es), ${secAdded} new`);
+        }
+      } catch (e) {
+        console.log(`[CompanySearch] SEC ticker lookup failed (non-fatal):`, e);
+        sourceCounts["SEC Ticker"] = 0;
+      }
+
       try {
         const { searchEdgarCompany } = await import("./edgarClient");
         const edgarFilings = await searchEdgarCompany(searchQuery);
@@ -7533,6 +7571,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             edgarCompanies.set(key, { name: filing.companyName, cik: filing.cik });
           }
         }
+        let edgarAdded = 0;
         for (const [, ec] of edgarCompanies) {
           seen.add(ec.name.toLowerCase());
           candidates.push({
@@ -7540,11 +7579,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             ticker: undefined,
             exchange: "SEC EDGAR",
             currency: "USD",
-            source: "EDGAR" as const,
+            source: "EDGAR" as CandidateSource,
           });
+          edgarAdded++;
         }
+        sourceCounts["EDGAR"] = edgarAdded;
       } catch (e) {
         console.log(`[CompanySearch] EDGAR search failed (non-fatal):`, e);
+        sourceCounts["EDGAR"] = 0;
       }
 
       try {
@@ -7552,6 +7594,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const pxResult = await askPerplexityDirect(
           `I'm looking for a company called "${searchQuery}". Give me up to 5 possible matches with their full legal name and headquarters location (city, country). Format each as: "Full Legal Name — City, Country". One per line. Nothing else.`
         );
+        let pxAdded = 0;
         if (pxResult?.content) {
           const lines = pxResult.content.split("\n")
             .map(l => l.replace(/^\d+[\.\)]\s*/, "").replace(/[*"]/g, "").replace(/\[\d+\]/g, "").trim())
@@ -7570,17 +7613,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
                   ticker: undefined,
                   exchange: location,
                   currency: undefined,
-                  source: "Perplexity" as const,
+                  source: "Perplexity" as CandidateSource,
                 });
+                pxAdded++;
               }
             }
           }
         }
+        sourceCounts["Perplexity"] = pxAdded;
       } catch (e) {
         console.log(`[CompanySearch] Perplexity search failed (non-fatal):`, e);
+        sourceCounts["Perplexity"] = 0;
       }
 
-      console.log(`[CompanySearch] Found ${candidates.length} candidates for "${searchQuery}"`);
+      const breakdown = Object.entries(sourceCounts).map(([k, v]) => `${k}:${v}`).join(", ");
+      console.log(`[CompanySearch] Found ${candidates.length} candidates for "${searchQuery}" (${breakdown})`);
       res.json({ candidates });
     } catch (err: any) {
       console.error("[CompanySearch] Search failed:", err);
