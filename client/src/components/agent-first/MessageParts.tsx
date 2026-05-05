@@ -19,6 +19,13 @@ interface MessagePartsProps {
   testIdPrefix?: string;
   /** Compact mode tightens spacing for use inside small dialogs. */
   compact?: boolean;
+  /**
+   * Optional in-app navigation callback forwarded to the markdown renderer
+   * so links like `[…](/project/123)` can route via wouter instead of a
+   * full page navigation. FullScreenChat passes this to keep its existing
+   * link behavior when we render UIMessage parts directly.
+   */
+  onNavigate?: (path: string) => void;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -201,7 +208,7 @@ function DataPart({ part, testId }: { part: AnyPart; testId?: string }) {
   );
 }
 
-export function MessageParts({ parts, testIdPrefix = 'msg-part', compact = false }: MessagePartsProps) {
+export function MessageParts({ parts, testIdPrefix = 'msg-part', compact = false, onNavigate }: MessagePartsProps) {
   if (!Array.isArray(parts) || parts.length === 0) return null;
 
   return (
@@ -215,7 +222,7 @@ export function MessageParts({ parts, testIdPrefix = 'msg-part', compact = false
           const text = (part as { text?: unknown }).text;
           if (typeof text !== 'string' || text.length === 0) return null;
           return (
-            <MarkdownRenderer key={key} content={text} className="text-sm text-slate-800" />
+            <MarkdownRenderer key={key} content={text} className="text-sm text-slate-800" onNavigate={onNavigate} />
           );
         }
         if (t === 'reasoning') {

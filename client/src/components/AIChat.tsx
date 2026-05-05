@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import { MessageParts } from "@/components/agent-first/MessageParts";
 import {
   useAIChat,
   getMessageText,
@@ -176,6 +177,15 @@ export const AIChat = forwardRef<AIChatHandle, AIChatProps>(function AIChat(prop
                       <p className="text-sm whitespace-pre-wrap">{text}</p>
                     ) : renderAssistantContent ? (
                       renderAssistantContent(text, message)
+                    ) : Array.isArray(message.parts) && message.parts.length > 0 ? (
+                      // Render full UIMessage parts (text + tool calls + reasoning
+                      // + sources) instead of just the final text. Falls back to
+                      // MarkdownRenderer when parts are absent (e.g. hydrated
+                      // history rows that only carry plain text).
+                      <MessageParts
+                        parts={message.parts}
+                        testIdPrefix={`${testIdPrefix}-message-${message.id}`}
+                      />
                     ) : (
                       <MarkdownRenderer content={text} />
                     )}

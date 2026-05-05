@@ -26,6 +26,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import { MessageParts } from "@/components/agent-first/MessageParts";
 import { apiRequest } from "@/lib/queryClient";
 import {
   getMessageText,
@@ -608,10 +609,22 @@ export function FullScreenChat(props: FullScreenChatProps) {
                                 </p>
                               ) : (
                                 <div className="prose prose-sm max-w-none text-gray-800">
-                                  <MarkdownRenderer
-                                    content={text}
-                                    onNavigate={onNavigate}
-                                  />
+                                  {/* Render full UIMessage parts so tool calls,
+                                      reasoning, and sources are visible — not just
+                                      the final text. Falls back gracefully when
+                                      `parts` is empty (e.g. hydrated history). */}
+                                  {Array.isArray(message.parts) && message.parts.length > 0 ? (
+                                    <MessageParts
+                                      parts={message.parts}
+                                      testIdPrefix={`message-${message.id}`}
+                                      onNavigate={onNavigate}
+                                    />
+                                  ) : (
+                                    <MarkdownRenderer
+                                      content={text}
+                                      onNavigate={onNavigate}
+                                    />
+                                  )}
                                 </div>
                               )}
                               {renderMessageExtras?.(message, helpers)}
