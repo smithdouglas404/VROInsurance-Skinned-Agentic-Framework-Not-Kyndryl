@@ -16,6 +16,7 @@ import {
   hasExplicitOkrLinks,
   resolvePriorityPillarIndex,
   resolvePriorityOkrIds,
+  prioritiesByPillar,
 } from '../client/src/lib/ceoPriorityLinks.ts';
 
 const WTW_PILLARS = [
@@ -236,6 +237,91 @@ test('resolvePriorityOkrIds: explicit OKR tag rescues Stakeholder Engagement (th
     WTW_OKRS,
   );
   assert.deepEqual(explicit, { ids: ['ki-7'], source: 'explicit' });
+});
+
+// ---------- prioritiesByPillar ----------
+
+test('prioritiesByPillar: returns one bucket per pillar in the same order', () => {
+  const result = prioritiesByPillar([], WTW_PILLARS);
+  assert.equal(result.length, WTW_PILLARS.length);
+  for (const bucket of result) assert.deepEqual(bucket, []);
+});
+
+test('prioritiesByPillar: buckets heuristic matches into the right pillar', () => {
+  const priorities = [
+    'Digital Transformation',     // → Transform (idx 2)
+    'Operational Efficiency',     // → Simplify (idx 1)
+    'Growth and Market Expansion',// → Grow (idx 0)
+  ];
+  const buckets = prioritiesByPillar(priorities, WTW_PILLARS);
+  assert.equal(buckets[0].length, 1);
+  assert.equal(buckets[0][0].originalIndex, 2);
+  assert.equal(buckets[0][0].source, 'inferred');
+  assert.equal(buckets[1].length, 1);
+  assert.equal(buckets[1][0].originalIndex, 1);
+  assert.equal(buckets[2].length, 1);
+  assert.equal(buckets[2][0].originalIndex, 0);
+});
+
+test('prioritiesByPillar: explicit tag overrides heuristic and is reported as explicit', () => {
+  // "Digital Transformation" heuristically maps to Transform (2); the CEO has
+  // tagged it as Grow (0). The Grow bucket should win and source = explicit.
+  const buckets = prioritiesByPillar(
+    [{ text: 'Digital Transformation', pillarName: 'Grow' }],
+    WTW_PILLARS,
+  );
+  assert.equal(buckets[0].length, 1);
+  assert.equal(buckets[0][0].source, 'explicit');
+  assert.equal(buckets[0][0].originalIndex, 0);
+  assert.equal(buckets[2].length, 0, 'Transform bucket should NOT receive the priority');
+});
+
+test('prioritiesByPillar: priorities with no pillar match are dropped', () => {
+  // "Stakeholder Engagement" has no heuristic pillar and no explicit tag, so
+  // no bucket receives it (the CEO Priorities panel surfaces it separately as
+  // "Cross-cutting").
+  const buckets = prioritiesByPillar(['Stakeholder Engagement'], WTW_PILLARS);
+  for (const bucket of buckets) assert.deepEqual(bucket, []);
+});
+
+test('prioritiesByPillar: stale explicit pillar tag (pillar deleted/renamed) is dropped, not surfaced under another pillar', () => {
+  const buckets = prioritiesByPillar(
+    [{ text: 'Digital Transformation', pillarName: 'Innovate' }],
+    WTW_PILLARS,
+  );
+  for (const bucket of buckets) assert.deepEqual(bucket, []);
+});
+
+test('prioritiesByPillar: originalIndex preserves the position in the input array (the CEO Priorities panel keys rows by it)', () => {
+  const priorities = [
+    'Stakeholder Engagement',     // unmatched → dropped
+    'Digital Transformation',     // → Transform (idx 2)
+    'Operational Efficiency',     // → Simplify (idx 1)
+  ];
+  const buckets = prioritiesByPillar(priorities, WTW_PILLARS);
+  assert.equal(buckets[2][0].originalIndex, 1, 'Digital Transformation lives at index 1 in the input');
+  assert.equal(buckets[1][0].originalIndex, 2, 'Operational Efficiency lives at index 2 in the input');
+});
+
+test('prioritiesByPillar: mixed legacy strings and tagged objects co-exist in the same input', () => {
+  const buckets = prioritiesByPillar(
+    [
+      'Digital Transformation',                                            // inferred → Transform
+      { text: 'Stakeholder Engagement', pillarName: 'Grow' },             // explicit → Grow
+      { text: 'Operational Efficiency' },                                  // tagged-no-tag → inferred → Simplify
+    ],
+    WTW_PILLARS,
+  );
+  assert.equal(buckets[0].length, 1);
+  assert.equal(buckets[0][0].source, 'explicit');
+  assert.equal(buckets[1].length, 1);
+  assert.equal(buckets[1][0].source, 'inferred');
+  assert.equal(buckets[2].length, 1);
+  assert.equal(buckets[2][0].source, 'inferred');
+});
+
+test('prioritiesByPillar: empty pillars list returns an empty array (no buckets to populate)', () => {
+  assert.deepEqual(prioritiesByPillar(['Digital Transformation'], []), []);
 });
 
 test('priorityToOkrIds: most WTW priorities link to at least one pillar or Key Initiative', () => {

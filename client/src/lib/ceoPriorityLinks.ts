@@ -205,3 +205,47 @@ export function resolvePriorityOkrIds(
   const inferred = priorityToOkrIds(n.text, okrs);
   return { ids: inferred, source: inferred.length > 0 ? 'inferred' : 'none' };
 }
+
+// ─── Inversion: priorities-by-pillar ──────────────────────────────────────
+// The CEO Priorities panel reads "for each priority, which pillar?" — the
+// strategic-pillars widget needs the inverse: "for each pillar, which
+// priorities point at it?". Both views share `resolvePriorityPillarIndex`
+// so the two surfaces always agree on tagged-vs-inferred status.
+
+export interface PriorityForPillar {
+  /** The original CEO priority entry (string or tagged object). */
+  priority: CeoPriority;
+  /**
+   * Index of the priority in the input `priorities` array. Stable identifier
+   * the pillar widget uses to scroll/jump to the matching row in the CEO
+   * Priorities panel (which keys its rows by the same array index).
+   */
+  originalIndex: number;
+  /** "explicit" when the CEO declared the pillar tag, "inferred" otherwise. */
+  source: 'explicit' | 'inferred';
+}
+
+/**
+ * Buckets every CEO priority under the pillar it resolves to. Returns one
+ * array per input pillar, in the same order. Priorities whose pillar resolves
+ * to -1 — including stale explicit tags pointing at a pillar that no longer
+ * exists — are dropped (the CEO Priorities panel already surfaces those as
+ * "missing"/"cross-cutting" so the pillar widget doesn't need to repeat the
+ * warning).
+ */
+export function prioritiesByPillar(
+  priorities: ReadonlyArray<CeoPriority>,
+  pillars: ReadonlyArray<PriorityPillar>,
+): PriorityForPillar[][] {
+  const buckets: PriorityForPillar[][] = pillars.map(() => []);
+  priorities.forEach((priority, originalIndex) => {
+    const link = resolvePriorityPillarIndex(priority, pillars);
+    if (link.index < 0 || link.source === 'none') return;
+    buckets[link.index].push({
+      priority,
+      originalIndex,
+      source: link.source,
+    });
+  });
+  return buckets;
+}

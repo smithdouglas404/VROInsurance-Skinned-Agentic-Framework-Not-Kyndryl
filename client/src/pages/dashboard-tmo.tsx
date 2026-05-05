@@ -7,7 +7,7 @@ import {
   AlertTriangle, ChevronDown, ChevronRight, Bot,
   Calendar, Shield, Brain, AlertCircle, RefreshCw,
   Compass, Gauge, Sparkles, Activity,
-  Layers, TrendingUp,
+  Layers, TrendingUp, Crown,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -43,6 +43,11 @@ import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { CEOPrioritiesPanel } from '@/components/CEOPrioritiesPanel';
+import {
+  prioritiesByPillar,
+  normalizeCeoPriority,
+  type PriorityForPillar,
+} from '@/lib/ceoPriorityLinks';
 
 // ---------- Strategic plan helpers ----------
 
@@ -561,6 +566,29 @@ export default function TMODashboard() {
     return buckets;
   }, [initiatives, planPillars]);
 
+  // Inverse of CEOPrioritiesPanel's per-priority resolution: for each strategy
+  // pillar, the CEO priorities that point at it. Both surfaces share
+  // `resolvePriorityPillarIndex` (via prioritiesByPillar) so a priority shows
+  // the same tagged/inferred status in both panels.
+  const prioritiesByPillarIdx = useMemo(
+    () => prioritiesByPillar(ceoPriorities, planPillars),
+    [ceoPriorities, planPillars],
+  );
+
+  // Scroll the matching CEO Priorities row into view and highlight it briefly.
+  // The CEO Priorities panel keys its rows by the same `originalIndex` we pass
+  // through PriorityForPillar.originalIndex (data-testid="ceo-priority-{idx}").
+  const jumpToCeoPriority = (originalIndex: number) => {
+    if (typeof document === 'undefined') return;
+    const el = document.querySelector(`[data-testid="ceo-priority-${originalIndex}"]`);
+    if (!(el instanceof HTMLElement)) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Brief amber ring so the user can locate the row after the scroll lands.
+    const HIGHLIGHT_CLASSES = ['ring-2', 'ring-amber-400', 'ring-offset-2'];
+    el.classList.add(...HIGHLIGHT_CLASSES);
+    window.setTimeout(() => el.classList.remove(...HIGHLIGHT_CLASSES), 1600);
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background font-sans text-foreground">
@@ -834,6 +862,11 @@ export default function TMODashboard() {
                     const complete = bucket.items.filter((i) => i.status === 'complete').length;
                     const onTrack = total - atRisk - complete;
                     const healthPct = total > 0 ? Math.round(((complete + onTrack * 0.7) / total) * 100) : 0;
+                    // Synthetic "Cross-cutting" bucket sits at index === planPillars.length
+                    // and never carries CEO priorities (priorities with no pillar match are
+                    // already surfaced inside the CEOPrioritiesPanel above).
+                    const linkedPriorities: PriorityForPillar[] =
+                      idx < planPillars.length ? prioritiesByPillarIdx[idx] : [];
                     return (
                       <div
                         key={bucket.pillar.name}
@@ -853,6 +886,55 @@ export default function TMODashboard() {
                           <span className={atRisk > 0 ? 'text-red-600' : 'text-gray-400'}>● {atRisk} at risk</span>
                         </div>
                         <Progress value={healthPct} className="h-1 mt-2" />
+                        {linkedPriorities.length > 0 && (
+                          <div
+                            className="mt-3 pt-3 border-t border-slate-200"
+                            data-testid={`pillar-priorities-${idx}`}
+                          >
+                            <div className="text-[9px] uppercase tracking-wide text-gray-500 flex items-center gap-1 mb-1.5">
+                              <Crown className="h-2.5 w-2.5 text-amber-600" />
+                              <span>CEO priorities · {linkedPriorities.length}</span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {linkedPriorities.map(({ priority, originalIndex, source }) => {
+                                const text = normalizeCeoPriority(priority).text;
+                                const explicit = source === 'explicit';
+                                return (
+                                  <button
+                                    key={originalIndex}
+                                    type="button"
+                                    onClick={() => jumpToCeoPriority(originalIndex)}
+                                    className={cn(
+                                      'inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border bg-white transition-colors max-w-full',
+                                      explicit
+                                        ? 'border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50'
+                                        : 'border-slate-200 hover:border-amber-400 hover:bg-amber-50',
+                                    )}
+                                    title={`Jump to "${text}" in CEO Priorities (${explicit ? 'CEO-tagged' : 'inferred from keyword overlap'})`}
+                                    data-testid={`pillar-priority-${idx}-${originalIndex}`}
+                                  >
+                                    <span className="line-clamp-1 max-w-[160px] text-gray-800">{text}</span>
+                                    {explicit ? (
+                                      <span
+                                        className="inline-flex items-center text-emerald-700 text-[8px] uppercase tracking-wide shrink-0"
+                                        data-testid={`pillar-priority-source-${idx}-${originalIndex}`}
+                                      >
+                                        <Sparkles className="h-2 w-2 mr-0.5" /> tagged
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="text-gray-400 text-[8px] uppercase tracking-wide shrink-0"
+                                        data-testid={`pillar-priority-source-${idx}-${originalIndex}`}
+                                      >
+                                        inferred
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
