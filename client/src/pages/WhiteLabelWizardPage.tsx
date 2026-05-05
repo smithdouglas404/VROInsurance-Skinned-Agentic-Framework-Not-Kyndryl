@@ -57,6 +57,7 @@ interface ResearchResult {
     period: string;
     pillars: Array<{ name: string; description: string; targets: string[] }>;
     financialTargets: Record<string, string>;
+    ceoPriorities?: string[];
   };
   sustainabilityData: {
     esgRating?: string;
@@ -325,6 +326,11 @@ export default function WhiteLabelWizardPage() {
           body: JSON.stringify({
             userAnswers: JSON.stringify(userAnswers),
             aiResearchData: JSON.stringify(research),
+            // Persist strategic plan (incl. ceoPriorities edits) to the
+            // dedicated `strategic_plan` column so the Transformation Hub
+            // CEO Priorities widget — which reads that column via
+            // company-config-context — picks up wizard edits immediately.
+            strategicPlan: research?.strategicPlan ? JSON.stringify(research.strategicPlan) : undefined,
             logoUrl: logoPreview || null,
           }),
         });
@@ -603,6 +609,7 @@ export default function WhiteLabelWizardPage() {
           {step === 3 && research && (
             <Step3AIResearch
               research={research}
+              setResearch={setResearch}
               userAnswers={userAnswers}
               setUserAnswers={setUserAnswers}
               onNext={() => setStep(4)}
@@ -1817,9 +1824,10 @@ function Step2DocumentUpload({
 }
 
 function Step3AIResearch({
-  research, userAnswers, setUserAnswers, onNext, onBack, hasDocuments, onUploadDocs,
+  research, setResearch, userAnswers, setUserAnswers, onNext, onBack, hasDocuments, onUploadDocs,
 }: {
   research: ResearchResult;
+  setResearch: (r: ResearchResult) => void;
   userAnswers: Record<string, string>;
   setUserAnswers: (v: Record<string, string>) => void;
   onNext: () => void;
@@ -1948,6 +1956,14 @@ function Step3AIResearch({
                       </div>
                     ))}
                   </div>
+
+                  <CEOPrioritiesEditor
+                    priorities={research.strategicPlan.ceoPriorities || []}
+                    onChange={(next) => setResearch({
+                      ...research,
+                      strategicPlan: { ...research.strategicPlan, ceoPriorities: next },
+                    })}
+                  />
                 </div>
               )}
 
@@ -2901,6 +2917,105 @@ function StatBox({ label, value }: { label: string; value: string | number }) {
     <div className="bg-white border border-slate-200 rounded-lg p-3 text-center">
       <p className="text-2xl font-bold text-slate-900">{value}</p>
       <p className="text-xs text-slate-500 mt-1">{label}</p>
+    </div>
+  );
+}
+
+function CEOPrioritiesEditor({
+  priorities,
+  onChange,
+}: {
+  priorities: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const update = (i: number, value: string) => {
+    const next = priorities.slice();
+    next[i] = value;
+    onChange(next);
+  };
+  const remove = (i: number) => {
+    const next = priorities.slice();
+    next.splice(i, 1);
+    onChange(next);
+  };
+  const move = (i: number, delta: number) => {
+    const j = i + delta;
+    if (j < 0 || j >= priorities.length) return;
+    const next = priorities.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+  const add = () => onChange([...priorities, ""]);
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-200" data-testid="ceo-priorities-editor">
+      <div className="flex items-center justify-between mb-2">
+        <h5 className="text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+          <Target className="w-3 h-3" /> CEO Priorities ({priorities.length})
+        </h5>
+        <button
+          type="button"
+          onClick={add}
+          className="flex items-center gap-1 px-2 py-1 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-md font-medium"
+          data-testid="button-add-ceo-priority"
+        >
+          <Plus className="w-3 h-3" /> Add priority
+        </button>
+      </div>
+      {priorities.length === 0 ? (
+        <p className="text-xs italic text-slate-500" data-testid="text-ceo-priorities-empty">
+          No CEO priorities yet — add the strategic agenda items the CEO is publicly committed to.
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {priorities.map((p, i) => (
+            <li key={i} className="flex items-center gap-2" data-testid={`row-ceo-priority-${i}`}>
+              <span className="w-6 text-xs font-semibold text-slate-500 text-right">{i + 1}.</span>
+              <input
+                type="text"
+                value={p}
+                onChange={(e) => update(i, e.target.value)}
+                placeholder="e.g. Digital Transformation"
+                className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-md text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                data-testid={`input-ceo-priority-${i}`}
+              />
+              <button
+                type="button"
+                onClick={() => move(i, -1)}
+                disabled={i === 0}
+                className="px-1.5 py-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Move up"
+                data-testid={`button-ceo-priority-up-${i}`}
+              >
+                <ArrowLeft className="w-3 h-3 rotate-90" />
+              </button>
+              <button
+                type="button"
+                onClick={() => move(i, 1)}
+                disabled={i === priorities.length - 1}
+                className="px-1.5 py-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Move down"
+                data-testid={`button-ceo-priority-down-${i}`}
+              >
+                <ArrowRight className="w-3 h-3 rotate-90" />
+              </button>
+              <button
+                type="button"
+                onClick={() => remove(i)}
+                className="px-1.5 py-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded"
+                aria-label="Remove priority"
+                data-testid={`button-ceo-priority-remove-${i}`}
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[10px] text-slate-400 mt-2">
+        Persisted to <code className="font-mono">strategic_plan.ceoPriorities</code>. Surfaces on the Transformation Hub
+        CEO Priorities widget once you apply this configuration.
+      </p>
     </div>
   );
 }

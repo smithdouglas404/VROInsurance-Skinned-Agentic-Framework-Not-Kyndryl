@@ -8192,9 +8192,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
       if (req.body.aiResearchData) updates.aiResearchData = req.body.aiResearchData;
       if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
-      // Allow targeted updates to the strategic plan blob (used e.g. by the
-      // CEO Priorities widget editor to persist explicit pillar/OKR tags
-      // without going through the full re-research pipeline).
+      // Allow targeted updates to the strategic plan blob — used both by the
+      // CEO Priorities widget editor (Task #10, explicit pillar/OKR tags)
+      // and the white-label wizard's CEO Priorities editor (Task #9), so the
+      // Transformation Hub picks up edits without re-running the research
+      // pipeline. Accept either a JSON string or an object payload.
       if (req.body.strategicPlan !== undefined) {
         updates.strategicPlan = typeof req.body.strategicPlan === 'string'
           ? req.body.strategicPlan
