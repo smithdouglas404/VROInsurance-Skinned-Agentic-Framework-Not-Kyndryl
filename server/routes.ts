@@ -5,6 +5,7 @@ import { storage, getActiveConfigId, getRequestConfigId, getServerCurrencySymbol
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
+import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
@@ -885,6 +886,37 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Lifecycle insight error:", error);
       res.status(500).json({ error: error.message || "Failed to generate insight" });
+    }
+  });
+
+  // Auto-suggest pillar + Key-Initiative-OKR tags for a list of CEO
+  // priorities. The "Tag pillars & OKRs" editor calls this on first open so
+  // the CEO sees pre-filled selections they can accept in one click. The
+  // server uses Anthropic when an API key is configured, with a keyword-
+  // overlap fallback so the editor still gets useful suggestions when the
+  // model is unavailable.
+  const suggestCeoPrioritiesBodySchema = z.object({
+    priorities: z.array(z.object({ text: z.string() })).max(50),
+    pillars: z.array(z.object({
+      name: z.string().min(1),
+      description: z.string().optional(),
+    })).max(20),
+    okrs: z.array(z.object({
+      id: z.string().min(1),
+      objective: z.string(),
+    })).max(100),
+  });
+  app.post("/api/ceo-priorities/suggest", isAuthenticated, async (req, res) => {
+    const parsed = suggestCeoPrioritiesBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0].message });
+    }
+    try {
+      const result = await suggestCeoPriorityTags(parsed.data);
+      res.json(result);
+    } catch (error: any) {
+      console.error("CEO priorities suggest error:", error);
+      res.status(500).json({ error: error.message || "Failed to suggest tags" });
     }
   });
 

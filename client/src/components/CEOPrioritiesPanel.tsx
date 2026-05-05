@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Crown, ArrowRight, Target, Pencil, Sparkles, X, Check } from 'lucide-react';
+import { Crown, ArrowRight, Target, Pencil, Sparkles, X, Check, Wand2, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
@@ -368,8 +368,43 @@ interface EditorProps {
   okrs: OkrRow[];
 }
 
+interface PrioritySuggestion {
+  priorityIndex: number;
+  pillarName: string | null;
+  linkedOkrIds: string[];
+  source: 'ai' | 'heuristic';
+  rationale?: string;
+}
+
+interface SuggestResponse {
+  suggestions: PrioritySuggestion[];
+  provider: 'anthropic' | 'heuristic';
+  fallbackReason?: string;
+}
+
+/**
+ * Per-row marker that records what the auto-suggester proposed and which of
+ * those proposals are still in effect (i.e. not yet overridden by the CEO).
+ * The dialog uses this to render a "suggested" badge and to power the
+ * "Accept all" / per-row Accept button.
+ */
+interface SuggestionState {
+  pillarName: string | null;
+  linkedOkrIds: string[];
+  /** True until the user edits the pillar select for this row. */
+  pillarPending: boolean;
+  /** Subset of suggested OKR ids that haven't been toggled off yet. */
+  okrPending: Set<string>;
+  source: 'ai' | 'heuristic';
+  /** One-line rationale from the LLM (empty for the heuristic). */
+  rationale?: string;
+}
+
 function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, okrs }: EditorProps) {
   const [draft, setDraft] = useState<CeoPriorityTagged[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionState[]>([]);
+  const [suggestProvider, setSuggestProvider] = useState<'anthropic' | 'heuristic' | null>(null);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -379,8 +414,78 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
   useEffect(() => {
     if (open) {
       setDraft(ceoPriorities.map((p) => normalizeCeoPriority(p)));
+      setSuggestions([]);
+      setSuggestProvider(null);
+      setSuggestError(null);
     }
   }, [open, ceoPriorities]);
+
+  // Fetch AI-suggested tags whenever the dialog opens so the CEO sees
+  // pre-filled selections to accept or override. Suggestions are only applied
+  // to rows that don't already have an explicit tag — saved CEO choices
+  // always win over the auto-suggester.
+  const suggestMutation = useMutation({
+    mutationFn: async (): Promise<SuggestResponse> => {
+      const res = await apiRequest('POST', '/api/ceo-priorities/suggest', {
+        priorities: ceoPriorities.map((p) => ({ text: normalizeCeoPriority(p).text })),
+        pillars: pillars.map((p) => ({ name: p.name, description: p.description })),
+        okrs: okrs.map((o) => ({ id: o.id, objective: o.objective })),
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setSuggestProvider(data.provider);
+      setSuggestError(data.fallbackReason || null);
+      // Build per-row suggestion state and merge any non-conflicting picks
+      // into the draft. Rows the CEO has already tagged keep their existing
+      // selection; the suggestion state still records what was proposed so
+      // the user can opt in via "Accept all" if they want to overwrite.
+      const validPillarNames = new Set(pillars.map((p) => p.name));
+      const validOkrIds = new Set(okrs.map((o) => o.id));
+      const states: SuggestionState[] = ceoPriorities.map((p, idx) => {
+        const norm = normalizeCeoPriority(p);
+        const s = data.suggestions.find((x) => x.priorityIndex === idx);
+        const pillarName = s?.pillarName && validPillarNames.has(s.pillarName) ? s.pillarName : null;
+        const linkedOkrIds = (s?.linkedOkrIds || []).filter((id) => validOkrIds.has(id));
+        const hasExistingPillar = !!norm.pillarName;
+        const hasExistingOkrs = !!(norm.linkedOkrIds && norm.linkedOkrIds.length > 0);
+        return {
+          pillarName,
+          linkedOkrIds,
+          pillarPending: !hasExistingPillar && !!pillarName,
+          okrPending: hasExistingOkrs ? new Set() : new Set(linkedOkrIds),
+          source: s?.source || 'heuristic',
+          rationale: s?.rationale,
+        };
+      });
+      setSuggestions(states);
+      // Apply pending suggestions into the draft so the selects/checkboxes
+      // visually pre-fill. Existing tags are not touched.
+      setDraft((prev) => prev.map((row, idx) => {
+        const st = states[idx];
+        if (!st) return row;
+        const next = { ...row };
+        if (st.pillarPending) next.pillarName = st.pillarName || undefined;
+        if (st.okrPending.size > 0) {
+          const merged = new Set([...(row.linkedOkrIds || []), ...st.okrPending]);
+          next.linkedOkrIds = Array.from(merged);
+        }
+        return next;
+      }));
+    },
+    onError: (err: unknown) => {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setSuggestError(message);
+      setSuggestProvider('heuristic');
+    },
+  });
+
+  useEffect(() => {
+    if (open && ceoPriorities.length > 0 && suggestions.length === 0 && !suggestMutation.isPending) {
+      suggestMutation.mutate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const saveMutation = useMutation({
     mutationFn: async (next: CeoPriorityTagged[]) => {
@@ -430,6 +535,8 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
     setDraft((prev) => prev.map((p, i) => (
       i === idx ? { ...p, pillarName: value === PILLAR_UNTAGGED_VALUE ? undefined : value } : p
     )));
+    // Any manual change clears the "suggested" badge for this row's pillar.
+    setSuggestions((prev) => prev.map((s, i) => (i === idx ? { ...s, pillarPending: false } : s)));
   };
 
   const toggleOkr = (idx: number, okrId: string) => {
@@ -440,7 +547,41 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
       else current.add(okrId);
       return { ...p, linkedOkrIds: Array.from(current) };
     }));
+    // Toggling an OKR removes its "suggested" badge whether the user is
+    // accepting or rejecting it — once they touch it, it's their choice.
+    setSuggestions((prev) => prev.map((s, i) => {
+      if (i !== idx) return s;
+      const next = new Set(s.okrPending);
+      next.delete(okrId);
+      return { ...s, okrPending: next };
+    }));
   };
+
+  const acceptAll = () => {
+    if (suggestions.length === 0) return;
+    setDraft((prev) => prev.map((row, idx) => {
+      const st = suggestions[idx];
+      if (!st) return row;
+      const next: CeoPriorityTagged = { ...row };
+      if (st.pillarName) next.pillarName = st.pillarName;
+      if (st.linkedOkrIds.length > 0) {
+        const merged = new Set([...(row.linkedOkrIds || []), ...st.linkedOkrIds]);
+        next.linkedOkrIds = Array.from(merged);
+      }
+      return next;
+    }));
+    // Mark every suggestion as accepted so the "suggested" badges clear.
+    setSuggestions((prev) => prev.map((s) => ({
+      ...s,
+      pillarPending: false,
+      okrPending: new Set(),
+    })));
+  };
+
+  const pendingCount = suggestions.reduce(
+    (sum, s) => sum + (s.pillarPending ? 1 : 0) + s.okrPending.size,
+    0,
+  );
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -452,8 +593,70 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
             carry it. Untagged priorities fall back to keyword inference.
           </DialogDescription>
         </DialogHeader>
+        {/* AI-suggestion banner: tells the CEO whether the dialog pre-filled
+            picks for them, where they came from, and offers a one-click bulk
+            accept. The banner only shows once suggestions have arrived (or
+            when fetching) so the editor opens cleanly for empty configs. */}
+        <div
+          className="flex items-center justify-between gap-3 p-2 rounded-md border border-violet-200 bg-violet-50 text-[11px]"
+          data-testid="ceo-priorities-suggest-banner"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {suggestMutation.isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" />
+            ) : (
+              <Wand2 className="h-3.5 w-3.5 text-violet-600" />
+            )}
+            <div className="min-w-0">
+              {suggestMutation.isPending ? (
+                <span className="text-violet-800">Suggesting pillar &amp; OKR tags…</span>
+              ) : suggestProvider === 'anthropic' ? (
+                <span className="text-violet-800" data-testid="text-suggest-source">
+                  AI proposed {pendingCount} tag{pendingCount === 1 ? '' : 's'} below — review and accept.
+                </span>
+              ) : suggestProvider === 'heuristic' ? (
+                <span className="text-violet-800" data-testid="text-suggest-source">
+                  Keyword fallback proposed {pendingCount} tag{pendingCount === 1 ? '' : 's'} below
+                  {suggestError ? ` (AI unavailable: ${suggestError})` : ''}.
+                </span>
+              ) : (
+                <span className="text-violet-800">Auto-suggestions will appear here.</span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 px-2 text-[11px]"
+              onClick={() => suggestMutation.mutate()}
+              disabled={suggestMutation.isPending || ceoPriorities.length === 0}
+              data-testid="button-resuggest"
+            >
+              {suggestMutation.isPending ? (
+                <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+              ) : (
+                <Wand2 className="h-3 w-3 mr-1" />
+              )}
+              Re-suggest
+            </Button>
+            <Button
+              size="sm"
+              className="h-7 px-2 text-[11px] bg-violet-600 hover:bg-violet-700"
+              onClick={acceptAll}
+              disabled={pendingCount === 0}
+              data-testid="button-accept-all-suggestions"
+            >
+              <Check className="h-3 w-3 mr-1" /> Accept all
+            </Button>
+          </div>
+        </div>
         <div className="space-y-4 py-2">
-          {draft.map((priority, idx) => (
+          {draft.map((priority, idx) => {
+            const sugg = suggestions[idx];
+            const pillarSuggested = !!(sugg && sugg.pillarPending);
+            const okrSuggestedSet = sugg ? sugg.okrPending : new Set<string>();
+            return (
             <div
               key={`${priority.text}-${idx}`}
               className="border rounded-lg p-3 space-y-2"
@@ -463,16 +666,36 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
                 <p className="font-semibold text-sm text-gray-900">
                   {idx + 1}. {priority.text || <span className="italic text-gray-400">(blank)</span>}
                 </p>
+                {sugg?.rationale && (pillarSuggested || okrSuggestedSet.size > 0) && (
+                  <span
+                    className="text-[10px] italic text-violet-700 line-clamp-1 max-w-[60%]"
+                    title={sugg.rationale}
+                    data-testid={`text-suggestion-rationale-${idx}`}
+                  >
+                    {sugg.rationale}
+                  </span>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-medium text-gray-600 uppercase tracking-wide">Pillar</label>
+                  <label className="text-[11px] font-medium text-gray-600 uppercase tracking-wide flex items-center gap-1.5">
+                    Pillar
+                    {pillarSuggested && (
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] border-violet-300 text-violet-700 bg-violet-50 px-1 py-0"
+                        data-testid={`badge-pillar-suggested-${idx}`}
+                      >
+                        <Wand2 className="h-2 w-2 mr-0.5" /> suggested
+                      </Badge>
+                    )}
+                  </label>
                   <Select
                     value={priority.pillarName || PILLAR_UNTAGGED_VALUE}
                     onValueChange={(v) => togglePillar(idx, v)}
                   >
                     <SelectTrigger
-                      className="mt-1 h-8 text-xs"
+                      className={`mt-1 h-8 text-xs ${pillarSuggested ? 'border-violet-300 bg-violet-50' : ''}`}
                       data-testid={`select-pillar-${idx}`}
                     >
                       <SelectValue placeholder="No pillar tagged" />
@@ -490,8 +713,17 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
                   </Select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-medium text-gray-600 uppercase tracking-wide">
+                  <label className="text-[11px] font-medium text-gray-600 uppercase tracking-wide flex items-center gap-1.5">
                     Key Initiative OKRs ({(priority.linkedOkrIds || []).length} selected)
+                    {okrSuggestedSet.size > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] border-violet-300 text-violet-700 bg-violet-50 px-1 py-0"
+                        data-testid={`badge-okrs-suggested-${idx}`}
+                      >
+                        <Wand2 className="h-2 w-2 mr-0.5" /> {okrSuggestedSet.size} suggested
+                      </Badge>
+                    )}
                   </label>
                   <div
                     className="mt-1 max-h-40 overflow-y-auto border rounded-md divide-y"
@@ -502,24 +734,35 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
                     ) : (
                       okrs.map((o) => {
                         const selected = (priority.linkedOkrIds || []).includes(o.id);
+                        const isSuggested = okrSuggestedSet.has(o.id);
                         return (
                           <button
                             key={o.id}
                             type="button"
                             className={`w-full text-left p-2 text-[11px] flex items-start gap-2 hover:bg-slate-50 ${
-                              selected ? 'bg-emerald-50' : ''
+                              isSuggested ? 'bg-violet-50' : selected ? 'bg-emerald-50' : ''
                             }`}
                             onClick={() => toggleOkr(idx, o.id)}
                             data-testid={`button-toggle-okr-${idx}-${o.id}`}
                           >
                             <span
                               className={`h-3.5 w-3.5 rounded border mt-0.5 shrink-0 flex items-center justify-center ${
-                                selected ? 'bg-emerald-600 border-emerald-600' : 'border-gray-300'
+                                selected
+                                  ? isSuggested
+                                    ? 'bg-violet-600 border-violet-600'
+                                    : 'bg-emerald-600 border-emerald-600'
+                                  : 'border-gray-300'
                               }`}
                             >
                               {selected && <Check className="h-2.5 w-2.5 text-white" />}
                             </span>
-                            <span className="line-clamp-2">{o.objective}</span>
+                            <span className="line-clamp-2 flex-1">{o.objective}</span>
+                            {isSuggested && (
+                              <Wand2
+                                className="h-2.5 w-2.5 text-violet-600 mt-0.5 shrink-0"
+                                aria-label="Suggested"
+                              />
+                            )}
                           </button>
                         );
                       })
@@ -528,7 +771,7 @@ function CEOPrioritiesEditor({ open, onClose, configId, ceoPriorities, pillars, 
                 </div>
               </div>
             </div>
-          ))}
+          );})}
         </div>
         <DialogFooter>
           <Button
