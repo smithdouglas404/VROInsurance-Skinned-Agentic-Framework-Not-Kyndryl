@@ -11,6 +11,11 @@ import {
   tokenize,
   priorityToPillarIndex,
   priorityToOkrIds,
+  normalizeCeoPriority,
+  hasExplicitPillar,
+  hasExplicitOkrLinks,
+  resolvePriorityPillarIndex,
+  resolvePriorityOkrIds,
 } from '../client/src/lib/ceoPriorityLinks.ts';
 
 const WTW_PILLARS = [
@@ -99,6 +104,138 @@ test('priorityToOkrIds: returns [] when nothing matches', () => {
   // No OKR uses the word "philanthropy".
   const ids = priorityToOkrIds('Philanthropy', WTW_OKRS);
   assert.deepEqual(ids, []);
+});
+
+// ---------- normalizeCeoPriority ----------
+
+test('normalizeCeoPriority: legacy plain string → tagged object with text only', () => {
+  const n = normalizeCeoPriority('Stakeholder Engagement');
+  assert.deepEqual(n, { text: 'Stakeholder Engagement' });
+});
+
+test('normalizeCeoPriority: object form preserves explicit pillar/OKR tags', () => {
+  const n = normalizeCeoPriority({
+    text: 'Stakeholder Engagement',
+    pillarName: 'Grow',
+    linkedOkrIds: ['ki-3', 'ki-7'],
+  });
+  assert.deepEqual(n, {
+    text: 'Stakeholder Engagement',
+    pillarName: 'Grow',
+    linkedOkrIds: ['ki-3', 'ki-7'],
+  });
+});
+
+test('normalizeCeoPriority: drops empty pillar/OKR fields so heuristic is restored', () => {
+  const n = normalizeCeoPriority({ text: 'Foo', pillarName: '   ', linkedOkrIds: [] });
+  assert.equal(n.pillarName, undefined);
+  assert.equal(n.linkedOkrIds, undefined);
+});
+
+test('hasExplicitPillar / hasExplicitOkrLinks: report tag presence accurately', () => {
+  assert.equal(hasExplicitPillar('plain'), false);
+  assert.equal(hasExplicitPillar({ text: 'p' }), false);
+  assert.equal(hasExplicitPillar({ text: 'p', pillarName: 'Grow' }), true);
+  assert.equal(hasExplicitOkrLinks({ text: 'p' }), false);
+  assert.equal(hasExplicitOkrLinks({ text: 'p', linkedOkrIds: [] }), false);
+  assert.equal(hasExplicitOkrLinks({ text: 'p', linkedOkrIds: ['ki-1'] }), true);
+});
+
+// ---------- resolvePriorityPillarIndex ----------
+
+test('resolvePriorityPillarIndex: legacy string falls back to keyword inference', () => {
+  const r = resolvePriorityPillarIndex('Digital Transformation', WTW_PILLARS);
+  assert.deepEqual(r, { index: 2, source: 'inferred' });
+});
+
+test('resolvePriorityPillarIndex: explicit pillarName overrides the heuristic', () => {
+  // "Digital Transformation" would heuristically match the Transform pillar
+  // (index 2). The CEO has explicitly tagged it as Grow (index 0) — explicit
+  // wins.
+  const r = resolvePriorityPillarIndex(
+    { text: 'Digital Transformation', pillarName: 'Grow' },
+    WTW_PILLARS,
+  );
+  assert.deepEqual(r, { index: 0, source: 'explicit' });
+});
+
+test('resolvePriorityPillarIndex: explicit pillar tag rescues unmatched priorities (Stakeholder Engagement)', () => {
+  // Heuristic returns -1 for "Stakeholder Engagement" — it's exactly the case
+  // that motivates this feature. With an explicit pillarName the widget gets
+  // a real link.
+  const heuristic = resolvePriorityPillarIndex('Stakeholder Engagement', WTW_PILLARS);
+  assert.equal(heuristic.index, -1, 'precondition: heuristic cannot match Stakeholder Engagement');
+  const explicit = resolvePriorityPillarIndex(
+    { text: 'Stakeholder Engagement', pillarName: 'Grow' },
+    WTW_PILLARS,
+  );
+  assert.deepEqual(explicit, { index: 0, source: 'explicit' });
+});
+
+test('resolvePriorityPillarIndex: explicit pillar that does not exist surfaces as explicit + index -1', () => {
+  // Stale tag (pillar was renamed/removed). Source stays 'explicit' so the UI
+  // can flag the broken tag instead of silently degrading to the heuristic.
+  const r = resolvePriorityPillarIndex(
+    { text: 'Digital Transformation', pillarName: 'Innovate' },
+    WTW_PILLARS,
+  );
+  assert.deepEqual(r, { index: -1, source: 'explicit' });
+});
+
+test('resolvePriorityPillarIndex: pillar match is case-insensitive', () => {
+  const r = resolvePriorityPillarIndex(
+    { text: 'Anything', pillarName: 'grow' },
+    WTW_PILLARS,
+  );
+  assert.deepEqual(r, { index: 0, source: 'explicit' });
+});
+
+// ---------- resolvePriorityOkrIds ----------
+
+test('resolvePriorityOkrIds: legacy string falls back to heuristic', () => {
+  const r = resolvePriorityOkrIds('Digital Transformation', WTW_OKRS);
+  assert.equal(r.source, 'inferred');
+  assert.ok(r.ids.includes('ki-2'));
+});
+
+test('resolvePriorityOkrIds: explicit linkedOkrIds override heuristic and are returned in declared order', () => {
+  // Heuristic for "Digital Transformation" includes ki-2, but the CEO has
+  // explicitly carried it via ki-1 and ki-9 — those win, and ki-2 is excluded.
+  const r = resolvePriorityOkrIds(
+    { text: 'Digital Transformation', linkedOkrIds: ['ki-1', 'ki-9'] },
+    WTW_OKRS,
+  );
+  assert.deepEqual(r, { ids: ['ki-1', 'ki-9'], source: 'explicit' });
+});
+
+test('resolvePriorityOkrIds: explicit ids that no longer exist drop out silently', () => {
+  // ki-99 doesn't exist; ki-3 does — only ki-3 is returned, but source stays
+  // 'explicit' so the heuristic is NOT used as a fallback.
+  const r = resolvePriorityOkrIds(
+    { text: 'Stakeholder Engagement', linkedOkrIds: ['ki-99', 'ki-3'] },
+    WTW_OKRS,
+  );
+  assert.deepEqual(r, { ids: ['ki-3'], source: 'explicit' });
+});
+
+test('resolvePriorityOkrIds: explicit-but-all-stale → empty ids with explicit source (UI prompts re-tag)', () => {
+  const r = resolvePriorityOkrIds(
+    { text: 'Stakeholder Engagement', linkedOkrIds: ['ki-99', 'ki-100'] },
+    WTW_OKRS,
+  );
+  assert.deepEqual(r, { ids: [], source: 'explicit' });
+});
+
+test('resolvePriorityOkrIds: explicit OKR tag rescues Stakeholder Engagement (the motivating case)', () => {
+  // Heuristic returns [] for Stakeholder Engagement — exactly the unlinked
+  // priority called out in the task brief. Explicit tagging restores it.
+  const heuristic = resolvePriorityOkrIds('Stakeholder Engagement', WTW_OKRS);
+  assert.deepEqual(heuristic.ids, [], 'precondition: heuristic cannot match Stakeholder Engagement');
+  const explicit = resolvePriorityOkrIds(
+    { text: 'Stakeholder Engagement', linkedOkrIds: ['ki-7'] },
+    WTW_OKRS,
+  );
+  assert.deepEqual(explicit, { ids: ['ki-7'], source: 'explicit' });
 });
 
 test('priorityToOkrIds: most WTW priorities link to at least one pillar or Key Initiative', () => {

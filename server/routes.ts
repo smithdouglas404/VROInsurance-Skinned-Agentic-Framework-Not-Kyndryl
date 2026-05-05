@@ -8192,6 +8192,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
       if (req.body.aiResearchData) updates.aiResearchData = req.body.aiResearchData;
       if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
+      // Allow targeted updates to the strategic plan blob (used e.g. by the
+      // CEO Priorities widget editor to persist explicit pillar/OKR tags
+      // without going through the full re-research pipeline).
+      if (req.body.strategicPlan !== undefined) {
+        updates.strategicPlan = typeof req.body.strategicPlan === 'string'
+          ? req.body.strategicPlan
+          : JSON.stringify(req.body.strategicPlan);
+      }
 
       await db.update(whiteLabelConfigs).set(updates).where(eq(whiteLabelConfigs.id, id));
 

@@ -3,6 +3,9 @@ import { createContext, useContext, useEffect, useRef, ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { setCompanySlugForStorage } from "./widgetRegistry";
 import { setActiveConfigIdHeader } from "./queryClient";
+import type { CeoPriority } from "./ceoPriorityLinks";
+
+export type { CeoPriority } from "./ceoPriorityLinks";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -55,7 +58,7 @@ export interface StrategicPlanConfig {
   period: string;
   pillars: Array<{ name: string; description: string; targets: string[] }>;
   financialTargets: Record<string, string>;
-  ceoPriorities?: string[];
+  ceoPriorities?: CeoPriority[];
 }
 
 export interface SustainabilityConfig {

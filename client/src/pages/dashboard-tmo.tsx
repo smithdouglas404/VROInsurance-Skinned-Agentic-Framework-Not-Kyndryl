@@ -485,7 +485,7 @@ export default function TMODashboard() {
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
   const companyConfig = useCompanyConfig();
-  const { companyName, ceo, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
+  const { id: configId, companyName, ceo, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
   const planName = strategicPlan?.name || 'Strategic Transformation Plan';
   const planPillars = strategicPlan?.pillars || [];
   const planFinancialTargets = strategicPlan?.financialTargets || {};
@@ -801,6 +801,7 @@ export default function TMODashboard() {
                 ceo={ceo}
                 ceoPriorities={ceoPriorities}
                 pillars={planPillars}
+                configId={configId}
               />
             )}
 
