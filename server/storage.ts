@@ -513,7 +513,7 @@ export interface IStorage {
   seedDivisions(): Promise<void>;
   
   // Company Overview Methods (Corporate Info)
-  getCompanyOverview(): Promise<CompanyOverview | undefined>;
+  getCompanyOverview(configId?: string): Promise<CompanyOverview | undefined>;
   createCompanyOverview(overview: InsertCompanyOverview): Promise<CompanyOverview>;
   
   // Climate Metrics Methods (Sustainability Data)
@@ -521,11 +521,11 @@ export interface IStorage {
   createClimateMetric(metric: InsertClimateMetric): Promise<ClimateMetric>;
   
   // Enterprise Risk Methods (Corporate Risk Registry)
-  getEnterpriseRiskCategories(): Promise<EnterpriseRiskCategory[]>;
+  getEnterpriseRiskCategories(configId?: string): Promise<EnterpriseRiskCategory[]>;
   createEnterpriseRiskCategory(category: InsertEnterpriseRiskCategory): Promise<EnterpriseRiskCategory>;
-  getEnterpriseRisks(categoryId?: string): Promise<EnterpriseRisk[]>;
+  getEnterpriseRisks(categoryId?: string, configId?: string): Promise<EnterpriseRisk[]>;
   createEnterpriseRisk(risk: InsertEnterpriseRisk): Promise<EnterpriseRisk>;
-  getFullEnterpriseRiskProfile(): Promise<{
+  getFullEnterpriseRiskProfile(configId?: string): Promise<{
     categories: (EnterpriseRiskCategory & { risks: EnterpriseRisk[] })[];
   }>;
   
@@ -1995,11 +1995,12 @@ export class DatabaseStorage implements IStorage {
     dependencies: Dependency[];
     financials: ProjectFinancials | undefined;
     risks: Risk[];
+    businessCase: any | undefined;
   } | undefined> {
     const project = await this.getProject(projectId, configId);
     if (!project) return undefined;
 
-    const [projectFeatures, projectStories, projectTasks, projectResources, projectMilestones, projectDependencies, projectFinancialsData, projectRisks] = await Promise.all([
+    const [projectFeatures, projectStories, projectTasks, projectResources, projectMilestones, projectDependencies, projectFinancialsData, projectRisks, allBcs] = await Promise.all([
       this.getFeatures(projectId),
       this.getStoriesByProject(projectId),
       this.getTasksByProject(projectId),
@@ -2007,8 +2008,19 @@ export class DatabaseStorage implements IStorage {
       this.getMilestones(projectId),
       this.getDependencies(projectId),
       this.getProjectFinancials(projectId),
-      this.getRisks(projectId)
+      this.getRisks(projectId),
+      this.getBusinessCases(),
     ]);
+
+    // Find the BC linked to this project (linked_projects is text[] of project ids or names)
+    const businessCase = (allBcs || []).find((bc: any) => {
+      const linked = (bc.linked_projects ?? bc.linkedProjects ?? []) as any[];
+      if (!Array.isArray(linked)) return false;
+      return linked.some((lp: any) => {
+        if (typeof lp === 'string') return lp === projectId || lp === project.name;
+        return lp?.id === projectId || lp?.projectId === projectId || lp?.name === project.name;
+      });
+    });
 
     return {
       project,
@@ -2019,7 +2031,8 @@ export class DatabaseStorage implements IStorage {
       milestones: projectMilestones,
       dependencies: projectDependencies,
       financials: projectFinancialsData,
-      risks: projectRisks
+      risks: projectRisks,
+      businessCase,
     };
   }
 
@@ -2558,8 +2571,8 @@ export class DatabaseStorage implements IStorage {
   // Company Overview Methods
   // ============================================================================
   
-  async getCompanyOverview(): Promise<CompanyOverview | undefined> {
-    const cfgId = await getActiveConfigId();
+  async getCompanyOverview(configId?: string): Promise<CompanyOverview | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
     const result = await db.select().from(companyOverview).where(eq(companyOverview.configId, cfgId)).limit(1);
     return result[0];
   }
@@ -2590,8 +2603,8 @@ export class DatabaseStorage implements IStorage {
   // Enterprise Risk Methods
   // ============================================================================
   
-  async getEnterpriseRiskCategories(): Promise<EnterpriseRiskCategory[]> {
-    const cfgId = await getActiveConfigId();
+  async getEnterpriseRiskCategories(configId?: string): Promise<EnterpriseRiskCategory[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(enterpriseRiskCategories).where(eq(enterpriseRiskCategories.configId, cfgId));
   }
 
@@ -2600,8 +2613,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getEnterpriseRisks(categoryId?: string): Promise<EnterpriseRisk[]> {
-    const cfgId = await getActiveConfigId();
+  async getEnterpriseRisks(categoryId?: string, configId?: string): Promise<EnterpriseRisk[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (categoryId) {
       return await db.select().from(enterpriseRisks).where(and(eq(enterpriseRisks.categoryId, categoryId), eq(enterpriseRisks.configId, cfgId)));
     }
@@ -2613,11 +2626,11 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getFullEnterpriseRiskProfile(): Promise<{
+  async getFullEnterpriseRiskProfile(configId?: string): Promise<{
     categories: (EnterpriseRiskCategory & { risks: EnterpriseRisk[] })[];
   }> {
-    const allCategories = await this.getEnterpriseRiskCategories();
-    const allRisks = await this.getEnterpriseRisks();
+    const allCategories = await this.getEnterpriseRiskCategories(configId);
+    const allRisks = await this.getEnterpriseRisks(undefined, configId);
     
     const categoriesWithRisks = allCategories.map(cat => ({
       ...cat,

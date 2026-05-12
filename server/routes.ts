@@ -5156,10 +5156,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // RISK DATA API - Full enterprise risk profile matching lgData.riskData shape (DB-backed)
   // ============================================================================
 
-  app.get("/api/risk-data", async (_req, res) => {
+  app.get("/api/risk-data", async (req, res) => {
     try {
-      const profile = await storage.getFullEnterpriseRiskProfile();
-      const companyOverview = await storage.getCompanyOverview();
+      const cfgId = await getRequestConfigId(req);
+      const profile = await storage.getFullEnterpriseRiskProfile(cfgId);
+      const companyOverview = await storage.getCompanyOverview(cfgId);
       const companyName = companyOverview?.companyName || "Insurance Group";
       const cro = companyOverview?.cro || "Chief Risk Officer";
       const categories = profile.categories.map(cat => ({
@@ -5183,29 +5184,86 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           philosophy: `Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests`,
           source: `${companyName} Risk Management Framework 2024`,
         },
-        threeLines: [
-          { line: 1, name: "Business Segments", role: "Operational risk ownership within insurance business lines", accountable: "Managing day-to-day underwriting, claims, and distribution risks across core business segments" },
-          { line: 2, name: "Risk Management, Compliance & Actuarial", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "Regulatory compliance, solvency reporting, actuarial validation, and anti-money laundering oversight" },
-          { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and regulatory compliance" },
-        ],
+        threeLines: (() => {
+          const n = (companyName || "").toLowerCase();
+          // Industry-aware three-lines-of-defence model
+          if (/burns|mcdonnell|engineer|construct|aecom|jacobs|bechtel/.test(n)) {
+            return [
+              { line: 1, name: "Global Practices", role: "Project risk ownership within engineering practices", accountable: "Day-to-day delivery, schedule, safety and quality risks across Power, Oil-Gas-Chemicals, Water, Transportation, Construction and Federal practices" },
+              { line: 2, name: "Enterprise Risk & Compliance", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "OSHA, FAR/DFARS, environmental permitting, ATO, SOC 2 and ESOP fiduciary oversight across the portfolio" },
+              { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and ESOP plan compliance" },
+            ];
+          }
+          if (/wtw|willis|towers|watson|broker|consulting|aon|marsh|gallagher/.test(n)) {
+            return [
+              { line: 1, name: "Client-Facing Segments", role: "First-line risk ownership within Risk & Broking, Health-Wealth-Career and Investment, Risk & Reinsurance segments", accountable: "Client engagement quality, advisory accuracy, broker placement integrity, errors-and-omissions exposure" },
+              { line: 2, name: "Enterprise Risk, Compliance & Quality Assurance", role: "Independent oversight of professional-services and regulatory risk", accountable: "FCA/SEC compliance, conflicts of interest, data privacy (GDPR), professional indemnity, vendor risk" },
+              { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and SOX compliance" },
+            ];
+          }
+          // Default: insurance / financial services
+          return [
+            { line: 1, name: "Business Segments", role: "Operational risk ownership within insurance business lines", accountable: "Managing day-to-day underwriting, claims, and distribution risks across core business segments" },
+            { line: 2, name: "Risk Management, Compliance & Actuarial", role: "Independent oversight of enterprise risks and regulatory compliance", accountable: "Regulatory compliance, solvency reporting, actuarial validation, and anti-money laundering oversight" },
+            { line: 3, name: "Internal Audit", role: "Independent assurance and validation", accountable: "Effectiveness of risk management framework, internal controls, and regulatory compliance" },
+          ];
+        })(),
         categories,
         emergingRisks: {
           dashboard: true,
           description: `Captures views and inputs from across ${companyName} to monitor likelihood of emerging risks on enterprise strategy`,
-          keyEmergingRisks: [
-            { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
-            { name: "Climate-Driven Claims Escalation", impact: "high", probability: "high", horizon: "1-5 years" },
-            { name: "Cyber Risk Proliferation", impact: "high", probability: "high", horizon: "1-3 years" },
-            { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
-            { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" },
-          ],
+          keyEmergingRisks: (() => {
+            const n = (companyName || "").toLowerCase();
+            if (/burns|mcdonnell|engineer|construct|aecom|jacobs|bechtel/.test(n)) {
+              return [
+                { name: "AI in Engineering Design & Code Generation", impact: "high", probability: "high", horizon: "1-3 years" },
+                { name: "Skilled Labour Shortage (Engineers, Trades)", impact: "high", probability: "high", horizon: "1-5 years" },
+                { name: "Cyber Risk on OT / Critical Infrastructure", impact: "high", probability: "high", horizon: "1-3 years" },
+                { name: "Climate-Driven Project Delays & Resilience Codes", impact: "high", probability: "medium", horizon: "2-5 years" },
+                { name: "Supply-Chain Disruption (Steel, Transformers, Cable)", impact: "medium", probability: "high", horizon: "1-3 years" },
+              ];
+            }
+            if (/wtw|willis|towers|watson|broker|consulting|aon|marsh|gallagher/.test(n)) {
+              return [
+                { name: "AI Regulatory Framework (EU AI Act, SEC AI Rules)", impact: "high", probability: "high", horizon: "1-3 years" },
+                { name: "Cyber & Privacy Liability on Client Data", impact: "high", probability: "high", horizon: "1-3 years" },
+                { name: "Talent Retention & Advisory-Capacity Gap", impact: "high", probability: "medium", horizon: "1-3 years" },
+                { name: "E&O Litigation From Advice Quality", impact: "high", probability: "medium", horizon: "1-5 years" },
+                { name: "Climate-Driven Reinsurance Capacity Crunch", impact: "medium", probability: "high", horizon: "2-5 years" },
+              ];
+            }
+            return [
+              { name: "AI Regulatory Framework", impact: "high", probability: "high", horizon: "1-3 years" },
+              { name: "Climate-Driven Claims Escalation", impact: "high", probability: "high", horizon: "1-5 years" },
+              { name: "Cyber Risk Proliferation", impact: "high", probability: "high", horizon: "1-3 years" },
+              { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
+              { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" },
+            ];
+          })(),
           source: `${companyName} Risk Management Report 2024`,
         },
-        climateRiskCategories: [
-          { type: "Transition Risk", description: "Impacts on investment portfolio valuation and underwriting economics from transitioning towards a low-carbon economy", examples: ["Stranded assets in portfolio", "Carbon-intensive industry exposure", "Green technology shifts"] },
-          { type: "Physical Risk", description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts", examples: ["Flood claims", "Storm damage", "Heat wave impacts", "Natural catastrophe risk"] },
-          { type: "Liability Risk", description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments", examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"] },
-        ],
+        climateRiskCategories: (() => {
+          const n = (companyName || "").toLowerCase();
+          if (/burns|mcdonnell|engineer|construct|aecom|jacobs|bechtel/.test(n)) {
+            return [
+              { type: "Transition Risk", description: "Shifts in client capex away from carbon-intensive plant towards renewables, grid and electrification — affecting the engineering backlog mix", examples: ["Coal-plant retirements", "Pivot to grid + renewables EPC", "EV-charging infrastructure ramp"] },
+              { type: "Physical Risk", description: "More frequent extreme weather events delaying construction schedules and increasing on-site safety and rework risk", examples: ["Hurricane / flood site closures", "Heat-stress safety stand-downs", "Wildfire smoke air-quality limits"] },
+              { type: "Liability Risk", description: "Exposure to climate-related design liability, ESG litigation and changing resilience codes", examples: ["Resilience-code re-design liability", "ESG disclosure failures", "Greenwashing claims on net-zero designs"] },
+            ];
+          }
+          if (/wtw|willis|towers|watson|broker|consulting|aon|marsh|gallagher/.test(n)) {
+            return [
+              { type: "Transition Risk", description: "Shifts in client capital flows and insurance demand from carbon-intensive industries towards renewables and decarbonisation advisory", examples: ["Coal/oil client run-off", "Renewables broking growth", "Decarbonisation advisory mandates"] },
+              { type: "Physical Risk", description: "Increased catastrophe losses driving reinsurance capacity crunches and harder placements for clients", examples: ["Reinsurance capacity withdrawal", "Property-cat rate hardening", "Wildfire / flood admitted-market exits"] },
+              { type: "Liability Risk", description: "Professional-services exposure to advice on climate disclosures, transition plans, and ESG commitments", examples: ["Greenwashing E&O claims", "TCFD / IFRS S2 disclosure failures", "Climate-litigation defence advisory"] },
+            ];
+          }
+          return [
+            { type: "Transition Risk", description: "Impacts on investment portfolio valuation and underwriting economics from transitioning towards a low-carbon economy", examples: ["Stranded assets in portfolio", "Carbon-intensive industry exposure", "Green technology shifts"] },
+            { type: "Physical Risk", description: "Impacts on insurance liabilities from more frequent/severe weather events and longer-term climate shifts", examples: ["Flood claims", "Storm damage", "Heat wave impacts", "Natural catastrophe risk"] },
+            { type: "Liability Risk", description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments", examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"] },
+          ];
+        })(),
         source: `${companyName} Risk Management Report 2024`,
       });
     } catch (error: any) {

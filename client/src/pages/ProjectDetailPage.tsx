@@ -176,21 +176,26 @@ export default function ProjectDetailPage() {
         if (Number.isFinite(pred)) return Math.max(0, Math.min(100, pred));
         return 75;
       })(),
-      financials: {
-        budget: budgetTotal * 1000000,
-        spent: budgetSpent * 1000000,
-        forecast: budgetTotal * 1100000,
-        currency: cSym,
-        laborCost: budgetSpent * 700000,
-        vendorCost: budgetSpent * 200000,
-        infrastructureCost: budgetSpent * 100000,
-        contingency: budgetTotal * 100000,
-        roi: {
-          projected: parseInt(p.roiValue) * 1000000 || 0,
-          confidence: 75,
-          paybackMonths: 24
-        }
-      },
+      financials: (() => {
+        const bc: any = (fullProject as any).businessCase || (fullProject as any).bc || null;
+        const bcSplit = bc?.cost_breakdown || bc?.costBreakdown || null;
+        const bcRoi = bc?.roi || {};
+        return {
+          budget: budgetTotal * 1000000,
+          spent: budgetSpent * 1000000,
+          forecast: budgetTotal * 1100000,
+          currency: cSym,
+          laborCost: bcSplit?.labor != null ? Number(bcSplit.labor) * 1000000 : null,
+          vendorCost: bcSplit?.vendor != null ? Number(bcSplit.vendor) * 1000000 : null,
+          infrastructureCost: bcSplit?.infrastructure != null ? Number(bcSplit.infrastructure) * 1000000 : null,
+          contingency: bcSplit?.contingency != null ? Number(bcSplit.contingency) * 1000000 : null,
+          roi: {
+            projected: (parseInt(p.roiValue) || Number(bcRoi?.projected) || 0) * 1000000,
+            confidence: bcRoi?.confidence != null ? Number(bcRoi.confidence) : null,
+            paybackMonths: bcRoi?.paybackMonths != null ? Number(bcRoi.paybackMonths) : null,
+          }
+        };
+      })(),
       features: mappedFeatures,
       milestones: (fullProject.milestones || []).map((m: any) => ({
         id: m.id,
@@ -1178,24 +1183,38 @@ export default function ProjectDetailPage() {
                     </div>
                   </div>
                   
-                  <div className="pt-4 border-t space-y-3">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Labor Cost</span>
-                      <span>{formatMoney(project.financials.laborCost / 1000000)}</span>
+                  {(project.financials.laborCost != null || project.financials.vendorCost != null || project.financials.infrastructureCost != null || project.financials.contingency != null) ? (
+                    <div className="pt-4 border-t space-y-3">
+                      {project.financials.laborCost != null && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Labor Cost</span>
+                          <span>{formatMoney(project.financials.laborCost / 1000000)}</span>
+                        </div>
+                      )}
+                      {project.financials.vendorCost != null && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Vendor Cost</span>
+                          <span>{formatMoney(project.financials.vendorCost / 1000000)}</span>
+                        </div>
+                      )}
+                      {project.financials.infrastructureCost != null && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Infrastructure</span>
+                          <span>{formatMoney(project.financials.infrastructureCost / 1000000)}</span>
+                        </div>
+                      )}
+                      {project.financials.contingency != null && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600">Contingency</span>
+                          <span>{formatMoney(project.financials.contingency / 1000000)}</span>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Vendor Cost</span>
-                      <span>{formatMoney(project.financials.vendorCost / 1000000)}</span>
+                  ) : (
+                    <div className="pt-4 border-t text-xs text-gray-400 italic">
+                      Cost breakdown not available — link a Business Case to populate Labor / Vendor / Infrastructure / Contingency.
                     </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Infrastructure</span>
-                      <span>{formatMoney(project.financials.infrastructureCost / 1000000)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Contingency</span>
-                      <span>{formatMoney(project.financials.contingency / 1000000)}</span>
-                    </div>
-                  </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -1217,13 +1236,25 @@ export default function ProjectDetailPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-3 bg-gray-50 rounded-lg text-center">
                       <p className="text-xs text-gray-500">Confidence</p>
-                      <p className="text-xl font-bold">{project.financials.roi.confidence}%</p>
-                      <Progress value={project.financials.roi.confidence} className="h-1 mt-2" />
+                      {project.financials.roi.confidence != null ? (
+                        <>
+                          <p className="text-xl font-bold">{project.financials.roi.confidence}%</p>
+                          <Progress value={project.financials.roi.confidence} className="h-1 mt-2" />
+                        </>
+                      ) : (
+                        <p className="text-xl font-bold text-gray-400">—</p>
+                      )}
                     </div>
                     <div className="p-3 bg-gray-50 rounded-lg text-center">
                       <p className="text-xs text-gray-500">Payback Period</p>
-                      <p className="text-xl font-bold">{project.financials.roi.paybackMonths}</p>
-                      <p className="text-xs text-gray-500">months</p>
+                      {project.financials.roi.paybackMonths != null ? (
+                        <>
+                          <p className="text-xl font-bold">{project.financials.roi.paybackMonths}</p>
+                          <p className="text-xs text-gray-500">months</p>
+                        </>
+                      ) : (
+                        <p className="text-xl font-bold text-gray-400">—</p>
+                      )}
                     </div>
                   </div>
 

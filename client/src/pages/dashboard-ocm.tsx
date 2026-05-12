@@ -118,19 +118,11 @@ function ReadinessMetricCard({ metric, mode }: { metric: TransformedReadinessMet
                 <p className="text-sm text-gray-700">{metric.aiInsight}</p>
               </div>
 
-              {mode === 'VRO' && (
-                <div className="mt-4 grid grid-cols-3 gap-2">
+              {mode === 'VRO' && metric.trend != null && (
+                <div className="mt-4 grid grid-cols-1 gap-2">
                   <div className="bg-white p-2 rounded border text-center">
                     <p className="text-xs text-gray-500">Trend</p>
                     <p className="font-bold text-green-600">+{metric.trend}%</p>
-                  </div>
-                  <div className="bg-white p-2 rounded border text-center">
-                    <p className="text-xs text-gray-500">Velocity</p>
-                    <p className="font-bold text-blue-600">2.3x</p>
-                  </div>
-                  <div className="bg-white p-2 rounded border text-center">
-                    <p className="text-xs text-gray-500">Prediction</p>
-                    <p className="font-bold text-purple-600">On track</p>
                   </div>
                 </div>
               )}
@@ -191,18 +183,7 @@ function StakeholderCard({ group, mode }: { group: TransformedStakeholderGroup, 
                 <p className="text-sm text-gray-700">{group.aiActions}</p>
               </div>
 
-              {mode === 'VRO' && (
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="bg-white p-2 rounded border">
-                    <p className="text-xs text-gray-500">Response Rate</p>
-                    <p className="font-bold text-green-600">{Math.round(group.engagement * 1.1)}%</p>
-                  </div>
-                  <div className="bg-white p-2 rounded border">
-                    <p className="text-xs text-gray-500">NPS Change</p>
-                    <p className="font-bold text-blue-600">+{Math.round(group.engagement / 5)}</p>
-                  </div>
-                </div>
-              )}
+              {/* VRO synthesised Response Rate / NPS removed — surface real values once available from /api/ocm-data */}
             </div>
           </motion.div>
         )}

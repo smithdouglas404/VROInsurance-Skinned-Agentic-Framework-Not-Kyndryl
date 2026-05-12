@@ -259,18 +259,16 @@ function buildSAFeDrilldown(entityType: string, entityId: string, entity: any, s
         entityName: agentNames[entityId as AgentType] || entityId,
         metrics: {
           'Status': 'Active',
-          'Actions Today': Math.floor(Math.random() * 20 + 5).toString(),
-          'Monitored Entities': Math.floor(Math.random() * 50 + 10).toString(),
-          'Confidence': `${Math.floor(Math.random() * 15 + 80)}%`
+          'Source': 'Agent Engine'
         },
-        aiInsight: `${agentNames[entityId as AgentType] || entityId} is actively monitoring portfolio health and generating insights.`,
+        aiInsight: `${agentNames[entityId as AgentType] || entityId} is actively monitoring portfolio health and generating insights. Live activity counts are available on the Agent Command Center.`,
         summary: `AI agent responsible for autonomous monitoring and recommendations.`,
         relatedEntities: [],
         traceability: {
           sourceSystem: 'Agent Engine',
           sourceId: entityId,
           triggeredBy: 'Agent Drilldown',
-          dataInputs: [{ source: 'Real-time Metrics', freshness: '< 1 min' }],
+          dataInputs: [{ source: 'Agent Command Center · /api/agent-activity', freshness: 'live' }],
           linkedProjects: []
         }
       };
