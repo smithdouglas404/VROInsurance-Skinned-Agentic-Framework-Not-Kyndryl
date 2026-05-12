@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
-import { ShieldCheck, ShieldAlert, ShieldX, Loader2, CheckCircle2, AlertTriangle, XCircle, MessageSquare } from "lucide-react";
+import { ShieldCheck, ShieldAlert, ShieldX, Loader2, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import { useState } from "react";
+import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 
 interface DeployGate {
   id: string;
@@ -22,13 +23,6 @@ interface DeployGate {
   rationale: string | null;
   changeRef: string | null;
   createdAt: string;
-}
-
-interface AgentMessage {
-  id: string;
-  fromAgent: string;
-  intent: string;
-  content: string;
 }
 
 const DECISION_META = {
@@ -41,12 +35,6 @@ const SIGNAL_ICON = {
   warn: <AlertTriangle className="h-4 w-4 text-amber-600" />,
   fail: <XCircle className="h-4 w-4 text-rose-600" />,
 };
-const AGENT_DOT: Record<string, string> = {
-  observability: 'bg-cyan-500',
-  finops: 'bg-blue-500',
-  governance: 'bg-purple-500',
-};
-
 export function PreDeployGateCard({ projectId, projectName }: { projectId: string; projectName?: string }) {
   const qc = useQueryClient();
   const [changeRef, setChangeRef] = useState<string>(`PR-${Math.floor(Math.random() * 9000 + 1000)}`);
@@ -63,17 +51,6 @@ export function PreDeployGateCard({ projectId, projectName }: { projectId: strin
   });
 
   const gate = data?.gate;
-
-  const { data: dialogue } = useQuery<{ messages: AgentMessage[] }>({
-    queryKey: ["/api/agent-messages", "gate", gate?.id],
-    enabled: !!gate?.id,
-    queryFn: async () => {
-      const r = await fetch(`/api/agent-messages?gateId=${gate!.id}`);
-      if (!r.ok) return { messages: [] };
-      return r.json();
-    },
-    refetchInterval: 4000,
-  });
 
   const evaluate = useMutation({
     mutationFn: async () => {
@@ -103,7 +80,7 @@ export function PreDeployGateCard({ projectId, projectName }: { projectId: strin
     onSuccess: () => {
       setOverrideOpen(false);
       setOverrideReason("");
-      qc.invalidateQueries({ queryKey: ["/api/agent-messages", "gate", gate?.id] });
+      qc.invalidateQueries({ queryKey: ["/api/observability/agent-messages", `gate:${gate?.id}`] });
     },
   });
 
@@ -156,26 +133,12 @@ export function PreDeployGateCard({ projectId, projectName }: { projectId: strin
             ))}
           </ul>
         )}
-        {gate && dialogue?.messages && dialogue.messages.length > 0 && (
-          <div className="rounded-md border bg-slate-50 p-3 space-y-2" data-testid="gate-dialogue">
-            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-slate-500 font-semibold">
-              <MessageSquare className="h-3.5 w-3.5" /> Joint dialogue
-            </div>
-            {dialogue.messages.map(m => (
-              <div key={m.id} className="flex items-start gap-2 text-[12px]" data-testid={`gate-turn-${m.fromAgent}`}>
-                <span className={`inline-block w-2 h-2 rounded-full mt-1.5 ${AGENT_DOT[m.fromAgent] || 'bg-slate-400'}`} />
-                <div>
-                  <div className="font-medium text-slate-700 capitalize">{m.fromAgent} <span className="text-slate-400 font-normal">· {m.intent}</span></div>
-                  <div className="text-slate-700 leading-relaxed">
-                    {m.content.split(/(\*\*[^*]+\*\*)/g).map((seg, i) =>
-                      /^\*\*[^*]+\*\*$/.test(seg)
-                        ? <strong key={i}>{seg.slice(2, -2)}</strong>
-                        : <span key={i}>{seg}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
+        {gate && (
+          <div className="rounded-md border bg-slate-50 max-h-72" data-testid="gate-dialogue">
+            <AgentDialoguePanel
+              channel={`gate:${gate.id}`}
+              emptyHint="No joint dialogue captured for this gate yet."
+            />
           </div>
         )}
         <div className="flex items-center justify-between gap-2 pt-1">

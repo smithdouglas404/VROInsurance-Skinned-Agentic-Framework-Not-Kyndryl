@@ -8957,6 +8957,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
           fromAgent: t.fromAgent,
           toAgent: t.toAgent ?? null,
           intent: t.intent,
+          stance: t.stance,
+          confidence: t.confidence,
           content: t.content,
           refs: (t.refs || []) as Array<Record<string, unknown>>,
         });
@@ -9166,7 +9168,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       });
       const messagePayloads: Array<Omit<InsertAgentMessage, 'configId'>> = turns.map(t => ({
         channel: 'pending', fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,
-        intent: t.intent, content: t.content, refs: (t.refs || []) as Array<Record<string, unknown>>,
+        intent: t.intent, stance: t.stance, confidence: t.confidence,
+        content: t.content, refs: (t.refs || []) as Array<Record<string, unknown>>,
       }));
       const interventionPayloads: Array<Omit<InsertIntervention, 'configId'>> = affectedProjects.map(proj => ({
         type: 'dependency',
@@ -9241,7 +9244,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       for (const t of turns) {
         const m = await tenant.createAgentMessage({
           channel, fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,
-          intent: t.intent, content: t.content, refs: (t.refs || []),
+          intent: t.intent, stance: t.stance, confidence: t.confidence,
+          content: t.content, refs: (t.refs || []),
         });
         messages.push(m);
       }
@@ -9280,6 +9284,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         fromAgent: 'governance',
         toAgent: null,
         intent: 'ack',
+        stance: 'escalate',
+        confidence: 100,
         content: `**Human override** captured (audit ${code}). Override decision: **${(decision || 'proceed').toUpperCase()}**. ${reason ? `Reason: ${reason}` : ''}`,
         refs: [{ type: 'audit', id: code, label: 'audit-trail' }],
       });

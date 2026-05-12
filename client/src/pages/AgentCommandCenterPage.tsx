@@ -503,7 +503,7 @@ export default function AgentCommandCenterPage() {
             
             <Badge className="bg-green-100 text-green-800 px-3 py-1.5" data-testid="badge-agents-active">
               <Zap className="h-3 w-3 mr-1" />
-              6 Agents Active
+              7 Agents Active
             </Badge>
             {approvedCount > 0 && (
               <Badge className="bg-blue-100 text-blue-800 px-3 py-1.5" data-testid="badge-approved-count">
