@@ -215,7 +215,7 @@ const GeneratedProjectSchema = z.object({
   budgetTotalM: z.number().optional().default(5),
   expectedRoiPct: z.number().optional().default(15),
   expectedRoiValueM: z.number().optional().default(2),
-  currentPi: z.string().optional().default('PI-26.2'),
+  currentPi: z.string().optional().default('PI 2026.2'),
   totalPis: z.number().int().min(2).max(20).optional().default(6),
   velocity: z.number().int().min(5).max(200).optional().default(35),
   predictabilityPct: z.number().int().min(0).max(100).optional().default(75),

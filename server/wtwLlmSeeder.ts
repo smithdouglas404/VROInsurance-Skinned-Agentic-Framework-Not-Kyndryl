@@ -123,7 +123,7 @@ async function insertProject(pool: Pool, seed: ProjectSeed, gen: GeneratedProjec
     })),
   );
   const piTrend = j([
-    { pi: 'PI 2025.4', velocity: Math.max(20, gen.velocity - 6), predictability: Math.max(50, gen.predictabilityPct - 7) },
+    { pi: 'PI 2026.1', velocity: Math.max(20, gen.velocity - 6), predictability: Math.max(50, gen.predictabilityPct - 7) },
     { pi: gen.currentPi, velocity: gen.velocity, predictability: gen.predictabilityPct },
   ]);
   const keyOutcomes = j(
