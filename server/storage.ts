@@ -3901,10 +3901,16 @@ export class DatabaseStorage implements IStorage {
     return await db.transaction(async (tx) => {
       const [created] = await tx.insert(incidents).values({ ...incidentPayload, configId: cfgId }).returning();
       const channel = `incident:${created.id}`;
+      const serviceChannel = created.serviceId ? `service:${created.serviceId}` : null;
       const msgs: AgentMessage[] = [];
       for (const m of messagePayloads) {
         const [row] = await tx.insert(agentMessages).values({ ...m, channel, configId: cfgId }).returning();
         msgs.push(row);
+        // Mirror onto the service-scoped channel so the blast-radius panel
+        // streams the same dialogue without needing to know the incident id.
+        if (serviceChannel) {
+          await tx.insert(agentMessages).values({ ...m, channel: serviceChannel, configId: cfgId });
+        }
       }
       const ivs: Intervention[] = [];
       for (const iv of interventionPayloads) {
