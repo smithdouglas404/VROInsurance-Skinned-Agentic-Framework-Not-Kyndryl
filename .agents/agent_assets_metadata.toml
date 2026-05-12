@@ -30,3 +30,9 @@ id = "JV2eI0JOr2HxTRjJMwJK6"
 uri = "file://docs/agent-first-architecture.md"
 type = "text"
 title = "Agent-First Dashboard Architecture"
+
+[[outputs]]
+id = "yHrpwex6aCIPa0-qz2OBX"
+uri = "file://docs/wtw-sample-prt-engine.md"
+type = "text"
+title = "WTW Sample Project — PRT Origination Engine"

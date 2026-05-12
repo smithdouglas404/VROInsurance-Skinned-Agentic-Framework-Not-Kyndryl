@@ -33,6 +33,7 @@ async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; 
   }
 }
 import { registerCoPilotRoutes } from "./copilot";
+import { registerAdminSeedRoutes } from "./adminSeedRoutes";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -287,6 +288,9 @@ export async function registerRoutes(
 
   // Register AI CoPilot routes
   registerCoPilotRoutes(app);
+
+  // Admin: long-running WTW LLM seed jobs (guarded by ADMIN_SEED_TOKEN).
+  registerAdminSeedRoutes(app);
 
   // Executive AI Insights endpoint
   app.get("/api/insights/executive", async (_req, res) => {

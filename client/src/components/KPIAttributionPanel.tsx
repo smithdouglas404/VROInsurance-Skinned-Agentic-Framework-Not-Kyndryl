@@ -9,7 +9,7 @@ import {
   AlertCircle, Sparkles, ChevronDown, ChevronUp,
   DollarSign, Users, FileText, BookOpen,
   AlertOctagon, RefreshCw, Leaf, UserCog, Activity, ShieldCheck, Minus,
-  Wand2
+  Wand2, Shield, Truck, Eye, Database, Scale
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -38,17 +38,46 @@ interface DbKpi {
   lastMeasuredDate: string | null;
 }
 
+const FINANCIAL    = { color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' };
+const OPERATIONAL  = { color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200' };
+const CUSTOMER     = { color: 'text-violet-700',  bg: 'bg-violet-50',  border: 'border-violet-200' };
+const STRATEGIC    = { color: 'text-amber-700',   bg: 'bg-amber-50',   border: 'border-amber-200' };
+const ESG          = { color: 'text-green-700',   bg: 'bg-green-50',   border: 'border-green-200' };
+const PEOPLE       = { color: 'text-pink-700',    bg: 'bg-pink-50',    border: 'border-pink-200' };
+const RISK         = { color: 'text-rose-700',    bg: 'bg-rose-50',    border: 'border-rose-200' };
+const QUALITY      = { color: 'text-cyan-700',    bg: 'bg-cyan-50',    border: 'border-cyan-200' };
+const SECURITY     = { color: 'text-indigo-700',  bg: 'bg-indigo-50',  border: 'border-indigo-200' };
+const DELIVERY     = { color: 'text-sky-700',     bg: 'bg-sky-50',     border: 'border-sky-200' };
+const DATA_AI      = { color: 'text-fuchsia-700', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200' };
+const OBSERVABILITY= { color: 'text-teal-700',    bg: 'bg-teal-50',    border: 'border-teal-200' };
+const GOVERNANCE   = { color: 'text-slate-700',   bg: 'bg-slate-100',  border: 'border-slate-300' };
+const OCM          = { color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200' };
+const BUSINESS     = { color: 'text-yellow-800',  bg: 'bg-yellow-50',  border: 'border-yellow-200' };
+
 const CATEGORY_META: Record<string, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
-  financial:   { label: 'Financial',   icon: <DollarSign size={13} />, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-  operational: { label: 'Operational', icon: <Activity size={13} />,   color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200' },
-  customer:    { label: 'Customer',    icon: <Users size={13} />,      color: 'text-violet-700',  bg: 'bg-violet-50',  border: 'border-violet-200' },
-  strategic:   { label: 'Strategic',   icon: <Target size={13} />,     color: 'text-amber-700',   bg: 'bg-amber-50',   border: 'border-amber-200' },
-  esg:         { label: 'ESG',         icon: <Leaf size={13} />,       color: 'text-green-700',   bg: 'bg-green-50',   border: 'border-green-200' },
-  people:      { label: 'People',      icon: <UserCog size={13} />,    color: 'text-pink-700',    bg: 'bg-pink-50',    border: 'border-pink-200' },
+  financial:                   { label: 'Financial',                  icon: <DollarSign size={13} />, ...FINANCIAL },
+  'financial / finops':        { label: 'Financial / FinOps',         icon: <DollarSign size={13} />, ...FINANCIAL },
+  operational:                 { label: 'Operational',                icon: <Activity size={13} />,   ...OPERATIONAL },
+  customer:                    { label: 'Customer',                   icon: <Users size={13} />,      ...CUSTOMER },
+  strategic:                   { label: 'Strategic',                  icon: <Target size={13} />,     ...STRATEGIC },
+  esg:                         { label: 'ESG',                        icon: <Leaf size={13} />,       ...ESG },
+  people:                      { label: 'People',                     icon: <UserCog size={13} />,    ...PEOPLE },
+  risk:                        { label: 'Risk',                       icon: <AlertCircle size={13} />, ...RISK },
+  quality:                     { label: 'Quality',                    icon: <CheckCircle2 size={13} />, ...QUALITY },
+  security:                    { label: 'Security',                   icon: <Shield size={13} />,     ...SECURITY },
+  delivery:                    { label: 'Delivery',                   icon: <Truck size={13} />,      ...DELIVERY },
+  'data / ai quality':         { label: 'Data / AI Quality',          icon: <Database size={13} />,   ...DATA_AI },
+  'observability / reliability':{ label: 'Observability / Reliability', icon: <Eye size={13} />,      ...OBSERVABILITY },
+  'governance / compliance':   { label: 'Governance / Compliance',    icon: <Scale size={13} />,      ...GOVERNANCE },
+  'ocm / adoption':            { label: 'OCM / Adoption',             icon: <UserCog size={13} />,    ...OCM },
+  'business outcome':          { label: 'Business Outcome',           icon: <TrendingUp size={13} />, ...BUSINESS },
 };
 
 function categoryMeta(cat: string | null) {
-  return CATEGORY_META[cat || 'strategic'] || CATEGORY_META.strategic;
+  const key = (cat || 'strategic').trim().toLowerCase();
+  if (CATEGORY_META[key]) return CATEGORY_META[key];
+  // Fall back: use the raw category string as the label so we never silently mislabel.
+  return { label: cat || 'Strategic', icon: <Target size={13} />, ...STRATEGIC };
 }
 
 export function KPIAttributionPanel() {
