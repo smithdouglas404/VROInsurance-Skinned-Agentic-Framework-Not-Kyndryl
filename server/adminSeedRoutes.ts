@@ -6,6 +6,7 @@ import type { Express, Request, Response } from 'express';
 import { runWtwLlmSeed, getSeedJobState } from './wtwLlmSeeder.js';
 import { runWtwRetrofit, getRetrofitJobState } from './wtwRetrofitRunner.js';
 import { runTokioLlmSeed, getTokioSeedJobState } from './tokioLlmSeeder.js';
+import { runProjectRegen, getRegenJobState } from './projectRegenerator.js';
 
 function authed(req: Request): boolean {
   // Dev-only by design: this endpoint runs multi-minute Anthropic chains for
@@ -69,5 +70,24 @@ export function registerAdminSeedRoutes(app: Express): void {
   app.get('/api/admin/tokio/seed-llm-projects/status', (req: Request, res: Response) => {
     if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
     res.json(getTokioSeedJobState());
+  });
+
+  app.post('/api/admin/regen/projects', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    const state = getRegenJobState();
+    if (state.status === 'running') {
+      return res.status(409).json({ error: 'already running', state });
+    }
+    const tenants = Array.isArray(req.body?.tenants) ? req.body.tenants as string[] : undefined;
+    const batchSize = typeof req.body?.batchSize === 'number' ? req.body.batchSize : undefined;
+    const limit = typeof req.body?.limit === 'number' ? req.body.limit : undefined;
+    const skipAlreadyRewritten = req.body?.skipAlreadyRewritten !== false;
+    runProjectRegen({ tenants, batchSize, limit, skipAlreadyRewritten }).catch((e) => console.error('[admin-regen] background error', e));
+    res.status(202).json({ accepted: true, state: getRegenJobState() });
+  });
+
+  app.get('/api/admin/regen/projects/status', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    res.json(getRegenJobState());
   });
 }
