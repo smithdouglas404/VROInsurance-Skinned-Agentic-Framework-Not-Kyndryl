@@ -2293,8 +2293,8 @@ export const incidents = pgTable("incidents", {
   status: text("status").default("open"), // open | mitigating | resolved
   symptom: text("symptom"),
   rootCause: text("root_cause"),
-  blastRadius: jsonb("blast_radius"), // { services:[{id,name,impact}], users:n, revenue:n }
-  timeline: jsonb("timeline"), // [{ts, actor, action, detail}]
+  blastRadius: jsonb("blast_radius").$type<Record<string, unknown>>(), // { services:[{id,name,impact}], users:n, revenue:n }
+  timeline: jsonb("timeline").$type<Array<Record<string, unknown>>>(), // [{ts, actor, action, detail}]
   assignedAgents: text("assigned_agents").array().default(sql`ARRAY[]::text[]`),
   startedAt: timestamp("started_at").defaultNow(),
   resolvedAt: timestamp("resolved_at"),
@@ -2313,7 +2313,7 @@ export const deployGates = pgTable("deploy_gates", {
   changeRef: text("change_ref"), // PR number, commit SHA, change number
   decision: text("decision").notNull(), // proceed | hold | block
   riskScore: integer("risk_score").notNull(), // 0-100
-  signals: jsonb("signals"), // [{name, status:'pass'|'warn'|'fail', detail, weight}]
+  signals: jsonb("signals").$type<Array<Record<string, unknown>>>(), // [{name, status:'pass'|'warn'|'fail', detail, weight}]
   rationale: text("rationale"),
   evaluatedBy: text("evaluated_by").default("observability"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -2331,10 +2331,29 @@ export const agentMessages = pgTable("agent_messages", {
   toAgent: text("to_agent"), // null = broadcast / channel-wide
   intent: text("intent").notNull(), // observe | propose | ack | decline | escalate | resolve
   content: text("content").notNull(),
-  refs: jsonb("refs"), // [{type, id, label}]
+  refs: jsonb("refs").$type<Array<Record<string, unknown>>>(), // [{type, id, label}]
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertAgentMessageSchema = createInsertSchema(agentMessages).omit({ id: true, createdAt: true });
 export type InsertAgentMessage = z.infer<typeof insertAgentMessageSchema>;
 export type AgentMessage = typeof agentMessages.$inferSelect;
+
+// Standard Operating Procedures referenced by the agents during incidents and
+// deploy gates. Hard-coded library for the demo; a future authoring UI is
+// out-of-scope for Task #20.
+export const sops = pgTable("sops", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  code: text("code").notNull(), // e.g. SOP-DORA-019, SOP-SOX-CHG-01
+  title: text("title").notNull(),
+  category: text("category").notNull(), // incident-response | change-control | failover | regulatory
+  regulator: text("regulator"), // DORA | SOX | GDPR | CSRD | internal
+  summary: text("summary").notNull(),
+  steps: jsonb("steps"), // [{order, action, owner}]
+  triggers: text("triggers").array().default(sql`ARRAY[]::text[]`),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export const insertSopSchema = createInsertSchema(sops).omit({ id: true, createdAt: true });
+export type InsertSop = z.infer<typeof insertSopSchema>;
+export type Sop = typeof sops.$inferSelect;

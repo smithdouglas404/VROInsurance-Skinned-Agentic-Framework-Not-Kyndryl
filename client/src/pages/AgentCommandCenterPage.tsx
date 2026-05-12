@@ -123,6 +123,7 @@ const AGENT_COLORS: Record<string, string> = {
   'ocm': 'bg-pink-500',
   'okr': 'bg-indigo-500',
   'planning': 'bg-cyan-500',
+  'observability': 'bg-cyan-500',
   'pm-chat': 'bg-indigo-500',
   'autonomous-risk': 'bg-red-500',
   'multi-agent': 'bg-amber-500'

@@ -14,7 +14,26 @@
 //
 // All persistence uses storage.scoped(cfgId) at the call site (see routes.ts).
 
-import type { Service, ServiceDependency, Incident, AgentMessage } from "@shared/schema";
+import type { Service, ServiceDependency, Incident, AgentMessage, Sop } from "@shared/schema";
+
+// ── Provider seam ──────────────────────────────────────────────────────────
+// Real adapters (Datadog, Splunk, Dynatrace, ServiceNow ITSM, PagerDuty)
+// will implement this interface in a follow-up task. The simulated
+// implementation lives entirely inside this file.
+export type AttackType =
+  | 'service-outage'
+  | 'ransomware'
+  | 'ddos'
+  | 'data-exfil'
+  | 'cloud-region-outage';
+
+export interface IObservabilityProvider {
+  generateTelemetry(svc: Service, hours?: number): TelemetrySeries;
+  computeBlastRadius(rootServiceId: string, services: Service[], deps: ServiceDependency[], attack?: AttackType): BlastRadius;
+  runPreDeployGate(opts: PreDeployGateInput): GateResult;
+  composeWarRoom(opts: WarRoomInput): AgentTurn[];
+  composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentTurn[];
+}
 
 // ── Deterministic PRNG (mulberry32) ────────────────────────────────────────
 function hashString(s: string): number {
@@ -96,11 +115,23 @@ export interface BlastRadius {
   totals: { services: number; users: number; revenuePerHour: number; criticalCount: number };
 }
 
+// Attack-type modifiers shape the simulated impact (revenue/users) without
+// changing the BFS topology. Keeps the demo deterministic per (service, attack).
+const ATTACK_PROFILE: Record<AttackType, { rev: number; users: number; label: string }> = {
+  'service-outage':       { rev: 1.0,  users: 1.0,  label: 'Service outage' },
+  'ransomware':           { rev: 1.4,  users: 1.2,  label: 'Ransomware encryption event' },
+  'ddos':                 { rev: 0.9,  users: 1.6,  label: 'Distributed denial-of-service' },
+  'data-exfil':           { rev: 0.6,  users: 0.8,  label: 'Data exfiltration in progress' },
+  'cloud-region-outage':  { rev: 1.6,  users: 1.5,  label: 'Cloud region failure' },
+};
+
 export function computeBlastRadius(
   rootServiceId: string,
   servicesIn: Service[],
   deps: ServiceDependency[],
+  attack: AttackType = 'service-outage',
 ): BlastRadius {
+  const profile = ATTACK_PROFILE[attack] ?? ATTACK_PROFILE['service-outage'];
   const byId = new Map(servicesIn.map(s => [s.id, s]));
   const root = byId.get(rootServiceId);
   if (!root) {
@@ -133,8 +164,8 @@ export function computeBlastRadius(
     const tierW = TIER_WEIGHT[s.tier] ?? 0.25;
     const impact = Math.max(0.05, Math.min(1, tierW * meta.edgeCrit * (1 / Math.max(1, meta.hops * 0.6))));
     // Demo dollar/users heuristic: tier-0 ~ 50k users, $80k/hr; scale down by tier.
-    const users = Math.round(50_000 * tierW * impact);
-    const revenue = Math.round(80_000 * tierW * impact);
+    const users = Math.round(50_000 * tierW * impact * profile.users);
+    const revenue = Math.round(80_000 * tierW * impact * profile.rev);
     affected.push({ id, name: s.name, tier: s.tier, hops: meta.hops, impactScore: impact, estUsers: users, estRevenuePerHour: revenue });
   }
   affected.sort((a, b) => b.impactScore - a.impactScore);
@@ -164,12 +195,14 @@ export interface GateResult {
   rationale: string;
 }
 
-export function runPreDeployGate(opts: {
+export interface PreDeployGateInput {
   projectId: string;
   service?: Service;
   changeRef?: string;
   recentIncidentCount?: number;
-}): GateResult {
+}
+
+export function runPreDeployGate(opts: PreDeployGateInput): GateResult {
   const seed = hashString(`${opts.projectId}:${opts.changeRef || ''}:${Date.now() / (60_000 * 7) | 0}`);
   const rand = mulberry32(seed);
   const tier = opts.service?.tier || 'tier-2';
@@ -250,11 +283,14 @@ export interface AgentTurn {
   refs?: Array<{ type: string; id: string; label?: string }>;
 }
 
-export function composeWarRoom(opts: {
+export interface WarRoomInput {
   incident: Incident;
   blast: BlastRadius;
   sopName?: string;
-}): AgentTurn[] {
+  attack?: AttackType;
+}
+
+export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
   const sop = opts.sopName || 'SOP-OPS-014: Service-Down Failover';
   const top3 = opts.blast.affected.slice(0, 3).map(a => a.name);
   const fmtMoney = (n: number) =>
@@ -309,3 +345,104 @@ export function composeWarRoom(opts: {
     },
   ];
 }
+
+// ── Joint deploy-gate dialogue ─────────────────────────────────────────────
+// The pre-deploy gate is not just an Observability call — FinOps overlays
+// cost-of-downtime on top of the risk score and Governance checks the SOP.
+// All three perspectives are scripted as agent_messages on `gate:<id>`.
+export interface DeployGateDialogueInput {
+  gateId: string;
+  projectId: string;
+  projectName?: string;
+  service?: Service;
+  result: GateResult;
+  changeRef?: string;
+}
+
+export function composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentTurn[] {
+  const { result, service, projectName, changeRef } = opts;
+  const tier = service?.tier ?? 'tier-2';
+  const fails = result.signals.filter(s => s.status === 'fail');
+  const warns = result.signals.filter(s => s.status === 'warn');
+  const tierWeight = TIER_WEIGHT[tier] ?? 0.25;
+  // Cost-of-downtime sketch: tier-0 ~ $80k/hr exposure on a 30-min outage.
+  const downtimeCost = Math.round(80_000 * tierWeight * 0.5);
+  const sopRef = tier === 'tier-0' || tier === 'tier-1'
+    ? 'SOP-SOX-CHG-01: Production Change Control'
+    : 'SOP-CHG-STD-04: Standard Change';
+
+  return [
+    {
+      fromAgent: 'observability',
+      intent: 'observe',
+      content:
+        `Pre-deploy gate for **${projectName || opts.projectId}** ${changeRef ? `(${changeRef}) ` : ''}— ` +
+        `risk **${result.riskScore}/100**, decision **${result.decision.toUpperCase()}**. ` +
+        (fails.length ? `Fails: ${fails.map(f => f.name).join(', ')}. ` : '') +
+        (warns.length ? `Warns: ${warns.map(w => w.name).join(', ')}.` : ''),
+    },
+    {
+      fromAgent: 'finops',
+      toAgent: 'observability',
+      intent: result.decision === 'proceed' ? 'ack' : 'propose',
+      content: result.decision === 'proceed'
+        ? `Cost-of-downtime acceptable: ~$${(downtimeCost/1000).toFixed(0)}k exposure on a 30-min worst-case rollback for a ${tier} service. No FinOps objection.`
+        : `Cost-of-downtime if this ships and we roll back: ~$${(downtimeCost/1000).toFixed(0)}k. Recommend deferring to next change window or splitting the change.`,
+    },
+    {
+      fromAgent: 'governance',
+      toAgent: 'observability',
+      intent: result.decision === 'block' ? 'decline' : 'ack',
+      content: result.decision === 'block'
+        ? `${sopRef} mandates a CAB review when fail signals include high-criticality controls. Cannot waive — please re-submit after remediation.`
+        : result.decision === 'hold'
+        ? `${sopRef}: hold is consistent with policy; an emergency-change override is available with VP approval and an audit-trail entry.`
+        : `${sopRef}: standard change permitted. No additional approvals required.`,
+    },
+    {
+      fromAgent: 'observability',
+      intent: 'resolve',
+      content: result.decision === 'proceed'
+        ? `Joint verdict: **PROCEED**. Telemetry will watch the change window; auto-rollback armed.`
+        : result.decision === 'hold'
+        ? `Joint verdict: **HOLD** — awaiting human approver. Override would be captured to the audit trail.`
+        : `Joint verdict: **BLOCK** — change is denied by policy until remediation lands.`,
+    },
+  ];
+}
+
+// ── DORA metrics (per project, deterministic) ──────────────────────────────
+export interface DoraMetrics {
+  projectId: string;
+  deploymentFrequencyPerWeek: number; // higher is better
+  leadTimeForChangesHours: number;    // lower is better
+  changeFailureRatePct: number;       // 0–100, lower is better
+  meanTimeToRestoreMinutes: number;   // lower is better
+  band: 'elite' | 'high' | 'medium' | 'low';
+  source: 'simulated';
+}
+
+export function generateDoraMetrics(projectId: string): DoraMetrics {
+  const rand = mulberry32(hashString(`dora:${projectId}`));
+  const deploymentFrequencyPerWeek = +(2 + rand() * 28).toFixed(1);
+  const leadTimeForChangesHours    = +(2 + rand() * 90).toFixed(1);
+  const changeFailureRatePct       = +(2 + rand() * 28).toFixed(1);
+  const meanTimeToRestoreMinutes   = +(15 + rand() * 600).toFixed(0);
+  // Crude band derivation; not a real DORA classifier, just enough for UI.
+  const score =
+    (deploymentFrequencyPerWeek > 14 ? 3 : deploymentFrequencyPerWeek > 5 ? 2 : 1) +
+    (leadTimeForChangesHours    < 24 ? 3 : leadTimeForChangesHours < 48 ? 2 : 1) +
+    (changeFailureRatePct       < 10 ? 3 : changeFailureRatePct < 20 ? 2 : 1) +
+    (meanTimeToRestoreMinutes   < 60 ? 3 : meanTimeToRestoreMinutes < 240 ? 2 : 1);
+  const band: DoraMetrics['band'] = score >= 11 ? 'elite' : score >= 9 ? 'high' : score >= 6 ? 'medium' : 'low';
+  return { projectId, deploymentFrequencyPerWeek, leadTimeForChangesHours, changeFailureRatePct, meanTimeToRestoreMinutes, band, source: 'simulated' };
+}
+
+// ── Default simulated provider ─────────────────────────────────────────────
+export const simulatedObservabilityProvider: IObservabilityProvider = {
+  generateTelemetry,
+  computeBlastRadius,
+  runPreDeployGate,
+  composeWarRoom,
+  composeDeployGateDialogue,
+};

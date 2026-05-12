@@ -8925,8 +8925,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         severity,
         status: 'mitigating',
         symptom: symptom || `${svc.name} is showing degraded health.`,
-        blastRadius: blast as any,
-        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity}` }] as any,
+        blastRadius: blast as unknown as any,
+        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity}` }],
         assignedAgents: ['observability', 'finops', 'governance'],
       });
       const turns = composeWarRoom({
@@ -8944,7 +8944,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
           toAgent: t.toAgent ?? null,
           intent: t.intent,
           content: t.content,
-          refs: (t.refs || []) as any,
+          refs: (t.refs || []) as Array<Record<string, unknown>>,
         });
         persisted.push(m);
       }
@@ -8982,7 +8982,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const saved = await storage.scoped(cfgId).createDeployGate({
         projectId, serviceId: svc?.id ?? null, changeRef: changeRef ?? null,
         decision: result.decision, riskScore: result.riskScore,
-        signals: result.signals as any, rationale: result.rationale,
+        signals: result.signals as unknown as any[], rationale: result.rationale,
         evaluatedBy: 'observability',
       });
       res.json({ gate: saved, result });
@@ -9013,6 +9013,238 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     } catch (e: any) {
       console.error("Get agent messages error:", e);
       res.status(500).json({ error: "Failed to load messages" });
+    }
+  });
+
+  // Top-level alias per task spec: /api/agent-messages?incidentId=...&gateId=...
+  app.get("/api/agent-messages", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const incidentId = req.query.incidentId as string | undefined;
+      const gateId = req.query.gateId as string | undefined;
+      const channel = req.query.channel as string | undefined;
+      const ch = channel
+        || (incidentId ? `incident:${incidentId}` : undefined)
+        || (gateId ? `gate:${gateId}` : undefined);
+      if (!ch) return res.status(400).json({ error: "Pass incidentId, gateId, or channel" });
+      const messages = await storage.getAgentMessages(ch, cfgId);
+      res.json({ messages });
+    } catch (e: any) {
+      console.error("Get agent messages (alias) error:", e);
+      res.status(500).json({ error: "Failed to load messages" });
+    }
+  });
+
+  // Per-project DORA telemetry tile data (deterministic per projectId).
+  app.get("/api/observability/telemetry/project/:projectId", async (_req, res) => {
+    try {
+      const { generateDoraMetrics } = await import("./observabilityAgent");
+      res.json(generateDoraMetrics(_req.params.projectId));
+    } catch (e: any) {
+      console.error("DORA telemetry error:", e);
+      res.status(500).json({ error: "Failed to generate DORA telemetry" });
+    }
+  });
+
+  app.get("/api/observability/sops", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const list = await storage.getSops(cfgId);
+      res.json({ sops: list });
+    } catch (e: any) {
+      console.error("Get SOPs error:", e);
+      res.status(500).json({ error: "Failed to load SOPs" });
+    }
+  });
+
+  // Spec-aligned alias for the war-room workflow. Adds:
+  //   - attack-type modulation of the blast radius
+  //   - adjacent-project intervention fanout (one card per affected project)
+  //   - audit-trail entry for the declaration itself
+  app.post("/api/observability/simulate-incident", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { serviceId, severity, symptom, attackType, projectId } = req.body as {
+        serviceId: string;
+        severity: 'sev1' | 'sev2' | 'sev3';
+        symptom?: string;
+        attackType?: import('./observabilityAgent').AttackType;
+        projectId?: string;
+      };
+      if (!serviceId || !severity) return res.status(400).json({ error: "serviceId and severity required" });
+      const svc = await storage.getService(serviceId, cfgId);
+      if (!svc) return res.status(404).json({ error: "Service not found" });
+      const [allSvcs, allDeps, allProjects] = await Promise.all([
+        storage.getServices(cfgId),
+        storage.getServiceDependencies(cfgId),
+        storage.getProjects(cfgId),
+      ]);
+      const { computeBlastRadius, composeWarRoom } = await import("./observabilityAgent");
+      const attack = attackType || 'service-outage';
+      const blast = computeBlastRadius(serviceId, allSvcs, allDeps, attack);
+      // Adjacent-project intervention fanout. Prefer service.projectId where
+      // present; if no service-to-project mapping exists in the seed (the
+      // demo seed groups services by domain rather than project), fall back
+      // to a deterministic hash-based selection of up to 5 active projects so
+      // the fanout still demos visibly. Selection is stable per service+attack
+      // (so re-running the same simulation produces the same fanout).
+      const affectedSvcIds = new Set(blast.affected.map(a => a.id));
+      const linkedProjects = allProjects.filter(p => {
+        if (projectId && p.id === projectId) return false;
+        const svcsForP = allSvcs.filter(s => (s as any).projectId === p.id);
+        return svcsForP.some(s => affectedSvcIds.has(s.id));
+      });
+      let affectedProjects = linkedProjects.slice(0, 5);
+      if (affectedProjects.length === 0 && allProjects.length > 0) {
+        const seedNum = Array.from(`${svc.id}:${attack}`).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0);
+        const sorted = [...allProjects].filter(p => !projectId || p.id !== projectId)
+          .sort((a, b) => ((seedNum + a.id.charCodeAt(0)) % 7) - ((seedNum + b.id.charCodeAt(0)) % 7));
+        affectedProjects = sorted.slice(0, Math.min(5, sorted.length));
+      }
+      // Build the full payload, then hand to one transactional storage call.
+      const incidentPayload = {
+        serviceId: svc.id,
+        serviceName: svc.name,
+        title: `${severity.toUpperCase()}: ${svc.name} ${symptom ? '— ' + symptom : 'unhealthy'}`,
+        severity,
+        status: 'mitigating',
+        symptom: symptom || `${svc.name} is showing degraded health.`,
+        blastRadius: blast as unknown as any,
+        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity} (attack=${attack})` }],
+        assignedAgents: ['observability', 'finops', 'governance'],
+      };
+      // Compose dialogue against a placeholder incident object; channel is
+      // re-bound inside the transaction (createAtomic uses the inserted id).
+      const placeholderIncident = { id: 'pending', title: incidentPayload.title, severity, serviceName: svc.name } as any;
+      const turns = composeWarRoom({
+        incident: placeholderIncident, blast, attack,
+        sopName: severity === 'sev1'
+          ? 'SOP-OPS-014: Tier-0 Cross-Region Failover (DORA Art. 19)'
+          : 'SOP-OPS-022: Sev-2 Containment',
+      });
+      const messagePayloads = turns.map(t => ({
+        channel: 'pending', fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,
+        intent: t.intent, content: t.content, refs: (t.refs || []) as Array<Record<string, unknown>>,
+      }));
+      const interventionPayloads = affectedProjects.map(proj => ({
+        type: 'dependency',
+        severity: severity === 'sev1' ? 'critical' : severity === 'sev2' ? 'high' : 'medium',
+        title: `[Observability] ${svc.name} ${severity.toUpperCase()} — your project may be affected`,
+        description: `An upstream dependency (${svc.name}) on which this project relies is currently impacted. Blast-radius scoring rated impact for downstream services.`,
+        projectId: proj.id,
+        projectName: proj.name,
+        confidence: '0.9',
+        suggestedAction: 'Pause non-essential deploys, review your service-level dependencies, and join the bridge if invited.',
+        impact: `Up to ${blast.totals.users.toLocaleString()} users; $${Math.round(blast.totals.revenuePerHour/1000)}k/hr exposure.`,
+        status: 'pending',
+        agentSource: 'observability',
+        isAutonomous: 'true',
+        triggerSource: 'agent_detection',
+      }));
+      const code = Math.random().toString(36).slice(2, 14).toUpperCase().padStart(12, 'X').slice(0, 12);
+      const auditPayload = {
+        confirmationCode: code,
+        actionType: 'incident_declared',
+        actionStatus: 'completed',
+        entityType: 'incident',
+        entityId: 'pending',
+        entityTitle: incidentPayload.title,
+        agentSource: 'observability',
+        projectId: projectId || null,
+        componentSource: 'observability/simulate-incident',
+        metadata: JSON.stringify({ attack, severity, blastTotals: blast.totals, adjacentProjectCount: affectedProjects.length }),
+      };
+      const result = await storage.simulateIncidentAtomic({
+        configId: cfgId,
+        incident: incidentPayload as any,
+        messages: messagePayloads as any,
+        interventions: interventionPayloads as any,
+        auditTrail: auditPayload as any,
+      });
+      res.json({ incident: result.incident, messages: result.messages, blast, fanout: result.interventions, attack, confirmationCode: code });
+    } catch (e: any) {
+      console.error("simulate-incident error:", e);
+      res.status(500).json({ error: e?.message || "Failed to simulate incident" });
+    }
+  });
+
+  // Spec-aligned alias for the joint deploy gate. Adds:
+  //   - FinOps + Governance dialogue persisted on `gate:<id>`
+  //   - SOP reference based on tier
+  app.post("/api/observability/simulate-deploy", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { projectId, serviceId, changeRef } = req.body as { projectId: string; serviceId?: string; changeRef?: string };
+      if (!projectId) return res.status(400).json({ error: "projectId required" });
+      const svc = serviceId ? await storage.getService(serviceId, cfgId) : undefined;
+      const recent = await storage.getIncidents(undefined, cfgId);
+      const recentForService = svc ? recent.filter(i => i.serviceId === svc.id).length : 0;
+      const projects = await storage.getProjects(cfgId);
+      const project = projects.find(p => p.id === projectId);
+      const { runPreDeployGate, composeDeployGateDialogue } = await import("./observabilityAgent");
+      const result = runPreDeployGate({ projectId, service: svc, changeRef, recentIncidentCount: recentForService });
+      const tenant = storage.scoped(cfgId);
+      const saved = await tenant.createDeployGate({
+        projectId, serviceId: svc?.id ?? null, changeRef: changeRef ?? null,
+        decision: result.decision, riskScore: result.riskScore,
+        signals: result.signals as unknown as any[], rationale: result.rationale,
+        evaluatedBy: 'observability+finops+governance',
+      });
+      const turns = composeDeployGateDialogue({
+        gateId: saved.id, projectId, projectName: project?.name,
+        service: svc, result, changeRef,
+      });
+      const channel = `gate:${saved.id}`;
+      const messages: any[] = [];
+      for (const t of turns) {
+        const m = await tenant.createAgentMessage({
+          channel, fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,
+          intent: t.intent, content: t.content, refs: (t.refs || []),
+        });
+        messages.push(m);
+      }
+      res.json({ gate: saved, result, messages });
+    } catch (e: any) {
+      console.error("simulate-deploy error:", e);
+      res.status(500).json({ error: "Failed to simulate deploy" });
+    }
+  });
+
+  // Override flow: a human can override a hold/block decision; we capture it
+  // to the audit trail and post a final agent_message on the gate channel.
+  app.post("/api/observability/deploy-gates/:id/override", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { reason, decision } = req.body as { reason?: string; decision?: 'proceed' | 'hold' | 'block' };
+      const userId = (req as any).user?.claims?.sub || (req as any).user?.id || 'unknown';
+      const userName = (req as any).user?.claims?.first_name || 'human-approver';
+      const code = Math.random().toString(36).slice(2, 14).toUpperCase().padStart(12, 'X').slice(0, 12);
+      const tenant = storage.scoped(cfgId);
+      await tenant.createAuditTrail({
+        confirmationCode: code,
+        actionType: 'deploy_gate_override',
+        actionStatus: 'completed',
+        entityType: 'deploy_gate',
+        entityId: req.params.id,
+        entityTitle: `Override → ${decision || 'proceed'}`,
+        agentSource: 'human',
+        userId,
+        userName,
+        componentSource: 'observability/deploy-gate-override',
+        metadata: JSON.stringify({ reason: reason || '', overrideDecision: decision || 'proceed' }),
+      });
+      await tenant.createAgentMessage({
+        channel: `gate:${req.params.id}`,
+        fromAgent: 'governance',
+        toAgent: null,
+        intent: 'ack',
+        content: `**Human override** captured (audit ${code}). Override decision: **${(decision || 'proceed').toUpperCase()}**. ${reason ? `Reason: ${reason}` : ''}`,
+        refs: [{ type: 'audit', id: code, label: 'audit-trail' }],
+      });
+      res.json({ ok: true, confirmationCode: code });
+    } catch (e: any) {
+      console.error("Gate override error:", e);
+      res.status(500).json({ error: "Failed to record override" });
     }
   });
 

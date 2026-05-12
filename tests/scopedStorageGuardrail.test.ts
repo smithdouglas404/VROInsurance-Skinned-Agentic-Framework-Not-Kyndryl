@@ -70,6 +70,7 @@ const SENSITIVE_METHODS = [
   'updateIncident',
   'createDeployGate',
   'createAgentMessage',
+  'createSop',
 ] as const;
 
 const here = path.dirname(fileURLToPath(import.meta.url));

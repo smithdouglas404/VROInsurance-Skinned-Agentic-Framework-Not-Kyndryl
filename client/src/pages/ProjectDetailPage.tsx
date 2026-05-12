@@ -637,6 +637,7 @@ export default function ProjectDetailPage() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
+            <DoraTelemetryStrip projectId={project.id} />
             <PreDeployGateCard projectId={project.id} projectName={project.name} />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
@@ -1450,6 +1451,56 @@ function PredictiveCard({ indicator, idx }: { indicator: PredictiveIndicator; id
             <Progress value={indicator.probability} className="h-1.5" />
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ───── DORA telemetry strip (deploy freq, lead time, CFR, MTTR) ───────────
+function DoraTelemetryStrip({ projectId }: { projectId: string }) {
+  const [data, setData] = useState<{
+    deploymentFrequencyPerWeek: number;
+    leadTimeForChangesHours: number;
+    changeFailureRatePct: number;
+    meanTimeToRestoreMinutes: number;
+    band: 'elite' | 'high' | 'medium' | 'low';
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/observability/telemetry/project/${projectId}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (alive && d) setData(d); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [projectId]);
+  if (!data) return null;
+  const bandColor: Record<string, string> = {
+    elite: 'bg-emerald-100 text-emerald-800',
+    high: 'bg-green-100 text-green-800',
+    medium: 'bg-amber-100 text-amber-800',
+    low: 'bg-rose-100 text-rose-800',
+  };
+  const tile = (label: string, value: string, hint?: string, testId?: string) => (
+    <div className="rounded-md border bg-white px-3 py-2" data-testid={testId}>
+      <div className="text-[10px] uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-base font-semibold text-slate-900">{value}</div>
+      {hint && <div className="text-[10px] text-slate-400">{hint}</div>}
+    </div>
+  );
+  return (
+    <div className="rounded-lg border bg-slate-50/60 p-3" data-testid="dora-strip">
+      <div className="flex items-center justify-between mb-2">
+        <div className="text-xs font-semibold text-slate-700 uppercase tracking-wide">DORA telemetry</div>
+        <div className="flex items-center gap-2">
+          <span className={`text-[10px] px-2 py-0.5 rounded ${bandColor[data.band]}`} data-testid="dora-band">{data.band.toUpperCase()}</span>
+          <span className="text-[10px] text-slate-400 italic">data source: simulated</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {tile('Deploy frequency', `${data.deploymentFrequencyPerWeek}/wk`, 'higher is better', 'dora-deploy-freq')}
+        {tile('Lead time for changes', `${data.leadTimeForChangesHours}h`, 'lower is better', 'dora-lead-time')}
+        {tile('Change failure rate', `${data.changeFailureRatePct}%`, 'lower is better', 'dora-cfr')}
+        {tile('Mean time to restore', `${data.meanTimeToRestoreMinutes}m`, 'lower is better', 'dora-mttr')}
       </div>
     </div>
   );

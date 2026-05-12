@@ -291,6 +291,7 @@ function IncidentComposerSheet({
   const qc = useQueryClient();
   const [serviceId, setServiceId] = useState<string>(defaultServiceId || services[0]?.id || "");
   const [severity, setSeverity] = useState<'sev1' | 'sev2' | 'sev3'>('sev1');
+  const [attackType, setAttackType] = useState<'service-outage' | 'ransomware' | 'ddos' | 'data-exfil' | 'cloud-region-outage'>('service-outage');
   const [symptom, setSymptom] = useState<string>("API error rate spiking, P99 latency 4× baseline.");
 
   // Sync default service when opened
@@ -300,9 +301,9 @@ function IncidentComposerSheet({
 
   const create = useMutation({
     mutationFn: async () => {
-      const r = await fetch("/api/observability/incidents/wargame", {
+      const r = await fetch("/api/observability/simulate-incident", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ serviceId, severity, symptom }),
+        body: JSON.stringify({ serviceId, severity, symptom, attackType }),
       });
       if (!r.ok) throw new Error("Failed to declare incident");
       return r.json();
@@ -341,6 +342,20 @@ function IncidentComposerSheet({
                 <SelectItem value="sev3">SEV3 — minor / contained</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-600 uppercase">Attack type</label>
+            <Select value={attackType} onValueChange={(v) => setAttackType(v as any)}>
+              <SelectTrigger data-testid="select-attack-type"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="service-outage">Service outage</SelectItem>
+                <SelectItem value="ransomware">Ransomware encryption</SelectItem>
+                <SelectItem value="ddos">DDoS</SelectItem>
+                <SelectItem value="data-exfil">Data exfiltration</SelectItem>
+                <SelectItem value="cloud-region-outage">Cloud region failure</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-slate-500 mt-1">Modulates blast-radius impact estimates and SOP routing.</p>
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 uppercase">Symptom</label>
@@ -409,6 +424,8 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
                 <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(blast.totals.revenuePerHour)} />
               </div>
             )}
+            <RegulatoryClocks startedAt={incident.startedAt as any} severity={incident.severity} />
+            <BridgePack incident={incident} blast={blast} />
             <div className="flex-1 min-h-0">
               <AgentDialoguePanel channel={`incident:${incident.id}`} emptyHint="The war room has no messages yet." />
             </div>
@@ -425,5 +442,77 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+// ───── Regulatory clocks (DORA Art. 19, GDPR 72h, CSRD) ───────────────────
+function RegulatoryClocks({ startedAt, severity }: { startedAt: any; severity: string }) {
+  if (severity !== 'sev1') return null;
+  const start = startedAt ? new Date(startedAt).getTime() : Date.now();
+  const elapsed = Date.now() - start;
+  const fmt = (deadlineMs: number) => {
+    const remaining = deadlineMs - elapsed;
+    if (remaining <= 0) return { text: 'BREACHED', cls: 'text-red-600 font-bold' };
+    const h = Math.floor(remaining / 3_600_000);
+    const m = Math.floor((remaining % 3_600_000) / 60_000);
+    return { text: `${h}h ${m}m left`, cls: remaining < 60 * 60_000 ? 'text-amber-700 font-semibold' : 'text-slate-700' };
+  };
+  const dora    = fmt(4 * 3_600_000);
+  const gdpr    = fmt(72 * 3_600_000);
+  const csrd    = fmt(30 * 24 * 3_600_000);
+  return (
+    <div className="px-6 py-2 border-b bg-amber-50/60">
+      <div className="text-[10px] uppercase tracking-wide text-amber-900 font-semibold mb-1">Regulatory clocks</div>
+      <div className="grid grid-cols-3 gap-2 text-[11px]">
+        <div data-testid="clock-dora">DORA Art. 19 · <span className={dora.cls}>{dora.text}</span></div>
+        <div data-testid="clock-gdpr">GDPR 72h · <span className={gdpr.cls}>{gdpr.text}</span></div>
+        <div data-testid="clock-csrd">CSRD 1mo · <span className={csrd.cls}>{csrd.text}</span></div>
+      </div>
+    </div>
+  );
+}
+
+// ───── Bridge / RACI / Evidence pack ───────────────────────────────────────
+function BridgePack({ incident, blast }: { incident: Incident; blast: BlastRadius | null }) {
+  const [bridgeOpen, setBridgeOpen] = useState(false);
+  const raci = [
+    { role: 'Responsible', name: 'SRE on-call', who: 'observability' },
+    { role: 'Accountable', name: 'Service owner', who: incident.serviceName || 'service-owner' },
+    { role: 'Consulted',   name: 'Risk & Governance', who: 'governance' },
+    { role: 'Informed',    name: 'FinOps', who: 'finops' },
+  ];
+  const top3 = (blast?.affected || []).slice(0, 3);
+  return (
+    <div className="px-6 py-3 border-b space-y-3">
+      <div>
+        <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">RACI · bridge attendees</div>
+        <div className="grid grid-cols-2 gap-1 text-[11px]">
+          {raci.map(r => (
+            <div key={r.role} data-testid={`raci-${r.role.toLowerCase()}`}>
+              <span className="text-slate-500">{r.role}:</span> <span className="font-medium">{r.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">Evidence pack (top affected)</div>
+        <div className="text-[11px] text-slate-600 space-y-0.5" data-testid="evidence-pack">
+          {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
+          {top3.map(a => (
+            <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — ~{fmtUsers(a.estUsers)} users, {fmtMoney(a.estRevenuePerHour)}/hr</div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <Button size="sm" variant="outline" onClick={() => setBridgeOpen(true)} data-testid="button-start-bridge">
+          Start bridge
+        </Button>
+        {bridgeOpen && (
+          <div className="mt-2 rounded border bg-slate-50 p-2 text-[11px] text-slate-700" data-testid="bridge-invite">
+            Bridge invite drafted. Channel: <code>#inc-{incident.id.slice(0, 8)}</code> · attendees auto-added from RACI · meeting link would be issued by your conferencing provider.
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

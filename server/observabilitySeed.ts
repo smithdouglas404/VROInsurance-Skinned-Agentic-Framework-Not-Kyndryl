@@ -105,30 +105,88 @@ const DEPENDENCIES: Array<[string, string, 'critical' | 'high' | 'medium' | 'low
   ['claims-core',      'analytics-stream','low'],
 ];
 
-export async function seedObservability(configId?: string): Promise<{ inserted: number }> {
+// Three demo SOPs the agents reference during incidents and deploy gates.
+const SOPS: Array<{ code: string; title: string; category: string; regulator: string; summary: string; steps: Array<{order: number; action: string; owner: string}>; triggers: string[] }> = [
+  {
+    code: 'SOP-DORA-019',
+    title: 'DORA Art. 19 — Major ICT-Related Incident Reporting',
+    category: 'regulatory',
+    regulator: 'DORA',
+    summary: 'EU Digital Operational Resilience Act major-incident notification flow: initial within 4h, intermediate within 72h, final within 1 month.',
+    steps: [
+      { order: 1, action: 'Classify severity against DORA major-incident criteria',  owner: 'Risk & Governance' },
+      { order: 2, action: 'Open regulator notification draft (Initial — T+4h)',      owner: 'Risk & Governance' },
+      { order: 3, action: 'Engage Crisis Management Team and start customer-comms', owner: 'Operations' },
+      { order: 4, action: 'Escalate to Board if revenue impact > €5M or SLAs breach', owner: 'Executive Sponsor' },
+    ],
+    triggers: ['sev1', 'tier-0', 'data-exfil', 'cloud-region-outage'],
+  },
+  {
+    code: 'SOP-SOX-CHG-01',
+    title: 'SOX Production Change Control',
+    category: 'change-control',
+    regulator: 'SOX',
+    summary: 'All financially material changes require CAB review, peer-approved test evidence, and an audit-trail record. Emergency overrides need VP approval.',
+    steps: [
+      { order: 1, action: 'Attach risk score and test evidence to the change record',  owner: 'Engineering' },
+      { order: 2, action: 'CAB review (or async approval if score < 40 / non-tier-0)',  owner: 'Change Advisory Board' },
+      { order: 3, action: 'Capture VP approval for any override into audit trail',      owner: 'Engineering Manager' },
+      { order: 4, action: 'Post-deploy verification + rollback drill',                  owner: 'Engineering' },
+    ],
+    triggers: ['deploy', 'tier-0', 'tier-1', 'override'],
+  },
+  {
+    code: 'SOP-OPS-014',
+    title: 'Tokyo Region Cross-Region Failover',
+    category: 'failover',
+    regulator: 'internal',
+    summary: 'Active-active failover playbook for tier-0 customer-facing services from tokyo-az-1 to dublin-az-2. Pre-warmed standby; expected RTO 12 min, RPO < 30 s.',
+    steps: [
+      { order: 1, action: 'Health-check standby region; verify replication lag < 60 s', owner: 'SRE on-call' },
+      { order: 2, action: 'Drain primary; flip global LB weight to standby',           owner: 'SRE on-call' },
+      { order: 3, action: 'Notify FinOps of surge spend; capture ROI calc',            owner: 'FinOps' },
+      { order: 4, action: 'Schedule failback or stay-in-region after stability window', owner: 'Service Owner' },
+    ],
+    triggers: ['sev1', 'tier-0', 'cloud-region-outage'],
+  },
+];
+
+export async function seedObservability(configId?: string): Promise<{ inserted: number; sopsInserted: number }> {
   const cfgId = configId ?? await getActiveConfigId();
   const existing = await storage.getServices(cfgId);
-  if (existing.length > 0) {
-    return { inserted: 0 };
-  }
   const tenant: TenantScopedStorage = storage.scoped(cfgId);
-  const slugToId = new Map<string, string>();
-  for (const s of SERVICES) {
-    const created = await tenant.createService({
-      name: s.name, slug: s.slug, tier: s.tier, domain: s.domain,
-      owner: s.owner, region: s.region, status: s.status || 'healthy',
-      slo: s.slo || { latencyMs: 300, errorRate: 0.01, availability: 0.999 },
-      description: s.description,
-    });
-    slugToId.set(s.slug, created.id);
+  let inserted = 0;
+  if (existing.length === 0) {
+    const slugToId = new Map<string, string>();
+    for (const s of SERVICES) {
+      const created = await tenant.createService({
+        name: s.name, slug: s.slug, tier: s.tier, domain: s.domain,
+        owner: s.owner, region: s.region, status: s.status || 'healthy',
+        slo: s.slo || { latencyMs: 300, errorRate: 0.01, availability: 0.999 },
+        description: s.description,
+      });
+      slugToId.set(s.slug, created.id);
+    }
+    for (const [up, down, crit] of DEPENDENCIES) {
+      const upId = slugToId.get(up);
+      const downId = slugToId.get(down);
+      if (!upId || !downId) continue;
+      await tenant.createServiceDependency({
+        upstreamId: upId, downstreamId: downId, callType: 'sync', criticality: crit,
+      });
+    }
+    inserted = SERVICES.length;
   }
-  for (const [up, down, crit] of DEPENDENCIES) {
-    const upId = slugToId.get(up);
-    const downId = slugToId.get(down);
-    if (!upId || !downId) continue;
-    await tenant.createServiceDependency({
-      upstreamId: upId, downstreamId: downId, callType: 'sync', criticality: crit,
-    });
+  const existingSops = await storage.getSops(cfgId);
+  let sopsInserted = 0;
+  if (existingSops.length === 0) {
+    for (const sop of SOPS) {
+      await tenant.createSop({
+        code: sop.code, title: sop.title, category: sop.category, regulator: sop.regulator,
+        summary: sop.summary, steps: sop.steps as any, triggers: sop.triggers,
+      });
+      sopsInserted++;
+    }
   }
-  return { inserted: SERVICES.length };
+  return { inserted, sopsInserted };
 }

@@ -77,7 +77,8 @@ import {
   type Incident, type InsertIncident,
   type DeployGate, type InsertDeployGate,
   type AgentMessage, type InsertAgentMessage,
-  services, serviceDependencies, incidents, deployGates, agentMessages,
+  type Sop, type InsertSop,
+  services, serviceDependencies, incidents, deployGates, agentMessages, sops,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, businessCases, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
@@ -329,6 +330,7 @@ export interface TenantScopedStorage {
   updateIncident(id: string, patch: Partial<InsertIncident>): Promise<Incident | undefined>;
   createDeployGate(input: Omit<InsertDeployGate, 'configId'>): Promise<DeployGate>;
   createAgentMessage(input: Omit<InsertAgentMessage, 'configId'>): Promise<AgentMessage>;
+  createSop(input: Omit<InsertSop, 'configId'>): Promise<Sop>;
 }
 
 export interface IStorage {
@@ -680,6 +682,15 @@ export interface IStorage {
   createDeployGate(input: InsertDeployGate, configId?: string): Promise<DeployGate>;
   getAgentMessages(channel: string, configId?: string): Promise<AgentMessage[]>;
   createAgentMessage(input: InsertAgentMessage, configId?: string): Promise<AgentMessage>;
+  getSops(configId?: string): Promise<Sop[]>;
+  createSop(input: InsertSop, configId?: string): Promise<Sop>;
+  simulateIncidentAtomic(payload: {
+    configId: string;
+    incident: Omit<InsertIncident, 'configId'>;
+    messages: Array<Omit<InsertAgentMessage, 'configId'>>;
+    interventions: Array<Omit<InsertIntervention, 'configId'>>;
+    auditTrail: Omit<InsertAuditTrail, 'configId'>;
+  }): Promise<{ incident: Incident; messages: AgentMessage[]; interventions: Intervention[] }>;
   clearObservabilityData(configId?: string): Promise<void>;
 }
 
@@ -728,6 +739,7 @@ export class DatabaseStorage implements IStorage {
       updateIncident: (id, patch) => this.updateIncident(id, patch, configId),
       createDeployGate: (input) => this.createDeployGate({ ...(input as InsertDeployGate), configId }, configId),
       createAgentMessage: (input) => this.createAgentMessage({ ...(input as InsertAgentMessage), configId }, configId),
+      createSop: (input) => this.createSop({ ...(input as InsertSop), configId }, configId),
     };
   }
 
@@ -3864,6 +3876,46 @@ export class DatabaseStorage implements IStorage {
     const r = await db.insert(agentMessages).values({ ...input, configId: cfgId }).returning();
     return r[0];
   }
+  async getSops(configId?: string): Promise<Sop[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.select().from(sops).where(eq(sops.configId, cfgId)).orderBy(sops.code);
+  }
+  async createSop(input: InsertSop, configId?: string): Promise<Sop> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(sops).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  // ── Atomic AIOps "war room" write (Task #20) ────────────────────────────
+  // The simulate-incident endpoint creates an incident, posts N agent
+  // messages, fans out interventions to adjacent projects, and writes one
+  // audit entry. To prevent partial writes on mid-flow failure, this method
+  // performs the full sequence inside a single Drizzle transaction.
+  async simulateIncidentAtomic(payload: {
+    configId: string;
+    incident: Omit<InsertIncident, 'configId'>;
+    messages: Array<Omit<InsertAgentMessage, 'configId'>>;
+    interventions: Array<Omit<InsertIntervention, 'configId'>>;
+    auditTrail: Omit<InsertAuditTrail, 'configId'>;
+  }): Promise<{ incident: Incident; messages: AgentMessage[]; interventions: Intervention[] }> {
+    const { configId: cfgId, incident: incidentPayload, messages: messagePayloads, interventions: interventionPayloads, auditTrail: audit } = payload;
+    return await db.transaction(async (tx) => {
+      const [created] = await tx.insert(incidents).values({ ...incidentPayload, configId: cfgId }).returning();
+      const channel = `incident:${created.id}`;
+      const msgs: AgentMessage[] = [];
+      for (const m of messagePayloads) {
+        const [row] = await tx.insert(agentMessages).values({ ...m, channel, configId: cfgId }).returning();
+        msgs.push(row);
+      }
+      const ivs: Intervention[] = [];
+      for (const iv of interventionPayloads) {
+        const [row] = await tx.insert(interventions).values({ ...iv, configId: cfgId }).returning();
+        ivs.push(row);
+      }
+      await tx.insert(auditTrail).values({ ...audit, entityId: created.id, configId: cfgId });
+      return { incident: created, messages: msgs, interventions: ivs };
+    });
+  }
+
   async clearObservabilityData(configId?: string): Promise<void> {
     const cfgId = configId ?? await getActiveConfigId();
     await db.delete(agentMessages).where(eq(agentMessages.configId, cfgId));
@@ -3871,6 +3923,7 @@ export class DatabaseStorage implements IStorage {
     await db.delete(incidents).where(eq(incidents.configId, cfgId));
     await db.delete(serviceDependencies).where(eq(serviceDependencies.configId, cfgId));
     await db.delete(services).where(eq(services.configId, cfgId));
+    await db.delete(sops).where(eq(sops.configId, cfgId));
   }
 }
 
