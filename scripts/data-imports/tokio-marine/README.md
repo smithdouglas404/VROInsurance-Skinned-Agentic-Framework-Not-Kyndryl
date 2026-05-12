@@ -130,8 +130,11 @@ awk -f scripts/data-imports/tokio-marine/extract.awk \
 python3 scripts/data-imports/tokio-marine/transform.py \
   .local/tokio_only.sql .local/tokio_load.sql
 
-# 3. Apply
-psql "$DATABASE_URL" -v ON_ERROR_STOP=0 -q < .local/tokio_load.sql
+# 3. Apply (ON_ERROR_STOP=1 so any failure aborts the BEGIN..COMMIT)
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q < .local/tokio_load.sql
+
+# 4. Verify - asserts no cross-tenant leak into any of the 47 receiving tables
+bash scripts/data-imports/tokio-marine/verify.sh
 ```
 
 The load is idempotent — every INSERT carries `ON CONFLICT DO NOTHING`,

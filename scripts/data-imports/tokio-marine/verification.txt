@@ -9,58 +9,59 @@ dbc36cda-cbf6-4075-93d4-2a880b8d4437|RIMAC Seguros y Reaseguros S.A.
 
 === distinct config_id values across every Tokio-receiving table ===
 (each row should show 1 distinct config_id == TOKIO for Tokio's slice)
-agent_activity_log	rows=4233	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-agent_discussions	rows=8	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-agent_memory	rows=91	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-agent_patterns	rows=12	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-agent_task_queue	rows=105	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-alerts	rows=20	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-arts	rows=5	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-audit_trail	rows=211	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-benchmarks	rows=26	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-business_cases	rows=13	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-business_units	rows=4	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-capabilities	rows=18	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-challenges	rows=8	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-climate_metrics	rows=20	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-company_overview	rows=1	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-dependencies	rows=225	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-division_kpis	rows=31	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-division_okrs	rows=10	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-division_risks	rows=32	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-divisions	rows=9	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-enterprise_risk_categories	rows=5	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-enterprise_risks	rows=9	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-epics	rows=8	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-executive_insights	rows=8	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-features	rows=180	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-interventions	rows=1270	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-key_results	rows=15	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-kpis	rows=194	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-milestones	rows=180	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-notifications	rows=6	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-okrs	rows=5	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-policies	rows=10	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-portfolios	rows=4	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-program_increments	rows=5	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-project_financials	rows=45	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-project_metrics	rows=61	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-projects	rows=45	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-resources	rows=363	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-risks	rows=219	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-sprints	rows=7	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-stories	rows=414	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-strategic_themes	rows=5	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-tasks	rows=843	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-teams	rows=14	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-uploaded_document_files	rows=2	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-value_streams	rows=3	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-vro_metrics	rows=18	distinct_cfg=1	cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_activity_log   rows=4251  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_discussions   rows=9  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_memory   rows=95  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_patterns   rows=13  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_task_queue   rows=105  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+alerts   rows=20  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+arts   rows=5  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+audit_trail   rows=211  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+benchmarks   rows=26  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+business_cases   rows=13  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+business_units   rows=4  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+capabilities   rows=18  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+challenges   rows=8  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+climate_metrics   rows=20  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+company_overview   rows=1  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+dependencies   rows=225  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+division_kpis   rows=31  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+division_okrs   rows=10  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+division_risks   rows=32  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+divisions   rows=9  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+enterprise_risk_categories   rows=5  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+enterprise_risks   rows=9  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+epics   rows=8  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+executive_insights   rows=8  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+features   rows=180  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+interventions   rows=1282  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+key_results   rows=15  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+kpis   rows=194  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+milestones   rows=180  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+notifications   rows=6  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+okrs   rows=5  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+policies   rows=10  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+portfolios   rows=4  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+program_increments   rows=5  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+project_financials   rows=45  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+project_metrics   rows=61  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+projects   rows=45  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+resources   rows=363  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+risks   rows=219  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+sprints   rows=7  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+stories   rows=414  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+strategic_themes   rows=5  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+tasks   rows=843  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+teams   rows=14  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+uploaded_document_files   rows=2  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+value_streams   rows=3  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+vro_metrics   rows=18  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 
-=== assertion: NO Tokio-keyed table contains rows whose config_id is NOT Tokio's UUID inserted by us ===
-(this is implicit in WHERE config_id=TOKIO above; the count would equal full table count if leaked)
+=== HARD ASSERTION on the load file itself ===
+(parses every INSERT in .local/tokio_load.sql and confirms the only tenant key value is Tokio's UUID)
+PASS: load file's 46 touched tables ALL insert ONLY '46a7ab82-d8f9-4efa-9cfa-ae043321960c'
 
 === other-tenant high-volume table parity check ===
 projects:WTW=40, AXA=64, Tokio=45
 kpis:WTW=177, AXA=9, Tokio=194
-agent_activity_log:WTW=2452, AXA=59097, Tokio=4233
+agent_activity_log:WTW=2452, AXA=59097, Tokio=4251

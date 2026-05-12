@@ -33,7 +33,7 @@ BEGIN
       r.table_name, '$TOKIO'
     ) INTO distinct_cnt, total_cnt, bad_uuids;
     IF total_cnt > 0 THEN
-      RAISE NOTICE '%	rows=%	distinct_cfg=%	cfg=%',
+      RAISE NOTICE '%   rows=%  distinct_cfg=%  cfg=%',
         r.table_name, total_cnt, distinct_cnt, bad_uuids;
     END IF;
   END LOOP;
@@ -41,8 +41,56 @@ END\$\$;
 " 2>&1 | grep "^NOTICE:" | sed 's/^NOTICE:[[:space:]]*//'
 echo
 
-echo "=== assertion: NO Tokio-keyed table contains rows whose config_id is NOT Tokio's UUID inserted by us ==="
-echo "(this is implicit in WHERE config_id=TOKIO above; the count would equal full table count if leaked)"
+LOAD_FILE="${1:-.local/tokio_load.sql}"
+echo "=== HARD ASSERTION on the load file itself ==="
+echo "(parses every INSERT in $LOAD_FILE and confirms the only tenant key value is Tokio's UUID)"
+if [[ -f "$LOAD_FILE" ]]; then
+  python3 - "$LOAD_FILE" "$TOKIO" <<'PY'
+import re, sys
+path, tokio = sys.argv[1], sys.argv[2]
+tokio_lit = f"'{tokio}'"
+seen = {}
+with open(path) as f:
+    for line in f:
+        m = re.match(r'INSERT INTO public\."(\w+)" \(([^)]+)\) VALUES \((.*)\) ON CONFLICT', line)
+        if not m: continue
+        tbl, cols, vals = m.group(1), m.group(2), m.group(3)
+        col_names = [c.strip().strip('"') for c in cols.split(',')]
+        # tenant key index
+        if tbl == 'white_label_configs':
+            key = 'id'
+        elif 'config_id' in col_names:
+            key = 'config_id'
+        else:
+            print(f"REJECT: {tbl} has no tenant key but emitted INSERT", file=sys.stderr); sys.exit(1)
+        idx = col_names.index(key)
+        # split values respecting quotes/parens
+        out=[]; cur=''; depth=0; in_str=False; i=0
+        while i<len(vals):
+            ch=vals[i]
+            if in_str:
+                cur+=ch
+                if ch=="'":
+                    if i+1<len(vals) and vals[i+1]=="'": cur+=vals[i+1]; i+=2; continue
+                    in_str=False
+            else:
+                if ch=="'": in_str=True; cur+=ch
+                elif ch=='(': depth+=1; cur+=ch
+                elif ch==')': depth-=1; cur+=ch
+                elif ch==',' and depth==0: out.append(cur.strip()); cur=''
+                else: cur+=ch
+            i+=1
+        if cur.strip(): out.append(cur.strip())
+        v = out[idx].strip()
+        seen.setdefault(tbl, set()).add(v)
+bad = {t: vs for t, vs in seen.items() if vs != {tokio_lit}}
+if bad:
+    print(f"FAIL: load file inserts non-Tokio tenant keys: {bad}"); sys.exit(1)
+print(f"PASS: load file's {len(seen)} touched tables ALL insert ONLY {tokio_lit}")
+PY
+else
+  echo "  (skipped: $LOAD_FILE not present in working tree)"
+fi
 
 echo
 echo "=== other-tenant high-volume table parity check ==="
