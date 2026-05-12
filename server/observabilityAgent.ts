@@ -1,25 +1,5 @@
-// Task #20 — Observability Agent + AIOps demo backend.
-//
-// Pure simulation. No real connectors. Telemetry is deterministic per service
-// (seeded by service slug) so the same service always shows the same baseline,
-// but incidents and gates layer dynamic state on top.
-//
-// Public surface:
-//   - generateTelemetry(service, hours): synthetic time series for the UI.
-//   - computeBlastRadius(serviceId, services, deps): downstream services +
-//     cascade impact (users/revenue at risk, weighted by tier + dep criticality).
-//   - runPreDeployGate(input): mock evaluation across 5 signals.
-//   - composeWarRoom(incident, blast): scripts a multi-agent dialogue
-//     (observability → finops → governance → ack) persisted as agent_messages.
-//
-// All persistence uses storage.scoped(cfgId) at the call site (see routes.ts).
-
 import type { Service, ServiceDependency, Incident, AgentMessage, Sop } from "@shared/schema";
 
-// ── Provider seam ──────────────────────────────────────────────────────────
-// Real adapters (Datadog, Splunk, Dynatrace, ServiceNow ITSM, PagerDuty)
-// will implement this interface in a follow-up task. The simulated
-// implementation lives entirely inside this file.
 export type AttackType =
   | 'service-outage'
   | 'ransomware'
@@ -70,7 +50,7 @@ export interface TelemetrySeries {
 }
 export function generateTelemetry(svc: Service, hours: number = 6): TelemetrySeries {
   const rand = mulberry32(hashString(svc.slug || svc.id));
-  const slo = (svc.slo as any) || { latencyMs: 200, errorRate: 0.01, availability: 0.999 };
+  const slo = (svc.slo ?? { latencyMs: 200, errorRate: 0.01, availability: 0.999 }) as { latencyMs: number; errorRate: number; availability: number };
   const baseLatency = Math.max(50, Math.round(slo.latencyMs * (0.45 + rand() * 0.7)));
   const baseError = Math.max(0.0005, slo.errorRate * (0.2 + rand() * 0.9));
   const baseRps = Math.round(50 + rand() * 950);

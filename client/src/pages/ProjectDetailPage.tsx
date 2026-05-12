@@ -1469,7 +1469,7 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
     let alive = true;
     fetch(`/api/observability/telemetry/${projectId}`)
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (alive && d) setData(d?.kind === 'project' ? d.dora : d); })
+      .then(d => { if (alive && d) setData(d); })
       .catch(() => {});
     return () => { alive = false; };
   }, [projectId]);

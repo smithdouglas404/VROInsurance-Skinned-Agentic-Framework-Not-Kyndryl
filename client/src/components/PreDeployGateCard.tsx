@@ -1,10 +1,3 @@
-// Task #20 — Pre-deployment health gate, embedded on ProjectDetailPage.
-//
-// Calls /api/observability/simulate-deploy which runs the joint
-// observability+finops+governance evaluator and persists a 4-turn dialogue
-// on `gate:<id>`. Renders the decision, signals, the dialogue, and an
-// "Override" action that captures a human approval to the audit trail.
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

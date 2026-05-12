@@ -1,10 +1,3 @@
-// Task #20 — Blast radius graph.
-//
-// Renders an SVG tier-stratified node graph of the service topology. Nodes are
-// laid out by tier (tier-0 across the top, tier-3 at the bottom). When a root
-// service is selected, downstream nodes (computed via BFS in observabilityAgent)
-// are highlighted by hop distance + impact score; everything else is dimmed.
-
 import { useMemo } from "react";
 import type { Service, ServiceDependency } from "@shared/schema";
 import type { BlastRadius } from "../../../server/observabilityAgent";
@@ -40,15 +33,15 @@ export function BlastRadiusGraph({
     const margin = { top: 36, right: 24, bottom: 24, left: 24 };
     const innerW = width - margin.left - margin.right;
     const tierY = (tier: string) => {
-      const idx = TIERS.indexOf(tier as any);
+      const idx = TIERS.indexOf(tier as typeof TIERS[number]);
       const usableH = height - margin.top - margin.bottom;
       return margin.top + (usableH * (idx + 0.5)) / TIERS.length;
     };
     const grouped: Record<string, Service[]> = {};
     for (const t of TIERS) grouped[t] = [];
     for (const s of services) {
-      const t = (s.tier as any) in grouped ? s.tier : 'tier-2';
-      grouped[t as string].push(s);
+      const t = (s.tier && s.tier in grouped) ? s.tier : 'tier-2';
+      grouped[t].push(s);
     }
     const positions = new Map<string, { x: number; y: number }>();
     for (const t of TIERS) {

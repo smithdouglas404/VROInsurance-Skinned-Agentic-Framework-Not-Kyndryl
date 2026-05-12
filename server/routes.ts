@@ -8852,30 +8852,30 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
-  // Telemetry endpoint accepts either a service id (returns latency/error
-  // timeseries) or a project id (returns DORA tile data). The id is resolved
-  // against both stores so callers don't need a disambiguating prefix; this
-  // matches the spec's `/telemetry/:projectId` shape while keeping the
-  // service-telemetry use case from ProjectDetailPage stable.
-  app.get("/api/observability/telemetry/:id", async (req, res) => {
+  app.get("/api/observability/telemetry/:projectId", async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
-      const id = req.params.id;
-      const svc = await storage.getService(id, cfgId);
-      if (svc) {
-        const { generateTelemetry } = await import("./observabilityAgent");
-        const hours = parseInt(String(req.query.hours || "6"), 10);
-        return res.json({ kind: 'service', telemetry: generateTelemetry(svc, isNaN(hours) ? 6 : hours) });
-      }
-      const project = await storage.getProject(id, cfgId);
-      if (project) {
-        const { generateDoraMetrics } = await import("./observabilityAgent");
-        return res.json({ kind: 'project', dora: generateDoraMetrics(project.id) });
-      }
-      return res.status(404).json({ error: "Neither a service nor a project matches that id." });
+      const project = await storage.getProject(req.params.projectId, cfgId);
+      if (!project) return res.status(404).json({ error: "Project not found" });
+      const { generateDoraMetrics } = await import("./observabilityAgent");
+      res.json(generateDoraMetrics(project.id));
     } catch (e: any) {
       console.error("Telemetry error:", e);
       res.status(500).json({ error: "Failed to generate telemetry" });
+    }
+  });
+
+  app.get("/api/observability/telemetry/service/:serviceId", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const svc = await storage.getService(req.params.serviceId, cfgId);
+      if (!svc) return res.status(404).json({ error: "Service not found" });
+      const { generateTelemetry } = await import("./observabilityAgent");
+      const hours = parseInt(String(req.query.hours || "6"), 10);
+      res.json(generateTelemetry(svc, isNaN(hours) ? 6 : hours));
+    } catch (e: any) {
+      console.error("Service telemetry error:", e);
+      res.status(500).json({ error: "Failed to generate service telemetry" });
     }
   });
 
@@ -9077,16 +9077,6 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
-  // Per-project DORA telemetry tile data (deterministic per projectId).
-  app.get("/api/observability/telemetry/project/:projectId", async (_req, res) => {
-    try {
-      const { generateDoraMetrics } = await import("./observabilityAgent");
-      res.json(generateDoraMetrics(_req.params.projectId));
-    } catch (e: any) {
-      console.error("DORA telemetry error:", e);
-      res.status(500).json({ error: "Failed to generate DORA telemetry" });
-    }
-  });
 
   app.get("/api/observability/sops", async (req, res) => {
     try {

@@ -1,12 +1,3 @@
-// Task #20 — Observability / AIOps demo page.
-//
-// Single-page command surface for an infrastructure leader:
-//   - Service topology with status indicators (BlastRadiusGraph)
-//   - Click any node → blast-radius readout (services, users, $/hr)
-//   - "Declare incident" → opens IncidentComposer drawer that runs the
-//     war-room simulator (creates Incident + scripted agent dialogue)
-//   - Open incidents list with live agent dialogue panel
-
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -238,7 +229,7 @@ export default function OperationalHealthPage() {
                           <div className="text-sm font-medium text-slate-800 truncate">{i.title}</div>
                           <div className="text-xs text-slate-500">
                             {i.serviceName || 'Unknown service'} · {i.status}
-                            {i.startedAt && ` · ${new Date(i.startedAt as any).toLocaleTimeString()}`}
+                            {i.startedAt && ` · ${new Date(i.startedAt).toLocaleTimeString()}`}
                           </div>
                         </div>
                         {i.status === 'resolved' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
@@ -306,8 +297,7 @@ function DoraAndGateSection() {
     queryFn: async () => {
       const r = await fetch(`/api/observability/telemetry/${projectId}`);
       if (!r.ok) return null;
-      const j = await r.json();
-      return j?.kind === 'project' ? j.dora : null;
+      return await r.json();
     },
   });
   return (
@@ -433,7 +423,7 @@ function IncidentComposerSheet({
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 uppercase">Severity</label>
-            <Select value={severity} onValueChange={(v) => setSeverity(v as any)}>
+            <Select value={severity} onValueChange={(v) => setSeverity(v as 'sev1' | 'sev2' | 'sev3')}>
               <SelectTrigger data-testid="select-incident-severity"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="sev1">SEV1 — full outage / revenue impact</SelectItem>
@@ -444,7 +434,7 @@ function IncidentComposerSheet({
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600 uppercase">Attack type</label>
-            <Select value={attackType} onValueChange={(v) => setAttackType(v as any)}>
+            <Select value={attackType} onValueChange={(v) => setAttackType(v as 'service-outage' | 'ransomware' | 'ddos' | 'data-exfil' | 'cloud-region-outage')}>
               <SelectTrigger data-testid="select-attack-type"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="service-outage">Service outage</SelectItem>
@@ -513,7 +503,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
               </SheetTitle>
               <SheetDescription>
                 {incident.serviceName} · status: <span className="font-medium">{incident.status}</span>
-                {incident.startedAt && ` · started ${new Date(incident.startedAt as any).toLocaleString()}`}
+                {incident.startedAt && ` · started ${new Date(incident.startedAt).toLocaleString()}`}
               </SheetDescription>
             </SheetHeader>
             {blast && (
@@ -523,7 +513,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
                 <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(blast.totals.revenuePerHour)} />
               </div>
             )}
-            <RegulatoryClocks startedAt={incident.startedAt as any} severity={incident.severity} />
+            <RegulatoryClocks startedAt={incident.startedAt ?? null} severity={incident.severity} />
             <BridgePack incident={incident} blast={blast} />
             <div className="flex-1 min-h-0">
               <AgentDialoguePanel channel={`incident:${incident.id}`} emptyHint="The war room has no messages yet." />

@@ -1,8 +1,3 @@
-// Task #20 — Reusable agent-to-agent dialogue panel.
-//
-// Renders a chat-style transcript of agent_messages on a given channel
-// (e.g. `incident:<id>` or `gate:<id>`). Polls every 4s for new messages.
-
 import { useQuery } from "@tanstack/react-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";

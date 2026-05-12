@@ -1,10 +1,3 @@
-// Task #20 — Tokio Marine demo seed for the Observability/AIOps showcase.
-//
-// Idempotent: skips if any service already exists for the active tenant.
-// Produces a small but realistic insurance-platform topology: customer-facing
-// channels, core policy/claims systems, shared platform services, and a few
-// internal tools — wired together with criticality-tagged dependencies.
-
 import { storage, getActiveConfigId } from "./storage";
 import type { TenantScopedStorage } from "./storage";
 

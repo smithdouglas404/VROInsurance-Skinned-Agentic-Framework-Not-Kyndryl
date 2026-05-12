@@ -1,14 +1,3 @@
-// Task #20 — Unit tests for the observability simulator.
-//
-// Confirms the deterministic core of the AIOps demo:
-//   - Telemetry generation is stable for a given service slug.
-//   - Blast-radius BFS reaches the right downstream services with the right
-//     hop counts, ordered by impact score.
-//   - Pre-deployment gate produces consistent decisions for the same input
-//     and weights tier-0 services more aggressively than tier-3.
-//   - War-room composer emits the expected agent sequence with the right
-//     observe → propose → ack → resolve intents.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

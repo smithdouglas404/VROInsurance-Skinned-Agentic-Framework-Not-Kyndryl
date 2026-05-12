@@ -1,13 +1,3 @@
-// Task #20 — Observability/AIOps end-to-end + tenant-isolation tests.
-//
-// Covers:
-//   1. Per-table CRUD round-trip for the five AIOps tables
-//      (services, incidents, deploy_gates, agent_messages, sops).
-//   2. Joint pre-deploy gate verdict — three agents (observability,
-//      finops, governance) all post on `gate:<id>`.
-//   3. Cross-tenant isolation — config A cannot see config B's
-//      incidents or messages.
-
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
