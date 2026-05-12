@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, Activity, ShieldCheck, DollarSign, Cog, MessageSquare } from "lucide-react";
+import { ArrowRight, Activity, ShieldCheck, DollarSign, Cog, MessageSquare, type LucideIcon } from "lucide-react";
 import type { AgentMessage } from "@shared/schema";
 
-const AGENT_META: Record<string, { label: string; bg: string; text: string; ring: string; Icon: any }> = {
+interface AgentMeta { label: string; bg: string; text: string; ring: string; Icon: LucideIcon }
+
+const AGENT_META: Record<string, AgentMeta> = {
   observability:        { label: "Observability", bg: "bg-cyan-500",     text: "text-cyan-50",   ring: "ring-cyan-200",   Icon: Activity },
   finops:               { label: "FinOps",        bg: "bg-blue-500",     text: "text-blue-50",   ring: "ring-blue-200",   Icon: DollarSign },
   governance:           { label: "Governance",    bg: "bg-purple-500",   text: "text-purple-50", ring: "ring-purple-200", Icon: ShieldCheck },
@@ -23,7 +25,7 @@ const STANCE_STYLE: Record<string, string> = {
   neutral:   "bg-slate-50 text-slate-600 border-slate-200",
 };
 
-function meta(agent: string) {
+function meta(agent: string): AgentMeta {
   return AGENT_META[agent] || { label: agent, bg: "bg-slate-500", text: "text-white", ring: "ring-slate-200", Icon: MessageSquare };
 }
 

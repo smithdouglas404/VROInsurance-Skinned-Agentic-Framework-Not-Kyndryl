@@ -183,6 +183,52 @@ async function fetchDiscussions(): Promise<AgentMessage[]> {
  * Read-only: clicking a tile filters the list below; no decision logic is
  * affected.
  */
+interface AgentRosterEntry {
+  id: string;
+  name: string;
+  focus: string;
+  initials: string;
+}
+
+const AGENT_ROSTER_ENTRIES: AgentRosterEntry[] = [
+  { id: 'tmo',           name: 'TMO Agent',            focus: 'Portfolio velocity and milestone tracking', initials: 'TM' },
+  { id: 'finops',        name: 'FinOps Agent',         focus: 'Run-cost, unit economics, savings realization', initials: 'FO' },
+  { id: 'governance',    name: 'Governance Agent',     focus: 'Risk, policy, regulatory exposure',           initials: 'GV' },
+  { id: 'planning',      name: 'Planning Agent',       focus: 'PI planning, dependencies, capacity',         initials: 'PL' },
+  { id: 'ocm',           name: 'OCM Agent',            focus: 'Adoption, sentiment, change readiness',       initials: 'OC' },
+  { id: 'okr',           name: 'OKR Agent',            focus: 'Objectives, key results, alignment',          initials: 'OK' },
+  { id: 'observability', name: 'Observability Agent',  focus: 'AIOps, incident triage, blast radius, DORA',  initials: 'OB' },
+];
+
+function AgentRoster() {
+  return (
+    <div className="mb-6" data-testid="agent-roster">
+      <div className="flex items-center gap-2 mb-2">
+        <Users className="h-4 w-4 text-slate-500" />
+        <h3 className="text-sm font-semibold text-slate-700">Active Agent Roster</h3>
+        <Badge variant="outline" className="text-[10px]">{AGENT_ROSTER_ENTRIES.length} agents</Badge>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+        {AGENT_ROSTER_ENTRIES.map((a) => (
+          <div
+            key={a.id}
+            className="flex items-start gap-2 p-2 rounded-md border bg-white"
+            data-testid={`roster-agent-${a.id}`}
+          >
+            <div className={`h-8 w-8 rounded-full ${getAgentColor(a.id)} text-white flex items-center justify-center text-[11px] font-semibold flex-shrink-0`}>
+              {a.initials}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-800 truncate" data-testid={`roster-agent-name-${a.id}`}>{a.name}</div>
+              <div className="text-[10px] text-slate-500 leading-tight">{a.focus}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AutonomyRollupStrip({
   interventions,
   autonomyMode,
@@ -614,6 +660,8 @@ export default function AgentCommandCenterPage() {
             </Button>
           </div>
         )}
+
+        <AgentRoster />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-4 mb-6">

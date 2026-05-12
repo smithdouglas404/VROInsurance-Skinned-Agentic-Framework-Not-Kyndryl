@@ -27,6 +27,9 @@ import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
+import { useQuery } from '@tanstack/react-query';
+import { BookOpen } from 'lucide-react';
+import type { Sop, SopStep } from '@shared/schema';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
@@ -62,6 +65,58 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   liquidity: <Droplets className="h-4 w-4" />,
   'non-financial': <Settings className="h-4 w-4" />,
 };
+
+function SOPLibraryCard() {
+  const { data, isLoading } = useQuery<{ sops: Sop[] }>({
+    queryKey: ['/api/observability/sops'],
+    queryFn: async () => {
+      const r = await fetch('/api/observability/sops');
+      if (!r.ok) return { sops: [] };
+      return r.json();
+    },
+  });
+  const sops: Sop[] = data?.sops ?? [];
+  return (
+    <AgentWidgetCard
+      title="SOP Library"
+      subtitle="Standard Operating Procedures the Governance Agent applies during incident response"
+      icon={<BookOpen className="h-4 w-4" />}
+      badges={<Badge variant="outline" className="text-[10px]">{sops.length} SOPs</Badge>}
+      testId="card-sop-library"
+    >
+      {isLoading ? (
+        <div className="text-xs text-slate-400 italic">Loading SOPs…</div>
+      ) : sops.length === 0 ? (
+        <div className="text-xs text-slate-400 italic" data-testid="sop-library-empty">No SOPs registered yet.</div>
+      ) : (
+        <ul className="space-y-3">
+          {sops.map((sop) => {
+            const steps: SopStep[] = Array.isArray(sop.steps) ? sop.steps : [];
+            return (
+              <li key={sop.id} className="rounded-md border bg-white p-3" data-testid={`sop-row-${sop.id}`}>
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <span className="text-[10px] font-mono text-slate-500" data-testid={`sop-code-${sop.id}`}>{sop.code}</span>
+                  <span className="text-sm font-semibold text-slate-800" data-testid={`sop-title-${sop.id}`}>{sop.title}</span>
+                  {sop.category && <Badge variant="outline" className="text-[10px] capitalize">{sop.category}</Badge>}
+                  {sop.regulator && <Badge variant="outline" className="text-[10px]">{sop.regulator}</Badge>}
+                </div>
+                {sop.summary && <div className="text-xs text-slate-600 mb-2">{sop.summary}</div>}
+                <ol className="space-y-1 list-decimal list-inside">
+                  {steps.map((s) => (
+                    <li key={s.order} className="text-[11px] text-slate-700">
+                      <span className="font-medium">{s.action}</span>
+                      <span className="text-slate-500"> — {s.owner}</span>
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </AgentWidgetCard>
+  );
+}
 
 function NavBar() {
   return (
@@ -641,6 +696,8 @@ export default function GovernanceDashboard() {
                 })}
               </div>
             </AgentWidgetCard>
+
+            <SOPLibraryCard />
 
             <AIRecommendations agentType="governance" />
 
