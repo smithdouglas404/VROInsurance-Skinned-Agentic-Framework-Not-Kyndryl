@@ -39,7 +39,7 @@ test('simulateIncidentAtomic mirrors war-room turns to service:<id> channel for 
     messages: messagePayloads,
     interventions: [],
     auditTrail: {
-      confirmationCode: 'TESTBLASTDLG',
+      confirmationCode: `TBD${randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase()}`,
       actionType: 'incident_declared', actionStatus: 'completed',
       entityType: 'incident', entityId: 'pending',
       entityTitle: 'SEV1: blast dialogue test', agentSource: 'observability',

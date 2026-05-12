@@ -315,7 +315,10 @@ function DoraAndGateSection() {
             <Activity className="h-4 w-4 text-emerald-600" />
             Delivery health & pre-deploy gate
           </CardTitle>
-          <CardDescription>DORA tiles plus the autonomous gate verdict for the selected project. Deterministic per project id.</CardDescription>
+          <CardDescription>
+            DORA tiles plus the autonomous gate verdict for the selected project. Deterministic per project id.
+            <span className="ml-2 text-[10px] text-slate-400 italic" data-testid="dora-data-source">data source: simulated</span>
+          </CardDescription>
         </div>
         <div className="w-64">
           <Select value={projectId} onValueChange={setProjectId}>

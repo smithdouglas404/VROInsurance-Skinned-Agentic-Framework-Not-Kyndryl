@@ -191,14 +191,17 @@ interface AgentRosterEntry {
 }
 
 const AGENT_ROSTER_ENTRIES: AgentRosterEntry[] = [
-  { id: 'tmo',           name: 'TMO Agent',            focus: 'Portfolio velocity and milestone tracking', initials: 'TM' },
+  { id: 'tmo',           name: 'TMO Agent',            focus: 'Portfolio velocity and milestone tracking',     initials: 'TM' },
+  { id: 'pmo',           name: 'PMO Agent',            focus: 'Program governance, gating, status reporting',  initials: 'PM' },
+  { id: 'vro',           name: 'VRO Agent',            focus: 'Value realization, benefit tracking, ROI',      initials: 'VR' },
   { id: 'finops',        name: 'FinOps Agent',         focus: 'Run-cost, unit economics, savings realization', initials: 'FO' },
-  { id: 'risk',          name: 'Risk Agent',           focus: 'Risk register, mitigation, exposure scoring', initials: 'RK' },
-  { id: 'governance',    name: 'Governance Agent',     focus: 'Policy, SOPs, regulatory exposure',           initials: 'GV' },
-  { id: 'planning',      name: 'Planning Agent',       focus: 'PI planning, dependencies, capacity',         initials: 'PL' },
-  { id: 'ocm',           name: 'OCM Agent',            focus: 'Adoption, sentiment, change readiness',       initials: 'OC' },
-  { id: 'okr',           name: 'OKR Agent',            focus: 'Objectives, key results, alignment',          initials: 'OK' },
-  { id: 'observability', name: 'Observability Agent',  focus: 'AIOps, incident triage, blast radius, DORA',  initials: 'OB' },
+  { id: 'quality',       name: 'Quality Agent',        focus: 'Test coverage, defect leakage, release quality',initials: 'QA' },
+  { id: 'risk',          name: 'Risk Agent',           focus: 'Risk register, mitigation, exposure scoring',   initials: 'RK' },
+  { id: 'governance',    name: 'Governance Agent',     focus: 'Policy, SOPs, regulatory exposure',             initials: 'GV' },
+  { id: 'planning',      name: 'Planning Agent',       focus: 'PI planning, dependencies, capacity',           initials: 'PL' },
+  { id: 'ocm',           name: 'OCM Agent',            focus: 'Adoption, sentiment, change readiness',         initials: 'OC' },
+  { id: 'okr',           name: 'OKR Agent',            focus: 'Objectives, key results, alignment',            initials: 'OK' },
+  { id: 'observability', name: 'Observability Agent',  focus: 'AIOps, incident triage, blast radius, DORA',    initials: 'OB' },
 ];
 
 function AgentRoster() {
@@ -209,7 +212,7 @@ function AgentRoster() {
         <h3 className="text-sm font-semibold text-slate-700">Active Agent Roster</h3>
         <Badge variant="outline" className="text-[10px]">{AGENT_ROSTER_ENTRIES.length} agents</Badge>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-2">
         {AGENT_ROSTER_ENTRIES.map((a) => (
           <div
             key={a.id}

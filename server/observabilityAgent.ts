@@ -183,7 +183,9 @@ export interface PreDeployGateInput {
 }
 
 export function runPreDeployGate(opts: PreDeployGateInput): GateResult {
-  const seed = hashString(`${opts.projectId}:${opts.changeRef || ''}:${Date.now() / (60_000 * 7) | 0}`);
+  // Deterministic seed: stable for same projectId+changeRef so the demo and
+  // tests are reproducible. (Removed time-bucket entropy.)
+  const seed = hashString(`${opts.projectId}:${opts.changeRef || ''}:${opts.service?.id || ''}:${opts.recentIncidentCount ?? 0}`);
   const rand = mulberry32(seed);
   const tier = opts.service?.tier || 'tier-2';
   const tierW = TIER_WEIGHT[tier] ?? 0.25;

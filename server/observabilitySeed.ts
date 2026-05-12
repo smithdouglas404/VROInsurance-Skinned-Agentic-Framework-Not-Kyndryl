@@ -13,89 +13,118 @@ interface SvcSeed {
   slo?: { latencyMs: number; errorRate: number; availability: number };
 }
 
-const SERVICES: SvcSeed[] = [
+// WTW-aligned service catalog. Names + owners map to the platforms WTW
+// actually runs (LifeSight retirement platform, Cushon ISA/SIPP API,
+// Newfront broker quoting, Radar 5 actuarial, Global Benefits Connect /
+// GBC, Zero-Trust Identity Hub, Risk IQ analytics, etc.). The
+// `linkedProjectKeyword` lets the seeder link each service to a matching
+// active WTW project so blast-radius rollups have plausible owners.
+interface SvcSeedX extends SvcSeed { linkedProjectKeyword?: string[] }
+const SERVICES: SvcSeedX[] = [
   // Tier-0: revenue / customer-facing
-  { slug: 'broker-portal',     name: 'Broker Portal',           tier: 'tier-0', domain: 'distribution', owner: 'Distribution Eng', region: 'tokyo',
-    description: 'Primary broker quoting + bind workflow. Handles ~12k bind transactions/day.',
-    slo: { latencyMs: 350, errorRate: 0.005, availability: 0.999 } },
-  { slug: 'quoting-engine',    name: 'Quoting Engine',          tier: 'tier-0', domain: 'pricing',      owner: 'Underwriting Eng',  region: 'tokyo',
-    description: 'Real-time premium pricing for motor, fire, liability, marine.',
-    slo: { latencyMs: 200, errorRate: 0.005, availability: 0.999 } },
-  { slug: 'claims-fnol',       name: 'Claims FNOL',             tier: 'tier-0', domain: 'claims',       owner: 'Claims Eng',        region: 'tokyo',
-    description: 'First-notice-of-loss intake for customers and brokers.',
-    slo: { latencyMs: 400, errorRate: 0.005, availability: 0.999 } },
-  { slug: 'mobile-bff',        name: 'Mobile BFF',              tier: 'tier-0', domain: 'distribution', owner: 'Mobile Eng',        region: 'tokyo',
-    description: 'Backend-for-frontend serving the customer iOS/Android apps.',
-    slo: { latencyMs: 300, errorRate: 0.01,  availability: 0.999 } },
+  { slug: 'lifesight-portal',  name: 'LifeSight Member Portal',     tier: 'tier-0', domain: 'retirement',     owner: 'LifeSight Eng',          region: 'london',
+    description: 'Master-trust member portal serving ~340k UK retirement members.',
+    slo: { latencyMs: 350, errorRate: 0.005, availability: 0.999 },
+    linkedProjectKeyword: ['LifeSight', 'Master Trust', 'Retirement'] },
+  { slug: 'cushon-api',        name: 'Cushon ISA/SIPP API',         tier: 'tier-0', domain: 'wealth',         owner: 'Cushon Eng',             region: 'london',
+    description: 'Public API powering Cushon workplace savings + ISA/SIPP transactions.',
+    slo: { latencyMs: 250, errorRate: 0.005, availability: 0.999 },
+    linkedProjectKeyword: ['Cushon', 'Wealth', 'Workplace Savings'] },
+  { slug: 'newfront-quoting',  name: 'Newfront Quoting Workbench',  tier: 'tier-0', domain: 'broking',        owner: 'Newfront Platform',      region: 'us-east',
+    description: 'Modern broker quoting + bind UI for the Newfront acquisition.',
+    slo: { latencyMs: 300, errorRate: 0.005, availability: 0.999 },
+    linkedProjectKeyword: ['Newfront', 'Broker', 'Acquisition'] },
+  { slug: 'gbc-portal',        name: 'Global Benefits Connect',     tier: 'tier-0', domain: 'health-benefits',owner: 'H&B Platform',           region: 'london',
+    description: 'Multinational benefits management portal used by 1,800+ corporate clients.',
+    slo: { latencyMs: 400, errorRate: 0.005, availability: 0.999 },
+    linkedProjectKeyword: ['GBC', 'Benefits', 'Health'] },
+  { slug: 'embark-portal',     name: 'Embark D2C Platform',         tier: 'tier-0', domain: 'wealth',         owner: 'Embark Eng',             region: 'london',
+    description: 'Direct-to-consumer SIPP/GIA experience post-Embark divestiture transition.',
+    slo: { latencyMs: 350, errorRate: 0.01,  availability: 0.998 },
+    linkedProjectKeyword: ['Embark', 'D2C', 'Divestiture'] },
 
   // Tier-1: core platform
-  { slug: 'policy-admin',      name: 'Policy Admin System',     tier: 'tier-1', domain: 'core',         owner: 'Core Platform',     region: 'tokyo',
-    description: 'System of record for in-force policies. Mainframe-fronted.',
-    slo: { latencyMs: 500, errorRate: 0.005, availability: 0.998 } },
-  { slug: 'claims-core',       name: 'Claims Core',             tier: 'tier-1', domain: 'claims',       owner: 'Claims Eng',        region: 'tokyo',
-    description: 'Adjudication, reserves, payments engine.',
-    slo: { latencyMs: 600, errorRate: 0.01,  availability: 0.998 } },
-  { slug: 'identity-iam',      name: 'Identity / IAM',          tier: 'tier-1', domain: 'platform',     owner: 'Security Eng',      region: 'tokyo',
-    description: 'OIDC + broker SSO. Used by every customer-facing app.',
-    slo: { latencyMs: 150, errorRate: 0.001, availability: 0.9995 } },
-  { slug: 'payments-gateway',  name: 'Payments Gateway',        tier: 'tier-1', domain: 'finance',      owner: 'FinTech Eng',       region: 'tokyo',
-    description: 'Premium collection + claims disbursement; integrates JCB, Visa, Mizuho.',
-    slo: { latencyMs: 700, errorRate: 0.01,  availability: 0.998 } },
-  { slug: 'doc-service',       name: 'Document Service',        tier: 'tier-1', domain: 'platform',     owner: 'Platform Eng',      region: 'tokyo',
-    description: 'Policy/claims document generation + e-signature.',
-    slo: { latencyMs: 800, errorRate: 0.01,  availability: 0.997 } },
+  { slug: 'radar-5',           name: 'Radar 5 Pricing Engine',      tier: 'tier-1', domain: 'pricing',        owner: 'ICT Pricing Eng',        region: 'london',
+    description: 'Actuarial pricing + portfolio management used by 350+ insurer clients.',
+    slo: { latencyMs: 600, errorRate: 0.005, availability: 0.998 },
+    linkedProjectKeyword: ['Radar', 'Pricing', 'ICT'] },
+  { slug: 'unify',             name: 'Unify Underwriting Platform', tier: 'tier-1', domain: 'broking',        owner: 'CRB Platform',           region: 'london',
+    description: 'Global commercial-risk-broking placement and submission workflow.',
+    slo: { latencyMs: 500, errorRate: 0.005, availability: 0.998 },
+    linkedProjectKeyword: ['Unify', 'CRB', 'Commercial Risk'] },
+  { slug: 'iam-zero-trust',    name: 'Zero-Trust Identity Hub',     tier: 'tier-1', domain: 'platform',       owner: 'Cyber & Identity',       region: 'global',
+    description: 'OIDC + workforce/customer SSO + step-up MFA. Used by every WTW app.',
+    slo: { latencyMs: 150, errorRate: 0.001, availability: 0.9995 },
+    linkedProjectKeyword: ['Zero-Trust', 'Identity', 'Cyber'] },
+  { slug: 'tranzact-fulfil',   name: 'TRANZACT Fulfillment',        tier: 'tier-1', domain: 'consumer',       owner: 'Consumer Eng',           region: 'us-east',
+    description: 'Health-insurance lead routing + fulfillment for the divesting TRANZACT segment.',
+    slo: { latencyMs: 700, errorRate: 0.01,  availability: 0.998 },
+    linkedProjectKeyword: ['TRANZACT', 'Divestiture', 'Consumer'] },
+  { slug: 'global-payroll',    name: 'Global Payroll Hub',          tier: 'tier-1', domain: 'finance',        owner: 'WTW Finance IT',         region: 'global',
+    description: 'Workforce payroll + benefits disbursement integrated with Workday.',
+    slo: { latencyMs: 800, errorRate: 0.01,  availability: 0.998 },
+    linkedProjectKeyword: ['Workday', 'Payroll', 'Total Rewards'] },
 
   // Tier-2: shared services
-  { slug: 'rating-tables',     name: 'Rating Tables Service',   tier: 'tier-2', domain: 'pricing',      owner: 'Underwriting Eng',  region: 'tokyo',
-    description: 'Versioned actuarial rating tables. Read-mostly.' },
-  { slug: 'fraud-ml',          name: 'Fraud ML Scoring',        tier: 'tier-2', domain: 'risk',         owner: 'Data Science',      region: 'tokyo',
-    description: 'Real-time fraud scoring on claims and quotes.' },
-  { slug: 'notification-svc',  name: 'Notification Service',    tier: 'tier-2', domain: 'platform',     owner: 'Platform Eng',      region: 'tokyo',
-    description: 'Email/SMS/push to customers, brokers, adjusters.' },
-  { slug: 'analytics-stream',  name: 'Analytics Streaming',     tier: 'tier-2', domain: 'data',         owner: 'Data Platform',     region: 'tokyo',
-    description: 'Kafka pipeline → data lake; powers real-time dashboards.' },
+  { slug: 'risk-iq',           name: 'Risk IQ Analytics',           tier: 'tier-2', domain: 'data',           owner: 'Data Platform',          region: 'global',
+    description: 'Snowflake-backed analytics serving Radar 5, GBC, LifeSight dashboards.',
+    linkedProjectKeyword: ['Analytics', 'Data Platform', 'Snowflake'] },
+  { slug: 'docu-svc',          name: 'Document Generation Service', tier: 'tier-2', domain: 'platform',       owner: 'Platform Eng',           region: 'global',
+    description: 'Policy + benefits document generation, e-sig (DocuSign), archival.',
+    linkedProjectKeyword: ['Document', 'Platform'] },
+  { slug: 'notify-svc',        name: 'WTW Notification Service',    tier: 'tier-2', domain: 'platform',       owner: 'Platform Eng',           region: 'global',
+    description: 'Email/SMS/push for member, broker, and corporate communications.',
+    linkedProjectKeyword: ['Notification', 'Comms'] },
+  { slug: 'gdpr-vault',        name: 'EU GDPR / DORA Vault',        tier: 'tier-2', domain: 'governance',     owner: 'Privacy & Compliance',   region: 'london',
+    description: 'PII tokenisation + DORA-aligned ICT incident evidence store.',
+    linkedProjectKeyword: ['GDPR', 'DORA', 'Privacy'] },
 
   // Tier-3: internal tools
-  { slug: 'broker-onboard',    name: 'Broker Onboarding Tool',  tier: 'tier-3', domain: 'distribution', owner: 'Distribution Eng',  region: 'tokyo',
-    description: 'Internal tool used by broker-relations team.' },
-  { slug: 'reporting-portal',  name: 'Internal Reporting Portal', tier: 'tier-3', domain: 'data',       owner: 'Finance IT',        region: 'tokyo',
-    description: 'Finance + actuarial self-service dashboards.' },
+  { slug: 'broker-onboard',    name: 'Broker Onboarding Workbench', tier: 'tier-3', domain: 'broking',        owner: 'CRB Operations',         region: 'london',
+    description: 'Internal tool used by broker-relations to onboard new commercial brokers.' },
+  { slug: 'finance-reporting', name: 'Finance Reporting Portal',    tier: 'tier-3', domain: 'finance',        owner: 'WTW Finance IT',         region: 'global',
+    description: 'Self-service finance + actuarial dashboards for the CFO office.' },
 ];
 
 // upstream → [downstream, criticality]
 const DEPENDENCIES: Array<[string, string, 'critical' | 'high' | 'medium' | 'low']> = [
-  // identity is the floor
-  ['identity-iam', 'broker-portal',      'critical'],
-  ['identity-iam', 'mobile-bff',         'critical'],
-  ['identity-iam', 'claims-fnol',        'critical'],
-  ['identity-iam', 'broker-onboard',     'medium'],
-  ['identity-iam', 'reporting-portal',   'medium'],
-  // quoting
-  ['quoting-engine', 'broker-portal',    'critical'],
-  ['quoting-engine', 'mobile-bff',       'high'],
-  ['rating-tables',  'quoting-engine',   'critical'],
-  ['fraud-ml',       'quoting-engine',   'high'],
-  // claims
-  ['claims-fnol',    'mobile-bff',       'high'],
-  ['claims-core',    'claims-fnol',      'critical'],
-  ['claims-core',    'payments-gateway', 'high'],
-  ['fraud-ml',       'claims-core',      'high'],
-  ['doc-service',    'claims-core',      'medium'],
-  // policy
-  ['policy-admin',   'broker-portal',    'critical'],
-  ['policy-admin',   'mobile-bff',       'high'],
-  ['policy-admin',   'claims-core',      'critical'],
-  ['doc-service',    'policy-admin',     'medium'],
-  // payments + comms
-  ['payments-gateway', 'broker-portal',  'high'],
-  ['payments-gateway', 'mobile-bff',     'medium'],
-  ['notification-svc', 'broker-portal',  'low'],
-  ['notification-svc', 'mobile-bff',     'low'],
-  ['notification-svc', 'claims-fnol',    'medium'],
-  // analytics (downstream consumers)
-  ['analytics-stream', 'reporting-portal','medium'],
-  ['policy-admin',     'analytics-stream','low'],
-  ['claims-core',      'analytics-stream','low'],
+  // identity is the floor for every customer-facing surface
+  ['iam-zero-trust',  'lifesight-portal',  'critical'],
+  ['iam-zero-trust',  'cushon-api',        'critical'],
+  ['iam-zero-trust',  'newfront-quoting',  'critical'],
+  ['iam-zero-trust',  'gbc-portal',        'critical'],
+  ['iam-zero-trust',  'embark-portal',     'critical'],
+  ['iam-zero-trust',  'broker-onboard',    'medium'],
+  ['iam-zero-trust',  'finance-reporting', 'medium'],
+  // Radar 5 prices the broking + benefits surfaces
+  ['radar-5',         'newfront-quoting',  'critical'],
+  ['radar-5',         'unify',             'critical'],
+  ['radar-5',         'gbc-portal',        'high'],
+  // Unify feeds Newfront broker workflow
+  ['unify',           'newfront-quoting',  'high'],
+  // Wealth platforms
+  ['cushon-api',      'embark-portal',     'high'],
+  ['global-payroll',  'cushon-api',        'high'],
+  ['global-payroll',  'lifesight-portal',  'critical'],
+  // Benefits + consumer
+  ['gbc-portal',      'lifesight-portal',  'medium'],
+  ['tranzact-fulfil', 'gbc-portal',        'high'],
+  // Shared platform services
+  ['docu-svc',        'lifesight-portal',  'medium'],
+  ['docu-svc',        'gbc-portal',        'medium'],
+  ['docu-svc',        'newfront-quoting',  'medium'],
+  ['notify-svc',      'lifesight-portal',  'low'],
+  ['notify-svc',      'cushon-api',        'low'],
+  ['notify-svc',      'gbc-portal',        'low'],
+  ['notify-svc',      'tranzact-fulfil',   'medium'],
+  ['gdpr-vault',      'lifesight-portal',  'high'],
+  ['gdpr-vault',      'gbc-portal',        'high'],
+  ['gdpr-vault',      'cushon-api',        'high'],
+  // Analytics consumers
+  ['risk-iq',         'finance-reporting', 'medium'],
+  ['radar-5',         'risk-iq',           'low'],
+  ['gbc-portal',      'risk-iq',           'low'],
+  ['lifesight-portal','risk-iq',           'low'],
 ];
 
 // Three demo SOPs the agents reference during incidents and deploy gates.
@@ -150,13 +179,26 @@ export async function seedObservability(configId?: string): Promise<{ inserted: 
   const tenant: TenantScopedStorage = storage.scoped(cfgId);
   let inserted = 0;
   if (existing.length === 0) {
+    // Best-effort link each WTW service to an active project name match so
+    // blast-radius rollups attribute to a real WTW initiative.
+    const tenantProjects = await storage.getProjects(cfgId);
+    const matchProject = (kws?: string[]) => {
+      if (!kws || tenantProjects.length === 0) return null;
+      for (const kw of kws) {
+        const hit = tenantProjects.find(p => p.name.toLowerCase().includes(kw.toLowerCase()));
+        if (hit) return hit.id;
+      }
+      return null;
+    };
     const slugToId = new Map<string, string>();
     for (const s of SERVICES) {
+      const projectId = matchProject(s.linkedProjectKeyword);
       const created = await tenant.createService({
         name: s.name, slug: s.slug, tier: s.tier, domain: s.domain,
         owner: s.owner, region: s.region, status: s.status || 'healthy',
         slo: s.slo || { latencyMs: 300, errorRate: 0.01, availability: 0.999 },
         description: s.description,
+        ...(projectId ? { projectId } : {}),
       });
       slugToId.set(s.slug, created.id);
     }
