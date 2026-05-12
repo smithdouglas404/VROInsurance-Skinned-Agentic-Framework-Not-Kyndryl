@@ -86,6 +86,14 @@ async function interventionExists(pool: Pool, projectId: string): Promise<boolea
 }
 
 async function retrofitOne(pool: Pool, p: ExistingProject, traceDir: string): Promise<{ id: string; status: string; reason?: string }> {
+  const [hasDeps, hasRes, hasInt] = await Promise.all([
+    hasRows(pool, 'dependencies', p.id),
+    hasRows(pool, 'resources', p.id),
+    interventionExists(pool, p.id),
+  ]);
+  if (hasDeps && hasRes && hasInt) {
+    return { id: p.id, status: 'skipped', reason: 'already retrofitted' };
+  }
   const family = DIVISION_FAMILY[divKey(p.divisionId)] ?? 'tech-platforms';
   const seed: ProjectSeed = {
     slug: p.id.replace(`${CONFIG_ID}-proj-`, ''),
