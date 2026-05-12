@@ -96,10 +96,31 @@ UnipolSai, WTW) were verified untouched.
    - Wraps the file in `BEGIN; SET LOCAL session_replication_role = replica; ...; COMMIT;`
      so FK ordering is bypassed and the load is one atomic unit.
 3. **Apply** —
-   `psql "$DATABASE_URL" -v ON_ERROR_STOP=0 -q < .local/tokio_load.sql`
-4. **Verify** — per-table count queries against the live DB matched the
-   expected Tokio row counts; `SELECT id, company_name FROM white_label_configs`
-   returned the original 6 tenants plus Tokio.
+   `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q < .local/tokio_load.sql`
+   (`ON_ERROR_STOP=1` aborts the wrapping `BEGIN ... COMMIT` on any
+   per-statement error, so a partial load is never committed.)
+4. **Verify** — `bash scripts/data-imports/tokio-marine/verify.sh`
+   asserts: (a) all 7 tenants present in `white_label_configs`,
+   (b) every Tokio-receiving table contains exactly one distinct
+   `config_id` for Tokio's slice (the Tokio UUID), and (c) the load
+   file itself only inserts Tokio's UUID across all 46 touched tables.
+
+### Schema-drift assumption (and failure mode)
+
+The transform handles column-count mismatches by **truncating trailing
+values** when the dump is wider than the current schema. This is safe
+**only when migrations are append-only** (Drizzle's default behavior:
+new columns are added at the end). If the current schema has dropped
+or reordered a column from the **middle** of the table, the positional
+mapping breaks silently — values would land in the wrong columns.
+
+If you re-run this against a future schema, sanity-check by spot-reading
+a few imported rows in the largest drift tables (`projects`, `features`,
+`enterprise_risks` — the latter had +7 trailing columns). If column
+contents look mis-aligned, switch to a name-based intersection by
+restoring the dump into a scratch DB first and copying via
+`INSERT INTO target (cols) SELECT cols FROM scratch.source` with the
+column-name intersection computed from `information_schema`.
 
 ## Note on count drift (README vs `verification.txt`)
 
