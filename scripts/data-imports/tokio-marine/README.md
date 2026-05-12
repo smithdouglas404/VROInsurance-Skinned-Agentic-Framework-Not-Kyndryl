@@ -101,6 +101,21 @@ UnipolSai, WTW) were verified untouched.
    expected Tokio row counts; `SELECT id, company_name FROM white_label_configs`
    returned the original 6 tenants plus Tokio.
 
+## Note on count drift (README vs `verification.txt`)
+
+The per-table counts in the table above are the **rows emitted by the
+import** (taken from `transform.py`'s stderr summary at load time).
+`verification.txt` is captured later and reflects **live counts**, which
+will be slightly higher for tables the running app keeps writing to —
+notably `agent_activity_log` (4216 → 4233), `interventions` (1264 →
+1270), `agent_memory` (86 → 91), `agent_patterns` (11 → 12),
+`executive_insights` (7 → 8). The dev server's reactive monitor and
+agent-simulation cron tick every minute and append to those tables for
+whichever tenant is active — that's the only source of the deltas, and
+they all carry the Tokio `config_id` (the active tenant when verify ran),
+which `verification.txt` confirms (each row in the audit shows
+`distinct_cfg=1` and the same Tokio UUID).
+
 ## Re-running
 
 The intermediate files are kept in `.local/` (gitignored) since they're
