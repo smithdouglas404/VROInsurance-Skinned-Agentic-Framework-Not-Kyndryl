@@ -2287,6 +2287,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           return {
             id: div.id,
             name: div.name,
+            level: div.level ?? 'division',
+            parentId: div.parentId ?? null,
             profit2024: div.profit2024 ?? 0,
             color: div.color ?? '',
             ceo: div.ceo ?? '',

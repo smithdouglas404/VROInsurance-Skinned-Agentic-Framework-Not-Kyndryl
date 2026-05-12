@@ -22,6 +22,7 @@ import {
   getSavingsOpportunitiesFromProjects,
   getRiskMetricsFromDivisions,
   getInitiativesFromDivisions,
+  getAdoptionMetricsFromDivisions,
   getCompanyMetrics,
   type AgentDashboardData,
 } from '../client/src/lib/agentDataTransformers.ts';
@@ -231,6 +232,62 @@ test('getCompanyMetrics: totalProfit is the sum of division profits', () => {
   assert.equal(metrics.ceo, 'Alice');
   assert.equal(metrics.cfo, 'Carl');
   assert.equal(metrics.cro, 'Rita');
+});
+
+// ---------------------------------------------------------------------------
+// getAdoptionMetricsFromDivisions: parent-segment filter + employee rollup.
+// Regression guard for the May-2026 fix: previously every division (parent +
+// child) was rendered as a flat sibling row, double-counting headcount.
+// ---------------------------------------------------------------------------
+
+test('getAdoptionMetricsFromDivisions: only level=segment rows are returned when present', () => {
+  const data = makeData({
+    divisions: [
+      { id: 's1', name: 'HWC', level: 'segment', parentId: null, profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 's2', name: 'R&B', level: 'segment', parentId: null, profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd1', name: 'Talent & Rewards', level: 'division', parentId: 's1', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd2', name: 'Health & Benefits', level: 'division', parentId: 's1', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd3', name: 'Reinsurance', level: 'division', parentId: 's2', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+    ],
+    companyOverview: { companyName: 'WTW', employees: 48900, ceo: '', cfo: '', cro: '', adjustedOperatingProfit: 0, assetsUnderManagement: 0 },
+  });
+  const rows = getAdoptionMetricsFromDivisions('VRO', data);
+  assert.equal(rows.length, 2, 'parents only — no child divisions');
+  assert.deepEqual(rows.map(r => r.division).sort(), ['HWC', 'R&B']);
+});
+
+test('getAdoptionMetricsFromDivisions: employees roll up by child count and sum to total', () => {
+  const data = makeData({
+    divisions: [
+      { id: 's1', name: 'HWC', level: 'segment', parentId: null, profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 's2', name: 'R&B', level: 'segment', parentId: null, profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd1', name: 'A', level: 'division', parentId: 's1', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd2', name: 'B', level: 'division', parentId: 's1', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd3', name: 'C', level: 'division', parentId: 's1', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+      { id: 'd4', name: 'D', level: 'division', parentId: 's2', profit2024: 0, color: '#000', ceo: '', kpis: [], okrs: [], risks: [], projectCount: 0 },
+    ],
+    companyOverview: { companyName: 'WTW', employees: 48900, ceo: '', cfo: '', cro: '', adjustedOperatingProfit: 0, assetsUnderManagement: 0 },
+  });
+  const rows = getAdoptionMetricsFromDivisions('VRO', data);
+  const total = rows.reduce((sum, r) => sum + r.users, 0);
+  assert.ok(Math.abs(total - 48900) <= rows.length, `employees should sum to ~total, got ${total}`);
+  const hwc = rows.find(r => r.division === 'HWC')!;
+  const rb = rows.find(r => r.division === 'R&B')!;
+  assert.ok(hwc.users > rb.users, 'HWC has 3 children, R&B has 1 — HWC should have more employees');
+});
+
+test('getAdoptionMetricsFromDivisions: falls back to all divisions when no segment-level rows exist', () => {
+  const data = makeData(); // 2 divisions, neither has level set
+  const rows = getAdoptionMetricsFromDivisions('VRO', data);
+  assert.equal(rows.length, 2, 'fallback to all divisions for legacy configs');
+});
+
+test('getAdoptionMetricsFromDivisions: aiInsight is empty (no fake template)', () => {
+  const data = makeData();
+  const rows = getAdoptionMetricsFromDivisions('VRO', data);
+  for (const r of rows) {
+    assert.equal(r.aiInsight, '', 'aiInsight must be empty until real telemetry exists');
+  }
 });
 
 test('getCompanyMetrics: handles divisions with null profit2024', () => {

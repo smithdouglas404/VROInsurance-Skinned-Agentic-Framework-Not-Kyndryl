@@ -217,13 +217,13 @@ function AdoptionMetricCard({ metric, mode }: { metric: TransformedAdoptionMetri
           </div>
         </div>
         <div className="flex items-center justify-between text-[11px] text-gray-500 mt-1.5 ml-7">
-          <span>{metric.users.toLocaleString()} users</span>
+          <span>{metric.users.toLocaleString()} employees</span>
           <span className={metric.trend.startsWith('+') ? 'text-green-600 font-medium' : 'text-red-600'}>{metric.trend}</span>
         </div>
       </div>
 
       <AnimatePresence>
-        {expanded && (
+        {expanded && metric.aiInsight && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}

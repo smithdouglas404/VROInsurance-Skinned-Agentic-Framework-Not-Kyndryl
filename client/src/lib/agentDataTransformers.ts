@@ -21,6 +21,8 @@ export interface AgentDashboardData {
 export interface AgentDivision {
   id: string;
   name: string;
+  level?: string;
+  parentId?: string | null;
   profit2024: number;
   color: string;
   ceo: string;
@@ -707,26 +709,37 @@ export interface TransformedAdoptionMetric {
 }
 
 export function getAdoptionMetricsFromDivisions(mode: DataMode, data: AgentDashboardData): TransformedAdoptionMetric[] {
-  const totalEmployees = data.companyOverview.employees || 16000;
-  const divCountAdopt = data.divisions.length || 1;
-  const baseStaffAdopt = Math.round(totalEmployees / divCountAdopt);
+  // Only show top-level segments (HWC, R&B, Corporate & Enterprise) so child
+  // divisions aren't double-counted as siblings of their parent. Fall back to
+  // every division if no segment-level rows exist (older configs).
+  const segments = data.divisions.filter(d => d.level === 'segment');
+  const rows = segments.length > 0 ? segments : data.divisions;
 
-  return data.divisions.map((div, i) => {
+  const totalEmployees = data.companyOverview.employees || 16000;
+  // Sum employees across child divisions of each segment when available.
+  const childCountByParent = new Map<string, number>();
+  for (const d of data.divisions) {
+    if (d.parentId) {
+      childCountByParent.set(d.parentId, (childCountByParent.get(d.parentId) ?? 0) + 1);
+    }
+  }
+  const totalChildren = Array.from(childCountByParent.values()).reduce((a, b) => a + b, 0) || rows.length;
+
+  return rows.map((div, i) => {
     const vroAdopt = 65 + ((i * 7 + 20) % 30);
     const pmoAdopt = 38 + ((i * 5 + 6) % 28);
     const adoption = mode === 'VRO' ? vroAdopt : pmoAdopt;
-    const users = Math.round(baseStaffAdopt * (0.7 + (i % 3) * 0.3));
+    const childCount = childCountByParent.get(div.id) ?? 1;
+    const employees = Math.round(totalEmployees * (childCount / Math.max(1, totalChildren)));
     const trendValue = mode === 'VRO' ? 8 + i * 2 : 2 + i;
 
     return {
       division: div.name,
       adoption,
       target: 90,
-      users,
+      users: employees,
       trend: `+${trendValue}%`,
-      aiInsight: mode === 'VRO'
-        ? `AI-driven onboarding achieving ${adoption + 5}% activation rate`
-        : `Standard training rollout with ${div.kpis.length} KPIs tracked`,
+      aiInsight: '',
       color: div.color
     };
   });
