@@ -1467,9 +1467,9 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
   } | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/observability/telemetry/project/${projectId}`)
+    fetch(`/api/observability/telemetry/${projectId}`)
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (alive && d) setData(d); })
+      .then(d => { if (alive && d) setData(d?.kind === 'project' ? d.dora : d); })
       .catch(() => {});
     return () => { alive = false; };
   }, [projectId]);

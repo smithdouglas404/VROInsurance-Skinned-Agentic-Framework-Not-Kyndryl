@@ -10,6 +10,7 @@ import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhite
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
+import type { InsertIncident, InsertAgentMessage, InsertIntervention, InsertAuditTrail, Incident, Service } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -8851,14 +8852,27 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
-  app.get("/api/observability/telemetry/:serviceId", async (req, res) => {
+  // Telemetry endpoint accepts either a service id (returns latency/error
+  // timeseries) or a project id (returns DORA tile data). The id is resolved
+  // against both stores so callers don't need a disambiguating prefix; this
+  // matches the spec's `/telemetry/:projectId` shape while keeping the
+  // service-telemetry use case from ProjectDetailPage stable.
+  app.get("/api/observability/telemetry/:id", async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
-      const svc = await storage.getService(req.params.serviceId, cfgId);
-      if (!svc) return res.status(404).json({ error: "Service not found" });
-      const { generateTelemetry } = await import("./observabilityAgent");
-      const hours = parseInt(String(req.query.hours || "6"), 10);
-      res.json(generateTelemetry(svc, isNaN(hours) ? 6 : hours));
+      const id = req.params.id;
+      const svc = await storage.getService(id, cfgId);
+      if (svc) {
+        const { generateTelemetry } = await import("./observabilityAgent");
+        const hours = parseInt(String(req.query.hours || "6"), 10);
+        return res.json({ kind: 'service', telemetry: generateTelemetry(svc, isNaN(hours) ? 6 : hours) });
+      }
+      const project = await storage.getProject(id, cfgId);
+      if (project) {
+        const { generateDoraMetrics } = await import("./observabilityAgent");
+        return res.json({ kind: 'project', dora: generateDoraMetrics(project.id) });
+      }
+      return res.status(404).json({ error: "Neither a service nor a project matches that id." });
     } catch (e: any) {
       console.error("Telemetry error:", e);
       res.status(500).json({ error: "Failed to generate telemetry" });
@@ -8925,7 +8939,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         severity,
         status: 'mitigating',
         symptom: symptom || `${svc.name} is showing degraded health.`,
-        blastRadius: blast as unknown as any,
+        blastRadius: blast as unknown as Record<string, unknown>,
         timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity}` }],
         assignedAgents: ['observability', 'finops', 'governance'],
       });
@@ -8982,7 +8996,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const saved = await storage.scoped(cfgId).createDeployGate({
         projectId, serviceId: svc?.id ?? null, changeRef: changeRef ?? null,
         decision: result.decision, riskScore: result.riskScore,
-        signals: result.signals as unknown as any[], rationale: result.rationale,
+        signals: result.signals as unknown as Array<Record<string, unknown>>, rationale: result.rationale,
         evaluatedBy: 'observability',
       });
       res.json({ gate: saved, result });
@@ -9091,7 +9105,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const affectedSvcIds = new Set(blast.affected.map(a => a.id));
       const linkedProjects = allProjects.filter(p => {
         if (projectId && p.id === projectId) return false;
-        const svcsForP = allSvcs.filter(s => (s as any).projectId === p.id);
+        const svcsForP = allSvcs.filter(s => (s as Service & { projectId?: string }).projectId === p.id);
         return svcsForP.some(s => affectedSvcIds.has(s.id));
       });
       let affectedProjects = linkedProjects.slice(0, 5);
@@ -9102,31 +9116,33 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         affectedProjects = sorted.slice(0, Math.min(5, sorted.length));
       }
       // Build the full payload, then hand to one transactional storage call.
-      const incidentPayload = {
+      const incidentPayload: Omit<InsertIncident, 'configId'> = {
         serviceId: svc.id,
         serviceName: svc.name,
         title: `${severity.toUpperCase()}: ${svc.name} ${symptom ? '— ' + symptom : 'unhealthy'}`,
         severity,
         status: 'mitigating',
         symptom: symptom || `${svc.name} is showing degraded health.`,
-        blastRadius: blast as unknown as any,
-        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity} (attack=${attack})` }],
+        blastRadius: blast as unknown as Record<string, unknown>,
+        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity} (attack=${attack})` }] as Array<Record<string, unknown>>,
         assignedAgents: ['observability', 'finops', 'governance'],
       };
       // Compose dialogue against a placeholder incident object; channel is
       // re-bound inside the transaction (createAtomic uses the inserted id).
-      const placeholderIncident = { id: 'pending', title: incidentPayload.title, severity, serviceName: svc.name } as any;
+      const placeholderIncident: Pick<Incident, 'id' | 'title' | 'severity' | 'serviceName'> = {
+        id: 'pending', title: incidentPayload.title, severity, serviceName: svc.name,
+      };
       const turns = composeWarRoom({
-        incident: placeholderIncident, blast, attack,
+        incident: placeholderIncident as Incident, blast, attack,
         sopName: severity === 'sev1'
           ? 'SOP-OPS-014: Tier-0 Cross-Region Failover (DORA Art. 19)'
           : 'SOP-OPS-022: Sev-2 Containment',
       });
-      const messagePayloads = turns.map(t => ({
+      const messagePayloads: Array<Omit<InsertAgentMessage, 'configId'>> = turns.map(t => ({
         channel: 'pending', fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,
         intent: t.intent, content: t.content, refs: (t.refs || []) as Array<Record<string, unknown>>,
       }));
-      const interventionPayloads = affectedProjects.map(proj => ({
+      const interventionPayloads: Array<Omit<InsertIntervention, 'configId'>> = affectedProjects.map(proj => ({
         type: 'dependency',
         severity: severity === 'sev1' ? 'critical' : severity === 'sev2' ? 'high' : 'medium',
         title: `[Observability] ${svc.name} ${severity.toUpperCase()} — your project may be affected`,
@@ -9142,7 +9158,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         triggerSource: 'agent_detection',
       }));
       const code = Math.random().toString(36).slice(2, 14).toUpperCase().padStart(12, 'X').slice(0, 12);
-      const auditPayload = {
+      const auditPayload: Omit<InsertAuditTrail, 'configId'> = {
         confirmationCode: code,
         actionType: 'incident_declared',
         actionStatus: 'completed',
@@ -9156,10 +9172,10 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       };
       const result = await storage.simulateIncidentAtomic({
         configId: cfgId,
-        incident: incidentPayload as any,
-        messages: messagePayloads as any,
-        interventions: interventionPayloads as any,
-        auditTrail: auditPayload as any,
+        incident: incidentPayload,
+        messages: messagePayloads,
+        interventions: interventionPayloads,
+        auditTrail: auditPayload,
       });
       res.json({ incident: result.incident, messages: result.messages, blast, fanout: result.interventions, attack, confirmationCode: code });
     } catch (e: any) {
@@ -9187,7 +9203,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const saved = await tenant.createDeployGate({
         projectId, serviceId: svc?.id ?? null, changeRef: changeRef ?? null,
         decision: result.decision, riskScore: result.riskScore,
-        signals: result.signals as unknown as any[], rationale: result.rationale,
+        signals: result.signals as unknown as Array<Record<string, unknown>>, rationale: result.rationale,
         evaluatedBy: 'observability+finops+governance',
       });
       const turns = composeDeployGateDialogue({

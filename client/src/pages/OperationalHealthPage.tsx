@@ -7,7 +7,7 @@
 //     war-room simulator (creates Incident + scripted agent dialogue)
 //   - Open incidents list with live agent dialogue panel
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, 
 import { BlastRadiusGraph } from "@/components/BlastRadiusGraph";
 import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { toast } from "sonner";
 import type { Service, ServiceDependency, Incident } from "@shared/schema";
 import type { BlastRadius } from "../../../server/observabilityAgent";
@@ -249,6 +250,9 @@ export default function OperationalHealthPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* DORA + Pre-Deploy Gate (per project) */}
+        <DoraAndGateSection />
       </div>
 
       <IncidentComposerSheet
@@ -262,6 +266,98 @@ export default function OperationalHealthPage() {
         incidentId={openIncidentId}
         onClose={() => setOpenIncidentId(null)}
       />
+    </div>
+  );
+}
+
+// ───── DORA tiles + Pre-Deploy gate (project-scoped) ──────────────────────
+type DoraData = {
+  deploymentFrequencyPerWeek: number;
+  leadTimeForChangesHours: number;
+  changeFailureRatePct: number;
+  meanTimeToRestoreMinutes: number;
+  band: 'elite' | 'high' | 'medium' | 'low';
+};
+const DORA_BAND: Record<DoraData['band'], string> = {
+  elite: 'bg-emerald-100 text-emerald-800',
+  high: 'bg-green-100 text-green-800',
+  medium: 'bg-amber-100 text-amber-800',
+  low: 'bg-rose-100 text-rose-800',
+};
+
+function DoraAndGateSection() {
+  const { data: projects = [] } = useQuery<Array<{ id: string; name: string }>>({
+    queryKey: ['/api/projects'],
+    queryFn: async () => {
+      const r = await fetch('/api/projects');
+      if (!r.ok) return [];
+      const arr = await r.json();
+      return Array.isArray(arr) ? arr : [];
+    },
+  });
+  const [projectId, setProjectId] = useState<string>('');
+  useEffect(() => {
+    if (!projectId && projects.length) setProjectId(projects[0].id);
+  }, [projectId, projects]);
+  const project = projects.find(p => p.id === projectId);
+  const { data: dora } = useQuery<DoraData | null>({
+    queryKey: ['/api/observability/telemetry', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const r = await fetch(`/api/observability/telemetry/${projectId}`);
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j?.kind === 'project' ? j.dora : null;
+    },
+  });
+  return (
+    <Card data-testid="card-dora-gate">
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <div>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Activity className="h-4 w-4 text-emerald-600" />
+            Delivery health & pre-deploy gate
+          </CardTitle>
+          <CardDescription>DORA tiles plus the autonomous gate verdict for the selected project. Deterministic per project id.</CardDescription>
+        </div>
+        <div className="w-64">
+          <Select value={projectId} onValueChange={setProjectId}>
+            <SelectTrigger data-testid="select-dora-project"><SelectValue placeholder={projects.length ? "Pick a project" : "No projects"} /></SelectTrigger>
+            <SelectContent>
+              {projects.slice(0, 50).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {!projectId ? (
+          <div className="text-sm text-slate-400 italic">Pick a project to view DORA + pre-deploy gate.</div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2" data-testid="dora-tiles">
+              <DoraTile label="Deploy freq /wk"  value={dora ? dora.deploymentFrequencyPerWeek.toFixed(1) : '—'} />
+              <DoraTile label="Lead time (hrs)"  value={dora ? dora.leadTimeForChangesHours.toFixed(1) : '—'} />
+              <DoraTile label="Change failure %" value={dora ? dora.changeFailureRatePct.toFixed(1) + '%' : '—'} />
+              <DoraTile label="MTTR (min)"       value={dora ? String(Math.round(dora.meanTimeToRestoreMinutes)) : '—'} />
+              <div className="rounded-md border p-2 bg-white flex flex-col items-center justify-center">
+                <div className="text-[10px] text-slate-500">DORA band</div>
+                <Badge className={dora ? DORA_BAND[dora.band] : 'bg-slate-100 text-slate-500'}>
+                  {dora ? dora.band.toUpperCase() : '—'}
+                </Badge>
+              </div>
+            </div>
+            <PreDeployGateCard projectId={projectId} projectName={project?.name} />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+function DoraTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border p-2 bg-white text-center" data-testid={`dora-tile-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+      <div className="text-[10px] text-slate-500">{label}</div>
+      <div className="text-sm font-semibold text-slate-800">{value}</div>
     </div>
   );
 }
@@ -294,10 +390,13 @@ function IncidentComposerSheet({
   const [attackType, setAttackType] = useState<'service-outage' | 'ransomware' | 'ddos' | 'data-exfil' | 'cloud-region-outage'>('service-outage');
   const [symptom, setSymptom] = useState<string>("API error rate spiking, P99 latency 4× baseline.");
 
-  // Sync default service when opened
-  if (open && !serviceId && (defaultServiceId || services[0])) {
-    setServiceId(defaultServiceId || services[0].id);
-  }
+  // Sync default service when sheet opens (effect, not render-time write).
+  useEffect(() => {
+    if (open && !serviceId) {
+      const next = defaultServiceId || services[0]?.id || "";
+      if (next) setServiceId(next);
+    }
+  }, [open, serviceId, defaultServiceId, services]);
 
   const create = useMutation({
     mutationFn: async () => {

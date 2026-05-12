@@ -179,15 +179,15 @@ test('simulateIncidentAtomic persists incident + messages + fanout + audit toget
       serviceId: null, serviceName: 'atomic-test-svc',
       title: 'SEV1: atomic-test-svc — integration test',
       severity: 'sev1', status: 'mitigating', symptom: 'atomicity test',
-      blastRadius: { totals: { users: 100, revenuePerHour: 1000 } } as any,
-      timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: 'test' }] as any,
+      blastRadius: { totals: { users: 100, revenuePerHour: 1000 } } as Record<string, unknown>,
+      timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: 'test' }] as Array<Record<string, unknown>>,
       assignedAgents: ['observability', 'finops', 'governance'],
     },
     messages: [
-      { channel: 'pending', fromAgent: 'observability', toAgent: null, intent: 'declare', content: 'a', refs: [] as any },
-      { channel: 'pending', fromAgent: 'finops', toAgent: null, intent: 'cost', content: 'b', refs: [] as any },
-      { channel: 'pending', fromAgent: 'governance', toAgent: null, intent: 'compliance', content: 'c', refs: [] as any },
-      { channel: 'pending', fromAgent: 'observability', toAgent: null, intent: 'mitigate', content: 'd', refs: [] as any },
+      { channel: 'pending', fromAgent: 'observability', toAgent: null, intent: 'declare', content: 'a', refs: [] as Array<Record<string, unknown>> },
+      { channel: 'pending', fromAgent: 'finops', toAgent: null, intent: 'cost', content: 'b', refs: [] as Array<Record<string, unknown>> },
+      { channel: 'pending', fromAgent: 'governance', toAgent: null, intent: 'compliance', content: 'c', refs: [] as Array<Record<string, unknown>> },
+      { channel: 'pending', fromAgent: 'observability', toAgent: null, intent: 'mitigate', content: 'd', refs: [] as Array<Record<string, unknown>> },
     ],
     interventions: [
       { type: 'dependency', severity: 'critical', title: 'fanout-1', description: 'd', projectId: null, projectName: 'p1', suggestedAction: 'review', impact: 'i', status: 'pending', agentSource: 'observability', isAutonomous: 'true', triggerSource: 'agent_detection' },
@@ -196,7 +196,7 @@ test('simulateIncidentAtomic persists incident + messages + fanout + audit toget
       confirmationCode: code, actionType: 'incident_declared', actionStatus: 'completed',
       entityType: 'incident', entityId: 'pending', entityTitle: 'test', agentSource: 'observability',
       projectId: null, componentSource: 'test', metadata: '{}',
-    } as any,
+    },
   });
   assert.ok(r.incident.id, 'incident persisted');
   assert.equal(r.messages.length, 4, '4 messages persisted');
