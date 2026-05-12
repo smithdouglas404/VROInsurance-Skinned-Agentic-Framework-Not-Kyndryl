@@ -116,10 +116,15 @@ def main() -> int:
             schema = cols[tbl]
             vals = split_values(vals_body)
             ki = tenant_key_index(tbl, schema)
-            if ki is not None and ki < len(vals):
-                if vals[ki].strip() != TOKIO_LIT:
-                    skipped_wrong_tenant[tbl] = skipped_wrong_tenant.get(tbl, 0) + 1
-                    return
+            if ki is None:
+                # Refuse to import any table that lacks a tenant key — we
+                # cannot prove the row belongs to Tokio without one. This
+                # closes the "text-mentions-UUID-but-belongs-elsewhere" hole.
+                skipped_wrong_tenant[tbl] = skipped_wrong_tenant.get(tbl, 0) + 1
+                return
+            if ki >= len(vals) or vals[ki].strip() != TOKIO_LIT:
+                skipped_wrong_tenant[tbl] = skipped_wrong_tenant.get(tbl, 0) + 1
+                return
             n = len(schema)
             if len(vals) > n:
                 vals = vals[:n]

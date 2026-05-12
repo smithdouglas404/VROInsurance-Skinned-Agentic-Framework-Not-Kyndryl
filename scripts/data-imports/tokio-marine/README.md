@@ -66,17 +66,25 @@ UnipolSai, WTW) were verified untouched.
 
 ## Approach
 
-1. **Filter dump to one tenant** — `awk` extractor splits the multi-line
-   INSERTs (text columns contain newlines) and keeps only statements
-   touching the Tokio UUID → `.local/tokio_only.sql` (7.3MB, 9228 statements).
-2. **Build current-schema-aware load file** — `transform.py` (this dir):
+1. **Filter dump to one tenant (coarse pass)** — `extract.awk` accumulates
+   each `INSERT INTO public.<tbl> VALUES (...)` statement until it sees
+   a line ending in `);` and emits the statement only if the Tokio UUID
+   appears anywhere in its text. This is a deliberately permissive
+   pre-filter: it can include false positives (other tenants' rows that
+   merely mention "Tokio" in a JSON payload) and it relies on the
+   convention that `pg_dump` does not embed literal `\n);` inside text
+   values without escaping. Both of those concerns are resolved by step 2.
+2. **Build current-schema-aware load file** — `transform.py` (this dir)
+   re-parses each statement with a proper SQL string-state tokenizer
+   (handles `''` escapes, parenthesis depth, embedded commas) and:
    - Queries current `information_schema` for ordered column lists per
      table.
-   - Parses each INSERT's `VALUES` list into individual SQL value tokens.
-   - **Strict tenant filter**: drops any row whose `config_id` (or `id`
-     for `white_label_configs`) does not equal the Tokio UUID — caught
-     14 audit_trail rows that mentioned Tokio in payloads but belonged
-     to other tenants.
+   - **Strict tenant filter**: refuses to emit any INSERT for a table
+     that does not have a tenant key (`config_id`, or `id` for
+     `white_label_configs`), and drops any row whose tenant key does
+     not equal the Tokio UUID. This caught 14 `audit_trail` rows that
+     mentioned Tokio in payloads but belonged to other tenants. Every
+     emitted INSERT is guaranteed to be Tokio-owned.
    - **Skip dropped tables**: `external_influences` (44),
      `project_external_influences` (146), `risk_media_mentions` (15),
      `tenant_own_domains` (18) — these features no longer exist.
