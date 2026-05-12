@@ -198,6 +198,12 @@ export default function OperationalHealthPage() {
                   <Button size="sm" className="w-full mt-2" variant="default" onClick={() => setComposerOpen(true)} data-testid="button-declare-from-readout">
                     <ServerCrash className="h-3.5 w-3.5 mr-1" /> Declare incident on {selectedService.name}
                   </Button>
+                  <div className="mt-3 border-t pt-2 h-56">
+                    <AgentDialoguePanel
+                      channel={`service:${selectedService.id}`}
+                      emptyHint="Agents will narrate the simulated blast radius here once an incident is declared."
+                    />
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -516,7 +522,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
               </div>
             )}
             <RegulatoryClocks startedAt={incident.startedAt ?? null} severity={incident.severity} />
-            <BridgePack incident={incident} blast={blast} evidence={evidence} />
+            <BridgePack incident={incident} blast={blast} evidence={evidence} onBridgeStarted={onClose} />
             <div className="flex-1 min-h-0">
               <AgentDialoguePanel channel={`incident:${incident.id}`} emptyHint="The war room has no messages yet." />
             </div>
@@ -579,7 +585,7 @@ interface IncidentEvidence {
   };
 }
 
-function BridgePack({ incident, blast, evidence }: { incident: Incident; blast: BlastRadius | null; evidence?: IncidentEvidence }) {
+function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: Incident; blast: BlastRadius | null; evidence?: IncidentEvidence; onBridgeStarted?: () => void }) {
   const [bridgeOpen, setBridgeOpen] = useState(false);
   const queryClient = useQueryClient();
   const startBridge = useMutation({
@@ -591,6 +597,7 @@ function BridgePack({ incident, blast, evidence }: { incident: Incident; blast: 
     onSuccess: () => {
       setBridgeOpen(true);
       queryClient.invalidateQueries({ queryKey: ['/api/observability/incidents'] });
+      onBridgeStarted?.();
     },
   });
   const isActive = incident.status === 'active' || bridgeOpen;
