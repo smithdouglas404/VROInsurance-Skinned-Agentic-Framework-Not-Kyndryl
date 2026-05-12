@@ -176,7 +176,7 @@ export async function seedObservability(configId?: string): Promise<{ inserted: 
     for (const sop of SOPS) {
       await tenant.createSop({
         code: sop.code, title: sop.title, category: sop.category, regulator: sop.regulator,
-        summary: sop.summary, steps: sop.steps as any, triggers: sop.triggers,
+        summary: sop.summary, steps: sop.steps, triggers: sop.triggers,
       });
       sopsInserted++;
     }

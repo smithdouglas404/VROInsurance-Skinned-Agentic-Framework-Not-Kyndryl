@@ -10,7 +10,7 @@ import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhite
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
-import type { InsertIncident, InsertAgentMessage, InsertIntervention, InsertAuditTrail, Incident, Service } from "@shared/schema";
+import type { InsertIncident, InsertAgentMessage, InsertIntervention, InsertAuditTrail, Incident, Service, AgentMessage } from "@shared/schema";
 import { invalidateConfigCache } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -9230,7 +9230,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         service: svc, result, changeRef,
       });
       const channel = `gate:${saved.id}`;
-      const messages: any[] = [];
+      const messages: AgentMessage[] = [];
       for (const t of turns) {
         const m = await tenant.createAgentMessage({
           channel, fromAgent: t.fromAgent, toAgent: t.toAgent ?? null,

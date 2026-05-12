@@ -12,7 +12,8 @@ import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { toast } from "sonner";
-import type { Service, ServiceDependency, Incident } from "@shared/schema";
+import type { Service, ServiceDependency, Incident, AgentMessage } from "@shared/schema";
+import type { ReactNode } from "react";
 import type { BlastRadius } from "../../../server/observabilityAgent";
 
 const SEV_BADGE: Record<string, string> = {
@@ -79,7 +80,7 @@ export default function OperationalHealthPage() {
       if (!r.ok) throw new Error("Seed failed");
       return r.json();
     },
-    onSuccess: (d: any) => {
+    onSuccess: (d: { inserted?: number }) => {
       toast.success(d?.inserted ? `Seeded ${d.inserted} services.` : "Topology already exists.");
       qc.invalidateQueries({ queryKey: ["/api/observability/services"] });
     },
@@ -361,7 +362,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   );
 }
 
-function Mini({ icon, label, value }: { icon: any; label: string; value: string }) {
+function Mini({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-md border p-2 bg-white">
       <div className="text-[10px] text-slate-500 flex items-center justify-center gap-1">{icon}{label}</div>
@@ -397,11 +398,11 @@ function IncidentComposerSheet({
       if (!r.ok) throw new Error("Failed to declare incident");
       return r.json();
     },
-    onSuccess: (d: any) => {
+    onSuccess: (d: { incident: Incident }) => {
       qc.invalidateQueries({ queryKey: ["/api/observability/incidents"] });
       onCreated(d.incident.id);
     },
-    onError: (e: any) => toast.error(e?.message || "Failed"),
+    onError: (e: Error) => toast.error(e?.message || "Failed"),
   });
 
   return (
@@ -463,7 +464,7 @@ function IncidentComposerSheet({
 // ───── Incident detail (with agent dialogue + resolve) ─────────────────────
 function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const { data } = useQuery<{ incident: Incident; messages: any[] }>({
+  const { data } = useQuery<{ incident: Incident; messages: AgentMessage[] }>({
     queryKey: ["/api/observability/incidents", incidentId],
     enabled: !!incidentId,
     queryFn: async () => {

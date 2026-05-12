@@ -2337,6 +2337,20 @@ export const agentMessages = pgTable("agent_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Canonical agent identifiers used as fromAgent / toAgent on agent_messages
+// and as agentSource on alerts. Adding a new agent? Add it here.
+export const AGENT_SOURCES = [
+  'tmo',
+  'finops',
+  'risk',
+  'governance',
+  'planning',
+  'ocm',
+  'observability',
+] as const;
+export type AgentSource = typeof AGENT_SOURCES[number];
+export const agentSourceSchema = z.enum(AGENT_SOURCES);
+
 export const insertAgentMessageSchema = createInsertSchema(agentMessages).omit({ id: true, createdAt: true });
 export type InsertAgentMessage = z.infer<typeof insertAgentMessageSchema>;
 export type AgentMessage = typeof agentMessages.$inferSelect;
@@ -2352,10 +2366,11 @@ export const sops = pgTable("sops", {
   category: text("category").notNull(), // incident-response | change-control | failover | regulatory
   regulator: text("regulator"), // DORA | SOX | GDPR | CSRD | internal
   summary: text("summary").notNull(),
-  steps: jsonb("steps"), // [{order, action, owner}]
+  steps: jsonb("steps").$type<SopStep[]>(), // [{order, action, owner}]
   triggers: text("triggers").array().default(sql`ARRAY[]::text[]`),
   createdAt: timestamp("created_at").defaultNow(),
 });
+export interface SopStep { order: number; action: string; owner: string }
 export const insertSopSchema = createInsertSchema(sops).omit({ id: true, createdAt: true });
 export type InsertSop = z.infer<typeof insertSopSchema>;
 export type Sop = typeof sops.$inferSelect;
