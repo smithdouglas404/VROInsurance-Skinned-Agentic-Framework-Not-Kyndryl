@@ -275,10 +275,13 @@ export function runPreDeployGate(opts: PreDeployGateInput): GateResult {
 }
 
 // ── War-room agent dialogue ────────────────────────────────────────────────
+export type AgentStance = 'support' | 'object' | 'neutral' | 'escalate';
 export interface AgentTurn {
   fromAgent: string;
   toAgent?: string | null;
   intent: 'observe' | 'propose' | 'ack' | 'decline' | 'escalate' | 'resolve';
+  stance: AgentStance;
+  confidence: number; // 0-100
   content: string;
   refs?: Array<{ type: string; id: string; label?: string }>;
 }
@@ -298,10 +301,15 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
   const fmtUsers = (n: number) =>
     n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
+  // Confidence is a function of signal strength: more affected services and
+  // a tier-0/1 root produce higher confidence in the assertion.
+  const baseConf = Math.min(95, 60 + opts.blast.totals.services * 4 + opts.blast.totals.criticalCount * 6);
   return [
     {
       fromAgent: 'observability',
       intent: 'observe',
+      stance: 'neutral',
+      confidence: baseConf,
       content:
         `Detected ${opts.incident.severity.toUpperCase()} on **${opts.incident.serviceName}** — ${opts.incident.symptom || opts.incident.title}. ` +
         `Blast radius: ${opts.blast.totals.services} downstream services, est. ${fmtUsers(opts.blast.totals.users)} users impacted. ` +
@@ -311,6 +319,8 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       fromAgent: 'observability',
       toAgent: 'finops',
       intent: 'propose',
+      stance: 'support',
+      confidence: Math.min(90, baseConf - 5),
       content:
         `Quantify revenue exposure and recommend a cap. My estimate is **${fmtMoney(opts.blast.totals.revenuePerHour)}/hr** on direct downstream services.`,
     },
@@ -318,6 +328,8 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       fromAgent: 'finops',
       toAgent: 'observability',
       intent: 'ack',
+      stance: 'support',
+      confidence: Math.min(92, baseConf),
       content:
         `Confirmed exposure ~${fmtMoney(opts.blast.totals.revenuePerHour)}/hr. Recommend authorising the active-active failover spend (~$${(8 + Math.floor((opts.blast.totals.revenuePerHour / 80_000)) * 4)}k/hr surge cost) — ROI positive after 28 minutes of outage.`,
     },
@@ -325,13 +337,17 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       fromAgent: 'observability',
       toAgent: 'governance',
       intent: 'propose',
+      stance: 'support',
+      confidence: Math.min(88, baseConf - 8),
       content:
         `Failover would route traffic across regions. Please confirm regulatory + customer-comms posture.`,
     },
     {
       fromAgent: 'governance',
       toAgent: 'observability',
-      intent: opts.incident.severity === 'sev1' ? 'ack' : 'ack',
+      intent: 'ack',
+      stance: opts.incident.severity === 'sev1' ? 'escalate' : 'support',
+      confidence: opts.incident.severity === 'sev1' ? 96 : 84,
       content:
         opts.incident.severity === 'sev1'
           ? `${sop} authorises tier-0 cross-region failover. DORA Art. 19 incident clock started; major-incident notice to regulator queued for **+4h** if not resolved. Customer comms template ready.`
@@ -340,6 +356,8 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
     {
       fromAgent: 'observability',
       intent: 'resolve',
+      stance: 'support',
+      confidence: Math.min(94, baseConf + 3),
       content:
         `Proceeding with cross-region failover. Telemetry will be re-checked in 5 min; auto-rollback armed if error rate > 2% sustained.`,
     },
@@ -371,10 +389,16 @@ export function composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentT
     ? 'SOP-SOX-CHG-01: Production Change Control'
     : 'SOP-CHG-STD-04: Standard Change';
 
+  // Confidence reflects gate certainty: low risk + few warns = high confidence.
+  const obsConf = Math.max(60, Math.min(98, 100 - result.riskScore));
+  const finopsStance: AgentStance = result.decision === 'proceed' ? 'support' : 'object';
+  const govStance: AgentStance = result.decision === 'block' ? 'object' : result.decision === 'hold' ? 'escalate' : 'support';
   return [
     {
       fromAgent: 'observability',
       intent: 'observe',
+      stance: result.decision === 'proceed' ? 'support' : result.decision === 'hold' ? 'escalate' : 'object',
+      confidence: obsConf,
       content:
         `Pre-deploy gate for **${projectName || opts.projectId}** ${changeRef ? `(${changeRef}) ` : ''}— ` +
         `risk **${result.riskScore}/100**, decision **${result.decision.toUpperCase()}**. ` +
@@ -385,6 +409,8 @@ export function composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentT
       fromAgent: 'finops',
       toAgent: 'observability',
       intent: result.decision === 'proceed' ? 'ack' : 'propose',
+      stance: finopsStance,
+      confidence: result.decision === 'proceed' ? 88 : 75,
       content: result.decision === 'proceed'
         ? `Cost-of-downtime acceptable: ~$${(downtimeCost/1000).toFixed(0)}k exposure on a 30-min worst-case rollback for a ${tier} service. No FinOps objection.`
         : `Cost-of-downtime if this ships and we roll back: ~$${(downtimeCost/1000).toFixed(0)}k. Recommend deferring to next change window or splitting the change.`,
@@ -393,6 +419,8 @@ export function composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentT
       fromAgent: 'governance',
       toAgent: 'observability',
       intent: result.decision === 'block' ? 'decline' : 'ack',
+      stance: govStance,
+      confidence: result.decision === 'block' ? 95 : result.decision === 'hold' ? 80 : 90,
       content: result.decision === 'block'
         ? `${sopRef} mandates a CAB review when fail signals include high-criticality controls. Cannot waive — please re-submit after remediation.`
         : result.decision === 'hold'
@@ -402,6 +430,8 @@ export function composeDeployGateDialogue(opts: DeployGateDialogueInput): AgentT
     {
       fromAgent: 'observability',
       intent: 'resolve',
+      stance: result.decision === 'proceed' ? 'support' : result.decision === 'hold' ? 'escalate' : 'object',
+      confidence: obsConf,
       content: result.decision === 'proceed'
         ? `Joint verdict: **PROCEED**. Telemetry will watch the change window; auto-rollback armed.`
         : result.decision === 'hold'

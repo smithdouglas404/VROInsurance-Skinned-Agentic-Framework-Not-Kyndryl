@@ -8969,6 +8969,32 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
+  app.post("/api/observability/incidents/:id/start-bridge", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const incident = await storage.getIncident(req.params.id, cfgId);
+      if (!incident) return res.status(404).json({ error: "Incident not found" });
+      const updated = await storage.scoped(cfgId).updateIncident(req.params.id, { status: 'active' });
+      const auditPayload: Omit<InsertAuditTrail, 'configId'> = {
+        confirmationCode: `BRIDGE-${req.params.id.slice(0, 8).toUpperCase()}`,
+        actionType: 'bridge_started',
+        actionStatus: 'completed',
+        entityType: 'incident',
+        entityId: req.params.id,
+        entityTitle: incident.title,
+        agentSource: 'human-approver',
+        projectId: null,
+        componentSource: 'OperationalHealthPage:BridgePack',
+        metadata: JSON.stringify({ severity: incident.severity, serviceName: incident.serviceName }),
+      };
+      await storage.scoped(cfgId).createAuditTrail(auditPayload);
+      res.json({ incident: updated });
+    } catch (e: unknown) {
+      console.error("Start bridge error:", e);
+      res.status(500).json({ error: "Failed to start bridge" });
+    }
+  });
+
   app.post("/api/observability/incidents/:id/resolve", isAuthenticated, async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);

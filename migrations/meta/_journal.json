@@ -8,6 +8,13 @@
       "when": 1778557714076,
       "tag": "0000_wise_lake",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1778558268193,
+      "tag": "0001_tranquil_photon",
+      "breakpoints": true
     }
   ]
 }

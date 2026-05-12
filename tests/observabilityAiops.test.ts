@@ -207,6 +207,13 @@ test('simulateIncidentAtomic persists incident + messages + fanout + audit toget
   assert.equal(persisted?.serviceName, 'atomic-test-svc');
   const channelMessages = await storage.getAgentMessages(`incident:${r.incident.id}`, cfgA);
   assert.equal(channelMessages.length, 4, 'channel messages persisted post-commit');
+  // Audit trail row must be persisted in the same transaction and retrievable
+  // by its confirmation code (proves SOX-style traceability of the simulator).
+  const auditRow = await storage.getAuditTrailByCode(code);
+  assert.ok(auditRow, 'audit trail row persisted post-commit');
+  assert.equal(auditRow?.entityType, 'incident', 'audit trail entityType bound to incident');
+  assert.equal(auditRow?.entityId, r.incident.id, 'audit trail entityId rebound to created incident id');
+  assert.equal(auditRow?.actionType, 'incident_declared');
 });
 
 // Stored-XSS regression: override reason + dialogue content travel through

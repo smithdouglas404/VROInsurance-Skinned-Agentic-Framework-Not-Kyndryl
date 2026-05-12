@@ -545,10 +545,16 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
 }
 
 // ───── Regulatory clocks (DORA Art. 19, GDPR 72h, CSRD) ───────────────────
-function RegulatoryClocks({ startedAt, severity }: { startedAt: any; severity: string }) {
+function RegulatoryClocks({ startedAt, severity }: { startedAt: string | Date | number | null | undefined; severity: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (severity !== 'sev1') return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [severity]);
   if (severity !== 'sev1') return null;
-  const start = startedAt ? new Date(startedAt).getTime() : Date.now();
-  const elapsed = Date.now() - start;
+  const start = startedAt ? new Date(startedAt as string | number | Date).getTime() : now;
+  const elapsed = now - start;
   const fmt = (deadlineMs: number) => {
     const remaining = deadlineMs - elapsed;
     if (remaining <= 0) return { text: 'BREACHED', cls: 'text-red-600 font-bold' };
@@ -574,6 +580,19 @@ function RegulatoryClocks({ startedAt, severity }: { startedAt: any; severity: s
 // ───── Bridge / RACI / Evidence pack ───────────────────────────────────────
 function BridgePack({ incident, blast }: { incident: Incident; blast: BlastRadius | null }) {
   const [bridgeOpen, setBridgeOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const startBridge = useMutation({
+    mutationFn: async () => {
+      const r = await fetch(`/api/observability/incidents/${incident.id}/start-bridge`, { method: 'POST' });
+      if (!r.ok) throw new Error('Failed to start bridge');
+      return r.json();
+    },
+    onSuccess: () => {
+      setBridgeOpen(true);
+      queryClient.invalidateQueries({ queryKey: ['/api/observability/incidents'] });
+    },
+  });
+  const isActive = incident.status === 'active' || bridgeOpen;
   const raci = [
     { role: 'Responsible', name: 'SRE on-call', who: 'observability' },
     { role: 'Accountable', name: 'Service owner', who: incident.serviceName || 'service-owner' },
@@ -603,12 +622,18 @@ function BridgePack({ incident, blast }: { incident: Incident; blast: BlastRadiu
         </div>
       </div>
       <div>
-        <Button size="sm" variant="outline" onClick={() => setBridgeOpen(true)} data-testid="button-start-bridge">
-          Start bridge
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => startBridge.mutate()}
+          disabled={startBridge.isPending || incident.status === 'active'}
+          data-testid="button-start-bridge"
+        >
+          {incident.status === 'active' ? 'Bridge active' : startBridge.isPending ? 'Starting…' : 'Start bridge'}
         </Button>
-        {bridgeOpen && (
+        {isActive && (
           <div className="mt-2 rounded border bg-slate-50 p-2 text-[11px] text-slate-700" data-testid="bridge-invite">
-            Bridge invite drafted. Channel: <code>#inc-{incident.id.slice(0, 8)}</code> · attendees auto-added from RACI · meeting link would be issued by your conferencing provider.
+            Bridge active. Incident status: <span className="font-semibold">active</span>. Channel: <code>#inc-{incident.id.slice(0, 8)}</code> · attendees auto-added from RACI · audit trail entry recorded.
           </div>
         )}
       </div>

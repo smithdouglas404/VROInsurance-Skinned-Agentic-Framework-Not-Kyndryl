@@ -21,6 +21,13 @@ const INTENT_LABEL: Record<string, string> = {
   decline: "declined", escalate: "escalated", resolve: "resolving",
 };
 
+const STANCE_STYLE: Record<string, string> = {
+  support:   "bg-emerald-50 text-emerald-700 border-emerald-200",
+  object:    "bg-rose-50 text-rose-700 border-rose-200",
+  escalate:  "bg-amber-50 text-amber-800 border-amber-200",
+  neutral:   "bg-slate-50 text-slate-600 border-slate-200",
+};
+
 function meta(agent: string) {
   return AGENT_META[agent] || { label: agent, bg: "bg-slate-500", text: "text-white", ring: "ring-slate-200", Icon: MessageSquare };
 }
@@ -69,8 +76,25 @@ export function AgentDialoguePanel({ channel, emptyHint }: { channel: string; em
                         <ArrowRight className="h-3 w-3" />
                         <span className="font-medium text-slate-700">{toM.label}</span>
                       </>)}
+                      {m.stance && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-medium ${STANCE_STYLE[m.stance] || STANCE_STYLE.neutral}`}
+                          data-testid={`dialogue-stance-${m.id}`}
+                        >
+                          {m.stance}
+                        </span>
+                      )}
+                      {typeof m.confidence === 'number' && (
+                        <span
+                          className="text-[10px] text-slate-500 tabular-nums"
+                          title="Agent confidence"
+                          data-testid={`dialogue-confidence-${m.id}`}
+                        >
+                          {m.confidence}% conf.
+                        </span>
+                      )}
                       <span className="text-slate-300">·</span>
-                      <span>{m.createdAt ? new Date(m.createdAt as any).toLocaleTimeString() : ""}</span>
+                      <span>{m.createdAt ? new Date(m.createdAt as unknown as string).toLocaleTimeString() : ""}</span>
                     </div>
                     <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
                       {renderInline(m.content)}

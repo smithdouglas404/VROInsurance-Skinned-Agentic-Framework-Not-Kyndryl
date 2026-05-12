@@ -2330,6 +2330,8 @@ export const agentMessages = pgTable("agent_messages", {
   fromAgent: text("from_agent").notNull(), // observability | finops | governance | ...
   toAgent: text("to_agent"), // null = broadcast / channel-wide
   intent: text("intent").notNull(), // observe | propose | ack | decline | escalate | resolve
+  stance: text("stance"),           // support | object | neutral | escalate
+  confidence: integer("confidence"), // 0-100 confidence score on the assertion
   content: text("content").notNull(),
   refs: jsonb("refs").$type<Array<Record<string, unknown>>>(), // [{type, id, label}]
   createdAt: timestamp("created_at").defaultNow(),
