@@ -408,6 +408,9 @@ export default function AgentCommandCenterPage() {
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'dismissed'>('all');
   const [severityFilter, setSeverityFilter] = useState<'all' | 'critical' | 'high' | 'medium'>('all');
+  // Distinguishes "agent self-approved" from "human approved" inside the
+  // status='approved' bucket. Driven by the rollup strip click-throughs.
+  const [autonomyFilter, setAutonomyFilter] = useState<'all' | 'self-approved' | 'human-approved'>('all');
   
   const pendingInterventions = interventions.filter(i => i.status === 'pending');
   const approvedCount = interventions.filter(i => i.status === 'approved').length;
@@ -416,10 +419,18 @@ export default function AgentCommandCenterPage() {
   const mediumCount = interventions.filter(i => i.severity === 'medium').length;
   const lowCount = interventions.filter(i => i.severity === 'low').length;
   
+  const isSelfApproved = (i: any) =>
+    i?.selfApproved === true || i?.selfApproved === 'true';
   const filteredInterventions = interventions
     .filter(i => selectedProject === 'all' || i.projectId === selectedProject)
     .filter(i => statusFilter === 'all' || i.status === statusFilter)
     .filter(i => severityFilter === 'all' || i.severity === severityFilter)
+    .filter(i => {
+      if (autonomyFilter === 'all') return true;
+      if (autonomyFilter === 'self-approved') return isSelfApproved(i);
+      if (autonomyFilter === 'human-approved') return i.status === 'approved' && !isSelfApproved(i);
+      return true;
+    })
     .sort((a, b) => {
       const statusOrder: Record<string, number> = { pending: 0, executing: 1, approved: 2, dismissed: 3 };
       const severityOrder: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -571,10 +582,10 @@ export default function AgentCommandCenterPage() {
         <AutonomyRollupStrip
           interventions={interventions}
           autonomyMode={autonomyMode}
-          onSelectAutoApproved={() => { setStatusFilter('approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
-          onSelectHumanApproved={() => { setStatusFilter('approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
-          onSelectDismissed={() => { setStatusFilter('dismissed'); setSeverityFilter('all'); setActiveTab('interventions'); }}
-          onSelectPending={() => { setStatusFilter('pending'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectAutoApproved={() => { setStatusFilter('all'); setAutonomyFilter('self-approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectHumanApproved={() => { setStatusFilter('approved'); setAutonomyFilter('human-approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectDismissed={() => { setStatusFilter('dismissed'); setAutonomyFilter('all'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectPending={() => { setStatusFilter('pending'); setAutonomyFilter('all'); setSeverityFilter('all'); setActiveTab('interventions'); }}
         />
 
         {(statusFilter !== 'all' || severityFilter !== 'all') && (
@@ -589,7 +600,7 @@ export default function AgentCommandCenterPage() {
             <Button 
               variant="outline" 
               size="sm" 
-              onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); }}
+              onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
               className="text-xs"
             >
               ← Show All

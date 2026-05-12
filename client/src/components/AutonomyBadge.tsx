@@ -76,7 +76,7 @@ export function explainRouting(
         `Detected by ${agent} autonomously${modeLabel}. ` +
         `Severity is "${sev || "unspecified"}"` +
         (conf !== null ? ` and confidence is ${conf}%` : "") +
-        ` — above the self-approval threshold, so this is held for human approval.`
+        ` — does not meet the self-approval rule (severity ≤ medium AND confidence ≥ 90%), so this is held for human approval.`
       );
     case "human-approved":
       return `Approved by ${i.approvedBy ?? "a human reviewer"}${modeLabel}. The action was executed after explicit approval.`;
