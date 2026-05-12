@@ -72,6 +72,12 @@ import {
   type ImpactAnalysisRecord, type InsertImpactAnalysis,
   type PodcastRecord, type InsertPodcast,
   type DashboardLayout, type InsertDashboardLayout,
+  type Service, type InsertService,
+  type ServiceDependency, type InsertServiceDependency,
+  type Incident, type InsertIncident,
+  type DeployGate, type InsertDeployGate,
+  type AgentMessage, type InsertAgentMessage,
+  services, serviceDependencies, incidents, deployGates, agentMessages,
   users, policies, businessUnits, projects, projectTemplates, policyBusinessUnitLinks, policyProjectLinks,
   agentMemory, agentPatterns, agentTaskQueue, interventions, businessCases, agentDiscussions, discussionMessages,
   projectMetrics, agentActivityLog, alerts, features, stories, tasks, resources, milestones, dependencies, projectFinancials, risks,
@@ -316,6 +322,13 @@ export interface TenantScopedStorage {
     userId: string,
     updates: Partial<Pick<InsertDashboardLayout, 'name' | 'spec' | 'pinned' | 'isDefaultTemplate'>>,
   ): Promise<DashboardLayout | undefined>;
+  // Task #20 — Observability / AIOps demo writes.
+  createService(input: Omit<InsertService, 'configId'>): Promise<Service>;
+  createServiceDependency(input: Omit<InsertServiceDependency, 'configId'>): Promise<ServiceDependency>;
+  createIncident(input: Omit<InsertIncident, 'configId'>): Promise<Incident>;
+  updateIncident(id: string, patch: Partial<InsertIncident>): Promise<Incident | undefined>;
+  createDeployGate(input: Omit<InsertDeployGate, 'configId'>): Promise<DeployGate>;
+  createAgentMessage(input: Omit<InsertAgentMessage, 'configId'>): Promise<AgentMessage>;
 }
 
 export interface IStorage {
@@ -651,6 +664,23 @@ export interface IStorage {
     configId?: string,
   ): Promise<DashboardLayout | undefined>;
   deleteDashboardLayout(id: string, userId: string, configId?: string): Promise<boolean>;
+
+  // Observability (Task #20) — reads + write helpers.
+  getServices(configId?: string): Promise<Service[]>;
+  getService(id: string, configId?: string): Promise<Service | undefined>;
+  createService(input: InsertService, configId?: string): Promise<Service>;
+  getServiceDependencies(configId?: string): Promise<ServiceDependency[]>;
+  createServiceDependency(input: InsertServiceDependency, configId?: string): Promise<ServiceDependency>;
+  getIncidents(status?: string, configId?: string): Promise<Incident[]>;
+  getIncident(id: string, configId?: string): Promise<Incident | undefined>;
+  createIncident(input: InsertIncident, configId?: string): Promise<Incident>;
+  updateIncident(id: string, patch: Partial<InsertIncident>, configId?: string): Promise<Incident | undefined>;
+  getDeployGates(configId?: string): Promise<DeployGate[]>;
+  getLatestDeployGateForProject(projectId: string, configId?: string): Promise<DeployGate | undefined>;
+  createDeployGate(input: InsertDeployGate, configId?: string): Promise<DeployGate>;
+  getAgentMessages(channel: string, configId?: string): Promise<AgentMessage[]>;
+  createAgentMessage(input: InsertAgentMessage, configId?: string): Promise<AgentMessage>;
+  clearObservabilityData(configId?: string): Promise<void>;
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -691,6 +721,13 @@ export class DatabaseStorage implements IStorage {
       createDashboardLayout: (input) => this.createDashboardLayout(input, configId),
       updateDashboardLayout: (id, userId, updates) =>
         this.updateDashboardLayout(id, userId, updates, configId),
+      // Task #20 — Observability writes.
+      createService: (input) => this.createService({ ...(input as InsertService), configId }, configId),
+      createServiceDependency: (input) => this.createServiceDependency({ ...(input as InsertServiceDependency), configId }, configId),
+      createIncident: (input) => this.createIncident({ ...(input as InsertIncident), configId }, configId),
+      updateIncident: (id, patch) => this.updateIncident(id, patch, configId),
+      createDeployGate: (input) => this.createDeployGate({ ...(input as InsertDeployGate), configId }, configId),
+      createAgentMessage: (input) => this.createAgentMessage({ ...(input as InsertAgentMessage), configId }, configId),
     };
   }
 
@@ -3749,6 +3786,91 @@ export class DatabaseStorage implements IStorage {
       )
       .returning({ id: dashboardLayouts.id });
     return result.length > 0;
+  }
+
+  // ───── Observability / AIOps (Task #20) ──────────────────────────────────
+  async getServices(configId?: string): Promise<Service[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.select().from(services).where(eq(services.configId, cfgId)).orderBy(services.tier, services.name);
+  }
+  async getService(id: string, configId?: string): Promise<Service | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const r = await db.select().from(services).where(and(eq(services.id, id), eq(services.configId, cfgId))).limit(1);
+    return r[0];
+  }
+  async createService(input: InsertService, configId?: string): Promise<Service> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(services).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async getServiceDependencies(configId?: string): Promise<ServiceDependency[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.select().from(serviceDependencies).where(eq(serviceDependencies.configId, cfgId));
+  }
+  async createServiceDependency(input: InsertServiceDependency, configId?: string): Promise<ServiceDependency> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(serviceDependencies).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async getIncidents(status?: string, configId?: string): Promise<Incident[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const filter = status
+      ? and(eq(incidents.configId, cfgId), eq(incidents.status, status))
+      : eq(incidents.configId, cfgId);
+    return db.select().from(incidents).where(filter).orderBy(desc(incidents.startedAt));
+  }
+  async getIncident(id: string, configId?: string): Promise<Incident | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const r = await db.select().from(incidents).where(and(eq(incidents.id, id), eq(incidents.configId, cfgId))).limit(1);
+    return r[0];
+  }
+  async createIncident(input: InsertIncident, configId?: string): Promise<Incident> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(incidents).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async updateIncident(id: string, patch: Partial<InsertIncident>, configId?: string): Promise<Incident | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const set: any = { ...patch };
+    if (patch.status === 'resolved' && !set.resolvedAt) set.resolvedAt = new Date();
+    const r = await db.update(incidents).set(set)
+      .where(and(eq(incidents.id, id), eq(incidents.configId, cfgId))).returning();
+    return r[0];
+  }
+  async getDeployGates(configId?: string): Promise<DeployGate[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.select().from(deployGates).where(eq(deployGates.configId, cfgId)).orderBy(desc(deployGates.createdAt));
+  }
+  async getLatestDeployGateForProject(projectId: string, configId?: string): Promise<DeployGate | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const r = await db.select().from(deployGates)
+      .where(and(eq(deployGates.configId, cfgId), eq(deployGates.projectId, projectId)))
+      .orderBy(desc(deployGates.createdAt)).limit(1);
+    return r[0];
+  }
+  async createDeployGate(input: InsertDeployGate, configId?: string): Promise<DeployGate> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(deployGates).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async getAgentMessages(channel: string, configId?: string): Promise<AgentMessage[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.select().from(agentMessages)
+      .where(and(eq(agentMessages.configId, cfgId), eq(agentMessages.channel, channel)))
+      .orderBy(agentMessages.createdAt);
+  }
+  async createAgentMessage(input: InsertAgentMessage, configId?: string): Promise<AgentMessage> {
+    const cfgId = configId ?? input.configId ?? await getActiveConfigId();
+    const r = await db.insert(agentMessages).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async clearObservabilityData(configId?: string): Promise<void> {
+    const cfgId = configId ?? await getActiveConfigId();
+    await db.delete(agentMessages).where(eq(agentMessages.configId, cfgId));
+    await db.delete(deployGates).where(eq(deployGates.configId, cfgId));
+    await db.delete(incidents).where(eq(incidents.configId, cfgId));
+    await db.delete(serviceDependencies).where(eq(serviceDependencies.configId, cfgId));
+    await db.delete(services).where(eq(services.configId, cfgId));
   }
 }
 

@@ -63,6 +63,13 @@ const SENSITIVE_METHODS = [
   'saveExecutiveInsight',
   'createDashboardLayout',
   'updateDashboardLayout',
+  // Task #20 — Observability/AIOps demo writes.
+  'createService',
+  'createServiceDependency',
+  'createIncident',
+  'updateIncident',
+  'createDeployGate',
+  'createAgentMessage',
 ] as const;
 
 const here = path.dirname(fileURLToPath(import.meta.url));

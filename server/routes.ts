@@ -8834,6 +8834,200 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
+  // ────────────────────────────────────────────────────────────────────────
+  // Observability / AIOps demo (Task #20). Pure simulation; no real connectors.
+  // ────────────────────────────────────────────────────────────────────────
+  app.get("/api/observability/services", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const [svcs, deps] = await Promise.all([
+        storage.getServices(cfgId),
+        storage.getServiceDependencies(cfgId),
+      ]);
+      res.json({ services: svcs, dependencies: deps });
+    } catch (e: any) {
+      console.error("Get observability services error:", e);
+      res.status(500).json({ error: "Failed to load services" });
+    }
+  });
+
+  app.get("/api/observability/telemetry/:serviceId", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const svc = await storage.getService(req.params.serviceId, cfgId);
+      if (!svc) return res.status(404).json({ error: "Service not found" });
+      const { generateTelemetry } = await import("./observabilityAgent");
+      const hours = parseInt(String(req.query.hours || "6"), 10);
+      res.json(generateTelemetry(svc, isNaN(hours) ? 6 : hours));
+    } catch (e: any) {
+      console.error("Telemetry error:", e);
+      res.status(500).json({ error: "Failed to generate telemetry" });
+    }
+  });
+
+  app.get("/api/observability/blast-radius/:serviceId", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const [svcs, deps] = await Promise.all([
+        storage.getServices(cfgId),
+        storage.getServiceDependencies(cfgId),
+      ]);
+      const { computeBlastRadius } = await import("./observabilityAgent");
+      res.json(computeBlastRadius(req.params.serviceId, svcs, deps));
+    } catch (e: any) {
+      console.error("Blast radius error:", e);
+      res.status(500).json({ error: "Failed to compute blast radius" });
+    }
+  });
+
+  app.get("/api/observability/incidents", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const status = req.query.status as string | undefined;
+      const incidents = await storage.getIncidents(status, cfgId);
+      res.json({ incidents });
+    } catch (e: any) {
+      console.error("Get incidents error:", e);
+      res.status(500).json({ error: "Failed to get incidents" });
+    }
+  });
+
+  app.get("/api/observability/incidents/:id", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const incident = await storage.getIncident(req.params.id, cfgId);
+      if (!incident) return res.status(404).json({ error: "Incident not found" });
+      const messages = await storage.getAgentMessages(`incident:${incident.id}`, cfgId);
+      res.json({ incident, messages });
+    } catch (e: any) {
+      console.error("Get incident error:", e);
+      res.status(500).json({ error: "Failed to get incident" });
+    }
+  });
+
+  app.post("/api/observability/incidents/wargame", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { serviceId, severity, symptom } = req.body as { serviceId: string; severity: 'sev1'|'sev2'|'sev3'; symptom?: string };
+      if (!serviceId || !severity) return res.status(400).json({ error: "serviceId and severity required" });
+      const svc = await storage.getService(serviceId, cfgId);
+      if (!svc) return res.status(404).json({ error: "Service not found" });
+      const [allSvcs, allDeps] = await Promise.all([
+        storage.getServices(cfgId),
+        storage.getServiceDependencies(cfgId),
+      ]);
+      const { computeBlastRadius, composeWarRoom } = await import("./observabilityAgent");
+      const blast = computeBlastRadius(serviceId, allSvcs, allDeps);
+      const incident = await storage.scoped(cfgId).createIncident({
+        serviceId: svc.id,
+        serviceName: svc.name,
+        title: `${severity.toUpperCase()}: ${svc.name} ${symptom ? '— ' + symptom : 'unhealthy'}`,
+        severity,
+        status: 'mitigating',
+        symptom: symptom || `${svc.name} is showing degraded health.`,
+        blastRadius: blast as any,
+        timeline: [{ ts: Date.now(), actor: 'observability', action: 'declared', detail: `Auto-declared ${severity}` }] as any,
+        assignedAgents: ['observability', 'finops', 'governance'],
+      });
+      const turns = composeWarRoom({
+        incident,
+        blast,
+        sopName: severity === 'sev1' ? 'SOP-OPS-014: Tier-0 Cross-Region Failover (DORA Art. 19)'
+                : 'SOP-OPS-022: Sev-2 Containment',
+      });
+      const channel = `incident:${incident.id}`;
+      const persisted = [];
+      for (const t of turns) {
+        const m = await storage.scoped(cfgId).createAgentMessage({
+          channel,
+          fromAgent: t.fromAgent,
+          toAgent: t.toAgent ?? null,
+          intent: t.intent,
+          content: t.content,
+          refs: (t.refs || []) as any,
+        });
+        persisted.push(m);
+      }
+      res.json({ incident, messages: persisted, blast });
+    } catch (e: any) {
+      console.error("Wargame error:", e);
+      res.status(500).json({ error: "Failed to run wargame" });
+    }
+  });
+
+  app.post("/api/observability/incidents/:id/resolve", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const updated = await storage.scoped(cfgId).updateIncident(req.params.id, {
+        status: 'resolved',
+        rootCause: (req.body?.rootCause as string) || 'Mitigated via automated playbook (failover / rollback).',
+      });
+      res.json({ incident: updated });
+    } catch (e: any) {
+      console.error("Resolve incident error:", e);
+      res.status(500).json({ error: "Failed to resolve incident" });
+    }
+  });
+
+  app.post("/api/observability/deploy-gates/evaluate", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { projectId, serviceId, changeRef } = req.body as { projectId: string; serviceId?: string; changeRef?: string };
+      if (!projectId) return res.status(400).json({ error: "projectId required" });
+      const svc = serviceId ? await storage.getService(serviceId, cfgId) : undefined;
+      const recent = await storage.getIncidents(undefined, cfgId);
+      const recentForService = svc ? recent.filter(i => i.serviceId === svc.id).length : recent.length;
+      const { runPreDeployGate } = await import("./observabilityAgent");
+      const result = runPreDeployGate({ projectId, service: svc, changeRef, recentIncidentCount: recentForService });
+      const saved = await storage.scoped(cfgId).createDeployGate({
+        projectId, serviceId: svc?.id ?? null, changeRef: changeRef ?? null,
+        decision: result.decision, riskScore: result.riskScore,
+        signals: result.signals as any, rationale: result.rationale,
+        evaluatedBy: 'observability',
+      });
+      res.json({ gate: saved, result });
+    } catch (e: any) {
+      console.error("Deploy gate error:", e);
+      res.status(500).json({ error: "Failed to evaluate gate" });
+    }
+  });
+
+  app.get("/api/observability/deploy-gates/project/:projectId/latest", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const gate = await storage.getLatestDeployGateForProject(req.params.projectId, cfgId);
+      res.json({ gate: gate ?? null });
+    } catch (e: any) {
+      console.error("Get latest gate error:", e);
+      res.status(500).json({ error: "Failed to load gate" });
+    }
+  });
+
+  app.get("/api/observability/agent-messages", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const channel = req.query.channel as string;
+      if (!channel) return res.status(400).json({ error: "channel required" });
+      const messages = await storage.getAgentMessages(channel, cfgId);
+      res.json({ messages });
+    } catch (e: any) {
+      console.error("Get agent messages error:", e);
+      res.status(500).json({ error: "Failed to load messages" });
+    }
+  });
+
+  app.post("/api/observability/seed", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { seedObservability } = await import("./observabilitySeed");
+      const result = await seedObservability(cfgId);
+      res.json({ ...result, configId: cfgId });
+    } catch (e: any) {
+      console.error("Observability seed error:", e);
+      res.status(500).json({ error: e?.message || "Failed to seed" });
+    }
+  });
+
   app.post("/api/admin/migrations/wtw-fall2025", requireAdmin(), async (_req, res) => {
     try {
       const { applyWtwFall2025Update } = await import("./migrations/wtw-fall2025-update");

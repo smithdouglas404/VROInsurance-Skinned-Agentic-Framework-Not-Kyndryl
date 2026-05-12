@@ -37,6 +37,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
+import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
 import { RealWorldForcesPanel } from "@/components/RealWorldForcesPanel";
 import { Button } from "@/components/ui/button";
@@ -636,6 +637,7 @@ export default function ProjectDetailPage() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
+            <PreDeployGateCard projectId={project.id} projectName={project.name} />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
                 <CardHeader>

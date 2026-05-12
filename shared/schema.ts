@@ -2241,3 +2241,100 @@ export const insertDashboardLayoutSchema = createInsertSchema(dashboardLayouts).
 
 export type InsertDashboardLayout = z.infer<typeof insertDashboardLayoutSchema>;
 export type DashboardLayout = typeof dashboardLayouts.$inferSelect;
+
+// ============================================================================
+// OBSERVABILITY / AIOps (Task #20)
+// ============================================================================
+// Demo-only data model: services + their dependencies form a blast-radius
+// graph; incidents and deploy_gates are the two demo workflows; agent_messages
+// powers the agent-to-agent dialogue panel during war rooms and gate evals.
+// All tenant-scoped via configId.
+export const services = pgTable("services", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  tier: text("tier").notNull().default("tier-2"), // tier-0 (revenue) … tier-3 (internal)
+  domain: text("domain"), // e.g. quoting, claims, broker-portal
+  owner: text("owner"),
+  region: text("region"), // tokyo, london, dublin, frankfurt, ...
+  projectId: varchar("project_id"),
+  status: text("status").default("healthy"), // healthy, degraded, down
+  slo: jsonb("slo"), // { latencyMs:200, errorRate:0.01, availability:0.999 }
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertServiceSchema = createInsertSchema(services).omit({ id: true, createdAt: true });
+export type InsertService = z.infer<typeof insertServiceSchema>;
+export type Service = typeof services.$inferSelect;
+
+export const serviceDependencies = pgTable("service_dependencies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  upstreamId: varchar("upstream_id").notNull(),    // the service that is called
+  downstreamId: varchar("downstream_id").notNull(), // the service that depends on upstream
+  callType: text("call_type").default("sync"),     // sync | async | batch
+  criticality: text("criticality").default("medium"), // critical | high | medium | low
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertServiceDependencySchema = createInsertSchema(serviceDependencies).omit({ id: true, createdAt: true });
+export type InsertServiceDependency = z.infer<typeof insertServiceDependencySchema>;
+export type ServiceDependency = typeof serviceDependencies.$inferSelect;
+
+export const incidents = pgTable("incidents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  serviceId: varchar("service_id"),
+  serviceName: text("service_name"),
+  title: text("title").notNull(),
+  severity: text("severity").notNull(), // sev1 | sev2 | sev3
+  status: text("status").default("open"), // open | mitigating | resolved
+  symptom: text("symptom"),
+  rootCause: text("root_cause"),
+  blastRadius: jsonb("blast_radius"), // { services:[{id,name,impact}], users:n, revenue:n }
+  timeline: jsonb("timeline"), // [{ts, actor, action, detail}]
+  assignedAgents: text("assigned_agents").array().default(sql`ARRAY[]::text[]`),
+  startedAt: timestamp("started_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true, createdAt: true, resolvedAt: true });
+export type InsertIncident = z.infer<typeof insertIncidentSchema>;
+export type Incident = typeof incidents.$inferSelect;
+
+export const deployGates = pgTable("deploy_gates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  projectId: varchar("project_id").notNull(),
+  serviceId: varchar("service_id"),
+  changeRef: text("change_ref"), // PR number, commit SHA, change number
+  decision: text("decision").notNull(), // proceed | hold | block
+  riskScore: integer("risk_score").notNull(), // 0-100
+  signals: jsonb("signals"), // [{name, status:'pass'|'warn'|'fail', detail, weight}]
+  rationale: text("rationale"),
+  evaluatedBy: text("evaluated_by").default("observability"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDeployGateSchema = createInsertSchema(deployGates).omit({ id: true, createdAt: true });
+export type InsertDeployGate = z.infer<typeof insertDeployGateSchema>;
+export type DeployGate = typeof deployGates.$inferSelect;
+
+export const agentMessages = pgTable("agent_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull().default("default"),
+  channel: text("channel").notNull(), // incident:<id> | gate:<id> | broadcast
+  fromAgent: text("from_agent").notNull(), // observability | finops | governance | ...
+  toAgent: text("to_agent"), // null = broadcast / channel-wide
+  intent: text("intent").notNull(), // observe | propose | ack | decline | escalate | resolve
+  content: text("content").notNull(),
+  refs: jsonb("refs"), // [{type, id, label}]
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAgentMessageSchema = createInsertSchema(agentMessages).omit({ id: true, createdAt: true });
+export type InsertAgentMessage = z.infer<typeof insertAgentMessageSchema>;
+export type AgentMessage = typeof agentMessages.$inferSelect;
