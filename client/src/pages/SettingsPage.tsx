@@ -198,10 +198,10 @@ function AutonomySettings() {
   const [saving, setSaving] = useState<string | null>(null);
 
   const OPTIONS: Array<{ value: 'off' | 'hitl' | 'hootl' | 'auto'; label: string; description: string }> = [
-    { value: 'off', label: 'Off', description: 'Agents do not propose actions. All decisions are made manually.' },
-    { value: 'hitl', label: 'HITL — Human in the loop', description: 'Agents propose every action; a human approves or dismisses each one. (Default)' },
-    { value: 'hootl', label: 'HOOTL — Human on the loop', description: 'Low-severity, high-confidence actions self-approve; the rest queue for human review.' },
-    { value: 'auto', label: 'Full autonomy', description: 'Agents act autonomously across all severities. Use only with strong audit and rollback.' },
+    { value: 'off', label: 'Off (label only)', description: 'Phase 1: routing labels show "manual" intent. Underlying agent behavior is unchanged in this phase — Phase 2 will enforce.' },
+    { value: 'hitl', label: 'HITL — Human in the loop (label only)', description: 'Phase 1: labels reflect the existing default — agents propose, humans approve. (Active default)' },
+    { value: 'hootl', label: 'HOOTL — Human on the loop (label only)', description: 'Phase 1: labels reflect the existing self-approval rule (severity ≤ medium AND confidence ≥ 90%). Phase 2 will widen the rule.' },
+    { value: 'auto', label: 'Full autonomy (label only)', description: 'Phase 1: labels reflect "full auto" intent. Underlying agent behavior is unchanged — Phase 2 will enforce.' },
   ];
 
   const handleSelect = async (mode: 'off' | 'hitl' | 'hootl' | 'auto') => {
