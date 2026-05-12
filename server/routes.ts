@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { createServer, type Server } from "http";
 import { storage, getActiveConfigId, getRequestConfigId, getServerCurrencySymbol } from './storage';
 import { db } from "./db";
-import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable } from "@shared/schema";
+import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
 import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
@@ -8930,16 +8930,30 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const svc = incident.serviceId ? await storage.getService(incident.serviceId, cfgId) : undefined;
       const projectId = svc?.projectId ?? recentDeploys[0]?.projectId ?? null;
 
+      // Tenant-scoped reads: filter by both projectId and cfgId so we can never
+      // leak a colliding-projectId row from another tenant.
       const relatedRisks = projectId
-        ? (await storage.getRisks(projectId)).slice(0, 5).map(r => ({
-            id: r.id, title: r.name, severity: r.impact, status: r.status,
-          }))
+        ? (await db.select().from(risksTable)
+            .where(and(eq(risksTable.projectId, projectId), eq(risksTable.configId, cfgId)))
+            .limit(5))
+            .map(r => ({ id: r.id, title: r.name, severity: r.impact, status: r.status }))
         : [];
 
       const relatedPolicies = projectId
-        ? (await storage.getPoliciesForProject(projectId)).slice(0, 5).map(p => ({
-            id: p.id, name: p.name, category: p.kind,
-          }))
+        ? (await db.select({
+              id: policiesTable.id,
+              name: policiesTable.name,
+              kind: policiesTable.kind,
+              configId: policiesTable.configId,
+            })
+            .from(policiesTable)
+            .innerJoin(policyProjectLinks, eq(policyProjectLinks.policyId, policiesTable.id))
+            .where(and(
+              eq(policyProjectLinks.projectId, projectId),
+              eq(policiesTable.configId, cfgId),
+            ))
+            .limit(5))
+            .map(p => ({ id: p.id, name: p.name, category: p.kind }))
         : [];
       const allSops = await storage.getSops(cfgId);
       const relatedSops = allSops
