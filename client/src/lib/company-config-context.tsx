@@ -160,6 +160,8 @@ export interface CompanyConfig {
   dataSources?: string[];
   strategicPlanPeriod: string;
   isDefault: boolean;
+  /** HITL/HOOTL Phase 1 — controls how agent decisions are labeled in the UI. */
+  autonomyMode: "off" | "hitl" | "hootl" | "auto";
 }
 
 const DEFAULT_COMPANY_CONFIG: CompanyConfig = {
@@ -209,6 +211,7 @@ const DEFAULT_COMPANY_CONFIG: CompanyConfig = {
   tagline: "Enterprise Portfolio Agentic Framework",
   strategicPlanPeriod: "2025-2027",
   isDefault: true,
+  autonomyMode: "hitl",
 };
 
 function slugify(name: string): string {
@@ -290,6 +293,7 @@ function parseConfig(raw: any): CompanyConfig {
     dataSources: aiResearch.dataSources || [],
     strategicPlanPeriod: (strategicPlan.period || aiResearch.strategicPlan?.period || ""),
     isDefault: false,
+    autonomyMode: (["off", "hitl", "hootl", "auto"].includes(raw.autonomyMode) ? raw.autonomyMode : "hitl") as CompanyConfig["autonomyMode"],
   };
 }
 

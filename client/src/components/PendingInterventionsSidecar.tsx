@@ -20,6 +20,13 @@ interface RawIntervention {
   status: string;
   agentSource?: string;
   createdAt?: string;
+  // HITL/HOOTL Phase 1 — surface routing metadata so the tool-call card can
+  // render the autonomy badge for the user.
+  isAutonomous?: string | boolean;
+  selfApproved?: string | boolean;
+  triggerSource?: string;
+  approvedBy?: string;
+  dismissedBy?: string;
 }
 
 interface PendingInterventionsSidecarProps {
@@ -150,6 +157,17 @@ export function PendingInterventionsSidecar({
                 iv.projectId && onNavigateToProject ? () => onNavigateToProject(iv.projectId!) : undefined
               }
               agentSource={iv.agentSource ?? undefined}
+              autonomy={{
+                status: iv.status,
+                isAutonomous: iv.isAutonomous,
+                selfApproved: iv.selfApproved,
+                triggerSource: iv.triggerSource,
+                confidence: iv.confidence,
+                severity: iv.severity,
+                approvedBy: iv.approvedBy,
+                dismissedBy: iv.dismissedBy,
+                agentSource: iv.agentSource,
+              }}
               onApprove={() => handleApprove(iv.id)}
               onDismiss={() => handleDismiss(iv.id)}
               testId={`tool-intervention-${iv.id}`}

@@ -12,6 +12,8 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { Input } from "@/components/ui/input";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import { useDashboardWidgets, useUpdateDashboardWidget, useReorderDashboardWidgets } from "@/hooks/useDashboardWidgets";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { usePortfolioMetrics } from "@/hooks/usePortfolioMetrics";
@@ -184,6 +186,96 @@ function SystemSettings() {
           data-testid="switch-demo-mode"
         />
       </div>
+
+      <AutonomySettings />
+    </div>
+  );
+}
+
+function AutonomySettings() {
+  const queryClient = useQueryClient();
+  const config = useCompanyConfig();
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const OPTIONS: Array<{ value: 'off' | 'hitl' | 'hootl' | 'auto'; label: string; description: string }> = [
+    { value: 'off', label: 'Off', description: 'Agents do not propose actions. All decisions are made manually.' },
+    { value: 'hitl', label: 'HITL — Human in the loop', description: 'Agents propose every action; a human approves or dismisses each one. (Default)' },
+    { value: 'hootl', label: 'HOOTL — Human on the loop', description: 'Low-severity, high-confidence actions self-approve; the rest queue for human review.' },
+    { value: 'auto', label: 'Full autonomy', description: 'Agents act autonomously across all severities. Use only with strong audit and rollback.' },
+  ];
+
+  const handleSelect = async (mode: 'off' | 'hitl' | 'hootl' | 'auto') => {
+    if (!config?.id || config.isDefault) {
+      toast.error('No active tenant configuration. Apply a white-label config first.');
+      return;
+    }
+    if (mode === config.autonomyMode) return;
+    setSaving(mode);
+    try {
+      const res = await fetch(`/api/white-label/config/${config.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autonomyMode: mode }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await queryClient.invalidateQueries({ queryKey: ['/api/white-label/active'] });
+      toast.success(`Autonomy mode set to ${mode.toUpperCase()}`);
+    } catch (e: any) {
+      toast.error(`Failed to save autonomy mode: ${e?.message ?? e}`);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const current = config?.autonomyMode ?? 'hitl';
+  const disabled = !config?.id || config.isDefault;
+
+  return (
+    <div className="p-4 border rounded-lg space-y-3" data-testid="autonomy-settings">
+      <div className="space-y-1">
+        <Label className="text-base font-medium">Agent Autonomy Mode</Label>
+        <p className="text-sm text-gray-500">
+          Controls how agent decisions are labeled across the dashboard. The current mode is shown next to every agent action so reviewers can see at a glance whether a human, an agent self-approval, or an agent-to-agent escalation made the call.
+        </p>
+        {disabled && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">
+            Apply a white-label tenant configuration first to change autonomy mode.
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+        {OPTIONS.map((opt) => {
+          const selected = current === opt.value;
+          const isSaving = saving === opt.value;
+          return (
+            <button
+              type="button"
+              key={opt.value}
+              onClick={() => handleSelect(opt.value)}
+              disabled={disabled || isSaving || !!saving}
+              data-testid={`autonomy-mode-${opt.value}`}
+              className={cn(
+                'text-left p-3 rounded-lg border transition-colors',
+                selected
+                  ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200'
+                  : 'border-gray-200 bg-white hover:bg-gray-50',
+                (disabled || !!saving) && 'opacity-60 cursor-not-allowed',
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <div className={cn('h-3 w-3 rounded-full border', selected ? 'bg-indigo-600 border-indigo-600' : 'border-gray-400')} />
+                <div className="font-semibold text-sm text-gray-900">{opt.label}</div>
+                {selected && <Badge className="bg-indigo-600 text-white text-[10px]">Active</Badge>}
+                {isSaving && <Loader2 className="h-3 w-3 animate-spin text-indigo-600" />}
+              </div>
+              <p className="text-xs text-gray-600 mt-1.5 leading-snug">{opt.description}</p>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-gray-500 mt-2">
+        This setting is read-only routing in Phase 1: it changes how decisions are labeled and explained, not the underlying policy. The reactive metric monitor still self-approves only severity ≤ medium with confidence ≥ 90%.
+      </p>
     </div>
   );
 }

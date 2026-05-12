@@ -8226,6 +8226,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
       if (req.body.aiResearchData) updates.aiResearchData = req.body.aiResearchData;
       if (req.body.logoUrl) updates.logoUrl = req.body.logoUrl;
+      // HITL/HOOTL Phase 1 — autonomy mode is a tenant-scoped setting that
+      // controls how the UI labels agent decisions. Validated against the four
+      // allowed strings; anything else is rejected as a 400.
+      if (req.body.autonomyMode !== undefined) {
+        const ALLOWED = ['off', 'hitl', 'hootl', 'auto'];
+        if (!ALLOWED.includes(req.body.autonomyMode)) {
+          return res.status(400).json({ error: `autonomyMode must be one of ${ALLOWED.join(', ')}` });
+        }
+        updates.autonomyMode = req.body.autonomyMode;
+      }
       // Allow targeted updates to the strategic plan blob — used both by the
       // CEO Priorities widget editor (Task #10, explicit pillar/OKR tags)
       // and the white-label wizard's CEO Priorities editor (Task #9), so the

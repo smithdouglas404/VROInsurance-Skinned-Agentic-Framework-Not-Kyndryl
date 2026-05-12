@@ -15,6 +15,8 @@ import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AIChat } from "@/components/AIChat";
 import type { AgentCascadeIds } from "@/hooks/useAIChat";
+import { AutonomyBadge } from "@/components/AutonomyBadge";
+import { useCompanyConfig } from "@/lib/company-config-context";
 import {
   Brain,
   MessageSquare,
@@ -173,10 +175,114 @@ async function fetchDiscussions(): Promise<AgentMessage[]> {
 
 // Project list will be populated from database via useEnrichedProjects hook
 
+/**
+ * 30-day rollup of intervention routing — surfaces the existing HITL/HOOTL
+ * decisions baked into reactiveMetricMonitor / agent cascade so leadership
+ * can see at a glance how often agents acted on their own vs. needed humans.
+ * Read-only: clicking a tile filters the list below; no decision logic is
+ * affected.
+ */
+function AutonomyRollupStrip({
+  interventions,
+  autonomyMode,
+  onSelectAutoApproved,
+  onSelectHumanApproved,
+  onSelectDismissed,
+  onSelectPending,
+}: {
+  interventions: RiskIntervention[];
+  autonomyMode: 'off' | 'hitl' | 'hootl' | 'auto';
+  onSelectAutoApproved: () => void;
+  onSelectHumanApproved: () => void;
+  onSelectDismissed: () => void;
+  onSelectPending: () => void;
+}) {
+  const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const last30 = interventions.filter((i) => {
+    const t = i.timestamp instanceof Date ? i.timestamp.getTime() : new Date(i.timestamp as any).getTime();
+    return !isNaN(t) && t >= cutoff;
+  });
+  const autoApproved = last30.filter((i) => i.selfApproved).length;
+  const humanApproved = last30.filter((i) => i.status === 'approved' && !i.selfApproved).length;
+  const dismissed = last30.filter((i) => i.status === 'dismissed').length;
+  const pending = last30.filter((i) => i.status === 'pending').length;
+  const total = last30.length;
+  const autoPct = total > 0 ? Math.round((autoApproved / total) * 100) : 0;
+
+  const tiles: Array<{ key: string; label: string; sub: string; value: number; cls: string; testId: string; onClick: () => void }> = [
+    {
+      key: 'auto',
+      label: 'Agent self-approved',
+      sub: total > 0 ? `${autoPct}% of last 30 days` : 'no activity',
+      value: autoApproved,
+      cls: 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-900',
+      testId: 'rollup-auto-approved',
+      onClick: onSelectAutoApproved,
+    },
+    {
+      key: 'human-approved',
+      label: 'Human approved',
+      sub: 'after agent recommendation',
+      value: humanApproved,
+      cls: 'bg-green-50 border-green-300 hover:bg-green-100 text-green-900',
+      testId: 'rollup-human-approved',
+      onClick: onSelectHumanApproved,
+    },
+    {
+      key: 'dismissed',
+      label: 'Human dismissed',
+      sub: 'agent overruled',
+      value: dismissed,
+      cls: 'bg-gray-50 border-gray-300 hover:bg-gray-100 text-gray-900',
+      testId: 'rollup-dismissed',
+      onClick: onSelectDismissed,
+    },
+    {
+      key: 'pending',
+      label: 'Awaiting decision',
+      sub: 'open right now',
+      value: pending,
+      cls: 'bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-900',
+      testId: 'rollup-pending',
+      onClick: onSelectPending,
+    },
+  ];
+
+  return (
+    <div className="mb-4" data-testid="autonomy-rollup-strip">
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-sm font-semibold text-gray-700">
+          Autonomy rollup · last 30 days
+          <span className="ml-2 text-xs font-normal text-gray-500" data-testid="rollup-mode-label">
+            tenant mode: <span className="font-medium uppercase">{autonomyMode}</span>
+          </span>
+        </h3>
+        <span className="text-xs text-gray-500">{total} interventions</span>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+        {tiles.map((t) => (
+          <button
+            type="button"
+            key={t.key}
+            onClick={t.onClick}
+            data-testid={t.testId}
+            className={`text-left p-3 rounded-lg border transition-colors ${t.cls}`}
+          >
+            <div className="text-2xl font-bold leading-none">{t.value}</div>
+            <div className="text-xs font-medium mt-1">{t.label}</div>
+            <div className="text-[11px] opacity-75 mt-0.5">{t.sub}</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function AgentCommandCenterPage() {
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const queryClient = useQueryClient();
+  const { autonomyMode } = useCompanyConfig();
   const [activeTab, setActiveTab] = useState("interventions");
   const [selectedProject, setSelectedProject] = useState("all");
   const handleAgentCascade = (cascade: AgentCascadeIds, _convId: number | null) => {
@@ -462,6 +568,15 @@ export default function AgentCommandCenterPage() {
           </Card>
         </div>
         
+        <AutonomyRollupStrip
+          interventions={interventions}
+          autonomyMode={autonomyMode}
+          onSelectAutoApproved={() => { setStatusFilter('approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectHumanApproved={() => { setStatusFilter('approved'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectDismissed={() => { setStatusFilter('dismissed'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+          onSelectPending={() => { setStatusFilter('pending'); setSeverityFilter('all'); setActiveTab('interventions'); }}
+        />
+
         {(statusFilter !== 'all' || severityFilter !== 'all') && (
           <div className="flex items-center gap-2 mb-4">
             <span className="text-sm text-gray-600">Currently showing:</span>
@@ -613,36 +728,22 @@ export default function AgentCommandCenterPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-2 flex-wrap">
                               <h4 className="font-semibold text-gray-900">{intervention.title.replace('[AUTONOMOUS] ', '').replace('[AGENT→AGENT] ', '').replace('[Agent Self Approved] ', '')}</h4>
-                              {intervention.selfApproved ? (
-                                <Badge className="bg-emerald-600 text-white">
-                                  <Bot className="h-3 w-3 mr-1" />
-                                  Agent Self Approved
-                                </Badge>
-                              ) : intervention.isAutonomous && intervention.triggerSource === 'agent_escalation' ? (
-                                <Badge className="bg-purple-600 text-white animate-pulse">
-                                  <Zap className="h-3 w-3 mr-1" />
-                                  AGENT→AGENT
-                                </Badge>
-                              ) : intervention.isAutonomous ? (
-                                <Badge className="bg-indigo-600 text-white animate-pulse">
-                                  <Bot className="h-3 w-3 mr-1" />
-                                  AUTONOMOUS
-                                </Badge>
-                              ) : null}
+                              <AutonomyBadge
+                                intervention={{
+                                  status: intervention.status,
+                                  isAutonomous: intervention.isAutonomous,
+                                  selfApproved: intervention.selfApproved,
+                                  triggerSource: intervention.triggerSource,
+                                  confidence: intervention.confidence,
+                                  severity: intervention.severity,
+                                  approvedBy: intervention.approvedBy,
+                                  agentSource: intervention.agentSource,
+                                }}
+                                mode={autonomyMode}
+                                size="md"
+                                testId={`autonomy-badge-${intervention.id}`}
+                              />
                               <Badge className={getSeverityColor(intervention.severity)}>{intervention.severity}</Badge>
-                              <Badge variant="outline">{intervention.confidence}% confidence</Badge>
-                              {intervention.status === 'approved' && !intervention.selfApproved && (
-                                <Badge className="bg-green-100 text-green-800 border-green-300">
-                                  <CheckCircle2 className="h-3 w-3 mr-1" />
-                                  Approved
-                                </Badge>
-                              )}
-                              {intervention.status === 'dismissed' && (
-                                <Badge className="bg-gray-100 text-gray-600 border-gray-300">
-                                  <XCircle className="h-3 w-3 mr-1" />
-                                  Dismissed
-                                </Badge>
-                              )}
                             </div>
                             <p className="text-sm text-gray-600 mb-3">{intervention.description}</p>
                             <div className="flex items-center gap-2 text-xs text-gray-500 mb-3">

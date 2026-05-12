@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { interventionTokens, motionTokens } from '@/lib/designTokens';
+import { AutonomyBadge, type AutonomyBadgeInput } from '@/components/AutonomyBadge';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 export type ToolCallStatus = 'pending' | 'approved' | 'executing' | 'dismissed' | 'failed';
 
@@ -31,6 +33,13 @@ export interface ToolCallInterventionProps {
   onProjectClick?: () => void;
   /** Agent that originated the call. */
   agentSource?: string;
+  /**
+   * HITL/HOOTL Phase 1 — when supplied, renders the canonical autonomy badge
+   * (agent-self-approved / agent→agent / autonomous-pending-human / approved
+   * / dismissed) with the policy explainer tooltip. Pass through fields from
+   * the underlying intervention row.
+   */
+  autonomy?: AutonomyBadgeInput;
   /** Approve handler — disable to hide button. */
   onApprove?: () => void | Promise<void>;
   /** Dismiss handler — disable to hide button. */
@@ -71,11 +80,13 @@ export function ToolCallIntervention({
   projectName,
   onProjectClick,
   agentSource,
+  autonomy,
   onApprove,
   onDismiss,
   className,
   testId = 'tool-call-intervention',
 }: ToolCallInterventionProps) {
+  const { autonomyMode } = useCompanyConfig();
   const [showInput, setShowInput] = useState(false);
   const [working, setWorking] = useState<'approve' | 'dismiss' | null>(null);
 
@@ -128,7 +139,7 @@ export function ToolCallIntervention({
                   {SEVERITY_LABEL[severity]}
                 </Badge>
               )}
-              {typeof confidence === 'number' && (
+              {typeof confidence === 'number' && !autonomy && (
                 <Badge
                   variant="outline"
                   className="text-[10px] border-0"
@@ -137,6 +148,13 @@ export function ToolCallIntervention({
                   <Sparkles className="h-2.5 w-2.5 mr-1" />
                   {Math.round(confidence * 100)}% confidence
                 </Badge>
+              )}
+              {autonomy && (
+                <AutonomyBadge
+                  intervention={autonomy}
+                  mode={autonomyMode}
+                  testId={`${testId}-autonomy`}
+                />
               )}
             </div>
             <h4 className="text-[15px] font-semibold text-gray-900 mt-1" data-testid={`${testId}-headline`}>

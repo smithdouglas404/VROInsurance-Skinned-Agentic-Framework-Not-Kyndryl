@@ -2088,6 +2088,12 @@ export const whiteLabelConfigs = pgTable("white_label_configs", {
   tagline: text("tagline"),
   competitors: text("competitors"),
   regulatoryBody: text("regulatory_body"),
+  // HITL/HOOTL autonomy mode for the active tenant. Drives how the UI labels
+  // agent decisions and (in later phases) what the policy engine routes
+  // through human approval. Phase 1 is read-only routing — no decision logic
+  // changes, just a visible setting + tooltip.
+  // Values: 'off' | 'hitl' | 'hootl' | 'auto'
+  autonomyMode: text("autonomy_mode").default("hitl"),
   status: text("status").default("draft"),
   appliedAt: timestamp("applied_at"),
   createdAt: timestamp("created_at").defaultNow(),
