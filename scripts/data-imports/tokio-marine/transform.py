@@ -27,8 +27,9 @@ Behavior:
 """
 import os, re, subprocess, sys
 
-TOKIO = '46a7ab82-d8f9-4efa-9cfa-ae043321960c'
-TOKIO_LIT = f"'{TOKIO}'"
+TENANT = os.environ.get('TENANT_ID', '46a7ab82-d8f9-4efa-9cfa-ae043321960c')
+TOKIO = TENANT  # legacy alias
+TOKIO_LIT = f"'{TENANT}'"
 
 def get_schema_cols(db_url: str) -> dict[str, list[str]]:
     out = subprocess.check_output(['psql', db_url, '-tAc',

@@ -6,7 +6,8 @@
 #   awk -f extract.awk attached_assets/tokio_1778576794503.sql > tokio_only.sql
 
 BEGIN {
-  TOKIO = "46a7ab82-d8f9-4efa-9cfa-ae043321960c"
+  if (TENANT == "") TENANT = "46a7ab82-d8f9-4efa-9cfa-ae043321960c"
+  TOKIO = TENANT
   acc = ""
   in_ins = 0
 }
