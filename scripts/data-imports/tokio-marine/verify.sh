@@ -49,44 +49,81 @@ if [[ -f "$LOAD_FILE" ]]; then
 import re, sys
 path, tokio = sys.argv[1], sys.argv[2]
 tokio_lit = f"'{tokio}'"
-seen = {}
-with open(path) as f:
-    for line in f:
-        m = re.match(r'INSERT INTO public\."(\w+)" \(([^)]+)\) VALUES \((.*)\) ON CONFLICT', line)
-        if not m: continue
-        tbl, cols, vals = m.group(1), m.group(2), m.group(3)
-        col_names = [c.strip().strip('"') for c in cols.split(',')]
-        # tenant key index
-        if tbl == 'white_label_configs':
-            key = 'id'
-        elif 'config_id' in col_names:
-            key = 'config_id'
+
+# String-aware split: respects '...''...' escaping, paren depth, commas.
+def split_values(s):
+    out=[]; cur=''; depth=0; in_str=False; i=0
+    while i < len(s):
+        ch = s[i]
+        if in_str:
+            cur += ch
+            if ch == "'":
+                if i+1 < len(s) and s[i+1] == "'": cur += s[i+1]; i += 2; continue
+                in_str = False
         else:
-            print(f"REJECT: {tbl} has no tenant key but emitted INSERT", file=sys.stderr); sys.exit(1)
-        idx = col_names.index(key)
-        # split values respecting quotes/parens
-        out=[]; cur=''; depth=0; in_str=False; i=0
-        while i<len(vals):
-            ch=vals[i]
-            if in_str:
-                cur+=ch
-                if ch=="'":
-                    if i+1<len(vals) and vals[i+1]=="'": cur+=vals[i+1]; i+=2; continue
-                    in_str=False
+            if ch == "'": in_str = True; cur += ch
+            elif ch == '(': depth += 1; cur += ch
+            elif ch == ')': depth -= 1; cur += ch
+            elif ch == ',' and depth == 0: out.append(cur.strip()); cur = ''
+            else: cur += ch
+        i += 1
+    if cur.strip(): out.append(cur.strip())
+    return out
+
+# Statement tokenizer: splits the load file on `;` outside string literals.
+# Handles BOTH single-line and (theoretical) multi-line INSERTs from any
+# generator. transform.py emits one INSERT per line, but we don't rely on
+# that — we tokenize statements properly so the assertion stays correct
+# even if the generator changes.
+def iter_statements(text):
+    buf = []; in_str = False; i = 0; n = len(text)
+    while i < n:
+        ch = text[i]
+        if in_str:
+            buf.append(ch)
+            if ch == "'":
+                if i+1 < n and text[i+1] == "'":
+                    buf.append("'"); i += 2; continue
+                in_str = False
+        else:
+            if ch == "'":
+                in_str = True; buf.append(ch)
+            elif ch == ';':
+                yield ''.join(buf).strip(); buf = []
             else:
-                if ch=="'": in_str=True; cur+=ch
-                elif ch=='(': depth+=1; cur+=ch
-                elif ch==')': depth-=1; cur+=ch
-                elif ch==',' and depth==0: out.append(cur.strip()); cur=''
-                else: cur+=ch
-            i+=1
-        if cur.strip(): out.append(cur.strip())
-        v = out[idx].strip()
-        seen.setdefault(tbl, set()).add(v)
+                buf.append(ch)
+        i += 1
+    tail = ''.join(buf).strip()
+    if tail: yield tail
+
+seen = {}
+total_inserts = 0
+INSERT_RE = re.compile(
+    r'INSERT INTO public\."(\w+)" \(([^)]+)\) VALUES \((.*)\)(?: ON CONFLICT[^;]*)?$',
+    re.DOTALL,
+)
+with open(path) as f:
+    text = f.read()
+for stmt in iter_statements(text):
+    m = INSERT_RE.match(stmt)
+    if not m: continue
+    total_inserts += 1
+    tbl, cols, vals = m.group(1), m.group(2), m.group(3)
+    col_names = [c.strip().strip('"') for c in cols.split(',')]
+    if tbl == 'white_label_configs':
+        key = 'id'
+    elif 'config_id' in col_names:
+        key = 'config_id'
+    else:
+        print(f"REJECT: {tbl} has no tenant key but emitted INSERT", file=sys.stderr); sys.exit(1)
+    idx = col_names.index(key)
+    vlist = split_values(vals)
+    seen.setdefault(tbl, set()).add(vlist[idx].strip())
+
 bad = {t: vs for t, vs in seen.items() if vs != {tokio_lit}}
 if bad:
     print(f"FAIL: load file inserts non-Tokio tenant keys: {bad}"); sys.exit(1)
-print(f"PASS: load file's {len(seen)} touched tables ALL insert ONLY {tokio_lit}")
+print(f"PASS: load file's {total_inserts} INSERTs across {len(seen)} touched tables ALL insert ONLY {tokio_lit}")
 PY
 else
   echo "  (skipped: $LOAD_FILE not present in working tree)"

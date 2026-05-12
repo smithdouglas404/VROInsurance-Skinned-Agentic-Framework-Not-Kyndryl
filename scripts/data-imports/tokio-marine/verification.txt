@@ -9,7 +9,7 @@ dbc36cda-cbf6-4075-93d4-2a880b8d4437|RIMAC Seguros y Reaseguros S.A.
 
 === distinct config_id values across every Tokio-receiving table ===
 (each row should show 1 distinct config_id == TOKIO for Tokio's slice)
-agent_activity_log   rows=4251  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+agent_activity_log   rows=4271  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 agent_discussions   rows=9  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 agent_memory   rows=95  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 agent_patterns   rows=13  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
@@ -34,7 +34,7 @@ enterprise_risks   rows=9  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae0433219
 epics   rows=8  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 executive_insights   rows=8  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 features   rows=180  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
-interventions   rows=1282  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
+interventions   rows=1287  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 key_results   rows=15  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 kpis   rows=194  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 milestones   rows=180  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
@@ -59,9 +59,9 @@ vro_metrics   rows=18  distinct_cfg=1  cfg=46a7ab82-d8f9-4efa-9cfa-ae043321960c
 
 === HARD ASSERTION on the load file itself ===
 (parses every INSERT in .local/tokio_load.sql and confirms the only tenant key value is Tokio's UUID)
-PASS: load file's 46 touched tables ALL insert ONLY '46a7ab82-d8f9-4efa-9cfa-ae043321960c'
+PASS: load file's 8991 INSERTs across 48 touched tables ALL insert ONLY '46a7ab82-d8f9-4efa-9cfa-ae043321960c'
 
 === other-tenant high-volume table parity check ===
 projects:WTW=40, AXA=64, Tokio=45
 kpis:WTW=177, AXA=9, Tokio=194
-agent_activity_log:WTW=2452, AXA=59097, Tokio=4251
+agent_activity_log:WTW=2452, AXA=59097, Tokio=4272
