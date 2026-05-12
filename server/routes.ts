@@ -8912,8 +8912,48 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const incident = await storage.getIncident(req.params.id, cfgId);
       if (!incident) return res.status(404).json({ error: "Incident not found" });
       const messages = await storage.getAgentMessages(`incident:${incident.id}`, cfgId);
-      res.json({ incident, messages });
-    } catch (e: any) {
+
+      // Evidence pack: last 5 deploys (same service), related risks, related governance items
+      const allDeploys = await storage.getDeployGates(cfgId);
+      const recentDeploys = allDeploys
+        .filter(d => incident.serviceId ? d.serviceId === incident.serviceId : true)
+        .slice(0, 5)
+        .map(d => ({
+          id: d.id,
+          changeRef: d.changeRef,
+          decision: d.decision,
+          riskScore: d.riskScore,
+          createdAt: d.createdAt,
+          projectId: d.projectId,
+        }));
+
+      const svc = incident.serviceId ? await storage.getService(incident.serviceId, cfgId) : undefined;
+      const projectId = svc?.projectId ?? recentDeploys[0]?.projectId ?? null;
+
+      const relatedRisks = projectId
+        ? (await storage.getRisks(projectId)).slice(0, 5).map(r => ({
+            id: r.id, title: r.name, severity: r.impact, status: r.status,
+          }))
+        : [];
+
+      const relatedPolicies = projectId
+        ? (await storage.getPoliciesForProject(projectId)).slice(0, 5).map(p => ({
+            id: p.id, name: p.name, category: p.kind,
+          }))
+        : [];
+      const allSops = await storage.getSops(cfgId);
+      const relatedSops = allSops
+        .filter(s => s.category === 'incident-response' || s.regulator === 'DORA')
+        .slice(0, 5)
+        .map(s => ({ id: s.id, code: s.code, title: s.title, regulator: s.regulator }));
+
+      const evidence = {
+        deploys: recentDeploys,
+        risks: relatedRisks,
+        governance: { policies: relatedPolicies, sops: relatedSops },
+      };
+      res.json({ incident, messages, evidence });
+    } catch (e) {
       console.error("Get incident error:", e);
       res.status(500).json({ error: "Failed to get incident" });
     }

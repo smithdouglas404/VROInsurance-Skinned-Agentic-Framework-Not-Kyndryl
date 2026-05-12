@@ -464,7 +464,7 @@ function IncidentComposerSheet({
 // ───── Incident detail (with agent dialogue + resolve) ─────────────────────
 function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const { data } = useQuery<{ incident: Incident; messages: AgentMessage[] }>({
+  const { data } = useQuery<{ incident: Incident; messages: AgentMessage[]; evidence?: IncidentEvidence }>({
     queryKey: ["/api/observability/incidents", incidentId],
     enabled: !!incidentId,
     queryFn: async () => {
@@ -475,6 +475,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
     refetchInterval: 4000,
   });
   const incident = data?.incident;
+  const evidence = data?.evidence;
   const blast = (incident?.blastRadius as BlastRadius | undefined) || null;
 
   const resolve = useMutation({
@@ -515,7 +516,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
               </div>
             )}
             <RegulatoryClocks startedAt={incident.startedAt ?? null} severity={incident.severity} />
-            <BridgePack incident={incident} blast={blast} />
+            <BridgePack incident={incident} blast={blast} evidence={evidence} />
             <div className="flex-1 min-h-0">
               <AgentDialoguePanel channel={`incident:${incident.id}`} emptyHint="The war room has no messages yet." />
             </div>
@@ -569,7 +570,16 @@ function RegulatoryClocks({ startedAt, severity }: { startedAt: string | Date | 
 }
 
 // ───── Bridge / RACI / Evidence pack ───────────────────────────────────────
-function BridgePack({ incident, blast }: { incident: Incident; blast: BlastRadius | null }) {
+interface IncidentEvidence {
+  deploys: Array<{ id: string; changeRef: string | null; decision: string; riskScore: number; createdAt: string | Date | null; projectId: string }>;
+  risks: Array<{ id: string; title: string; severity: string | null; status: string | null }>;
+  governance: {
+    policies: Array<{ id: string; name: string; category: string | null }>;
+    sops: Array<{ id: string; code: string; title: string; regulator: string | null }>;
+  };
+}
+
+function BridgePack({ incident, blast, evidence }: { incident: Incident; blast: BlastRadius | null; evidence?: IncidentEvidence }) {
   const [bridgeOpen, setBridgeOpen] = useState(false);
   const queryClient = useQueryClient();
   const startBridge = useMutation({
@@ -604,12 +614,45 @@ function BridgePack({ incident, blast }: { incident: Incident; blast: BlastRadiu
         </div>
       </div>
       <div>
-        <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">Evidence pack (top affected)</div>
-        <div className="text-[11px] text-slate-600 space-y-0.5" data-testid="evidence-pack">
-          {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
-          {top3.map(a => (
-            <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — ~{fmtUsers(a.estUsers)} users, {fmtMoney(a.estRevenuePerHour)}/hr</div>
-          ))}
+        <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">Evidence pack</div>
+        <div className="text-[11px] text-slate-600 space-y-2" data-testid="evidence-pack">
+          <div data-testid="evidence-affected">
+            <div className="font-semibold text-slate-700">Top affected services</div>
+            {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
+            {top3.map(a => (
+              <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — ~{fmtUsers(a.estUsers)} users, {fmtMoney(a.estRevenuePerHour)}/hr</div>
+            ))}
+          </div>
+          <div data-testid="evidence-deploys">
+            <div className="font-semibold text-slate-700">Last 5 deploys</div>
+            {(!evidence || evidence.deploys.length === 0) && <div className="text-slate-400 italic">No recent deploys for this service.</div>}
+            {evidence?.deploys.map(d => (
+              <div key={d.id} data-testid={`evidence-deploy-${d.id}`}>
+                · <span className="font-mono">{d.changeRef || d.id.slice(0, 8)}</span> — {d.decision} (risk {d.riskScore}){d.createdAt ? ` · ${new Date(d.createdAt).toLocaleString()}` : ''}
+              </div>
+            ))}
+          </div>
+          <div data-testid="evidence-risks">
+            <div className="font-semibold text-slate-700">Related risks</div>
+            {(!evidence || evidence.risks.length === 0) && <div className="text-slate-400 italic">No linked risks on the affected project.</div>}
+            {evidence?.risks.map(r => (
+              <div key={r.id} data-testid={`evidence-risk-${r.id}`}>
+                · <span className="font-medium">{r.title}</span>{r.severity ? ` (${r.severity})` : ''}{r.status ? ` — ${r.status}` : ''}
+              </div>
+            ))}
+          </div>
+          <div data-testid="evidence-governance">
+            <div className="font-semibold text-slate-700">Related governance items</div>
+            {(!evidence || (evidence.governance.policies.length === 0 && evidence.governance.sops.length === 0)) && (
+              <div className="text-slate-400 italic">No linked policies or SOPs.</div>
+            )}
+            {evidence?.governance.policies.map(p => (
+              <div key={p.id} data-testid={`evidence-policy-${p.id}`}>· Policy: <span className="font-medium">{p.name}</span>{p.category ? ` (${p.category})` : ''}</div>
+            ))}
+            {evidence?.governance.sops.map(s => (
+              <div key={s.id} data-testid={`evidence-sop-${s.id}`}>· SOP <span className="font-mono">{s.code}</span>: {s.title}{s.regulator ? ` · ${s.regulator}` : ''}</div>
+            ))}
+          </div>
         </div>
       </div>
       <div>

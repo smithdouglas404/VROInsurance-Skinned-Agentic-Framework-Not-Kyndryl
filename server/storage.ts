@@ -3843,7 +3843,7 @@ export class DatabaseStorage implements IStorage {
   }
   async updateIncident(id: string, patch: Partial<InsertIncident>, configId?: string): Promise<Incident | undefined> {
     const cfgId = configId ?? await getActiveConfigId();
-    const set: any = { ...patch };
+    const set: Partial<InsertIncident> & { resolvedAt?: Date } = { ...patch };
     if (patch.status === 'resolved' && !set.resolvedAt) set.resolvedAt = new Date();
     const r = await db.update(incidents).set(set)
       .where(and(eq(incidents.id, id), eq(incidents.configId, cfgId))).returning();
