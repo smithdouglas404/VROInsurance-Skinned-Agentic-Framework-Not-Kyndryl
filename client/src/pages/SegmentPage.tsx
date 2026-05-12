@@ -1282,7 +1282,11 @@ export default function SegmentPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="pt-2">
-                      <p className="text-gray-700 text-sm mb-4">{project.description}</p>
+                      <p className="text-gray-700 text-sm mb-4 line-clamp-3" data-testid={`text-project-summary-${project.id}`}>{(() => {
+                        const d = project.description || '';
+                        const m = d.match(/(?:^|\n)\s*(?:##\s*PMO Plan|\*\*Phases\*\*)/i);
+                        return (m && m.index !== undefined ? d.slice(0, m.index) : d).trim();
+                      })()}</p>
                       
                       {/* VRO VALUE + PMO DELIVERY Dual-Lane Metrics */}
                       <div className="grid grid-cols-2 gap-3 mb-4">

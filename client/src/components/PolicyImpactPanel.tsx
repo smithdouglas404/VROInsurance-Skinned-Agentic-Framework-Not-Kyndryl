@@ -267,7 +267,11 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
                       <ImpactBadge level={proj.impactLevel || 'medium'} />
                       <div>
                         <p className="font-medium text-gray-900">{proj.name}</p>
-                        <p className="text-sm text-gray-500">{proj.description}</p>
+                        <p className="text-sm text-gray-500 line-clamp-2">{(() => {
+                          const d = proj.description || '';
+                          const m = d.match(/(?:^|\n)\s*(?:##\s*PMO Plan|\*\*Phases\*\*)/i);
+                          return (m && m.index !== undefined ? d.slice(0, m.index) : d).trim();
+                        })()}</p>
                       </div>
                     </div>
                     <Button 

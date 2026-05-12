@@ -653,7 +653,35 @@ export default function ProjectDetailPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-gray-700 leading-relaxed">{project.description}</p>
+                  {(() => {
+                    const desc = project.description || '';
+                    // Split off the rich PMO Plan / Phases section so the description card
+                    // stays a short executive summary (typically 1-3 lines) and the long
+                    // delivery plan with phase tables renders in its own collapsible card.
+                    const splitMatch = desc.match(/(?:^|\n)\s*(?:##\s*PMO Plan|\*\*Phases\*\*)/i);
+                    const summary = splitMatch && splitMatch.index !== undefined
+                      ? desc.slice(0, splitMatch.index).trim()
+                      : desc.trim();
+                    const plan = splitMatch && splitMatch.index !== undefined
+                      ? desc.slice(splitMatch.index).trim()
+                      : '';
+                    return (
+                      <>
+                        <p className="text-gray-700 leading-relaxed line-clamp-5" data-testid="text-project-summary">{summary}</p>
+                        {plan && (
+                          <details className="mt-4 group" data-testid="details-delivery-plan">
+                            <summary className="cursor-pointer text-sm font-medium text-purple-700 hover:text-purple-900 inline-flex items-center gap-1 select-none">
+                              <ChevronRight className="h-4 w-4 group-open:rotate-90 transition-transform" />
+                              View full delivery plan
+                            </summary>
+                            <div className="mt-3 pt-3 border-t border-gray-200 max-h-[500px] overflow-y-auto pr-2">
+                              <MarkdownRenderer content={plan} className="text-sm" />
+                            </div>
+                          </details>
+                        )}
+                      </>
+                    );
+                  })()}
                   <div className="grid grid-cols-2 gap-4 mt-6">
                     <div className="p-3 bg-gray-50 rounded-lg" data-testid="tile-start-date">
                       <p className="text-sm text-gray-500">Start Date</p>
