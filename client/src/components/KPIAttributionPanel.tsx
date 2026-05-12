@@ -141,8 +141,48 @@ export function KPIAttributionPanel() {
     }
     if (u === '%') return `${value}%`;
     if (u === '€') return `€${value}`;
+    if (u === '$') return `$${value}`;
     if (u === 'pts') return `${value} pts`;
+    // Add a thin space between number and any non-symbol unit (NPS, Index, K/day, etc.)
+    if (u && !/^[%€$£¥]/.test(u)) return `${value} ${u}`;
     return `${value}${u}`;
+  };
+
+  // Period-over-period delta vs the captured baseline. Returns the signed
+  // numeric delta, the direction (improving / worsening / flat) so the UI can
+  // color it correctly even when the KPI is "lower-is-better" (target < baseline),
+  // and a formatted display string ("+7 NPS", "+13pp", etc.).
+  const formatPoP = (kpi: DbKpi): { delta: number | null; direction: 'improving' | 'worsening' | 'flat' | 'unknown'; text: string } => {
+    const cur = parseFloat(kpi.currentValue || '');
+    const base = parseFloat(kpi.baselineValue || '');
+    if (!isFinite(cur) || !isFinite(base)) return { delta: null, direction: 'unknown', text: '' };
+    const delta = cur - base;
+    if (delta === 0) return { delta: 0, direction: 'flat', text: 'no change vs baseline' };
+    const sign = delta > 0 ? '+' : '−';
+    const mag = Math.abs(delta);
+    const u = (kpi.unit || '').trim();
+    const pretty = Number.isInteger(mag) ? String(mag) : mag.toFixed(1);
+    let suffix = '';
+    if (u === '%') suffix = 'pp';
+    else if (u && !/^[%€$£¥]/.test(u)) suffix = ` ${u}`;
+    else suffix = u;
+
+    // Direction-aware: an "improving" KPI moves toward its target, regardless
+    // of whether the metric is up-good (CSAT) or down-good (Cycle Time).
+    const target = parseFloat(kpi.targetValue || '');
+    let direction: 'improving' | 'worsening' = delta > 0 ? 'improving' : 'worsening';
+    if (isFinite(target)) {
+      const span = target - base;
+      if (span !== 0) {
+        // delta and span same sign → moving toward target → improving.
+        direction = (delta > 0) === (span > 0) ? 'improving' : 'worsening';
+      }
+    } else if (kpi.trend === 'down') {
+      // No target reference but the KPI is declared "lower-is-better" → invert.
+      direction = delta < 0 ? 'improving' : 'worsening';
+    }
+
+    return { delta, direction, text: `${sign}${pretty}${suffix} vs baseline` };
   };
 
   const summary = useMemo(() => {
@@ -168,9 +208,32 @@ export function KPIAttributionPanel() {
     }
   }, [availableCategories, categoryFilter]);
 
+  // Dedupe at render so we never show the same KPI twice when multiple ARTs / teams
+  // contribute the same canonical metric (e.g. "PI Predictability" seeded per ART).
+  // Key is name + unit + normalized category to avoid collapsing semantically
+  // different KPIs that just happen to share a label across domains.
+  // Keep the first seen record; surface a count badge so the user knows how many sources rolled up.
+  const dedupedKpis = useMemo(() => {
+    const seen = new Map<string, DbKpi & { _sourceCount: number }>();
+    for (const k of dbKpis) {
+      const key = [
+        (k.name || '').trim().toLowerCase(),
+        (k.unit || '').trim().toLowerCase(),
+        (k.category || '').trim().toLowerCase(),
+      ].join('|');
+      const existing = seen.get(key);
+      if (!existing) {
+        seen.set(key, { ...k, _sourceCount: 1 });
+      } else {
+        existing._sourceCount += 1;
+      }
+    }
+    return Array.from(seen.values());
+  }, [dbKpis]);
+
   const filteredKpis = useMemo(
-    () => categoryFilter === 'all' ? dbKpis : dbKpis.filter(k => (k.category || 'strategic') === categoryFilter),
-    [dbKpis, categoryFilter]
+    () => categoryFilter === 'all' ? dedupedKpis : dedupedKpis.filter(k => (k.category || 'strategic') === categoryFilter),
+    [dedupedKpis, categoryFilter]
   );
 
   const handleExport = () => {
@@ -427,9 +490,21 @@ export function KPIAttributionPanel() {
                           </span>
                         </div>
 
-                        <h3 className="font-semibold text-[15px] mb-1 leading-tight">{kpi.name}</h3>
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="font-semibold text-[15px] leading-tight">{kpi.name}</h3>
+                          {(kpi as any)._sourceCount > 1 && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] shrink-0 whitespace-nowrap"
+                              title={`Rolled up from ${(kpi as any)._sourceCount} sources (ARTs / teams) reporting the same KPI`}
+                              data-testid={`kpi-rollup-${kpi.id}`}
+                            >
+                              ×{(kpi as any)._sourceCount} sources
+                            </Badge>
+                          )}
+                        </div>
 
-                        <div className="flex items-baseline gap-2 mb-3">
+                        <div className="flex items-baseline gap-2 mb-1">
                           <span className="text-2xl font-bold text-gray-900" data-testid={`kpi-current-${kpi.id}`}>
                             {formatValueWithUnit(kpi.currentValue, kpi.unit)}
                           </span>
@@ -438,6 +513,19 @@ export function KPIAttributionPanel() {
                           </span>
                           <span className="ml-auto">{trendIcon}</span>
                         </div>
+                        {(() => {
+                          const pop = formatPoP(kpi);
+                          if (!pop.text) return null;
+                          const tone =
+                            pop.direction === 'improving' ? 'text-emerald-600' :
+                            pop.direction === 'worsening' ? 'text-rose-600' :
+                            'text-gray-500';
+                          return (
+                            <div className={`text-[11px] font-medium mb-3 ${tone}`} data-testid={`kpi-pop-${kpi.id}`}>
+                              {pop.text}
+                            </div>
+                          );
+                        })()}
 
                         <div className="space-y-1.5">
                           <div className="relative h-2 rounded-full bg-gray-100 overflow-hidden">

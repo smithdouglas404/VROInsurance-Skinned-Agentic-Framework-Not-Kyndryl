@@ -3033,7 +3033,17 @@ function RiskGovernanceDrilldown({
       }
     }
   } else if (entityType === 'emerging-risk') {
-    const er = riskData.emergingRisks?.keyEmergingRisks?.find((r: any) => r.name === entityId || r.id === entityId);
+    const all = riskData.emergingRisks?.keyEmergingRisks || [];
+    // Resolve a single emerging-risk by id ("emerging-3"), index, name, or canonical id.
+    let er: any = null;
+    const idxMatch = entityId.match(/^emerging-(\d+)$/);
+    if (idxMatch) er = all[parseInt(idxMatch[1], 10)] || null;
+    if (!er) {
+      const n = parseInt(entityId, 10);
+      if (!isNaN(n)) er = all[n] || null;
+    }
+    if (!er) er = all.find((r: any) => r.name === entityId || r.id === entityId) || null;
+
     if (er) {
       title = er.name;
       subtitle = 'Emerging Risk';
@@ -3046,6 +3056,45 @@ function RiskGovernanceDrilldown({
           </div>
           {er.description && <Card><CardContent className="pt-4 text-sm">{er.description}</CardContent></Card>}
           {er.indicators && <Card><CardHeader className="pb-2"><CardTitle className="text-sm">Indicators</CardTitle></CardHeader><CardContent className="text-sm">{er.indicators}</CardContent></Card>}
+        </div>
+      );
+    } else {
+      // Overview: when user clicks the radar chart or the "Key Emerging Risks" header card,
+      // we receive ids like "radar-analysis" or "key-risks-list". Render the full list.
+      const isRadar = entityId === 'radar-analysis';
+      title = isRadar ? 'Emerging Risk Radar' : 'Key Emerging Risks';
+      subtitle = isRadar ? 'Impact vs Probability Analysis' : `${all.length} risks tracked across the horizon`;
+      body = (
+        <div className="space-y-3">
+          {riskData.emergingRisks?.description && (
+            <Card><CardContent className="pt-4 text-sm text-gray-700">{riskData.emergingRisks.description}</CardContent></Card>
+          )}
+          {all.length === 0 ? (
+            <Card><CardContent className="py-8 text-center text-muted-foreground">No emerging risks recorded.</CardContent></Card>
+          ) : (
+            <div className="space-y-2">
+              {all.map((r: any, i: number) => (
+                <button
+                  key={i}
+                  onClick={() => onNavigate('emerging-risk', `emerging-${i}`)}
+                  className="w-full text-left p-3 border rounded hover:shadow-sm transition"
+                  data-testid={`drill-emerging-${i}`}
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <span className="font-medium text-sm">{r.name}</span>
+                    <div className="flex gap-1 shrink-0 flex-wrap justify-end">
+                      <Badge className={`text-[10px] ${sevColor(r.impact)}`} variant="outline">Impact: {r.impact}</Badge>
+                      <Badge className={`text-[10px] ${sevColor(r.probability)}`} variant="outline">Prob: {r.probability}</Badge>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">Horizon: {r.horizon}</p>
+                </button>
+              ))}
+            </div>
+          )}
+          {riskData.emergingRisks?.source && (
+            <div className="text-xs text-muted-foreground">Source: <span className="text-gray-700">{riskData.emergingRisks.source}</span></div>
+          )}
         </div>
       );
     }
