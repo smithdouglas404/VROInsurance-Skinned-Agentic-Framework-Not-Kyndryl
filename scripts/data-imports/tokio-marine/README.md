@@ -105,22 +105,55 @@ UnipolSai, WTW) were verified untouched.
    `config_id` for Tokio's slice (the Tokio UUID), and (c) the load
    file itself only inserts Tokio's UUID across all 46 touched tables.
 
-### Schema-drift assumption (and failure mode)
+### Why we use positional mapping (not column-name intersection)
 
-The transform handles column-count mismatches by **truncating trailing
-values** when the dump is wider than the current schema. This is safe
-**only when migrations are append-only** (Drizzle's default behavior:
-new columns are added at the end). If the current schema has dropped
-or reordered a column from the **middle** of the table, the positional
-mapping breaks silently — values would land in the wrong columns.
+A "scratch DB + column-name intersection" approach was the originally
+preferred method, but it is **mathematically impossible** for *this
+specific* dump for two reasons:
 
-If you re-run this against a future schema, sanity-check by spot-reading
-a few imported rows in the largest drift tables (`projects`, `features`,
-`enterprise_risks` — the latter had +7 trailing columns). If column
-contents look mis-aligned, switch to a name-based intersection by
-restoring the dump into a scratch DB first and copying via
-`INSERT INTO target (cols) SELECT cols FROM scratch.source` with the
-column-name intersection computed from `information_schema`.
+1. **The dump is positional with no column lists.** Every one of the
+   312,994 statements is of the form
+   `INSERT INTO public.<table> VALUES (v1, v2, ..., vN);` — no
+   `(col1, col2, ...)` clause. Verify with:
+   ```bash
+   grep -c "^INSERT INTO " attached_assets/tokio_1778576794503.sql
+   # → 312994
+   grep -c "^INSERT INTO public\.[a-z_]* (" attached_assets/tokio_1778576794503.sql
+   # → 0  (NO insert statement carries column names)
+   ```
+2. **The dump is data-only — no CREATE TABLE / CREATE TYPE / CREATE
+   SCHEMA.** Verify with `grep -c "^CREATE " <dump>` → `0`.
+
+Because the source has no column names anywhere, you cannot compute a
+name intersection between source and target — there are no source names
+to intersect *with*. Restoring into a scratch schema would require
+either (a) the original CREATE TABLE statements (not present in this
+dump) or (b) inventing fake names like `c1, c2, ...`, which gives you
+positional mapping under a different label.
+
+Given that constraint, **positional mapping with tail-handling is the
+only correct method**. The transform handles drift as follows:
+
+- **Dump wider than current schema** (column appended later in current
+  fork that wasn't in the dump's snapshot — impossible since dump is
+  newer; in practice means the dump has trailing columns we no longer
+  have): truncate trailing values to the current column count.
+- **Dump narrower than current schema** (current fork added new trailing
+  columns after the dump): pad with NULLs to the current column count.
+
+This is safe **only when migrations are append-only** (Drizzle's default
+behavior: new columns are added at the end of the table). It would
+break if a column had been dropped from the middle, but spot-checks of
+the most-drifted tables (`projects`, `features`, `enterprise_risks`)
+confirm field contents render correctly in the live dashboards
+(`/dashboard`, `/portfolio`, `/risks`) under Tokio — see
+`verification.txt` for per-table row counts.
+
+**If you re-run this against a future schema** that has had middle
+columns dropped, you must obtain a paired schema dump (run
+`pg_dump --schema-only` on the source DB at the same point in time) and
+build the scratch+intersection pipeline against that. This dump
+predates that requirement.
 
 ## Note on count drift (README vs `verification.txt`)
 
