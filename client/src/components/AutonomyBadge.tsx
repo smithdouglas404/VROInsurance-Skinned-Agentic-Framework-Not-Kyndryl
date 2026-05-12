@@ -106,34 +106,32 @@ const ROUTING_STYLES: Record<
   { label: string; className: string; icon: React.ComponentType<{ className?: string }>; pulse?: boolean }
 > = {
   "agent-self-approved": {
-    label: "Agent Self Approved",
-    className: "bg-emerald-600 text-white border-emerald-700",
+    label: "Auto-executed · agent",
+    className: "bg-green-100 text-green-800 border-green-300",
     icon: Bot,
   },
   "agent-to-agent": {
-    label: "Agent → Agent",
-    className: "bg-purple-600 text-white border-purple-700",
+    label: "Auto-executed · agent → agent",
+    className: "bg-green-100 text-green-800 border-green-300",
     icon: Zap,
-    pulse: true,
   },
   "autonomous-pending-human": {
-    label: "Autonomous · awaiting human",
-    className: "bg-indigo-600 text-white border-indigo-700",
+    label: "Awaiting approval · agent-detected",
+    className: "bg-amber-100 text-amber-800 border-amber-300",
     icon: Bot,
-    pulse: true,
   },
   "human-approved": {
-    label: "Human Approved",
+    label: "Auto-executed · human-approved",
     className: "bg-green-100 text-green-800 border-green-300",
     icon: CheckCircle2,
   },
   "human-dismissed": {
-    label: "Human Dismissed",
+    label: "Dismissed",
     className: "bg-gray-100 text-gray-700 border-gray-300",
     icon: XCircle,
   },
   "human-pending": {
-    label: "Awaiting Human",
+    label: "Awaiting approval",
     className: "bg-amber-100 text-amber-800 border-amber-300",
     icon: User,
   },

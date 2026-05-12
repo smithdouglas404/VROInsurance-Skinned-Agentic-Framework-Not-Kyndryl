@@ -199,7 +199,8 @@ function AutonomyRollupStrip({
 }) {
   const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const last30 = interventions.filter((i) => {
-    const t = i.timestamp instanceof Date ? i.timestamp.getTime() : new Date(i.timestamp as any).getTime();
+    const ts: Date | string | number = i.timestamp;
+    const t = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
     return !isNaN(t) && t >= cutoff;
   });
   const autoApproved = last30.filter((i) => i.selfApproved).length;
@@ -588,14 +589,19 @@ export default function AgentCommandCenterPage() {
           onSelectPending={() => { setStatusFilter('pending'); setAutonomyFilter('all'); setSeverityFilter('all'); setActiveTab('interventions'); }}
         />
 
-        {(statusFilter !== 'all' || severityFilter !== 'all') && (
-          <div className="flex items-center gap-2 mb-4">
+        {(statusFilter !== 'all' || severityFilter !== 'all' || autonomyFilter !== 'all') && (
+          <div className="flex items-center gap-2 mb-4" data-testid="active-filters-strip">
             <span className="text-sm text-gray-600">Currently showing:</span>
             {severityFilter !== 'all' && (
               <Badge variant="outline" className="capitalize">{severityFilter} severity</Badge>
             )}
             {statusFilter !== 'all' && (
               <Badge variant="outline" className="capitalize">{statusFilter} items</Badge>
+            )}
+            {autonomyFilter !== 'all' && (
+              <Badge variant="outline" className="capitalize" data-testid="active-filter-autonomy">
+                {autonomyFilter === 'self-approved' ? 'Agent self-approved' : 'Human approved'}
+              </Badge>
             )}
             <Button 
               variant="outline" 
@@ -647,17 +653,17 @@ export default function AgentCommandCenterPage() {
                 {/* Quick Filter Buttons */}
                 <div className="flex flex-wrap gap-2 mt-4">
                   <Button 
-                    variant={statusFilter === 'all' ? 'default' : 'outline'}
+                    variant={statusFilter === 'all' && autonomyFilter === 'all' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); }}
-                    className={statusFilter === 'all' ? 'bg-purple-600 hover:bg-purple-700' : ''}
+                    onClick={() => { setStatusFilter('all'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
+                    className={statusFilter === 'all' && autonomyFilter === 'all' ? 'bg-purple-600 hover:bg-purple-700' : ''}
                   >
                     All Actions ({interventions.length})
                   </Button>
                   <Button 
                     variant={statusFilter === 'pending' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => { setStatusFilter('pending'); setSeverityFilter('all'); }}
+                    onClick={() => { setStatusFilter('pending'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
                     className={statusFilter === 'pending' ? 'bg-red-600 hover:bg-red-700' : 'border-red-300 text-red-700 hover:bg-red-50'}
                   >
                     <AlertTriangle className="h-4 w-4 mr-1" />
@@ -666,7 +672,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'approved' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => { setStatusFilter('approved'); setSeverityFilter('all'); }}
+                    onClick={() => { setStatusFilter('approved'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
                     className={statusFilter === 'approved' ? 'bg-green-600 hover:bg-green-700' : 'border-green-300 text-green-700 hover:bg-green-50'}
                   >
                     <CheckCircle2 className="h-4 w-4 mr-1" />
@@ -675,7 +681,7 @@ export default function AgentCommandCenterPage() {
                   <Button 
                     variant={statusFilter === 'dismissed' ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => { setStatusFilter('dismissed'); setSeverityFilter('all'); }}
+                    onClick={() => { setStatusFilter('dismissed'); setSeverityFilter('all'); setAutonomyFilter('all'); }}
                     className={statusFilter === 'dismissed' ? 'bg-gray-600 hover:bg-gray-700' : ''}
                   >
                     Dismissed ({interventions.filter(i => i.status === 'dismissed').length})
