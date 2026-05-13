@@ -69,6 +69,9 @@ function Router() {
       <Route path="/sustainability" component={SustainabilityPage} />
       {/* Legacy /risk route — redirect to the new agent-first Risk dashboard for back-compat. */}
       <Route path="/risk">{() => { window.location.replace('/dashboard/risk'); return null; }}</Route>
+      {/* Back-compat: there is no standalone projects list page; portfolio browsing happens via the dashboard. */}
+      <Route path="/projects"><Redirect to="/dashboard?tab=portfolios" /></Route>
+      <Route path="/projects/:rest*"><Redirect to="/dashboard?tab=portfolios" /></Route>
       <Route path="/vro-framework" component={VROFramework} />
       <Route path="/project/:id" component={ProjectDetailPage} />
       <Route path="/ingestion" component={ProjectIngestionPage} />

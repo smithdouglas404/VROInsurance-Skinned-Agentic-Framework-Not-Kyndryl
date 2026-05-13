@@ -2241,10 +2241,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Portfolio Data - comprehensive endpoint replacing buPrograms.ts, safe6Data.ts static files
-  app.get("/api/portfolio-data", async (_req, res) => {
+  app.get("/api/portfolio-data", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const { getPortfolioData } = await import("./portfolioData");
-      const data = await getPortfolioData();
+      const data = await getPortfolioData(cfgId);
       res.json(data);
     } catch (error) {
       console.error("Failed to fetch portfolio data:", error);

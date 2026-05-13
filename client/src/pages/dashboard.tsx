@@ -327,7 +327,14 @@ function DashboardContent() {
     const searchParams = new URLSearchParams(window.location.search);
     const tabParam = searchParams.get('tab');
     if (tabParam) {
-      setActiveTab(tabParam);
+      // Aliases so deep links from older docs/menus still resolve.
+      const TAB_ALIASES: Record<string, string> = {
+        kpis: 'kpi-tracking',
+        kpi: 'kpi-tracking',
+        portfolio: 'portfolios',
+        'business-case': 'business-cases',
+      };
+      setActiveTab(TAB_ALIASES[tabParam] ?? tabParam);
       // Clean up the URL
       window.history.replaceState({}, '', '/dashboard');
     }

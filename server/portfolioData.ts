@@ -1,15 +1,28 @@
 import { db } from "./db";
-import { projects as projectsTable, divisions as divisionsTable, divisionKpis, divisionOkrs, risks as risksTable, milestones as milestonesTable, projectFinancials, strategicThemes as stTable, valueStreams as vsTable, epics as epicsTable, features as featuresTable, stories as storiesTable, tasks as tasksTable, arts as artsTable, teams as teamsTable, enterpriseRisks as enterpriseRisksTable, enterpriseRiskCategories as enterpriseRiskCategoriesTable } from "@shared/schema";
+import { projects as projectsTable, divisions as divisionsTable, divisionKpis, divisionOkrs, risks as risksTable, milestones as milestonesTable, projectFinancials, strategicThemes as stTable, valueStreams as vsTable, epics as epicsTable, features as featuresTable, stories as storiesTable, tasks as tasksTable, arts as artsTable, teams as teamsTable, enterpriseRisks as enterpriseRisksTable, enterpriseRiskCategories as enterpriseRiskCategoriesTable, whiteLabelConfigs } from "@shared/schema";
 import { eq } from "drizzle-orm";
-import { getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { getActiveConfigId, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 
-// Tenant scoping (Task #121): functions in this module are called from both
-// request handlers (where the global resolver is fine because they aggregate
-// data the user expects to see for the active tenant) and background jobs.
-// To target a specific tenant per request, callers should pass the tenant id
-// explicitly down to the storage methods rather than re-reading it here.
+// Tenant scoping (Task #121 + portfolio leak fix): when called from a request
+// handler, callers MUST pass the request-scoped configId resolved via
+// `getRequestConfigId(req)`. Without it, this function would otherwise fall
+// back to the global most-recently-applied tenant, leaking another tenant's
+// budget/currency for ~5s after the active tenant is switched.
 
 function cs() { return getServerCurrencySymbol(); }
+
+async function resolveCurrencySymbolFor(cfgId: string): Promise<string> {
+  try {
+    const rows = await db.select({ currency: whiteLabelConfigs.currency })
+      .from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.id, cfgId))
+      .limit(1);
+    const code = rows[0]?.currency ?? 'USD';
+    return getCurrencySymbolForCode(String(code));
+  } catch {
+    return cs();
+  }
+}
 
 interface AISignal { type: string; message: string; confidence: number; dataSource: string; }
 interface ProactiveAction { id: string; action: string; impact: string; urgency: string; type: string; isAutonomous?: boolean; }
@@ -67,8 +80,9 @@ interface BUPortfolio {
   okrs: { objective: string; progress: number; status: string }[];
 }
 
-export async function getPortfolioData() {
-  const cfgId = await getActiveConfigId();
+export async function getPortfolioData(configId?: string) {
+  const cfgId = configId ?? await getActiveConfigId();
+  const currencySymbol = await resolveCurrencySymbolFor(cfgId);
   const cfgWhere = (table: any) => eq(table.configId, cfgId);
   const [allProjects, allDivisions, allRisks, allMilestones, allStrategicThemes, allValueStreams, allEpics, allFeatures, allStories, allTasks, allArts, allTeams, allEnterpriseRisks, allEnterpriseRiskCategories] = await Promise.all([
     db.select().from(projectsTable).where(cfgWhere(projectsTable)),
@@ -127,7 +141,7 @@ export async function getPortfolioData() {
         if (s === 'delayed' || s === 'critical') return 'red';
         return 'green';
       })(),
-      budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? `${cs()}m` },
+      budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? `${currencySymbol}m` },
       timeline: { elapsed: p.timelineElapsed ?? 0, total: p.timelineTotal ?? 0, unit: 'months' },
       deliverables: { completed: p.deliverablesDone ?? 0, total: p.deliverablesTotal ?? 0 },
       scope: p.scopeDelivered ? { delivered: p.scopeDelivered, total: p.scopeTotal ?? 0, unit: p.scopeUnit ?? 'features' } : undefined,

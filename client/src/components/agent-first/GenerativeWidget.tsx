@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { z } from 'zod';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import {
@@ -128,7 +128,15 @@ export function GenerativeWidget({
     id,
   });
 
+  // Soft-fail timeout: if the streaming compose has neither errored nor
+  // produced any partial object after this many ms, stop the request and
+  // surface a graceful fallback so the spinner doesn't hang forever
+  // (Anthropic rate-limit / provider hiccup / stalled stream).
+  const COMPOSE_TIMEOUT_MS = 30_000;
+  const [timedOut, setTimedOut] = useState(false);
+
   useEffect(() => {
+    setTimedOut(false);
     if (autoRun) {
       submit({ prompt, context });
     }
@@ -139,19 +147,42 @@ export function GenerativeWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint, prompt, JSON.stringify(context ?? null), autoRun]);
 
+  useEffect(() => {
+    if (!isLoading || object || error) return;
+    const t = window.setTimeout(() => {
+      setTimedOut(true);
+      stop();
+    }, COMPOSE_TIMEOUT_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, !!object, !!error]);
+
+  const retry = () => {
+    setTimedOut(false);
+    submit({ prompt, context });
+  };
+
   const palette = (i: number) => DEFAULT_PALETTE[i % DEFAULT_PALETTE.length];
 
   const body = useMemo<ReactNode>(() => {
-    if (error) {
+    if (error || timedOut) {
+      const msg = error?.message ?? 'The agent took too long to respond. The data above is still live — this is just the AI commentary widget.';
       return (
         <div
-          className="flex items-start gap-2 p-3 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm"
+          className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm"
           data-testid={`${testId}-error`}
         >
           <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-          <div>
-            <p className="font-medium">Couldn't generate this widget.</p>
-            <p className="text-xs text-red-600 mt-0.5">{error.message}</p>
+          <div className="flex-1">
+            <p className="font-medium">Couldn't compose this widget right now.</p>
+            <p className="text-xs text-amber-700 mt-0.5">{msg}</p>
+            <button
+              onClick={retry}
+              className="mt-2 text-xs font-medium underline hover:no-underline"
+              data-testid={`${testId}-retry`}
+            >
+              Try again
+            </button>
           </div>
         </div>
       );
@@ -285,7 +316,7 @@ export function GenerativeWidget({
         </ResponsiveContainer>
       </div>
     );
-  }, [object, error, emptyState, testId]);
+  }, [object, error, timedOut, emptyState, testId]);
 
   const sources = (object?.sources ?? []).filter(
     (s): s is { label: string; href?: string; caption?: string } =>
