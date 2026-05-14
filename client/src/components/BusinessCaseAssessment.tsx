@@ -574,16 +574,9 @@ export function BusinessCaseAssessment() {
     staleTime: 30_000,
   });
 
-  if (!isDefault && isLoadingBc) {
-    return (
-      <Card className="border-dashed">
-        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="loading-business-cases">
-          Loading business cases…
-        </CardContent>
-      </Card>
-    );
-  }
   // Task #26 — AIOps Intelligence summary for the BC list (one fetch, all rows).
+  // IMPORTANT: This hook must be declared BEFORE any early `return` below so
+  // the hook count is stable across renders (Rules of Hooks).
   const { data: aiopsSummaryData, isError: aiopsHasError } = useQuery<{ summary: BusinessCaseAiops[] }>({
     queryKey: ['/api/business-cases/aiops/summary', { tenant: 'white-label' }],
     queryFn: async () => {
@@ -597,6 +590,16 @@ export function BusinessCaseAssessment() {
   });
   const aiopsByCase: Record<string, BusinessCaseAiops> = {};
   for (const a of (aiopsSummaryData?.summary || [])) aiopsByCase[a.businessCaseId] = a;
+
+  if (!isDefault && isLoadingBc) {
+    return (
+      <Card className="border-dashed">
+        <CardContent className="p-8 text-center text-sm text-muted-foreground" data-testid="loading-business-cases">
+          Loading business cases…
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!isDefault && (tenantBcData?.businessCases || []).length === 0) {
     return (
