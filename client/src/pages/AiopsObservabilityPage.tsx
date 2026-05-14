@@ -1,0 +1,723 @@
+// Task #27 — AIOps & Observability hub.
+//
+// Four sections mapped 1:1 to the briefing:
+//   1. Optimized Resource Allocation — utilization heatmap + scaling callouts
+//      + Team Efficiency trend.
+//   2. Automated Task Management & Real-Time Insights — automation list +
+//      service health board.
+//   3. Value Management — Efficiency / Decisions / Incident Resolution /
+//      Strategic Alignment (VSM) sub-cards.
+//   4. Challenges & Governance — Data Quality / Skill Gap / Cultural Shift /
+//      Tool Sprawl tiles.
+//
+// All data via `/api/aiops/*` endpoints (tenant-scoped server-side via
+// `getRequestConfigId`). Charts use Recharts; brand colors come from CSS
+// custom properties on `:root` in `client/src/index.css`.
+
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import {
+  Activity, Cpu, Bot, Layers, ShieldAlert, Gauge, Sparkles, ArrowUpRight,
+  TrendingUp, TrendingDown, AlertCircle, Database, Users, RefreshCw, Wrench,
+} from "lucide-react";
+import {
+  ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip as RTooltip, CartesianGrid,
+  AreaChart, Area, BarChart, Bar,
+} from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
+import { AgentSidebar } from "@/components/AgentSidebar";
+import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { cn } from "@/lib/utils";
+import type {
+  AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
+  AiopsUtilizationCell, AiopsGovernanceTile,
+} from "@shared/schema";
+
+function fmtUsd(n: number): string {
+  if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(n) >= 1_000) return `$${Math.round(n / 1000)}k`;
+  return `$${n}`;
+}
+function fmtPct(n: number, digits = 0): string {
+  return `${n.toFixed(digits)}%`;
+}
+
+function useAiops<T>(path: string, key: string) {
+  return useQuery<T>({
+    queryKey: ["aiops", key],
+    queryFn: async () => {
+      const r = await fetch(`/api/aiops/${path}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Agent attribution — every AIOps section feeds one or more specialized
+// agents per the Agentic PPM solution brief. We surface those links right
+// in the section header so users can see the value chain at a glance.
+// ──────────────────────────────────────────────────────────────────────────
+type SpecializedAgent =
+  | { id: 'pmo';      label: 'PMO Agent';                href: '/dashboard/pmo' }
+  | { id: 'tmo';      label: 'TMO Agent';                href: '/dashboard/tmo' }
+  | { id: 'finops';   label: 'FinOps Agent';             href: '/dashboard/finops' }
+  | { id: 'okr';      label: 'OKR Agent';                href: '/dashboard/okr' }
+  | { id: 'vro';      label: 'VRO Agent';                href: '/vro-framework' }
+  | { id: 'ocm';      label: 'OCM Agent';                href: '/dashboard/ocm' }
+  | { id: 'gov';      label: 'Governance Agent';         href: '/dashboard/governance' }
+  | { id: 'planning'; label: 'Strategic Planning Agent'; href: '/dashboard/planning' }
+  | { id: 'risk';     label: 'Risk Agent';               href: '/dashboard/risk' };
+
+const AGENT_REGISTRY: Record<string, SpecializedAgent> = {
+  pmo:      { id: 'pmo',      label: 'PMO Agent',                href: '/dashboard/pmo' },
+  tmo:      { id: 'tmo',      label: 'TMO Agent',                href: '/dashboard/tmo' },
+  finops:   { id: 'finops',   label: 'FinOps Agent',             href: '/dashboard/finops' },
+  okr:      { id: 'okr',      label: 'OKR Agent',                href: '/dashboard/okr' },
+  vro:      { id: 'vro',      label: 'VRO Agent',                href: '/vro-framework' },
+  ocm:      { id: 'ocm',      label: 'OCM Agent',                href: '/dashboard/ocm' },
+  gov:      { id: 'gov',      label: 'Governance Agent',         href: '/dashboard/governance' },
+  planning: { id: 'planning', label: 'Strategic Planning Agent', href: '/dashboard/planning' },
+  risk:     { id: 'risk',     label: 'Risk Agent',               href: '/dashboard/risk' },
+};
+
+function AgentBadges({ agentIds, label = "Feeds" }: { agentIds: Array<keyof typeof AGENT_REGISTRY>; label?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 mt-1">
+      <span className="text-[10px] uppercase tracking-wide text-slate-400">{label}:</span>
+      {agentIds.map(id => {
+        const agent = AGENT_REGISTRY[id];
+        if (!agent) return null;
+        return (
+          <Link
+            key={id}
+            href={agent.href}
+            className="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] text-slate-600"
+            data-testid={`agent-badge-${id}`}
+          >
+            {agent.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function EmptyState({ message }: { message: string }) {
+  const seedNow = async () => {
+    try {
+      const res = await fetch('/api/observability/seed', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      if (res.ok) window.location.reload();
+    } catch {
+      // user can still navigate to operational-health
+    }
+  };
+  return (
+    <div className="text-center py-8 text-sm text-muted-foreground" data-testid="empty-state">
+      <p className="mb-2">{message}</p>
+      <Button
+        size="sm"
+        variant="default"
+        onClick={seedNow}
+        className="mr-2"
+        data-testid="button-seed-observability"
+      >
+        Seed observability data
+      </Button>
+      <Link href="/operational-health" className="text-[var(--color-brand-primary)] underline text-xs">
+        Open Operational Health →
+      </Link>
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Section 1 — Optimized Resource Allocation
+// ──────────────────────────────────────────────────────────────────────────
+function utilizationColor(pct: number): string {
+  if (pct >= 80) return "bg-red-500/80";
+  if (pct >= 60) return "bg-amber-500/80";
+  if (pct >= 30) return "bg-emerald-500/80";
+  return "bg-slate-300";
+}
+
+function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link
+            href={`/operational-health?service=${encodeURIComponent(cell.serviceId)}`}
+            className={cn(
+              "block h-7 rounded-sm border border-white/20 transition-transform hover:scale-110",
+              utilizationColor(cell.cpuPct),
+            )}
+            data-testid={`heatmap-cell-${cell.serviceId}-${cell.environment}`}
+          />
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          <div className="text-xs space-y-0.5">
+            <div className="font-semibold">{cell.serviceName}</div>
+            <div className="text-muted-foreground">{cell.environment} · {cell.tier}</div>
+            <div>CPU {cell.cpuPct}% · Mem {cell.memoryPct}% · Net {cell.networkPct}%</div>
+            <div className="capitalize text-muted-foreground">{cell.status.replace("-", " ")}</div>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function ResourceAllocationSection() {
+  const { data, isLoading } = useAiops<AiopsResourceAllocation>("resource-allocation", "resource-allocation");
+
+  return (
+    <Card data-testid="section-resource-allocation">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Cpu className="h-5 w-5 text-[var(--color-brand-primary)]" />
+          Optimized Resource Allocation
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Service-level utilization heatmap, scaling recommendations, and IT effort split.
+        </p>
+        <AgentBadges agentIds={['finops', 'pmo', 'planning']} />
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {isLoading && <Skeleton className="h-48 w-full" />}
+        {data?.empty && <EmptyState message="No services registered for this tenant yet." />}
+        {data && !data.empty && (
+          <>
+            {/* Totals strip */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <StatTile label="Optimal (prod)" value={`${data.totals.optimal}`} tone="green" />
+              <StatTile label="Under-provisioned" value={`${data.totals.underProvisioned}`} tone="red" />
+              <StatTile label="Over-provisioned" value={`${data.totals.overProvisioned}`} tone="amber" />
+              <StatTile label="Projected savings" value={fmtUsd(data.totals.estimatedMonthlySavingsUsd) + "/mo"} tone="green" />
+            </div>
+
+            {/* Heatmap */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">CPU Utilization Heatmap</h3>
+                <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-slate-300" /> idle</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500/80" /> healthy</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-amber-500/80" /> warm</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-500/80" /> hot</span>
+                </div>
+              </div>
+              <div className="space-y-1">
+                {Array.from(new Map(data.utilization.map(c => [c.serviceId, c.serviceName])).entries()).map(([sid, name]) => {
+                  const row = data.utilization.filter(c => c.serviceId === sid);
+                  return (
+                    <div key={sid} className="grid grid-cols-[180px_1fr] gap-2 items-center">
+                      <Link
+                        href={`/operational-health?service=${encodeURIComponent(sid)}`}
+                        className="text-[11px] text-slate-700 truncate hover:text-[var(--color-brand-primary)] hover:underline"
+                        data-testid={`heatmap-label-${sid}`}
+                      >
+                        {name}
+                      </Link>
+                      <div className="grid grid-cols-3 gap-1">
+                        {row.map(cell => <HeatmapCell key={cell.environment} cell={cell} />)}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="grid grid-cols-[180px_1fr] gap-2 mt-1 text-[9px] text-slate-400 uppercase tracking-wider">
+                  <span></span>
+                  <div className="grid grid-cols-3 gap-1 text-center">
+                    <span>prod</span><span>staging</span><span>dev</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Callouts + Team efficiency */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
+                  Scaling Recommendations
+                </h3>
+                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                  {data.callouts.length === 0 && (
+                    <p className="text-xs text-muted-foreground">All services optimally sized.</p>
+                  )}
+                  {data.callouts.map(c => (
+                    <Link
+                      key={c.serviceId}
+                      href={`/operational-health?service=${encodeURIComponent(c.serviceId)}`}
+                      className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)] text-xs"
+                      data-testid={`row-callout-${c.serviceId}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium truncate">{c.serviceName}</span>
+                        <Badge variant="outline" className={cn(
+                          "text-[9px] capitalize",
+                          c.recommendation === "scale-down" && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                          c.recommendation === "scale-up" && "bg-amber-50 text-amber-700 border-amber-200",
+                        )}>{c.recommendation}</Badge>
+                      </div>
+                      <div className="text-muted-foreground mt-0.5">{c.rationale}</div>
+                      <div className={cn(
+                        "font-mono text-[11px] mt-1",
+                        c.estimatedMonthlySavingsUsd >= 0 ? "text-emerald-700" : "text-amber-700"
+                      )}>
+                        {c.estimatedMonthlySavingsUsd >= 0 ? "+" : ""}{fmtUsd(c.estimatedMonthlySavingsUsd)}/mo
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
+                  Team Efficiency
+                </h3>
+                <div className="text-xs space-y-2" data-testid="panel-team-efficiency">
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatTile label="Toil" value={fmtPct(data.teamEfficiency.toilPct)} tone={data.teamEfficiency.toilPct > 50 ? "amber" : "green"} />
+                    <StatTile label="Project work" value={fmtPct(data.teamEfficiency.projectWorkPct)} tone="green" />
+                  </div>
+                  <div className="h-32" aria-label="Toil percentage trend over last 12 weeks">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={data.teamEfficiency.trend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="week" tick={{ fontSize: 9 }} />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 9 }} />
+                        <RTooltip formatter={(v: number) => `${v}%`} />
+                        <Area type="monotone" dataKey="toilPct" stroke="var(--color-brand-accent)" fill="var(--color-brand-accent)" fillOpacity={0.18} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground italic">{data.teamEfficiency.summary}</p>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Section 2 — Automated Task Management & Real-Time Insights
+// ──────────────────────────────────────────────────────────────────────────
+function AutomationSection() {
+  const { data, isLoading } = useAiops<AiopsAutomation>("automation", "automation");
+
+  return (
+    <Card data-testid="section-automation">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Bot className="h-5 w-5 text-[var(--color-brand-primary)]" />
+          Automated Tasks & Real-Time Insights
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Automated ops tasks running on the agent fabric and live SLO posture per service.
+        </p>
+        <AgentBadges agentIds={['pmo', 'tmo', 'gov', 'risk']} />
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {isLoading && <Skeleton className="h-48 w-full" />}
+        {data?.empty && <EmptyState message="No services to monitor — seed observability to enable real-time insights." />}
+        {data && !data.empty && (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <StatTile label="Tasks running" value={`${data.totals.runningCount}`} tone="green" />
+              <StatTile label="Failed" value={`${data.totals.failedCount}`} tone={data.totals.failedCount > 0 ? "red" : "green"} />
+              <StatTile label="Runs this month" value={`${data.totals.runsThisMonth}`} tone="neutral" />
+              <StatTile label="Hours saved" value={`${data.totals.hoursSavedThisMonth}h`} tone="green" />
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-4">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Automated Tasks</h3>
+                <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1" data-testid="list-automated-tasks">
+                  {data.tasks.map(t => (
+                    <Link
+                      key={t.id}
+                      href="/command-center"
+                      className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)] text-xs"
+                      data-testid={`row-automation-${t.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium truncate">{t.title}</span>
+                        <Badge variant="outline" className={cn(
+                          "text-[9px] capitalize",
+                          t.status === "running" && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                          t.status === "paused" && "bg-slate-100 text-slate-600 border-slate-200",
+                          t.status === "failed" && "bg-red-50 text-red-700 border-red-200",
+                        )}>
+                          {t.status}
+                        </Badge>
+                      </div>
+                      <div className="text-muted-foreground mt-0.5 flex items-center gap-2">
+                        <span>{t.runsThisMonth} runs · {t.hoursSavedThisMonth}h saved</span>
+                        <span className="text-[9px] uppercase tracking-wide">· {t.agentSource}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Service Health Board</h3>
+                <div className="space-y-1 max-h-72 overflow-y-auto pr-1" data-testid="list-service-health">
+                  {data.health.map(h => (
+                    <Link
+                      key={h.serviceId}
+                      href={h.href}
+                      className="grid grid-cols-[1fr_auto_auto] gap-2 items-center p-1.5 rounded border border-slate-200 text-[11px] hover:border-[var(--color-brand-primary)]"
+                      data-testid={`row-service-health-${h.serviceId}`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium truncate flex items-center gap-1.5">
+                          <span className={cn(
+                            "h-1.5 w-1.5 rounded-full shrink-0",
+                            h.status === "healthy" ? "bg-emerald-500" : h.status === "degraded" ? "bg-amber-500" : "bg-red-500",
+                          )} />
+                          {h.serviceName}
+                        </div>
+                        <div className="text-muted-foreground text-[10px]">
+                          {h.tier} · {h.latencyMs}ms vs {h.latencyTargetMs}ms target
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-500">{(h.availability * 100).toFixed(2)}%</span>
+                      {h.anomaly && (
+                        <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">
+                          anomaly
+                        </Badge>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Section 3 — Value Management
+// ──────────────────────────────────────────────────────────────────────────
+function ValueManagementSection() {
+  const { data, isLoading } = useAiops<AiopsValueManagement>("value-management", "value-management");
+
+  return (
+    <Card data-testid="section-value-management">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Layers className="h-5 w-5 text-[var(--color-brand-secondary)]" />
+          Value Management
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Efficiency, decision-making, incident-resolution, and strategic-alignment views.
+        </p>
+        <AgentBadges agentIds={['vro', 'okr', 'planning', 'pmo']} />
+      </CardHeader>
+      <CardContent>
+        {isLoading && <Skeleton className="h-48 w-full" />}
+        {data?.empty && <EmptyState message="No portfolio or telemetry data to roll up yet." />}
+        {data && !data.empty && (
+          <div className="grid lg:grid-cols-2 gap-4">
+            {/* Efficiency & Cost */}
+            <Card className="border" data-testid="card-vm-efficiency">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Gauge className="h-4 w-4" />
+                  Efficiency &amp; Cost
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <div className="flex items-center gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase text-muted-foreground">MTTR</div>
+                    <div className="font-mono font-semibold text-base">{data.efficiency.currentMttrMinutes}m</div>
+                  </div>
+                  <div className={cn(
+                    "flex items-center gap-1 text-xs font-semibold",
+                    data.efficiency.mttrDeltaPct < 0 ? "text-emerald-700" : "text-red-700"
+                  )} data-testid="text-mttr-delta">
+                    {data.efficiency.mttrDeltaPct < 0
+                      ? <TrendingDown className="h-3 w-3" />
+                      : <TrendingUp className="h-3 w-3" />}
+                    {data.efficiency.mttrDeltaPct >= 0 ? "+" : ""}{data.efficiency.mttrDeltaPct}% vs 90d ago
+                  </div>
+                </div>
+                <div className="h-24" aria-label="Mean time to restore trend, last 90 days">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.efficiency.mttrTrend}>
+                      <Line type="monotone" dataKey="mttrMinutes" stroke="var(--color-brand-primary)" strokeWidth={1.5} dot={false} />
+                      <RTooltip formatter={(v: number) => `${v}m`} />
+                      <XAxis dataKey="day" hide />
+                      <YAxis hide />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <StatTile label="Overhead saved" value={fmtUsd(data.efficiency.operationalOverheadSavedUsd)} tone="green" />
+                  <StatTile label="Utilization saved" value={fmtUsd(data.efficiency.optimizedUtilizationSavedUsd)} tone="green" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Decision-making */}
+            <Card className="border" data-testid="card-vm-decisions">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  Decision-Making
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5 text-xs max-h-64 overflow-y-auto pr-1">
+                {data.decisions.adjustments.length === 0 && (
+                  <p className="text-muted-foreground">No data-driven adjustments queued.</p>
+                )}
+                {data.decisions.adjustments.map(a => (
+                  <div
+                    key={a.id}
+                    className="p-2 rounded border border-slate-200"
+                    data-testid={`row-decision-${a.id}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">{a.title}</span>
+                      <Badge variant="outline" className="text-[9px] capitalize bg-purple-50 text-purple-700 border-purple-200 shrink-0">
+                        {a.kind.replace("-", " ")}
+                      </Badge>
+                    </div>
+                    <div className="text-muted-foreground mt-0.5">{a.rationale}</div>
+                    <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> {a.triggeringSignal}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Incident resolution */}
+            <Card className="border" data-testid="card-vm-incident-resolution">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4" />
+                  Incident Resolution
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <div className="grid grid-cols-3 gap-2">
+                  <StatTile label="Proactive" value={`${data.incidentResolution.proactiveCount}`} tone="green" />
+                  <StatTile label="Reactive" value={`${data.incidentResolution.reactiveCount}`} tone={data.incidentResolution.reactiveCount > data.incidentResolution.proactiveCount ? "amber" : "neutral"} />
+                  <StatTile label="Min avoided" value={`${data.incidentResolution.downtimeMinutesAvoided}`} tone="green" />
+                </div>
+                <div className="h-24" aria-label="Top 5 services by predicted incident risk">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.incidentResolution.topRiskServices} layout="vertical">
+                      <XAxis type="number" hide domain={[0, 100]} />
+                      <YAxis type="category" dataKey="serviceName" width={120} tick={{ fontSize: 9 }} />
+                      <RTooltip formatter={(v: number) => `${v}/100`} />
+                      <Bar dataKey="riskScore" fill="var(--color-brand-accent)" radius={[0, 3, 3, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <p className="text-[10px] text-muted-foreground">Top 5 services by predicted-incident risk</p>
+              </CardContent>
+            </Card>
+
+            {/* Strategic alignment / VSM */}
+            <Card className="border" data-testid="card-vm-vsm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  Strategic Alignment / VSM
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1.5 text-xs max-h-64 overflow-y-auto pr-1">
+                {data.strategicAlignment.valueStreams.length === 0 && (
+                  <p className="text-muted-foreground">
+                    No value streams configured.{" "}
+                    <Link href="/vro-framework" className="underline">Configure value streams</Link>
+                  </p>
+                )}
+                {data.strategicAlignment.valueStreams.map(vs => (
+                  <Link
+                    key={vs.valueStreamId}
+                    href={vs.href}
+                    className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)]"
+                    data-testid={`row-vsm-${vs.valueStreamId}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">{vs.name}</span>
+                      <Badge variant="outline" className={cn(
+                        "text-[9px] capitalize",
+                        vs.health === "green" && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                        vs.health === "amber" && "bg-amber-50 text-amber-700 border-amber-200",
+                        vs.health === "red" && "bg-red-50 text-red-700 border-red-200",
+                      )}>
+                        {vs.health}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[10px] text-muted-foreground mt-1">
+                      <span>Lead {vs.leadTimeDays}d</span>
+                      <span>Tput {vs.throughputPerWeek}/wk</span>
+                      <span className="font-mono text-emerald-700">MBV {fmtUsd(vs.measurableBusinessValueUsd)}</span>
+                    </div>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Section 4 — Challenges & Governance
+// ──────────────────────────────────────────────────────────────────────────
+const TILE_ICON: Record<AiopsGovernanceTile["key"], React.ReactNode> = {
+  "data-quality": <Database className="h-4 w-4" />,
+  "skill-gap": <Users className="h-4 w-4" />,
+  "cultural-shift": <RefreshCw className="h-4 w-4" />,
+  "tool-sprawl": <Wrench className="h-4 w-4" />,
+};
+
+function GovernanceSection() {
+  const { data, isLoading } = useAiops<AiopsGovernance>("governance", "governance");
+  return (
+    <Card data-testid="section-governance">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ShieldAlert className="h-5 w-5 text-[var(--color-brand-accent)]" />
+          Challenges &amp; Governance
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          The four briefing-defined risks for AIOps adoption, scored per tenant.
+        </p>
+        <AgentBadges agentIds={['gov', 'ocm', 'tmo']} />
+      </CardHeader>
+      <CardContent>
+        {isLoading && <Skeleton className="h-32 w-full" />}
+        {data && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            {data.tiles.map(tile => (
+              <div
+                key={tile.key}
+                className={cn(
+                  "p-3 rounded-lg border-2",
+                  tile.status === "green" && "border-emerald-200 bg-emerald-50/40",
+                  tile.status === "amber" && "border-amber-200 bg-amber-50/40",
+                  tile.status === "red" && "border-red-200 bg-red-50/40",
+                )}
+                data-testid={`tile-governance-${tile.key}`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    {TILE_ICON[tile.key]}
+                    {tile.label}
+                  </div>
+                  <Badge variant="outline" className={cn(
+                    "text-[9px] capitalize",
+                    tile.status === "green" && "bg-emerald-100 text-emerald-700 border-emerald-200",
+                    tile.status === "amber" && "bg-amber-100 text-amber-700 border-amber-200",
+                    tile.status === "red" && "bg-red-100 text-red-700 border-red-200",
+                  )}>
+                    {tile.status}
+                  </Badge>
+                </div>
+                <div className="font-mono text-2xl font-semibold text-slate-800">{tile.score}</div>
+                <p className="text-[11px] text-muted-foreground mt-1">{tile.summary}</p>
+                {tile.evidence.length > 0 && (
+                  <ul className="text-[10px] text-slate-500 mt-2 space-y-0.5 list-disc list-inside">
+                    {tile.evidence.slice(0, 3).map((e, i) => <li key={i}>{e}</li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Helpers
+// ──────────────────────────────────────────────────────────────────────────
+function StatTile({ label, value, tone }: { label: string; value: string; tone: "green" | "amber" | "red" | "neutral" }) {
+  const toneClass =
+    tone === "green" ? "border-emerald-200 bg-emerald-50/40 text-emerald-800" :
+    tone === "amber" ? "border-amber-200 bg-amber-50/40 text-amber-800" :
+    tone === "red"   ? "border-red-200 bg-red-50/40 text-red-800" :
+                       "border-slate-200 bg-slate-50/40 text-slate-800";
+  return (
+    <div className={cn("p-2 rounded border", toneClass)}>
+      <div className="text-[10px] uppercase tracking-wide opacity-70">{label}</div>
+      <div className="font-mono text-base font-semibold">{value}</div>
+    </div>
+  );
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Page
+// ──────────────────────────────────────────────────────────────────────────
+export default function AiopsObservabilityPage() {
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <RouteBreadcrumb />
+      <div className="flex">
+        <AgentSidebar />
+        <main className="flex-1 px-4 md:px-8 py-6 min-w-0 space-y-6" data-testid="page-aiops-observability">
+          <header className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <h1 className="text-xl font-semibold flex items-center gap-2">
+                <Activity className="h-6 w-6 text-[var(--color-brand-primary)]" />
+                AIOps &amp; Observability
+              </h1>
+              <p className="text-sm text-muted-foreground mt-0.5 max-w-2xl">
+                A single hub for resource allocation, automation, value management, and governance — all wired off
+                live observability signals from the existing service catalog.
+              </p>
+            </div>
+            <Link href="/operational-health">
+              <Button variant="outline" size="sm" data-testid="button-open-operational-health">
+                Open Operational Health <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </header>
+
+          {/* Agentic PPM Hub framing — one-line orientation for first-time users. */}
+          <Card className="border-2 border-[var(--color-brand-primary)]/20 bg-gradient-to-r from-slate-50 to-white" data-testid="card-agentic-ppm-intro">
+            <CardContent className="py-3">
+              <div className="flex items-start gap-3">
+                <Activity className="h-5 w-5 text-[var(--color-brand-primary)] mt-0.5 shrink-0" />
+                <div className="text-xs text-slate-700 leading-relaxed">
+                  <span className="font-semibold text-slate-900">AIOps is the intelligence engine of the Agentic PPM Hub.</span>{" "}
+                  Telemetry from infrastructure, cloud, and applications is processed by AI/ML models, then surfaced here as
+                  predictive insights and automated recommendations that feed every specialized agent —
+                  PMO, TMO, FinOps, OKR, VRO, OCM, Governance, and Strategic Planning — so portfolio decisions
+                  always reflect live operational reality.
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <ResourceAllocationSection />
+          <AutomationSection />
+          <ValueManagementSection />
+          <GovernanceSection />
+        </main>
+      </div>
+    </div>
+  );
+}

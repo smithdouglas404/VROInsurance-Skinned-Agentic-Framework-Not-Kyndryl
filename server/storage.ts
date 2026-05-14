@@ -456,7 +456,7 @@ export interface IStorage {
   getPortfolios(): Promise<Portfolio[]>;
   getPortfolio(id: string): Promise<Portfolio | undefined>;
   createPortfolio(portfolio: InsertPortfolio): Promise<Portfolio>;
-  getValueStreams(portfolioId?: string): Promise<ValueStream[]>;
+  getValueStreams(portfolioId?: string, configId?: string): Promise<ValueStream[]>;
   createValueStream(vs: InsertValueStream): Promise<ValueStream>;
   getArts(valueStreamId?: string): Promise<Art[]>;
   createArt(art: InsertArt): Promise<Art>;
@@ -2155,8 +2155,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getValueStreams(portfolioId?: string): Promise<ValueStream[]> {
-    const cfgId = await getActiveConfigId();
+  async getValueStreams(portfolioId?: string, configId?: string): Promise<ValueStream[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (portfolioId) {
       return await db.select().from(valueStreams).where(and(eq(valueStreams.portfolioId, portfolioId), eq(valueStreams.configId, cfgId)));
     }

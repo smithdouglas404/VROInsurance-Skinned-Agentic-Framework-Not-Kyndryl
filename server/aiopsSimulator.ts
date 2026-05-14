@@ -1,0 +1,577 @@
+// Task #27 — Deterministic per-tenant AIOps simulator.
+//
+// Implements `IAiopsSource` by deriving synthetic-but-realistic metrics from
+// the existing tenant-scoped tables (services, incidents, deploy_gates,
+// projects, valueStreams). All randomness is seeded from `(configId, key)` so
+// the same tenant always sees the same numbers, which keeps the demo
+// reproducible and tests deterministic.
+//
+// No writes; no caching layer. Endpoints are thin wrappers over these
+// methods so a future real observability provider can drop in without UI
+// changes.
+
+import { storage } from './storage';
+import type { IAiopsSource } from './aiopsSource';
+import type {
+  AiopsResourceAllocation,
+  AiopsAutomation,
+  AiopsValueManagement,
+  AiopsGovernance,
+  AiopsCrossPageSummary,
+  AiopsUtilizationCell,
+  AiopsScalingCallout,
+  AiopsAutomatedTask,
+  AiopsServiceHealthRow,
+  AiopsAdjustment,
+  AiopsValueStreamFlow,
+  AiopsValueStreamHealthChip,
+  AiopsGovernanceTile,
+  Service,
+  Incident,
+  DeployGate,
+  Project,
+} from '@shared/schema';
+
+// ── Deterministic PRNG (mulberry32 + djb2-ish hash) ─────────────────────────
+function hashString(s: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function mulberry32(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6D2B79F5) >>> 0;
+    let r = t;
+    r = Math.imul(r ^ (r >>> 15), r | 1);
+    r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function rng(configId: string, key: string): () => number {
+  return mulberry32(hashString(`${configId}::${key}`));
+}
+
+const ENVIRONMENTS = ['prod', 'staging', 'dev'] as const;
+const TIER_BASE_CPU: Record<string, number> = { 'tier-0': 68, 'tier-1': 54, 'tier-2': 38, 'tier-3': 22 };
+
+// ── Resource Allocation ─────────────────────────────────────────────────────
+function buildUtilization(configId: string, services: Service[]): AiopsUtilizationCell[] {
+  const cells: AiopsUtilizationCell[] = [];
+  for (const svc of services) {
+    for (const env of ENVIRONMENTS) {
+      const r = rng(configId, `util:${svc.id}:${env}`);
+      const baseCpu = TIER_BASE_CPU[svc.tier] ?? 35;
+      const envFactor = env === 'prod' ? 1 : env === 'staging' ? 0.55 : 0.25;
+      const statusBoost = svc.status === 'down' ? 22 : svc.status === 'degraded' ? 12 : 0;
+      const cpuPct = Math.max(2, Math.min(99, Math.round(baseCpu * envFactor + (r() * 30 - 15) + statusBoost)));
+      const memoryPct = Math.max(2, Math.min(99, Math.round(cpuPct * (0.7 + r() * 0.5))));
+      const networkPct = Math.max(1, Math.min(99, Math.round(cpuPct * (0.4 + r() * 0.6))));
+      let status: AiopsUtilizationCell['status'];
+      if (cpuPct >= 80 || memoryPct >= 85) status = 'under-provisioned';
+      else if (cpuPct < 25 && memoryPct < 30 && env === 'prod') status = 'over-provisioned';
+      else if (cpuPct < 15) status = 'over-provisioned';
+      else status = 'optimal';
+      cells.push({
+        serviceId: svc.id,
+        serviceName: svc.name,
+        tier: svc.tier,
+        environment: env,
+        cpuPct,
+        memoryPct,
+        networkPct,
+        status,
+      });
+    }
+  }
+  return cells;
+}
+
+function buildScalingCallouts(configId: string, services: Service[], cells: AiopsUtilizationCell[]): AiopsScalingCallout[] {
+  const out: AiopsScalingCallout[] = [];
+  const byService = new Map<string, AiopsUtilizationCell[]>();
+  for (const c of cells) {
+    const arr = byService.get(c.serviceId) ?? [];
+    arr.push(c);
+    byService.set(c.serviceId, arr);
+  }
+  for (const svc of services) {
+    const svcCells = byService.get(svc.id) ?? [];
+    const prod = svcCells.find(c => c.environment === 'prod');
+    if (!prod) continue;
+    const r = rng(configId, `callout:${svc.id}`);
+    const tierMultiplier = svc.tier === 'tier-0' ? 4200 : svc.tier === 'tier-1' ? 2400 : svc.tier === 'tier-2' ? 1200 : 600;
+    if (prod.status === 'under-provisioned') {
+      out.push({
+        serviceId: svc.id,
+        serviceName: svc.name,
+        recommendation: 'scale-up',
+        rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% sustained — tightening SLO headroom.`,
+        // Negative savings = additional spend, expressed as negative value.
+        estimatedMonthlySavingsUsd: -Math.round(tierMultiplier * (0.6 + r() * 0.5)),
+      });
+    } else if (prod.status === 'over-provisioned') {
+      out.push({
+        serviceId: svc.id,
+        serviceName: svc.name,
+        recommendation: 'scale-down',
+        rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% — sustained over-provisioning across 14 days.`,
+        estimatedMonthlySavingsUsd: Math.round(tierMultiplier * (0.4 + r() * 0.6)),
+      });
+    }
+  }
+  // Sort: positive savings first (scale-down wins), then largest absolute spend.
+  return out.sort((a, b) => b.estimatedMonthlySavingsUsd - a.estimatedMonthlySavingsUsd).slice(0, 12);
+}
+
+function buildTeamEfficiency(configId: string, incidents: Incident[]) {
+  const r = rng(configId, 'team-eff');
+  const sev1 = incidents.filter(i => i.severity === 'sev1').length;
+  const sev2 = incidents.filter(i => i.severity === 'sev2').length;
+  const baseToil = Math.min(70, 22 + sev1 * 5 + sev2 * 2 + r() * 8);
+  const toilPct = Math.round(baseToil);
+  const projectWorkPct = 100 - toilPct;
+  // 12-week trend, ramping from ~35% down to current.
+  const trend: { week: string; toilPct: number }[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const ramp = (11 - i) / 11;
+    const startToil = Math.min(75, baseToil + 12);
+    const wk = Math.round(startToil - (startToil - toilPct) * ramp + (r() * 4 - 2));
+    trend.push({ week: `W-${i.toString().padStart(2, '0')}`, toilPct: Math.max(5, Math.min(85, wk)) });
+  }
+  const summary = toilPct > 50
+    ? `Toil load is elevated (${toilPct}%); recommend offloading routine ops to AIOps automation.`
+    : `Project work dominates (${projectWorkPct}%); automation is reclaiming engineering hours.`;
+  return { toilPct, projectWorkPct, trend, summary };
+}
+
+async function getResourceAllocation(configId: string): Promise<AiopsResourceAllocation> {
+  const [services, incidents] = await Promise.all([
+    storage.getServices(configId),
+    storage.getIncidents(undefined, configId),
+  ]);
+  if (services.length === 0) {
+    return {
+      utilization: [],
+      callouts: [],
+      teamEfficiency: { toilPct: 0, projectWorkPct: 100, trend: [], summary: 'No services registered yet — seed observability to populate utilization.' },
+      totals: { underProvisioned: 0, overProvisioned: 0, optimal: 0, estimatedMonthlySavingsUsd: 0 },
+      empty: true,
+    };
+  }
+  const utilization = buildUtilization(configId, services);
+  const callouts = buildScalingCallouts(configId, services, utilization);
+  const teamEfficiency = buildTeamEfficiency(configId, incidents);
+  const prodCells = utilization.filter(c => c.environment === 'prod');
+  const totals = {
+    underProvisioned: prodCells.filter(c => c.status === 'under-provisioned').length,
+    overProvisioned: prodCells.filter(c => c.status === 'over-provisioned').length,
+    optimal: prodCells.filter(c => c.status === 'optimal').length,
+    estimatedMonthlySavingsUsd: callouts.reduce((s, c) => s + Math.max(0, c.estimatedMonthlySavingsUsd), 0),
+  };
+  return { utilization, callouts, teamEfficiency, totals, empty: false };
+}
+
+// ── Automation & Real-time Insights ─────────────────────────────────────────
+const AUTOMATION_TEMPLATES: Array<Pick<AiopsAutomatedTask, 'title' | 'category' | 'agentSource'>> = [
+  { title: 'Project status auto-rollup',         category: 'status-update',     agentSource: 'planning' },
+  { title: 'Sprint progress sync to PPM',        category: 'progress-sync',     agentSource: 'planning' },
+  { title: 'Incident auto-routing to on-call',   category: 'incident-routing',  agentSource: 'observability' },
+  { title: 'Deploy-gate evidence capture',       category: 'gate-eval',         agentSource: 'governance' },
+  { title: 'Cost anomaly tagging in FinOps',     category: 'data-entry',        agentSource: 'finops' },
+  { title: 'KPI back-fill from telemetry',       category: 'data-entry',        agentSource: 'observability' },
+  { title: 'Risk register auto-update',          category: 'status-update',     agentSource: 'risk' },
+];
+
+function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
+  const r = rng(configId, 'automation');
+  const now = Date.now();
+  return AUTOMATION_TEMPLATES.map((t, i) => {
+    const runs = Math.round(80 + r() * 540);
+    const minutesPerRun = 4 + Math.round(r() * 11);
+    const hours = Math.round((runs * minutesPerRun) / 60);
+    const failed = r() < 0.12;
+    const paused = !failed && r() < 0.08;
+    return {
+      id: `aiops-task-${i}`,
+      title: t.title,
+      category: t.category,
+      status: failed ? 'failed' : paused ? 'paused' : 'running',
+      runsThisMonth: runs,
+      hoursSavedThisMonth: hours,
+      lastRunAt: new Date(now - Math.round(r() * 90 * 60_000)).toISOString(),
+      agentSource: t.agentSource,
+    } satisfies AiopsAutomatedTask;
+  });
+}
+
+function buildServiceHealth(configId: string, services: Service[], incidents: Incident[]): AiopsServiceHealthRow[] {
+  const recentByService = new Map<string, number>();
+  const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  for (const inc of incidents) {
+    const t = inc.startedAt ? new Date(inc.startedAt).getTime() : 0;
+    if (t < cutoff || !inc.serviceId) continue;
+    recentByService.set(inc.serviceId, (recentByService.get(inc.serviceId) ?? 0) + 1);
+  }
+  return services.map(svc => {
+    const r = rng(configId, `health:${svc.id}`);
+    const slo = (svc.slo as Record<string, number> | null) ?? {};
+    const latencyTargetMs = Number(slo.latencyMs ?? 300);
+    const errorRateTarget = Number(slo.errorRate ?? 0.01);
+    const availabilityTarget = Number(slo.availability ?? 0.999);
+    const mul = svc.status === 'down' ? 4.0 : svc.status === 'degraded' ? 1.7 : (0.65 + r() * 0.5);
+    const latencyMs = Math.round(latencyTargetMs * mul);
+    const errorRate = Number((errorRateTarget * mul * (0.5 + r() * 1.4)).toFixed(4));
+    const availDrop = svc.status === 'down' ? 0.04 : svc.status === 'degraded' ? 0.005 : r() * 0.0005;
+    const availability = Number((availabilityTarget - availDrop).toFixed(5));
+    const recentIncidents = recentByService.get(svc.id) ?? 0;
+    const anomaly = svc.status !== 'healthy' || latencyMs > latencyTargetMs * 1.5 || recentIncidents > 0;
+    return {
+      serviceId: svc.id,
+      serviceName: svc.name,
+      tier: svc.tier,
+      status: (svc.status as 'healthy' | 'degraded' | 'down') ?? 'healthy',
+      latencyMs,
+      latencyTargetMs,
+      errorRate,
+      errorRateTarget,
+      availability,
+      availabilityTarget,
+      anomaly,
+      href: `/operational-health?service=${encodeURIComponent(svc.id)}`,
+    } satisfies AiopsServiceHealthRow;
+  }).sort((a, b) => Number(b.anomaly) - Number(a.anomaly) || a.tier.localeCompare(b.tier));
+}
+
+async function getAutomation(configId: string): Promise<AiopsAutomation> {
+  const [services, incidents] = await Promise.all([
+    storage.getServices(configId),
+    storage.getIncidents(undefined, configId),
+  ]);
+  const tasks = buildAutomatedTasks(configId);
+  const health = buildServiceHealth(configId, services, incidents);
+  const totals = {
+    runsThisMonth: tasks.reduce((s, t) => s + t.runsThisMonth, 0),
+    hoursSavedThisMonth: tasks.reduce((s, t) => s + t.hoursSavedThisMonth, 0),
+    runningCount: tasks.filter(t => t.status === 'running').length,
+    failedCount: tasks.filter(t => t.status === 'failed').length,
+  };
+  return { tasks, totals, health, empty: services.length === 0 };
+}
+
+// ── Value Management ────────────────────────────────────────────────────────
+function buildEfficiencyCard(configId: string, incidents: Incident[]) {
+  const r = rng(configId, 'efficiency');
+  const days: { day: string; mttrMinutes: number }[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let baseMttr = 95 + Math.round(r() * 60);
+  for (let i = 89; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
+    const ramp = (89 - i) / 89; // 0..1, today = 1
+    const target = baseMttr - 35 * ramp; // improve by ~35 minutes over the window
+    const mttrMinutes = Math.max(15, Math.round(target + (r() * 18 - 9)));
+    days.push({ day: d.toISOString().slice(0, 10), mttrMinutes });
+  }
+  const currentMttrMinutes = days[days.length - 1].mttrMinutes;
+  const startMttr = days[0].mttrMinutes;
+  const mttrDeltaPct = startMttr === 0 ? 0 : Math.round(((currentMttrMinutes - startMttr) / startMttr) * 100);
+  // Savings scale with incident count and tenant size.
+  const incidentVolume = Math.max(8, incidents.length);
+  const operationalOverheadSavedUsd = Math.round((40_000 + r() * 80_000) + incidentVolume * 1500);
+  const optimizedUtilizationSavedUsd = Math.round(60_000 + r() * 140_000);
+  return {
+    mttrTrend: days,
+    currentMttrMinutes,
+    mttrDeltaPct,
+    operationalOverheadSavedUsd,
+    optimizedUtilizationSavedUsd,
+  };
+}
+
+function buildAdjustments(configId: string, projects: Project[], incidents: Incident[]): AiopsAdjustment[] {
+  const r = rng(configId, 'adjustments');
+  const out: AiopsAdjustment[] = [];
+  // Drive recommendations off real project status for plausibility.
+  const candidates = [...projects].sort((a, b) => {
+    const order = (s: string | null) => (s === 'critical' ? 0 : s === 'at-risk' ? 1 : s === 'delayed' ? 2 : 3);
+    return order(a.status) - order(b.status);
+  }).slice(0, 6);
+  const kinds: AiopsAdjustment['kind'][] = ['scope-cut', 'resource-reallocation', 'schedule-shift'];
+  candidates.forEach((p, i) => {
+    const kind = kinds[i % kinds.length];
+    const sev1 = incidents.filter(inc => inc.severity === 'sev1').length;
+    const signal = (p.status === 'critical' || p.status === 'at-risk')
+      ? `Linked services breaching SLO; ${sev1} Sev-1 in last 30d`
+      : 'Predictability < 60% on linked epics';
+    out.push({
+      id: `aiops-adj-${i}-${p.id.slice(0, 8)}`,
+      kind,
+      title: kind === 'scope-cut'
+        ? `Defer non-critical scope on ${p.name}`
+        : kind === 'resource-reallocation'
+          ? `Rebalance squad capacity for ${p.name}`
+          : `Shift release window for ${p.name}`,
+      rationale: kind === 'scope-cut'
+        ? 'Trim 18% of scope to land within the operational risk envelope.'
+        : kind === 'resource-reallocation'
+          ? 'Move 2 engineers from supporting workstream to fortify the at-risk path.'
+          : 'Push GA by 2 weeks to absorb residual incident risk; pre-prod rehearsal added.',
+      triggeringSignal: signal,
+      projectId: p.id,
+      projectName: p.name,
+      recommendedAt: new Date(Date.now() - Math.round(r() * 6 * 24 * 60 * 60 * 1000)).toISOString(),
+    });
+  });
+  if (out.length === 0) {
+    // Ensure non-empty content even when there are no projects.
+    out.push({
+      id: 'aiops-adj-default',
+      kind: 'schedule-shift',
+      title: 'No active initiatives — recommendation queue idle',
+      rationale: 'Connect projects to populate proactive adjustments.',
+      triggeringSignal: 'no-portfolio-data',
+      projectId: null,
+      projectName: null,
+      recommendedAt: new Date().toISOString(),
+    });
+  }
+  return out;
+}
+
+function buildIncidentResolution(configId: string, services: Service[], incidents: Incident[]) {
+  const r = rng(configId, 'incident-res');
+  const proactiveCount = Math.round(8 + r() * 18);
+  const reactiveCount = Math.max(0, incidents.length);
+  const downtimeMinutesAvoided = Math.round(120 + r() * 480 + proactiveCount * 25);
+  const incidentsByService = new Map<string, number>();
+  for (const inc of incidents) {
+    if (!inc.serviceId) continue;
+    incidentsByService.set(inc.serviceId, (incidentsByService.get(inc.serviceId) ?? 0) + (inc.severity === 'sev1' ? 3 : inc.severity === 'sev2' ? 2 : 1));
+  }
+  const topRiskServices = services.map(svc => {
+    const tierFactor = svc.tier === 'tier-0' ? 30 : svc.tier === 'tier-1' ? 20 : svc.tier === 'tier-2' ? 10 : 4;
+    const statusFactor = svc.status === 'down' ? 35 : svc.status === 'degraded' ? 18 : 0;
+    const incidentFactor = Math.min(40, (incidentsByService.get(svc.id) ?? 0) * 6);
+    const noise = rng(configId, `risk:${svc.id}`)() * 8;
+    const riskScore = Math.max(0, Math.min(100, Math.round(tierFactor + statusFactor + incidentFactor + noise)));
+    return {
+      serviceId: svc.id,
+      serviceName: svc.name,
+      tier: svc.tier,
+      riskScore,
+      href: `/operational-health?service=${encodeURIComponent(svc.id)}`,
+    };
+  }).sort((a, b) => b.riskScore - a.riskScore).slice(0, 5);
+  return { proactiveCount, reactiveCount, downtimeMinutesAvoided, topRiskServices };
+}
+
+interface MinimalValueStream {
+  id: string;
+  name: string;
+}
+
+// `gateFailureRate` is the share of recent deploy_gates that did not pass for
+// the project(s) attached to this stream — it shifts a green stream to amber
+// and an amber one to red regardless of incident volume.
+function buildValueStreamFlows(
+  configId: string,
+  valueStreams: MinimalValueStream[],
+  projects: Project[],
+  incidents: Incident[],
+  gateFailureRate: number,
+): AiopsValueStreamFlow[] {
+  if (valueStreams.length === 0) return [];
+  const sev1 = incidents.filter(i => i.severity === 'sev1').length;
+  return valueStreams.map((vs, i) => {
+    const localR = rng(configId, `vsm:${vs.id}`);
+    const projectsOnStream = Math.max(1, Math.round(projects.length / Math.max(1, valueStreams.length)));
+    const leadTimeDays = Math.max(3, Math.round(8 + localR() * 22 + sev1 * 1.2 + gateFailureRate * 14));
+    const throughputPerWeek = Math.max(1, Math.round(2 + localR() * 6));
+    const measurableBusinessValueUsd = Math.round((1.2 + localR() * 4.5) * 1_000_000 * projectsOnStream);
+    let health: 'green' | 'amber' | 'red';
+    if (leadTimeDays > 28 || (sev1 > 2 && i % 2 === 0) || gateFailureRate > 0.4) health = 'red';
+    else if (leadTimeDays > 18 || sev1 > 0 || gateFailureRate > 0.2) health = 'amber';
+    else health = 'green';
+    return {
+      valueStreamId: vs.id,
+      name: vs.name,
+      leadTimeDays,
+      throughputPerWeek,
+      measurableBusinessValueUsd,
+      health,
+      href: `/vro-framework?stream=${encodeURIComponent(vs.id)}`,
+    };
+  });
+}
+
+// A deploy_gate is "failing" when the agent decided to hold or block the
+// release (per shared/schema.ts deploy_gates.decision = proceed|hold|block).
+// We additionally treat any high-risk proceed (riskScore >= 70) as a "near
+// miss" because it would have been a hold under stricter policy.
+function computeGateFailureRate(gates: DeployGate[]): number {
+  if (gates.length === 0) return 0;
+  const failed = gates.filter(g =>
+    g.decision === 'hold' || g.decision === 'block' || (g.decision === 'proceed' && (g.riskScore ?? 0) >= 70),
+  ).length;
+  return failed / gates.length;
+}
+
+async function getValueManagement(configId: string): Promise<AiopsValueManagement> {
+  const [services, incidents, projects, valueStreams, gates] = await Promise.all([
+    storage.getServices(configId),
+    storage.getIncidents(undefined, configId),
+    storage.getProjects(configId),
+    storage.getValueStreams(undefined, configId),
+    storage.getDeployGates(configId),
+  ]);
+  const gateFailureRate = computeGateFailureRate(gates);
+  const efficiency = buildEfficiencyCard(configId, incidents);
+  const adjustments = buildAdjustments(configId, projects, incidents);
+  const incidentResolution = buildIncidentResolution(configId, services, incidents);
+  const valueStreamFlows = buildValueStreamFlows(
+    configId,
+    valueStreams.map(vs => ({ id: vs.id, name: vs.name })),
+    projects,
+    incidents,
+    gateFailureRate,
+  );
+  return {
+    efficiency,
+    decisions: { adjustments },
+    incidentResolution,
+    strategicAlignment: { valueStreams: valueStreamFlows },
+    empty: services.length === 0 && projects.length === 0 && incidents.length === 0 && gates.length === 0,
+  };
+}
+
+// ── Governance tiles ────────────────────────────────────────────────────────
+async function getGovernance(configId: string): Promise<AiopsGovernance> {
+  const [services, incidents, gates] = await Promise.all([
+    storage.getServices(configId),
+    storage.getIncidents(undefined, configId),
+    storage.getDeployGates(configId),
+  ]);
+  const gateFailureRate = computeGateFailureRate(gates);
+  // Data Quality reuses the existing audit score where available.
+  let dqScore = 0;
+  let dqEvidence = ['No data-quality audit yet — run the white-label audit to populate this tile.'];
+  try {
+    const mod = await import('./whiteLabelWizard');
+    if (typeof mod.runDataQualityAudit === 'function') {
+      const audit = await mod.runDataQualityAudit(configId) as unknown as { score?: number; issues?: Array<{ severity?: string; message?: string }> };
+      if (audit && typeof audit.score === 'number') {
+        dqScore = Math.round(audit.score);
+        const issues = Array.isArray(audit.issues) ? audit.issues : [];
+        dqEvidence = issues.slice(0, 3).map(i => i.message || `${i.severity || 'issue'}`);
+        if (dqEvidence.length === 0) dqEvidence = [`Data-quality audit score: ${dqScore}/100`];
+      }
+    }
+  } catch {
+    // best-effort; fall through with default tile content
+  }
+  const dqStatus: 'green' | 'amber' | 'red' = dqScore >= 80 ? 'green' : dqScore >= 60 ? 'amber' : 'red';
+
+  // Skill-gap: derive from automation coverage proxy (more services + degraded
+  // status implies stretched skill coverage).
+  const r = rng(configId, 'gov');
+  const degraded = services.filter(s => s.status === 'degraded' || s.status === 'down').length;
+  const skillScore = Math.max(20, Math.min(95, Math.round(85 - degraded * 4 - r() * 10)));
+  const skillStatus: 'green' | 'amber' | 'red' = skillScore >= 75 ? 'green' : skillScore >= 55 ? 'amber' : 'red';
+
+  // Cultural shift: proxy = recent incident response cadence + deploy-gate
+  // discipline. A high gate failure rate means teams are still pushing risky
+  // changes despite signals, which dampens cultural-shift score.
+  const sev1 = incidents.filter(i => i.severity === 'sev1').length;
+  const cultureScore = Math.max(25, Math.min(95, Math.round(80 - sev1 * 5 - gateFailureRate * 25 - r() * 8)));
+  const cultureStatus: 'green' | 'amber' | 'red' = cultureScore >= 75 ? 'green' : cultureScore >= 55 ? 'amber' : 'red';
+
+  // Tool sprawl: proxy = service count / typical tooling per tier.
+  const sprawlScore = services.length === 0 ? 50 : Math.max(25, Math.min(95, Math.round(95 - Math.max(0, services.length - 12) * 3 - r() * 6)));
+  const sprawlStatus: 'green' | 'amber' | 'red' = sprawlScore >= 75 ? 'green' : sprawlScore >= 55 ? 'amber' : 'red';
+
+  const tiles: AiopsGovernanceTile[] = [
+    {
+      key: 'data-quality',
+      label: 'Data Quality',
+      status: dqStatus,
+      score: dqScore,
+      summary: dqScore >= 80 ? 'Telemetry and portfolio inputs are within tolerance.' : 'Audit found data gaps that may bias AIOps signals.',
+      evidence: dqEvidence,
+    },
+    {
+      key: 'skill-gap',
+      label: 'Skill Gap',
+      status: skillStatus,
+      score: skillScore,
+      summary: skillScore >= 75
+        ? 'On-call coverage and SRE runbook ownership are healthy.'
+        : 'Service coverage exceeds current SRE bandwidth — schedule training or hire.',
+      evidence: [`${services.length} services in scope`, `${degraded} currently degraded/down`],
+    },
+    {
+      key: 'cultural-shift',
+      label: 'Cultural Shift',
+      status: cultureStatus,
+      score: cultureScore,
+      summary: cultureScore >= 75
+        ? 'Teams adopting blameless post-mortems and AIOps-first triage.'
+        : 'Sev-1 cadence is straining cultural change momentum; revisit comms cadence.',
+      evidence: [
+        `${sev1} Sev-1 in last window`,
+        `${gates.length} deploy gates evaluated, ${Math.round(gateFailureRate * 100)}% blocked or held`,
+      ],
+    },
+    {
+      key: 'tool-sprawl',
+      label: 'Tool Sprawl',
+      status: sprawlStatus,
+      score: sprawlScore,
+      summary: sprawlScore >= 75
+        ? 'Tooling stack is consolidated; observability is a single pane.'
+        : 'Multiple overlapping tools detected; consolidation opportunity exists.',
+      evidence: [`${services.length} services across stack`, 'Consider rationalising APM + logging'],
+    },
+  ];
+  return { tiles };
+}
+
+// ── Cross-page summary ──────────────────────────────────────────────────────
+async function getCrossPageSummary(configId: string): Promise<AiopsCrossPageSummary> {
+  const [resourceAllocation, valueMgmt] = await Promise.all([
+    getResourceAllocation(configId),
+    getValueManagement(configId),
+  ]);
+  const valueStreamHealth: AiopsValueStreamHealthChip[] = valueMgmt.strategicAlignment.valueStreams.map(vs => ({
+    valueStreamId: vs.valueStreamId,
+    name: vs.name,
+    health: vs.health,
+    signal: vs.health === 'red'
+      ? `Lead time ${vs.leadTimeDays}d exceeds target — incident pressure on linked services`
+      : vs.health === 'amber'
+        ? `Lead time ${vs.leadTimeDays}d trending late; recent SLO drift`
+        : `Flow healthy; throughput ${vs.throughputPerWeek}/wk`,
+  }));
+  return {
+    infrastructureOptimization: {
+      callouts: resourceAllocation.callouts,
+      estimatedMonthlySavingsUsd: resourceAllocation.totals.estimatedMonthlySavingsUsd,
+    },
+    proactiveAdjustments: {
+      adjustments: valueMgmt.decisions.adjustments,
+    },
+    valueStreamHealth,
+    empty: resourceAllocation.empty && valueMgmt.empty && valueStreamHealth.length === 0,
+  };
+}
+
+export const aiopsSimulator: IAiopsSource = {
+  getResourceAllocation,
+  getAutomation,
+  getValueManagement,
+  getGovernance,
+  getCrossPageSummary,
+};

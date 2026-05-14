@@ -9540,6 +9540,68 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
+  // ──────────────────────────────────────────────────────────────────────
+  // Task #27 — AIOps & Observability PPM Suite (read-only).
+  // Thin wrappers around the `IAiopsSource` adapter (`aiopsSimulator` v1).
+  // Every endpoint resolves the tenant from `x-config-id` via
+  // `getRequestConfigId(req)`; the simulator only reads via `storage.*`
+  // tenant-scoped read methods so cross-tenant leaks are impossible.
+  // ──────────────────────────────────────────────────────────────────────
+  app.get("/api/aiops/resource-allocation", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { aiopsSimulator } = await import("./aiopsSimulator");
+      res.json(await aiopsSimulator.getResourceAllocation(cfgId));
+    } catch (e: any) {
+      console.error("AIOps resource-allocation error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute resource allocation" });
+    }
+  });
+
+  app.get("/api/aiops/automation", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { aiopsSimulator } = await import("./aiopsSimulator");
+      res.json(await aiopsSimulator.getAutomation(cfgId));
+    } catch (e: any) {
+      console.error("AIOps automation error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute automation view" });
+    }
+  });
+
+  app.get("/api/aiops/value-management", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { aiopsSimulator } = await import("./aiopsSimulator");
+      res.json(await aiopsSimulator.getValueManagement(cfgId));
+    } catch (e: any) {
+      console.error("AIOps value-management error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute value management view" });
+    }
+  });
+
+  app.get("/api/aiops/governance", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { aiopsSimulator } = await import("./aiopsSimulator");
+      res.json(await aiopsSimulator.getGovernance(cfgId));
+    } catch (e: any) {
+      console.error("AIOps governance error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute governance tiles" });
+    }
+  });
+
+  app.get("/api/aiops/cross-page-summary", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { aiopsSimulator } = await import("./aiopsSimulator");
+      res.json(await aiopsSimulator.getCrossPageSummary(cfgId));
+    } catch (e: any) {
+      console.error("AIOps cross-page-summary error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute cross-page summary" });
+    }
+  });
+
   app.post("/api/observability/seed", isAuthenticated, async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);

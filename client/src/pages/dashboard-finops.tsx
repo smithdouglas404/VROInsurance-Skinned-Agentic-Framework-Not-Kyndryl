@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { AgentSidebar, MobileMenuButton } from '@/components/AgentSidebar';
 import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
+import { InfrastructureOptimizationCard } from '@/components/aiops/AiopsCrossPageCards';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
@@ -507,6 +508,8 @@ export default function FinOpsDashboard() {
               </Card>
 
               <CrossAgentCollaboration />
+
+              <InfrastructureOptimizationCard />
             </DashboardShell>
           )}
         </main>

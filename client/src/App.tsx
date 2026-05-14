@@ -42,6 +42,7 @@ import ProjectDetailPage from "@/pages/ProjectDetailPage";
 import ProjectIngestionPage from "@/pages/ProjectIngestionPage";
 import AgentCommandCenterPage from "@/pages/AgentCommandCenterPage";
 import OperationalHealthPage from "@/pages/OperationalHealthPage";
+import AiopsObservabilityPage from "@/pages/AiopsObservabilityPage";
 import MCPConfigPage from "@/pages/MCPConfigPage";
 import SettingsPage from "@/pages/SettingsPage";
 import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
@@ -77,6 +78,7 @@ function Router() {
       <Route path="/ingestion" component={ProjectIngestionPage} />
       <Route path="/command-center" component={AgentCommandCenterPage} />
       <Route path="/operational-health" component={OperationalHealthPage} />
+      <Route path="/aiops-observability" component={AiopsObservabilityPage} />
       <Route path="/mcp-config" component={MCPConfigPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />

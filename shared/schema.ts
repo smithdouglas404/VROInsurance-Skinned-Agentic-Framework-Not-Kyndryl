@@ -2437,3 +2437,205 @@ export const businessCaseAiopsSchema = z.object({
   }),
 });
 export type BusinessCaseAiops = z.infer<typeof businessCaseAiopsSchema>;
+
+// ============================================================================
+// AIOps & Observability PPM Suite (Task #27) — read-only computed views.
+// No new tables. All shapes derived deterministically from existing
+// services / incidents / deploy_gates / projects within a tenant by
+// `server/aiopsSimulator.ts` (which implements `IAiopsSource`).
+// ============================================================================
+
+// ── Optimized Resource Allocation ───────────────────────────────────────────
+export const aiopsUtilizationCellSchema = z.object({
+  serviceId: z.string(),
+  serviceName: z.string(),
+  tier: z.string(),
+  environment: z.enum(['prod', 'staging', 'dev']),
+  cpuPct: z.number().min(0).max(100),
+  memoryPct: z.number().min(0).max(100),
+  networkPct: z.number().min(0).max(100),
+  status: z.enum(['under-provisioned', 'optimal', 'over-provisioned']),
+});
+export type AiopsUtilizationCell = z.infer<typeof aiopsUtilizationCellSchema>;
+
+export const aiopsScalingCalloutSchema = z.object({
+  serviceId: z.string(),
+  serviceName: z.string(),
+  recommendation: z.enum(['scale-up', 'scale-down', 'hold']),
+  rationale: z.string(),
+  estimatedMonthlySavingsUsd: z.number(),
+});
+export type AiopsScalingCallout = z.infer<typeof aiopsScalingCalloutSchema>;
+
+export const aiopsTeamEfficiencySchema = z.object({
+  toilPct: z.number().min(0).max(100),
+  projectWorkPct: z.number().min(0).max(100),
+  trend: z.array(z.object({
+    week: z.string(),    // ISO week label (e.g. 'W-11')
+    toilPct: z.number().min(0).max(100),
+  })),
+  // Free-form qualitative summary the UI can show under the trend chart.
+  summary: z.string(),
+});
+export type AiopsTeamEfficiency = z.infer<typeof aiopsTeamEfficiencySchema>;
+
+export const aiopsResourceAllocationSchema = z.object({
+  utilization: z.array(aiopsUtilizationCellSchema),
+  callouts: z.array(aiopsScalingCalloutSchema),
+  teamEfficiency: aiopsTeamEfficiencySchema,
+  totals: z.object({
+    underProvisioned: z.number(),
+    overProvisioned: z.number(),
+    optimal: z.number(),
+    estimatedMonthlySavingsUsd: z.number(),
+  }),
+  empty: z.boolean(),
+});
+export type AiopsResourceAllocation = z.infer<typeof aiopsResourceAllocationSchema>;
+
+// ── Automated Task Management & Real-Time Insights ──────────────────────────
+export const aiopsAutomatedTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category: z.enum(['status-update', 'progress-sync', 'data-entry', 'incident-routing', 'gate-eval']),
+  status: z.enum(['running', 'paused', 'failed']),
+  runsThisMonth: z.number(),
+  hoursSavedThisMonth: z.number(),
+  lastRunAt: z.string(),     // ISO timestamp
+  agentSource: z.string(),   // observability | finops | governance | …
+});
+export type AiopsAutomatedTask = z.infer<typeof aiopsAutomatedTaskSchema>;
+
+export const aiopsServiceHealthRowSchema = z.object({
+  serviceId: z.string(),
+  serviceName: z.string(),
+  tier: z.string(),
+  status: z.enum(['healthy', 'degraded', 'down']),
+  latencyMs: z.number(),
+  latencyTargetMs: z.number(),
+  errorRate: z.number(),
+  errorRateTarget: z.number(),
+  availability: z.number(),
+  availabilityTarget: z.number(),
+  anomaly: z.boolean(),
+  href: z.string(),
+});
+export type AiopsServiceHealthRow = z.infer<typeof aiopsServiceHealthRowSchema>;
+
+export const aiopsAutomationSchema = z.object({
+  tasks: z.array(aiopsAutomatedTaskSchema),
+  totals: z.object({
+    runsThisMonth: z.number(),
+    hoursSavedThisMonth: z.number(),
+    runningCount: z.number(),
+    failedCount: z.number(),
+  }),
+  health: z.array(aiopsServiceHealthRowSchema),
+  empty: z.boolean(),
+});
+export type AiopsAutomation = z.infer<typeof aiopsAutomationSchema>;
+
+// ── Value Management (4 sub-cards) ──────────────────────────────────────────
+export const aiopsEfficiencyCardSchema = z.object({
+  mttrTrend: z.array(z.object({
+    day: z.string(),       // ISO date 'YYYY-MM-DD'
+    mttrMinutes: z.number(),
+  })),
+  currentMttrMinutes: z.number(),
+  mttrDeltaPct: z.number(),                 // negative = improving
+  operationalOverheadSavedUsd: z.number(),
+  optimizedUtilizationSavedUsd: z.number(),
+});
+export type AiopsEfficiencyCard = z.infer<typeof aiopsEfficiencyCardSchema>;
+
+export const aiopsAdjustmentSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['scope-cut', 'resource-reallocation', 'schedule-shift']),
+  title: z.string(),
+  rationale: z.string(),
+  triggeringSignal: z.string(),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  recommendedAt: z.string(),                // ISO timestamp
+});
+export type AiopsAdjustment = z.infer<typeof aiopsAdjustmentSchema>;
+
+export const aiopsIncidentResolutionCardSchema = z.object({
+  proactiveCount: z.number(),
+  reactiveCount: z.number(),
+  downtimeMinutesAvoided: z.number(),
+  topRiskServices: z.array(z.object({
+    serviceId: z.string(),
+    serviceName: z.string(),
+    tier: z.string(),
+    riskScore: z.number().min(0).max(100),
+    href: z.string(),
+  })),
+});
+export type AiopsIncidentResolutionCard = z.infer<typeof aiopsIncidentResolutionCardSchema>;
+
+export const aiopsValueStreamFlowSchema = z.object({
+  valueStreamId: z.string(),
+  name: z.string(),
+  leadTimeDays: z.number(),
+  throughputPerWeek: z.number(),
+  measurableBusinessValueUsd: z.number(),
+  health: z.enum(['green', 'amber', 'red']),
+  href: z.string(),
+});
+export type AiopsValueStreamFlow = z.infer<typeof aiopsValueStreamFlowSchema>;
+
+export const aiopsValueManagementSchema = z.object({
+  efficiency: aiopsEfficiencyCardSchema,
+  decisions: z.object({
+    adjustments: z.array(aiopsAdjustmentSchema),
+  }),
+  incidentResolution: aiopsIncidentResolutionCardSchema,
+  strategicAlignment: z.object({
+    valueStreams: z.array(aiopsValueStreamFlowSchema),
+  }),
+  empty: z.boolean(),
+});
+export type AiopsValueManagement = z.infer<typeof aiopsValueManagementSchema>;
+
+// ── Challenges & Governance ─────────────────────────────────────────────────
+export const aiopsGovernanceTileSchema = z.object({
+  key: z.enum(['data-quality', 'skill-gap', 'cultural-shift', 'tool-sprawl']),
+  label: z.string(),
+  status: z.enum(['green', 'amber', 'red']),
+  score: z.number().min(0).max(100),
+  summary: z.string(),
+  evidence: z.array(z.string()),
+});
+export type AiopsGovernanceTile = z.infer<typeof aiopsGovernanceTileSchema>;
+
+export const aiopsGovernanceSchema = z.object({
+  tiles: z.array(aiopsGovernanceTileSchema),
+});
+export type AiopsGovernance = z.infer<typeof aiopsGovernanceSchema>;
+
+// ── Cross-page widget summary (FinOps / Planning / Value Streams chip) ──────
+export const aiopsValueStreamHealthChipSchema = z.object({
+  valueStreamId: z.string(),
+  name: z.string(),
+  health: z.enum(['green', 'amber', 'red']),
+  signal: z.string(),
+});
+export type AiopsValueStreamHealthChip = z.infer<typeof aiopsValueStreamHealthChipSchema>;
+
+export const aiopsCrossPageSummarySchema = z.object({
+  // FinOps card payload (subset of resource-allocation)
+  infrastructureOptimization: z.object({
+    callouts: z.array(aiopsScalingCalloutSchema),
+    estimatedMonthlySavingsUsd: z.number(),
+  }),
+  // Planning card payload (subset of value-management.decisions)
+  proactiveAdjustments: z.object({
+    adjustments: z.array(aiopsAdjustmentSchema),
+  }),
+  // Value Streams chip payload, keyed by valueStreamId
+  valueStreamHealth: z.array(aiopsValueStreamHealthChipSchema),
+  empty: z.boolean(),
+});
+export type AiopsCrossPageSummary = z.infer<typeof aiopsCrossPageSummarySchema>;
+

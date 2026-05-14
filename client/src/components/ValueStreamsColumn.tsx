@@ -5,6 +5,7 @@ import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, Use
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/formatters";
+import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 
 interface ImpactedMetric {
   id: string;
@@ -144,10 +145,13 @@ function StreamCard({ vs }: { vs: ValueStreamCard }) {
             </p>
           )}
         </div>
-        <Badge variant="outline" className={cn("text-[10px] capitalize gap-1", h.chip)}>
-          {h.icon}
-          {h.label}
-        </Badge>
+        <div className="flex items-center gap-1 shrink-0">
+          <OpsHealthChip valueStreamId={vs.id} name={vs.name} />
+          <Badge variant="outline" className={cn("text-[10px] capitalize gap-1", h.chip)}>
+            {h.icon}
+            {h.label}
+          </Badge>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5 text-center">
