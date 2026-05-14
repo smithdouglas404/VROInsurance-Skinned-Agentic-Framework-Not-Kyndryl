@@ -2811,16 +2811,31 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return true;
       });
 
-      const { estimateOpsRiskWithLlm } = await import("./businessCaseAiops");
+      const { estimateOpsRiskBatch, estimateOpsRiskWithLlm } = await import("./businessCaseAiops");
       const { db } = await import("./db");
       const { businessCases } = await import("@shared/schema");
       const { eq, and } = await import("drizzle-orm");
 
       const results: Array<{ id: string; name: string; score: number; verdict: string; ok: boolean; error?: string }> = [];
-      // Sequential to keep API rate-limit friendly; each call is ~1.5s.
+
+      // Comparative batch call — Claude differentiates all cases in one pass so
+      // scores spread across 0-100 instead of clustering at bucket midpoints.
+      let estimates: Map<string, Awaited<ReturnType<typeof estimateOpsRiskWithLlm>>> = new Map();
+      let batchError: string | null = null;
+      if (targets.length > 0) {
+        try {
+          estimates = await estimateOpsRiskBatch(targets, companyName);
+        } catch (e: any) {
+          batchError = e?.message ?? String(e);
+          console.error("Batch ops-risk estimate failed, falling back per-case:", batchError);
+        }
+      }
+
       for (const bc of targets) {
         try {
-          const est = await estimateOpsRiskWithLlm(bc, companyName);
+          let est = estimates.get(bc.id);
+          // Per-case fallback only if the batch dropped this id or failed entirely.
+          if (!est) est = await estimateOpsRiskWithLlm(bc, companyName);
           await db.update(businessCases)
             .set({ aiopsLlmEstimate: est as any })
             .where(and(eq(businessCases.id, bc.id), eq(businessCases.configId, cfgId)));

@@ -77,6 +77,28 @@ const LlmEstimateSchema = z.object({
   capacityMultiplier: z.number().optional().default(1.2),
 });
 
+// Batch (comparative) schema — Claude scores ALL eligible cases in one call so
+// it can differentiate them relative to each other instead of anchoring every
+// case at the bucket midpoint (the failure mode that produced 58/58/58/72/72).
+const LlmBatchItemSchema = z.object({
+  businessCaseId: z.string(),
+  operationalRiskScore: z.number(),
+  verdict: z.enum(['proceed', 're-evaluate', 'redesign']).catch('re-evaluate'),
+  sev1Count: z.number().optional().default(0),
+  sev2Count: z.number().optional().default(0),
+  sev3Count: z.number().optional().default(0),
+  blockedDeployRate: z.number().optional().default(0),
+  sloBreaches: z.number().optional().default(0),
+  sloHeadroom: z.number().optional().default(0.3),
+  feasibility: z.enum(['feasible', 'tight', 'infeasible']).catch('tight'),
+  drivers: z.array(z.string()).optional().default([]),
+  rationale: z.string().optional().default(''),
+  capacityMultiplier: z.number().optional().default(1.2),
+});
+const LlmBatchSchema = z.object({
+  estimates: z.array(LlmBatchItemSchema),
+});
+
 export type LlmOpsRiskEstimate = z.infer<typeof LlmEstimateSchema> & {
   modelUsed: string;
   estimatedAt: string;
@@ -176,6 +198,128 @@ export async function estimateOpsRiskWithLlm(
     modelUsed: ESTIMATE_MODEL,
     estimatedAt: new Date().toISOString(),
   };
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// COMPARATIVE batch estimator — preferred path. Scores every eligible case in
+// a single LLM call so the model can spread scores across the 0-100 range
+// instead of anchoring each isolated call at the bucket midpoint. The prompt
+// explicitly forbids clustering and round multiples.
+// ────────────────────────────────────────────────────────────────────────────
+type BatchInput = Pick<BusinessCase, 'id' | 'name' | 'description' | 'category' | 'divisionName' | 'investment' | 'riskLevel' | 'regulatoryImpact' | 'linkedProjects' | 'healthFlags' | 'governanceStage'>;
+
+export async function estimateOpsRiskBatch(
+  cases: BatchInput[],
+  companyName?: string,
+): Promise<Map<string, LlmOpsRiskEstimate>> {
+  if (cases.length === 0) return new Map();
+
+  const caseBlocks = cases.map((bc, i) => {
+    const linkedNames = Array.isArray(bc.linkedProjects)
+      ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [];
+    const flags = Array.isArray(bc.healthFlags)
+      ? (bc.healthFlags as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [];
+    return [
+      `--- CASE ${i + 1} ---`,
+      `id: ${bc.id}`,
+      `name: ${bc.name}`,
+      bc.description ? `description: ${bc.description}` : null,
+      bc.category ? `category: ${bc.category}` : null,
+      bc.divisionName ? `business_unit: ${bc.divisionName}` : null,
+      bc.investment ? `investment: ${bc.investment}` : null,
+      bc.riskLevel ? `self_reported_risk: ${bc.riskLevel}` : null,
+      bc.regulatoryImpact ? `regulatory_impact: ${bc.regulatoryImpact}` : null,
+      bc.governanceStage ? `governance_stage: ${bc.governanceStage}` : null,
+      flags.length ? `health_flags: ${flags.join(', ')}` : null,
+      linkedNames.length ? `linked_initiatives: ${linkedNames.join('; ')}` : null,
+    ].filter(Boolean).join('\n');
+  }).join('\n\n');
+
+  const prompt = [
+    `You are a senior operational-risk analyst scoring a portfolio of business cases for ${companyName ?? 'an enterprise'}.`,
+    `You will score ALL ${cases.length} cases below in a single comparative pass — they are competing for the same operational capacity, so your scores must spread across the 0–100 range to reflect REAL relative differences.`,
+    ``,
+    `SCORING SCALE (use the FULL range — do NOT cluster):`,
+    `  0–25  proceed       — boring, well-understood work; SRE/platform headroom is comfortable.`,
+    `  26–45 proceed/early — material but routine ops complexity (single-region, mature tech).`,
+    `  46–60 re-evaluate   — moderate ops complexity (multi-system integration, single regulator).`,
+    `  61–75 redesign      — high ops risk (multi-jurisdiction, GenAI hallucination blast, capital-treatment gates, novel data flows).`,
+    `  76–95 redesign      — severe ops risk (multi-regulator + novel + cross-border + acquisition integration).`,
+    `  96–100 redesign     — extreme (national-scale customer impact + multiple Sev-1 patterns expected).`,
+    ``,
+    `HARD RULES — failure to follow these means your output is invalid:`,
+    `  1. NO TWO CASES may receive the same operationalRiskScore. Spread them out.`,
+    `  2. The spread between the lowest and highest score MUST be at least 30 points.`,
+    `  3. AVOID round multiples of 5 (50, 55, 60, 65, 70, 75) unless rigorously justified — prefer numbers like 47, 52, 58, 63, 71, 79, 84.`,
+    `  4. Each case's score must be specifically defensible from its own attributes — not a generic average for its category.`,
+    `  5. The drivers[] array MUST cite at least one specific attribute of THIS case (regulator, jurisdiction count, technology, fan-out count, capital treatment, etc.) — not generic platitudes.`,
+    ``,
+    `DIFFERENTIATING SIGNALS to consider per case:`,
+    `  - Number of distinct regulators / jurisdictions (1 = lower, 4+ = much higher)`,
+    `  - Investment size relative to division capacity (small = lower delivery risk, mega = higher coordination risk)`,
+    `  - Technology novelty (vendor SaaS = lower, custom GenAI = much higher)`,
+    `  - Customer-facing vs back-office (back-office failures contained, customer-facing failures escalate)`,
+    `  - Acquisition / consolidation dependency (M&A integration windows compress timelines and add data-migration risk)`,
+    `  - Capital / treasury / actuarial validation gates (these add hard regulatory pre-approval cycles)`,
+    `  - Distribution complexity (national vs regional vs single-channel)`,
+    `  - Data sensitivity (PII / health / financial / cross-border transfer)`,
+    ``,
+    `For EACH case also estimate over a typical 90-day window:`,
+    `  - sev1Count, sev2Count, sev3Count: realistic incident counts (vary widely by case profile)`,
+    `  - blockedDeployRate: 0..1`,
+    `  - sloBreaches: number of services likely to breach SLO`,
+    `  - sloHeadroom: 0..1 (remaining error/latency budget on tightest service)`,
+    `  - feasibility: 'feasible' | 'tight' | 'infeasible'`,
+    `  - capacityMultiplier: 1.0..2.0`,
+    `  - drivers: 2–5 specific bullet phrases citing THIS case's attributes`,
+    `  - rationale: one paragraph grounded in industry experience with this exact kind of initiative at this scale`,
+    ``,
+    `BUSINESS CASES TO SCORE:`,
+    ``,
+    caseBlocks,
+    ``,
+    `Return ONE estimate per case, keyed by businessCaseId. Verify your output: every score must be unique, span at least 30 points, and avoid round multiples of 5 where possible.`,
+  ].join('\n');
+
+  const result = await generateObject({
+    model: getAnthropicClient()(ESTIMATE_MODEL),
+    schema: LlmBatchSchema,
+    prompt,
+    maxOutputTokens: 8000,
+    providerOptions: {
+      anthropic: { structuredOutputMode: 'jsonTool' },
+    },
+  });
+
+  const now = new Date().toISOString();
+  const out = new Map<string, LlmOpsRiskEstimate>();
+  for (const item of result.object.estimates) {
+    const score = clamp(Math.round(item.operationalRiskScore), 0, 100);
+    const verdict: BusinessCaseAiops['selection']['verdict'] =
+      item.verdict ?? (score >= 65 ? 'redesign' : score >= 30 ? 're-evaluate' : 'proceed');
+    const drivers = (item.drivers && item.drivers.length > 0) ? item.drivers.slice(0, 6) : [
+      'LLM-estimated operational risk for a project of this profile',
+    ];
+    out.set(item.businessCaseId, {
+      operationalRiskScore: score,
+      verdict,
+      sev1Count: Math.max(0, Math.round(item.sev1Count ?? 0)),
+      sev2Count: Math.max(0, Math.round(item.sev2Count ?? 0)),
+      sev3Count: Math.max(0, Math.round(item.sev3Count ?? 0)),
+      blockedDeployRate: clamp01(item.blockedDeployRate ?? 0),
+      sloBreaches: Math.max(0, Math.round(item.sloBreaches ?? 0)),
+      sloHeadroom: clamp01(item.sloHeadroom ?? 0.3),
+      feasibility: item.feasibility,
+      drivers,
+      rationale: item.rationale || `LLM-estimated risk: ${score}/100 (${verdict})`,
+      capacityMultiplier: Math.max(1, Math.min(2, item.capacityMultiplier ?? 1.2)),
+      modelUsed: ESTIMATE_MODEL,
+      estimatedAt: now,
+    });
+  }
+  return out;
 }
 
 function fromLlmEstimate(businessCaseId: string, est: LlmOpsRiskEstimate, projectCitations: BusinessCaseAiopsCitation[]): BusinessCaseAiops {
