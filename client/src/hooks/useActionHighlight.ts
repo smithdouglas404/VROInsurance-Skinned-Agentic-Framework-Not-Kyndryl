@@ -27,6 +27,15 @@ export function useSrcParam(): string | null {
   return useQueryParam('src');
 }
 
+/**
+ * Task #38 — `?signal=<title>` carries the originating AIOps signal title
+ * (the card the user clicked from, e.g. "Over-provisioned compute on
+ * payments-api") so the destination banner can show "<signal> → <action>".
+ */
+export function useSignalParam(): string | null {
+  return useQueryParam('signal');
+}
+
 function useQueryParam(name: string): string | null {
   const [value, setValue] = useState<string | null>(() => readQueryParam(name));
   useEffect(() => {

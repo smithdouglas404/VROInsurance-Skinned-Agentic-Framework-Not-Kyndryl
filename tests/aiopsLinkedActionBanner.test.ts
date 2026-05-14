@@ -92,6 +92,31 @@ test('AiopsLinkedActionBanner prefers ?from= label over slugified action id (Tas
   );
 });
 
+test('AiopsLinkedActionBanner shows the originating signal title and the action label (Task #38)', () => {
+  dom.reconfigure({
+    url: 'http://localhost/dashboard/finops?action=finops-reserve-shortfall-svc-123&from=FinOps%3A%20reserve-shortfall%20intervention&src=resource-allocation&signal=Over-provisioned%20compute%20on%20payments-api',
+  });
+
+  const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
+
+  assert.ok(
+    html.includes('Over-provisioned compute on payments-api'),
+    'banner should display the originating AIOps signal title from ?signal=',
+  );
+  assert.ok(
+    html.includes('FinOps: reserve-shortfall intervention'),
+    'banner should still display the agent action label alongside the signal',
+  );
+  assert.ok(
+    html.includes('you were sent here from'),
+    'banner should explain the handoff with "you were sent here from <signal> → <action>"',
+  );
+  assert.ok(
+    html.includes('data-testid="text-aiops-linked-signal"'),
+    'banner should expose the signal as its own testable element',
+  );
+});
+
 test('AiopsLinkedActionBanner ignores an unknown ?src= section and falls back to /aiops (Task #35)', () => {
   dom.reconfigure({
     url: 'http://localhost/dashboard/finops?action=finops-x&from=Whatever&src=evil%20thing',

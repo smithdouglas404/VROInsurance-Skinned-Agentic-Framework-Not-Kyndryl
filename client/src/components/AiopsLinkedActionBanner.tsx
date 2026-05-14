@@ -4,6 +4,7 @@ import {
   useActionHighlight,
   useActionParam,
   useFromParam,
+  useSignalParam,
   useSrcParam,
 } from '@/hooks/useActionHighlight';
 
@@ -29,6 +30,7 @@ const AIOPS_SECTIONS = new Set([
 export function AiopsLinkedActionBanner() {
   const actionId = useActionParam();
   const fromLabel = useFromParam();
+  const signalTitle = useSignalParam();
   const src = useSrcParam();
   useActionHighlight(actionId);
 
@@ -59,13 +61,31 @@ export function AiopsLinkedActionBanner() {
         <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">
           Linked recommendation from AIOps
         </div>
-        <div
-          className="text-sm text-slate-700 truncate"
-          title={fromLabel ?? actionId}
-          data-testid="text-aiops-linked-label"
-        >
-          {humanLabel}
-        </div>
+        {signalTitle ? (
+          <div
+            className="text-sm text-slate-700 truncate"
+            title={`${signalTitle} → ${humanLabel}`}
+            data-testid="text-aiops-linked-label"
+          >
+            <span className="text-slate-500">you were sent here from </span>
+            <span
+              className="font-medium text-slate-800"
+              data-testid="text-aiops-linked-signal"
+            >
+              {signalTitle}
+            </span>
+            <span className="text-slate-500"> → </span>
+            <span data-testid="text-aiops-linked-action">{humanLabel}</span>
+          </div>
+        ) : (
+          <div
+            className="text-sm text-slate-700 truncate"
+            title={fromLabel ?? actionId}
+            data-testid="text-aiops-linked-label"
+          >
+            {humanLabel}
+          </div>
+        )}
       </div>
       <Link
         href={backHref}

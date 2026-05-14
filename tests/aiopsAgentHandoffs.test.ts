@@ -154,6 +154,11 @@ test('Handoff hrefs carry the plain-English label and originating section (Task 
       assert.equal(url.searchParams.get('action'), a.actionId, `action param must equal actionId for ${a.actionId}`);
       assert.equal(url.searchParams.get('from'), a.label, `from param must equal label for ${a.actionId}`);
       assert.equal(url.searchParams.get('src'), section, `src param must equal originating section for ${a.actionId}`);
+      // Task #38 — every handoff must also carry the originating signal
+      // title so the destination banner can show "<signal> → <action>".
+      const signal = url.searchParams.get('signal');
+      assert.ok(signal && signal.length > 0, `signal param must be present and non-empty for ${a.actionId}`);
+      assert.notEqual(signal, a.label, `signal param must differ from agent action label for ${a.actionId} (it identifies the originating AIOps card, not the agent action)`);
       asserted++;
     }
   }
