@@ -34,6 +34,10 @@ export interface ProjectImpact {
   failingGateCount: number;
   rationale: string;
   recommendedActions: string[];
+  // Detailed evidence so the project-detail page can SHOW the SEV / deploy-gate
+  // signals that AIOps surfaced — not just counts.
+  openIncidents: Array<{ id: string; serviceId: string | null; serviceName: string | null; severity: string | null; title: string; status: string | null; startedAt: string | null }>;
+  blockedGates: Array<{ id: string; serviceId: string | null; serviceName: string | null; changeRef: string | null; decision: string | null; riskScore: number | null; createdAt: string | null }>;
 }
 
 interface TenantSnapshot {
@@ -309,6 +313,12 @@ export async function computeProjectImpact(configId: string, projectId?: string)
       ? `${upstreamServices.length} upstream service(s) all healthy.`
       : `${degraded.length} degraded service(s), ${openIncidents.length} open incident(s), ${failingGates.length} blocked gate(s) across ${upstreamServices.length} upstream services.`;
 
+    const sevRank: Record<string, number> = { sev1: 3, sev2: 2, sev3: 1 };
+    const sortedIncidents = [...openIncidents].sort((a, b) =>
+      (sevRank[b.severity ?? ''] ?? 0) - (sevRank[a.severity ?? ''] ?? 0)
+    );
+    const sortedGates = [...failingGates].sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0));
+
     out.push({
       projectId: p.id,
       projectName: p.name,
@@ -320,6 +330,24 @@ export async function computeProjectImpact(configId: string, projectId?: string)
       failingGateCount: failingGates.length,
       rationale,
       recommendedActions: recommended,
+      openIncidents: sortedIncidents.slice(0, 10).map(i => ({
+        id: i.id,
+        serviceId: i.serviceId ?? null,
+        serviceName: i.serviceId ? (svcById.get(i.serviceId)?.name ?? null) : null,
+        severity: i.severity ?? null,
+        title: i.title,
+        status: i.status ?? null,
+        startedAt: i.startedAt ? new Date(i.startedAt).toISOString() : null,
+      })),
+      blockedGates: sortedGates.slice(0, 10).map(g => ({
+        id: g.id,
+        serviceId: g.serviceId ?? null,
+        serviceName: g.serviceId ? (svcById.get(g.serviceId)?.name ?? null) : null,
+        changeRef: g.changeRef ?? null,
+        decision: g.decision ?? null,
+        riskScore: g.riskScore ?? null,
+        createdAt: g.createdAt ? new Date(g.createdAt).toISOString() : null,
+      })),
     });
   }
 

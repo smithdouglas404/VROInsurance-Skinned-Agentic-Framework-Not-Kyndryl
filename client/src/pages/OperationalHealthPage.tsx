@@ -1,8 +1,11 @@
 import { useState, useEffect } from "react";
+import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Info } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -342,6 +345,22 @@ function PredictiveRiskSection() {
   const highWarnings = warnings.filter(w => w.severity === 'high');
   const exposedProjects = impacts.filter(p => p.exposureLevel === 'critical' || p.exposureLevel === 'high');
 
+  // Total project count (untracked = no linked services). Used in tooltip on the
+  // "Total tracked projects" stat so users can see why some projects are missing
+  // and where to fix it.
+  const { data: projectsListData } = useQuery<{ projects: Array<{ id: string }> }>({
+    queryKey: ['/api/projects-lite-for-tracked-count'],
+    queryFn: async () => {
+      const r = await fetch('/api/projects');
+      if (!r.ok) return { projects: [] };
+      const j = await r.json();
+      return { projects: Array.isArray(j) ? j : (j.projects ?? []) };
+    },
+    staleTime: 60_000,
+  });
+  const totalProjects = projectsListData?.projects?.length ?? 0;
+  const untrackedCount = Math.max(0, totalProjects - impacts.length);
+
   const promote = useMutation({
     mutationFn: async () => {
       const r = await fetch('/api/predictive-risk/promote-to-interventions', { method: 'POST' });
@@ -386,7 +405,41 @@ function PredictiveRiskSection() {
           <Stat label="Early warnings" value={warnings.length} tone={warnings.length ? 'rose' : 'default'} />
           <Stat label="High severity" value={highWarnings.length} tone={highWarnings.length ? 'rose' : 'default'} />
           <Stat label="Projects at risk" value={exposedProjects.length} tone={exposedProjects.length ? 'rose' : 'default'} />
-          <Stat label="Total tracked projects" value={impacts.length} tone="default" />
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div data-testid="stat-tracked-projects" className="cursor-help">
+                  <Stat
+                    label={
+                      <span className="inline-flex items-center gap-1">
+                        Total tracked projects
+                        <Info className="h-3 w-3 text-slate-400" />
+                      </span>
+                    }
+                    value={impacts.length}
+                    tone="default"
+                  />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs text-xs">
+                <div className="font-semibold mb-1">How tracked projects are selected</div>
+                <p className="mb-2">
+                  A project is automatically tracked here once it has at least one
+                  linked service in the AIOps observability layer.
+                </p>
+                <p>
+                  <span className="font-medium">{impacts.length}</span> tracked
+                  {totalProjects > 0 && (
+                    <> · <span className="font-medium">{untrackedCount}</span> untracked
+                      {untrackedCount > 0 && (
+                        <> (no service linked yet — add one in <Link href="/aiops-observability" className="text-violet-700 underline">Service Catalog</Link>)</>
+                      )}
+                    </>
+                  )}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -407,12 +460,13 @@ function PredictiveRiskSection() {
               </div>
             ) : (
               <ul className="space-y-2 max-h-[420px] overflow-y-auto pr-1" data-testid="early-warnings-list">
-                {warnings.slice(0, 12).map((w, idx) => (
-                  <li
-                    key={`${w.serviceId}-${w.signal}-${idx}`}
-                    className="border rounded-md p-3 bg-white hover:bg-slate-50"
-                    data-testid={`warning-${w.serviceId}-${w.signal}`}
-                  >
+                {warnings.slice(0, 12).map((w, idx) => {
+                  const targetProjectId = w.affectedProjectIds[0];
+                  const fromLabel = `${SIGNAL_LABEL[w.signal]} on ${w.serviceName}`;
+                  const linkHref = targetProjectId
+                    ? `/project/${targetProjectId}?tab=overview&from=${encodeURIComponent(fromLabel)}&src=predictive-risk&warningSignal=${w.signal}&warningServiceId=${w.serviceId}#operational-health`
+                    : null;
+                  const inner = (
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -433,6 +487,12 @@ function PredictiveRiskSection() {
                           <div className="text-[11px] text-slate-500 mt-1">
                             <span className="font-medium">Affects:</span> {w.affectedProjectNames.slice(0, 2).join(', ')}
                             {w.affectedProjectNames.length > 2 && ` +${w.affectedProjectNames.length - 2} more`}
+                            {linkHref && <span className="ml-1 text-violet-600">→ open project</span>}
+                          </div>
+                        )}
+                        {!linkHref && w.affectedProjectNames.length === 0 && (
+                          <div className="text-[11px] text-slate-400 italic mt-1">
+                            Service not yet linked to a project — won't drill in.
                           </div>
                         )}
                       </div>
@@ -441,8 +501,26 @@ function PredictiveRiskSection() {
                         <div className="text-base font-semibold text-slate-700">{w.downstreamServiceCount}</div>
                       </div>
                     </div>
-                  </li>
-                ))}
+                  );
+                  return (
+                    <li
+                      key={`${w.serviceId}-${w.signal}-${idx}`}
+                      data-testid={`warning-${w.serviceId}-${w.signal}`}
+                    >
+                      {linkHref ? (
+                        <Link
+                          href={linkHref}
+                          className="block border rounded-md p-3 bg-white hover:bg-violet-50 hover:border-violet-300 transition-colors cursor-pointer"
+                          data-testid={`warning-link-${w.serviceId}-${w.signal}`}
+                        >
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div className="block border rounded-md p-3 bg-white">{inner}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -467,8 +545,12 @@ function PredictiveRiskSection() {
                 {impacts.slice(0, 12).map(p => (
                   <li
                     key={p.projectId}
-                    className="border rounded-md p-3 bg-white hover:bg-slate-50"
                     data-testid={`impact-${p.projectId}`}
+                  >
+                  <Link
+                    href={`/project/${p.projectId}?tab=overview&from=${encodeURIComponent('Project at risk · ' + p.projectName)}&src=predictive-risk#operational-health`}
+                    className="block border rounded-md p-3 bg-white hover:bg-rose-50 hover:border-rose-300 transition-colors cursor-pointer"
+                    data-testid={`impact-link-${p.projectId}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
@@ -493,6 +575,7 @@ function PredictiveRiskSection() {
                         <div className="text-sm font-semibold text-slate-700">{p.failingGateCount}</div>
                       </div>
                     </div>
+                  </Link>
                   </li>
                 ))}
               </ul>
@@ -598,7 +681,7 @@ function DoraTile({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number | string; tone: 'default' | 'rose' }) {
+function Stat({ label, value, tone }: { label: ReactNode; value: number | string; tone: 'default' | 'rose' }) {
   return (
     <div className={`rounded-lg border p-3 ${tone === 'rose' ? 'bg-rose-50 border-rose-200' : 'bg-white'}`}>
       <div className="text-xs text-slate-500">{label}</div>

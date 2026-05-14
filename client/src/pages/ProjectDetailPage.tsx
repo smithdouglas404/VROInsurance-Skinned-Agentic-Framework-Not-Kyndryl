@@ -34,8 +34,10 @@ import {
   Loader2,
   X,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  ShieldAlert
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
@@ -644,6 +646,7 @@ export default function ProjectDetailPage() {
           <TabsContent value="overview" className="space-y-6">
             <DoraTelemetryStrip projectId={project.id} />
             <PreDeployGateCard projectId={project.id} projectName={project.name} />
+            <OperationalHealthCard projectId={project.id} />
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="lg:col-span-2">
                 <CardHeader>
@@ -1562,5 +1565,185 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
         {tile('Mean time to restore', `${data.meanTimeToRestoreMinutes}m`, 'lower is better', 'dora-mttr')}
       </div>
     </div>
+  );
+}
+
+// ───── Operational Health (AIOps drill-in target) ──────────────────────────
+type ProjectImpactDetail = {
+  projectId: string;
+  riskScore: number;
+  exposureLevel: 'critical' | 'high' | 'medium' | 'low';
+  rationale: string;
+  recommendedActions: string[];
+  upstreamServices: Array<{ id: string; name: string; tier: string; status: string | null }>;
+  openIncidentCount: number;
+  failingGateCount: number;
+  openIncidents: Array<{ id: string; serviceId: string | null; serviceName: string | null; severity: string | null; title: string; status: string | null; startedAt: string | null }>;
+  blockedGates: Array<{ id: string; serviceName: string | null; changeRef: string | null; decision: string | null; riskScore: number | null }>;
+};
+const EXPOSURE_TONE: Record<ProjectImpactDetail['exposureLevel'], string> = {
+  critical: 'bg-rose-100 text-rose-700 border-rose-300',
+  high:     'bg-amber-100 text-amber-700 border-amber-300',
+  medium:   'bg-yellow-50 text-yellow-700 border-yellow-200',
+  low:      'bg-emerald-50 text-emerald-700 border-emerald-200',
+};
+const SEV_TONE: Record<string, string> = {
+  sev1: 'bg-rose-100 text-rose-700 border-rose-200',
+  sev2: 'bg-amber-100 text-amber-700 border-amber-200',
+  sev3: 'bg-slate-100 text-slate-700 border-slate-200',
+};
+function OperationalHealthCard({ projectId }: { projectId: string }) {
+  const { data, isLoading } = useQuery<{ impact: ProjectImpactDetail | null }>({
+    queryKey: ['/api/predictive-risk/project-impact', projectId],
+    queryFn: async (): Promise<{ impact: ProjectImpactDetail | null }> => {
+      const r = await fetch(`/api/predictive-risk/project-impact/${projectId}`);
+      if (!r.ok) return { impact: null };
+      return r.json() as Promise<{ impact: ProjectImpactDetail | null }>;
+    },
+    refetchInterval: 30000,
+  });
+  const impact = data?.impact ?? null;
+
+  // The AIOps drill-in deep-link sets ?warningServiceId so we can highlight the
+  // exact service the user came from.
+  const warningServiceId = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('warningServiceId')
+    : null;
+
+  if (isLoading) {
+    return (
+      <Card id="operational-health" data-testid="card-operational-health">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Activity className="h-4 w-4 text-rose-600" /> Operational Health
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-24 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!impact) {
+    return (
+      <Card id="operational-health" data-testid="card-operational-health">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Activity className="h-4 w-4 text-slate-500" /> Operational Health
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-slate-500 italic">
+            No services linked to this project yet — operational signals (incidents,
+            deploy gates, SLO burn) won't appear here until at least one service is
+            attached. Add a service in the Service Catalog.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const tone = EXPOSURE_TONE[impact.exposureLevel] || EXPOSURE_TONE.low;
+  return (
+    <Card id="operational-health" data-testid="card-operational-health" className="border-slate-200">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Activity className="h-4 w-4 text-rose-600" /> Operational Health
+            </CardTitle>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Live signals from linked services — what AIOps is seeing right now.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className={tone} data-testid="badge-exposure-level">
+              {impact.exposureLevel.toUpperCase()} EXPOSURE · risk {impact.riskScore}/100
+            </Badge>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="text-sm text-slate-700" data-testid="text-impact-rationale">
+          {impact.rationale}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase text-slate-500 mb-2 flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+              Open incidents ({impact.openIncidentCount})
+            </div>
+            {impact.openIncidents.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No open incidents on linked services.</p>
+            ) : (
+              <ul className="space-y-1.5" data-testid="list-open-incidents">
+                {impact.openIncidents.map(i => (
+                  <li
+                    key={i.id}
+                    className="text-xs border rounded-md p-2 bg-white"
+                    data-testid={`incident-${i.id}`}
+                  >
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {i.severity && (
+                        <Badge variant="outline" className={SEV_TONE[i.severity] || 'bg-slate-100 text-slate-700'}>
+                          {i.severity.toUpperCase()}
+                        </Badge>
+                      )}
+                      {i.serviceName && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded ${i.serviceId === warningServiceId ? 'bg-violet-100 text-violet-700 font-medium' : 'text-slate-500'}`}>
+                          {i.serviceName}
+                        </span>
+                      )}
+                      {i.status && <span className="text-[10px] text-slate-400">· {i.status}</span>}
+                    </div>
+                    <div className="text-slate-700 mt-0.5">{i.title}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold uppercase text-slate-500 mb-2 flex items-center gap-1.5">
+              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+              Blocked / held deploys ({impact.failingGateCount})
+            </div>
+            {impact.blockedGates.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">No blocked deploy gates.</p>
+            ) : (
+              <ul className="space-y-1.5" data-testid="list-blocked-gates">
+                {impact.blockedGates.map(g => (
+                  <li
+                    key={g.id}
+                    className="text-xs border rounded-md p-2 bg-white"
+                    data-testid={`gate-${g.id}`}
+                  >
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200">
+                        {g.decision?.toUpperCase() || 'BLOCK'}
+                      </Badge>
+                      {g.serviceName && <span className="text-[10px] text-slate-500">{g.serviceName}</span>}
+                      {g.changeRef && <span className="text-[10px] text-slate-400">· {g.changeRef}</span>}
+                      {g.riskScore != null && <span className="text-[10px] text-slate-500">· risk {g.riskScore}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {impact.recommendedActions.length > 0 && (
+          <div>
+            <div className="text-xs font-semibold uppercase text-slate-500 mb-1.5">Recommended actions</div>
+            <ul className="text-xs text-slate-700 list-disc list-inside space-y-0.5" data-testid="list-recommended-actions">
+              {impact.recommendedActions.map((a, i) => <li key={i}>{a}</li>)}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
