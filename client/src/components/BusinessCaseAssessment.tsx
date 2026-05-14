@@ -1314,6 +1314,36 @@ export function BusinessCaseAssessment() {
                             <div className="space-y-4">
                               <div className="text-[11px] text-muted-foreground italic" data-testid="aiops-source">{sourceLabel}</div>
 
+                              {!a.hasLinkedServices && (
+                                <div className="p-3 border border-dashed rounded-lg bg-amber-50 border-amber-200" data-testid="aiops-no-services-banner">
+                                  <div className="flex items-start gap-2">
+                                    <Activity size={16} className="text-amber-700 mt-0.5 shrink-0" />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-xs font-semibold text-amber-900">No linked services — assign services to enable telemetry-grounded AIOps</p>
+                                      <p className="text-[11px] text-amber-800 mt-0.5">
+                                        The diagnostics below are modeled from linked-project portfolio status. Assign services in Observability for live signals.
+                                      </p>
+                                      <div className="flex items-center gap-2 mt-2">
+                                        <a
+                                          href="/observability"
+                                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-amber-700 text-amber-900 hover:bg-amber-100"
+                                          data-testid="link-aiops-assign-services"
+                                        >
+                                          Assign services <ExternalLink size={10} />
+                                        </a>
+                                        <a
+                                          href="/projects"
+                                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-amber-700 text-amber-900 hover:bg-amber-100"
+                                          data-testid="link-aiops-review-linked-projects"
+                                        >
+                                          Review linked projects <ArrowRight size={10} />
+                                        </a>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
                               {/* Panel 1: Data-Driven Selection */}
                               <Card className={`border-2 ${verdictBg}`}>
                                 <CardHeader className="pb-2">

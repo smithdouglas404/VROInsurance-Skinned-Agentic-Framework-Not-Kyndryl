@@ -162,6 +162,10 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
     if (drivers.length === 0) drivers.push('No material incidents or deploy-gate failures in the last 90 days');
 
     // Selection citations: top incidents (by severity) + sample blocked gates.
+    // Guarantee at least one citation per panel: when there are no incidents
+    // or blocked gates (healthy case), fall back to citing linked services /
+    // a recent deploy gate / a linked project so the Evidence section always
+    // has at least one verifiable record to click into.
     const selectionCitations: BusinessCaseAiopsCitation[] = [
       ...sev1Incidents.slice(0, 5).map(i => ({
         kind: 'incident' as const, id: i.id, label: i.title || `Incident ${i.id.slice(0, 8)}`,
@@ -176,6 +180,29 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
         label: `Deploy gate (${g.decision})`, href: deployGateHref(g.id), severity: null,
       })),
     ];
+    if (selectionCitations.length === 0) {
+      // Healthy case fallback — always link back to verifiable records.
+      selectionCitations.push(
+        ...linkedServices.slice(0, 3).map(s => ({
+          kind: 'service' as const, id: s.id, label: s.name,
+          href: serviceHref(s.id), severity: s.status ?? null,
+        })),
+      );
+      const recentGate = linkedGates[0];
+      if (recentGate) {
+        selectionCitations.push({
+          kind: 'deploy-gate' as const, id: recentGate.id,
+          label: `Latest deploy gate (${recentGate.decision})`,
+          href: deployGateHref(recentGate.id), severity: null,
+        });
+      }
+      for (const proj of matchedProjects.slice(0, 2)) {
+        selectionCitations.push({
+          kind: 'project' as const, id: proj.id, label: proj.name,
+          href: projectHref(proj.id), severity: proj.status ?? null,
+        });
+      }
+    }
 
     const headrooms = linkedServices.map(serviceHeadroom);
     const minHeadroom = headrooms.length ? Math.min(...headrooms) : 0;
@@ -192,11 +219,21 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
     const utilizationSparkline = buildUtilizationSparkline(incidentTimestamps);
     const predictedCapacityRequired = Number((1 + sev1 * 0.10 + sev2 * 0.05 + sloBreaches * 0.20).toFixed(2));
 
-    // Resource citations: the breaching services themselves.
+    // Resource citations: the breaching services themselves. Fallback when
+    // nothing is breaching: cite the tightest-headroom service (always present
+    // because we're on the telemetry path) so the Evidence section is never
+    // empty.
     const resourceCitations: BusinessCaseAiopsCitation[] = breachServices.slice(0, 8).map(s => ({
       kind: 'service' as const, id: s.id, label: `${s.name} (${s.status})`,
       href: serviceHref(s.id), severity: s.status ?? null,
     }));
+    if (resourceCitations.length === 0 && tightest) {
+      resourceCitations.push({
+        kind: 'service' as const, id: tightest.id,
+        label: `${tightest.name} — tightest SLO headroom`,
+        href: serviceHref(tightest.id), severity: tightest.status ?? null,
+      });
+    }
 
     return {
       businessCaseId,

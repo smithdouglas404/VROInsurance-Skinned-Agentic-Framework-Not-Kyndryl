@@ -190,6 +190,37 @@ test('telemetry path: verdict is proceed when no incidents and no gate failures'
   assert.equal(out.resource.affectedServices[0].name, 'healthy-svc');
   assert.match(out.resource.affectedServices[0].href, /\/observability\?service=/);
   assert.equal(out.resource.predictedCapacityRequired, 1);
+  // Acceptance: each panel must always include at least one citation, even
+  // when the case is healthy. Fallbacks: linked service + latest deploy gate.
+  assert.ok(out.selection.citations.length >= 1, 'selection citations must not be empty even on healthy case');
+  assert.ok(
+    out.selection.citations.some(c => c.kind === 'service' && c.id === s.id),
+    'healthy-case selection citations should fall back to the linked service',
+  );
+  assert.ok(
+    out.selection.citations.some(c => c.kind === 'deploy-gate'),
+    'healthy-case selection citations should include the most recent deploy gate',
+  );
+  assert.ok(out.resource.citations.length >= 1, 'resource citations must not be empty even on healthy case');
+  assert.equal(out.resource.citations[0].kind, 'service');
+  assert.match(out.resource.citations[0].label, /tightest SLO headroom/);
+});
+
+test('portfolio-modeled path always emits the no-linked-services flag for the UI banner', () => {
+  // Case with linked projects but no services: must surface hasLinkedServices=false
+  // so the UI shows the explicit "assign services" empty-state banner.
+  const out = computeBusinessCaseAiops({
+    businessCaseId: 'bc-no-svc',
+    linkedProjectNames: ['Modeled Project'],
+    projects: [p('Modeled Project', { status: 'amber' })],
+    services: [],
+    incidents: [],
+    deployGates: [],
+  });
+  assert.equal(out.source, 'portfolio-modeled');
+  assert.equal(out.hasLinkedServices, false, 'UI uses this flag to render the no-linked-services CTA banner');
+  assert.equal(out.resource.affectedServices.length, 0);
+  assert.ok(out.selection.citations.length >= 1, 'modeled path must still cite at least the linked project');
 });
 
 test('telemetry path: verdict is redesign when sev1s pile up, with citations', () => {
