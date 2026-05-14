@@ -2374,3 +2374,45 @@ export interface SopStep { order: number; action: string; owner: string }
 export const insertSopSchema = createInsertSchema(sops).omit({ id: true, createdAt: true });
 export type InsertSop = z.infer<typeof insertSopSchema>;
 export type Sop = typeof sops.$inferSelect;
+
+// ============================================================================
+// AIOps Intelligence on Business Cases (Task #26) — read-only computed view.
+// No new tables; this is the response shape returned by
+// GET /api/business-cases/:id/aiops and the batched summary endpoint.
+// ============================================================================
+export const businessCaseAiopsVerdictSchema = z.enum(['proceed', 're-evaluate', 'redesign']);
+export type BusinessCaseAiopsVerdict = z.infer<typeof businessCaseAiopsVerdictSchema>;
+
+export const businessCaseAiopsFeasibilitySchema = z.enum(['feasible', 'tight', 'infeasible']);
+export type BusinessCaseAiopsFeasibility = z.infer<typeof businessCaseAiopsFeasibilitySchema>;
+
+export const businessCaseAiopsSchema = z.object({
+  businessCaseId: z.string(),
+  hasLinkedServices: z.boolean(),
+  source: z.enum(['telemetry', 'portfolio-modeled', 'none']),
+  // Data-Driven Selection panel
+  selection: z.object({
+    operationalRiskScore: z.number().min(0).max(100),
+    verdict: businessCaseAiopsVerdictSchema,
+    sev1Count: z.number(),
+    sev2Count: z.number(),
+    sev3Count: z.number(),
+    blockedDeployRate: z.number().min(0).max(1),
+    sloBreaches: z.number(),
+    drivers: z.array(z.string()),
+  }),
+  // Resource Impact Assessment panel
+  resource: z.object({
+    sloHeadroom: z.number().min(0).max(1), // 0..1, headroom against tightest SLO
+    feasibility: businessCaseAiopsFeasibilitySchema,
+    headroomRationale: z.string(),
+    affectedServices: z.array(z.object({
+      id: z.string(),
+      name: z.string(),
+      tier: z.string(),
+      status: z.string().nullable(),
+      headroom: z.number().min(0).max(1),
+    })),
+  }),
+});
+export type BusinessCaseAiops = z.infer<typeof businessCaseAiopsSchema>;

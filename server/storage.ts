@@ -379,7 +379,8 @@ export interface IStorage {
   updateAgentTaskStatus(taskId: string, status: string): Promise<void>;
   
   getInterventions(status?: string, configId?: string): Promise<Intervention[]>;
-  getBusinessCases(): Promise<any[]>;
+  getBusinessCases(configId?: string): Promise<any[]>;
+  getBusinessCase(id: string, configId?: string): Promise<any | undefined>;
   createBusinessCase(bc: any): Promise<any>;
   createIntervention(intervention: InsertIntervention, configId?: string): Promise<Intervention>;
   updateInterventionStatus(id: string, status: string, userId?: string, configId?: string): Promise<Intervention>;
@@ -1097,11 +1098,19 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getBusinessCases(): Promise<any[]> {
-    const cfgId = await getActiveConfigId();
+  async getBusinessCases(configId?: string): Promise<any[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(businessCases)
       .where(eq(businessCases.configId, cfgId))
       .orderBy(desc(businessCases.createdAt));
+  }
+
+  async getBusinessCase(id: string, configId?: string): Promise<any | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const r = await db.select().from(businessCases)
+      .where(and(eq(businessCases.id, id), eq(businessCases.configId, cfgId)))
+      .limit(1);
+    return r[0];
   }
 
   async createBusinessCase(bc: any): Promise<any> {

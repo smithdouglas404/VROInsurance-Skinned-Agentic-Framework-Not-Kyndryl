@@ -2698,13 +2698,62 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Intervention management endpoints with database persistence
-  app.get("/api/business-cases", async (_req, res) => {
+  app.get("/api/business-cases", async (req, res) => {
     try {
-      const cases = await storage.getBusinessCases();
+      const cfgId = await getRequestConfigId(req);
+      const cases = await storage.getBusinessCases(cfgId);
       res.json({ businessCases: cases });
     } catch (error: any) {
       console.error("Get business cases error:", error);
       res.status(500).json({ error: "Failed to get business cases" });
+    }
+  });
+
+  // Task #26 — AIOps Intelligence per business case (read-only computed view).
+  app.get("/api/business-cases/aiops/summary", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const [cases, projects, services, incidents, deployGates] = await Promise.all([
+        storage.getBusinessCases(cfgId),
+        storage.getProjects(cfgId),
+        storage.getServices(cfgId),
+        storage.getIncidents(undefined, cfgId),
+        storage.getDeployGates(cfgId),
+      ]);
+      const { computeBusinessCaseAiops } = await import("./businessCaseAiops");
+      const summary = cases.map((bc: any) => computeBusinessCaseAiops({
+        businessCaseId: bc.id,
+        linkedProjectNames: Array.isArray(bc.linkedProjects) ? bc.linkedProjects : [],
+        projects, services, incidents, deployGates,
+      }));
+      res.json({ summary });
+    } catch (error: any) {
+      console.error("Get business-case AIOps summary error:", error);
+      res.status(500).json({ error: "Failed to compute AIOps summary" });
+    }
+  });
+
+  app.get("/api/business-cases/:id/aiops", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const bc = await storage.getBusinessCase(req.params.id, cfgId);
+      if (!bc) return res.status(404).json({ error: "Business case not found" });
+      const [projects, services, incidents, deployGates] = await Promise.all([
+        storage.getProjects(cfgId),
+        storage.getServices(cfgId),
+        storage.getIncidents(undefined, cfgId),
+        storage.getDeployGates(cfgId),
+      ]);
+      const { computeBusinessCaseAiops } = await import("./businessCaseAiops");
+      const result = computeBusinessCaseAiops({
+        businessCaseId: bc.id,
+        linkedProjectNames: Array.isArray(bc.linkedProjects) ? bc.linkedProjects : [],
+        projects, services, incidents, deployGates,
+      });
+      res.json(result);
+    } catch (error: any) {
+      console.error("Get business-case AIOps error:", error);
+      res.status(500).json({ error: "Failed to compute AIOps intelligence" });
     }
   });
 

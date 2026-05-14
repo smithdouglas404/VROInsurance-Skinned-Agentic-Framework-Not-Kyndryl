@@ -9,8 +9,9 @@ import {
   ArrowRight, ThumbsUp, ThumbsDown, GitBranch, Shield,
   BarChart3, Calendar, MessageSquare, Building2,
   PieChart, Layers, ChevronDown, ChevronUp, ExternalLink,
-  CircleDot, XCircle, HelpCircle, Briefcase
+  CircleDot, XCircle, HelpCircle, Briefcase, Activity, Zap
 } from 'lucide-react';
+import type { BusinessCaseAiops } from '@shared/schema';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -582,6 +583,21 @@ export function BusinessCaseAssessment() {
       </Card>
     );
   }
+  // Task #26 — AIOps Intelligence summary for the BC list (one fetch, all rows).
+  const { data: aiopsSummaryData, isError: aiopsHasError } = useQuery<{ summary: BusinessCaseAiops[] }>({
+    queryKey: ['/api/business-cases/aiops/summary', { tenant: 'white-label' }],
+    queryFn: async () => {
+      const r = await fetch('/api/business-cases/aiops/summary');
+      if (!r.ok) throw new Error('Failed to load AIOps summary');
+      return r.json();
+    },
+    enabled: !isDefault,
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const aiopsByCase: Record<string, BusinessCaseAiops> = {};
+  for (const a of (aiopsSummaryData?.summary || [])) aiopsByCase[a.businessCaseId] = a;
+
   if (!isDefault && (tenantBcData?.businessCases || []).length === 0) {
     return (
       <Card className="border-dashed">
@@ -756,11 +772,48 @@ export function BusinessCaseAssessment() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between mb-2">
-                        <Badge className={`${getRiskColor(bc.riskLevel)} text-xs`}>
-                          <Shield size={10} className="mr-1" />
-                          {bc.riskLevel} risk
-                        </Badge>
+                      <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <Badge className={`${getRiskColor(bc.riskLevel)} text-xs`}>
+                            <Shield size={10} className="mr-1" />
+                            {bc.riskLevel} risk
+                          </Badge>
+                          {(() => {
+                            const a = aiopsByCase[bc.id];
+                            if (!a) return null;
+                            const v = a.selection.verdict;
+                            const cls = v === 'redesign' ? 'bg-red-100 text-red-700 border-red-200'
+                              : v === 're-evaluate' ? 'bg-amber-100 text-amber-700 border-amber-200'
+                              : 'bg-green-100 text-green-700 border-green-200';
+                            const label = v === 'redesign' ? 'OpRisk: Redesign'
+                              : v === 're-evaluate' ? 'OpRisk: Re-evaluate'
+                              : 'OpRisk: Proceed';
+                            return (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-xs cursor-help ${cls}`}
+                                      data-testid={`badge-oprisk-${bc.id}`}
+                                    >
+                                      <Activity size={10} className="mr-1" />
+                                      {label} · {a.selection.operationalRiskScore}
+                                    </Badge>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-xs">
+                                    <p className="text-xs font-semibold mb-1">Operational risk score: {a.selection.operationalRiskScore}/100</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {a.source === 'telemetry' ? 'From live AIOps telemetry' :
+                                       a.source === 'portfolio-modeled' ? 'Modeled from linked-project status' :
+                                       'No linked services or projects'}
+                                    </p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            );
+                          })()}
+                        </div>
                         <div className="text-[10px] text-muted-foreground">IRR: {bc.irr}</div>
                       </div>
 
@@ -841,6 +894,10 @@ export function BusinessCaseAssessment() {
                         <TabsTrigger value="ai" className="gap-1 text-xs" data-testid="tab-ai-recs">
                           <Sparkles size={14} />
                           AI Insights
+                        </TabsTrigger>
+                        <TabsTrigger value="aiops" className="gap-1 text-xs" data-testid="tab-aiops">
+                          <Activity size={14} />
+                          AIOps
                         </TabsTrigger>
                       </TabsList>
 
@@ -1196,6 +1253,143 @@ export function BusinessCaseAssessment() {
                             <span className="font-medium text-[var(--color-brand-primary)]">{selectedCase.nextMilestone}</span>
                           </div>
                         </div>
+                      </TabsContent>
+
+                      <TabsContent value="aiops" className="space-y-4" data-testid="content-aiops">
+                        {(() => {
+                          const a = aiopsByCase[selectedCase.id];
+                          if (!a) {
+                            if (aiopsHasError) {
+                              return (
+                                <div className="p-6 text-center text-sm border border-dashed border-red-200 bg-red-50 text-red-800 rounded-lg" data-testid="aiops-error">
+                                  Could not load AIOps intelligence. Try refreshing the page.
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="p-6 text-center text-sm text-muted-foreground border border-dashed rounded-lg" data-testid="aiops-loading">
+                                Loading AIOps intelligence…
+                              </div>
+                            );
+                          }
+                          if (a.source === 'none') {
+                            return (
+                              <div className="p-6 border border-dashed rounded-lg text-center" data-testid="aiops-empty">
+                                <Activity size={28} className="mx-auto text-muted-foreground mb-2" />
+                                <p className="text-sm font-medium">No linked services for this business case</p>
+                                <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                                  Link this business case to projects in the portfolio (and register their services in Observability) to compute operational risk and SLO headroom.
+                                </p>
+                              </div>
+                            );
+                          }
+                          const v = a.selection.verdict;
+                          const verdictBg = v === 'redesign' ? 'bg-red-50 border-red-200 text-red-800'
+                            : v === 're-evaluate' ? 'bg-amber-50 border-amber-200 text-amber-800'
+                            : 'bg-green-50 border-green-200 text-green-800';
+                          const f = a.resource.feasibility;
+                          const feasBg = f === 'infeasible' ? 'bg-red-50 border-red-200 text-red-800'
+                            : f === 'tight' ? 'bg-amber-50 border-amber-200 text-amber-800'
+                            : 'bg-green-50 border-green-200 text-green-800';
+                          const sourceLabel = a.source === 'telemetry'
+                            ? 'Source: live AIOps telemetry (incidents, deploy gates, SLO state, last 90 days)'
+                            : 'Source: modeled from linked-project portfolio status (no service-level telemetry available for this tenant yet)';
+                          return (
+                            <div className="space-y-4">
+                              <div className="text-[11px] text-muted-foreground italic" data-testid="aiops-source">{sourceLabel}</div>
+
+                              {/* Panel 1: Data-Driven Selection */}
+                              <Card className={`border-2 ${verdictBg}`}>
+                                <CardHeader className="pb-2">
+                                  <CardTitle className="flex items-center gap-2 text-sm">
+                                    <Zap size={16} /> Data-Driven Selection
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <div className="text-xs text-muted-foreground">Operational risk score</div>
+                                      <div className="text-3xl font-bold" data-testid="aiops-risk-score">{a.selection.operationalRiskScore}<span className="text-base font-normal text-muted-foreground">/100</span></div>
+                                    </div>
+                                    <Badge className={`text-sm ${verdictBg}`} data-testid="aiops-verdict">
+                                      {v === 'proceed' ? 'PROCEED' : v === 're-evaluate' ? 'RE-EVALUATE' : 'REDESIGN'}
+                                    </Badge>
+                                  </div>
+                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                                    <div className="bg-white/70 rounded p-2 text-center">
+                                      <div className="text-base font-bold text-red-700">{a.selection.sev1Count}</div>
+                                      <div className="text-muted-foreground">Sev-1 (90d)</div>
+                                    </div>
+                                    <div className="bg-white/70 rounded p-2 text-center">
+                                      <div className="text-base font-bold text-amber-700">{a.selection.sev2Count}</div>
+                                      <div className="text-muted-foreground">Sev-2 (90d)</div>
+                                    </div>
+                                    <div className="bg-white/70 rounded p-2 text-center">
+                                      <div className="text-base font-bold">{Math.round(a.selection.blockedDeployRate * 100)}%</div>
+                                      <div className="text-muted-foreground">Gate block rate</div>
+                                    </div>
+                                    <div className="bg-white/70 rounded p-2 text-center">
+                                      <div className="text-base font-bold">{a.selection.sloBreaches}</div>
+                                      <div className="text-muted-foreground">SLO breaches</div>
+                                    </div>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <div className="text-xs font-semibold">Why this verdict</div>
+                                    <ul className="space-y-1 text-xs">
+                                      {a.selection.drivers.map((d, i) => (
+                                        <li key={i} className="flex items-start gap-1.5">
+                                          <ChevronRight size={12} className="mt-0.5 shrink-0" />
+                                          <span>{d}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </CardContent>
+                              </Card>
+
+                              {/* Panel 2: Resource Impact Assessment */}
+                              <Card className={`border-2 ${feasBg}`}>
+                                <CardHeader className="pb-2">
+                                  <CardTitle className="flex items-center gap-2 text-sm">
+                                    <BarChart3 size={16} /> Resource Impact Assessment
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <div className="text-xs text-muted-foreground">SLO headroom (tightest service)</div>
+                                      <div className="text-3xl font-bold" data-testid="aiops-headroom">{Math.round(a.resource.sloHeadroom * 100)}<span className="text-base font-normal text-muted-foreground">%</span></div>
+                                    </div>
+                                    <Badge className={`text-sm ${feasBg}`} data-testid="aiops-feasibility">
+                                      {f === 'feasible' ? 'FEASIBLE' : f === 'tight' ? 'TIGHT' : 'INFEASIBLE'}
+                                    </Badge>
+                                  </div>
+                                  <Progress value={Math.round(a.resource.sloHeadroom * 100)} className="h-2" />
+                                  <p className="text-xs text-muted-foreground">{a.resource.headroomRationale}</p>
+                                  {a.resource.affectedServices.length > 0 && (
+                                    <div className="space-y-1">
+                                      <div className="text-xs font-semibold">Affected services</div>
+                                      <div className="space-y-1">
+                                        {a.resource.affectedServices.map(s => (
+                                          <div key={s.id} className="flex items-center justify-between bg-white/70 rounded px-2 py-1.5 text-xs" data-testid={`aiops-service-${s.id}`}>
+                                            <div className="flex items-center gap-2 min-w-0">
+                                              <Badge variant="outline" className="text-[10px] shrink-0">{s.tier}</Badge>
+                                              <span className="truncate font-medium">{s.name}</span>
+                                              {s.status && s.status !== 'healthy' && (
+                                                <Badge className="text-[10px] bg-amber-100 text-amber-700 border-amber-200 shrink-0">{s.status}</Badge>
+                                              )}
+                                            </div>
+                                            <span className="text-muted-foreground shrink-0">{Math.round(s.headroom * 100)}% headroom</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </CardContent>
+                              </Card>
+                            </div>
+                          );
+                        })()}
                       </TabsContent>
                     </Tabs>
                   </CardContent>
