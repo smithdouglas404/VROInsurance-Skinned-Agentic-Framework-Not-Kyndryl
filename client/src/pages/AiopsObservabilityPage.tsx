@@ -34,7 +34,7 @@ import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { cn } from "@/lib/utils";
 import type {
   AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
-  AiopsUtilizationCell, AiopsGovernanceTile,
+  AiopsUtilizationCell, AiopsGovernanceTile, AiopsTriggeredAgentAction,
 } from "@shared/schema";
 
 function fmtUsd(n: number): string {
@@ -85,6 +85,40 @@ const AGENT_REGISTRY: Record<string, SpecializedAgent> = {
   planning: { id: 'planning', label: 'Strategic Planning Agent', href: '/dashboard/planning' },
   risk:     { id: 'risk',     label: 'Risk Agent',               href: '/dashboard/risk' },
 };
+
+// Per-signal handoff badges (Task #29). Each AIOps signal carries
+// `triggeredAgentActions` with pre-computed deep-links to the specific
+// recommendation queued in the named agent's backlog. Click jumps straight
+// to the action, not the agent landing page.
+function HandoffBadges({ actions }: { actions: AiopsTriggeredAgentAction[] }) {
+  if (!actions || actions.length === 0) return null;
+  return (
+    <TooltipProvider>
+      <div className="flex flex-wrap items-center gap-1 mt-1.5" data-testid="handoff-badges">
+        <span className="text-[9px] uppercase tracking-wide text-slate-400">Handoffs:</span>
+        {actions.map(a => {
+          const agent = AGENT_REGISTRY[a.agentId];
+          if (!agent) return null;
+          return (
+            <Tooltip key={a.actionId}>
+              <TooltipTrigger asChild>
+                <Link
+                  href={a.href}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-[9px] px-1.5 py-0.5 rounded border border-[var(--color-brand-primary)]/30 bg-[var(--color-brand-primary)]/5 hover:bg-[var(--color-brand-primary)] hover:text-white text-[var(--color-brand-primary)] font-medium inline-flex items-center gap-0.5"
+                  data-testid={`handoff-${a.agentId}-${a.actionId}`}
+                >
+                  {agent.label.replace(' Agent', '')} <ArrowUpRight className="h-2.5 w-2.5" />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="text-xs">{a.label}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </div>
+    </TooltipProvider>
+  );
+}
 
 function AgentBadges({ agentIds, label = "Feeds" }: { agentIds: Array<keyof typeof AGENT_REGISTRY>; label?: string }) {
   return (
@@ -271,6 +305,7 @@ function ResourceAllocationSection() {
                       )}>
                         {c.estimatedMonthlySavingsUsd >= 0 ? "+" : ""}{fmtUsd(c.estimatedMonthlySavingsUsd)}/mo
                       </div>
+                      <HandoffBadges actions={c.triggeredAgentActions} />
                     </Link>
                   ))}
                 </div>
@@ -363,6 +398,7 @@ function AutomationSection() {
                         <span>{t.runsThisMonth} runs · {t.hoursSavedThisMonth}h saved</span>
                         <span className="text-[9px] uppercase tracking-wide">· {t.agentSource}</span>
                       </div>
+                      <HandoffBadges actions={t.triggeredAgentActions} />
                     </Link>
                   ))}
                 </div>
@@ -500,6 +536,7 @@ function ValueManagementSection() {
                     <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" /> {a.triggeringSignal}
                     </div>
+                    <HandoffBadges actions={a.triggeredAgentActions} />
                   </div>
                 ))}
               </CardContent>
@@ -530,6 +567,14 @@ function ValueManagementSection() {
                   </ResponsiveContainer>
                 </div>
                 <p className="text-[10px] text-muted-foreground">Top 5 services by predicted-incident risk</p>
+                <div className="space-y-1.5 mt-1">
+                  {data.incidentResolution.topRiskServices.slice(0, 3).map(rs => (
+                    <div key={rs.serviceId} className="text-[10px] flex items-center justify-between gap-2" data-testid={`row-top-risk-${rs.serviceId}`}>
+                      <Link href={rs.href} className="truncate text-slate-600 hover:text-[var(--color-brand-primary)]">{rs.serviceName} · {rs.riskScore}/100</Link>
+                      <HandoffBadges actions={rs.triggeredAgentActions} />
+                    </div>
+                  ))}
+                </div>
               </CardContent>
             </Card>
 
@@ -571,6 +616,7 @@ function ValueManagementSection() {
                       <span>Tput {vs.throughputPerWeek}/wk</span>
                       <span className="font-mono text-emerald-700">MBV {fmtUsd(vs.measurableBusinessValueUsd)}</span>
                     </div>
+                    <HandoffBadges actions={vs.triggeredAgentActions} />
                   </Link>
                 ))}
               </CardContent>
@@ -642,6 +688,7 @@ function GovernanceSection() {
                     {tile.evidence.slice(0, 3).map((e, i) => <li key={i}>{e}</li>)}
                   </ul>
                 )}
+                <HandoffBadges actions={tile.triggeredAgentActions} />
               </div>
             ))}
           </div>

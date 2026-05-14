@@ -2445,6 +2445,28 @@ export type BusinessCaseAiops = z.infer<typeof businessCaseAiopsSchema>;
 // `server/aiopsSimulator.ts` (which implements `IAiopsSource`).
 // ============================================================================
 
+// ── Agent handoffs (Task #29) ───────────────────────────────────────────────
+// Every AIOps signal carries 0+ pointers to the specific recommendation/action
+// queued for a downstream specialized agent. The UI uses these to render
+// per-signal badges that deep-link directly to the action — not the agent
+// landing page. `agentId` matches the keys of AGENT_REGISTRY in the
+// AIOps page; `href` is pre-computed server-side so the UI can stay dumb.
+export const aiopsAgentIdSchema = z.enum([
+  'pmo', 'tmo', 'finops', 'okr', 'vro', 'ocm', 'gov', 'planning', 'risk',
+]);
+export type AiopsAgentId = z.infer<typeof aiopsAgentIdSchema>;
+
+export const aiopsTriggeredAgentActionSchema = z.object({
+  agentId: aiopsAgentIdSchema,
+  actionId: z.string(),
+  // Pre-computed deep link to the action queued in that agent's backlog.
+  // Convention: `/dashboard/<agent>?action=<actionId>` (or vro-framework).
+  href: z.string(),
+  // Short human label rendered in the badge tooltip.
+  label: z.string(),
+});
+export type AiopsTriggeredAgentAction = z.infer<typeof aiopsTriggeredAgentActionSchema>;
+
 // ── Optimized Resource Allocation ───────────────────────────────────────────
 export const aiopsUtilizationCellSchema = z.object({
   serviceId: z.string(),
@@ -2464,6 +2486,7 @@ export const aiopsScalingCalloutSchema = z.object({
   recommendation: z.enum(['scale-up', 'scale-down', 'hold']),
   rationale: z.string(),
   estimatedMonthlySavingsUsd: z.number(),
+  triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsScalingCallout = z.infer<typeof aiopsScalingCalloutSchema>;
 
@@ -2503,6 +2526,7 @@ export const aiopsAutomatedTaskSchema = z.object({
   hoursSavedThisMonth: z.number(),
   lastRunAt: z.string(),     // ISO timestamp
   agentSource: z.string(),   // observability | finops | governance | …
+  triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsAutomatedTask = z.infer<typeof aiopsAutomatedTaskSchema>;
 
@@ -2557,6 +2581,7 @@ export const aiopsAdjustmentSchema = z.object({
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
   recommendedAt: z.string(),                // ISO timestamp
+  triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsAdjustment = z.infer<typeof aiopsAdjustmentSchema>;
 
@@ -2570,6 +2595,7 @@ export const aiopsIncidentResolutionCardSchema = z.object({
     tier: z.string(),
     riskScore: z.number().min(0).max(100),
     href: z.string(),
+    triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
   })),
 });
 export type AiopsIncidentResolutionCard = z.infer<typeof aiopsIncidentResolutionCardSchema>;
@@ -2582,6 +2608,7 @@ export const aiopsValueStreamFlowSchema = z.object({
   measurableBusinessValueUsd: z.number(),
   health: z.enum(['green', 'amber', 'red']),
   href: z.string(),
+  triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsValueStreamFlow = z.infer<typeof aiopsValueStreamFlowSchema>;
 
@@ -2606,6 +2633,7 @@ export const aiopsGovernanceTileSchema = z.object({
   score: z.number().min(0).max(100),
   summary: z.string(),
   evidence: z.array(z.string()),
+  triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsGovernanceTile = z.infer<typeof aiopsGovernanceTileSchema>;
 

@@ -26,11 +26,37 @@ import type {
   AiopsValueStreamFlow,
   AiopsValueStreamHealthChip,
   AiopsGovernanceTile,
+  AiopsTriggeredAgentAction,
+  AiopsAgentId,
   Service,
   Incident,
   DeployGate,
   Project,
 } from '@shared/schema';
+
+// ── Agent handoff helper (Task #29) ─────────────────────────────────────────
+// Build a deterministic deep-link to the specific action queued in a
+// downstream agent's backlog. `actionId` is derived from the signal so the
+// same signal always points to the same action row across re-fetches.
+const AGENT_BASE_HREF: Record<AiopsAgentId, string> = {
+  pmo:      '/dashboard/pmo',
+  tmo:      '/dashboard/tmo',
+  finops:   '/dashboard/finops',
+  okr:      '/dashboard/okr',
+  vro:      '/vro-framework',
+  ocm:      '/dashboard/ocm',
+  gov:      '/dashboard/governance',
+  planning: '/dashboard/planning',
+  risk:     '/dashboard/risk',
+};
+function handoff(agentId: AiopsAgentId, actionId: string, label: string): AiopsTriggeredAgentAction {
+  return {
+    agentId,
+    actionId,
+    href: `${AGENT_BASE_HREF[agentId]}?action=${encodeURIComponent(actionId)}`,
+    label,
+  };
+}
 
 // ── Deterministic PRNG (mulberry32 + djb2-ish hash) ─────────────────────────
 function hashString(s: string): number {
@@ -112,6 +138,11 @@ function buildScalingCallouts(configId: string, services: Service[], cells: Aiop
         rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% sustained — tightening SLO headroom.`,
         // Negative savings = additional spend, expressed as negative value.
         estimatedMonthlySavingsUsd: -Math.round(tierMultiplier * (0.6 + r() * 0.5)),
+        triggeredAgentActions: [
+          handoff('finops',   `finops-capacity-add-${svc.id}`,    'FinOps: budget capacity uplift'),
+          handoff('planning', `planning-capacity-${svc.id}`,      'Planning: re-baseline capacity plan'),
+          handoff('risk',     `risk-slo-breach-${svc.id}`,        'Risk: SLO breach risk register'),
+        ],
       });
     } else if (prod.status === 'over-provisioned') {
       out.push({
@@ -120,6 +151,11 @@ function buildScalingCallouts(configId: string, services: Service[], cells: Aiop
         recommendation: 'scale-down',
         rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% — sustained over-provisioning across 14 days.`,
         estimatedMonthlySavingsUsd: Math.round(tierMultiplier * (0.4 + r() * 0.6)),
+        triggeredAgentActions: [
+          handoff('finops',   `finops-reserve-shortfall-${svc.id}`, 'FinOps: reserve-shortfall intervention'),
+          handoff('pmo',      `pmo-cost-savings-${svc.id}`,         'PMO: log cost-savings benefit'),
+          handoff('planning', `planning-rightsize-${svc.id}`,       'Planning: right-size in next PI'),
+        ],
       });
     }
   }
@@ -195,8 +231,22 @@ function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
     const hours = Math.round((runs * minutesPerRun) / 60);
     const failed = r() < 0.12;
     const paused = !failed && r() < 0.08;
+    const id = `aiops-task-${i}`;
+    // Map the task's source to the downstream agent that owns its backlog.
+    const agentMap: Record<string, AiopsAgentId> = {
+      planning: 'planning', finops: 'finops', governance: 'gov',
+      observability: 'pmo', risk: 'risk', ocm: 'ocm', tmo: 'tmo',
+    };
+    const primary = agentMap[t.agentSource] ?? 'pmo';
+    const triggeredAgentActions: AiopsTriggeredAgentAction[] = [
+      handoff(primary, `${primary}-automation-${id}`, `${t.title} → ${primary} backlog`),
+    ];
+    if (failed) {
+      // Failed automations escalate to TMO for tooling triage.
+      triggeredAgentActions.push(handoff('tmo', `tmo-automation-failure-${id}`, 'TMO: triage failed automation'));
+    }
     return {
-      id: `aiops-task-${i}`,
+      id,
       title: t.title,
       category: t.category,
       status: failed ? 'failed' : paused ? 'paused' : 'running',
@@ -204,6 +254,7 @@ function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
       hoursSavedThisMonth: hours,
       lastRunAt: new Date(now - Math.round(r() * 90 * 60_000)).toISOString(),
       agentSource: t.agentSource,
+      triggeredAgentActions,
     } satisfies AiopsAutomatedTask;
   });
 }
@@ -307,8 +358,23 @@ function buildAdjustments(configId: string, projects: Project[], incidents: Inci
     const signal = (p.status === 'critical' || p.status === 'at-risk')
       ? `Linked services breaching SLO; ${sev1} Sev-1 in last 30d`
       : 'Predictability < 60% on linked epics';
+    const adjId = `aiops-adj-${i}-${p.id.slice(0, 8)}`;
+    // Each adjustment kind queues a different specialized-agent action.
+    const triggeredAgentActions: AiopsTriggeredAgentAction[] = kind === 'scope-cut' ? [
+      handoff('planning', `planning-scope-cut-${p.id}`, 'Planning: defer non-critical scope'),
+      handoff('okr',      `okr-realign-${p.id}`,        'OKR: realign KRs to trimmed scope'),
+      handoff('pmo',      `pmo-scope-change-${p.id}`,   'PMO: log scope-change request'),
+    ] : kind === 'resource-reallocation' ? [
+      handoff('planning', `planning-rebalance-${p.id}`, 'Planning: rebalance squad capacity'),
+      handoff('tmo',      `tmo-staffing-${p.id}`,       'TMO: confirm staffing move'),
+      handoff('ocm',      `ocm-team-change-${p.id}`,    'OCM: comms for team change'),
+    ] : [
+      handoff('pmo',      `pmo-release-shift-${p.id}`,  'PMO: shift release milestone'),
+      handoff('gov',      `gov-release-gate-${p.id}`,   'Governance: re-evaluate release gate'),
+      handoff('risk',     `risk-residual-${p.id}`,      'Risk: residual-risk register update'),
+    ];
     out.push({
-      id: `aiops-adj-${i}-${p.id.slice(0, 8)}`,
+      id: adjId,
       kind,
       title: kind === 'scope-cut'
         ? `Defer non-critical scope on ${p.name}`
@@ -324,6 +390,7 @@ function buildAdjustments(configId: string, projects: Project[], incidents: Inci
       projectId: p.id,
       projectName: p.name,
       recommendedAt: new Date(Date.now() - Math.round(r() * 6 * 24 * 60 * 60 * 1000)).toISOString(),
+      triggeredAgentActions,
     });
   });
   if (out.length === 0) {
@@ -337,6 +404,7 @@ function buildAdjustments(configId: string, projects: Project[], incidents: Inci
       projectId: null,
       projectName: null,
       recommendedAt: new Date().toISOString(),
+      triggeredAgentActions: [],
     });
   }
   return out;
@@ -364,6 +432,11 @@ function buildIncidentResolution(configId: string, services: Service[], incident
       tier: svc.tier,
       riskScore,
       href: `/operational-health?service=${encodeURIComponent(svc.id)}`,
+      triggeredAgentActions: [
+        handoff('risk', `risk-incident-watch-${svc.id}`,  'Risk: open incident-risk register'),
+        handoff('gov',  `gov-service-review-${svc.id}`,   'Governance: schedule service review'),
+        handoff('pmo',  `pmo-blocker-${svc.id}`,          'PMO: log blocker on linked initiative'),
+      ],
     };
   }).sort((a, b) => b.riskScore - a.riskScore).slice(0, 5);
   return { proactiveCount, reactiveCount, downtimeMinutesAvoided, topRiskServices };
@@ -396,6 +469,13 @@ function buildValueStreamFlows(
     if (leadTimeDays > 28 || (sev1 > 2 && i % 2 === 0) || gateFailureRate > 0.4) health = 'red';
     else if (leadTimeDays > 18 || sev1 > 0 || gateFailureRate > 0.2) health = 'amber';
     else health = 'green';
+    const triggeredAgentActions: AiopsTriggeredAgentAction[] = [
+      handoff('vro', `vro-stream-${vs.id}`,    `VRO: review ${vs.name} flow`),
+      handoff('okr', `okr-vsm-link-${vs.id}`,  `OKR: link MBV to KRs for ${vs.name}`),
+    ];
+    if (health !== 'green') {
+      triggeredAgentActions.push(handoff('planning', `planning-vsm-${vs.id}`, `Planning: unblock ${vs.name}`));
+    }
     return {
       valueStreamId: vs.id,
       name: vs.name,
@@ -404,6 +484,7 @@ function buildValueStreamFlows(
       measurableBusinessValueUsd,
       health,
       href: `/vro-framework?stream=${encodeURIComponent(vs.id)}`,
+      triggeredAgentActions,
     };
   });
 }
@@ -501,6 +582,10 @@ async function getGovernance(configId: string): Promise<AiopsGovernance> {
       score: dqScore,
       summary: dqScore >= 80 ? 'Telemetry and portfolio inputs are within tolerance.' : 'Audit found data gaps that may bias AIOps signals.',
       evidence: dqEvidence,
+      triggeredAgentActions: [
+        handoff('gov', `gov-dq-audit-${configId}`,    'Governance: data-quality audit follow-up'),
+        handoff('tmo', `tmo-dq-remediation-${configId}`, 'TMO: queue DQ remediation work'),
+      ],
     },
     {
       key: 'skill-gap',
@@ -510,6 +595,10 @@ async function getGovernance(configId: string): Promise<AiopsGovernance> {
       summary: skillScore >= 75
         ? 'On-call coverage and SRE runbook ownership are healthy.'
         : 'Service coverage exceeds current SRE bandwidth — schedule training or hire.',
+      triggeredAgentActions: [
+        handoff('ocm', `ocm-skill-plan-${configId}`,  'OCM: training/hire plan'),
+        handoff('tmo', `tmo-staffing-plan-${configId}`, 'TMO: staffing-gap action'),
+      ],
       evidence: [`${services.length} services in scope`, `${degraded} currently degraded/down`],
     },
     {
@@ -524,6 +613,10 @@ async function getGovernance(configId: string): Promise<AiopsGovernance> {
         `${sev1} Sev-1 in last window`,
         `${gates.length} deploy gates evaluated, ${Math.round(gateFailureRate * 100)}% blocked or held`,
       ],
+      triggeredAgentActions: [
+        handoff('ocm', `ocm-culture-program-${configId}`, 'OCM: cultural-shift program update'),
+        handoff('gov', `gov-postmortem-${configId}`,      'Governance: post-mortem policy review'),
+      ],
     },
     {
       key: 'tool-sprawl',
@@ -534,6 +627,10 @@ async function getGovernance(configId: string): Promise<AiopsGovernance> {
         ? 'Tooling stack is consolidated; observability is a single pane.'
         : 'Multiple overlapping tools detected; consolidation opportunity exists.',
       evidence: [`${services.length} services across stack`, 'Consider rationalising APM + logging'],
+      triggeredAgentActions: [
+        handoff('tmo',    `tmo-tool-rationalize-${configId}`,  'TMO: tool-rationalisation backlog'),
+        handoff('finops', `finops-tool-spend-${configId}`,     'FinOps: tooling-spend review'),
+      ],
     },
   ];
   return { tiles };
