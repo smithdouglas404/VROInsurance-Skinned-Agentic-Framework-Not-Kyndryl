@@ -270,6 +270,51 @@ test('useActionHighlight falls back to the AIOps banner when no real row is pres
   banner.remove();
 });
 
+test('useActionHighlight matches a row that lists the action id in data-action-ids (multi-id)', async () => {
+  // Task #34 — One AIOps callout/intervention row often maps to multiple
+  // handoff action-ids (e.g. an AIOps cost-savings callout triggers FinOps,
+  // PMO, *and* Planning actions; an OKR intervention row on project X
+  // matches `okr-realign-X`). Such rows tag themselves with
+  // `data-action-ids="<id1> <id2> ..."` and the hook must locate them via the
+  // `~=` selector.
+  const id = 'pmo-cost-savings-svc-multi';
+  dom.reconfigure({ url: `http://localhost/dashboard/pmo?action=${id}` });
+
+  const row = dom.window.document.createElement('div');
+  row.setAttribute(
+    'data-action-ids',
+    `finops-reserve-shortfall-svc-multi ${id} planning-rightsize-svc-multi`,
+  );
+  row.textContent = 'Multi-handoff intervention row';
+  dom.window.document.body.appendChild(row);
+
+  let rowScrolled = 0;
+  (row as unknown as { scrollIntoView: () => void }).scrollIntoView = () => {
+    rowScrolled++;
+  };
+
+  const Consumer = () => {
+    useActionHighlight(id);
+    return null;
+  };
+  const host = dom.window.document.getElementById('root')!;
+  const root = createRoot(host as unknown as Element);
+  await act(async () => {
+    root.render(React.createElement(Consumer));
+  });
+  await act(async () => {
+    await wait(50);
+  });
+
+  assert.equal(rowScrolled, 1, 'multi-id row should be the scroll target');
+  assert.ok(row.classList.contains('action-highlight-pulse'), 'pulse should land on the multi-id row');
+
+  await act(async () => {
+    root.unmount();
+  });
+  row.remove();
+});
+
 test('useActionHighlight is a no-op when no element matches the action id', async () => {
   dom.reconfigure({ url: 'http://localhost/dashboard/finops?action=finops-no-such-row' });
 

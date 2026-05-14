@@ -5,6 +5,8 @@ import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-first/ToolCallIntervention';
+import { actionIdsForRow } from '@/lib/aiopsActionIds';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 interface RawIntervention {
   id: string;
@@ -49,6 +51,7 @@ export function PendingInterventionsSidecar({
   const [interventions, setInterventions] = useState<RawIntervention[]>([]);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const { toast } = useToast();
+  const companyConfig = useCompanyConfig();
 
   const fetchInterventions = useCallback(async () => {
     try {
@@ -172,6 +175,11 @@ export function PendingInterventionsSidecar({
               onDismiss={() => handleDismiss(iv.id)}
               testId={`tool-intervention-${iv.id}`}
               actionId={iv.id}
+              actionIds={actionIdsForRow({
+                agent,
+                projectId: iv.projectId,
+                configId: companyConfig.id,
+              })}
             />
           );
         })}

@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, CheckCircle2, Clock, DollarSign, Users, GitBranch, Shield, ChevronDown, ChevronRight, Zap, Lightbulb, Target } from 'lucide-react';
+import { actionIdsAttr } from '@/lib/aiopsActionIds';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 interface Intervention {
   id: string;
@@ -47,6 +49,7 @@ export function ActionItemsPanel({
   title = "Items Needing Attention",
   agentFilter
 }: ActionItemsPanelProps) {
+  const companyConfig = useCompanyConfig();
   const [interventions, setInterventions] = useState<Intervention[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -148,12 +151,22 @@ export function ActionItemsPanel({
               <div className="space-y-2">
                 {interventions.map((item) => {
                   const isExpanded = expandedId === item.id;
+                  // Tag the row with both the DB intervention id (existing
+                  // behavior) and the AIOps handoff action-ids that this row
+                  // could correspond to, so deep-links from AIOps badges
+                  // (e.g. `?action=okr-realign-<projectId>`) land on the row.
+                  const handoffIds = actionIdsAttr({
+                    agent: agentFilter ?? item.agentSource,
+                    projectId: item.projectId,
+                    configId: companyConfig.id,
+                  });
                   return (
                     <div
                       key={item.id}
                       className="bg-white border border-amber-200 rounded-lg overflow-hidden"
                       data-testid={`action-item-${item.id}`}
                       data-action-id={item.id}
+                      data-action-ids={handoffIds}
                     >
                       <button
                         className="w-full text-left p-3 hover:bg-amber-50 transition-colors"

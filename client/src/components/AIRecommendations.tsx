@@ -16,6 +16,7 @@ import { executeAction, ActionType } from '@/lib/agentActionEngine';
 import { AgentType as AgentTypeFromHub } from '@/lib/dataHub';
 import { routeToCommandCenter, AgentAction } from '@/lib/commandCenterBridge';
 import { useCompanyConfig } from '../lib/company-config-context';
+import { actionIdsAttr } from '@/lib/aiopsActionIds';
 import { Card as EmptyCard, CardContent as EmptyCardContent } from '@/components/ui/card';
 
 function cs() { return getActiveCurrencySymbol(); }
@@ -610,6 +611,16 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   }
   const recommendations = recommendationsByAgent[effectiveAgent] || vroRecommendations;
   const displayLabel = agentLabels[effectiveAgent];
+  // Task #34 — let AIOps deep-links land on a real recommendation card.
+  // The static recommendation rows don't carry a per-row projectId/serviceId,
+  // but the destination dashboard *is* tenant-scoped, so we tag each row with
+  // the config-keyed AIOps action-id families for this agent (e.g.
+  // `gov-dq-audit-<configId>`, `tmo-staffing-plan-<configId>`,
+  // `ocm-skill-plan-<configId>`, `finops-tool-spend-<configId>`).
+  const aiopsRowActionIds = actionIdsAttr({
+    agent: effectiveAgent,
+    configId: companyConfig.id,
+  });
 
   const handleActionClick = async (rec: Recommendation) => {
     const actionKey = `${effectiveAgent}-${rec.id}`;
@@ -736,6 +747,7 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
                   config.borderColor
                 )}
                 data-testid={`recommendation-${rec.id}`}
+                data-action-ids={aiopsRowActionIds}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 flex-1">

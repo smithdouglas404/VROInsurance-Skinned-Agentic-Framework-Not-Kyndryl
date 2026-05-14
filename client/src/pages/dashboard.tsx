@@ -49,6 +49,7 @@ import { toast } from "sonner";
 import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
 import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleCommandCenter";
 import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
+import { InfrastructureOptimizationCard, ProactiveAdjustmentsCard } from "@/components/aiops/AiopsCrossPageCards";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -406,6 +407,18 @@ function DashboardContent() {
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
         <AiopsLinkedActionBanner />
+        {/* PMO destination rows for AIOps deep-links (Task #34).
+            Both cards render `data-action-ids` from `triggeredAgentActions`,
+            which the AIOps simulator emits in matched FinOps/PMO/Planning
+            triplets — so a `pmo-cost-savings-<svc>` or `pmo-blocker-<svc>`
+            link lands on the same callout row that the originating
+            FinOps/Planning agent surfaced. */}
+        {location === '/dashboard/pmo' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6" data-testid="section-pmo-aiops-handoff-targets">
+            <InfrastructureOptimizationCard />
+            <ProactiveAdjustmentsCard />
+          </div>
+        )}
         {/* Title section - Only show on Overview tab */}
         {activeTab === "overview" && (
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">

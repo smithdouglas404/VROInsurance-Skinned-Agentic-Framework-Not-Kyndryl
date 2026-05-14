@@ -73,9 +73,17 @@ export function useActionHighlight(actionId: string | null): void {
       // window. Without this precedence, the banner — rendered at the top of
       // every dashboard — would always win and the user would never land on
       // the actual row they were sent to.
+      // A row may carry either `data-action-id="<id>"` (single id) or
+      // `data-action-ids="<id1> <id2> ..."` (space-separated list — used when
+      // one row maps to multiple AIOps handoff targets, e.g. an AIOps callout
+      // that triggers FinOps + PMO + Planning actions). The `~=` selector
+      // picks the row out of the multi-id list.
       const el =
         document.querySelector<HTMLElement>(
           `[data-action-id="${escaped}"]:not([data-action-banner])`,
+        ) ??
+        document.querySelector<HTMLElement>(
+          `[data-action-ids~="${escaped}"]:not([data-action-banner])`,
         ) ??
         (attempts >= maxAttempts - 1
           ? document.querySelector<HTMLElement>(`[data-action-id="${escaped}"]`)

@@ -52,6 +52,14 @@ export interface ToolCallInterventionProps {
    * exact row when the user arrives via `?action=<id>` from an AIOps badge.
    */
   actionId?: string;
+  /**
+   * Additional AIOps handoff action-ids that this row should match (Task #34).
+   * The card emits them as a space-separated `data-action-ids` attribute and
+   * the highlight hook uses a `~=` selector to find the row from any of them.
+   * Useful when a single intervention row maps to several handoff families
+   * (e.g. an OKR row on project X matches `okr-realign-X`).
+   */
+  actionIds?: string[];
 }
 
 const SEVERITY_LABEL: Record<NonNullable<ToolCallInterventionProps['severity']>, string> = {
@@ -92,6 +100,7 @@ export function ToolCallIntervention({
   className,
   testId = 'tool-call-intervention',
   actionId,
+  actionIds,
 }: ToolCallInterventionProps) {
   const { autonomyMode } = useCompanyConfig();
   const [showInput, setShowInput] = useState(false);
@@ -122,6 +131,7 @@ export function ToolCallIntervention({
       style={{ borderColor: tone.border }}
       data-testid={testId}
       data-action-id={actionId}
+      data-action-ids={actionIds && actionIds.length > 0 ? actionIds.join(' ') : undefined}
     >
       {/* Top accent strip */}
       <div className="h-1" style={{ background: tone.accent }} />

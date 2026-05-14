@@ -71,8 +71,9 @@ export function InfrastructureOptimizationCard() {
         {callouts.slice(0, 5).map((c) => (
           <div
             key={c.serviceId}
-            className="text-[11px] p-2 rounded border border-slate-200 bg-slate-50"
+            className="text-[11px] p-2 rounded border border-slate-200 bg-slate-50 action-highlight-target"
             data-testid={`row-aiops-callout-${c.serviceId}`}
+            data-action-ids={c.triggeredAgentActions?.map(a => a.actionId).join(' ') || undefined}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
@@ -140,8 +141,9 @@ export function ProactiveAdjustmentsCard() {
         {adjustments.slice(0, 5).map((a) => (
           <div
             key={a.id}
-            className="text-[11px] p-2 rounded border border-slate-200 bg-slate-50"
+            className="text-[11px] p-2 rounded border border-slate-200 bg-slate-50 action-highlight-target"
             data-testid={`row-aiops-adjustment-${a.id}`}
+            data-action-ids={a.triggeredAgentActions?.map(x => x.actionId).join(' ') || undefined}
           >
             <div className="flex items-start justify-between gap-2">
               <div className="font-medium text-slate-800 truncate flex-1">{a.title}</div>
