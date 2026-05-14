@@ -2727,6 +2727,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
           : [],
         projects, services, incidents, deployGates,
+        llmEstimate: (bc.aiopsLlmEstimate as any) ?? null,
       }));
       res.json({ summary });
     } catch (error) {
@@ -2753,11 +2754,94 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
           : [],
         projects, services, incidents, deployGates,
+        llmEstimate: (bc.aiopsLlmEstimate as any) ?? null,
       });
       res.json(result);
     } catch (error) {
       console.error("Get business-case AIOps error:", error);
       res.status(500).json({ error: "Failed to compute AIOps intelligence" });
+    }
+  });
+
+  // Task #27 — LLM-grounded operational-risk estimator. Last-resort fallback
+  // for business cases whose linked_projects[] don't match anything in the
+  // portfolio (and therefore have no telemetry to score against). One-shot:
+  // call POST /api/business-cases/aiops/llm-backfill once, results are
+  // persisted on business_cases.aiops_llm_estimate and served instantly
+  // thereafter by the /aiops/summary and /:id/aiops endpoints.
+  app.post("/api/business-cases/aiops/llm-backfill", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const force = req.query.force === '1' || req.query.force === 'true';
+      const onlyId = typeof req.query.id === 'string' ? req.query.id : null;
+      const cases = await storage.getBusinessCases(cfgId);
+      const projects = await storage.getProjects(cfgId);
+      const services = await storage.getServices(cfgId);
+      const projectIds = new Set(projects.map(p => p.id));
+      const projectNames = new Set(projects.map(p => (p.name || '').trim().toLowerCase()).filter(Boolean));
+      const linkedServiceProjectIds = new Set(services.map(s => s.projectId).filter(Boolean) as string[]);
+
+      // Active config name (best-effort) for LLM context.
+      let companyName: string | undefined;
+      try {
+        const { db: dbInst } = await import("./db");
+        const { whiteLabelConfigs } = await import("@shared/schema");
+        const { eq: eqFn } = await import("drizzle-orm");
+        const cfgRows = await dbInst.select({ name: whiteLabelConfigs.companyName }).from(whiteLabelConfigs).where(eqFn(whiteLabelConfigs.id, cfgId)).limit(1);
+        companyName = cfgRows[0]?.name ?? undefined;
+      } catch { /* non-fatal */ }
+
+      const targets = cases.filter(bc => {
+        if (onlyId && bc.id !== onlyId) return false;
+        if (!force && bc.aiopsLlmEstimate) return false;
+        const links = Array.isArray(bc.linkedProjects)
+          ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
+          : [];
+        const hasMatchedProject = links.some(n => projectNames.has(n.trim().toLowerCase()));
+        // Skip cases that already have telemetry-grade signals — those score
+        // accurately via Path A. We only estimate when both Path A and the
+        // matched-project Path C are unavailable.
+        if (hasMatchedProject) {
+          // If any matched project has at least one linked service, we'd hit
+          // Path A or C — no estimate needed.
+          const matchedIds = new Set(projects.filter(p => links.some(n => n.trim().toLowerCase() === (p.name || '').trim().toLowerCase())).map(p => p.id));
+          const hasService = [...matchedIds].some(id => linkedServiceProjectIds.has(id) || projectIds.has(id));
+          if (hasService) return false;
+        }
+        return true;
+      });
+
+      const { estimateOpsRiskWithLlm } = await import("./businessCaseAiops");
+      const { db } = await import("./db");
+      const { businessCases } = await import("@shared/schema");
+      const { eq, and } = await import("drizzle-orm");
+
+      const results: Array<{ id: string; name: string; score: number; verdict: string; ok: boolean; error?: string }> = [];
+      // Sequential to keep API rate-limit friendly; each call is ~1.5s.
+      for (const bc of targets) {
+        try {
+          const est = await estimateOpsRiskWithLlm(bc, companyName);
+          await db.update(businessCases)
+            .set({ aiopsLlmEstimate: est as any })
+            .where(and(eq(businessCases.id, bc.id), eq(businessCases.configId, cfgId)));
+          results.push({ id: bc.id, name: bc.name, score: est.operationalRiskScore, verdict: est.verdict, ok: true });
+        } catch (e: any) {
+          results.push({ id: bc.id, name: bc.name, score: 0, verdict: 'unknown', ok: false, error: e?.message ?? String(e) });
+        }
+      }
+
+      res.json({
+        configId: cfgId,
+        companyName: companyName ?? null,
+        scanned: cases.length,
+        eligible: targets.length,
+        succeeded: results.filter(r => r.ok).length,
+        failed: results.filter(r => !r.ok).length,
+        results,
+      });
+    } catch (error) {
+      console.error("LLM ops-risk backfill error:", error);
+      res.status(500).json({ error: "Failed to backfill LLM ops-risk estimates" });
     }
   });
 

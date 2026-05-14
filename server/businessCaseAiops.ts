@@ -24,9 +24,13 @@ import type {
   Service,
   Incident,
   DeployGate,
+  BusinessCase,
   BusinessCaseAiops,
   BusinessCaseAiopsCitation,
 } from '@shared/schema';
+import { generateObject } from 'ai';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { z } from 'zod';
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -39,6 +43,173 @@ interface ComputeInput {
   services: Service[];
   incidents: Incident[];
   deployGates: DeployGate[];
+  // Optional cached LLM estimate (used when no telemetry/portfolio data matches).
+  llmEstimate?: LlmOpsRiskEstimate | null;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// LLM-grounded operational-risk estimator.
+//
+// Used only as a LAST-RESORT fallback when a business case has neither matching
+// services (Path A) nor matching projects in the portfolio (Path B/C). Instead
+// of returning a meaningless score of 0, we ask Claude to reason about what
+// operational risk a project of this kind would typically carry, based on the
+// business case's category, theme, regulatory context, and named (but
+// unmatched) linked-project intentions. The result is persisted to
+// business_cases.aiops_llm_estimate so subsequent reads are instant.
+// ────────────────────────────────────────────────────────────────────────────
+
+// Schema is intentionally lenient (no min/max on numbers, optional fields with
+// defaults) — Claude reliably returns sensible numbers but occasionally drifts
+// outside narrow ranges. We clamp post-hoc in `estimateOpsRiskWithLlm`.
+const LlmEstimateSchema = z.object({
+  operationalRiskScore: z.number(),
+  verdict: z.enum(['proceed', 're-evaluate', 'redesign']).catch('re-evaluate'),
+  sev1Count: z.number().optional().default(0),
+  sev2Count: z.number().optional().default(0),
+  sev3Count: z.number().optional().default(0),
+  blockedDeployRate: z.number().optional().default(0),
+  sloBreaches: z.number().optional().default(0),
+  sloHeadroom: z.number().optional().default(0.3),
+  feasibility: z.enum(['feasible', 'tight', 'infeasible']).catch('tight'),
+  drivers: z.array(z.string()).optional().default([]),
+  rationale: z.string().optional().default(''),
+  capacityMultiplier: z.number().optional().default(1.2),
+});
+
+export type LlmOpsRiskEstimate = z.infer<typeof LlmEstimateSchema> & {
+  modelUsed: string;
+  estimatedAt: string;
+};
+
+let _anthropic: ReturnType<typeof createAnthropic> | null = null;
+function getAnthropicClient() {
+  if (_anthropic) return _anthropic;
+  _anthropic = createAnthropic({
+    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_API_KEY,
+    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+  });
+  return _anthropic;
+}
+
+const ESTIMATE_MODEL = 'claude-haiku-4-5';
+
+export async function estimateOpsRiskWithLlm(
+  bc: Pick<BusinessCase, 'id' | 'name' | 'description' | 'category' | 'divisionName' | 'investment' | 'riskLevel' | 'regulatoryImpact' | 'linkedProjects' | 'healthFlags' | 'governanceStage'>,
+  companyName?: string,
+): Promise<LlmOpsRiskEstimate> {
+  const linkedNames = Array.isArray(bc.linkedProjects)
+    ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+  const flags = Array.isArray(bc.healthFlags)
+    ? (bc.healthFlags as unknown[]).filter((x): x is string => typeof x === 'string')
+    : [];
+
+  const prompt = [
+    `You are an operational-risk analyst for an enterprise PPM platform.`,
+    companyName ? `Company: ${companyName}` : null,
+    `Estimate the operational risk a project of this profile would typically carry over a 90-day window, drawing on industry experience with comparable initiatives.`,
+    ``,
+    `BUSINESS CASE:`,
+    `- Name: ${bc.name}`,
+    bc.description ? `- Description: ${bc.description}` : null,
+    bc.category ? `- Category: ${bc.category}` : null,
+    bc.divisionName ? `- Business unit: ${bc.divisionName}` : null,
+    bc.investment ? `- Investment size: ${bc.investment}` : null,
+    bc.riskLevel ? `- Self-reported risk level: ${bc.riskLevel}` : null,
+    bc.regulatoryImpact ? `- Regulatory impact: ${bc.regulatoryImpact}` : null,
+    bc.governanceStage ? `- Governance stage: ${bc.governanceStage}` : null,
+    flags.length ? `- Health flags: ${flags.join(', ')}` : null,
+    linkedNames.length ? `- Linked initiatives (named, but not yet wired into telemetry): ${linkedNames.join('; ')}` : null,
+    ``,
+    `Score the operational risk on a 0–100 scale where:`,
+    `  - 0–29  → 'proceed' (low op risk, healthy delivery profile expected)`,
+    `  - 30–64 → 're-evaluate' (material op risk; tighten deploy gates, add SRE coverage, watch SLOs)`,
+    `  - 65–100 → 'redesign' (severe op risk; the operating model itself needs rework before proceeding)`,
+    ``,
+    `Calibrate against typical 90-day signals for similar projects:`,
+    `  - sev1Count: number of customer-impacting Sev-1 incidents you'd expect`,
+    `  - sev2Count, sev3Count: lower-severity incidents`,
+    `  - blockedDeployRate: 0..1, share of deploys held/blocked at the gate`,
+    `  - sloBreaches: number of services likely to breach SLO at any point in the window`,
+    `  - sloHeadroom: 0..1 estimate of remaining error/latency budget on the tightest service`,
+    `  - feasibility: 'feasible' if SRE/platform headroom comfortably covers the work, 'tight' if it just fits, 'infeasible' if delivery would saturate capacity`,
+    `  - capacityMultiplier: 1.0..2.0 — how much extra platform/SRE capacity this project will consume vs steady-state`,
+    `  - drivers: 2–5 short bullet phrases naming the specific operational concerns (regulatory windows, integration fan-out, GenAI hallucination blast radius, multi-tenant data isolation, third-party SLA risk, etc.)`,
+    `  - rationale: one paragraph explaining the score grounded in industry experience with this kind of initiative`,
+    ``,
+    `Return ONLY structured JSON matching the schema. Be specific to THIS business case — do not return generic averages.`,
+  ].filter(Boolean).join('\n');
+
+  const result = await generateObject({
+    model: getAnthropicClient()(ESTIMATE_MODEL),
+    schema: LlmEstimateSchema,
+    prompt,
+    maxOutputTokens: 1500,
+    providerOptions: {
+      anthropic: { structuredOutputMode: 'jsonTool' },
+    },
+  });
+
+  // Post-hoc clamp + sane defaults so downstream consumers always see a
+  // well-formed estimate even if Claude drifted slightly out of range.
+  const o = result.object;
+  const score = clamp(Math.round(o.operationalRiskScore), 0, 100);
+  const verdict: BusinessCaseAiops['selection']['verdict'] =
+    o.verdict ?? (score >= 65 ? 'redesign' : score >= 30 ? 're-evaluate' : 'proceed');
+  const drivers = (o.drivers && o.drivers.length > 0) ? o.drivers.slice(0, 6) : [
+    'LLM-estimated operational risk for a project of this profile (no portfolio telemetry available)',
+  ];
+  return {
+    operationalRiskScore: score,
+    verdict,
+    sev1Count: Math.max(0, Math.round(o.sev1Count ?? 0)),
+    sev2Count: Math.max(0, Math.round(o.sev2Count ?? 0)),
+    sev3Count: Math.max(0, Math.round(o.sev3Count ?? 0)),
+    blockedDeployRate: clamp01(o.blockedDeployRate ?? 0),
+    sloBreaches: Math.max(0, Math.round(o.sloBreaches ?? 0)),
+    sloHeadroom: clamp01(o.sloHeadroom ?? 0.3),
+    feasibility: o.feasibility,
+    drivers,
+    rationale: o.rationale || `LLM-estimated risk: ${score}/100 (${verdict})`,
+    capacityMultiplier: Math.max(1, Math.min(2, o.capacityMultiplier ?? 1.2)),
+    modelUsed: ESTIMATE_MODEL,
+    estimatedAt: new Date().toISOString(),
+  };
+}
+
+function fromLlmEstimate(businessCaseId: string, est: LlmOpsRiskEstimate, projectCitations: BusinessCaseAiopsCitation[]): BusinessCaseAiops {
+  const sparkline = new Array<number>(SPARKLINE_WEEKS).fill(0).map((_, i) => {
+    // Ramp roughly proportional to sev counts; deterministic-ish per estimate.
+    const base = (est.sev1Count * 0.18 + est.sev2Count * 0.08 + est.sev3Count * 0.03) / 5;
+    const ramp = 0.4 + 0.6 * (i / (SPARKLINE_WEEKS - 1));
+    return Math.max(0, Math.min(1, base * ramp));
+  });
+  return {
+    businessCaseId,
+    hasLinkedServices: false,
+    source: 'llm-estimated',
+    selection: {
+      operationalRiskScore: Math.round(est.operationalRiskScore),
+      verdict: est.verdict,
+      sev1Count: est.sev1Count,
+      sev2Count: est.sev2Count,
+      sev3Count: est.sev3Count,
+      blockedDeployRate: Number(est.blockedDeployRate.toFixed(3)),
+      sloBreaches: est.sloBreaches,
+      drivers: est.drivers,
+      citations: projectCitations,
+    },
+    resource: {
+      sloHeadroom: Number(est.sloHeadroom.toFixed(3)),
+      feasibility: est.feasibility,
+      headroomRationale: est.rationale,
+      utilizationSparkline: sparkline,
+      predictedCapacityRequired: Number(est.capacityMultiplier.toFixed(2)),
+      affectedServices: [],
+      citations: projectCitations,
+    },
+  };
 }
 
 function clamp(n: number, lo = 0, hi = 100): number {
@@ -272,8 +443,14 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
     };
   }
 
-  // ── Path B: no linked services — empty state ─────────────────────────────
+  // ── Path B: no matched projects ──────────────────────────────────────────
+  // Prefer the cached LLM estimate (asked once via the backfill endpoint and
+  // persisted on business_cases.aiops_llm_estimate). Only fall back to the
+  // empty 'none' shape when no estimate has been generated yet.
   if (matchedProjects.length === 0) {
+    if (input.llmEstimate) {
+      return fromLlmEstimate(businessCaseId, input.llmEstimate, []);
+    }
     return {
       businessCaseId,
       hasLinkedServices: false,
@@ -286,13 +463,13 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
         sev3Count: 0,
         blockedDeployRate: 0,
         sloBreaches: 0,
-        drivers: ['No linked projects or services — connect this business case to projects in the portfolio to compute operational risk.'],
+        drivers: ['No linked projects or services — connect this business case to projects in the portfolio to compute operational risk. Run the LLM estimator (POST /api/business-cases/aiops/llm-backfill) for a grounded fallback score.'],
         citations: [],
       },
       resource: {
         sloHeadroom: 0,
         feasibility: 'feasible',
-        headroomRationale: 'No linked services',
+        headroomRationale: 'No linked services or LLM estimate available',
         utilizationSparkline: new Array<number>(SPARKLINE_WEEKS).fill(0),
         predictedCapacityRequired: 1,
         affectedServices: [],

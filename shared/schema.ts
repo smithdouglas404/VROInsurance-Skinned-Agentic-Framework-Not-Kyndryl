@@ -715,6 +715,7 @@ export const businessCases = pgTable("business_cases", {
   pipelineSchedule: jsonb("pipeline_schedule"),
   aiRecommendations: jsonb("ai_recommendations"),
   linkedProjects: text("linked_projects").array(),
+  aiopsLlmEstimate: jsonb("aiops_llm_estimate"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -2401,7 +2402,7 @@ export type BusinessCaseAiopsCitation = z.infer<typeof businessCaseAiopsCitation
 export const businessCaseAiopsSchema = z.object({
   businessCaseId: z.string(),
   hasLinkedServices: z.boolean(),
-  source: z.enum(['telemetry', 'portfolio-modeled', 'none']),
+  source: z.enum(['telemetry', 'portfolio-modeled', 'llm-estimated', 'none']),
   // Data-Driven Selection panel
   selection: z.object({
     operationalRiskScore: z.number().min(0).max(100),
