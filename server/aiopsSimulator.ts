@@ -93,9 +93,18 @@ function buildUtilization(configId: string, services: Service[]): AiopsUtilizati
       const baseCpu = TIER_BASE_CPU[svc.tier] ?? 35;
       const envFactor = env === 'prod' ? 1 : env === 'staging' ? 0.55 : 0.25;
       const statusBoost = svc.status === 'down' ? 22 : svc.status === 'degraded' ? 12 : 0;
-      const cpuPct = Math.max(2, Math.min(99, Math.round(baseCpu * envFactor + (r() * 30 - 15) + statusBoost)));
-      const memoryPct = Math.max(2, Math.min(99, Math.round(cpuPct * (0.7 + r() * 0.5))));
-      const networkPct = Math.max(1, Math.min(99, Math.round(cpuPct * (0.4 + r() * 0.6))));
+      // Per-service "shape": some workloads are memory-bound, some network-bound,
+      // some CPU-bound — decouples the three dimensions so they don't track 1:1.
+      const shape = rng(configId, `shape:${svc.id}`);
+      const memProfile = 0.55 + shape() * 0.95; // 0.55 .. 1.50 of CPU
+      const netProfile = 0.25 + shape() * 1.10; // 0.25 .. 1.35 of CPU
+      const burst = (r() * 50 - 22); // wider swing: -22..+28
+      const cpuPct = Math.max(2, Math.min(99, Math.round(baseCpu * envFactor + burst + statusBoost)));
+      // Independent jitter on memory/network so they don't lockstep with CPU.
+      const memJitter = (r() * 24 - 10);
+      const netJitter = (r() * 30 - 12);
+      const memoryPct = Math.max(2, Math.min(99, Math.round(cpuPct * memProfile + memJitter)));
+      const networkPct = Math.max(1, Math.min(99, Math.round(cpuPct * netProfile + netJitter)));
       let status: AiopsUtilizationCell['status'];
       if (cpuPct >= 80 || memoryPct >= 85) status = 'under-provisioned';
       else if (cpuPct < 25 && memoryPct < 30 && env === 'prod') status = 'over-provisioned';
@@ -167,16 +176,19 @@ function buildTeamEfficiency(configId: string, incidents: Incident[]) {
   const r = rng(configId, 'team-eff');
   const sev1 = incidents.filter(i => i.severity === 'sev1').length;
   const sev2 = incidents.filter(i => i.severity === 'sev2').length;
-  const baseToil = Math.min(70, 22 + sev1 * 5 + sev2 * 2 + r() * 8);
+  const baseToil = Math.min(70, 22 + sev1 * 5 + sev2 * 2 + r() * 14);
   const toilPct = Math.round(baseToil);
   const projectWorkPct = 100 - toilPct;
-  // 12-week trend, ramping from ~35% down to current.
+  // 12-week trend with realistic week-on-week noise (±5–7%) plus an occasional
+  // "bad sprint" spike instead of a smooth monotonic decline.
   const trend: { week: string; toilPct: number }[] = [];
+  const startToil = Math.min(78, baseToil + 14);
   for (let i = 11; i >= 0; i--) {
     const ramp = (11 - i) / 11;
-    const startToil = Math.min(75, baseToil + 12);
-    const wk = Math.round(startToil - (startToil - toilPct) * ramp + (r() * 4 - 2));
-    trend.push({ week: `W-${i.toString().padStart(2, '0')}`, toilPct: Math.max(5, Math.min(85, wk)) });
+    const drift = r() * 12 - 6;                       // ±6%
+    const sprintSpike = r() < 0.18 ? Math.round(r() * 14) : 0;  // ~2 of 12 weeks
+    const wk = Math.round(startToil - (startToil - toilPct) * ramp + drift + sprintSpike);
+    trend.push({ week: `W-${i.toString().padStart(2, '0')}`, toilPct: Math.max(5, Math.min(88, wk)) });
   }
   const summary = toilPct > 50
     ? `Toil load is elevated (${toilPct}%); recommend offloading routine ops to AIOps automation.`
@@ -226,8 +238,17 @@ function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
   const r = rng(configId, 'automation');
   const now = Date.now();
   return AUTOMATION_TEMPLATES.map((t, i) => {
-    const runs = Math.round(80 + r() * 540);
-    const minutesPerRun = 4 + Math.round(r() * 11);
+    // Wide spread by category — incident-routing fires constantly, KPI back-fill
+    // runs nightly, status-rollups several times a day. Real automations vary
+    // by 1-2 orders of magnitude in volume.
+    const volumeFactor = t.category === 'incident-routing' ? 3.2
+      : t.category === 'gate-eval' ? 0.4
+      : t.category === 'data-entry' ? 1.6
+      : 1.0;
+    const runs = Math.max(12, Math.round((40 + r() * 720) * volumeFactor));
+    // minutes-per-run also varies by task type and has long-tail outliers.
+    const minBase = t.category === 'incident-routing' ? 2 : t.category === 'gate-eval' ? 14 : 5;
+    const minutesPerRun = Math.max(1, Math.round(minBase + r() * 22 + (r() < 0.15 ? r() * 18 : 0)));
     const hours = Math.round((runs * minutesPerRun) / 60);
     const failed = r() < 0.12;
     const paused = !failed && r() < 0.08;
@@ -273,10 +294,23 @@ function buildServiceHealth(configId: string, services: Service[], incidents: In
     const latencyTargetMs = Number(slo.latencyMs ?? 300);
     const errorRateTarget = Number(slo.errorRate ?? 0.01);
     const availabilityTarget = Number(slo.availability ?? 0.999);
-    const mul = svc.status === 'down' ? 4.0 : svc.status === 'degraded' ? 1.7 : (0.65 + r() * 0.5);
-    const latencyMs = Math.round(latencyTargetMs * mul);
-    const errorRate = Number((errorRateTarget * mul * (0.5 + r() * 1.4)).toFixed(4));
-    const availDrop = svc.status === 'down' ? 0.04 : svc.status === 'degraded' ? 0.005 : r() * 0.0005;
+    // Bimodal healthy distribution: ~70% of healthy services run comfortably
+    // under SLO (0.30..0.75 of target), ~30% sit near the budget (0.85..1.20).
+    // Real production fleets cluster this way, not in a tight band around 1.0.
+    const healthyMul = r() < 0.7 ? (0.30 + r() * 0.45) : (0.85 + r() * 0.35);
+    const mul = svc.status === 'down' ? (3.6 + r() * 1.4)
+      : svc.status === 'degraded' ? (1.4 + r() * 0.9)
+      : healthyMul;
+    const latencyJitter = 1 + (r() * 0.30 - 0.15); // ±15% on top of mul
+    const latencyMs = Math.max(8, Math.round(latencyTargetMs * mul * latencyJitter));
+    // Error rate is independent of latency in real systems (DB hot-spot vs CPU).
+    const errorMul = svc.status === 'down' ? (3.0 + r() * 2.5)
+      : svc.status === 'degraded' ? (1.3 + r() * 1.4)
+      : (0.10 + r() * 1.30);
+    const errorRate = Number((errorRateTarget * errorMul).toFixed(5));
+    const availDrop = svc.status === 'down' ? (0.025 + r() * 0.045)
+      : svc.status === 'degraded' ? (0.002 + r() * 0.008)
+      : r() * 0.0008;
     const availability = Number((availabilityTarget - availDrop).toFixed(5));
     const recentIncidents = recentByService.get(svc.id) ?? 0;
     const anomaly = svc.status !== 'healthy' || latencyMs > latencyTargetMs * 1.5 || recentIncidents > 0;
@@ -320,11 +354,16 @@ function buildEfficiencyCard(configId: string, incidents: Incident[]) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   let baseMttr = 95 + Math.round(r() * 60);
+  // Real MTTR data has weekly cyclicality + occasional spikes (post-incident
+  // weeks land high). Combine smooth ramp with weekly sine + sparse outliers.
   for (let i = 89; i >= 0; i--) {
     const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
     const ramp = (89 - i) / 89; // 0..1, today = 1
     const target = baseMttr - 35 * ramp; // improve by ~35 minutes over the window
-    const mttrMinutes = Math.max(15, Math.round(target + (r() * 18 - 9)));
+    const weekly = Math.sin(((89 - i) / 7) * Math.PI * 2) * 8;
+    const noise = (r() * 32 - 16);
+    const spike = r() < 0.07 ? Math.round(40 + r() * 60) : 0; // ~7% of days hit a spike
+    const mttrMinutes = Math.max(15, Math.round(target + weekly + noise + spike));
     days.push({ day: d.toISOString().slice(0, 10), mttrMinutes });
   }
   const currentMttrMinutes = days[days.length - 1].mttrMinutes;
@@ -421,11 +460,16 @@ function buildIncidentResolution(configId: string, services: Service[], incident
     incidentsByService.set(inc.serviceId, (incidentsByService.get(inc.serviceId) ?? 0) + (inc.severity === 'sev1' ? 3 : inc.severity === 'sev2' ? 2 : 1));
   }
   const topRiskServices = services.map(svc => {
+    const rRisk = rng(configId, `risk:${svc.id}`);
     const tierFactor = svc.tier === 'tier-0' ? 30 : svc.tier === 'tier-1' ? 20 : svc.tier === 'tier-2' ? 10 : 4;
     const statusFactor = svc.status === 'down' ? 35 : svc.status === 'degraded' ? 18 : 0;
     const incidentFactor = Math.min(40, (incidentsByService.get(svc.id) ?? 0) * 6);
-    const noise = rng(configId, `risk:${svc.id}`)() * 8;
-    const riskScore = Math.max(0, Math.min(100, Math.round(tierFactor + statusFactor + incidentFactor + noise)));
+    // Per-service "exposure" — change-velocity, blast radius, on-call coverage
+    // — varies widely across a real fleet. Add a centred noise term plus an
+    // occasional outlier so the distribution isn't a tight cluster.
+    const exposure = (rRisk() * 26 - 8); // -8..+18
+    const outlier = rRisk() < 0.12 ? Math.round(rRisk() * 22) : 0;
+    const riskScore = Math.max(0, Math.min(100, Math.round(tierFactor + statusFactor + incidentFactor + exposure + outlier)));
     return {
       serviceId: svc.id,
       serviceName: svc.name,
@@ -461,10 +505,19 @@ function buildValueStreamFlows(
   const sev1 = incidents.filter(i => i.severity === 'sev1').length;
   return valueStreams.map((vs, i) => {
     const localR = rng(configId, `vsm:${vs.id}`);
-    const projectsOnStream = Math.max(1, Math.round(projects.length / Math.max(1, valueStreams.length)));
-    const leadTimeDays = Math.max(3, Math.round(8 + localR() * 22 + sev1 * 1.2 + gateFailureRate * 14));
-    const throughputPerWeek = Math.max(1, Math.round(2 + localR() * 6));
-    const measurableBusinessValueUsd = Math.round((1.2 + localR() * 4.5) * 1_000_000 * projectsOnStream);
+    // Per-stream exposure to global signals — a customer-facing stream is much
+    // more sensitive to Sev-1s than an internal-tools stream. Without this each
+    // stream gets the same +sev1*1.2+gateFail*14 constant and they cluster.
+    const sev1Exposure = 0.3 + localR() * 1.6;     // 0.3 .. 1.9
+    const gateExposure = 0.4 + localR() * 1.4;     // 0.4 .. 1.8
+    const projectsOnStream = Math.max(1, Math.round(projects.length / Math.max(1, valueStreams.length)) + Math.round(localR() * 4 - 1));
+    const leadTimeBase = 6 + localR() * 32;        // 6 .. 38 (was 8..30)
+    const leadTimeDays = Math.max(3, Math.round(leadTimeBase + sev1 * sev1Exposure + gateFailureRate * 18 * gateExposure));
+    const throughputPerWeek = Math.max(1, Math.round(1 + localR() * 11));
+    // MBV scales non-linearly with projects (Pareto: a few streams carry most
+    // value) — use a power factor so streams aren't all in the same OOM.
+    const valueWeight = Math.pow(0.5 + localR() * 2.5, 1.4);
+    const measurableBusinessValueUsd = Math.round(valueWeight * 1_000_000 * Math.max(1, projectsOnStream));
     let health: 'green' | 'amber' | 'red';
     if (leadTimeDays > 28 || (sev1 > 2 && i % 2 === 0) || gateFailureRate > 0.4) health = 'red';
     else if (leadTimeDays > 18 || sev1 > 0 || gateFailureRate > 0.2) health = 'amber';
