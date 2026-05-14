@@ -178,7 +178,7 @@ function ResourceAllocationSection() {
   const { data, isLoading } = useAiops<AiopsResourceAllocation>("resource-allocation", "resource-allocation");
 
   return (
-    <Card data-testid="section-resource-allocation">
+    <Card id="section-resource-allocation" data-testid="section-resource-allocation">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Cpu className="h-5 w-5 text-[var(--color-brand-primary)]" />
@@ -316,7 +316,7 @@ function AutomationSection() {
   const { data, isLoading } = useAiops<AiopsAutomation>("automation", "automation");
 
   return (
-    <Card data-testid="section-automation">
+    <Card id="section-automation" data-testid="section-automation">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Bot className="h-5 w-5 text-[var(--color-brand-primary)]" />
@@ -418,7 +418,7 @@ function ValueManagementSection() {
   const { data, isLoading } = useAiops<AiopsValueManagement>("value-management", "value-management");
 
   return (
-    <Card data-testid="section-value-management">
+    <Card id="section-value-management" data-testid="section-value-management">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Layers className="h-5 w-5 text-[var(--color-brand-secondary)]" />
@@ -608,7 +608,7 @@ const TILE_ICON: Record<AiopsGovernanceTile["key"], React.ReactNode> = {
 function GovernanceSection() {
   const { data, isLoading } = useAiops<AiopsGovernance>("governance", "governance");
   return (
-    <Card data-testid="section-governance">
+    <Card id="section-governance" data-testid="section-governance">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <ShieldAlert className="h-5 w-5 text-[var(--color-brand-accent)]" />

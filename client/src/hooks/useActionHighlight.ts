@@ -6,22 +6,42 @@ import { useEffect, useState } from 'react';
  * dashboard via this query param (see `server/aiopsSimulator.ts` `handoff()`).
  */
 export function useActionParam(): string | null {
-  const [actionId, setActionId] = useState<string | null>(() => readActionParam());
-
-  useEffect(() => {
-    const update = () => setActionId(readActionParam());
-    window.addEventListener('popstate', update);
-    return () => window.removeEventListener('popstate', update);
-  }, []);
-
-  return actionId;
+  return useQueryParam('action');
 }
 
-function readActionParam(): string | null {
+/**
+ * Task #35 — `?from=<label>` carries the AIOps signal's plain-English label
+ * (e.g. "FinOps: reserve-shortfall intervention") so the destination banner
+ * can show that instead of a slugified action id.
+ */
+export function useFromParam(): string | null {
+  return useQueryParam('from');
+}
+
+/**
+ * Task #35 — `?src=<section>` carries the originating AIOps section
+ * (resource-allocation | automation | value-management | governance) so the
+ * Back-to-AIOps link can scroll back to the right section anchor.
+ */
+export function useSrcParam(): string | null {
+  return useQueryParam('src');
+}
+
+function useQueryParam(name: string): string | null {
+  const [value, setValue] = useState<string | null>(() => readQueryParam(name));
+  useEffect(() => {
+    const update = () => setValue(readQueryParam(name));
+    window.addEventListener('popstate', update);
+    return () => window.removeEventListener('popstate', update);
+  }, [name]);
+  return value;
+}
+
+function readQueryParam(name: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    const id = new URLSearchParams(window.location.search).get('action');
-    return id && id.trim() ? id : null;
+    const v = new URLSearchParams(window.location.search).get(name);
+    return v && v.trim() ? v : null;
   } catch {
     return null;
   }

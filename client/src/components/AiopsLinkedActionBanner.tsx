@@ -1,6 +1,19 @@
 import { Link } from 'wouter';
 import { ArrowLeft, Sparkles } from 'lucide-react';
-import { useActionHighlight, useActionParam } from '@/hooks/useActionHighlight';
+import {
+  useActionHighlight,
+  useActionParam,
+  useFromParam,
+  useSrcParam,
+} from '@/hooks/useActionHighlight';
+
+// Task #35 — Section ids that the AIOps page exposes as scroll anchors.
+const AIOPS_SECTIONS = new Set([
+  'resource-allocation',
+  'automation',
+  'value-management',
+  'governance',
+]);
 
 /**
  * Renders a "Linked from AIOps" callout at the top of an agent dashboard
@@ -15,13 +28,24 @@ import { useActionHighlight, useActionParam } from '@/hooks/useActionHighlight';
  */
 export function AiopsLinkedActionBanner() {
   const actionId = useActionParam();
+  const fromLabel = useFromParam();
+  const src = useSrcParam();
   useActionHighlight(actionId);
 
   if (!actionId) return null;
 
-  const humanLabel = actionId
+  // Prefer the AIOps-authored label (`?from=...`) over the slugified action id
+  // so users see "FinOps: reserve-shortfall intervention" instead of
+  // "Finops Reserve Shortfall Svc 123".
+  const humanLabel = fromLabel ?? actionId
     .replace(/[-_]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  // Preserve the originating AIOps tab/section in the back link via a hash
+  // anchor that matches the section's `id` on AiopsObservabilityPage.
+  const backHref = src && AIOPS_SECTIONS.has(src)
+    ? `/aiops#section-${src}`
+    : '/aiops';
 
   return (
     <div
@@ -35,12 +59,16 @@ export function AiopsLinkedActionBanner() {
         <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">
           Linked recommendation from AIOps
         </div>
-        <div className="text-sm text-slate-700 truncate" title={actionId}>
+        <div
+          className="text-sm text-slate-700 truncate"
+          title={fromLabel ?? actionId}
+          data-testid="text-aiops-linked-label"
+        >
           {humanLabel}
         </div>
       </div>
       <Link
-        href="/aiops"
+        href={backHref}
         className="text-xs text-[var(--color-brand-primary)] hover:underline inline-flex items-center gap-1 shrink-0"
         data-testid="link-back-to-aiops"
       >

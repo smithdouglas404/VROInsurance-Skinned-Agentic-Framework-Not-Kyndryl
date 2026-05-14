@@ -131,6 +131,35 @@ test('Scale-down callouts queue a FinOps reserve-shortfall action with the servi
   }
 });
 
+test('Handoff hrefs carry the plain-English label and originating section (Task #35)', async (t) => {
+  if (!dbAvailable) { t.skip('no DATABASE_URL'); return; }
+  const ra = await aiopsSimulator.getResourceAllocation(cfgIdA);
+  const auto = await aiopsSimulator.getAutomation(cfgIdA);
+  const vm = await aiopsSimulator.getValueManagement(cfgIdA);
+  const gov = await aiopsSimulator.getGovernance(cfgIdA);
+
+  const groups: Array<{ section: string; actions: import('../shared/schema.ts').AiopsTriggeredAgentAction[] }> = [
+    ...ra.callouts.map(c => ({ section: 'resource-allocation', actions: c.triggeredAgentActions })),
+    ...auto.tasks.map(t => ({ section: 'automation', actions: t.triggeredAgentActions })),
+    ...vm.decisions.adjustments.map(a => ({ section: 'value-management', actions: a.triggeredAgentActions })),
+    ...vm.incidentResolution.topRiskServices.map(rs => ({ section: 'value-management', actions: rs.triggeredAgentActions })),
+    ...vm.strategicAlignment.valueStreams.map(vs => ({ section: 'value-management', actions: vs.triggeredAgentActions })),
+    ...gov.tiles.map(tile => ({ section: 'governance', actions: tile.triggeredAgentActions })),
+  ];
+
+  let asserted = 0;
+  for (const { section, actions } of groups) {
+    for (const a of actions) {
+      const url = new URL(a.href, 'http://localhost');
+      assert.equal(url.searchParams.get('action'), a.actionId, `action param must equal actionId for ${a.actionId}`);
+      assert.equal(url.searchParams.get('from'), a.label, `from param must equal label for ${a.actionId}`);
+      assert.equal(url.searchParams.get('src'), section, `src param must equal originating section for ${a.actionId}`);
+      asserted++;
+    }
+  }
+  assert.ok(asserted > 0, 'expected at least one handoff to assert against');
+});
+
 test('Two tenants never share an actionId — deep-links are tenant-scoped end-to-end', async (t) => {
   if (!dbAvailable) { t.skip('no DATABASE_URL'); return; }
   const a = await aiopsSimulator.getResourceAllocation(cfgIdA);

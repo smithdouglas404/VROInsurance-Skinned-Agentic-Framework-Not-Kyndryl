@@ -71,6 +71,38 @@ test('AiopsLinkedActionBanner renders the linked action with a data-action-id wh
   );
 });
 
+test('AiopsLinkedActionBanner prefers ?from= label over slugified action id (Task #35)', () => {
+  dom.reconfigure({
+    url: 'http://localhost/dashboard/finops?action=finops-reserve-shortfall-svc-123&from=FinOps%3A%20reserve-shortfall%20intervention&src=resource-allocation',
+  });
+
+  const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
+
+  assert.ok(
+    html.includes('FinOps: reserve-shortfall intervention'),
+    'banner should display the AIOps-authored label from ?from= instead of slugifying the action id',
+  );
+  assert.ok(
+    !html.includes('Finops Reserve Shortfall Svc 123'),
+    'banner should NOT show the slugified id when a real label is supplied',
+  );
+  assert.ok(
+    html.includes('href="/aiops#section-resource-allocation"'),
+    'Back-to-AIOps link should preserve the originating section as a hash anchor',
+  );
+});
+
+test('AiopsLinkedActionBanner ignores an unknown ?src= section and falls back to /aiops (Task #35)', () => {
+  dom.reconfigure({
+    url: 'http://localhost/dashboard/finops?action=finops-x&from=Whatever&src=evil%20thing',
+  });
+
+  const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
+
+  assert.ok(html.includes('href="/aiops"'), 'unknown section value must not produce a hash anchor');
+  assert.ok(!html.includes('section-evil'), 'unknown section value must be ignored, not echoed into href');
+});
+
 test('AiopsLinkedActionBanner renders nothing when no ?action= param is present', () => {
   dom.reconfigure({ url: 'http://localhost/dashboard/finops' });
 
