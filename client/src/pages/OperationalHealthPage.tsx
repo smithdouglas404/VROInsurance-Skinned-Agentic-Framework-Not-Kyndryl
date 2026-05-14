@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, CheckCircle2, RefreshCw } from "lucide-react";
+import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, CheckCircle2, RefreshCw, TrendingUp, Brain, ShieldAlert } from "lucide-react";
 import { BlastRadiusGraph } from "@/components/BlastRadiusGraph";
 import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -249,6 +249,9 @@ export default function OperationalHealthPage() {
           </Card>
         </div>
 
+        {/* Predictive Risk Management — Early Warning + Project Impact */}
+        <PredictiveRiskSection />
+
         {/* DORA + Pre-Deploy Gate (per project) */}
         <DoraAndGateSection />
       </div>
@@ -265,6 +268,239 @@ export default function OperationalHealthPage() {
         onClose={() => setOpenIncidentId(null)}
       />
     </div>
+  );
+}
+
+// ───── Predictive Risk Management ─────────────────────────────────────────
+type EarlyWarning = {
+  serviceId: string;
+  serviceName: string;
+  tier: string;
+  domain: string | null;
+  signal: 'incident-trend' | 'deploy-gate-fail' | 'degraded-status' | 'dependency-failure' | 'slo-budget-burn';
+  severity: 'high' | 'medium' | 'low';
+  predictedIssue: string;
+  evidence: string[];
+  downstreamServiceCount: number;
+  affectedProjectIds: string[];
+  affectedProjectNames: string[];
+  windowHours: number;
+};
+type ProjectImpact = {
+  projectId: string;
+  projectName: string;
+  status: string | null;
+  riskScore: number;
+  exposureLevel: 'critical' | 'high' | 'medium' | 'low';
+  upstreamServices: Array<{ id: string; name: string; tier: string; status: string | null }>;
+  openIncidentCount: number;
+  failingGateCount: number;
+  rationale: string;
+  recommendedActions: string[];
+};
+const SEV_PILL: Record<EarlyWarning['severity'], string> = {
+  high: 'bg-rose-100 text-rose-700 border-rose-200',
+  medium: 'bg-amber-100 text-amber-700 border-amber-200',
+  low: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+const EXPOSURE_PILL: Record<ProjectImpact['exposureLevel'], string> = {
+  critical: 'bg-rose-100 text-rose-700 border-rose-200',
+  high: 'bg-orange-100 text-orange-700 border-orange-200',
+  medium: 'bg-amber-100 text-amber-700 border-amber-200',
+  low: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+};
+const SIGNAL_LABEL: Record<EarlyWarning['signal'], string> = {
+  'incident-trend': 'Incident trend',
+  'deploy-gate-fail': 'Deploy gate failing',
+  'degraded-status': 'Degraded status',
+  'dependency-failure': 'Upstream failing',
+  'slo-budget-burn': 'SLO budget burn',
+};
+
+function PredictiveRiskSection() {
+  const qc = useQueryClient();
+  const { data: warningsData, isLoading: loadingW } = useQuery<{ warnings: EarlyWarning[] }>({
+    queryKey: ['/api/predictive-risk/early-warnings'],
+    queryFn: async () => {
+      const r = await fetch('/api/predictive-risk/early-warnings');
+      if (!r.ok) return { warnings: [] };
+      return r.json();
+    },
+    refetchInterval: 15000,
+  });
+  const { data: impactsData, isLoading: loadingI } = useQuery<{ impacts: ProjectImpact[] }>({
+    queryKey: ['/api/predictive-risk/project-impact'],
+    queryFn: async () => {
+      const r = await fetch('/api/predictive-risk/project-impact');
+      if (!r.ok) return { impacts: [] };
+      return r.json();
+    },
+    refetchInterval: 15000,
+  });
+  const warnings = warningsData?.warnings ?? [];
+  const impacts = impactsData?.impacts ?? [];
+  const highWarnings = warnings.filter(w => w.severity === 'high');
+  const exposedProjects = impacts.filter(p => p.exposureLevel === 'critical' || p.exposureLevel === 'high');
+
+  const promote = useMutation({
+    mutationFn: async () => {
+      const r = await fetch('/api/predictive-risk/promote-to-interventions', { method: 'POST' });
+      if (!r.ok) throw new Error('Failed to promote');
+      return r.json() as Promise<{ created: number; scannedWarnings: number }>;
+    },
+    onSuccess: (d) => {
+      toast.success(d.created
+        ? `Created ${d.created} pending HITL intervention(s) from ${d.scannedWarnings} warnings.`
+        : 'No new high-severity warnings to promote.');
+      qc.invalidateQueries({ queryKey: ['/api/interventions'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Card data-testid="card-predictive-risk">
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <div>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Brain className="h-4 w-4 text-violet-600" />
+            Predictive Risk Management
+          </CardTitle>
+          <CardDescription>
+            Early-warning signals from service health, incident trends, and deploy gates &mdash; rolled up to the projects most at risk.
+          </CardDescription>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => promote.mutate()}
+          disabled={promote.isPending || highWarnings.length === 0}
+          data-testid="button-promote-hitl"
+        >
+          {promote.isPending ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <ShieldAlert className="h-4 w-4 mr-1.5" />}
+          Promote {highWarnings.length} high to HITL
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Summary strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-testid="predictive-strip">
+          <Stat label="Early warnings" value={warnings.length} tone={warnings.length ? 'rose' : 'default'} />
+          <Stat label="High severity" value={highWarnings.length} tone={highWarnings.length ? 'rose' : 'default'} />
+          <Stat label="Projects at risk" value={exposedProjects.length} tone={exposedProjects.length ? 'rose' : 'default'} />
+          <Stat label="Total tracked projects" value={impacts.length} tone="default" />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Early warnings */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                Early-warning signals
+              </h4>
+              <span className="text-xs text-slate-400">{warnings.length} total</span>
+            </div>
+            {loadingW ? (
+              <div className="h-32 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>
+            ) : warnings.length === 0 ? (
+              <div className="text-sm text-slate-400 italic border rounded-md p-4 text-center">
+                No predicted issues. Every monitored service is healthy.
+              </div>
+            ) : (
+              <ul className="space-y-2 max-h-[420px] overflow-y-auto pr-1" data-testid="early-warnings-list">
+                {warnings.slice(0, 12).map((w, idx) => (
+                  <li
+                    key={`${w.serviceId}-${w.signal}-${idx}`}
+                    className="border rounded-md p-3 bg-white hover:bg-slate-50"
+                    data-testid={`warning-${w.serviceId}-${w.signal}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="outline" className={SEV_PILL[w.severity]}>{w.severity.toUpperCase()}</Badge>
+                          <Badge variant="outline" className="bg-violet-50 text-violet-700 border-violet-200 text-[10px]">
+                            {SIGNAL_LABEL[w.signal]}
+                          </Badge>
+                          <span className="text-[10px] text-slate-400">{w.tier}</span>
+                        </div>
+                        <div className="text-sm font-medium text-slate-800 mt-1">{w.serviceName}</div>
+                        <div className="text-xs text-slate-600 mt-0.5">{w.predictedIssue}</div>
+                        {w.evidence.length > 0 && (
+                          <div className="text-[11px] text-slate-500 mt-1 italic truncate">
+                            {w.evidence.slice(0, 2).join(' · ')}
+                          </div>
+                        )}
+                        {w.affectedProjectNames.length > 0 && (
+                          <div className="text-[11px] text-slate-500 mt-1">
+                            <span className="font-medium">Affects:</span> {w.affectedProjectNames.slice(0, 2).join(', ')}
+                            {w.affectedProjectNames.length > 2 && ` +${w.affectedProjectNames.length - 2} more`}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[10px] text-slate-400">downstream</div>
+                        <div className="text-base font-semibold text-slate-700">{w.downstreamServiceCount}</div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Project impact */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h4 className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+                <TrendingUp className="h-4 w-4 text-rose-600" />
+                Projects at risk
+              </h4>
+              <span className="text-xs text-slate-400">ranked by impact</span>
+            </div>
+            {loadingI ? (
+              <div className="h-32 flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-slate-400" /></div>
+            ) : impacts.length === 0 ? (
+              <div className="text-sm text-slate-400 italic border rounded-md p-4 text-center">
+                No service-linked projects in this tenant yet.
+              </div>
+            ) : (
+              <ul className="space-y-2 max-h-[420px] overflow-y-auto pr-1" data-testid="project-impact-list">
+                {impacts.slice(0, 12).map(p => (
+                  <li
+                    key={p.projectId}
+                    className="border rounded-md p-3 bg-white hover:bg-slate-50"
+                    data-testid={`impact-${p.projectId}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="outline" className={EXPOSURE_PILL[p.exposureLevel]}>
+                            {p.exposureLevel.toUpperCase()}
+                          </Badge>
+                          <span className="text-[10px] text-slate-400">risk {p.riskScore}/100</span>
+                        </div>
+                        <div className="text-sm font-medium text-slate-800 mt-1 truncate">{p.projectName}</div>
+                        <div className="text-xs text-slate-600 mt-0.5">{p.rationale}</div>
+                        {p.recommendedActions.length > 0 && (
+                          <div className="text-[11px] text-slate-500 mt-1 italic">
+                            {p.recommendedActions[0]}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <div className="text-[10px] text-slate-400">incidents</div>
+                        <div className="text-sm font-semibold text-slate-700">{p.openIncidentCount}</div>
+                        <div className="text-[10px] text-slate-400">gates</div>
+                        <div className="text-sm font-semibold text-slate-700">{p.failingGateCount}</div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

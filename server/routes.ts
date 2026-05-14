@@ -9468,6 +9468,103 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
     }
   });
 
+  app.post("/api/observability/seed-tokio", async (_req, res) => {
+    if (process.env.NODE_ENV === "production") return res.status(403).json({ error: "dev-only" });
+    try {
+      const { seedTokioObservability } = await import("./tokioObservabilitySeed");
+      const result = await seedTokioObservability();
+      res.json(result);
+    } catch (e: any) {
+      console.error("Tokio observability seed error:", e);
+      res.status(500).json({ error: e?.message || "Failed to seed Tokio" });
+    }
+  });
+
+  app.get("/api/predictive-risk/early-warnings", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { computeEarlyWarnings } = await import("./predictiveRisk");
+      const warnings = await computeEarlyWarnings(cfgId);
+      res.json({ warnings, configId: cfgId });
+    } catch (e: any) {
+      console.error("Early warnings error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute early warnings" });
+    }
+  });
+
+  app.get("/api/predictive-risk/project-impact", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { computeProjectImpact } = await import("./predictiveRisk");
+      const impacts = await computeProjectImpact(cfgId);
+      res.json({ impacts, configId: cfgId });
+    } catch (e: any) {
+      console.error("Project impact error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute project impact" });
+    }
+  });
+
+  app.post("/api/predictive-risk/promote-to-interventions", isAuthenticated, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { computeEarlyWarnings } = await import("./predictiveRisk");
+      const warnings = await computeEarlyWarnings(cfgId);
+      const tenant = storage.scoped(cfgId);
+      const existing = await storage.getInterventions(undefined, cfgId);
+      const existingTitles = new Set(existing.map(i => (i.title || "").toLowerCase()));
+      let created = 0;
+      const createdIds: string[] = [];
+      for (const w of warnings) {
+        if (w.severity !== "high") continue;
+        for (const projId of w.affectedProjectIds.length ? w.affectedProjectIds : [null]) {
+          const projName = projId
+            ? w.affectedProjectNames[w.affectedProjectIds.indexOf(projId)] || null
+            : null;
+          const title = `Predictive Risk: ${w.serviceName} — ${w.signal}`;
+          const dedupKey = `${title}::${projId || "none"}`.toLowerCase();
+          if (existingTitles.has(dedupKey) || existingTitles.has(title.toLowerCase())) continue;
+          existingTitles.add(dedupKey);
+          const inter = await tenant.createIntervention({
+            type: w.signal === "deploy-gate-fail" ? "quality" : "dependency",
+            severity: "high",
+            title,
+            description: w.predictedIssue + (w.evidence.length ? ` Evidence: ${w.evidence.join("; ")}` : ""),
+            projectId: projId || null,
+            projectName: projName,
+            confidence: "0.82",
+            suggestedAction: w.signal === "deploy-gate-fail"
+              ? `Resolve blocked deploy gate(s) on ${w.serviceName} before next release window.`
+              : `Engage SRE on-call for ${w.serviceName}; pause non-essential releases until SLO restored.`,
+            impact: `Affects ${w.downstreamServiceCount} downstream service(s) and ${w.affectedProjectIds.length} project(s).`,
+            status: "pending",
+            agentSource: "predictive-risk",
+            isAutonomous: "true",
+            selfApproved: "false",
+            triggerSource: "agent_detection",
+          });
+          createdIds.push(inter.id);
+          created++;
+        }
+      }
+      res.json({ created, ids: createdIds, scannedWarnings: warnings.length });
+    } catch (e: any) {
+      console.error("Promote to interventions error:", e);
+      res.status(500).json({ error: e?.message || "Failed to promote" });
+    }
+  });
+
+  app.get("/api/predictive-risk/project-impact/:projectId", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const { computeProjectImpact } = await import("./predictiveRisk");
+      const impacts = await computeProjectImpact(cfgId, req.params.projectId);
+      res.json({ impact: impacts[0] || null, configId: cfgId });
+    } catch (e: any) {
+      console.error("Project impact (single) error:", e);
+      res.status(500).json({ error: e?.message || "Failed to compute project impact" });
+    }
+  });
+
   app.post("/api/admin/migrations/wtw-fall2025", requireAdmin(), async (_req, res) => {
     try {
       const { applyWtwFall2025Update } = await import("./migrations/wtw-fall2025-update");
