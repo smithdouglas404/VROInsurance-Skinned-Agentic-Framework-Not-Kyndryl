@@ -17,6 +17,7 @@ import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
 import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { CrossAgentCollaboration } from '@/components/CrossAgentCollaboration';
 import { ActionItemsPanel } from '@/components/ActionItemsPanel';
+import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import { AIRecommendations } from '@/components/AIRecommendations';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -534,6 +535,7 @@ export default function GovernanceDashboard() {
             sidecar={<GovernanceInterventionStream onNavigate={(id) => navigate(`/projects/${id}`)} />}
             testId="dashboard-governance"
           >
+            <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="Governance" />
 
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="governance-kpi-strip">

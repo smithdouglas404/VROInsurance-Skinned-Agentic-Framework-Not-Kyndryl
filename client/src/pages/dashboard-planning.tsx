@@ -34,6 +34,7 @@ import {
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
+import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { DashboardShell } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
@@ -384,6 +385,7 @@ export default function PlanningDashboard() {
             sidecar={<PendingInterventionsSidecar agent="Planning" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
             testId="planning-shell"
           >
+            <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
 
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4">

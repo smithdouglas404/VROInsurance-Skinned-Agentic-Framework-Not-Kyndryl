@@ -165,6 +165,17 @@
   }
 }
 
+@keyframes action-highlight-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(24, 58, 86, 0.55); background-color: rgba(24, 58, 86, 0.12); }
+  40%  { box-shadow: 0 0 0 8px rgba(24, 58, 86, 0.18); background-color: rgba(24, 58, 86, 0.18); }
+  100% { box-shadow: 0 0 0 0 rgba(24, 58, 86, 0); background-color: transparent; }
+}
+
+.action-highlight-pulse {
+  animation: action-highlight-pulse 2.4s ease-out 1;
+  border-radius: 0.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

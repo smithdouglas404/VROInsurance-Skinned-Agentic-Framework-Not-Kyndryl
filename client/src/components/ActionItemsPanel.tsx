@@ -153,6 +153,7 @@ export function ActionItemsPanel({
                       key={item.id}
                       className="bg-white border border-amber-200 rounded-lg overflow-hidden"
                       data-testid={`action-item-${item.id}`}
+                      data-action-id={item.id}
                     >
                       <button
                         className="w-full text-left p-3 hover:bg-amber-50 transition-colors"

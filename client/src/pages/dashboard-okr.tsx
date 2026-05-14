@@ -30,6 +30,7 @@ import {
 import { useOKRData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
+import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { agentColors } from '@/lib/designTokens';
@@ -490,6 +491,7 @@ export default function OKRDashboard() {
             sidecar={<PendingInterventionsSidecar agent="OKR" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />}
             testId="dashboard-okr"
           >
+            <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 
             <div className="grid grid-cols-1 md:grid-cols-6 gap-3" data-testid="okr-kpi-strip">

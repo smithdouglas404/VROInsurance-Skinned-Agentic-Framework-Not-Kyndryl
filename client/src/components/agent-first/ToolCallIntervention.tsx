@@ -46,6 +46,12 @@ export interface ToolCallInterventionProps {
   onDismiss?: () => void | Promise<void>;
   className?: string;
   testId?: string;
+  /**
+   * AIOps deep-link target id (Task #30). When set, the card carries a
+   * `data-action-id` attribute so `useActionHighlight` can scroll/pulse this
+   * exact row when the user arrives via `?action=<id>` from an AIOps badge.
+   */
+  actionId?: string;
 }
 
 const SEVERITY_LABEL: Record<NonNullable<ToolCallInterventionProps['severity']>, string> = {
@@ -85,6 +91,7 @@ export function ToolCallIntervention({
   onDismiss,
   className,
   testId = 'tool-call-intervention',
+  actionId,
 }: ToolCallInterventionProps) {
   const { autonomyMode } = useCompanyConfig();
   const [showInput, setShowInput] = useState(false);
@@ -114,6 +121,7 @@ export function ToolCallIntervention({
       className={cn('rounded-xl border bg-white overflow-hidden shadow-sm', className)}
       style={{ borderColor: tone.border }}
       data-testid={testId}
+      data-action-id={actionId}
     >
       {/* Top accent strip */}
       <div className="h-1" style={{ background: tone.accent }} />

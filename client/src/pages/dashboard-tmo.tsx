@@ -32,6 +32,7 @@ import { countInitiativesByStatus } from '@/lib/initiativeCounts';
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
+import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
 import { formatValueInMillions, formatMoney } from "@/lib/formatters";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
@@ -761,6 +762,7 @@ export default function TMODashboard() {
               </DashboardSurface>
             )}
 
+            <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
 
             {/* Strategic KPI strip — agent-first surfaces */}

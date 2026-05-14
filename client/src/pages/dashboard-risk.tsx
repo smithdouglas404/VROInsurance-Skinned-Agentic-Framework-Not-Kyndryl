@@ -22,6 +22,7 @@ import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { ActionItemsPanel } from '@/components/ActionItemsPanel';
+import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import RiskCenter from '@/pages/RiskCenter';
 
 function NavBar() {
@@ -215,6 +216,7 @@ export default function RiskDashboard() {
               }
               testId="dashboard-risk"
             >
+              <AiopsLinkedActionBanner />
               <ActionItemsPanel title="Risk Items Needing Attention" agentFilter="Risk" />
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-testid="risk-kpi-strip">

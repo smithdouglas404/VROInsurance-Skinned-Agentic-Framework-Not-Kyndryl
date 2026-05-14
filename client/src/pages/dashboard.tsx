@@ -48,6 +48,7 @@ import { startOrchestrator, stopOrchestrator } from "@/lib/agentOrchestrator";
 import { toast } from "sonner";
 import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
 import { ProjectLifecycleCommandCenter } from "@/components/ProjectLifecycleCommandCenter";
+import { AiopsLinkedActionBanner } from "@/components/AiopsLinkedActionBanner";
 import { NotificationsDropdown } from "@/components/NotificationsDropdown";
 import { HelpMenu } from "@/components/HelpMenu";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -62,6 +63,7 @@ import { MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 
 import { cssVar } from "@/lib/designTokens";
+import { shouldRedirectLegacyPmo } from "@/lib/legacyRoutes";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -341,9 +343,13 @@ function DashboardContent() {
   }, []);
 
   // Legacy /dashboard/pmo URLs redirect to the project list (Ingestion).
-  // The PMO project list lives there now; we no longer bounce users to /dashboard.
+  // Exception (Task #30): when AIOps deep-links a PMO recommendation via
+  // `?action=<id>`, stay on the PMO dashboard so the linked-action banner +
+  // highlight hook can scroll/pulse the matching row. Predicate lives in
+  // `@/lib/legacyRoutes` so it can be regression-tested in isolation.
   useEffect(() => {
-    if (location === '/dashboard/pmo') {
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    if (shouldRedirectLegacyPmo(location, search)) {
       navigate('/ingestion', { replace: true });
     }
   }, []);
@@ -399,6 +405,7 @@ function DashboardContent() {
         <AgentSidebar activeTab={activeTab} onTabChange={setActiveTab} />
         
         <main className="flex-1 px-4 md:px-8 py-8 min-w-0">
+        <AiopsLinkedActionBanner />
         {/* Title section - Only show on Overview tab */}
         {activeTab === "overview" && (
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">

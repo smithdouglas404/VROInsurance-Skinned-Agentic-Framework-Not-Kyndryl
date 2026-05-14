@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * Reads `?action=<id>` from the current URL. AIOps handoff badges deep-link
+ * each signal to a specific recommendation queued in the named agent's
+ * dashboard via this query param (see `server/aiopsSimulator.ts` `handoff()`).
+ */
+export function useActionParam(): string | null {
+  const [actionId, setActionId] = useState<string | null>(() => readActionParam());
+
+  useEffect(() => {
+    const update = () => setActionId(readActionParam());
+    window.addEventListener('popstate', update);
+    return () => window.removeEventListener('popstate', update);
+  }, []);
+
+  return actionId;
+}
+
+function readActionParam(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const id = new URLSearchParams(window.location.search).get('action');
+    return id && id.trim() ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * After the page paints, find the element tagged with `data-action-id="<id>"`,
+ * scroll it into view, and apply a brief highlight pulse so the user sees
+ * exactly where the AIOps badge dropped them.
+ *
+ * The element may mount asynchronously (data fetch, lazy section), so we poll
+ * for up to ~3 seconds before giving up.
+ */
+export function useActionHighlight(actionId: string | null): void {
+  useEffect(() => {
+    if (!actionId) return;
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 30;
+
+    const tryHighlight = () => {
+      if (cancelled) return;
+      const escaped = actionId.replace(/"/g, '\\"');
+      // Prefer a real recommendation row (e.g. ToolCallIntervention,
+      // ActionItemsPanel row) over the AIOps banner. The banner is tagged
+      // with `data-action-banner` so we can exclude it on the first pass and
+      // fall back to it only when no real row mounts within the polling
+      // window. Without this precedence, the banner — rendered at the top of
+      // every dashboard — would always win and the user would never land on
+      // the actual row they were sent to.
+      const el =
+        document.querySelector<HTMLElement>(
+          `[data-action-id="${escaped}"]:not([data-action-banner])`,
+        ) ??
+        (attempts >= maxAttempts - 1
+          ? document.querySelector<HTMLElement>(`[data-action-id="${escaped}"]`)
+          : null);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('action-highlight-pulse');
+        window.setTimeout(() => el.classList.remove('action-highlight-pulse'), 2400);
+        return;
+      }
+      if (++attempts < maxAttempts) {
+        window.setTimeout(tryHighlight, 100);
+      }
+    };
+
+    // Wait one frame so the destination dashboard has a chance to mount.
+    const raf = window.requestAnimationFrame(tryHighlight);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+    };
+  }, [actionId]);
+}

@@ -39,6 +39,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import { agentColors } from '@/lib/designTokens';
 
 function cs() { return getActiveCurrencySymbol(); }
@@ -343,6 +344,7 @@ export default function FinOpsDashboard() {
               sidecar={<PendingInterventionsSidecar agent="FinOps" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
               testId="finops-shell"
             >
+              <AiopsLinkedActionBanner />
               <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">

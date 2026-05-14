@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ReactiveAgentDemo } from '@/components/ReactiveAgentDemo';
+import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 
 const agents = [
   {
@@ -584,6 +585,7 @@ export default function VROFramework() {
       </header>
 
       <main className="container mx-auto px-8 py-8">
+        <AiopsLinkedActionBanner />
         <div className="bg-white rounded-xl border border-gray-200 p-8 mb-8">
           <div className="flex items-start gap-4 mb-6">
             <div className="p-3 bg-blue-100 rounded-xl">

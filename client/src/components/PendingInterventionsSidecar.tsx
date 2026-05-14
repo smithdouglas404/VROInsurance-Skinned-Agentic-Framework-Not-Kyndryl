@@ -171,6 +171,7 @@ export function PendingInterventionsSidecar({
               onApprove={() => handleApprove(iv.id)}
               onDismiss={() => handleDismiss(iv.id)}
               testId={`tool-intervention-${iv.id}`}
+              actionId={iv.id}
             />
           );
         })}
