@@ -1274,12 +1274,28 @@ export function BusinessCaseAssessment() {
                           }
                           if (a.source === 'none') {
                             return (
-                              <div className="p-6 border border-dashed rounded-lg text-center" data-testid="aiops-empty">
-                                <Activity size={28} className="mx-auto text-muted-foreground mb-2" />
+                              <div className="p-6 border border-dashed rounded-lg text-center space-y-3" data-testid="aiops-empty">
+                                <Activity size={28} className="mx-auto text-muted-foreground" />
                                 <p className="text-sm font-medium">No linked services for this business case</p>
-                                <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                                <p className="text-xs text-muted-foreground max-w-md mx-auto">
                                   Link this business case to projects in the portfolio (and register their services in Observability) to compute operational risk and SLO headroom.
                                 </p>
+                                <div className="flex items-center justify-center gap-2 pt-1">
+                                  <a
+                                    href="/projects"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded border border-[var(--color-brand-primary)] text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)] hover:text-white transition-colors"
+                                    data-testid="link-aiops-link-projects"
+                                  >
+                                    Link projects <ArrowRight size={12} />
+                                  </a>
+                                  <a
+                                    href="/observability"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded border border-muted-foreground text-muted-foreground hover:bg-muted transition-colors"
+                                    data-testid="link-aiops-open-observability"
+                                  >
+                                    Open Observability <ExternalLink size={12} />
+                                  </a>
+                                </div>
                               </div>
                             );
                           }
@@ -1344,6 +1360,25 @@ export function BusinessCaseAssessment() {
                                       ))}
                                     </ul>
                                   </div>
+                                  {a.selection.citations.length > 0 && (
+                                    <div className="space-y-1" data-testid="aiops-selection-citations">
+                                      <div className="text-xs font-semibold">Evidence</div>
+                                      <div className="flex flex-wrap gap-1">
+                                        {a.selection.citations.map(c => (
+                                          <a
+                                            key={c.id}
+                                            href={c.href}
+                                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-white/70 border hover:bg-white"
+                                            data-testid={`citation-${c.kind}-${c.id}`}
+                                            title={`Open ${c.kind} in Observability`}
+                                          >
+                                            <ExternalLink size={10} />
+                                            <span className="truncate max-w-[180px]">{c.label}</span>
+                                          </a>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                 </CardContent>
                               </Card>
 
@@ -1366,12 +1401,50 @@ export function BusinessCaseAssessment() {
                                   </div>
                                   <Progress value={Math.round(a.resource.sloHeadroom * 100)} className="h-2" />
                                   <p className="text-xs text-muted-foreground">{a.resource.headroomRationale}</p>
+
+                                  {/* Utilization sparkline (12 weeks) + predicted capacity */}
+                                  <div className="grid grid-cols-2 gap-3 pt-1">
+                                    <div className="bg-white/70 rounded p-2">
+                                      <div className="text-[10px] text-muted-foreground mb-1">Utilization trend (12 wk)</div>
+                                      <svg viewBox="0 0 120 32" className="w-full h-8" data-testid="aiops-utilization-sparkline" aria-label="Utilization sparkline, 12 weeks">
+                                        {(() => {
+                                          const pts = a.resource.utilizationSparkline;
+                                          if (pts.length === 0) return null;
+                                          const stepX = 120 / Math.max(1, pts.length - 1);
+                                          const path = pts.map((y, i) => `${i === 0 ? 'M' : 'L'}${(i * stepX).toFixed(1)},${(32 - y * 30).toFixed(1)}`).join(' ');
+                                          return (
+                                            <>
+                                              <path d={`${path} L120,32 L0,32 Z`} fill="currentColor" opacity="0.15" />
+                                              <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
+                                            </>
+                                          );
+                                        })()}
+                                      </svg>
+                                    </div>
+                                    <div className="bg-white/70 rounded p-2 text-center flex flex-col justify-center">
+                                      <div className="text-[10px] text-muted-foreground">Predicted capacity required</div>
+                                      <div className="text-xl font-bold" data-testid="aiops-predicted-capacity">
+                                        {a.resource.predictedCapacityRequired.toFixed(2)}×
+                                      </div>
+                                      <div className="text-[10px] text-muted-foreground">
+                                        {a.resource.predictedCapacityRequired <= 1.05 ? 'within current capacity'
+                                          : `+${Math.round((a.resource.predictedCapacityRequired - 1) * 100)}% headcount/compute`}
+                                      </div>
+                                    </div>
+                                  </div>
+
                                   {a.resource.affectedServices.length > 0 && (
                                     <div className="space-y-1">
                                       <div className="text-xs font-semibold">Affected services</div>
                                       <div className="space-y-1">
                                         {a.resource.affectedServices.map(s => (
-                                          <div key={s.id} className="flex items-center justify-between bg-white/70 rounded px-2 py-1.5 text-xs" data-testid={`aiops-service-${s.id}`}>
+                                          <a
+                                            key={s.id}
+                                            href={s.href}
+                                            className="flex items-center justify-between bg-white/70 hover:bg-white rounded px-2 py-1.5 text-xs"
+                                            data-testid={`aiops-service-${s.id}`}
+                                            title="Open service in Observability"
+                                          >
                                             <div className="flex items-center gap-2 min-w-0">
                                               <Badge variant="outline" className="text-[10px] shrink-0">{s.tier}</Badge>
                                               <span className="truncate font-medium">{s.name}</span>
@@ -1379,8 +1452,29 @@ export function BusinessCaseAssessment() {
                                                 <Badge className="text-[10px] bg-amber-100 text-amber-700 border-amber-200 shrink-0">{s.status}</Badge>
                                               )}
                                             </div>
-                                            <span className="text-muted-foreground shrink-0">{Math.round(s.headroom * 100)}% headroom</span>
-                                          </div>
+                                            <span className="flex items-center gap-1 text-muted-foreground shrink-0">
+                                              {Math.round(s.headroom * 100)}% headroom <ExternalLink size={10} />
+                                            </span>
+                                          </a>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {a.resource.citations.length > 0 && (
+                                    <div className="space-y-1" data-testid="aiops-resource-citations">
+                                      <div className="text-xs font-semibold">Evidence</div>
+                                      <div className="flex flex-wrap gap-1">
+                                        {a.resource.citations.map(c => (
+                                          <a
+                                            key={c.id}
+                                            href={c.href}
+                                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-white/70 border hover:bg-white"
+                                            data-testid={`citation-resource-${c.kind}-${c.id}`}
+                                          >
+                                            <ExternalLink size={10} />
+                                            <span className="truncate max-w-[180px]">{c.label}</span>
+                                          </a>
                                         ))}
                                       </div>
                                     </div>

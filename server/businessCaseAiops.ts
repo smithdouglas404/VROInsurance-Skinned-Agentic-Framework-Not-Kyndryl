@@ -4,11 +4,14 @@
 // business case. Reads (within one tenant) the AIOps tables seeded by Task #20
 // (services, incidents, deploy_gates) and the project portfolio. No writes.
 //
-// Linkage strategy:
+// Linkage strategy (in order of preference):
 //   1. business_cases.linked_projects[] holds project NAMES (legacy).
-//   2. We resolve those names to project IDs within the same configId.
-//   3. We pull services whose service.projectId matches.
-//   4. We pull incidents/deploy_gates that reference those services.
+//   2. Resolve those names to project IDs within the same configId
+//      (case-insensitive, trimmed).
+//   3. Pull services whose `service.projectId` matches a linked project, OR
+//      whose `service.name` matches a linked project name (heuristic — some
+//      services were registered against the project name, not the project id).
+//   4. Pull incidents/deploy_gates that reference those services.
 //
 // Fallback (when no service rows match — a real condition for several demo
 // tenants whose observability data was misfiled under blast-dlg-* configIds):
@@ -16,9 +19,18 @@
 // flow_efficiency so the panel still renders something honest. The response
 // is tagged `source: 'portfolio-modeled'` so the UI can label it accurately.
 
-import type { Project, Service, Incident, DeployGate, BusinessCaseAiops } from '@shared/schema';
+import type {
+  Project,
+  Service,
+  Incident,
+  DeployGate,
+  BusinessCaseAiops,
+  BusinessCaseAiopsCitation,
+} from '@shared/schema';
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const SPARKLINE_WEEKS = 12;
 
 interface ComputeInput {
   businessCaseId: string;
@@ -32,6 +44,11 @@ interface ComputeInput {
 function clamp(n: number, lo = 0, hi = 100): number {
   if (!Number.isFinite(n)) return lo;
   return Math.max(lo, Math.min(hi, n));
+}
+
+function clamp01(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(1, n));
 }
 
 function pctToNumber(s: string | null | undefined): number | null {
@@ -55,16 +72,42 @@ function feasibilityForHeadroom(h: number): BusinessCaseAiops['resource']['feasi
 }
 
 function serviceHeadroom(svc: Service): number {
-  // SLO blob: { availability: 0.999, latencyMs: 350, errorRate: 0.005 }
+  // SLO blob shape: { availability: 0.999, latencyMs: 350, errorRate: 0.005 }
   const slo = (svc.slo as Record<string, unknown> | null) ?? {};
   const avail = typeof slo.availability === 'number' ? slo.availability : 0.99;
   const errRate = typeof slo.errorRate === 'number' ? slo.errorRate : 0.01;
   // Headroom proxy: how far is current SLO from saturation, downgraded by
   // current status. Healthy tier-0 with strong avail → ~0.5 headroom; degraded
   // → ~0.15; down → ~0.05.
-  const base = clamp((avail - 0.99) * 50 + (0.02 - errRate) * 25, 0, 1) as number;
+  const base = clamp01((avail - 0.99) * 50 + (0.02 - errRate) * 25);
   const statusFactor = svc.status === 'down' ? 0.1 : svc.status === 'degraded' ? 0.5 : 1;
-  return Math.max(0, Math.min(1, base * statusFactor));
+  return clamp01(base * statusFactor);
+}
+
+function serviceHref(serviceId: string): string {
+  return `/observability?service=${encodeURIComponent(serviceId)}`;
+}
+function incidentHref(incidentId: string): string {
+  return `/observability?incident=${encodeURIComponent(incidentId)}`;
+}
+function deployGateHref(gateId: string): string {
+  return `/observability?gate=${encodeURIComponent(gateId)}`;
+}
+function projectHref(projectId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}`;
+}
+
+// Bucket recent incidents into a 12-week-back utilization sparkline; each
+// bucket is normalized to [0..1] using a soft cap of 5 incidents/week.
+function buildUtilizationSparkline(timestamps: number[], now: number = Date.now()): number[] {
+  const buckets = new Array<number>(SPARKLINE_WEEKS).fill(0);
+  for (const t of timestamps) {
+    const ageMs = now - t;
+    if (ageMs < 0 || ageMs >= SPARKLINE_WEEKS * WEEK_MS) continue;
+    const idx = SPARKLINE_WEEKS - 1 - Math.floor(ageMs / WEEK_MS);
+    if (idx >= 0 && idx < SPARKLINE_WEEKS) buckets[idx] += 1;
+  }
+  return buckets.map(v => clamp01(v / 5));
 }
 
 export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops {
@@ -75,8 +118,14 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
   const matchedProjects = projects.filter(p => nameSet.has((p.name || '').trim().toLowerCase()));
   const projectIds = new Set(matchedProjects.map(p => p.id));
 
-  // Services whose projectId matches one of the linked projects.
-  const linkedServices = services.filter(s => s.projectId && projectIds.has(s.projectId));
+  // Heuristic linkage (per task spec): a service is "linked" if EITHER
+  //   - service.projectId is in our matched-project set, OR
+  //   - service.name (case-insensitive) appears in linked_projects[].
+  const linkedServices = services.filter(s => {
+    if (s.projectId && projectIds.has(s.projectId)) return true;
+    if (s.name && nameSet.has(s.name.trim().toLowerCase())) return true;
+    return false;
+  });
   const linkedServiceIds = new Set(linkedServices.map(s => s.id));
 
   // ── Path A: real telemetry available ─────────────────────────────────────
@@ -86,18 +135,23 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
       const t = i.startedAt ? new Date(i.startedAt).getTime() : 0;
       return t >= cutoff && (i.serviceId ? linkedServiceIds.has(i.serviceId) : false);
     });
-    const sev1 = recentIncidents.filter(i => i.severity === 'sev1').length;
-    const sev2 = recentIncidents.filter(i => i.severity === 'sev2').length;
-    const sev3 = recentIncidents.filter(i => i.severity === 'sev3').length;
+    const sev1Incidents = recentIncidents.filter(i => i.severity === 'sev1');
+    const sev2Incidents = recentIncidents.filter(i => i.severity === 'sev2');
+    const sev3Incidents = recentIncidents.filter(i => i.severity === 'sev3');
+    const sev1 = sev1Incidents.length;
+    const sev2 = sev2Incidents.length;
+    const sev3 = sev3Incidents.length;
 
     const linkedGates = deployGates.filter(g =>
       g.serviceId ? linkedServiceIds.has(g.serviceId) : projectIds.has(g.projectId),
     );
-    const blockedGates = linkedGates.filter(g => g.decision === 'block' || g.decision === 'hold').length;
+    const blockedGateRows = linkedGates.filter(g => g.decision === 'block' || g.decision === 'hold');
+    const blockedGates = blockedGateRows.length;
     const blockedRate = linkedGates.length === 0 ? 0 : blockedGates / linkedGates.length;
 
     // SLO breaches: services currently degraded/down count as breach signals.
-    const sloBreaches = linkedServices.filter(s => s.status === 'degraded' || s.status === 'down').length;
+    const breachServices = linkedServices.filter(s => s.status === 'degraded' || s.status === 'down');
+    const sloBreaches = breachServices.length;
 
     const score = clamp(sev1 * 30 + sev2 * 15 + sev3 * 5 + blockedRate * 40 + sloBreaches * 10);
     const drivers: string[] = [];
@@ -107,12 +161,42 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
     if (sloBreaches > 0) drivers.push(`${sloBreaches} service${sloBreaches === 1 ? '' : 's'} currently breaching SLO`);
     if (drivers.length === 0) drivers.push('No material incidents or deploy-gate failures in the last 90 days');
 
+    // Selection citations: top incidents (by severity) + sample blocked gates.
+    const selectionCitations: BusinessCaseAiopsCitation[] = [
+      ...sev1Incidents.slice(0, 5).map(i => ({
+        kind: 'incident' as const, id: i.id, label: i.title || `Incident ${i.id.slice(0, 8)}`,
+        href: incidentHref(i.id), severity: i.severity ?? null,
+      })),
+      ...sev2Incidents.slice(0, 5).map(i => ({
+        kind: 'incident' as const, id: i.id, label: i.title || `Incident ${i.id.slice(0, 8)}`,
+        href: incidentHref(i.id), severity: i.severity ?? null,
+      })),
+      ...blockedGateRows.slice(0, 3).map(g => ({
+        kind: 'deploy-gate' as const, id: g.id,
+        label: `Deploy gate (${g.decision})`, href: deployGateHref(g.id), severity: null,
+      })),
+    ];
+
     const headrooms = linkedServices.map(serviceHeadroom);
     const minHeadroom = headrooms.length ? Math.min(...headrooms) : 0;
     const tightest = linkedServices[headrooms.indexOf(minHeadroom)];
     const headroomRationale = tightest
       ? `Tightest constraint: ${tightest.name} (${tightest.tier}) at ${(minHeadroom * 100).toFixed(0)}% headroom against SLO`
       : 'No service-level SLO data available';
+
+    // Utilization sparkline from incident timestamps; predicted capacity =
+    // 1 + 10% per Sev-1, 5% per Sev-2, plus 20% per breaching service.
+    const incidentTimestamps = recentIncidents
+      .map(i => (i.startedAt ? new Date(i.startedAt).getTime() : 0))
+      .filter(t => t > 0);
+    const utilizationSparkline = buildUtilizationSparkline(incidentTimestamps);
+    const predictedCapacityRequired = Number((1 + sev1 * 0.10 + sev2 * 0.05 + sloBreaches * 0.20).toFixed(2));
+
+    // Resource citations: the breaching services themselves.
+    const resourceCitations: BusinessCaseAiopsCitation[] = breachServices.slice(0, 8).map(s => ({
+      kind: 'service' as const, id: s.id, label: `${s.name} (${s.status})`,
+      href: serviceHref(s.id), severity: s.status ?? null,
+    }));
 
     return {
       businessCaseId,
@@ -127,11 +211,14 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
         blockedDeployRate: Number(blockedRate.toFixed(3)),
         sloBreaches,
         drivers,
+        citations: selectionCitations,
       },
       resource: {
         sloHeadroom: Number(minHeadroom.toFixed(3)),
         feasibility: feasibilityForHeadroom(minHeadroom),
         headroomRationale,
+        utilizationSparkline,
+        predictedCapacityRequired,
         affectedServices: linkedServices
           .map(s => ({
             id: s.id,
@@ -139,17 +226,16 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
             tier: s.tier,
             status: s.status ?? null,
             headroom: Number(serviceHeadroom(s).toFixed(3)),
+            href: serviceHref(s.id),
           }))
           .sort((a, b) => a.headroom - b.headroom)
           .slice(0, 8),
+        citations: resourceCitations,
       },
     };
   }
 
-  // ── Path B: fallback portfolio model ─────────────────────────────────────
-  // We have no telemetry for these projects; derive a credible operational
-  // risk signal from project health/predictability/flow so the demo still
-  // tells a story. Tagged `source: 'portfolio-modeled'` for honesty.
+  // ── Path B: no linked services — empty state ─────────────────────────────
   if (matchedProjects.length === 0) {
     return {
       businessCaseId,
@@ -164,17 +250,23 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
         blockedDeployRate: 0,
         sloBreaches: 0,
         drivers: ['No linked projects or services — connect this business case to projects in the portfolio to compute operational risk.'],
+        citations: [],
       },
       resource: {
         sloHeadroom: 0,
         feasibility: 'feasible',
         headroomRationale: 'No linked services',
+        utilizationSparkline: new Array<number>(SPARKLINE_WEEKS).fill(0),
+        predictedCapacityRequired: 1,
         affectedServices: [],
+        citations: [],
       },
     };
   }
 
-  // Map project status to synthetic incident counts (modeled).
+  // ── Path C: matched projects but no services — portfolio-modeled fallback ─
+  // Project citations let the UI link from "modeled drivers" back to the
+  // actual project rows so reviewers can verify the underlying data.
   let sev1 = 0, sev2 = 0, sev3 = 0, sloBreaches = 0, blockedNumer = 0, blockedDenom = 0;
   const drivers: string[] = [];
   for (const p of matchedProjects) {
@@ -203,14 +295,34 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
   if (lowPred.length) drivers.push(`${lowPred.length} linked project${lowPred.length === 1 ? '' : 's'} below 40% predictability`);
   if (drivers.length === 0) drivers.push('Linked projects are healthy with stable predictability — no telemetry-grade signals available');
 
-  // Headroom proxy: average of (predictability * flow) / 10000, dampened.
+  const projectCitations: BusinessCaseAiopsCitation[] = matchedProjects.slice(0, 8).map(p => ({
+    kind: 'project' as const, id: p.id, label: p.name, href: projectHref(p.id), severity: p.status ?? null,
+  }));
+
+  // Headroom proxy: predictability × flow per project.
   const headroomVals = matchedProjects.map(p => {
     const pred = pctToNumber(p.predictability) ?? 70;
     const flow = pctToNumber(p.flowEfficiency) ?? 70;
-    return Math.max(0, Math.min(1, (pred / 100) * (flow / 100)));
+    return clamp01((pred / 100) * (flow / 100));
   });
   const minHeadroom = headroomVals.length ? Math.min(...headroomVals) : 0;
   const tightest = matchedProjects[headroomVals.indexOf(minHeadroom)];
+
+  // Modeled sparkline — synthesize from project status: each at-risk/critical
+  // project nudges later weeks higher to reflect deteriorating utilization.
+  const modeledBuckets = new Array<number>(SPARKLINE_WEEKS).fill(0);
+  for (const p of matchedProjects) {
+    const status = (p.status || '').toLowerCase();
+    const weight = status === 'critical' || status === 'red' ? 0.6
+      : status === 'at-risk' || status === 'amber' ? 0.35
+      : status === 'delayed' ? 0.2 : 0.1;
+    for (let i = 0; i < SPARKLINE_WEEKS; i++) {
+      // ramp recent weeks higher
+      modeledBuckets[i] += weight * (0.5 + 0.5 * (i / (SPARKLINE_WEEKS - 1)));
+    }
+  }
+  const utilizationSparkline = modeledBuckets.map(v => clamp01(v / Math.max(1, matchedProjects.length)));
+  const predictedCapacityRequired = Number((1 + sev1 * 0.12 + sev2 * 0.06 + sev3 * 0.03).toFixed(2));
 
   return {
     businessCaseId,
@@ -225,6 +337,7 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
       blockedDeployRate: Number(blockedRate.toFixed(3)),
       sloBreaches,
       drivers,
+      citations: projectCitations,
     },
     resource: {
       sloHeadroom: Number(minHeadroom.toFixed(3)),
@@ -232,7 +345,10 @@ export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops
       headroomRationale: tightest
         ? `Modeled from portfolio: tightest constraint is ${tightest.name} (predictability × flow = ${(minHeadroom * 100).toFixed(0)}%)`
         : 'Modeled from portfolio status; no service-level telemetry available',
+      utilizationSparkline,
+      predictedCapacityRequired,
       affectedServices: [], // empty by definition in fallback mode
+      citations: projectCitations,
     },
   };
 }

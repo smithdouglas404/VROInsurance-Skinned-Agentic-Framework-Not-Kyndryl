@@ -2721,13 +2721,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         storage.getDeployGates(cfgId),
       ]);
       const { computeBusinessCaseAiops } = await import("./businessCaseAiops");
-      const summary = cases.map((bc: any) => computeBusinessCaseAiops({
+      const summary = cases.map((bc) => computeBusinessCaseAiops({
         businessCaseId: bc.id,
-        linkedProjectNames: Array.isArray(bc.linkedProjects) ? bc.linkedProjects : [],
+        linkedProjectNames: Array.isArray(bc.linkedProjects)
+          ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
+          : [],
         projects, services, incidents, deployGates,
       }));
       res.json({ summary });
-    } catch (error: any) {
+    } catch (error) {
       console.error("Get business-case AIOps summary error:", error);
       res.status(500).json({ error: "Failed to compute AIOps summary" });
     }
@@ -2747,11 +2749,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { computeBusinessCaseAiops } = await import("./businessCaseAiops");
       const result = computeBusinessCaseAiops({
         businessCaseId: bc.id,
-        linkedProjectNames: Array.isArray(bc.linkedProjects) ? bc.linkedProjects : [],
+        linkedProjectNames: Array.isArray(bc.linkedProjects)
+          ? (bc.linkedProjects as unknown[]).filter((x): x is string => typeof x === 'string')
+          : [],
         projects, services, incidents, deployGates,
       });
       res.json(result);
-    } catch (error: any) {
+    } catch (error) {
       console.error("Get business-case AIOps error:", error);
       res.status(500).json({ error: "Failed to compute AIOps intelligence" });
     }

@@ -2386,6 +2386,18 @@ export type BusinessCaseAiopsVerdict = z.infer<typeof businessCaseAiopsVerdictSc
 export const businessCaseAiopsFeasibilitySchema = z.enum(['feasible', 'tight', 'infeasible']);
 export type BusinessCaseAiopsFeasibility = z.infer<typeof businessCaseAiopsFeasibilitySchema>;
 
+// A clickable reference back to a concrete observability record. The UI
+// renders these as anchor tags that deep-link into the relevant Observability
+// view (incident detail, deploy-gate timeline, service detail).
+export const businessCaseAiopsCitationSchema = z.object({
+  kind: z.enum(['incident', 'deploy-gate', 'service', 'project']),
+  id: z.string(),
+  label: z.string(),
+  href: z.string(),                        // in-app route, e.g. /observability?incident=...
+  severity: z.string().nullable().optional(),
+});
+export type BusinessCaseAiopsCitation = z.infer<typeof businessCaseAiopsCitationSchema>;
+
 export const businessCaseAiopsSchema = z.object({
   businessCaseId: z.string(),
   hasLinkedServices: z.boolean(),
@@ -2400,19 +2412,27 @@ export const businessCaseAiopsSchema = z.object({
     blockedDeployRate: z.number().min(0).max(1),
     sloBreaches: z.number(),
     drivers: z.array(z.string()),
+    citations: z.array(businessCaseAiopsCitationSchema),
   }),
   // Resource Impact Assessment panel
   resource: z.object({
     sloHeadroom: z.number().min(0).max(1), // 0..1, headroom against tightest SLO
     feasibility: businessCaseAiopsFeasibilitySchema,
     headroomRationale: z.string(),
+    // 12-point sparkline of utilization (0..1, oldest -> newest week).
+    utilizationSparkline: z.array(z.number().min(0).max(1)),
+    // Predicted capacity required to absorb the linked work, expressed as a
+    // multiplier of current capacity (1 = no extra; 1.4 = +40%).
+    predictedCapacityRequired: z.number().min(0),
     affectedServices: z.array(z.object({
       id: z.string(),
       name: z.string(),
       tier: z.string(),
       status: z.string().nullable(),
       headroom: z.number().min(0).max(1),
+      href: z.string(),                   // deep-link to the service in Observability
     })),
+    citations: z.array(businessCaseAiopsCitationSchema),
   }),
 });
 export type BusinessCaseAiops = z.infer<typeof businessCaseAiopsSchema>;
