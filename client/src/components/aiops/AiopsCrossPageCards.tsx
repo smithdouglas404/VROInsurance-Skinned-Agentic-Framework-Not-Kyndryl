@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { AiopsCrossPageSummary, AiopsValueStreamHealthChip } from "@shared/schema";
+import { HandoffBadges } from "@/components/aiops/HandoffBadges";
 
 function fmtUsd(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
@@ -70,29 +71,32 @@ export function InfrastructureOptimizationCard() {
         {callouts.slice(0, 5).map((c) => (
           <div
             key={c.serviceId}
-            className="flex items-start justify-between gap-2 text-[11px] p-2 rounded border border-slate-200 bg-slate-50"
+            className="text-[11px] p-2 rounded border border-slate-200 bg-slate-50"
             data-testid={`row-aiops-callout-${c.serviceId}`}
           >
-            <div className="min-w-0 flex-1">
-              <div className="font-medium text-slate-800 truncate">{c.serviceName}</div>
-              <div className="text-slate-500 truncate">{c.rationale}</div>
-            </div>
-            <div className="text-right shrink-0">
-              <Badge variant="outline" className={cn(
-                "text-[9px] capitalize",
-                c.recommendation === "scale-down" && "bg-emerald-50 text-emerald-700 border-emerald-200",
-                c.recommendation === "scale-up" && "bg-amber-50 text-amber-700 border-amber-200",
-                c.recommendation === "hold" && "bg-slate-100 text-slate-600 border-slate-200",
-              )}>
-                {c.recommendation}
-              </Badge>
-              <div className={cn(
-                "font-mono font-semibold mt-0.5",
-                c.estimatedMonthlySavingsUsd >= 0 ? "text-emerald-700" : "text-amber-700"
-              )}>
-                {c.estimatedMonthlySavingsUsd >= 0 ? "+" : ""}{fmtUsd(c.estimatedMonthlySavingsUsd)}/mo
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium text-slate-800 truncate">{c.serviceName}</div>
+                <div className="text-slate-500 truncate">{c.rationale}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <Badge variant="outline" className={cn(
+                  "text-[9px] capitalize",
+                  c.recommendation === "scale-down" && "bg-emerald-50 text-emerald-700 border-emerald-200",
+                  c.recommendation === "scale-up" && "bg-amber-50 text-amber-700 border-amber-200",
+                  c.recommendation === "hold" && "bg-slate-100 text-slate-600 border-slate-200",
+                )}>
+                  {c.recommendation}
+                </Badge>
+                <div className={cn(
+                  "font-mono font-semibold mt-0.5",
+                  c.estimatedMonthlySavingsUsd >= 0 ? "text-emerald-700" : "text-amber-700"
+                )}>
+                  {c.estimatedMonthlySavingsUsd >= 0 ? "+" : ""}{fmtUsd(c.estimatedMonthlySavingsUsd)}/mo
+                </div>
               </div>
             </div>
+            <HandoffBadges actions={c.triggeredAgentActions} />
           </div>
         ))}
       </CardContent>
@@ -150,6 +154,7 @@ export function ProactiveAdjustmentsCard() {
               <AlertTriangle className="h-3 w-3" />
               {a.triggeringSignal}
             </div>
+            <HandoffBadges actions={a.triggeredAgentActions} />
           </div>
         ))}
       </CardContent>

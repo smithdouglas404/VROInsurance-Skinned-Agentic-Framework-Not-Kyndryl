@@ -34,8 +34,9 @@ import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { cn } from "@/lib/utils";
 import type {
   AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
-  AiopsUtilizationCell, AiopsGovernanceTile, AiopsTriggeredAgentAction,
+  AiopsUtilizationCell, AiopsGovernanceTile,
 } from "@shared/schema";
+import { HandoffBadges } from "@/components/aiops/HandoffBadges";
 
 function fmtUsd(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
@@ -85,40 +86,6 @@ const AGENT_REGISTRY: Record<string, SpecializedAgent> = {
   planning: { id: 'planning', label: 'Strategic Planning Agent', href: '/dashboard/planning' },
   risk:     { id: 'risk',     label: 'Risk Agent',               href: '/dashboard/risk' },
 };
-
-// Per-signal handoff badges (Task #29). Each AIOps signal carries
-// `triggeredAgentActions` with pre-computed deep-links to the specific
-// recommendation queued in the named agent's backlog. Click jumps straight
-// to the action, not the agent landing page.
-function HandoffBadges({ actions }: { actions: AiopsTriggeredAgentAction[] }) {
-  if (!actions || actions.length === 0) return null;
-  return (
-    <TooltipProvider>
-      <div className="flex flex-wrap items-center gap-1 mt-1.5" data-testid="handoff-badges">
-        <span className="text-[9px] uppercase tracking-wide text-slate-400">Handoffs:</span>
-        {actions.map(a => {
-          const agent = AGENT_REGISTRY[a.agentId];
-          if (!agent) return null;
-          return (
-            <Tooltip key={a.actionId}>
-              <TooltipTrigger asChild>
-                <Link
-                  href={a.href}
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-[9px] px-1.5 py-0.5 rounded border border-[var(--color-brand-primary)]/30 bg-[var(--color-brand-primary)]/5 hover:bg-[var(--color-brand-primary)] hover:text-white text-[var(--color-brand-primary)] font-medium inline-flex items-center gap-0.5"
-                  data-testid={`handoff-${a.agentId}-${a.actionId}`}
-                >
-                  {agent.label.replace(' Agent', '')} <ArrowUpRight className="h-2.5 w-2.5" />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="top" className="text-xs">{a.label}</TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </div>
-    </TooltipProvider>
-  );
-}
 
 function AgentBadges({ agentIds, label = "Feeds" }: { agentIds: Array<keyof typeof AGENT_REGISTRY>; label?: string }) {
   return (
