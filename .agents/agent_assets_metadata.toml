@@ -36,3 +36,9 @@ id = "yHrpwex6aCIPa0-qz2OBX"
 uri = "file://docs/wtw-sample-prt-engine.md"
 type = "text"
 title = "WTW Sample Project — PRT Origination Engine"
+
+[[outputs]]
+id = "quS_AV__iGTXZNO3UagKd"
+uri = "file://docs/AIOPS_GUIDE.md"
+type = "text"
+title = "AIOps Area — How It Works & How To Read It"
