@@ -345,6 +345,8 @@ export default function FinOpsDashboard() {
               testId="finops-shell"
             >
               <AiopsLinkedActionBanner />
+              {/* Hoisted from page-bottom so AIOps deep-links land on a visible row, not below the fold. */}
+              <InfrastructureOptimizationCard />
               <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -510,8 +512,6 @@ export default function FinOpsDashboard() {
               </Card>
 
               <CrossAgentCollaboration />
-
-              <InfrastructureOptimizationCard />
             </DashboardShell>
           )}
         </main>

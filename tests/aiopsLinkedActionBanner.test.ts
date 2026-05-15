@@ -278,9 +278,9 @@ test('useActionHighlight falls back to the AIOps banner when no real row is pres
   await act(async () => {
     root.render(React.createElement(Consumer));
   });
-  // Hook polls 30 times at 100ms ⇒ ~3s before fallback kicks in.
+  // Hook polls 80 times at 100ms ⇒ ~8s before fallback kicks in.
   await act(async () => {
-    await wait(3500);
+    await wait(8500);
   });
 
   assert.equal(bannerScrolled, 1, 'banner should be used as fallback when no row matches');

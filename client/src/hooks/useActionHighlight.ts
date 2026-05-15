@@ -70,7 +70,9 @@ export function useActionHighlight(actionId: string | null): void {
 
     let cancelled = false;
     let attempts = 0;
-    const maxAttempts = 30;
+    // 80 × 100ms = 8s — destination cards may use react-query and take a beat
+    // to fetch their data, especially on first cold-load.
+    const maxAttempts = 80;
 
     const tryHighlight = () => {
       if (cancelled) return;

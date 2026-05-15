@@ -386,6 +386,8 @@ export default function PlanningDashboard() {
             testId="planning-shell"
           >
             <AiopsLinkedActionBanner />
+            {/* Hoisted from page-bottom so AIOps deep-links land on a visible row, not below the fold. */}
+            <ProactiveAdjustmentsCard />
             <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
 
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -553,8 +555,6 @@ export default function PlanningDashboard() {
             </Card>
 
             <CrossAgentCollaboration />
-
-            <ProactiveAdjustmentsCard />
           </DashboardShell>
         </main>
       </div>
