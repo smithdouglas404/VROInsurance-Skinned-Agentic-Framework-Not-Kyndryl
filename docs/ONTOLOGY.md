@@ -335,6 +335,176 @@ card, metric chart, project list, OKR progress, agent insight feed.
 
 ---
 
+## 4. Source-system → ontology mapping examples
+
+This section shows how two common PPM tools translate into our ontology.
+Mappings are configured per-tenant in the `field_mappings` table and
+executed by adapter code under `server/*Client.ts`. The examples below
+are grounded in the live adapters (`server/jiraClient.ts`,
+`server/msProjectClient.ts`).
+
+### 4.1 Jira → ontology
+
+Jira is hierarchy-rich. The adapter (`server/jiraClient.ts`) walks the
+`issuetype` taxonomy and uses parent/sub-task links to recover the SAFe
+levels below the project.
+
+```
+Jira Project          →  projects (+ optional portfolio link)
+Jira Epic             →  epics  (or features when project is small)
+Jira Story            →  stories
+Jira Task / Sub-task  →  tasks
+Sprint (Agile board)  →  sprints
+Jira Board            →  arts          (one board ≈ one ART)
+Jira Align Portfolio  →  portfolios    (Jira Align tier only)
+Jira Align Theme      →  strategic_themes
+```
+
+**Field-level map (entity = `feature` example):**
+
+| Ontology field (`features.*`) | Jira source | Notes |
+|---|---|---|
+| `id` | — | generated; round-trip stored in `external_id` |
+| `name` | `fields.summary` | required |
+| `description` | `fields.description` (ADF or string) | flatten ADF nodes to plain text |
+| `status` | `fields.status.statusCategory.key` | `new` → `backlog`, `indeterminate` → `in-progress`, `done` → `done` |
+| `priority` | `fields.priority.name` | normalise to `low|medium|high|critical` |
+| `story_points` | `fields.customfield_10016` | standard story-points custom field; configurable per tenant |
+| `acceptance_criteria` | `fields.customfield_10100` (typical) | tenant-overridable in `field_mappings` |
+| `target_pi` | `fields.fixVersions[0].name` | first fix version is treated as target PI |
+| `wsjf_score` | `fields.customfield_10500` (typical) | optional; many tenants don't track |
+| `external_system` | `"jira"` | constant |
+| `external_id` | `id` | numeric Jira id |
+| `external_url` | `https://<domain>.atlassian.net/browse/<key>` | derived from `JiraConfig.domain` + `key` |
+| `last_sync_at` | adapter clock | written on every sync |
+
+**Status enum normalisation (used by `epics`, `features`, `stories`, `tasks`):**
+
+| Jira status category | Ontology status |
+|---|---|
+| `new` | `backlog` / `funnel` (for epics) |
+| `indeterminate` | `in-progress` / `implementing` |
+| `done` | `done` |
+
+**Parent-child resolution:**
+
+- `fields.parent.key` → parent Epic; adapter joins to `epics.external_id`
+  to set `features.epic_id` (via the `capabilities` join when present).
+- `fields.subtasks[]` → `tasks` with `story_id` set from the containing
+  story's `id`.
+
+**Project-level fields** (`projects` table):
+
+| Ontology field | Jira source |
+|---|---|
+| `name` | Jira project `name` |
+| `description` | Jira project `description` |
+| `art_id` | resolved from Jira board → `arts.external_id` |
+| `portfolio_id` | resolved from Jira Align portfolio (Align tenants only) |
+| `current_pi` | active fix version on the linked board |
+| `velocity`, `predictability` | computed from Jira sprint reports |
+| `safe_stage` | derived from Epic status mix |
+
+### 4.2 Microsoft Project (Planner / Project for the Web) → ontology
+
+MS Project is flatter — Plans contain Tasks with an outline hierarchy
+(`OutlineLevel`, `ParentId`, `IsSummary`). The adapter
+(`server/msProjectClient.ts`) uses the Microsoft Graph `/planner/plans`
++ `/planner/tasks` endpoints and re-projects the outline tree onto SAFe.
+
+```
+MS Plan (Project)               →  projects
+Summary task (OutlineLevel = 1) →  features
+Summary task (OutlineLevel = 2) →  stories
+Leaf task   (OutlineLevel ≥ 3)  →  tasks
+Resource                        →  resources
+Milestone (Duration = 0)        →  milestones
+Task dependency (linked tasks)  →  dependencies
+```
+
+**Project-level map (`projects.*`):**
+
+| Ontology field | MS Project source | Notes |
+|---|---|---|
+| `name` | `Name` | required |
+| `description` | `Description` | optional |
+| `start_date` | `StartDate` | ISO 8601 |
+| `end_date` | `FinishDate` | ISO 8601 |
+| `timeline_elapsed` | `PercentComplete` | 0–100 |
+| `status` | `Status` (numeric) | `0`=not started → `active`; `1`=in-progress → `active`; `2`=complete → `complete` |
+| `external_system` | `"ms-project"` | constant |
+| `external_id` | `Id` | Plan GUID |
+| `external_url` | `ProjectSiteUrl` | direct deep-link |
+
+**Task-level map (`features` / `stories` / `tasks`):**
+
+The mapping target depends on `OutlineLevel` + `IsSummary`:
+
+| MS Task condition | Target table | Field map |
+|---|---|---|
+| `IsSummary === true && OutlineLevel === 1` | `features` | `name`←`Name`, `description`←`Notes`, `target_pi` derived from `Finish` quarter |
+| `IsSummary === true && OutlineLevel === 2` | `stories` | `name`←`Name`, `sprint` derived from `Start` two-week bucket, `feature_id`←parent task |
+| `IsSummary === false` (leaf) | `tasks` | `name`←`Name`, `effort_hours`←`Work`, `assignee`←`Assignments[0].ResourceName`, `priority`← `Priority` (1→`low`, 5→`medium`, 9→`high`), `story_id`←parent leaf-of-summary |
+| `Duration === "P0D"` (zero duration) | `milestones` | `name`←`Name`, `date`←`Finish` |
+
+**Resource map (`resources.*`):**
+
+| Ontology field | MS Project source |
+|---|---|
+| `name` | `Assignments[].ResourceName` |
+| `role` | from MS Project resource type (Work / Material / Cost) |
+| `allocation_pct` | `Assignments[].PercentAllocation` (when available) |
+| `project_id` | parent plan |
+
+**Dependency map (`dependencies.*`):**
+
+| Ontology field | MS Project source |
+|---|---|
+| `from_id` | `predecessor` task |
+| `to_id` | `successor` task |
+| `type` | `LinkType` → `FS` / `SS` / `FF` / `SF` |
+
+### 4.3 Side-by-side comparison
+
+| SAFe ontology level | Jira equivalent | MS Project equivalent |
+|---|---|---|
+| `portfolios` | Jira Align Portfolio | — (folder of Plans by convention) |
+| `value_streams` | Jira Align Value Stream | — |
+| `arts` | Jira Board (Scrum/Kanban) | — |
+| `program_increments` | Jira Fix Version (PI-labelled) | Date bucket from task dates |
+| `epics` | Jira Epic (`issuetype = Epic`) | Top-level summary task |
+| `features` | Jira Story or sub-epic | Summary task, `OutlineLevel = 1` |
+| `stories` | Jira Story | Summary task, `OutlineLevel = 2` |
+| `tasks` | Jira Task / Sub-task | Leaf task |
+| `sprints` | Jira Sprint | 2-week bucket of task dates |
+| `resources` | Jira Assignee | MS `Assignment` |
+| `dependencies` | Jira "blocks" / "is blocked by" link | Predecessor/Successor link |
+| `milestones` | Jira issue with `Milestone` label | Zero-duration task |
+
+> **Mismatch handling.** MS Project has no native concept of a
+> Portfolio, Value Stream, ART, or PI — those levels are inferred from
+> folder structure and date math. Tenants that need the full SAFe spine
+> typically pair MS Project with another tool (Jira Align, Planview).
+> Jira without Jira Align similarly stops at the Project / Board level
+> and the Portfolio/Value-Stream rows stay empty until a higher-tier
+> tool is connected.
+
+### 4.4 Configuring a mapping for a new tenant
+
+1. Insert a `source_systems` row (`type: "jira" | "ms-project"`, `config_id`).
+2. Insert an `mcp_adapters` row pointing at the source system; this
+   stores connection credentials in the secret store, not in the DB.
+3. For every entity you want to sync, insert `field_mappings` rows:
+   `source_system_id`, `entity_type`, `source_field`, `target_field`,
+   `transform` (optional JSONata / JS expression).
+4. Create a `sync_jobs` row with a cron schedule and `conflict_strategy`
+   (`source_wins` / `target_wins` / `last_write_wins` / `manual`).
+5. The adapter runs on the 60-second sync tick, writes results to
+   `sync_job_runs`, and any field-level changes appear in
+   `sync_audit_log`.
+
+---
+
 ## Conventions for adding new entities
 
 1. Add the `pgTable` in `shared/schema.ts` with `config_id` column.
