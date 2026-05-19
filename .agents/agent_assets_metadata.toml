@@ -42,3 +42,9 @@ id = "quS_AV__iGTXZNO3UagKd"
 uri = "file://docs/AIOPS_GUIDE.md"
 type = "text"
 title = "AIOps Area — How It Works & How To Read It"
+
+[[outputs]]
+id = "1YEzCsW1Nrieewut2Hrro"
+uri = "file://docs/ONTOLOGY.md"
+type = "text"
+title = "Full ontology reference"
