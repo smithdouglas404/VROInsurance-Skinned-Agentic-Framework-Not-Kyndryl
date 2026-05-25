@@ -4945,16 +4945,22 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   try {
     const audit = await runDataQualityAudit(configId);
     console.log(`[WhiteLabel] Data quality audit: ${audit.issues.length} issues found (score: ${audit.score}%)`);
-    
+
     if (audit.issues.length > 0) {
-      console.log(`[WhiteLabel] Launching Data Quality Agent to auto-heal ${audit.issues.length} issues...`);
-      import("./dataQualityAgent").then(({ runDataQualityAgent }) => {
-        runDataQualityAgent(configId, 3).then(agentRun => {
-          console.log(`[WhiteLabel] DQ Agent complete: ${agentRun.fixedByCompute + agentRun.fixedByResearch} issues fixed, ${agentRun.remainingIssues} remaining`);
-        }).catch(err => {
-          console.error(`[WhiteLabel] DQ Agent failed (non-blocking): ${err.message}`);
+      const { getAiCostSettings } = await import("./aiCostSettings");
+      const aiSettings = await getAiCostSettings();
+      if (aiSettings.dqAgentAutoRun) {
+        console.log(`[WhiteLabel] Launching Data Quality Agent to auto-heal ${audit.issues.length} issues...`);
+        import("./dataQualityAgent").then(({ runDataQualityAgent }) => {
+          runDataQualityAgent(configId, 3).then(agentRun => {
+            console.log(`[WhiteLabel] DQ Agent complete: ${agentRun.fixedByCompute + agentRun.fixedByResearch} issues fixed, ${agentRun.remainingIssues} remaining`);
+          }).catch(err => {
+            console.error(`[WhiteLabel] DQ Agent failed (non-blocking): ${err.message}`);
+          });
         });
-      });
+      } else {
+        console.log(`[WhiteLabel] DQ Agent auto-run disabled (admin setting). Run manually from /admin/ai-cost-settings or the DQ endpoint to spend Perplexity credits on backfill.`);
+      }
     }
   } catch (auditErr: any) {
     console.error(`[WhiteLabel] Data quality audit failed (non-blocking): ${auditErr.message}`);

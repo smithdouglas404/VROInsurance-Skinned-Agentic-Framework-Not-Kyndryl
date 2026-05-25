@@ -777,6 +777,13 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               <SystemSettings />
+              <div className="mt-6 pt-6 border-t">
+                <h3 className="font-semibold mb-1">AI cost controls</h3>
+                <p className="text-sm text-muted-foreground mb-3">Cap Perplexity / Anthropic spend: toggle the Data Quality Agent, set cache TTLs, and clear cached AI answers.</p>
+                <a href="/admin/ai-cost-settings" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline" data-testid="link-ai-cost-settings">
+                  Open AI cost controls →
+                </a>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

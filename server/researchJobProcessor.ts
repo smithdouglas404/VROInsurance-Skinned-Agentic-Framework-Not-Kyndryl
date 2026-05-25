@@ -305,9 +305,15 @@ function stopQuotaCheck() {
 
 async function addToRedisQueue(dbJobId: string, companyName: string) {
   if (!researchQueue) throw new Error("Research queue not initialized");
+  let attempts = 1;
+  try {
+    const { getAiCostSettings } = await import("./aiCostSettings");
+    const s = await getAiCostSettings();
+    attempts = s.researchJobMaxAttempts;
+  } catch {}
   await researchQueue.add("research", { dbJobId, companyName }, {
     jobId: `research-${dbJobId}`,
-    attempts: 3,
+    attempts,
     backoff: {
       type: "exponential",
       delay: 10000,

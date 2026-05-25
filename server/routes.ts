@@ -7894,7 +7894,41 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/internal/test-research", async (req, res) => {
+  app.get("/api/admin/ai-cost-settings", isAuthenticated, requireAdmin(), async (_req, res) => {
+    try {
+      const { getAiCostSettings } = await import("./aiCostSettings");
+      const settings = await getAiCostSettings();
+      res.json(settings);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.put("/api/admin/ai-cost-settings", isAuthenticated, requireAdmin(), async (req, res) => {
+    try {
+      const { updateAiCostSettingsSchema } = await import("@shared/schema");
+      const parsed = updateAiCostSettingsSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.message });
+      const { updateAiCostSettings } = await import("./aiCostSettings");
+      const updated = await updateAiCostSettings(parsed.data);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/admin/ai-cost-settings/clear-cache", isAuthenticated, requireAdmin(), async (req, res) => {
+    try {
+      const prefix = (req.body?.prefix as string | undefined) ?? "";
+      const { clearCacheByPrefix } = await import("./aiResponseCache");
+      const cleared = await clearCacheByPrefix(prefix);
+      res.json({ cleared, prefix: prefix || "(all)" });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post("/api/internal/test-research", isAuthenticated, requireAdmin(), async (req, res) => {
     try {
       const { companyName } = req.body;
       if (!companyName) return res.status(400).json({ error: "companyName is required" });
@@ -7906,7 +7940,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/search-company", isAuthenticated, async (req, res) => {
+  app.post("/api/white-label/search-company", isAuthenticated, requireAdmin(), async (req, res) => {
     try {
       const { query } = req.body;
       if (!query || typeof query !== "string" || query.trim().length < 2) {
@@ -7999,9 +8033,21 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       try {
         const { askPerplexityDirect } = await import("./perplexityClient");
-        const pxResult = await askPerplexityDirect(
-          `I'm looking for a company called "${searchQuery}". Give me up to 5 possible matches with their full legal name and headquarters location (city, country). Format each as: "Full Legal Name — City, Country". One per line. Nothing else.`
-        );
+        const { getCached, setCached } = await import("./aiResponseCache");
+        const { getAiCostSettings } = await import("./aiCostSettings");
+        const aiSettings = await getAiCostSettings();
+        const searchCacheKey = `company_search:${searchQuery.toLowerCase()}`;
+        let pxResult: { content: string; citations: string[] } | null = await getCached(searchCacheKey);
+        if (pxResult) {
+          console.log(`[CompanySearch] CACHE HIT for "${searchQuery}"`);
+        } else {
+          pxResult = await askPerplexityDirect(
+            `I'm looking for a company called "${searchQuery}". Give me up to 5 possible matches with their full legal name and headquarters location (city, country). Format each as: "Full Legal Name — City, Country". One per line. Nothing else.`
+          );
+          if (pxResult?.content) {
+            await setCached(searchCacheKey, pxResult, aiSettings.companySearchCacheTtlHours);
+          }
+        }
         let pxAdded = 0;
         if (pxResult?.content) {
           const lines = pxResult.content.split("\n")
@@ -8783,8 +8829,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     error?: string;
   };
   const externalForcesCache = new Map<string, { ts: number; data: ExternalForcesPayload }>();
-  const FORCES_TTL_MS = 12 * 60 * 60 * 1000;
   const FORCES_CACHE_MAX = 500;
+  async function getForcesTtlMs(): Promise<number> {
+    try {
+      const { getAiCostSettings } = await import("./aiCostSettings");
+      const s = await getAiCostSettings();
+      return s.externalForcesCacheTtlHours * 3600_000;
+    } catch {
+      return 168 * 3600_000;
+    }
+  }
 
   function pruneForcesCache() {
     if (externalForcesCache.size <= FORCES_CACHE_MAX) return;
@@ -8914,7 +8968,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       const cacheKey = projectId;
       const cached = externalForcesCache.get(cacheKey);
-      if (!refresh && cached && Date.now() - cached.ts < FORCES_TTL_MS) {
+      const ttl = await getForcesTtlMs();
+      if (!refresh && cached && Date.now() - cached.ts < ttl) {
         return res.json({ ...cached.data, cached: true });
       }
 

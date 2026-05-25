@@ -2667,3 +2667,34 @@ export const aiopsCrossPageSummarySchema = z.object({
 });
 export type AiopsCrossPageSummary = z.infer<typeof aiopsCrossPageSummarySchema>;
 
+// ── AI cost / safety controls (singleton row) ─────────────────────────────
+export const aiCostSettings = pgTable("ai_cost_settings", {
+  id: text("id").primaryKey().default("singleton"),
+  dqAgentAutoRun: boolean("dq_agent_auto_run").notNull().default(false),
+  deepResearchCacheTtlHours: integer("deep_research_cache_ttl_hours").notNull().default(168),
+  externalForcesCacheTtlHours: integer("external_forces_cache_ttl_hours").notNull().default(168),
+  companySearchCacheTtlHours: integer("company_search_cache_ttl_hours").notNull().default(168),
+  researchJobMaxAttempts: integer("research_job_max_attempts").notNull().default(1),
+  deepResearchMaxOutputTokens: integer("deep_research_max_output_tokens").notNull().default(4096),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+export type AiCostSettings = typeof aiCostSettings.$inferSelect;
+export const updateAiCostSettingsSchema = z.object({
+  dqAgentAutoRun: z.boolean().optional(),
+  deepResearchCacheTtlHours: z.number().int().min(0).max(8760).optional(),
+  externalForcesCacheTtlHours: z.number().int().min(0).max(8760).optional(),
+  companySearchCacheTtlHours: z.number().int().min(0).max(8760).optional(),
+  researchJobMaxAttempts: z.number().int().min(1).max(5).optional(),
+  deepResearchMaxOutputTokens: z.number().int().min(512).max(16384).optional(),
+});
+export type UpdateAiCostSettings = z.infer<typeof updateAiCostSettingsSchema>;
+
+// ── Generic TTL'd response cache (Perplexity, etc.) ───────────────────────
+export const aiResponseCache = pgTable("ai_response_cache", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+export type AiResponseCache = typeof aiResponseCache.$inferSelect;
+

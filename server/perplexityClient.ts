@@ -458,15 +458,7 @@ export async function researchOcmPeopleWithPerplexity(
 // DEEP DIVE: Run all 8 rounds in parallel, then follow up on
 // gaps AND on Perplexity's own suggested questions
 // ============================================================
-export async function deepResearchWithPerplexity(
-  companyName: string,
-  websiteUrl?: string,
-  industry?: string,
-  country?: string,
-  knownDivisions?: string[],
-  revenue?: string,
-  progressFn?: (msg: string) => void,
-): Promise<{
+type DeepResearchOutput = {
   overview: PerplexityResearchResult | null;
   financials: PerplexityResearchResult | null;
   projects: PerplexityResearchResult | null;
@@ -479,10 +471,40 @@ export async function deepResearchWithPerplexity(
   combined: string;
   allCitations: string[];
   allSources: string[];
-}> {
+};
+
+export async function deepResearchWithPerplexity(
+  companyName: string,
+  websiteUrl?: string,
+  industry?: string,
+  country?: string,
+  knownDivisions?: string[],
+  revenue?: string,
+  progressFn?: (msg: string) => void,
+): Promise<DeepResearchOutput> {
   if (!process.env.PERPLEXITY_API_KEY) {
     console.log("[Perplexity] No API key — skipping all research");
     return { overview: null, financials: null, projects: null, governance: null, okrsKpis: null, climateEsg: null, risks: null, ocmPeople: null, followUp: null, combined: "", allCitations: [], allSources: [] };
+  }
+
+  // Cost-guard: try cache first (key = lowercased company name)
+  try {
+    const { getCached, setCached } = await import("./aiResponseCache");
+    const { getAiCostSettings } = await import("./aiCostSettings");
+    const settings = await getAiCostSettings();
+    const cacheKey = `deep_research:${companyName.toLowerCase().trim()}`;
+    const cached = await getCached<DeepResearchOutput>(cacheKey);
+    if (cached) {
+      progressFn?.(`Using cached deep research for ${companyName} (saved ~10 Perplexity calls)`);
+      console.log(`[Perplexity] CACHE HIT for "${companyName}" — skipping all 10 calls`);
+      return cached;
+    }
+    // Stash for use below
+    (deepResearchWithPerplexity as any)._activeSettings = settings;
+    (deepResearchWithPerplexity as any)._activeCacheKey = cacheKey;
+    (deepResearchWithPerplexity as any)._activeSetCached = setCached;
+  } catch (err: any) {
+    console.error("[Perplexity] cache lookup failed (proceeding without cache):", err?.message);
   }
 
   progressFn?.("Running 8 deep research rounds in parallel (sonar-pro)...");
@@ -613,7 +635,7 @@ export async function deepResearchWithPerplexity(
   const totalCitations = allCitations.length;
   console.log(`[Perplexity] Deep research complete: ${totalChars} chars total, ${totalCitations} unique citations, ${completedRounds}/8 rounds + follow-up`);
 
-  return {
+  const result: DeepResearchOutput = {
     overview,
     financials,
     projects,
@@ -627,6 +649,21 @@ export async function deepResearchWithPerplexity(
     allCitations,
     allSources,
   };
+
+  // Cost-guard: write to cache so repeat applies don't re-spend
+  try {
+    const settings = (deepResearchWithPerplexity as any)._activeSettings;
+    const cacheKey = (deepResearchWithPerplexity as any)._activeCacheKey;
+    const setCached = (deepResearchWithPerplexity as any)._activeSetCached;
+    if (settings && cacheKey && setCached && completedRounds >= 4) {
+      await setCached(cacheKey, result, settings.deepResearchCacheTtlHours);
+      console.log(`[Perplexity] Cached deep research for "${companyName}" (TTL ${settings.deepResearchCacheTtlHours}h)`);
+    }
+  } catch (err: any) {
+    console.error("[Perplexity] cache write failed:", err?.message);
+  }
+
+  return result;
 }
 
 function buildRound1Query(companyName: string, websiteUrl?: string, industry?: string, country?: string): string {
