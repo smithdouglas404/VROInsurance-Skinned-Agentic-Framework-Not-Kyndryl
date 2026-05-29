@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 export interface Division {
   id: string;
@@ -114,8 +115,7 @@ export function useDivisions() {
   return useQuery<Division[]>({
     queryKey: ["/api/divisions"],
     queryFn: async () => {
-      const response = await fetch("/api/divisions");
-      if (!response.ok) throw new Error("Failed to fetch divisions");
+      const response = await apiRequest("GET", "/api/divisions");
       return response.json();
     }
   });
@@ -125,8 +125,7 @@ export function useDivision(id: string) {
   return useQuery<Division>({
     queryKey: ["/api/divisions", id],
     queryFn: async () => {
-      const response = await fetch(`/api/divisions/${id}`);
-      if (!response.ok) throw new Error("Failed to fetch division");
+      const response = await apiRequest("GET", `/api/divisions/${id}`);
       return response.json();
     },
     enabled: !!id
@@ -137,8 +136,7 @@ export function useFullDivision(id: string) {
   return useQuery<FullDivision>({
     queryKey: ["/api/divisions", id, "full"],
     queryFn: async () => {
-      const response = await fetch(`/api/divisions/${id}/full`);
-      if (!response.ok) throw new Error("Failed to fetch full division");
+      const response = await apiRequest("GET", `/api/divisions/${id}/full`);
       return response.json();
     },
     enabled: !!id
@@ -149,8 +147,7 @@ export function useCompanyOverview() {
   return useQuery<CompanyOverview>({
     queryKey: ["/api/company/overview"],
     queryFn: async () => {
-      const response = await fetch("/api/company/overview");
-      if (!response.ok) throw new Error("Failed to fetch company overview");
+      const response = await apiRequest("GET", "/api/company/overview");
       return response.json();
     }
   });
@@ -163,8 +160,7 @@ export function useClimateMetrics(category?: string) {
       const url = category 
         ? `/api/climate/metrics/${category}` 
         : "/api/climate/metrics";
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Failed to fetch climate metrics");
+      const response = await apiRequest("GET", url);
       return response.json();
     }
   });
@@ -174,8 +170,7 @@ export function useEnterpriseRiskCategories() {
   return useQuery<EnterpriseRiskCategory[]>({
     queryKey: ["/api/enterprise-risks/categories"],
     queryFn: async () => {
-      const response = await fetch("/api/enterprise-risks/categories");
-      if (!response.ok) throw new Error("Failed to fetch risk categories");
+      const response = await apiRequest("GET", "/api/enterprise-risks/categories");
       return response.json();
     }
   });
@@ -188,8 +183,7 @@ export function useEnterpriseRisks(categoryId?: string) {
       const url = categoryId 
         ? `/api/enterprise-risks?categoryId=${categoryId}` 
         : "/api/enterprise-risks";
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Failed to fetch enterprise risks");
+      const response = await apiRequest("GET", url);
       return response.json();
     }
   });
@@ -199,8 +193,7 @@ export function useEnterpriseRiskProfile() {
   return useQuery<EnterpriseRiskProfile>({
     queryKey: ["/api/enterprise-risks/profile"],
     queryFn: async () => {
-      const response = await fetch("/api/enterprise-risks/profile");
-      if (!response.ok) throw new Error("Failed to fetch risk profile");
+      const response = await apiRequest("GET", "/api/enterprise-risks/profile");
       return response.json();
     }
   });
@@ -232,8 +225,7 @@ export function useAIAlerts() {
   return useQuery<AIAlert[]>({
     queryKey: ["/api/ai-alerts"],
     queryFn: async () => {
-      const response = await fetch("/api/ai-alerts");
-      if (!response.ok) throw new Error("Failed to fetch AI alerts");
+      const response = await apiRequest("GET", "/api/ai-alerts");
       return response.json();
     }
   });
@@ -243,8 +235,7 @@ export function useSegments() {
   return useQuery<any[]>({
     queryKey: ["/api/segments"],
     queryFn: async () => {
-      const response = await fetch("/api/segments");
-      if (!response.ok) throw new Error("Failed to fetch segments");
+      const response = await apiRequest("GET", "/api/segments");
       return response.json();
     }
   });
@@ -257,8 +248,7 @@ export function useBenchmarks(category?: string) {
       const url = category
         ? `/api/benchmarks?category=${encodeURIComponent(category)}`
         : "/api/benchmarks";
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Failed to fetch benchmarks");
+      const response = await apiRequest("GET", url);
       return response.json();
     }
   });
@@ -268,8 +258,7 @@ export function useRiskData() {
   return useQuery<any>({
     queryKey: ["/api/risk-data"],
     queryFn: async () => {
-      const response = await fetch("/api/risk-data");
-      if (!response.ok) throw new Error("Failed to fetch risk data");
+      const response = await apiRequest("GET", "/api/risk-data");
       return response.json();
     }
   });
@@ -279,8 +268,7 @@ export function useClimateData() {
   return useQuery<any>({
     queryKey: ["/api/climate-data"],
     queryFn: async () => {
-      const response = await fetch("/api/climate-data");
-      if (!response.ok) throw new Error("Failed to fetch climate data");
+      const response = await apiRequest("GET", "/api/climate-data");
       return response.json();
     }
   });
