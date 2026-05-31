@@ -17,6 +17,7 @@ import type { AnthropicProvider } from "@ai-sdk/anthropic";
 import type { XaiProvider } from "@ai-sdk/xai";
 import { generateObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
+import type { GroundedFacts } from "./documentGrounding";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
@@ -183,6 +184,7 @@ export interface ResearchResult {
     filings: Array<{ form: string; filedDate: string; periodEnding: string; url: string }>;
     financials: Record<string, any>;
   };
+  groundedFacts?: GroundedFacts;
   portfolios?: Array<{
     id: string;
     name: string;
@@ -947,6 +949,28 @@ function computeDependencies(projects: Array<{id: string; divisionId: string; ty
   return deps;
 }
 
+// Project start/end dates anchored to the CURRENT date (never a fixed past year)
+// and made consistent with the project's status, so a freshly skinned company shows
+// a realistic in-flight portfolio: completed projects end in the recent past, active
+// ones span "now", delayed/at-risk ones end soon. Spec: datacollection template §11.7-11.8.
+export function projectDatesForStatus(status: string): { startDate: Date; endDate: Date } {
+  const now = new Date();
+  // hour 12 (local noon) keeps `toISOString().split("T")[0]` on the intended
+  // calendar day regardless of the server timezone offset.
+  const at = (months: number) => new Date(now.getFullYear(), now.getMonth() + months, 1 + Math.floor(Math.random() * 27), 12);
+  const rnd = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  switch (status) {
+    case "completed":
+      return { startDate: at(-rnd(24, 32)), endDate: at(-rnd(1, 6)) };
+    case "delayed":
+      return { startDate: at(-rnd(18, 26)), endDate: at(rnd(1, 5)) };
+    case "at-risk":
+      return { startDate: at(-rnd(12, 18)), endDate: at(rnd(2, 9)) };
+    default: // active / planning / others — span the present
+      return { startDate: at(-rnd(4, 15)), endDate: at(rnd(6, 20)) };
+  }
+}
+
 function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
   const templates = matchIndustryTemplates(industry);
   const currUnit = currency === "EUR" ? `${cs()}m` : currency === "GBP" ? "£m" : "$m";
@@ -973,10 +997,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
       const rp = reportProjects[i];
       const meta = projMeta[i];
       const div = divisions.find(d => d.id === meta.divisionId) || divisions[i % divisions.length];
-      const startOffset = Math.floor(Math.random() * 6);
-      const duration = 12 + Math.floor(Math.random() * 18);
-      const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
-      const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
+      const { startDate, endDate } = projectDatesForStatus(statuses[i % statuses.length]);
       const budget = rp.budget || (3 + Math.random() * 20).toFixed(1);
       const feats = rp.features?.length ? rp.features : (meta.type === "business" ? ["Business Requirements", "Pilot & Validation"] : ["Phase 1 Implementation", "Integration & Testing"]);
 
@@ -1004,7 +1025,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         })),
       });
     }
-    return projects;
+    return padProjectsToMinPerDivision(projects, divisions, currency, industry);
   }
 
   const projMeta: Array<{id: string; divisionId: string; type: string; name: string; priority: string}> = [];
@@ -1018,10 +1039,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
   for (let i = 0; i < Math.min(templates.length, 13); i++) {
     const t = templates[i];
     const meta = projMeta[i];
-    const startOffset = Math.floor(Math.random() * 12);
-    const duration = 12 + Math.floor(Math.random() * 18);
-    const startDate = new Date(2024, startOffset, 1 + Math.floor(Math.random() * 28));
-    const endDate = new Date(startDate.getTime() + duration * 30 * 24 * 60 * 60 * 1000);
+    const { startDate, endDate } = projectDatesForStatus(statuses[i % statuses.length]);
     const budget = (3 + Math.random() * 20).toFixed(1);
 
     projects.push({
@@ -1046,6 +1064,68 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         stories: generateStoriesWithTasks(fname, t.name, fi, (t as any).type),
       })),
     });
+  }
+  return padProjectsToMinPerDivision(projects, divisions, currency, industry);
+}
+
+// Guarantee every division/segment has at least `minPerDivision` projects. Research
+// extraction often leaves thin divisions with 1-2 projects; this tops them up using
+// real industry templates (with full features/stories/tasks) so no segment looks empty.
+function padProjectsToMinPerDivision(
+  projects: ResearchResult["projects"],
+  divisions: DivisionData[],
+  currency: string,
+  industry: string,
+  minPerDivision = 3,
+): ResearchResult["projects"] {
+  if (!divisions || divisions.length === 0) return projects;
+  const currUnit = currency === "EUR" ? `${cs()}m` : currency === "GBP" ? "£m" : "$m";
+  const templates = matchIndustryTemplates(industry);
+  if (!templates || templates.length === 0) return projects;
+  const statuses = ["active", "active", "active", "at-risk", "delayed"];
+  const priorities = ["critical", "high", "high", "medium"];
+  const existingIds = new Set(projects.map(p => p.id));
+  let tIdx = 0;
+  for (const div of divisions) {
+    let count = projects.filter(p => p.divisionId === div.id).length;
+    let idx = count;
+    while (count < minPerDivision) {
+      const t = templates[tIdx % templates.length];
+      tIdx++;
+      idx++;
+      const baseId = slugify(`${div.name}-${t.name}`);
+      let projId = baseId;
+      let n = 1;
+      while (existingIds.has(projId)) projId = `${baseId}-${n++}`;
+      existingIds.add(projId);
+      const { startDate, endDate } = projectDatesForStatus(statuses[idx % statuses.length]);
+      const budget = (4 + ((idx * 3.5) % 18)).toFixed(1);
+      const feats = t.features && t.features.length ? t.features : ["Phase 1 Implementation", "Integration & Testing"];
+      projects.push({
+        id: projId,
+        name: `${t.name} — ${div.name}`,
+        description: t.desc || `${t.name} initiative for ${div.name}.`,
+        divisionId: div.id,
+        status: statuses[idx % statuses.length],
+        priority: (t as any).priority || priorities[idx % priorities.length],
+        budgetTotal: budget,
+        budgetUnit: currUnit,
+        startDate: startDate.toISOString().split("T")[0],
+        endDate: endDate.toISOString().split("T")[0],
+        dependsOn: [],
+        type: (t as any).type || "business",
+        source: "inferred",
+        features: feats.map((fname, fi) => ({
+          name: fname,
+          description: `${fname} for ${t.name}`,
+          storyPoints: String(8 + ((fi * 5) % 13)),
+          wsjfScore: String(15 + ((fi * 7) % 25)),
+          targetPi: `PI ${25 + Math.floor(fi / 2)}.${(fi % 4) + 1}`,
+          stories: generateStoriesWithTasks(fname, t.name, fi, (t as any).type),
+        })),
+      });
+      count++;
+    }
   }
   return projects;
 }
@@ -1451,7 +1531,19 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
   const sourcesList: string[] = [];
 
   if (perplexityContext) {
-    researchData += `\n${perplexityContext}\n`;
+    // The Perplexity deep-research blob can be very large (250KB+). Feeding the
+    // full blob into the per-section generateObject calls makes the model take
+    // 100s+ to respond — well past callFormatter's hard timeout — so the
+    // gate-critical sections (basics/divisions) time out, return null, and the
+    // company is stranded forever at "needs-review". The high-signal facts
+    // (CEO, revenue, segments) sit at the front of the blob, so cap it. Every
+    // other source below is small and left intact; divisions also receive the
+    // segment financials via a dedicated block in their prompt.
+    const MAX_PERPLEXITY_CHARS = 60000;
+    const px = perplexityContext.length > MAX_PERPLEXITY_CHARS
+      ? `${perplexityContext.slice(0, MAX_PERPLEXITY_CHARS)}\n[...research truncated for extraction — ${perplexityContext.length - MAX_PERPLEXITY_CHARS} chars omitted]`
+      : perplexityContext;
+    researchData += `\n${px}\n`;
     sourcesList.push(...(pxDeepResult?.allSources || ["Perplexity Deep Research"]));
   }
   if (edgarContext) {
@@ -1790,7 +1882,11 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     console.log(`[Research] Formatting section: ${sectionName}...`);
     const userContent = `You are a data formatter. Use ONLY the research data provided.\n\n${sectionPrompt}`;
     const systemContent = "You are a data formatter. Output must conform exactly to the requested JSON schema.";
-    const TIMEOUT_MS = 35000;
+    // Headroom for variable AI-integration latency. The research blob is now
+    // capped upstream (see MAX_PERPLEXITY_CHARS), so a healthy call returns in
+    // a few seconds; this longer ceiling only absorbs occasional endpoint spikes
+    // before the section is retried, instead of stranding the company.
+    const TIMEOUT_MS = 60000;
 
     const hardTimeout = <R>(promise: Promise<R>, label: string): Promise<R> => {
       let timer: ReturnType<typeof setTimeout>;
@@ -1858,10 +1954,11 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   console.log("[Research] Step 2: Extracting facts via focused questions (parallel calls)...");
 
   // Q1: Company basics
-  const q1_basics = callFormatter(`${baseContext}
+  const basicsPrompt = `${baseContext}
 Extract basic company facts. Return JSON:
 {"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"${cs()}17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
-Fill ALL fields from the research. Use best estimates where exact data unavailable.`, "basics", basicsSchema, 2000);
+Fill ALL fields from the research. Use best estimates where exact data unavailable.`;
+  const q1_basics = callFormatter(basicsPrompt, "basics", basicsSchema, 2000);
 
   // Q2: Divisions — from direct Perplexity data + executive data
   const segmentDataBlock = directSegmentData?.content
@@ -1870,7 +1967,7 @@ Fill ALL fields from the research. Use best estimates where exact data unavailab
   const execDataBlock = executiveData?.content
     ? `\n\nEXECUTIVE LEADERSHIP BY DIVISION (USE FOR "head" FIELD):\n${executiveData.content}`
     : "";
-  const q2_divisions = callFormatter(`${baseContext}${segmentDataBlock}${execDataBlock}
+  const divisionsPrompt = `${baseContext}${segmentDataBlock}${execDataBlock}
 
 What are the company's PRIMARY REPORTABLE business divisions/segments? Return JSON:
 {"divisions":[{"id":"div-slug","name":"Name","head":"Leader or null","revenue":"${cs()}9,600M","revenueLastYear":"${cs()}9,200M","yoyChange":"+4.3%","description":"What it does","color":"#hex","level":"division or segment","parentId":"parent-div-slug or null"}]}
@@ -1880,7 +1977,8 @@ RULES:
 - For INSURANCE companies: segments are typically Non-Life/P&C, Life, Health, Reinsurance, Distribution/Bancassurance — NOT parent group side businesses (hotels, real estate, wine, healthcare clinics)
 - If the research mentions a parent group with diversified businesses, ONLY include the segments relevant to THIS company's core industry
 - Do NOT include subsidiaries, sub-brands, or ancillary businesses as top-level divisions
-- A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`, "divisions", divisionsListSchema, 4000);
+- A division is a top-level business unit. A segment is a line of business within a division. Set level and parentId accordingly.`;
+  const q2_divisions = callFormatter(divisionsPrompt, "divisions", divisionsListSchema, 4000);
 
   // Q3: KPIs per division (after we know the divisions)
   // We'll do this after Q2 completes
@@ -1914,13 +2012,48 @@ Generate 3-5 smart questions about gaps in the research data.`, "questions", que
     q1_basics, q2_divisions, q4_strategy, q5_sustainability, q6_leadership, q7_questions
   ]);
   const extractSettled = (i: number) => baseSettled[i].status === "fulfilled" ? (baseSettled[i] as any).value : null;
-  const [basics, divisionsRaw, strategy, sustainability, leadership, questions] = [
+  let [basics, divisionsRaw, strategy, sustainability, leadership, questions] = [
     extractSettled(0), extractSettled(1), extractSettled(2), extractSettled(3), extractSettled(4), extractSettled(5)
   ];
   for (let i = 0; i < baseSettled.length; i++) {
     if (baseSettled[i].status === "rejected") {
       const names = ["basics", "divisions", "strategy", "sustainability", "leadership", "questions"];
       console.warn(`[Research] ⚠ Section "${names[i]}" failed: ${(baseSettled[i] as any).reason?.message || "unknown"}`);
+    }
+  }
+
+  // Resilience retry (task: white-label "needs-review" stall).
+  // The pre-apply quality gate requires a real CEO, non-zero revenue, and at least
+  // one division. The two extraction sections that feed those facts (basics +
+  // divisions) occasionally come back empty/null on a single pass — a transient
+  // model timeout or error, most common on very large research blobs. With no
+  // retry, one hiccup permanently strands a company at "needs-review". Retry just
+  // those two critical sections once before giving up.
+  const ceoMissing = !basics || isGarbageOrEmpty(basics.ceo);
+  const revenueMissing = !basics || isZeroOrGarbageRevenue(basics.revenue);
+  const divisionsMissing = !divisionsRaw?.divisions?.length;
+  if (ceoMissing || revenueMissing || divisionsMissing) {
+    console.warn(`[Research] ⚠ Critical extraction incomplete (ceoMissing=${ceoMissing}, revenueMissing=${revenueMissing}, divisionsMissing=${divisionsMissing}) — retrying basics + divisions once`);
+    await progress("Re-extracting core company facts...", 73);
+    const needBasicsRetry = ceoMissing || revenueMissing;
+    const [basicsRetry, divisionsRetry] = await Promise.allSettled([
+      needBasicsRetry ? callFormatter(basicsPrompt, "basics-retry", basicsSchema, 2000) : Promise.resolve(basics),
+      divisionsMissing ? callFormatter(divisionsPrompt, "divisions-retry", divisionsListSchema, 4000) : Promise.resolve(divisionsRaw),
+    ]);
+    if (needBasicsRetry && basicsRetry.status === "fulfilled" && basicsRetry.value) {
+      const retried = basicsRetry.value as any;
+      // Keep whichever pass produced a usable value, field by field.
+      basics = {
+        ...(basics || {}),
+        ...retried,
+        ceo: isGarbageOrEmpty(retried.ceo) ? basics?.ceo : retried.ceo,
+        revenue: isZeroOrGarbageRevenue(retried.revenue) ? basics?.revenue : retried.revenue,
+      };
+      console.log(`[Research] basics retry result: ceo="${basics?.ceo}", revenue="${basics?.revenue}"`);
+    }
+    if (divisionsMissing && divisionsRetry.status === "fulfilled" && (divisionsRetry.value as any)?.divisions?.length) {
+      divisionsRaw = divisionsRetry.value;
+      console.log(`[Research] divisions retry result: ${(divisionsRaw as any).divisions.length} divisions`);
     }
   }
 
@@ -2439,6 +2572,39 @@ RULES:
   console.log(`[Research] 📊 Data Quality Score: ${dataQualityScore}% (${filledFields}/${totalFields} fields populated)`);
   await finding("extraction", "Data Quality Score", `${dataQualityScore}% complete (${filledFields}/${totalFields} fields)`, dataQualityScore >= 80 ? "✅" : dataQualityScore >= 50 ? "⚠️" : "❌");
 
+  // ── Company-level revenue + headcount fallback ────────────────────────────
+  // The top-level `revenue` and `employees` are gate-critical
+  // (validateResearchDataPreApply blocks apply without a non-zero revenue), yet
+  // they come ONLY from the multi-field `basics` extraction, which sometimes
+  // returns a CEO but drops these two fields. A single focused extraction that
+  // asks for nothing but total revenue + headcount is far more reliable. Run it
+  // only when needed so it costs nothing on the happy path.
+  let companyRevenue = cleanValue(basics?.revenue, "Unknown");
+  let companyEmployees = basics?.employees || 0;
+  if (isZeroOrGarbageRevenue(companyRevenue) || !companyEmployees) {
+    console.warn(`[Research] ⚠ Company revenue/headcount missing (revenue="${companyRevenue}", employees=${companyEmployees}) — focused fallback lookup`);
+    const financialsFallback = await callFormatter(
+      `${baseContext}
+Return ONLY the parent company's most recent TOTAL annual figures as JSON:
+{"revenue":"${cs()}48.2B","employees":40000}
+- "revenue": total company revenue with currency symbol/scale exactly as reported (not a single segment).
+- "employees": total headcount as a plain integer.
+Use the most recent fiscal year in the research. Do not invent — if truly absent, omit the field.`,
+      "company-financials",
+      z.object({ revenue: z.string().optional(), employees: z.number().optional() }),
+      800,
+    );
+    if (financialsFallback) {
+      if (isZeroOrGarbageRevenue(companyRevenue) && !isZeroOrGarbageRevenue(financialsFallback.revenue || "")) {
+        companyRevenue = cleanValue(financialsFallback.revenue, "Unknown");
+      }
+      if (!companyEmployees && financialsFallback.employees) {
+        companyEmployees = financialsFallback.employees;
+      }
+      console.log(`[Research] company-financials fallback: revenue="${companyRevenue}", employees=${companyEmployees}`);
+    }
+  }
+
   const facts = {
     companyName: cleanValue(basics?.companyName, companyName),
     industry: cleanValue(basics?.industry, "Unknown"),
@@ -2447,8 +2613,8 @@ RULES:
     ceo: isRealName(q8_crossref?.ceo) ? q8_crossref!.ceo! : (isRealName(basics?.ceo) ? basics!.ceo! : "Unknown"),
     cfo: isRealName(q8_crossref?.cfo) ? q8_crossref!.cfo! : (isRealName(basics?.cfo) ? basics!.cfo! : "Unknown"),
     cro: isRealName(q8_crossref?.cro) ? q8_crossref!.cro! : (isRealName(basics?.cro) ? basics!.cro! : null),
-    employees: basics?.employees || 0,
-    revenue: cleanValue(basics?.revenue, "Unknown"),
+    employees: companyEmployees,
+    revenue: companyRevenue,
     currency: cleanValue(basics?.currency, "EUR"),
     locale: cleanValue(basics?.locale, "en-US"),
     fiscalYear: cleanValue(basics?.fiscalYear, "2024-2025"),
@@ -2789,6 +2955,27 @@ Return JSON:
     }
     for (const src of edgarData.sources) {
       if (!result.dataSources.includes(src)) result.dataSources.push(src);
+    }
+  }
+
+  // AUTO-GROUNDING: treat the SEC 10-K/20-F filing as the grounding document and
+  // extract authoritative facts from it (capabilities, challenges, policies,
+  // enterprise risks, climate metrics) — the same extraction used for uploaded
+  // PDFs, but driven by the official filing so a researched-only company is
+  // filled out the same as one with manual document uploads. Non-blocking.
+  if (edgarData?.latestFilingText && edgarData.latestFilingText.length > 2000) {
+    try {
+      await progress("Grounding facts from SEC filing...", 90);
+      const { extractGroundedFacts } = await import("./documentGrounding");
+      const formLabel = edgarData.filings?.[0]?.form || "10-K";
+      const facts = await extractGroundedFacts(result.companyName || companyName, [
+        { filename: `SEC EDGAR ${formLabel} (CIK ${edgarData.cik})`, text: edgarData.latestFilingText },
+      ]);
+      result.groundedFacts = facts;
+      console.log(`[Research] SEC ${formLabel} grounding: ${facts.capabilities.length} capabilities, ${facts.challenges.length} challenges, ${facts.policies.length} policies, ${facts.enterpriseRisks.length} risks, ${facts.climateMetrics.length} climate metrics`);
+      await finding("source", "SEC Filing Grounding", `${facts.capabilities.length + facts.challenges.length + facts.policies.length + facts.enterpriseRisks.length} authoritative facts`, "📑");
+    } catch (gErr: any) {
+      console.error(`[Research] SEC filing grounding failed (non-blocking): ${gErr.message}`);
     }
   }
 
@@ -3310,7 +3497,29 @@ function generateRichBusinessCases(
 }
 
 export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
-  // PHASE 0: Document Grounding override — PDF facts win over Perplexity guesses
+  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+  if (configs.length === 0) throw new Error("Config not found");
+
+  const config = configs[0];
+  const research: ResearchResult = JSON.parse(config.aiResearchData || "{}");
+
+  // AUTO-GROUNDING: if research extracted authoritative facts from the SEC filing
+  // and no grounded facts have been persisted yet (e.g. the user uploaded no
+  // documents), save them now so the Phase 0 override below and the Phase Final
+  // apply populate capabilities / challenges / policies / enterprise risks /
+  // climate metrics from the official filing — no manual upload required.
+  // Uploaded-document facts, if already present, take precedence and are kept.
+  try {
+    const { getGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
+    if (research.groundedFacts && !(await getGroundedFacts(configId))) {
+      await saveGroundedFacts(configId, research.groundedFacts);
+      console.log(`[ApplyWhiteLabel] Persisted SEC filing grounded facts for ${research.companyName} (auto-grounding, no upload required)`);
+    }
+  } catch (gErr: any) {
+    console.error(`[ApplyWhiteLabel] EDGAR auto-grounding save skipped: ${gErr.message}`);
+  }
+
+  // PHASE 0: Document Grounding override — official-filing/PDF facts win over Perplexity guesses
   let groundingOverrides: string[] = [];
   try {
     const { overrideConfigWithGroundedFacts } = await import("./documentGrounding");
@@ -3322,12 +3531,6 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   } catch (groundErr: any) {
     console.error(`[ApplyWhiteLabel] Grounding override skipped: ${groundErr.message}`);
   }
-
-  const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
-  if (configs.length === 0) throw new Error("Config not found");
-  
-  const config = configs[0];
-  const research: ResearchResult = JSON.parse(config.aiResearchData || "{}");
 
   if (!research.companyName || !research.divisions || research.divisions.length === 0 || !research.projects || research.projects.length === 0) {
     throw new Error("Research data is incomplete. Required: companyName, divisions, and projects.");
@@ -4136,6 +4339,33 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       console.log(`[WhiteLabel] Inserted ${strategicThemeCount} strategic themes from "${research.strategicPlan.name}"`);
     }
 
+    // Fallback: many companies (esp. insurers/US filers) don't publish a branded
+    // multi-year "strategic plan" with named pillars, so the block above inserts
+    // nothing and the strategic_themes table is left empty. Derive themes from the
+    // company's own OKR objectives instead — these are real extracted data, not
+    // fabricated — so the table is populated for any company that has OKRs.
+    if (strategicThemeCount === 0 && research.companyOkrs && research.companyOkrs.length > 0) {
+      const firstPortfolioId = Object.values(portfolioIdMap)[0] || null;
+      const themeOkrs = research.companyOkrs.slice(0, 5);
+      for (let si = 0; si < themeOkrs.length; si++) {
+        const okr = themeOkrs[si];
+        if (!okr?.objective) continue;
+        await tx.insert(strategicThemes).values({
+          id: `${configId}-theme-${si + 1}`,
+          portfolioId: firstPortfolioId,
+          name: okr.objective.length > 80 ? `${okr.objective.slice(0, 77)}...` : okr.objective,
+          description: `Strategic objective${okr.owner ? ` owned by ${okr.owner}` : ""}${okr.priority ? ` (${okr.priority} priority)` : ""}.`,
+          timeHorizon: research.strategicPlan?.period?.includes("5") ? "5-year" : "3-year",
+          budgetAllocation: String(Math.round(100 / themeOkrs.length)),
+          linkedOkrIds: JSON.stringify([`${configId}-okr-${si + 1}`]),
+          status: "active",
+          configId,
+        }).onConflictDoNothing();
+        strategicThemeCount++;
+      }
+      console.log(`[WhiteLabel] Inserted ${strategicThemeCount} strategic themes from company OKRs (no branded plan pillars found)`);
+    }
+
     // T003: Leadership insights → alerts with leadership category
     if (research.leadershipInsights && research.leadershipInsights.length > 0) {
       for (const insight of research.leadershipInsights.slice(0, 8)) {
@@ -4534,6 +4764,46 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     }
     console.log(`[WhiteLabel] Inserted ${epicCount} epics`);
 
+    // Backfill: if the LLM epic extraction returned nothing, derive portfolio epics
+    // from the company's real projects so the epics table is never empty. Each major
+    // initiative becomes a business/enabler epic linked to a real portfolio + value stream.
+    if (epicCount === 0 && research.projects && research.projects.length > 0) {
+      const fpid = Object.values(portfolioIdMap)[0] || null;
+      const fvsid = Object.values(valueStreamIdMap)[0] || null;
+      const unit = research.currency === "EUR" ? `${cs()}M` : research.currency === "GBP" ? "£M" : "$M";
+      const epicProjects = research.projects.slice(0, 10);
+      for (let ei = 0; ei < epicProjects.length; ei++) {
+        const p = epicProjects[ei];
+        if (!p?.name) continue;
+        const totalSp = (p.features || []).reduce((s: number, f: any) => s + (parseInt(f.storyPoints) || 0), 0);
+        await tx.insert(epics).values({
+          id: `${configId}-epic-${ei + 1}`,
+          portfolioId: fpid,
+          valueStreamId: fvsid,
+          name: `Deliver ${p.name}`.substring(0, 200),
+          description: (p.description || `Portfolio epic grouping the ${p.name} initiative.`).substring(0, 1000),
+          type: p.type === "technology" || p.type === "enabler" ? "enabler" : "business",
+          status: p.status === "completed" ? "done" : p.status === "active" ? "implementing" : "backlog",
+          owner: null,
+          hypothesis: null,
+          expectedOutcome: null,
+          acceptanceCriteria: null,
+          estimatedSize: totalSp > 60 ? "XL" : totalSp > 30 ? "L" : "M",
+          wsjfScore: String(15 + ((ei * 7) % 25)),
+          mvp: null,
+          estimatedCost: p.budgetTotal || null,
+          estimatedBenefit: null,
+          budgetUnit: unit,
+          targetPi: null,
+          actualPi: null,
+          progress: p.status === "completed" ? "100" : p.status === "active" ? "40" : "10",
+          configId,
+        }).onConflictDoNothing();
+        epicCount++;
+      }
+      console.log(`[WhiteLabel] Backfilled ${epicCount} epics from projects (no LLM epic data)`);
+    }
+
     // ── T001: Write Program Increments from Q14 Sonnet output ──
     let piCount = 0;
     const piIdMap: Record<string, string> = {};
@@ -4572,6 +4842,51 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       }
     }
     console.log(`[WhiteLabel] Inserted ${piCount} program increments`);
+
+    // Backfill: if the LLM returned no program increments, generate four calendar PIs
+    // (quarters) anchored to a real ART, with points derived from real feature story
+    // points, so program_increments — and the sprint links below — are never empty.
+    if (piCount === 0) {
+      const fart = Object.values(artIdMap)[0] || null;
+      const totalSp = (research.projects || []).reduce(
+        (s: number, p: any) => s + (p.features || []).reduce((a: number, f: any) => a + (parseInt(f.storyPoints) || 0), 0),
+        0,
+      );
+      const perPi = Math.max(120, Math.round(totalSp / 4) || 0);
+      const now = new Date();
+      for (let q = 0; q < 4; q++) {
+        const piId = `${configId}-pi-${q + 1}`;
+        piIdMap[`pi-${q + 1}`] = piId;
+        const startDate = new Date(now.getFullYear(), q * 3, 1);
+        const endDate = new Date(now.getFullYear(), q * 3 + 3, 0);
+        const ipStart = new Date(endDate.getTime() - 14 * 24 * 60 * 60 * 1000);
+        const status = q < 1 ? "complete" : q < 2 ? "executing" : "planning";
+        const delivered = status === "complete" ? Math.round(perPi * 0.95) : status === "executing" ? Math.round(perPi * 0.5) : 0;
+        await tx.insert(programIncrements).values({
+          id: piId,
+          artId: fart,
+          name: `PI ${now.getFullYear() % 100}.${q + 1}`,
+          description: `Program Increment ${q + 1} for fiscal year ${now.getFullYear()}.`,
+          piNumber: `${now.getFullYear() % 100}.${q + 1}`,
+          startDate,
+          endDate,
+          ipIterationStart: ipStart,
+          ipIterationEnd: endDate,
+          objectives: JSON.stringify([
+            { description: `Deliver committed features for PI ${q + 1}`, businessValue: 8, status: status === "complete" ? "achieved" : "committed" },
+            { description: `Resolve cross-team dependencies`, businessValue: 5, status: "committed" },
+          ]),
+          status,
+          committedPoints: String(perPi),
+          deliveredPoints: String(delivered),
+          predictability: status === "complete" ? "95" : status === "executing" ? "50" : null,
+          businessValue: "85",
+          configId,
+        }).onConflictDoNothing();
+        piCount++;
+      }
+      console.log(`[WhiteLabel] Backfilled ${piCount} program increments (no LLM PI data)`);
+    }
 
     // ── T001: Write Sprints — auto-generate sprints from stories that have sprint numbers ──
     let sprintCount = 0;

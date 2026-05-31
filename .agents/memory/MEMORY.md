@@ -1,0 +1,1 @@
+- [White-label onboarding](white-label-onboarding.md) — read the spec docs first; project dates must be current+status-consistent; EDGAR full-text matches wrong filer; grounding schema must be split.

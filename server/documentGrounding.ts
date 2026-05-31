@@ -187,7 +187,7 @@ const ChallengeSchema = z.object({
   themes: z.string().optional(),
 });
 const ExtInfSchema = z.object({
-  type: z.enum(["regulatory", "market", "technology"]),
+  type: z.enum(["regulatory", "market", "technology"]).catch("market"),
   name: z.string(),
   description: z.string(),
   impact: z.string().optional(),
@@ -196,8 +196,8 @@ const EntRiskSchema = z.object({
   category: z.string(),
   name: z.string(),
   description: z.string(),
-  severity: z.enum(["low", "medium", "high"]).optional(),
-  trend: z.enum(["improving", "stable", "worsening"]).optional(),
+  severity: z.enum(["low", "medium", "high"]).optional().catch(undefined),
+  trend: z.enum(["improving", "stable", "worsening"]).optional().catch(undefined),
 });
 const QuoteSchema = z.object({
   speaker: z.string(),
@@ -219,6 +219,29 @@ const GroundedFactsSchema = z.object({
   executiveQuotes: z.array(QuoteSchema),
 });
 
+// Extraction is split into small grouped schemas run in PARALLEL. The full
+// schema above is too large/complex for the provider's structured-output (json
+// tool) mode and fails wholesale ("response did not match schema"); smaller
+// schemas succeed reliably and let one group fail without losing the others.
+const GroupProfileSchema = z.object({
+  executives: z.array(ExecutiveSchema),
+  companyFacts: CompanyFactsSchema,
+  executiveQuotes: z.array(QuoteSchema),
+});
+const GroupFinancialSchema = z.object({
+  financialKpis: z.array(FinKpiSchema),
+  climateMetrics: z.array(ClimateSchema),
+});
+const GroupStrategySchema = z.object({
+  policies: z.array(PolicySchema),
+  capabilities: z.array(CapabilitySchema),
+  challenges: z.array(ChallengeSchema),
+});
+const GroupRiskSchema = z.object({
+  externalInfluences: z.array(ExtInfSchema),
+  enterpriseRisks: z.array(EntRiskSchema),
+});
+
 export async function extractGroundedFacts(
   companyName: string,
   documentTexts: Array<{ filename: string; text: string }>
@@ -227,82 +250,108 @@ export async function extractGroundedFacts(
     throw new Error("No documents provided for grounding extraction");
   }
 
-  const docSummaries = documentTexts
-    .map((d) => `--- Document: ${d.filename} ---\n${d.text.substring(0, 40000)}\n`)
-    .join("\n");
-
-  const prompt = `COMPANY: ${companyName}
+  // Build a COMPANY/DOCUMENTS block sliced to `windowChars`. Strategy + risk
+  // sections (Item 1 Business, Item 1A Risk Factors) appear deeper in a long
+  // 10-K, so those groups get a larger window than profile/financial.
+  function buildDocBlock(windowChars: number): string {
+    const docSummaries = documentTexts
+      .map((d) => `--- Document: ${d.filename} ---\n${d.text.substring(0, windowChars)}\n`)
+      .join("\n");
+    return `COMPANY: ${companyName}
 
 DOCUMENTS:
-${docSummaries}
+${docSummaries}`;
+  }
+
+  // Run one small extraction group with its own retry. Small schemas validate
+  // reliably under the provider's structured-output mode where the full schema
+  // does not. A failed group returns its empty shape so the others still apply.
+  async function runGroup<T extends z.ZodTypeAny>(
+    label: string,
+    schema: T,
+    guidance: string,
+    empty: z.infer<T>,
+    windowChars = 60000,
+  ): Promise<z.infer<T>> {
+    const prompt = `${buildDocBlock(windowChars)}
 
 Extract authoritative facts using the structured schema. Field guidance:
-- executives: title (e.g. "CEO"), name, since (year), sourceQuote
-- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors
-- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote
-- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)
-- policies: name, provider, description
-- capabilities: name, description, type (e.g. "business" or "enabler"), owner
-- challenges: title, problem, solution, mechanism, metrics
-- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact
-- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")
-- executiveQuotes: speaker, role, quote, topic
+${guidance}
 
-If a section has no extractable facts, return an empty array.`;
-
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 180000);
-
-  try {
-    const { object } = await generateObject({
-      model: anthropic("claude-sonnet-4-5"),
-      schema: GroundedFactsSchema,
-      system: EXTRACTION_SYSTEM_PROMPT,
-      prompt,
-      maxOutputTokens: 16000,
-      abortSignal: abort.signal,
-      providerOptions: {
-        anthropic: { structuredOutputMode: 'jsonTool' },
-      },
-    });
-    clearTimeout(timer);
-
-    const facts: GroundedFacts = {
-      source: documentTexts.map((d) => d.filename).join(", "),
-      extractedAt: new Date().toISOString(),
-      documents: documentTexts.map((d) => d.filename),
-      executives: object.executives,
-      companyFacts: object.companyFacts,
-      financialKpis: object.financialKpis,
-      climateMetrics: object.climateMetrics,
-      policies: object.policies,
-      capabilities: object.capabilities,
-      challenges: object.challenges,
-      externalInfluences: object.externalInfluences,
-      enterpriseRisks: object.enterpriseRisks,
-      executiveQuotes: object.executiveQuotes,
-    };
-
-    const totalExtracted =
-      facts.executives.length +
-      facts.financialKpis.length +
-      facts.climateMetrics.length +
-      facts.policies.length +
-      facts.capabilities.length +
-      facts.challenges.length +
-      facts.externalInfluences.length +
-      facts.enterpriseRisks.length +
-      facts.executiveQuotes.length;
-    if (totalExtracted === 0) {
-      throw new Error("Grounding extraction returned zero valid facts after schema validation");
+Only extract facts EXPLICITLY stated in the documents. If a section has no extractable facts, return an empty array.`;
+    let lastErr: any = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 120000);
+      try {
+        const res = await generateObject({
+          model: anthropic("claude-sonnet-4-5"),
+          schema,
+          system: EXTRACTION_SYSTEM_PROMPT,
+          prompt,
+          maxOutputTokens: 16000,
+          abortSignal: abort.signal,
+          providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
+        });
+        clearTimeout(timer);
+        return res.object;
+      } catch (err: any) {
+        clearTimeout(timer);
+        abort.abort();
+        lastErr = err;
+        console.warn(`[grounding] group "${label}" attempt ${attempt}/2 failed: ${err.message}`);
+      }
     }
-
-    return facts;
-  } catch (err: any) {
-    clearTimeout(timer);
-    abort.abort();
-    throw new Error(`Grounded fact extraction failed: ${err.message}`);
+    console.error(`[grounding] group "${label}" gave up: ${lastErr?.message || "unknown error"}`);
+    return empty;
   }
+
+  const [profile, financial, strategy, risk] = await Promise.all([
+    runGroup("profile", GroupProfileSchema,
+      `- executives: title (e.g. "CEO"), name, since (year), sourceQuote\n- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic`,
+      { executives: [], companyFacts: {}, executiveQuotes: [] }),
+    runGroup("financial", GroupFinancialSchema,
+      `- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote\n- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)`,
+      { financialKpis: [], climateMetrics: [] }),
+    runGroup("strategy", GroupStrategySchema,
+      `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner\n- challenges: title, problem, solution, mechanism, metrics`,
+      { policies: [], capabilities: [], challenges: [] }, 120000),
+    runGroup("risk", GroupRiskSchema,
+      `- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact\n- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")`,
+      { externalInfluences: [], enterpriseRisks: [] }, 150000),
+  ]);
+
+  const facts: GroundedFacts = {
+    source: documentTexts.map((d) => d.filename).join(", "),
+    extractedAt: new Date().toISOString(),
+    documents: documentTexts.map((d) => d.filename),
+    executives: profile.executives,
+    companyFacts: profile.companyFacts,
+    financialKpis: financial.financialKpis,
+    climateMetrics: financial.climateMetrics,
+    policies: strategy.policies,
+    capabilities: strategy.capabilities,
+    challenges: strategy.challenges,
+    externalInfluences: risk.externalInfluences,
+    enterpriseRisks: risk.enterpriseRisks,
+    executiveQuotes: profile.executiveQuotes,
+  };
+
+  const totalExtracted =
+    facts.executives.length +
+    facts.financialKpis.length +
+    facts.climateMetrics.length +
+    facts.policies.length +
+    facts.capabilities.length +
+    facts.challenges.length +
+    facts.externalInfluences.length +
+    facts.enterpriseRisks.length +
+    facts.executiveQuotes.length;
+  if (totalExtracted === 0) {
+    throw new Error("Grounding extraction returned zero valid facts after schema validation");
+  }
+
+  return facts;
 }
 
 /**

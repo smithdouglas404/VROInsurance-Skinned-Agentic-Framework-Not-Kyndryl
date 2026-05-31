@@ -102,6 +102,7 @@ interface EdgarFiling {
   periodEnding: string;
   adsh: string;
   accessionUrl: string;
+  primaryDocument?: string;
 }
 
 interface EdgarFinancials {
@@ -191,24 +192,83 @@ async function fetchWithRetry(url: string, retries = 2): Promise<Response> {
   throw new Error("Max retries exceeded");
 }
 
-export async function searchEdgarCompany(companyName: string): Promise<EdgarFiling[]> {
-  const forms = ["10-K", "20-F", "10-K/A", "20-F/A"];
-  const formQuery = forms.join(",");
-  const isShortQuery = companyName.trim().length <= 5 && !/\s/.test(companyName.trim());
-  let searchTerm: string;
-  if (isShortQuery) {
-    const secMatches = await lookupSecTicker(companyName);
-    const exactTickerMatch = secMatches.length > 0 && secMatches[0].ticker === companyName.trim().toUpperCase() ? secMatches[0] : null;
-    if (exactTickerMatch) {
-      searchTerm = `"${exactTickerMatch.companyName}"`;
-      console.log(`[EDGAR] Short query "${companyName}" → resolved via SEC ticker to "${exactTickerMatch.companyName}"`);
-    } else {
-      searchTerm = companyName.trim();
-      console.log(`[EDGAR] Short query "${companyName}" → using unquoted search (no exact SEC ticker match)`);
+// Corporate-suffix / noise words stripped when comparing a free-form company
+// name against SEC's official registrant titles. Lets "Chubb Limited" resolve to
+// "CHUBB LTD", "Allianz SE" to "ALLIANZ", etc.
+const CORP_SUFFIX_RE = /\b(the|inc|incorporated|corp|corporation|co|company|ltd|limited|plc|group|holding|holdings|sa|ag|nv|se|spa|ab|oyj|asa|llc|lp|trust|companies)\b/gi;
+
+function coreCompanyName(s: string): string {
+  return s
+    .toUpperCase()
+    .replace(/[.,&/]/g, " ")
+    .replace(CORP_SUFFIX_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Resolve a free-form company name (or ticker) to a SEC ticker-registry entry,
+ * tolerating differing corporate suffixes (e.g. "Chubb Limited" → "Chubb Ltd").
+ * Returns null when no confident match is found.
+ */
+async function resolveSecMatch(companyName: string): Promise<SecTickerMatch | null> {
+  const core = coreCompanyName(companyName);
+  if (!core) return null;
+  const matches = await lookupSecTicker(core);
+  if (matches.length === 0) return null;
+  const exactCore = matches.find((m) => coreCompanyName(m.companyName) === core);
+  if (exactCore) return exactCore;
+  // No exact core-name match: only trust a fuzzy hit when it is unambiguous (a
+  // single candidate). With multiple fuzzy hits, return null so the caller falls
+  // back to authoritative full-text search instead of guessing the wrong filer.
+  if (matches.length === 1) return matches[0];
+  return null;
+}
+
+/**
+ * Fetch a registrant's OWN annual filings (10-K / 20-F) from SEC's authoritative
+ * submissions API by CIK. Unlike full-text search, this never returns another
+ * company's filing that merely mentions the name, and it exposes the exact
+ * primaryDocument so the filing text can be fetched directly.
+ */
+async function fetchFilingsByCik(cik: string, companyTitle: string): Promise<EdgarFiling[]> {
+  const bareCik = String(cik).replace(/^0+/, "");
+  const paddedCik = bareCik.padStart(10, "0");
+  const url = `https://data.sec.gov/submissions/CIK${paddedCik}.json`;
+  try {
+    const res = await fetchWithRetry(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const recent = data?.filings?.recent;
+    if (!recent || !Array.isArray(recent.form)) return [];
+
+    const out: EdgarFiling[] = [];
+    for (let i = 0; i < recent.form.length; i++) {
+      const form = recent.form[i];
+      if (form !== "10-K" && form !== "20-F") continue;
+      const adsh = recent.accessionNumber?.[i];
+      if (!adsh) continue;
+      const accessionNoDash = adsh.replace(/-/g, "");
+      out.push({
+        companyName: (data.name || companyTitle || "").replace(/\s+\(.*?\)/g, "").trim(),
+        cik: bareCik,
+        form,
+        filedDate: recent.filingDate?.[i] || "",
+        periodEnding: recent.reportDate?.[i] || "",
+        adsh,
+        accessionUrl: `https://www.sec.gov/Archives/edgar/data/${bareCik}/${accessionNoDash}/${adsh}-index.htm`,
+        primaryDocument: recent.primaryDocument?.[i] || undefined,
+      });
     }
-  } else {
-    searchTerm = `"${companyName}"`;
+    out.sort((a, b) => b.filedDate.localeCompare(a.filedDate));
+    return out.slice(0, 10);
+  } catch (err) {
+    console.error("[EDGAR] Submissions fetch failed:", err);
+    return [];
   }
+}
+
+async function runEdgarFullTextSearch(searchTerm: string, formQuery: string, fallbackName: string): Promise<EdgarFiling[]> {
   const encoded = encodeURIComponent(searchTerm);
   const url = `https://efts.sec.gov/LATEST/search-index?q=${encoded}&forms=${formQuery}&dateRange=custom&startdt=2023-01-01&enddt=2026-12-31`;
 
@@ -231,7 +291,7 @@ export async function searchEdgarCompany(companyName: string): Promise<EdgarFili
       const accessionNoDash = adsh.replace(/-/g, "");
 
       filings.push({
-        companyName: hit.display_names?.[0]?.replace(/\s+\(.*?\)/g, "").trim() || companyName,
+        companyName: hit.display_names?.[0]?.replace(/\s+\(.*?\)/g, "").trim() || fallbackName,
         cik,
         form: hit.form,
         filedDate: hit.file_date,
@@ -247,6 +307,43 @@ export async function searchEdgarCompany(companyName: string): Promise<EdgarFili
     console.error("[EDGAR] Search failed:", err);
     return [];
   }
+}
+
+export async function searchEdgarCompany(companyName: string): Promise<EdgarFiling[]> {
+  // NOTE: SEC's full-text search (efts.sec.gov) silently returns ZERO results
+  // when the `forms` filter contains amendment forms with a slash (e.g. "10-K/A").
+  // Keep this to the primary annual-report forms only — adding "10-K/A"/"20-F/A"
+  // breaks every query and was the reason no EDGAR filings (and therefore no
+  // 10-K grounding) were ever found for researched companies.
+  const forms = ["10-K", "20-F"];
+  const formQuery = forms.join(",");
+
+  // PRIMARY: resolve the registrant via SEC's ticker registry and pull its OWN
+  // filings from the authoritative submissions API. Full-text search matches any
+  // document that merely mentions the company name, which returns the wrong
+  // registrant's 10-K/financials (e.g. a small filer that cites "Chubb Limited").
+  const match = await resolveSecMatch(companyName);
+  if (match) {
+    const byCik = await fetchFilingsByCik(match.cik, match.companyName);
+    if (byCik.length > 0) {
+      console.log(`[EDGAR] Resolved "${companyName}" → ${match.companyName} (CIK ${match.cik}) via SEC ticker registry; ${byCik.length} annual filings`);
+      return byCik;
+    }
+  }
+
+  // FALLBACK: full-text search for companies absent from the ticker registry
+  // (e.g. some foreign private issuers). Use an exact-phrase query so the hits are
+  // at least anchored on the name.
+  const isShortQuery = companyName.trim().length <= 5 && !/\s/.test(companyName.trim());
+  let searchTerm: string;
+  if (isShortQuery) {
+    searchTerm = companyName.trim();
+    console.log(`[EDGAR] Short query "${companyName}" → unquoted full-text search (no ticker-registry match)`);
+  } else {
+    searchTerm = `"${companyName}"`;
+  }
+
+  return runEdgarFullTextSearch(searchTerm, formQuery, companyName);
 }
 
 export async function fetchCompanyFacts(cik: string): Promise<EdgarFinancials> {
@@ -346,20 +443,24 @@ export async function fetchCompanyFacts(cik: string): Promise<EdgarFinancials> {
 export async function fetchFilingDocument(filing: EdgarFiling): Promise<string | null> {
   try {
     const accessionNoDash = filing.adsh.replace(/-/g, "");
-    const indexUrl = `https://www.sec.gov/Archives/edgar/data/${filing.cik}/${accessionNoDash}/${filing.adsh}-index.htm`;
+    let docUrl: string | null = null;
 
-    const indexRes = await fetchWithRetry(indexUrl);
-    if (!indexRes.ok) return null;
-
-    const indexHtml = await indexRes.text();
-
-    const htmMatch = indexHtml.match(/href="([^"]+\.htm)"/i);
-    if (!htmMatch) return null;
-
-    const docFilename = htmMatch[1];
-    const docUrl = docFilename.startsWith("http")
-      ? docFilename
-      : `https://www.sec.gov/Archives/edgar/data/${filing.cik}/${accessionNoDash}/${docFilename}`;
+    // Prefer the exact primary document from the submissions API — avoids the
+    // fragile index-page scrape (which can match the wrong .htm or an exhibit).
+    if (filing.primaryDocument) {
+      docUrl = `https://www.sec.gov/Archives/edgar/data/${filing.cik}/${accessionNoDash}/${filing.primaryDocument}`;
+    } else {
+      const indexUrl = `https://www.sec.gov/Archives/edgar/data/${filing.cik}/${accessionNoDash}/${filing.adsh}-index.htm`;
+      const indexRes = await fetchWithRetry(indexUrl);
+      if (!indexRes.ok) return null;
+      const indexHtml = await indexRes.text();
+      const htmMatch = indexHtml.match(/href="([^"]+\.htm)"/i);
+      if (!htmMatch) return null;
+      const docFilename = htmMatch[1];
+      docUrl = docFilename.startsWith("http")
+        ? docFilename
+        : `https://www.sec.gov/Archives/edgar/data/${filing.cik}/${accessionNoDash}/${docFilename}`;
+    }
 
     const docRes = await fetchWithRetry(docUrl);
     if (!docRes.ok) return null;
@@ -376,7 +477,7 @@ export async function fetchFilingDocument(filing: EdgarFiling): Promise<string |
     text = text.replace(/&#\d+;/g, "");
     text = text.replace(/\s+/g, " ").trim();
 
-    return text.substring(0, 50000);
+    return text.substring(0, 200000);
   } catch (err) {
     console.error("[EDGAR] Document fetch failed:", err);
     return null;
