@@ -617,5 +617,24 @@ export async function enrichWhiteLabelData(
     // Non-blocking: realism failures must never break the apply.
     console.error(`[Realism] enrichment skipped (non-blocking): ${e.message}`);
   }
-  return { inserted: { ...grounded.inserted, projectsEnriched } };
+
+  // 4) Density enforcement — deterministically backfill any per-project shortfall
+  //    against the §12 flagship bar so a new tenant comes out fully populated
+  //    instead of a thin skeleton. Credit-free, idempotent, non-blocking.
+  const density: Record<string, number> = {};
+  try {
+    const { ensureTenantDensity } = await import("./whiteLabelDensity");
+    const d = await ensureTenantDensity(configId);
+    density.resourcesFilled = d.resources;
+    density.milestonesFilled = d.milestones;
+    density.dependenciesFilled = d.dependencies;
+    density.featuresFilled = d.features;
+    density.storiesFilled = d.stories;
+    density.interventionsFilled = d.interventions;
+  } catch (e: any) {
+    // Non-blocking: density failures must never break the apply.
+    console.error(`[Density] enforcement skipped (non-blocking): ${e.message}`);
+  }
+
+  return { inserted: { ...grounded.inserted, projectsEnriched, ...density } };
 }

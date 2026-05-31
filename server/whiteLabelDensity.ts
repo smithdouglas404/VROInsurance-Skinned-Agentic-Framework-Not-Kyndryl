@@ -1,0 +1,581 @@
+/**
+ * White-Label Density Enforcement
+ * ===============================
+ * Makes every freshly applied (or re-applied) tenant self-level to the flagship
+ * DENSITY bar instead of coming out of the wizard as a thin skeleton.
+ *
+ * The wizard seeds whatever research/grounded-facts happen to provide; that is
+ * usually BELOW the per-project ratios documented in
+ * `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` §12. This pass runs a per-project
+ * audit and DETERMINISTICALLY backfills only the deficit for the volume tables
+ * (features+stories, resources, milestones, dependencies, interventions) so the
+ * portfolio matches the reference flagships (AXA, Burns & McDonnell, WTW, Tokio
+ * Marine).
+ *
+ * Properties:
+ *  - CREDIT-FREE: pure deterministic generators, no AI calls (the executive-
+ *    insight trigger is the one optional AI step and is tightly gated).
+ *  - IDEMPOTENT: counts existing rows per project and only adds the shortfall,
+ *    using deterministic ids + ON CONFLICT DO NOTHING, so a second run is a
+ *    no-op. (Re-applies purge+reseed first, so it simply re-levels the fresh
+ *    rows.)
+ *  - CURRENCY-AWARE: monetary fields use the tenant's configured currency symbol.
+ *  - NON-BLOCKING + gated off in tests/CI via SKIP_DENSITY_FILL=1 (also honors
+ *    the existing SKIP_STRATEGY_RESEARCH=1 master test off-switch).
+ */
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "./db";
+import {
+  whiteLabelConfigs,
+  projects as projectsTable,
+  features as featuresTable,
+  stories as storiesTable,
+  resources as resourcesTable,
+  milestones as milestonesTable,
+  dependencies as dependenciesTable,
+  interventions as interventionsTable,
+} from "@shared/schema";
+import { getActiveConfigId, getCurrencySymbolForCode } from "./storage";
+
+// ---------------------------------------------------------------------------
+// Density targets (§12 bar). `min` is the floor below which we backfill; when a
+// project is below the floor we top it up to `target` (the mid-band).
+// ---------------------------------------------------------------------------
+export const DENSITY_TARGETS = {
+  features: { min: 3, target: 4 },
+  storiesPerFeature: 3,
+  resources: { min: 6, target: 7 },
+  milestones: { min: 3, target: 4 },
+  dependencies: { min: 2, target: 3 },
+  interventions: { min: 12, target: 15 },
+} as const;
+
+/**
+ * Pure: how many rows to add for one project given what it already has. Returns
+ * 0 when the project already meets the floor; otherwise the count needed to
+ * reach `target`. Unit-tested.
+ */
+export function densityTopUp(current: number, min: number, target: number): number {
+  if (current >= min) return 0;
+  return Math.max(0, target - current);
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic pseudo-randomness — stable for a given (projectId, kind, index)
+// so re-runs produce identical rows (idempotent) without any global RNG state.
+// ---------------------------------------------------------------------------
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+const pick = <T>(arr: readonly T[], seed: string): T => arr[hashStr(seed) % arr.length];
+const numFrom = (seed: string, lo: number, hi: number): number =>
+  lo + (hashStr(seed) % (hi - lo + 1));
+
+// ---------------------------------------------------------------------------
+// Content pools (mirror the flagship distributions). Templated but varied —
+// the same shapes the reference tenants use.
+// ---------------------------------------------------------------------------
+const ROLE_POOL = [
+  "Solution Architect",
+  "Release Train Engineer",
+  "Scrum Master",
+  "Senior Developer",
+  "Business Analyst",
+  "DevOps Engineer",
+  "QA Engineer",
+  "Product Owner",
+  "Data Engineer",
+  "UX Designer",
+  "Change Manager",
+  "Technical Lead",
+] as const;
+const ROLE_SKILLS: Record<string, string[]> = {
+  "Solution Architect": ["Architecture", "Cloud", "Integration", "SAFe"],
+  "Release Train Engineer": ["SAFe", "PI Planning", "Facilitation", "Lean-Agile"],
+  "Scrum Master": ["Scrum", "Facilitation", "Coaching", "Jira"],
+  "Senior Developer": ["TypeScript", "APIs", "Testing", "CI/CD"],
+  "Business Analyst": ["Requirements", "Process Mapping", "Stakeholder Mgmt"],
+  "DevOps Engineer": ["CI/CD", "Kubernetes", "Observability", "IaC"],
+  "QA Engineer": ["Test Automation", "Quality", "Regression", "Performance"],
+  "Product Owner": ["Product Strategy", "Backlog", "User Stories", "Prioritization"],
+  "Data Engineer": ["ETL", "SQL", "Data Modeling", "Pipelines"],
+  "UX Designer": ["User Research", "Prototyping", "Design Systems"],
+  "Change Manager": ["OCM", "Adoption", "Comms", "Training"],
+  "Technical Lead": ["Architecture", "Mentoring", "Code Review", "Delivery"],
+};
+const ALLOCATIONS = ["100%", "80%", "75%", "60%", "50%"] as const;
+
+const MILESTONE_POOL = [
+  { name: "Discovery & Architecture Complete", deliverable: "Solution design & roadmap baselined" },
+  { name: "PI Planning Complete", deliverable: "Program increment objectives committed" },
+  { name: "MVP Release", deliverable: "Minimum viable product live to pilot users" },
+  { name: "Integration & UAT", deliverable: "End-to-end integration verified, UAT signed off" },
+  { name: "Go-Live / Production Release", deliverable: "Production cutover & hypercare started" },
+  { name: "Value Realization Review", deliverable: "Benefits tracked against business case" },
+] as const;
+
+const DEP_POOL = [
+  { name: "Shared platform integration", type: "technical", impact: "Blocks downstream delivery if platform APIs slip" },
+  { name: "Cross-team resource sharing", type: "resource", impact: "Delivery slows if shared specialists are unavailable" },
+  { name: "Data migration handoff", type: "data", impact: "Reporting/analytics blocked until data is migrated" },
+  { name: "Vendor delivery milestone", type: "vendor", impact: "Timeline at risk if vendor milestone is late" },
+  { name: "Security & compliance sign-off", type: "compliance", impact: "Go-live blocked without compliance approval" },
+  { name: "Upstream API contract", type: "technical", impact: "Integration rework if contract changes late" },
+] as const;
+const DEP_STATUS = ["green", "green", "amber", "amber", "red"] as const;
+
+const INTERVENTION_KINDS = [
+  {
+    type: "budget",
+    agent: "Budget Agent",
+    title: "Budget variance detected",
+    description: "Forecast spend is trending above the approved baseline for this period.",
+    action: "Re-baseline the budget and review scope for low-value workstreams.",
+    impact: "Protects margin and avoids an end-of-quarter overrun.",
+  },
+  {
+    type: "timeline",
+    agent: "Schedule Agent",
+    title: "Schedule slippage risk",
+    description: "Critical-path milestones are drifting beyond their committed dates.",
+    action: "Resequence dependent features and add a focused recovery sprint.",
+    impact: "Recovers the go-live date and protects committed PI objectives.",
+  },
+  {
+    type: "resource",
+    agent: "Resource Agent",
+    title: "Resource capacity gap",
+    description: "Allocated capacity is below the demand needed to hit sprint goals.",
+    action: "Rebalance allocations and onboard a contractor for the constrained skill.",
+    impact: "Restores velocity and reduces team burnout risk.",
+  },
+  {
+    type: "dependency",
+    agent: "Dependency Agent",
+    title: "Cross-team dependency at risk",
+    description: "An upstream dependency is amber and threatens this project's plan.",
+    action: "Escalate to the ART sync and agree a firm hand-off date.",
+    impact: "Prevents a cascade delay across dependent value streams.",
+  },
+  {
+    type: "quality",
+    agent: "Quality Agent",
+    title: "Quality threshold breach",
+    description: "Defect escape rate and rework are above the quality guardrail.",
+    action: "Add automated regression coverage and a hardening sprint.",
+    impact: "Reduces production incidents and rework cost.",
+  },
+  {
+    type: "risk",
+    agent: "Risk Agent",
+    title: "Emerging delivery risk",
+    description: "A new risk has been flagged that could impact scope or compliance.",
+    action: "Add a mitigation owner and track to closure in the risk register.",
+    impact: "Keeps the risk exposure within the agreed appetite.",
+  },
+] as const;
+const SEVERITY = ["medium", "medium", "medium", "high", "high", "critical"] as const;
+const INTV_STATUS = ["pending", "pending", "approved", "approved", "dismissed", "executing"] as const;
+
+const FEATURE_THEMES = [
+  { suffix: "Platform Foundation", crit: "Core platform capabilities are available and stable" },
+  { suffix: "Integration Layer", crit: "Key systems are integrated with verified data flow" },
+  { suffix: "Reporting & Analytics", crit: "Stakeholders have accurate, self-serve reporting" },
+  { suffix: "Process Automation", crit: "Manual steps are automated end-to-end" },
+  { suffix: "Governance & Controls", crit: "Controls and audit trails meet policy requirements" },
+] as const;
+const STORY_STEPS = [
+  "Define requirements & acceptance",
+  "Implement core capability",
+  "Integration & end-to-end testing",
+  "Documentation & handoff",
+] as const;
+const FEATURE_STATUS = ["backlog", "in-progress", "in-progress", "done"] as const;
+const STORY_STATUS = ["backlog", "in-progress", "done"] as const;
+const PRIORITY = ["high", "medium", "medium", "low"] as const;
+
+const themeOf = (name: string): string => name.split(" ").slice(0, 3).join(" ").trim() || name;
+const teamOf = (name: string): string => `${name.split(" ").slice(0, 2).join(" ")} Team`;
+
+type ProjectRow = typeof projectsTable.$inferSelect;
+
+function statusProgressFraction(status: string | null): number {
+  switch ((status || "").toLowerCase().trim()) {
+    case "completed":
+      return 1;
+    case "delayed":
+    case "at-risk":
+      return 0.4;
+    case "planning":
+      return 0.1;
+    default:
+      return 0.55;
+  }
+}
+
+// Count existing rows per project (one grouped query per table).
+async function countByProject(
+  table: typeof resourcesTable | typeof milestonesTable | typeof dependenciesTable | typeof featuresTable,
+  configId: string,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ pid: table.projectId, c: sql<number>`count(*)::int` })
+    .from(table as any)
+    .where(eq(table.configId, configId))
+    .groupBy(table.projectId);
+  return new Map(rows.map((r) => [r.pid as string, Number(r.c)]));
+}
+
+async function countInterventionsByProject(configId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ pid: interventionsTable.projectId, c: sql<number>`count(*)::int` })
+    .from(interventionsTable)
+    .where(eq(interventionsTable.configId, configId))
+    .groupBy(interventionsTable.projectId);
+  const m = new Map<string, number>();
+  for (const r of rows) if (r.pid) m.set(r.pid as string, Number(r.c));
+  return m;
+}
+
+// Count existing stories per FEATURE (so we can top up wizard-seeded features
+// that have features-at-floor but few/no stories — story depth is independent of
+// whether THIS run created the feature).
+async function countStoriesByFeature(configId: string): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ fid: storiesTable.featureId, c: sql<number>`count(*)::int` })
+    .from(storiesTable)
+    .where(eq(storiesTable.configId, configId))
+    .groupBy(storiesTable.featureId);
+  const m = new Map<string, number>();
+  for (const r of rows) if (r.fid) m.set(r.fid as string, Number(r.c));
+  return m;
+}
+
+export interface DensityResult {
+  resources: number;
+  milestones: number;
+  dependencies: number;
+  features: number;
+  stories: number;
+  interventions: number;
+  insightsTriggered: boolean;
+}
+
+/**
+ * Audit a tenant against the §12 density bar and deterministically backfill any
+ * per-project shortfall. Credit-free, idempotent, currency-aware. Gated off in
+ * tests/CI. Non-blocking failures are swallowed by the caller.
+ */
+export async function ensureTenantDensity(configId: string): Promise<DensityResult> {
+  const empty: DensityResult = {
+    resources: 0,
+    milestones: 0,
+    dependencies: 0,
+    features: 0,
+    stories: 0,
+    interventions: 0,
+    insightsTriggered: false,
+  };
+
+  if (process.env.SKIP_DENSITY_FILL === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
+    return empty;
+  }
+
+  const cfg = await db
+    .select({ currency: whiteLabelConfigs.currency })
+    .from(whiteLabelConfigs)
+    .where(eq(whiteLabelConfigs.id, configId));
+  const sym = getCurrencySymbolForCode(cfg[0]?.currency ?? "USD");
+
+  const projects = await db
+    .select()
+    .from(projectsTable)
+    .where(eq(projectsTable.configId, configId));
+  if (!projects.length) return empty;
+  const projectIds = projects.map((p) => p.id);
+
+  const [resCounts, msCounts, depCounts, featCounts, intvCounts, storyCounts, existingFeatures] =
+    await Promise.all([
+      countByProject(resourcesTable, configId),
+      countByProject(milestonesTable, configId),
+      countByProject(dependenciesTable, configId),
+      countByProject(featuresTable, configId),
+      countInterventionsByProject(configId),
+      countStoriesByFeature(configId),
+      db
+        .select({
+          id: featuresTable.id,
+          name: featuresTable.name,
+          projectId: featuresTable.projectId,
+          status: featuresTable.status,
+        })
+        .from(featuresTable)
+        .where(eq(featuresTable.configId, configId)),
+    ]);
+
+  // Pre-existing (wizard-seeded) features grouped by project, so we can raise
+  // their story depth even when the project's feature count is already at floor.
+  const featuresByProject = new Map<string, typeof existingFeatures>();
+  for (const f of existingFeatures) {
+    if (!f.projectId) continue;
+    const arr = featuresByProject.get(f.projectId) ?? [];
+    arr.push(f);
+    featuresByProject.set(f.projectId, arr);
+  }
+
+  const result: DensityResult = { ...empty };
+
+  for (let pi = 0; pi < projects.length; pi++) {
+    const p = projects[pi];
+    const theme = themeOf(p.name);
+    const team = teamOf(p.name);
+    const progress = statusProgressFraction(p.status);
+
+    // --- Resources -------------------------------------------------------
+    const resHave = resCounts.get(p.id) ?? 0;
+    const resAdd = densityTopUp(resHave, DENSITY_TARGETS.resources.min, DENSITY_TARGETS.resources.target);
+    for (let i = 0; i < resAdd; i++) {
+      const idx = resHave + i;
+      const role = ROLE_POOL[idx % ROLE_POOL.length];
+      const seed = `${p.id}:res:${idx}`;
+      await db
+        .insert(resourcesTable)
+        .values({
+          id: `${p.id}-dfres-${idx}`,
+          projectId: p.id,
+          name: `${role} - ${p.name.split(" ")[0]}`,
+          role,
+          allocation: pick(ALLOCATIONS, seed),
+          team,
+          skills: JSON.stringify(ROLE_SKILLS[role] ?? ["Domain Expertise"]),
+          costRate: `${sym}${numFrom(seed, 8, 14) * 100}/day`,
+          configId,
+        })
+        .onConflictDoNothing();
+      result.resources++;
+    }
+
+    // --- Milestones ------------------------------------------------------
+    const msHave = msCounts.get(p.id) ?? 0;
+    const msAdd = densityTopUp(msHave, DENSITY_TARGETS.milestones.min, DENSITY_TARGETS.milestones.target);
+    const start = p.startDate ? new Date(p.startDate) : new Date();
+    const end = p.endDate ? new Date(p.endDate) : new Date(Date.now() + 1000 * 60 * 60 * 24 * 365);
+    const span = Math.max(1, end.getTime() - start.getTime());
+    const totalMs = msHave + msAdd;
+    for (let i = 0; i < msAdd; i++) {
+      const idx = msHave + i;
+      const tmpl = MILESTONE_POOL[idx % MILESTONE_POOL.length];
+      const frac = (idx + 1) / (totalMs + 1);
+      const targetDate = new Date(start.getTime() + span * frac);
+      const status = frac <= progress ? "completed" : frac - progress < 0.25 ? "on-track" : "pending";
+      await db
+        .insert(milestonesTable)
+        .values({
+          id: `${p.id}-dfms-${idx}`,
+          projectId: p.id,
+          name: `${theme} — ${tmpl.name}`,
+          targetDate,
+          deliverables: tmpl.deliverable,
+          piNumber: `PI-${idx + 1}`,
+          status,
+          configId,
+        })
+        .onConflictDoNothing();
+      result.milestones++;
+    }
+
+    // --- Dependencies ----------------------------------------------------
+    const depHave = depCounts.get(p.id) ?? 0;
+    const depAdd = densityTopUp(depHave, DENSITY_TARGETS.dependencies.min, DENSITY_TARGETS.dependencies.target);
+    for (let i = 0; i < depAdd; i++) {
+      const idx = depHave + i;
+      const tmpl = DEP_POOL[idx % DEP_POOL.length];
+      const seed = `${p.id}:dep:${idx}`;
+      // Point at a different project in the portfolio when one exists.
+      const targetProjectId =
+        projectIds.length > 1 ? projectIds[(pi + idx + 1) % projectIds.length] : null;
+      await db
+        .insert(dependenciesTable)
+        .values({
+          id: `${p.id}-dfdep-${idx}`,
+          projectId: p.id,
+          name: tmpl.name,
+          dependencyType: tmpl.type,
+          status: pick(DEP_STATUS, seed),
+          description: `${tmpl.name} required for ${theme}.`,
+          targetProjectId: targetProjectId === p.id ? null : targetProjectId,
+          impactIfDelayed: tmpl.impact,
+          configId,
+        })
+        .onConflictDoNothing();
+      result.dependencies++;
+    }
+
+    // --- Features (+ stories) -------------------------------------------
+    const featHave = featCounts.get(p.id) ?? 0;
+    const featAdd = densityTopUp(featHave, DENSITY_TARGETS.features.min, DENSITY_TARGETS.features.target);
+    for (let i = 0; i < featAdd; i++) {
+      const idx = featHave + i;
+      const t = FEATURE_THEMES[idx % FEATURE_THEMES.length];
+      const seed = `${p.id}:feat:${idx}`;
+      const status = pick(FEATURE_STATUS, seed);
+      const pts = numFrom(seed, 8, 34);
+      const done = status === "done" ? pts : status === "in-progress" ? Math.floor(pts * 0.5) : 0;
+      const featureId = `${p.id}-dffeat-${idx}`;
+      await db
+        .insert(featuresTable)
+        .values({
+          id: featureId,
+          projectId: p.id,
+          name: `${theme} ${t.suffix}`,
+          description: `${t.suffix} for ${p.name}.`,
+          status,
+          storyPoints: String(pts),
+          completedPoints: String(done),
+          priority: pick(PRIORITY, seed),
+          targetPi: `PI-${(idx % 4) + 1}`,
+          acceptanceCriteria: t.crit,
+          wsjfScore: String(numFrom(seed, 5, 25)),
+          configId,
+        })
+        .onConflictDoNothing();
+      result.features++;
+
+      // Stories for each backfilled feature.
+      for (let s = 0; s < DENSITY_TARGETS.storiesPerFeature; s++) {
+        const sSeed = `${featureId}:story:${s}`;
+        const step = STORY_STEPS[s % STORY_STEPS.length];
+        const sStatus =
+          status === "done" ? "done" : s === 0 ? "done" : pick(STORY_STATUS, sSeed);
+        await db
+          .insert(storiesTable)
+          .values({
+            id: `${featureId}-dfst-${s}`,
+            featureId,
+            projectId: p.id,
+            name: `${step} — ${t.suffix}`,
+            description: `${step} for ${theme} ${t.suffix}.`,
+            status: sStatus,
+            storyPoints: String(numFrom(sSeed, 2, 8)),
+            sprint: `Sprint ${numFrom(sSeed, 1, 12)}`,
+            assignedTeam: team,
+            acceptanceCriteria: t.crit,
+            configId,
+          })
+          .onConflictDoNothing();
+        result.stories++;
+      }
+    }
+
+    // --- Stories on PRE-EXISTING features --------------------------------
+    // New features above already ship with `storiesPerFeature` stories. Wizard-
+    // seeded features can be at the feature floor yet have few/no stories, so
+    // raise each existing feature to the story floor independently.
+    const existing = featuresByProject.get(p.id) ?? [];
+    for (const f of existing) {
+      const sHave = storyCounts.get(f.id) ?? 0;
+      const sAdd = densityTopUp(
+        sHave,
+        DENSITY_TARGETS.storiesPerFeature,
+        DENSITY_TARGETS.storiesPerFeature,
+      );
+      const fname = f.name || `${theme} Feature`;
+      const featDone = (f.status || "").toLowerCase() === "done";
+      for (let j = 0; j < sAdd; j++) {
+        const idx = sHave + j;
+        const sSeed = `${f.id}:story:${idx}`;
+        const step = STORY_STEPS[idx % STORY_STEPS.length];
+        const sStatus = featDone ? "done" : idx === 0 ? "done" : pick(STORY_STATUS, sSeed);
+        await db
+          .insert(storiesTable)
+          .values({
+            id: `${f.id}-dfst-${idx}`,
+            featureId: f.id,
+            projectId: p.id,
+            name: `${step} — ${fname}`,
+            description: `${step} for ${fname}.`,
+            status: sStatus,
+            storyPoints: String(numFrom(sSeed, 2, 8)),
+            sprint: `Sprint ${numFrom(sSeed, 1, 12)}`,
+            assignedTeam: team,
+            acceptanceCriteria: `${fname} meets its acceptance criteria.`,
+            configId,
+          })
+          .onConflictDoNothing();
+        result.stories++;
+      }
+    }
+
+    // --- Interventions ---------------------------------------------------
+    const intvHave = intvCounts.get(p.id) ?? 0;
+    const intvAdd = densityTopUp(intvHave, DENSITY_TARGETS.interventions.min, DENSITY_TARGETS.interventions.target);
+    for (let i = 0; i < intvAdd; i++) {
+      const idx = intvHave + i;
+      const kind = INTERVENTION_KINDS[idx % INTERVENTION_KINDS.length];
+      const seed = `${p.id}:intv:${idx}`;
+      const severity = pick(SEVERITY, seed);
+      const status = pick(INTV_STATUS, `${seed}:status`);
+      const now = new Date();
+      const approvedAt = status === "approved" ? now : null;
+      const dismissedAt = status === "dismissed" ? now : null;
+      await db
+        .insert(interventionsTable)
+        .values({
+          id: `${p.id}-dfintv-${idx}`,
+          type: kind.type,
+          severity,
+          title: `${kind.title} — ${theme}`,
+          description: kind.description,
+          projectId: p.id,
+          projectName: p.name,
+          confidence: `0.${numFrom(seed, 78, 96)}`,
+          suggestedAction: kind.action,
+          impact: kind.impact,
+          status,
+          agentSource: kind.agent,
+          isAutonomous: "false",
+          selfApproved: "false",
+          triggerSource: idx % 2 === 0 ? "agent_detection" : "metric_breach",
+          approvedBy: status === "approved" ? "Portfolio Lead" : null,
+          approvedAt,
+          dismissedBy: status === "dismissed" ? "Portfolio Lead" : null,
+          dismissedAt,
+          configId,
+        })
+        .onConflictDoNothing();
+      result.interventions++;
+    }
+  }
+
+  // Executive insights — generated only when this tenant is the ACTIVE config
+  // (generateExecutiveInsights resolves the active config internally), so a
+  // freshly applied company gets its first insight without contaminating other
+  // tenants. Tightly gated + non-blocking; one AI call at most.
+  try {
+    const active = await getActiveConfigId();
+    if (active === configId) {
+      const { generateExecutiveInsights } = await import("./executiveInsights");
+      await generateExecutiveInsights(true);
+      result.insightsTriggered = true;
+    }
+  } catch (e: any) {
+    console.warn(`[Density] executive-insight trigger skipped (non-blocking): ${e.message}`);
+  }
+
+  const total =
+    result.resources +
+    result.milestones +
+    result.dependencies +
+    result.features +
+    result.stories +
+    result.interventions;
+  console.log(
+    `[Density] tenant ${configId.substring(0, 8)} leveled to §12 bar: +${result.resources} resources, +${result.milestones} milestones, +${result.dependencies} dependencies, +${result.features} features, +${result.stories} stories, +${result.interventions} interventions (${total} rows; insights=${result.insightsTriggered})`,
+  );
+  return result;
+}

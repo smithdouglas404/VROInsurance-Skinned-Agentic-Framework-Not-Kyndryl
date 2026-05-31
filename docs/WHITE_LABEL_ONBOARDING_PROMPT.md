@@ -295,6 +295,8 @@ These are **not** part of the standard pipeline, but they are the recommended ne
 ## 10. Reference files (read these to verify before changing anything)
 
 - `server/whiteLabelWizard.ts` — pipeline, prompts, purge, apply
+- `server/whiteLabelEnrichment.ts` — `enrichWhiteLabelData()` apply-time entry point (realism + density)
+- `server/whiteLabelDensity.ts` — `ensureTenantDensity()` automatic density backfill (see §12)
 - `server/routes.ts` — all `/api/white-label/*` endpoints (lines ~6905–7635)
 - `server/storage.ts` — `getActiveConfigId` (active-tenant resolution)
 - `server/documentGrounding.ts` — grounded-facts extraction
@@ -329,6 +331,44 @@ These are real wizard behaviours that the operator should expect — they are no
 > to the flagship demos. **A new tenant is not done until it matches the DENSITY of
 > the reference tenants.** This is non-negotiable: every current and future company
 > must be brought to these levels.
+
+### Automatic enforcement (you no longer hand-backfill)
+
+**This bar is now enforced automatically on every apply.**
+`ensureTenantDensity(configId)` (`server/whiteLabelDensity.ts`) runs as the final,
+non-blocking step of `enrichWhiteLabelData()` — the single apply-time entry point
+shared by the wizard apply (Phase Final), every re-apply, and the doc-grounding
+endpoint. It audits each project's existing row counts and **deterministically
+backfills only the per-project deficit** up to the §12 bar:
+
+| Entity | Per-project target it fills to |
+|---|---|
+| `features` | 3–4 (each new feature also gets ~3 `stories`) |
+| `resources` | 6–7 |
+| `milestones` | 3–4 |
+| `dependencies` | 2–3 |
+| `interventions` | 12–15 |
+
+Key properties:
+
+- **Credit-free.** No AI calls for the volume backfill — content is generated
+  deterministically (currency-aware cost rates, dates spread across each project's
+  window, realistic role/feature/milestone names). The only AI touch is a single
+  executive-insight generation, and **only** when the tenant being filled is the
+  active config (so re-applying a background tenant never spends credits).
+- **Idempotent.** Rows use deterministic ids (e.g. `${projectId}-dfres-0`) +
+  `ON CONFLICT DO NOTHING`, so re-running adds **zero** duplicate rows. A re-apply
+  (which purges + reseeds) re-levels the fresh rows from scratch.
+- **Multi-tenant safe.** Every insert is stamped with the tenant's `config_id`;
+  counts are measured per-`config_id`.
+- **Test/CI gated off** via `SKIP_DENSITY_FILL=1` (and the existing
+  `SKIP_STRATEGY_RESEARCH=1`), so the suite never triggers the backfill.
+
+The deterministic `densityTopUp(current, min, target)` helper and the per-entity
+`DENSITY_TARGETS` are unit-tested in `tests/whiteLabelDensity.test.ts`. The §12 bar
+above remains the spec; this step is the machine that holds tenants to it. Run the
+density audit below to confirm — but in practice a freshly applied tenant should
+already pass without manual work.
 
 ### Reference tenants (the bar)
 
@@ -385,7 +425,10 @@ The credit-safe **project-realism pass** (`server/whiteLabelEnrichment.ts`,
 (budgets, ROI, scope, velocity, OKRs). It **does not add missing volume** — it
 cannot turn 22 projects into 40, or 6 dependencies into 80. Sequence it correctly:
 **first populate the portfolio to the density bar above, then run realism** so the
-realistic numbers are projected over a full portfolio.
+realistic numbers are projected over a full portfolio. This sequencing is now wired
+for you: inside `enrichWhiteLabelData()` the **volume** backfill
+(`ensureTenantDensity`, see *Automatic enforcement* above) runs after the realism
+pass, so the per-project children it adds land on already-realistic projects.
 
 ### Density audit (run after §7, before declaring done)
 
