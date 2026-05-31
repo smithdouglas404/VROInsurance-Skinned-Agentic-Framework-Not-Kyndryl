@@ -121,6 +121,23 @@ const TENANT_PLANS: Record<string, TenantPlan> = {
     },
     defaultFamily: 'tech-platforms',
   },
+  chubb: {
+    slug: 'chubb',
+    configId: '7336d2ca-cc42-459b-9182-f64d79375e29',
+    companyName: 'Chubb Limited',
+    culturalFraming:
+      'Global P&C + reinsurance underwriter context (NYSE: CB) — apply Chubb cultural conventions: disciplined underwriting and cycle-management rigor, "craftsmanship of underwriting" culture under Evan Greenberg, conservative reserve and capital stewardship. Span North America Commercial P&C, North America Personal P&C, North America Agricultural (Rain & Hail / crop), Overseas General (Asia-Pacific, Latin America, Europe), Global Reinsurance, and Life. Honor real regulatory frameworks: US NAIC RBC + state DOIs, NYDFS, Bermuda Monetary Authority (BSCR), Swiss FINMA, IFRS-17, Solvency II, Lloyd\'s market discipline. Reference real peers (AIG, Travelers, Zurich, AXA XL, The Hartford), real platforms (Chubb Studio embedded insurance, Chubb Business Services), and current 2026 industry events (climate-cat severity, social inflation, casualty reserving, GenAI underwriting).',
+    defaults: {
+      portfolioId: '7336d2ca-cc42-459b-9182-f64d79375e29-operational-excellence',
+      portfolioName: 'Operational Excellence',
+      valueStreamId: '7336d2ca-cc42-459b-9182-f64d79375e29-vs-na-commercial-pc',
+      valueStreamName: 'North America Commercial P&C Insurance',
+      artId: '7336d2ca-cc42-459b-9182-f64d79375e29-art-na-commercial-pc-tech',
+      artName: 'North America Commercial P&C Insurance Technology ART',
+      teamId: '7336d2ca-cc42-459b-9182-f64d79375e29-team-na-commercial-pc-0-1',
+    },
+    defaultFamily: 'tech-platforms',
+  },
 };
 
 // Heuristic to pick a SegmentFamily template based on project name keywords.

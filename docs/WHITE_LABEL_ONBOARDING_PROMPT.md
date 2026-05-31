@@ -370,7 +370,7 @@ features *per project*, etc.)
 | `benchmarks` | 8–31 | ~28 peer rows |
 | `climate_metrics` | varies | present wherever the filing discloses ESG data |
 | `business_cases` | 6–13 | top 6+ projects |
-| `executive_insights` | 4–14 | **≥4** (accrue via the leadership-insight seed / chat flow) |
+| `executive_insights` | 1–14 | **≥1 current report** (the generator keeps one current report per config; the count accrues with use via refresh / chat flow) |
 | `alerts` | 1–29 | ≥5 |
 | `vro_metrics` | 18 | 18 (constant — fine everywhere) |
 
@@ -403,7 +403,7 @@ UNION ALL SELECT 'milestones',          (SELECT count(*) FROM milestones        
 UNION ALL SELECT 'project_financials',  (SELECT count(*) FROM project_financials  WHERE config_id=(SELECT id FROM c)), '=1 per project'
 UNION ALL SELECT 'interventions',       (SELECT count(*) FROM interventions       WHERE config_id=(SELECT id FROM c)), 'hundreds+ (never <100)'
 UNION ALL SELECT 'enterprise_risks',    (SELECT count(*) FROM enterprise_risks    WHERE config_id=(SELECT id FROM c)), '>=5'
-UNION ALL SELECT 'executive_insights',  (SELECT count(*) FROM executive_insights  WHERE config_id=(SELECT id FROM c)), '>=4'
+UNION ALL SELECT 'executive_insights',  (SELECT count(*) FROM executive_insights  WHERE config_id=(SELECT id FROM c)), '>=1'
 UNION ALL SELECT 'division_kpis',       (SELECT count(*) FROM division_kpis       WHERE config_id=(SELECT id FROM c)), '>=3 per division'
 ORDER BY t;
 ```
