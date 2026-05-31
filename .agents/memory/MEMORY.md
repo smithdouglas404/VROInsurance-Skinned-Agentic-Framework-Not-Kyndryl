@@ -1,1 +1,2 @@
-- [White-label onboarding](white-label-onboarding.md) — make a NEW tenant come out fully populated: research fallback (never fabricate), cache empty attempts, recompute dates at apply, one enrichment service, EDGAR filer traps.
+- [White-label onboarding](white-label-onboarding.md) — making a NEW tenant come out fully populated: never-fabricate research fallback, recompute dates at apply, one enrichment service, EDGAR filer traps.
+- [Credit-safe AI enrichment](white-label-onboarding.md) — "run once then replay": cache AI output in grounded_facts (survives purge), mark + replay on re-apply, leave unmarked on failure to retry.

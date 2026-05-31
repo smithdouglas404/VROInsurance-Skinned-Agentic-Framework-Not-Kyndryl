@@ -19,8 +19,9 @@
  * facts (research fallback) and then applies all grounded facts to the dashboard.
  */
 import { generateObject } from "ai";
+import { z } from "zod";
 import { db } from "./db";
-import { whiteLabelConfigs } from "@shared/schema";
+import { whiteLabelConfigs, projects as projectsTable, projectFinancials } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   anthropic,
@@ -30,6 +31,7 @@ import {
   saveGroundedFacts,
   applyGroundedFactsToDashboard,
   type GroundedFacts,
+  type ProjectRealismOverlay,
 } from "./documentGrounding";
 
 export type { GroundedFacts } from "./documentGrounding";
@@ -234,14 +236,370 @@ async function ensureStrategyFacts(configId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// 3) Project realism (run-once, then replay) — make the numbers look real
+// ---------------------------------------------------------------------------
+//
+// The wizard seeds every project's budgets / ROI / scope / velocity / OKR
+// progress from a deterministic name-hash, so across a portfolio the numbers
+// can look synthetic. This pass asks Anthropic to project realistic,
+// internally-consistent figures for ALL of a tenant's projects, then writes
+// them back. It is CREDIT-SAFE: the overlay is cached in grounded_facts keyed
+// by project name and replayed on every re-apply (which purges + reseeds the
+// projects), so Anthropic is called once per tenant, not on every apply.
+
+const normalizeName = (s: string): string =>
+  (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+
+const parseNum = (v: unknown, fallback: number): number => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, ""));
+  return Number.isFinite(n) ? n : fallback;
+};
+
+const round1 = (n: number): number => Math.round(n * 10) / 10;
+
+/**
+ * Decide whether to run the live Anthropic realism pass. Pure so it can be
+ * unit-tested without network/DB. We run only when no prior attempt marker
+ * exists — the marker (set once the pass completes) is what flips later
+ * re-applies into the cheap replay path.
+ */
+export function shouldEnrichProjects(facts: GroundedFacts | null): boolean {
+  return !facts?.projectsEnrichedAt;
+}
+
+/** A project's current numeric metrics, normalized to plain numbers. */
+export interface ProjectMetricSnapshot {
+  budgetTotalM: number;
+  budgetSpentM: number;
+  scopeTotal: number;
+  scopeDelivered: number;
+  expectedRoiPct: number;
+  realizedRoiPct: number;
+  okrProgressPct: number;
+  velocity: number;
+  predictabilityPct: number;
+  strategicAlignment: number;
+}
+
+/**
+ * Merge an AI realism overlay onto a project's existing metrics into a single
+ * INTERNALLY-CONSISTENT set of absolute values. Pure + unit-tested. Rules:
+ *  - keep the existing value whenever the overlay omits a field (non-destructive),
+ *  - budget spent never exceeds budget total; scope delivered never exceeds scope total,
+ *  - realized ROI never exceeds expected ROI for a project that isn't completed,
+ *  - all percentages clamp to 0..100.
+ */
+export function reconcileProjectMetrics(
+  existing: ProjectMetricSnapshot,
+  overlay: ProjectRealismOverlay,
+  status: string,
+): ProjectMetricSnapshot {
+  const clampPct = (v: number) => Math.min(100, Math.max(0, v));
+  const s = (status || "").toLowerCase().trim();
+
+  const budgetTotalM = Math.max(0.1, parseNum(overlay.budgetTotalM, existing.budgetTotalM));
+  const spentPct =
+    overlay.budgetSpentPct != null
+      ? clampPct(overlay.budgetSpentPct)
+      : clampPct((existing.budgetSpentM / Math.max(0.1, existing.budgetTotalM)) * 100);
+  const budgetSpentM = Math.min(budgetTotalM, (budgetTotalM * spentPct) / 100);
+
+  const scopeTotal = Math.max(1, Math.round(parseNum(overlay.scopeTotal, existing.scopeTotal)));
+  const deliveredPct =
+    overlay.scopeDeliveredPct != null
+      ? clampPct(overlay.scopeDeliveredPct)
+      : clampPct((existing.scopeDelivered / Math.max(1, existing.scopeTotal)) * 100);
+  const scopeDelivered = Math.min(scopeTotal, Math.round((scopeTotal * deliveredPct) / 100));
+
+  const expectedRoiPct = parseNum(overlay.expectedRoiPct, existing.expectedRoiPct);
+  let realizedRoiPct = parseNum(overlay.realizedRoiPct, existing.realizedRoiPct);
+  realizedRoiPct = Math.max(0, realizedRoiPct);
+  // realized shouldn't run away from expected; only a completed project may
+  // slightly exceed its forecast.
+  realizedRoiPct = Math.min(realizedRoiPct, s === "completed" ? expectedRoiPct * 1.2 : expectedRoiPct);
+
+  return {
+    budgetTotalM: round1(budgetTotalM),
+    budgetSpentM: round1(budgetSpentM),
+    scopeTotal,
+    scopeDelivered,
+    expectedRoiPct: round1(expectedRoiPct),
+    realizedRoiPct: round1(realizedRoiPct),
+    okrProgressPct: Math.round(clampPct(parseNum(overlay.okrProgressPct, existing.okrProgressPct))),
+    velocity: Math.max(1, Math.round(parseNum(overlay.velocity, existing.velocity))),
+    predictabilityPct: Math.round(clampPct(parseNum(overlay.predictabilityPct, existing.predictabilityPct))),
+    strategicAlignment: Math.round(clampPct(parseNum(overlay.strategicAlignment, existing.strategicAlignment))),
+  };
+}
+
+const RealismItemSchema = z.object({
+  name: z.string(),
+  budgetTotalM: z.number().optional(),
+  budgetSpentPct: z.number().optional(),
+  expectedRoiPct: z.number().optional(),
+  realizedRoiPct: z.number().optional(),
+  npvM: z.number().optional(),
+  irrPct: z.number().optional(),
+  paybackMonths: z.number().optional(),
+  scopeTotal: z.number().optional(),
+  scopeDeliveredPct: z.number().optional(),
+  velocity: z.number().optional(),
+  predictabilityPct: z.number().optional(),
+  strategicAlignment: z.number().optional(),
+  okrObjective: z.string().optional(),
+  okrKeyResult: z.string().optional(),
+  okrProgressPct: z.number().optional(),
+});
+const RealismBatchSchema = z.object({ projects: z.array(RealismItemSchema) });
+
+/** Compact view of a project sent to Anthropic for realism scoring. */
+interface ProjectContext {
+  name: string;
+  status: string;
+  division?: string | null;
+  durationMonths: number;
+  current: ProjectMetricSnapshot;
+}
+
+/**
+ * Pure: the realism pass may persist its marker + cached overlay ONLY when no
+ * batch errored. All-or-nothing so a transient Anthropic failure/timeout leaves
+ * the tenant unmarked and the next apply retries, instead of caching empty/partial
+ * data and permanently skipping the pass. Unit-tested.
+ */
+export function shouldPersistRealism(anyBatchFailed: boolean): boolean {
+  return !anyBatchFailed;
+}
+
+/**
+ * Ask Anthropic to project realistic, internally-consistent numbers for a batch
+ * of projects. Returns `{ items, ok }`: `ok` is false only when BOTH models
+ * errored (transient failure → caller must not mark the tenant enriched). An
+ * empty `items` with `ok: true` is a legitimate "model adjusted nothing" result.
+ * Honors the "keep good values" rule — the model echoes plausible current values
+ * and only adjusts missing/implausible ones. Never invents project names.
+ */
+async function researchProjectRealism(
+  companyName: string,
+  industry: string | undefined,
+  batch: ProjectContext[],
+): Promise<{ items: z.infer<typeof RealismItemSchema>[]; ok: boolean }> {
+  const ctxLabel = industry ? `${companyName} (${industry})` : companyName;
+  const system = `You are a transformation portfolio finance analyst. For each project you are given its current numbers; produce REALISTIC, internally-consistent figures so the portfolio reads like a real company's. Rules:
+- Keep a current value when it is already plausible; only change values that are missing, zero, or unrealistic for a project of this scope and status.
+- Budgets (budgetTotalM, npvM) are in millions of the company's reporting currency. Express ROI/IRR/percentages as plain numbers (e.g. 18.5 means 18.5%).
+- Keep numbers consistent: spent tracks status/progress, realized ROI does not exceed expected for in-flight work, OKR progress tracks delivery, completed projects are near fully delivered and spent.
+- Echo each project's name EXACTLY as given. Never invent projects.`;
+  const prompt = `Company: ${ctxLabel}
+Projects (current numbers):
+${batch
+  .map(
+    (p, i) =>
+      `${i + 1}. "${p.name}" — status=${p.status}, division=${p.division ?? "n/a"}, ~${p.durationMonths}mo; budgetTotalM=${p.current.budgetTotalM}, budgetSpentM=${p.current.budgetSpentM}, scopeTotal=${p.current.scopeTotal}, scopeDelivered=${p.current.scopeDelivered}, expectedRoiPct=${p.current.expectedRoiPct}, realizedRoiPct=${p.current.realizedRoiPct}, okrProgressPct=${p.current.okrProgressPct}, velocity=${p.current.velocity}`,
+  )
+  .join("\n")}
+
+Return realistic numbers for every project, plus a crisp okrObjective and okrKeyResult (a measurable target) for each.`;
+
+  for (const model of ["claude-haiku-4-5", "claude-sonnet-4-5"]) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 120_000);
+    try {
+      const { object } = await generateObject({
+        model: anthropic(model),
+        schema: RealismBatchSchema,
+        system,
+        prompt,
+        maxOutputTokens: 6000,
+        abortSignal: controller.signal,
+      });
+      return { items: object.projects ?? [], ok: true };
+    } catch (e: any) {
+      console.warn(`[Realism] ${model} batch failed for ${companyName}: ${e.message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { items: [], ok: false };
+}
+
+/**
+ * Write a cached realism overlay onto the tenant's CURRENT project rows (matched
+ * by normalized name) + their financials. Used by both the first live pass and
+ * every cheap re-apply replay. Returns the number of projects updated.
+ */
+async function applyRealismOverlay(
+  configId: string,
+  rows: Array<typeof projectsTable.$inferSelect>,
+  overlayMap: Record<string, ProjectRealismOverlay>,
+): Promise<number> {
+  let count = 0;
+  for (const p of rows) {
+    const ov = overlayMap[normalizeName(p.name)];
+    if (!ov) continue;
+    const existing: ProjectMetricSnapshot = {
+      budgetTotalM: parseNum(p.budgetTotal, 10),
+      budgetSpentM: parseNum(p.budgetSpent, 0),
+      scopeTotal: p.scopeTotal ?? 20,
+      scopeDelivered: p.scopeDelivered ?? 0,
+      expectedRoiPct: parseNum(p.expectedRoi, 15),
+      realizedRoiPct: parseNum(p.roiValue, 0),
+      okrProgressPct: p.okrProgress ?? 0,
+      velocity: parseNum(p.velocity, 10),
+      predictabilityPct: parseNum(p.predictability, 80),
+      strategicAlignment: p.strategicAlignment ?? 70,
+    };
+    const m = reconcileProjectMetrics(existing, ov, p.status ?? "active");
+    await db
+      .update(projectsTable)
+      .set({
+        budgetTotal: String(m.budgetTotalM),
+        budgetSpent: String(m.budgetSpentM),
+        scopeTotal: m.scopeTotal,
+        scopeDelivered: m.scopeDelivered,
+        expectedRoi: `${m.expectedRoiPct}%`,
+        roiValue: `${m.realizedRoiPct}%`,
+        okrProgress: m.okrProgressPct,
+        velocity: String(m.velocity),
+        predictability: `${m.predictabilityPct}%`,
+        strategicAlignment: m.strategicAlignment,
+        ...(ov.okrObjective ? { okrObjective: ov.okrObjective } : {}),
+        ...(ov.okrKeyResult ? { okrKeyResult: ov.okrKeyResult } : {}),
+      })
+      .where(eq(projectsTable.id, p.id));
+
+    if (ov.npvM != null || ov.irrPct != null || ov.paybackMonths != null) {
+      const finSet: Record<string, string> = {};
+      if (ov.npvM != null) finSet.npv = String(round1(ov.npvM));
+      if (ov.irrPct != null) finSet.irr = `${round1(ov.irrPct)}%`;
+      if (ov.paybackMonths != null) finSet.paybackMonths = String(Math.round(ov.paybackMonths));
+      await db
+        .insert(projectFinancials)
+        .values({ projectId: p.id, configId, ...finSet })
+        .onConflictDoUpdate({ target: projectFinancials.projectId, set: finSet });
+    }
+    count++;
+  }
+  return count;
+}
+
+/**
+ * Run-once-then-replay project realism. On the first apply for a tenant it calls
+ * Anthropic for every project, caches the overlay in grounded_facts and marks
+ * the attempt; on later re-applies it sees the marker and just replays the cached
+ * overlay onto the freshly seeded rows — no Anthropic credits spent. A document
+ * upload rebuilds grounded_facts and clears the marker (intentional retry).
+ */
+async function ensureProjectRealism(configId: string): Promise<{ enriched: number }> {
+  const facts = await getGroundedFacts(configId);
+  const rows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+  if (!rows.length) return { enriched: 0 };
+
+  // Already enriched → replay the cached overlay (credit-free).
+  if (!shouldEnrichProjects(facts)) {
+    if (facts?.projectRealism) {
+      const n = await applyRealismOverlay(configId, rows, facts.projectRealism);
+      console.log(`[Realism] replayed cached overlay onto ${n}/${rows.length} projects (no AI spend)`);
+      return { enriched: n };
+    }
+    return { enriched: 0 };
+  }
+
+  // Off-switch for automated tests / CI — record the attempt so we don't loop,
+  // but never fire a live Anthropic call for synthetic tenants.
+  if (process.env.SKIP_PROJECT_REALISM === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
+    await saveGroundedFacts(configId, {
+      ...(facts ?? emptyGroundedFacts()),
+      projectsEnrichedAt: new Date().toISOString(),
+    });
+    return { enriched: 0 };
+  }
+
+  const cfgRows = await db
+    .select({ companyName: whiteLabelConfigs.companyName, industry: whiteLabelConfigs.industry })
+    .from(whiteLabelConfigs)
+    .where(eq(whiteLabelConfigs.id, configId));
+  const companyName = cfgRows[0]?.companyName ?? "the company";
+
+  const overlay: Record<string, ProjectRealismOverlay> = {};
+  const batchSize = 8;
+  let anyBatchFailed = false;
+  try {
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const slice = rows.slice(i, i + batchSize);
+      const batch: ProjectContext[] = slice.map((p) => {
+        const start = p.startDate ? new Date(p.startDate).getTime() : Date.now();
+        const end = p.endDate ? new Date(p.endDate).getTime() : Date.now();
+        const durationMonths = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24 * 30)));
+        return {
+          name: p.name,
+          status: p.status ?? "active",
+          division: p.businessUnitId,
+          durationMonths,
+          current: {
+            budgetTotalM: parseNum(p.budgetTotal, 10),
+            budgetSpentM: parseNum(p.budgetSpent, 0),
+            scopeTotal: p.scopeTotal ?? 20,
+            scopeDelivered: p.scopeDelivered ?? 0,
+            expectedRoiPct: parseNum(p.expectedRoi, 15),
+            realizedRoiPct: parseNum(p.roiValue, 0),
+            okrProgressPct: p.okrProgress ?? 0,
+            velocity: parseNum(p.velocity, 10),
+            predictabilityPct: parseNum(p.predictability, 80),
+            strategicAlignment: p.strategicAlignment ?? 70,
+          },
+        };
+      });
+      const { items, ok } = await researchProjectRealism(companyName, cfgRows[0]?.industry ?? undefined, batch);
+      if (!ok) {
+        // Transient Anthropic failure (both models errored): abandon the whole
+        // pass so we don't cache a partial overlay or burn the retry.
+        anyBatchFailed = true;
+        break;
+      }
+      for (const proj of slice) {
+        const match = items.find((it) => normalizeName(it.name) === normalizeName(proj.name));
+        if (match) {
+          const { name: _n, ...rest } = match;
+          overlay[normalizeName(proj.name)] = rest;
+        }
+      }
+    }
+  } catch (e: any) {
+    // Hard failure (not just an empty result): leave the marker unset so the next
+    // apply retries instead of caching a broken/empty overlay.
+    console.warn(`[Realism] pass failed for "${companyName}" — leaving unmarked to retry: ${e.message}`);
+    return { enriched: 0 };
+  }
+
+  if (!shouldPersistRealism(anyBatchFailed)) {
+    // One or more batches errored — do NOT set projectsEnrichedAt, so the next
+    // apply retries the live pass instead of permanently replaying nothing.
+    console.warn(`[Realism] one or more batches failed for "${companyName}" — leaving unmarked to retry`);
+    return { enriched: 0 };
+  }
+
+  await saveGroundedFacts(configId, {
+    ...(facts ?? emptyGroundedFacts()),
+    projectRealism: overlay,
+    projectsEnrichedAt: new Date().toISOString(),
+  });
+  const n = await applyRealismOverlay(configId, rows, overlay);
+  console.log(`[Realism] enriched ${n}/${rows.length} projects for "${companyName}" (overlay cached for re-apply)`);
+  return { enriched: n };
+}
+
+// ---------------------------------------------------------------------------
 // Service entry point
 // ---------------------------------------------------------------------------
 
 /**
- * The single white-label enrichment service: research-fallback any missing
- * strategy facts, then apply ALL grounded facts to the dashboard tables the
- * wizard skips (policies, capabilities, challenges, climate metrics, enterprise
- * risks, external influences, podcasts, executive overrides).
+ * The single white-label enrichment service:
+ *   1. research-fallback any missing strategy facts,
+ *   2. apply ALL grounded facts to the dashboard tables the wizard skips,
+ *   3. project realistic, internally-consistent numbers for every project
+ *      (run-once-then-replay, so re-applies cost no Anthropic credits).
  *
  * Called at the end of `applyWhiteLabel`, and by the manual document-grounding
  * endpoint, so both paths go through one place.
@@ -250,5 +608,14 @@ export async function enrichWhiteLabelData(
   configId: string,
 ): Promise<{ inserted: Record<string, number> }> {
   await ensureStrategyFacts(configId);
-  return applyGroundedFactsToDashboard(configId);
+  const grounded = await applyGroundedFactsToDashboard(configId);
+  let projectsEnriched = 0;
+  try {
+    const realism = await ensureProjectRealism(configId);
+    projectsEnriched = realism.enriched;
+  } catch (e: any) {
+    // Non-blocking: realism failures must never break the apply.
+    console.error(`[Realism] enrichment skipped (non-blocking): ${e.message}`);
+  }
+  return { inserted: { ...grounded.inserted, projectsEnriched } };
 }

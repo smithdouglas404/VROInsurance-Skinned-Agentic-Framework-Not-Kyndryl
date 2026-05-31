@@ -38,9 +38,14 @@ Requesting the full grounding schema in a single structured call reliably fails 
 - Data often lives elsewhere than the obvious table: leadership insights → `alerts` (not `executive_insights`); epics/PIs are "backfilled from projects"; `agent_memory` keys configId inside `metadata` JSON; real KPI/risk data is in `division_*` + `enterprise_risks` (flat `kpis`/`risks` unused); `divisions` is the unit (not `business_units`).
 
 ## Convention: one enrichment service is the apply entry point
-Apply-time enrichment (date-currency helpers + strategy-fact fallback + grounded-facts application) is consolidated in `server/whiteLabelEnrichment.ts`, exposing `enrichWhiteLabelData(configId)`. Both `applyWhiteLabel` Phase Final and the reapply endpoint call it. `applyGroundedFactsToDashboard` (in `documentGrounding.ts`) is now a PURE consumer of grounded_facts.
+Apply-time enrichment (date-currency helpers + strategy-fact fallback + grounded-facts application + project realism) is consolidated in `server/whiteLabelEnrichment.ts`, exposing `enrichWhiteLabelData(configId)`. Both `applyWhiteLabel` Phase Final and the reapply endpoint call it. `applyGroundedFactsToDashboard` (in `documentGrounding.ts`) is now a PURE consumer of grounded_facts.
 **Why:** the user asked for "one clearly-named service" and the fallback + credit-marker semantics must live in exactly one place.
 **How to apply:** never call `applyGroundedFactsToDashboard` directly and never re-add research into it — route new grounded-apply paths through `enrichWhiteLabelData`.
+
+## Pattern: any per-tenant live-AI enrichment must be "run once, then replay" via grounded_facts
+Re-apply PURGES and reseeds projects, so AI work written straight to project rows is wiped and would re-spend credits every apply. The credit-safe pattern (used by the project-realism pass): cache the AI OUTPUT in the `grounded_facts` JSON blob (which survives purge) keyed by a STABLE key (project NAME, not id — ids are regenerated), plus an attempt marker (`projectsEnrichedAt`). On re-apply, if the marker is set, REPLAY the cached overlay onto the freshly seeded rows with no AI call. A document upload rebuilds grounded_facts and naturally clears the marker (intentional retry). Same shape as the strategy-fact `strategyResearchedAt` guard.
+**Why:** the user's explicit constraint — "we should not try to rerun every time"; numbers must look real but credits must not be re-spent on every re-apply.
+**How to apply:** gate the live pass behind its own env off-switch (`SKIP_PROJECT_REALISM=1`, also honoring `SKIP_STRATEGY_RESEARCH=1`) so integration tests that run a full applyWhiteLabel for synthetic tenants don't fire live calls; keep the merge/clamp logic pure + unit-tested (`reconcileProjectMetrics`) so realism stays non-destructive (keep good values, clamp spent≤total etc.).
 
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.

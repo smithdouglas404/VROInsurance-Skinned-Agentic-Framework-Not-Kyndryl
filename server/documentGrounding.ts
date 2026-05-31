@@ -110,6 +110,37 @@ export interface GroundedFacts {
   // credits on every re-apply. Cleared naturally when a document upload rebuilds
   // grounded_facts, which re-enables the fallback as an intentional retry.
   strategyResearchedAt?: string;
+  // ISO timestamp set once the AI project-realism pass has run for this tenant.
+  // Like strategyResearchedAt, it makes the pass credit-safe: once set, re-applies
+  // REPLAY the cached `projectRealism` overlay below instead of calling Anthropic
+  // again. Cleared when a document upload rebuilds grounded_facts (intentional retry).
+  projectsEnrichedAt?: string;
+  // Cached AI realism overlay keyed by NORMALIZED project name (stable across
+  // re-apply, unlike project ids which are regenerated). Replayed onto the freshly
+  // seeded projects on every re-apply so the realistic numbers survive the purge
+  // without re-spending Anthropic credits.
+  projectRealism?: Record<string, ProjectRealismOverlay>;
+}
+
+// AI-projected, internally-consistent numbers for a single project. Every field is
+// optional: the realism pass only adjusts values that are missing or implausible and
+// echoes good existing values, so a partial overlay is normal and non-destructive.
+export interface ProjectRealismOverlay {
+  budgetTotalM?: number;
+  budgetSpentPct?: number;
+  expectedRoiPct?: number;
+  realizedRoiPct?: number;
+  npvM?: number;
+  irrPct?: number;
+  paybackMonths?: number;
+  scopeTotal?: number;
+  scopeDeliveredPct?: number;
+  velocity?: number;
+  predictabilityPct?: number;
+  strategicAlignment?: number;
+  okrObjective?: string;
+  okrKeyResult?: string;
+  okrProgressPct?: number;
 }
 
 const EXTRACTION_SYSTEM_PROMPT = `You are a senior financial analyst extracting AUTHORITATIVE structured facts from official corporate documents (annual reports, 10-Ks, sustainability reports).
