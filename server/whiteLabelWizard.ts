@@ -959,7 +959,7 @@ export function projectDatesForStatus(status: string): { startDate: Date; endDat
   // calendar day regardless of the server timezone offset.
   const at = (months: number) => new Date(now.getFullYear(), now.getMonth() + months, 1 + Math.floor(Math.random() * 27), 12);
   const rnd = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
-  switch (status) {
+  switch ((status || "").toLowerCase().trim()) {
     case "completed":
       return { startDate: at(-rnd(24, 32)), endDate: at(-rnd(1, 6)) };
     case "delayed":
@@ -969,6 +969,31 @@ export function projectDatesForStatus(status: string): { startDate: Date; endDat
     default: // active / planning / others — span the present
       return { startDate: at(-rnd(4, 15)), endDate: at(rnd(6, 20)) };
   }
+}
+
+// Re-projects a milestone's target date from its ORIGINAL project window onto the
+// project's recomputed (current) window, preserving the relative position within
+// the project so milestones never fall outside the freshly-anchored timeline.
+// Falls back to `fallbackFrac` when the original window or target is unusable.
+export function remapDateToWindow(
+  target: Date | string | null | undefined,
+  oldStart: Date,
+  oldEnd: Date,
+  newStart: Date,
+  newEnd: Date,
+  fallbackFrac: number,
+): Date {
+  const newSpan = Math.max(1, newEnd.getTime() - newStart.getTime());
+  let frac = fallbackFrac;
+  if (target != null) {
+    const t = new Date(target).getTime();
+    const oldSpan = oldEnd.getTime() - oldStart.getTime();
+    if (!Number.isNaN(t) && oldSpan > 0) {
+      frac = (t - oldStart.getTime()) / oldSpan;
+    }
+  }
+  frac = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 0.5));
+  return new Date(newStart.getTime() + newSpan * frac);
 }
 
 function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
@@ -3746,6 +3771,9 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
     }
 
     const projectIdMap: Record<string, string> = {};
+    // Capture each project's recomputed (current) window so milestones can be
+    // re-projected onto it instead of trusting stale research-time dates.
+    const projectNewDates: Record<string, { start: Date; end: Date }> = {};
     
     for (const proj of research.projects) {
       const projectId = `${configId}-${proj.id}`;
@@ -3754,7 +3782,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const scopedDivisionName = proj.divisionId
         ? ((research.divisions || []).find((d: any) => d.id === proj.divisionId)?.name || null)
         : null;
-      const projStatus = proj.status || "active";
+      const projStatus = (proj.status || "active").toLowerCase().trim();
 
       const featureCount = proj.features?.length || 2;
       const totalSP = proj.features?.reduce((sum: number, f: any) => {
@@ -3785,8 +3813,11 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
       const epicProg = Math.round(progressPct * (0.85 + hashNorm * 0.15));
       const predictability = `${Math.round(72 + hashNorm * 23)}%`;
       const flowEfficiency = `${Math.round(35 + hashNorm * 40)}%`;
-      const startD = proj.startDate ? new Date(proj.startDate) : new Date();
-      const endD = proj.endDate ? new Date(proj.endDate) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+      // Dates are recomputed from status at apply-time (never read from stored
+      // research) so every (re)apply yields current, status-consistent dates
+      // and never serves a stale year baked in when the company was researched.
+      const { startDate: startD, endDate: endD } = projectDatesForStatus(projStatus);
+      projectNewDates[proj.id] = { start: startD, end: endD };
       const totalDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)));
       const elapsedDays = Math.max(0, Math.round((Date.now() - startD.getTime()) / (1000 * 60 * 60 * 24)));
       const timelineElapsed = Math.min(totalDays, elapsedDays);
@@ -4276,11 +4307,22 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
           console.warn(`[WhiteLabel] Skipping milestone "${ms.name}" — project "${ms.projectId}" not found`);
           continue;
         }
+        // Re-project the milestone onto the project's recomputed (current) window
+        // so it stays inside the freshly-anchored timeline instead of pointing at
+        // a stale research-time date.
+        const newWin = ms.projectId ? projectNewDates[ms.projectId] : undefined;
+        const srcProj = ms.projectId ? research.projects.find((p: any) => p.id === ms.projectId) : undefined;
+        let targetDate: Date | null = ms.targetDate ? new Date(ms.targetDate) : null;
+        if (newWin) {
+          const oldStart = srcProj?.startDate ? new Date(srcProj.startDate) : newWin.start;
+          const oldEnd = srcProj?.endDate ? new Date(srcProj.endDate) : newWin.end;
+          targetDate = remapDateToWindow(ms.targetDate, oldStart, oldEnd, newWin.start, newWin.end, 0.5);
+        }
         await tx.insert(milestones).values({
           id: `${configId}-ms-${mi + 1}`,
           projectId: scopedProjectId,
           name: ms.name,
-          targetDate: ms.targetDate ? new Date(ms.targetDate) : null,
+          targetDate,
           deliverables: ms.deliverables,
           piNumber: ms.piNumber,
           status: ms.status || "pending",
