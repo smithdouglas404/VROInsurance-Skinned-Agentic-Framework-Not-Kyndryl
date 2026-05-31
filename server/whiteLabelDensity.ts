@@ -27,7 +27,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   whiteLabelConfigs,
+  divisions as divisionsTable,
   projects as projectsTable,
+  projectFinancials as projectFinancialsTable,
   features as featuresTable,
   stories as storiesTable,
   resources as resourcesTable,
@@ -36,6 +38,16 @@ import {
   interventions as interventionsTable,
 } from "@shared/schema";
 import { getActiveConfigId, getCurrencySymbolForCode } from "./storage";
+import { projectDatesForStatus } from "./whiteLabelEnrichment";
+
+// ---------------------------------------------------------------------------
+// Portfolio breadth target: every OPERATING (leaf) division must anchor at
+// least this many projects. Top-level segments and other container divisions
+// (those that are a parent of another division) are skipped — in the flagship
+// data model projects attach to the leaf operating units, not the segment
+// containers, and each leaf already sits at ~3–5 projects.
+// ---------------------------------------------------------------------------
+export const PROJECTS_PER_DIVISION_FLOOR = 3;
 
 // ---------------------------------------------------------------------------
 // Density targets (§12 bar). `min` is the floor below which we backfill; when a
@@ -58,6 +70,20 @@ export const DENSITY_TARGETS = {
 export function densityTopUp(current: number, min: number, target: number): number {
   if (current >= min) return 0;
   return Math.max(0, target - current);
+}
+
+/**
+ * Pure: given a tenant's divisions, return the ids of the LEAF operating units —
+ * divisions that are NOT a parent of any other division. Projects anchor here,
+ * not on the segment/container rows. A flat company (no parent links) returns
+ * every division as a leaf. Unit-tested.
+ */
+export function leafDivisionIds(
+  divs: { id: string; parentId: string | null }[],
+): Set<string> {
+  const parents = new Set<string>();
+  for (const d of divs) if (d.parentId) parents.add(d.parentId);
+  return new Set(divs.filter((d) => !parents.has(d.id)).map((d) => d.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -201,6 +227,71 @@ const PRIORITY = ["high", "medium", "medium", "low"] as const;
 
 const themeOf = (name: string): string => name.split(" ").slice(0, 3).join(" ").trim() || name;
 const teamOf = (name: string): string => `${name.split(" ").slice(0, 2).join(" ")} Team`;
+
+// Industry-typical transformation initiatives used to bring an operating
+// division up to the project floor. Templated against the division name and
+// labelled in the description so they read as plausible portfolio work (never
+// fabricated company-specific facts). Distinct theme per index so a division
+// that needs several does not get duplicates.
+const INITIATIVE_POOL = [
+  {
+    suffix: "Digital Transformation Program",
+    status: "active",
+    objective: "Modernize core operations and digital channels",
+    outcome: "Faster cycle times and improved customer experience",
+  },
+  {
+    suffix: "AI-Powered Operations",
+    status: "active",
+    objective: "Embed AI/automation into day-to-day operations",
+    outcome: "Lower operating cost and higher productivity",
+  },
+  {
+    suffix: "Cloud Modernization",
+    status: "at-risk",
+    objective: "Migrate legacy platforms to a scalable cloud foundation",
+    outcome: "Resilient, elastic, lower-TCO platform",
+  },
+  {
+    suffix: "Data & Analytics Platform",
+    status: "active",
+    objective: "Establish trusted, self-serve data and reporting",
+    outcome: "Faster, evidence-based decisions",
+  },
+  {
+    suffix: "Customer Experience Reinvention",
+    status: "planning",
+    objective: "Redesign key customer journeys end-to-end",
+    outcome: "Higher satisfaction and retention",
+  },
+  {
+    suffix: "Process Automation Initiative",
+    status: "active",
+    objective: "Automate high-volume manual processes",
+    outcome: "Reduced rework and processing time",
+  },
+  {
+    suffix: "Cybersecurity & Resilience Uplift",
+    status: "active",
+    objective: "Strengthen security posture and operational resilience",
+    outcome: "Reduced risk exposure and audit findings",
+  },
+  {
+    suffix: "ESG & Compliance Modernization",
+    status: "planning",
+    objective: "Modernize controls and ESG/regulatory reporting",
+    outcome: "Stronger compliance and transparent reporting",
+  },
+] as const;
+const PROJ_PRIORITY = ["high", "high", "medium", "medium", "low"] as const;
+const safeStageFor = (status: string): string =>
+  status === "completed"
+    ? "done"
+    : status === "planning"
+      ? "analyzing"
+      : status === "at-risk" || status === "delayed"
+        ? "implementing"
+        : "implementing";
 
 type ProjectRow = typeof projectsTable.$inferSelect;
 
@@ -576,6 +667,129 @@ export async function ensureTenantDensity(configId: string): Promise<DensityResu
     result.interventions;
   console.log(
     `[Density] tenant ${configId.substring(0, 8)} leveled to §12 bar: +${result.resources} resources, +${result.milestones} milestones, +${result.dependencies} dependencies, +${result.features} features, +${result.stories} stories, +${result.interventions} interventions (${total} rows; insights=${result.insightsTriggered})`,
+  );
+  return result;
+}
+
+export interface ProjectFloorResult {
+  projects: number;
+  divisionsTopUp: number;
+}
+
+/**
+ * Ensure every OPERATING (leaf) division anchors at least
+ * `PROJECTS_PER_DIVISION_FLOOR` projects, generating the deficit as
+ * deterministic, currency-aware, industry-typical transformation initiatives.
+ *
+ * Runs BEFORE the realism + depth passes so the generated projects pick up
+ * realistic numbers and full feature/story/resource/milestone depth like any
+ * other project. Credit-free, idempotent (deterministic ids + ON CONFLICT DO
+ * NOTHING), multi-tenant safe, gated off in tests/CI. Container/segment rows
+ * (a parent of another division) are skipped — projects anchor on leaves.
+ */
+export async function ensureSegmentProjectFloor(
+  configId: string,
+  floor: number = PROJECTS_PER_DIVISION_FLOOR,
+): Promise<ProjectFloorResult> {
+  const empty: ProjectFloorResult = { projects: 0, divisionsTopUp: 0 };
+  if (process.env.SKIP_DENSITY_FILL === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
+    return empty;
+  }
+
+  const divs = await db
+    .select({ id: divisionsTable.id, name: divisionsTable.name, parentId: divisionsTable.parentId })
+    .from(divisionsTable)
+    .where(eq(divisionsTable.configId, configId));
+  if (!divs.length) return empty;
+
+  const leaves = leafDivisionIds(divs);
+
+  const cfg = await db
+    .select({ currency: whiteLabelConfigs.currency })
+    .from(whiteLabelConfigs)
+    .where(eq(whiteLabelConfigs.id, configId));
+  const sym = getCurrencySymbolForCode(cfg[0]?.currency ?? "USD");
+
+  // Existing project counts per division.
+  const projRows = await db
+    .select({ divisionId: projectsTable.divisionId, c: sql<number>`count(*)::int` })
+    .from(projectsTable)
+    .where(eq(projectsTable.configId, configId))
+    .groupBy(projectsTable.divisionId);
+  const projByDiv = new Map<string, number>();
+  for (const r of projRows) if (r.divisionId) projByDiv.set(r.divisionId, Number(r.c));
+
+  const result: ProjectFloorResult = { ...empty };
+
+  for (const d of divs) {
+    if (!leaves.has(d.id)) continue; // skip segment/container divisions
+    const have = projByDiv.get(d.id) ?? 0;
+    const add = densityTopUp(have, floor, floor);
+    if (add <= 0) continue;
+    result.divisionsTopUp++;
+
+    for (let i = 0; i < add; i++) {
+      const idx = have + i;
+      const tmpl = INITIATIVE_POOL[idx % INITIATIVE_POOL.length];
+      const seed = `${d.id}:proj:${idx}`;
+      const status = tmpl.status;
+      const projectId = `${d.id}-segproj-${idx}`;
+      const { startDate, endDate } = projectDatesForStatus(status);
+      const budgetTotal = numFrom(seed, 8, 60);
+      const progress = statusProgressFraction(status);
+      const budgetSpent = Math.round(budgetTotal * progress);
+      const expectedRoi = numFrom(`${seed}:roi`, 15, 45);
+      const scopeTotal = numFrom(`${seed}:scope`, 60, 220);
+      const scopeDelivered = Math.round(scopeTotal * progress);
+
+      await db
+        .insert(projectsTable)
+        .values({
+          id: projectId,
+          name: `${themeOf(d.name)} ${tmpl.suffix}`,
+          description: `${tmpl.suffix} for the ${d.name} division — ${tmpl.objective.toLowerCase()}. Industry-typical transformation initiative.`,
+          status,
+          divisionId: d.id,
+          priority: pick(PROJ_PRIORITY, seed),
+          startDate,
+          endDate,
+          safeStage: safeStageFor(status),
+          expectedRoi: `${expectedRoi}%`,
+          budgetTotal: String(budgetTotal),
+          budgetSpent: String(budgetSpent),
+          budgetUnit: `${sym}m`,
+          okrObjective: tmpl.objective,
+          okrKeyResult: tmpl.outcome,
+          okrProgress: Math.round(progress * 100),
+          scopeTotal,
+          scopeDelivered,
+          scopeUnit: "story points",
+          keyOutcomes: tmpl.outcome,
+          configId,
+        })
+        .onConflictDoNothing();
+
+      // Exactly one financials row per project (the §12 bar).
+      await db
+        .insert(projectFinancialsTable)
+        .values({
+          projectId,
+          capitalex: String(Math.round(budgetTotal * 0.6)),
+          opex: String(Math.round(budgetTotal * 0.4)),
+          contingency: String(Math.max(1, Math.round(budgetTotal * 0.1))),
+          npv: String(Math.round(budgetTotal * (expectedRoi / 100))),
+          irr: `${numFrom(`${seed}:irr`, 9, 22)}%`,
+          paybackMonths: String(numFrom(`${seed}:pb`, 12, 36)),
+          configId,
+        })
+        .onConflictDoNothing();
+
+      result.projects++;
+    }
+  }
+
+  console.log(
+    `[Density] tenant ${configId.substring(0, 8)} project floor (>=${floor}/leaf division): +${result.projects} projects across ${result.divisionsTopUp} divisions`,
   );
   return result;
 }

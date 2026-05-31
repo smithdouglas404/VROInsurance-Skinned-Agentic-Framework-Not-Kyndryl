@@ -349,6 +349,28 @@ backfills only the per-project deficit** up to the §12 bar:
 | `dependencies` | 2–3 |
 | `interventions` | 12–15 |
 
+**Portfolio breadth (projects per segment).** Before the per-project depth fill,
+`ensureSegmentProjectFloor(configId)` guarantees every **operating (leaf)
+division anchors at least 3 projects** — generating the deficit as deterministic,
+currency-aware, *industry-typical* transformation initiatives (clearly labelled as
+such in the description; never fabricated company-specific facts). It runs **before**
+realism + depth so the new projects pick up realistic numbers and full
+feature/story/resource/milestone/intervention depth like any other project, plus
+exactly one `project_financials` row each.
+
+- **Leaf detection, not "every division".** Top-level **segment/container**
+  divisions (any division that is a *parent* of another division) are skipped —
+  projects anchor on the leaf operating units, not the containers. This works for
+  both hierarchy shapes seen in the flagships: WTW (segments → child divisions, child
+  divisions are leaves) and AXA (its `division` rows are parents and its `segment`
+  rows are the leaves). The pure `leafDivisionIds()` helper is unit-tested.
+- Idempotent (deterministic ids `${divisionId}-segproj-${idx}` + `ON CONFLICT DO
+  NOTHING`); a re-run adds zero. Gated off in tests/CI by the same
+  `SKIP_DENSITY_FILL=1` / `SKIP_STRATEGY_RESEARCH=1` switches.
+- This is the one place that **does** add net-new projects (to reach the per-segment
+  floor). It does **not** try to match a flagship's *absolute* project count (40–64) —
+  that still needs curated, research-grounded seeds.
+
 Key properties:
 
 - **Credit-free.** No AI calls for the volume backfill — content is generated

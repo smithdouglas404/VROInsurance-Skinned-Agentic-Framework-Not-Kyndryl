@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { densityTopUp, DENSITY_TARGETS } from "../server/whiteLabelDensity";
+import {
+  densityTopUp,
+  DENSITY_TARGETS,
+  leafDivisionIds,
+  PROJECTS_PER_DIVISION_FLOOR,
+} from "../server/whiteLabelDensity";
 
 test("densityTopUp: returns 0 when already at or above the floor", () => {
   assert.equal(densityTopUp(6, 6, 7), 0); // exactly at floor
@@ -43,6 +48,53 @@ test("story floor: existing features below storiesPerFeature are topped up, thos
   // A feature already at or above the floor is untouched (idempotent re-run).
   assert.equal(densityTopUp(sf, sf, sf), 0);
   assert.equal(densityTopUp(sf + 2, sf, sf), 0);
+});
+
+test("leafDivisionIds: segment/container divisions are excluded, operating leaves included", () => {
+  // 2 segments → 4 operating divisions (children). Projects anchor on leaves only.
+  const divs = [
+    { id: "seg-a", parentId: null },
+    { id: "seg-b", parentId: null },
+    { id: "div-1", parentId: "seg-a" },
+    { id: "div-2", parentId: "seg-a" },
+    { id: "div-3", parentId: "seg-b" },
+    { id: "div-4", parentId: "seg-b" },
+  ];
+  const leaves = leafDivisionIds(divs);
+  assert.deepEqual([...leaves].sort(), ["div-1", "div-2", "div-3", "div-4"]);
+  assert.ok(!leaves.has("seg-a"));
+  assert.ok(!leaves.has("seg-b"));
+});
+
+test("leafDivisionIds: flat company (no parent links) treats every division as a leaf", () => {
+  const divs = [
+    { id: "d1", parentId: null },
+    { id: "d2", parentId: null },
+    { id: "d3", parentId: null },
+  ];
+  assert.equal(leafDivisionIds(divs).size, 3);
+});
+
+test("leafDivisionIds: a leaf segment with no children still counts as an anchor", () => {
+  // Mixed: a segment that contains a division, plus a standalone segment.
+  const divs = [
+    { id: "seg-parent", parentId: null },
+    { id: "child", parentId: "seg-parent" },
+    { id: "seg-leaf", parentId: null }, // no children → operating unit
+  ];
+  const leaves = leafDivisionIds(divs);
+  assert.ok(leaves.has("child"));
+  assert.ok(leaves.has("seg-leaf"));
+  assert.ok(!leaves.has("seg-parent"));
+});
+
+test("project floor: divisions below the floor are topped up to exactly the floor", () => {
+  const floor = PROJECTS_PER_DIVISION_FLOOR;
+  assert.equal(PROJECTS_PER_DIVISION_FLOOR, 3);
+  assert.equal(densityTopUp(0, floor, floor), floor); // empty division → full floor
+  assert.equal(densityTopUp(1, floor, floor), floor - 1);
+  assert.equal(densityTopUp(floor, floor, floor), 0); // already at floor → no-op
+  assert.equal(densityTopUp(5, floor, floor), 0); // above floor (flagship-typical) untouched
 });
 
 test("DENSITY_TARGETS: every floor is <= its target and matches the §12 bar bands", () => {

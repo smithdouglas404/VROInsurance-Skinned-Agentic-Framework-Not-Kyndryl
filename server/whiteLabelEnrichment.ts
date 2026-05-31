@@ -609,6 +609,22 @@ export async function enrichWhiteLabelData(
 ): Promise<{ inserted: Record<string, number> }> {
   await ensureStrategyFacts(configId);
   const grounded = await applyGroundedFactsToDashboard(configId);
+
+  // 2b) Portfolio breadth — ensure every operating (leaf) division anchors at
+  //     least the project floor, generating the deficit as deterministic
+  //     industry-typical initiatives. Runs BEFORE realism + density so the new
+  //     projects pick up realistic numbers and full depth. Credit-free,
+  //     idempotent, non-blocking.
+  let projectsAdded = 0;
+  try {
+    const { ensureSegmentProjectFloor } = await import("./whiteLabelDensity");
+    const floor = await ensureSegmentProjectFloor(configId);
+    projectsAdded = floor.projects;
+  } catch (e: any) {
+    // Non-blocking: project-floor failures must never break the apply.
+    console.error(`[Density] project floor skipped (non-blocking): ${e.message}`);
+  }
+
   let projectsEnriched = 0;
   try {
     const realism = await ensureProjectRealism(configId);
@@ -636,5 +652,5 @@ export async function enrichWhiteLabelData(
     console.error(`[Density] enforcement skipped (non-blocking): ${e.message}`);
   }
 
-  return { inserted: { ...grounded.inserted, projectsEnriched, ...density } };
+  return { inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density } };
 }
