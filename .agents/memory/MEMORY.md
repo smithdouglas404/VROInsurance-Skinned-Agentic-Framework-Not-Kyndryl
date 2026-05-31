@@ -1,1 +1,1 @@
-- [White-label onboarding](white-label-onboarding.md) — read the spec docs first; project dates must be current+status-consistent; EDGAR full-text matches wrong filer; grounding schema must be split.
+- [White-label onboarding](white-label-onboarding.md) — durable principles & traps: never leave a table empty (research fallback, no fabrication), cache empty research attempts, re-apply rebuilds from frozen blob, EDGAR wrong-filer, gate live-API fallbacks off in tests.

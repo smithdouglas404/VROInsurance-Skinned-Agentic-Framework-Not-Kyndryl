@@ -1,42 +1,41 @@
 ---
 name: White-label onboarding (research → grounding → apply)
-description: Authoritative spec locations + non-obvious gotchas for making a NEW company come out fully populated like the reference companies.
+description: Durable principles + non-obvious traps for making a NEW company come out fully populated like the reference tenants.
 ---
 
-# White-label onboarding — where the spec lives + the traps
+# White-label onboarding — durable principles & traps
 
 ## Read the spec docs BEFORE changing wizard behavior
-The intended onboarding behavior is written down; do not reinvent it. Authoritative docs:
-- `attached_assets/datacollection_*.md` — the intake template (§11 project portfolio: status, priority, budget, **start/end dates**, dependencies; 12–25 projects). The `(1)_*.md` variant also documents the full wizard flow + the "still hardcoded" gap table.
-- `docs/research-pipeline-reference.md` — 3-tier project generation: Tier1 real (Perplexity, exact names) → Tier2 inferred (report/pillars/capex/M&A) → Tier3 industry-typical (company-branded, not generic); every division ≥1 project; budget ∝ revenue; industry-specific KPIs.
-- `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` — mandatory bold fields per table; "complete" = data-quality audit ≥80 and zero critical; every project linked to a division; every division ≥1 OKR/KPI/risk. **Line ~31: use the actual current date for today/as-of; never bake a fixed year into seeds.**
+The intended behavior is written down; do not reinvent it from assumptions (the user repeatedly flagged "incomplete" when changes were made on guesses). Authoritative sources:
+- `attached_assets/datacollection_*.md` — intake template (project portfolio fields, 12–25 projects; the `(1)_*` variant also has the wizard flow + "still hardcoded" gap table).
+- `docs/research-pipeline-reference.md` — 3-tier project generation (real → inferred → industry-typical; every division ≥1 project; budget ∝ revenue).
+- `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` — mandatory fields per table; "complete" = DQ audit ≥80 and zero critical; use the **actual current date** for today/as-of, never a baked-in year.
 
-**Why:** the user repeatedly flagged "incomplete" because changes were made on assumption instead of these specs.
+## Principle: never leave a table empty just because a document was missing
+When document grounding yields nothing, fall back to web research (Perplexity for sourced context) → model knowledge (Anthropic), in that order — but **never fabricate** (prompts must permit empty arrays, and the source must be labelled). This is what the strategy-fact fallback does for policies/capabilities/challenges.
+**Why:** the user's explicit rule — empty tables read as "broken", but invented facts are worse.
 
-## Gotcha: project dates must be relative to *now*, status-consistent
-Project generation in `whiteLabelWizard.ts` previously hard-coded `new Date(2024, …)`, so "active" projects were already past their end date relative to the present. Fixed via `projectDatesForStatus(status)` (exported) anchored to `new Date()`: completed=recent past, active=spans now, delayed/at-risk=end soon. Build dates at **hour 12 (local noon)** so `toISOString().split("T")[0]` stays on the intended calendar day across server TZ offsets. Regression: `tests/projectDates.test.ts`.
+## Principle: an attempted-but-empty research result must be CACHED
+Any fallback that spends API credits must persist a marker (e.g. `strategyResearchedAt`) even when it returns nothing, so a re-apply doesn't re-spend. A later document upload that rebuilds the facts blob naturally clears the marker (intentional retry). A pure predicate decides "research or not" so it can be unit-tested without network/DB.
+**Why:** the first version re-queried Perplexity/Anthropic on every re-apply because only non-empty results were saved.
 
-## Gotcha: SEC EDGAR full-text search matches the WRONG filer
-Full-text EDGAR search returns any filing that *mentions* the name, not the company's own. Resolve the registrant by CIK via the ticker registry (`resolveSecMatch`) then pull its own 10-K/20-F from the submissions API (`fetchFilingsByCik`); keep full-text only as fallback. `resolveSecMatch` confidence gate: accept an exact core-name match, or a *single* fuzzy hit; on multiple fuzzy hits return null so the caller falls back rather than guessing.
-**Why:** wrong-filer resolution silently fabricates a different company's financials.
+## Trap: automated tests run the FULL apply for synthetic tenants
+Integration tests that call `applyWhiteLabel` will trigger any live-API fallback for junk company names (30s+ timeouts, real credit spend, flakiness). Gate such fallbacks behind an env off-switch (`SKIP_STRATEGY_RESEARCH=1`) set on the Replit `test` workflow and in `.github/workflows/test.yml`; keep deterministic unit tests for the decision logic.
 
-## Gotcha: project dates are baked at RESEARCH time — recompute them at APPLY time
-`generateProjects` bakes synthetic start/end dates into the stored research blob (`white_label_configs.projects_data` / `ai_research_data`). `applyWhiteLabel` restores projects from that blob, so **re-applying an existing company keeps whatever dates were frozen when it was first researched** — a generation-time-only date fix does nothing for existing tenants. Fix: in the apply project-insert loop, recompute `startD`/`endD` from the project's status via `projectDatesForStatus(projStatus)` instead of reading `proj.startDate`/`proj.endDate`. Then every (re)apply yields current, status-consistent dates with no research re-run.
-**Why:** dates are the most visible "stale company" symptom and synthetic anyway; apply-time is the single source of truth.
+## Trap: re-apply rebuilds from the stored research blob
+`applyWhiteLabel` purges ~30 tables then re-seeds from the frozen research blob. Consequences:
+- Values baked at research time (e.g. project dates) are NOT refreshed by a generation-time-only fix — recompute them at APPLY time from status, anchored to `new Date()` (build at local noon so ISO date stays on the intended day).
+- Runtime-grown rows (interventions, agent activity) reset to the apply baseline and then regrow. Warn the user before re-applying.
 
-## Gotcha: re-apply rebuilds — runtime-grown rows are lost (they regrow)
-`applyWhiteLabel` calls `purgeConfigData()` (truncates ~30 tables) then re-seeds. A re-apply resets counts to the apply baseline (e.g. interventions ~12, not the 90 accumulated by the agent simulation). Those regrow at runtime. Tell the user before re-applying.
+## Trap: SEC EDGAR full-text search matches the WRONG filer
+Full-text search returns any filing that *mentions* the name. Resolve the registrant by CIK via the ticker registry, then pull its own 10-K/20-F; accept only an exact core-name match or a single fuzzy hit, else return null and fall back. Wrong-filer resolution silently fabricates another company's financials.
 
-## How to read the per-tenant table audit (what's "missing" vs normal)
-Counting rows by `config_id` for a tenant: many zeros are EXPECTED, not bugs.
-- **Runtime/usage tables** (fill from activity, not company setup): incidents, services, service_dependencies, deploy_gates, sops, agent_messages, agent_discussions, agent_patterns, chat_messages, conversations, dashboard_layouts, audit_trail, podcasts, research_jobs, uploaded_document_files (only if a doc was uploaded).
-- **`executive_insights` stays 0 by design**: applyWhiteLabel writes "leadership insights" into the `alerts` table (look for "Saved N leadership insights as alerts"), not `executive_insights`. The insights table is populated later by the runtime AI engine. Likewise epics/PIs show "Inserted 0 … Backfilled N from projects" — backfilled counts (epics, program_increments) are the real totals.
-- **Looks empty but data lives elsewhere**: `agent_memory` stores configId inside `metadata` JSON (config_id column is null — count by `metadata LIKE '%<cid>%'`); flat `kpis`/`risks` tables are unused — real data is in `division_kpis` / `division_risks` + `enterprise_risks`; `business_units` is unused — `divisions` is the equivalent (projects link via `businessUnitId` → division id).
-- **Genuine gap tied to the grounding/SEC bug**: `grounded_facts` NULL + empty `ticker` ⇒ `policies` / `capabilities` / `challenges` all 0 (they only populate from 10-K grounding at Phase Final). Only a FULL refresh (re-pull SEC + grounding) fills these; a quick re-apply cannot.
+## Trap: one oversized structured-output schema = empty grounded_facts
+Requesting the full grounding schema in a single structured call reliably fails "response did not match schema". Split into small parallel groups and merge with per-group degradation; risk factors sit deep in the 10-K so use a large context window.
 
-## Gotcha: tsx dev server has no hot-reload — restart before testing apply changes
-The app runs under tsx without watch, so editing `whiteLabelWizard.ts` does NOT affect the running server. Restart the "Start application" workflow before hitting `/api/internal/reapply`, or you'll test stale in-memory code (symptom: identical results after a code change).
+## How to read a per-tenant table audit (many zeros are EXPECTED)
+- Runtime/usage tables fill from activity, not setup (incidents, services, chat_messages, conversations, dashboard_layouts, audit_trail, podcasts, uploaded docs…).
+- Data often lives elsewhere than the obvious table: leadership insights → `alerts` (not `executive_insights`); epics/PIs are "backfilled from projects"; `agent_memory` keys configId inside `metadata` JSON; real KPI/risk data is in `division_*` + `enterprise_risks` (flat `kpis`/`risks` unused); `divisions` is the unit (not `business_units`).
 
-## Gotcha: the grounding schema is too big for jsonTool mode
-`extractGroundedFacts()` in `documentGrounding.ts` always failed "response did not match schema" when the full `GroundedFactsSchema` was requested in one call. Split into 4 small parallel groups (profile/financial/strategy/risk) via `runGroup` + `buildDocBlock(windowChars)` and merge, with graceful per-group degradation. Risk factors live deep in the 10-K → use a large window (≥150k chars).
-**Why:** one oversized structured-output schema is the single biggest cause of empty grounded_facts.
+## Trap: tsx dev server has no hot-reload
+Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.

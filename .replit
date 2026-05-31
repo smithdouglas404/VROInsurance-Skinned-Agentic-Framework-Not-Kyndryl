@@ -81,12 +81,12 @@ isValidation = true
 name = "test"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "TSX_TSCONFIG_PATH=tsconfig.test.json node --import tsx --test tests/*.test.ts"
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "SKIP_STRATEGY_RESEARCH=1 TSX_TSCONFIG_PATH=tsconfig.test.json node --import tsx --test tests/*.test.ts"
 
 [agent]
 mockupState = "FULLSTACK"

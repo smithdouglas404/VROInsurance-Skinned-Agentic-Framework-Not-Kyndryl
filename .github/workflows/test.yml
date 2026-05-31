@@ -23,6 +23,11 @@ jobs:
 
       - name: Run dashboard regression tests
         run: node --import tsx --test tests/*.test.ts
+        env:
+          # Don't let integration tests fire live Perplexity/Anthropic research
+          # (credit spend + 30s timeouts) for synthetic tenants. Parity with the
+          # Replit "test" workflow.
+          SKIP_STRATEGY_RESEARCH: "1"
 
   typecheck:
     name: TypeScript type check
