@@ -8553,12 +8553,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       const docTexts = persistedFiles.map(f => ({ filename: f.filename, text: f.text }));
 
-      const { extractGroundedFacts, saveGroundedFacts, applyGroundedFactsToDashboard, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
+      const { extractGroundedFacts, saveGroundedFacts, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
+      const { enrichWhiteLabelData } = await import("./whiteLabelEnrichment");
       const facts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);
       await saveGroundedFacts(configId, facts);
 
       const overrideResult = await overrideConfigWithGroundedFacts(configId);
-      const insertResult = cfgRows[0].appliedAt ? await applyGroundedFactsToDashboard(configId) : { inserted: {} };
+      const insertResult = cfgRows[0].appliedAt ? await enrichWhiteLabelData(configId) : { inserted: {} };
 
       res.json({ success: true, facts, overridden: overrideResult.overridden, inserted: insertResult.inserted });
     } catch (error: any) {

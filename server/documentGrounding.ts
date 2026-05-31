@@ -19,7 +19,7 @@ import {
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 
-const anthropic = createAnthropic({
+export const anthropic = createAnthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
 });
@@ -237,7 +237,7 @@ const GroupFinancialSchema = z.object({
   financialKpis: z.array(FinKpiSchema),
   climateMetrics: z.array(ClimateSchema),
 });
-const GroupStrategySchema = z.object({
+export const GroupStrategySchema = z.object({
   policies: z.array(PolicySchema),
   capabilities: z.array(CapabilitySchema),
   challenges: z.array(ChallengeSchema),
@@ -475,7 +475,7 @@ export async function overrideConfigWithGroundedFacts(configId: string): Promise
   return { overridden, facts };
 }
 
-function emptyGroundedFacts(): GroundedFacts {
+export function emptyGroundedFacts(): GroundedFacts {
   return {
     source: "researched",
     extractedAt: new Date().toISOString(),
@@ -494,156 +494,19 @@ function emptyGroundedFacts(): GroundedFacts {
 }
 
 /**
- * Fallback research for the strategy tables (policies / capabilities / challenges)
- * when document grounding produced none. Honors the source chain the user asked
- * for: documents → Perplexity → Anthropic. Perplexity supplies fresh, sourced
- * web context; Anthropic structures it (and, when Perplexity is unavailable,
- * supplies the facts from its own knowledge of the named company).
- *
- * Never fabricates — the prompt instructs the model to return empty arrays for
- * any category it cannot tie to THIS specific company with confidence.
- */
-export async function researchStrategyFacts(
-  companyName: string,
-  industry?: string,
-): Promise<{
-  policies: GroundedFacts["policies"];
-  capabilities: GroundedFacts["capabilities"];
-  challenges: GroundedFacts["challenges"];
-  source: string;
-}> {
-  const empty = { policies: [], capabilities: [], challenges: [], source: "none" };
-
-  // Hard off-switch for automated tests / CI: the integration tests run a full
-  // applyWhiteLabel for synthetic tenants, which would otherwise fire live
-  // Perplexity + Anthropic calls (30s+ timeouts, real credit spend) for junk
-  // company names. The caller still records the attempt marker, so behavior is
-  // identical to a real empty research result.
-  if (process.env.SKIP_STRATEGY_RESEARCH === "1") {
-    return empty;
-  }
-
-  const ctxLabel = industry ? `${companyName} (${industry})` : companyName;
-
-  // 1) Try Perplexity for fresh, sourced web context.
-  let webContext = "";
-  let source = "anthropic-knowledge";
-  try {
-    const { askPerplexityDirect } = await import("./perplexityClient");
-    const ppx = await askPerplexityDirect(
-      `For ${ctxLabel}, provide three things with specific, sourced facts:
-1) REGULATORY FRAMEWORKS & POLICIES the company is subject to (e.g. IFRS 17, Solvency II, GDPR, SOX, NAIC model laws). For each: the framework name, the regulator/provider, and what it governs.
-2) STRATEGIC CAPABILITIES, PLATFORMS or PROGRAMS the company has built or is building (digital platforms, data/AI capabilities, transformation programs). For each: name, a short description, and the owner/team if known.
-3) KEY BUSINESS CHALLENGES the company faces. For each: the problem, the solution/approach the company is taking, and any target metric.`
-    );
-    if (ppx?.content) {
-      webContext = ppx.content;
-      source = "perplexity";
-      console.log(`[StrategyResearch] Perplexity returned ${webContext.length} chars for ${companyName}`);
-    } else {
-      console.log(`[StrategyResearch] Perplexity unavailable for ${companyName} — falling back to Anthropic knowledge`);
-    }
-  } catch (e: any) {
-    console.warn(`[StrategyResearch] Perplexity call failed for ${companyName}: ${e.message} — falling back to Anthropic knowledge`);
-  }
-
-  // 2) Structure with Anthropic (Haiku → Sonnet). With no web context the model
-  //    uses its own knowledge of the named company.
-  const system = `You are a corporate strategy analyst. Produce ONLY real, well-established facts about the named company. ${
-    webContext
-      ? "Use the supplied research as your primary source."
-      : "Use your own knowledge of this specific company."
-  } Never invent regulatory frameworks, capabilities, or challenges you are not confident apply to THIS company. If you genuinely cannot identify real items for a category, return an empty array for it.`;
-  const prompt = `Company: ${ctxLabel}
-${webContext ? `\nRESEARCH CONTEXT:\n${webContext}\n` : ""}
-Extract the company's regulatory policies, strategic capabilities, and key business challenges as structured data.`;
-
-  for (const model of ["claude-haiku-4-5", "claude-sonnet-4-5"]) {
-    try {
-      const { object } = await generateObject({
-        model: anthropic(model),
-        schema: GroupStrategySchema,
-        system,
-        prompt,
-        maxOutputTokens: 4000,
-      });
-      const policies = object.policies ?? [];
-      const capabilities = object.capabilities ?? [];
-      const challenges = object.challenges ?? [];
-      console.log(
-        `[StrategyResearch] ${companyName}: ${policies.length} policies, ${capabilities.length} capabilities, ${challenges.length} challenges (source=${source}, model=${model})`,
-      );
-      return { policies, capabilities, challenges, source };
-    } catch (e: any) {
-      console.warn(`[StrategyResearch] ${model} extraction failed for ${companyName}: ${e.message}`);
-    }
-  }
-  return empty;
-}
-
-/**
- * Decide whether to run the Perplexity→Anthropic strategy-fact fallback.
- * Pure so it can be unit-tested without network/DB. We research only when there
- * are no strategy facts AND no prior attempt marker — the marker (set even on an
- * empty result) is what prevents re-spending research credits on every re-apply.
- */
-export function shouldResearchStrategy(facts: GroundedFacts | null): boolean {
-  if (facts?.strategyResearchedAt) return false;
-  if (!facts) return true;
-  const has =
-    (facts.policies?.length ?? 0) > 0 ||
-    (facts.capabilities?.length ?? 0) > 0 ||
-    (facts.challenges?.length ?? 0) > 0;
-  return !has;
-}
-
-/**
  * After applyWhiteLabel completes, populate the 8 tables that the wizard skips:
  * policies, capabilities, challenges, climateMetrics, enterpriseRisks,
  * external influence dependencies, podcasts (from quotes), and overrides
  * companyOverview executives.
+ *
+ * Pure consumer of grounded_facts — the strategy-fact research fallback that
+ * fills empty policies/capabilities/challenges lives in the White-Label Data
+ * Enrichment Service (`enrichWhiteLabelData`), which runs it before calling this.
  */
 export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   inserted: Record<string, number>;
 }> {
-  let facts = await getGroundedFacts(configId);
-
-  // Fallback chain (documents → Perplexity → Anthropic): if document grounding
-  // produced no strategy facts, research them so policies/capabilities/challenges
-  // are never left empty just because the company had no uploaded 10-K. The
-  // attempt is persisted back into grounded_facts (with a `strategyResearchedAt`
-  // marker, even when the research came back empty) so we never re-spend research
-  // credits on a later re-apply. A future document upload rebuilds grounded_facts
-  // and clears the marker, re-enabling the fallback as an intentional retry.
-  if (shouldResearchStrategy(facts)) {
-    const cfgRows = await db
-      .select({ companyName: whiteLabelConfigs.companyName, industry: whiteLabelConfigs.industry })
-      .from(whiteLabelConfigs)
-      .where(eq(whiteLabelConfigs.id, configId));
-    const companyName = cfgRows[0]?.companyName;
-    if (companyName) {
-      const researched = await researchStrategyFacts(companyName, cfgRows[0]?.industry ?? undefined);
-      const base = facts ?? emptyGroundedFacts();
-      const found =
-        researched.policies.length || researched.capabilities.length || researched.challenges.length;
-      facts = {
-        ...base,
-        policies: researched.policies.length ? researched.policies : base.policies,
-        capabilities: researched.capabilities.length ? researched.capabilities : base.capabilities,
-        challenges: researched.challenges.length ? researched.challenges : base.challenges,
-        source: found && base.source ? `${base.source}+${researched.source}` : found ? researched.source : base.source,
-        strategyResearchedAt: new Date().toISOString(),
-      };
-      // Always persist — even an empty result records the attempt so re-applies
-      // don't re-query the research APIs.
-      await saveGroundedFacts(configId, facts);
-      console.log(
-        found
-          ? `[ApplyGrounded] Filled strategy facts via ${researched.source} research for "${companyName}" (no document grounding)`
-          : `[ApplyGrounded] Strategy research returned nothing for "${companyName}" — marked attempted to avoid re-spending credits`,
-      );
-    }
-  }
+  const facts = await getGroundedFacts(configId);
 
   if (!facts) return { inserted: {} };
 

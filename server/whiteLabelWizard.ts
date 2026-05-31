@@ -18,6 +18,7 @@ import type { XaiProvider } from "@ai-sdk/xai";
 import { generateObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
+import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
@@ -949,52 +950,9 @@ function computeDependencies(projects: Array<{id: string; divisionId: string; ty
   return deps;
 }
 
-// Project start/end dates anchored to the CURRENT date (never a fixed past year)
-// and made consistent with the project's status, so a freshly skinned company shows
-// a realistic in-flight portfolio: completed projects end in the recent past, active
-// ones span "now", delayed/at-risk ones end soon. Spec: datacollection template §11.7-11.8.
-export function projectDatesForStatus(status: string): { startDate: Date; endDate: Date } {
-  const now = new Date();
-  // hour 12 (local noon) keeps `toISOString().split("T")[0]` on the intended
-  // calendar day regardless of the server timezone offset.
-  const at = (months: number) => new Date(now.getFullYear(), now.getMonth() + months, 1 + Math.floor(Math.random() * 27), 12);
-  const rnd = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
-  switch ((status || "").toLowerCase().trim()) {
-    case "completed":
-      return { startDate: at(-rnd(24, 32)), endDate: at(-rnd(1, 6)) };
-    case "delayed":
-      return { startDate: at(-rnd(18, 26)), endDate: at(rnd(1, 5)) };
-    case "at-risk":
-      return { startDate: at(-rnd(12, 18)), endDate: at(rnd(2, 9)) };
-    default: // active / planning / others — span the present
-      return { startDate: at(-rnd(4, 15)), endDate: at(rnd(6, 20)) };
-  }
-}
-
-// Re-projects a milestone's target date from its ORIGINAL project window onto the
-// project's recomputed (current) window, preserving the relative position within
-// the project so milestones never fall outside the freshly-anchored timeline.
-// Falls back to `fallbackFrac` when the original window or target is unusable.
-export function remapDateToWindow(
-  target: Date | string | null | undefined,
-  oldStart: Date,
-  oldEnd: Date,
-  newStart: Date,
-  newEnd: Date,
-  fallbackFrac: number,
-): Date {
-  const newSpan = Math.max(1, newEnd.getTime() - newStart.getTime());
-  let frac = fallbackFrac;
-  if (target != null) {
-    const t = new Date(target).getTime();
-    const oldSpan = oldEnd.getTime() - oldStart.getTime();
-    if (!Number.isNaN(t) && oldSpan > 0) {
-      frac = (t - oldStart.getTime()) / oldSpan;
-    }
-  }
-  frac = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 0.5));
-  return new Date(newStart.getTime() + newSpan * frac);
-}
+// Apply-time date currency (projectDatesForStatus / remapDateToWindow) now lives
+// in the White-Label Data Enrichment Service (./whiteLabelEnrichment) and is
+// imported at the top of this file.
 
 function generateProjects(divisions: DivisionData[], currency: string, industry: string, reportProjects?: Array<{name: string; description: string; budget?: string; priority?: string; division?: string; features?: string[]; source?: string; type?: string}>): ResearchResult["projects"] {
   const templates = matchIndustryTemplates(industry);
@@ -5275,11 +5233,12 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   const richAlertTotal = research.richAlerts?.length || 0;
   const compBenchTotal = research.competitorBenchmarks?.length || 0;
 
-  // PHASE FINAL: Apply grounded facts to populate the 8 tables that the wizard skips
+  // PHASE FINAL: White-Label Data Enrichment Service — research-fallback any
+  // missing strategy facts, then apply grounded facts to the 8 tables the wizard
+  // skips. Single entry point so the apply and re-apply paths behave identically.
   let groundingInserted: Record<string, number> = {};
   try {
-    const { applyGroundedFactsToDashboard } = await import("./documentGrounding");
-    const result = await applyGroundedFactsToDashboard(configId);
+    const result = await enrichWhiteLabelData(configId);
     groundingInserted = result.inserted;
     const totalGrounded = Object.values(groundingInserted).reduce((a, b) => a + b, 0);
     if (totalGrounded > 0) {

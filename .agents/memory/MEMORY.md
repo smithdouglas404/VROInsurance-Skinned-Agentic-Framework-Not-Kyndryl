@@ -1,1 +1,1 @@
-- [White-label onboarding](white-label-onboarding.md) — durable principles & traps: never leave a table empty (research fallback, no fabrication), cache empty research attempts, re-apply rebuilds from frozen blob, EDGAR wrong-filer, gate live-API fallbacks off in tests.
+- [White-label onboarding](white-label-onboarding.md) — make a NEW tenant come out fully populated: research fallback (never fabricate), cache empty attempts, recompute dates at apply, one enrichment service, EDGAR filer traps.

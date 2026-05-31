@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { shouldResearchStrategy } from '../server/documentGrounding.ts';
-import type { GroundedFacts } from '../server/documentGrounding.ts';
+import { shouldResearchStrategy } from '../server/whiteLabelEnrichment.ts';
+import type { GroundedFacts } from '../server/whiteLabelEnrichment.ts';
 
 function facts(overrides: Partial<GroundedFacts> = {}): GroundedFacts {
   return {

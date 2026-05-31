@@ -37,5 +37,10 @@ Requesting the full grounding schema in a single structured call reliably fails 
 - Runtime/usage tables fill from activity, not setup (incidents, services, chat_messages, conversations, dashboard_layouts, audit_trail, podcasts, uploaded docs…).
 - Data often lives elsewhere than the obvious table: leadership insights → `alerts` (not `executive_insights`); epics/PIs are "backfilled from projects"; `agent_memory` keys configId inside `metadata` JSON; real KPI/risk data is in `division_*` + `enterprise_risks` (flat `kpis`/`risks` unused); `divisions` is the unit (not `business_units`).
 
+## Convention: one enrichment service is the apply entry point
+Apply-time enrichment (date-currency helpers + strategy-fact fallback + grounded-facts application) is consolidated in `server/whiteLabelEnrichment.ts`, exposing `enrichWhiteLabelData(configId)`. Both `applyWhiteLabel` Phase Final and the reapply endpoint call it. `applyGroundedFactsToDashboard` (in `documentGrounding.ts`) is now a PURE consumer of grounded_facts.
+**Why:** the user asked for "one clearly-named service" and the fallback + credit-marker semantics must live in exactly one place.
+**How to apply:** never call `applyGroundedFactsToDashboard` directly and never re-add research into it — route new grounded-apply paths through `enrichWhiteLabelData`.
+
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.

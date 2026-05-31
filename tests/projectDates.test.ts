@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { projectDatesForStatus, remapDateToWindow } from '../server/whiteLabelWizard.ts';
+import { projectDatesForStatus, remapDateToWindow } from '../server/whiteLabelEnrichment.ts';
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 
