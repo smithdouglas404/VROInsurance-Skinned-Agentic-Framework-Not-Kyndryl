@@ -49,3 +49,8 @@ Re-apply PURGES and reseeds projects, so AI work written straight to project row
 
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.
+
+## Tenant completeness bar — "done" means DENSITY, not ≥1 row per table
+A new (or remediated) tenant is only "fully populated" when it matches the DENSITY of the flagship tenants — AXA, Burns & McDonnell, WTW, Tokio Marine — not merely when every table has at least one row. The old §7 acceptance checks only proved existence, which let sparse tenants "pass". Full per-entity targets, per-unit ratios, and a copy-paste density-audit SQL live in `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` §12. Key ratios to enforce: 3–5 features/project, ~3 stories/feature, ~1 epic/project, 6–8 resources/project, 3–6 milestones/project, 2–4 dependencies/project, ≥3 KPIs/division, exactly 1 financials row/project, interventions in the hundreds+ (never <100). By-design zero (NOT a gap): the flat `kpis` table is never seeded — dashboards read `division_kpis`.
+**Why:** the user repeatedly had to re-explain that new companies must reach the same level as the flagships; the bar was never written down, only the existence checks were.
+**How to apply:** after onboarding (or before declaring any tenant done), run the §12 density audit; backfill anything below bar rather than lowering the bar. Realism is NOT completeness — the project-realism pass projects realistic numbers but adds no volume (can't turn 22 projects into 40); bring a tenant to the density bar FIRST, then run realism over the full portfolio.

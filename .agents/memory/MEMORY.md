@@ -1,2 +1,3 @@
 - [White-label onboarding](white-label-onboarding.md) — making a NEW tenant come out fully populated: never-fabricate research fallback, recompute dates at apply, one enrichment service, EDGAR filer traps.
 - [Credit-safe AI enrichment](white-label-onboarding.md) — "run once then replay": cache AI output in grounded_facts (survives purge), mark + replay on re-apply, leave unmarked on failure to retry.
+- [Tenant completeness bar](white-label-onboarding.md) — "done" = matching DENSITY of flagships (AXA/Burns/WTW/Tokio), not ≥1 row/table; realism adds no volume; see doc §12 for ratios + audit SQL.

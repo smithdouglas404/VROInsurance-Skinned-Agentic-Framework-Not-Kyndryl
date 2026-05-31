@@ -318,3 +318,96 @@ These are real wizard behaviours that the operator should expect — they are no
 5. **Grounded `financialKpis` may be empty-shaped.** `extractGroundedFacts` sometimes returns `financialKpis` items where `metric` and `value` are undefined (only `unit` is filled). This is harmless — those rows are not consumed by the seed — but it makes `GET /api/white-label/grounded-facts/:id` look noisier than it is.
 6. **Path A's auto-apply has already happened by the time `research-jobs/:jobId` returns `completed`.** Do **not** call `POST /api/white-label/apply/:id` after Path A; you'll trigger a 409. Go straight to Phase 6 (branding) and Phase 7 (activate).
 7. **Climate tiles can render even when `climate_metrics` is empty.** The Sustainability page reads from `useClimateData()` which composes data from `climate_metrics` plus the tenant's `aiResearchData` JSON. So a 0-row `climate_metrics` table does not necessarily mean the Sustainability page is broken — visually inspect before declaring §7.4 a fail.
+
+---
+
+## 12. Completeness bar (definition of done — DENSITY, not just existence)
+
+> **Why this section exists.** The §7 acceptance checks only verify that every
+> table has *at least one* row (every division has ≥1 KPI/OKR/risk, every project
+> has a division). That lets a tenant "pass" while still being half-empty compared
+> to the flagship demos. **A new tenant is not done until it matches the DENSITY of
+> the reference tenants.** This is non-negotiable: every current and future company
+> must be brought to these levels.
+
+### Reference tenants (the bar)
+
+The fully-populated flagships are **AXA**, **Burns & McDonnell**, **WTW**, and
+**Tokio Marine**. Onboarding density targets are derived from them. (A smaller
+company can have fewer divisions/projects, but the **per-unit ratios** below must
+still hold — a 10-division company should land ~3–5 KPIs *per division*, ~3–5
+features *per project*, etc.)
+
+| Entity | Leaders' band | Per-unit rule (this is what to enforce) |
+|---|---|---|
+| `divisions` | 6–31 | Cover every reporting segment + its key child divisions |
+| `division_kpis` | 30–110 | **≥3 per division** |
+| `division_okrs` | 6–31 | **≥1 per division** |
+| `division_risks` | 14–32 | **≥1 per division** (≥2 preferred) |
+| `projects` | 40–64 | **≥1 per division**, target ≥40 for a large enterprise |
+| `features` | 157–250 | **3–5 per project** |
+| `stories` | 431–860 | **~3 per feature** |
+| `tasks` | 792–2112 | **~2 per story** |
+| `epics` | 40–75 | **~1 per project** |
+| `program_increments` | 4–6 | 4–6 total |
+| `arts` | 4–8 | ≥1 per value stream |
+| `value_streams` | 3–6 | ≥3 |
+| `portfolios` | 4–5 | ≥1 |
+| `sprints` | 5–7 | ≥5 |
+| `teams` | 12–23 | ≥1 per ART |
+| `okrs` (company) | ≥5 | **≥5 OKRs, each with ≥3 `key_results`** |
+| `key_results` | 129–238 | ≥3 per company OKR |
+| `enterprise_risks` | 5–11 | **≥5** + populated `enterprise_risk_categories` |
+| `risks` (project-level) | 131–300 | ≥1 per active project (leaders run ~3–5/project) |
+| `interventions` | 4k–21k | **Never < a few hundred** — this is the AIOps action history; a near-zero count (e.g. Chubb's 17) reads as a dead demo |
+| `dependencies` | 76–205 | **2–4 per project** |
+| `resources` | 304–409 | **6–8 per project** |
+| `milestones` | 179–285 | **3–6 per project** |
+| `project_financials` | = project count | **exactly 1 per project** |
+| `project_metrics` | 61–66 | ≥1 per project |
+| `strategic_themes` | 3–5 | 3–7 |
+| `capabilities` | 14–18 | ≥1 per epic where the source discloses it |
+| `benchmarks` | 8–31 | ~28 peer rows |
+| `climate_metrics` | varies | present wherever the filing discloses ESG data |
+| `business_cases` | 6–13 | top 6+ projects |
+| `executive_insights` | 4–14 | **≥4** (accrue via the leadership-insight seed / chat flow) |
+| `alerts` | 1–29 | ≥5 |
+| `vro_metrics` | 18 | 18 (constant — fine everywhere) |
+
+**Known by-design zeros (NOT gaps):** the flat `kpis` table is never populated by
+the wizard (dashboards read `division_kpis` — see §5(c)). Do not treat `kpis = 0`
+as a failure.
+
+### Realism ≠ completeness
+
+The credit-safe **project-realism pass** (`server/whiteLabelEnrichment.ts`,
+`ensureProjectRealism`) makes the *numbers* on existing projects look real
+(budgets, ROI, scope, velocity, OKRs). It **does not add missing volume** — it
+cannot turn 22 projects into 40, or 6 dependencies into 80. Sequence it correctly:
+**first populate the portfolio to the density bar above, then run realism** so the
+realistic numbers are projected over a full portfolio.
+
+### Density audit (run after §7, before declaring done)
+
+```sql
+-- Replace :cfg with the tenant's config_id. Any row flagged BELOW BAR must be backfilled.
+WITH c AS (SELECT :cfg::text AS id)
+SELECT 'projects'      t, (SELECT count(*) FROM projects      WHERE config_id=(SELECT id FROM c)) n, '>=1 per division, ~40+' rule
+UNION ALL SELECT 'features',            (SELECT count(*) FROM features            WHERE config_id=(SELECT id FROM c)), '3-5 per project'
+UNION ALL SELECT 'stories',             (SELECT count(*) FROM stories             WHERE config_id=(SELECT id FROM c)), '~3 per feature'
+UNION ALL SELECT 'tasks',               (SELECT count(*) FROM tasks               WHERE config_id=(SELECT id FROM c)), '~2 per story'
+UNION ALL SELECT 'epics',               (SELECT count(*) FROM epics               WHERE config_id=(SELECT id FROM c)), '~1 per project'
+UNION ALL SELECT 'dependencies',        (SELECT count(*) FROM dependencies        WHERE config_id=(SELECT id FROM c)), '2-4 per project'
+UNION ALL SELECT 'resources',           (SELECT count(*) FROM resources           WHERE config_id=(SELECT id FROM c)), '6-8 per project'
+UNION ALL SELECT 'milestones',          (SELECT count(*) FROM milestones          WHERE config_id=(SELECT id FROM c)), '3-6 per project'
+UNION ALL SELECT 'project_financials',  (SELECT count(*) FROM project_financials  WHERE config_id=(SELECT id FROM c)), '=1 per project'
+UNION ALL SELECT 'interventions',       (SELECT count(*) FROM interventions       WHERE config_id=(SELECT id FROM c)), 'hundreds+ (never <100)'
+UNION ALL SELECT 'enterprise_risks',    (SELECT count(*) FROM enterprise_risks    WHERE config_id=(SELECT id FROM c)), '>=5'
+UNION ALL SELECT 'executive_insights',  (SELECT count(*) FROM executive_insights  WHERE config_id=(SELECT id FROM c)), '>=4'
+UNION ALL SELECT 'division_kpis',       (SELECT count(*) FROM division_kpis       WHERE config_id=(SELECT id FROM c)), '>=3 per division'
+ORDER BY t;
+```
+
+An onboarding (or a remediation of an existing tenant) is **done** only when every
+row of this audit meets its rule. If a tenant falls short, the fix is to re-run the
+seed depth — not to lower the bar.
