@@ -399,17 +399,22 @@ function serviceHeadroom(svc: Service): number {
   return clamp01(base * statusFactor);
 }
 
-function serviceHref(serviceId: string): string {
-  return `/observability?service=${encodeURIComponent(serviceId)}`;
+// Single source of truth for the Observability drill-down route. Must match a
+// registered route in client/src/App.tsx (asserted in tests/businessCaseAiops.test.ts).
+// OperationalHealthPage owns the service/incident/deploy-gate detail surface.
+export const OBSERVABILITY_DRILL_ROUTE = '/operational-health';
+
+export function serviceHref(serviceId: string): string {
+  return `${OBSERVABILITY_DRILL_ROUTE}?service=${encodeURIComponent(serviceId)}`;
 }
-function incidentHref(incidentId: string): string {
-  return `/observability?incident=${encodeURIComponent(incidentId)}`;
+export function incidentHref(incidentId: string): string {
+  return `${OBSERVABILITY_DRILL_ROUTE}?incident=${encodeURIComponent(incidentId)}`;
 }
-function deployGateHref(gateId: string): string {
-  return `/observability?gate=${encodeURIComponent(gateId)}`;
+export function deployGateHref(gateId: string): string {
+  return `${OBSERVABILITY_DRILL_ROUTE}?gate=${encodeURIComponent(gateId)}`;
 }
-function projectHref(projectId: string): string {
-  return `/projects/${encodeURIComponent(projectId)}`;
+export function projectHref(projectId: string): string {
+  return `/project/${encodeURIComponent(projectId)}`;
 }
 
 // Bucket recent incidents into a 12-week-back utilization sparkline; each

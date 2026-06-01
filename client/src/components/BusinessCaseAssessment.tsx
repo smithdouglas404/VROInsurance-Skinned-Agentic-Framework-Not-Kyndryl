@@ -1292,7 +1292,7 @@ export function BusinessCaseAssessment() {
                                     Link projects <ArrowRight size={12} />
                                   </a>
                                   <a
-                                    href="/observability"
+                                    href="/operational-health"
                                     className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded border border-muted-foreground text-muted-foreground hover:bg-muted transition-colors"
                                     data-testid="link-aiops-open-observability"
                                   >
@@ -1328,7 +1328,7 @@ export function BusinessCaseAssessment() {
                                       </p>
                                       <div className="flex items-center gap-2 mt-2">
                                         <a
-                                          href="/observability"
+                                          href="/operational-health"
                                           className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-amber-700 text-amber-900 hover:bg-amber-100"
                                           data-testid="link-aiops-assign-services"
                                         >
