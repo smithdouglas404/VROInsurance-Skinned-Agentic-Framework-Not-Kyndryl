@@ -689,10 +689,13 @@ export default function GovernanceDashboard() {
                         </div>
                         <span className="font-semibold text-sm text-gray-900 truncate">{cat.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold">
                         {high > 0 && <span className="text-red-600">● {high} high</span>}
                         {med > 0 && <span className="text-amber-600">● {med} med</span>}
                         {low > 0 && <span className="text-green-600">● {low} low</span>}
+                        {high === 0 && med === 0 && low === 0 && (
+                          <span className="text-gray-400 font-normal">No active risks</span>
+                        )}
                       </div>
                     </div>
                   );
