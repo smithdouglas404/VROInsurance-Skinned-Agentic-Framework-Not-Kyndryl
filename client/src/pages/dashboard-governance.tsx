@@ -26,6 +26,7 @@ import { useCompanyConfig } from '@/lib/company-config-context';
 import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
+import { FitText } from '@/components/FitText';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { useQuery } from '@tanstack/react-query';
@@ -356,11 +357,11 @@ function AgentKpiTile({
   return (
     <DashboardSurface compact testId={testId}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wide text-gray-500">{label}</p>
-          <p className={cn('text-2xl font-semibold tracking-tight mt-0.5', valueColor)} data-testid={testId ? `${testId}-value` : undefined}>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] uppercase tracking-wide text-gray-500 min-h-[28px] leading-tight">{label}</p>
+          <FitText className={cn('font-semibold tracking-tight mt-0.5', valueColor)} maxFontSize={24} data-testid={testId ? `${testId}-value` : undefined}>
             {value}
-          </p>
+          </FitText>
         </div>
         {icon && <div className="text-gray-300 flex-shrink-0">{icon}</div>}
       </div>

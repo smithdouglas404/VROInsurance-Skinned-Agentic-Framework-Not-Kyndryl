@@ -41,6 +41,7 @@ import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import { agentColors } from '@/lib/designTokens';
+import { FitText } from '@/components/FitText';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -353,9 +354,9 @@ export default function FinOpsDashboard() {
                 <Card className="relative transition-shadow" data-testid="metric-budget">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Total Budget</p>
-                        <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</p>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</FitText>
                       </div>
                       <DollarSign className="h-8 w-8 text-blue-200" />
                     </div>
@@ -365,9 +366,9 @@ export default function FinOpsDashboard() {
                 <Card className="transition-shadow" data-testid="metric-spend">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">YTD Spend</p>
-                        <p className="text-2xl font-bold text-green-600">{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</p>
+                        <FitText className="font-bold text-green-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</FitText>
                       </div>
                       <TrendingUp className="h-8 w-8 text-green-200" />
                     </div>
@@ -377,9 +378,9 @@ export default function FinOpsDashboard() {
                 <Card className="relative transition-shadow" data-testid="metric-forecast">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Forecast</p>
-                        <p className={`text-2xl font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatMoney(Number(totalForecast) || 0)}</p>
+                        <FitText className={`font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`} maxFontSize={24}>{formatMoney(Number(totalForecast) || 0)}</FitText>
                       </div>
                       <BarChart3 className="h-8 w-8 text-amber-200" />
                     </div>
@@ -391,9 +392,9 @@ export default function FinOpsDashboard() {
                 <Card className="transition-shadow" data-testid="metric-savings">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Savings Identified</p>
-                        <p className="text-2xl font-bold text-purple-600">{formatMoney(Number(totalSavings) || 0)}</p>
+                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{formatMoney(Number(totalSavings) || 0)}</FitText>
                       </div>
                       <PieChart className="h-8 w-8 text-purple-200" />
                     </div>
@@ -403,9 +404,9 @@ export default function FinOpsDashboard() {
                 <Card className="relative transition-shadow" data-testid="metric-profit">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Group Profit</p>
-                        <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</p>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</FitText>
                       </div>
                       <Building2 className="h-8 w-8 text-blue-200" />
                     </div>
@@ -476,7 +477,7 @@ export default function FinOpsDashboard() {
                           style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
                         >
                           <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                          <p className="text-2xl font-bold" style={{ color: segment.color }}>{formatFinancial(segment.profit2024)}</p>
+                          <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(segment.profit2024)}</FitText>
                           {hasFinancialData(segment.changePercent) ? (
                             <div className="flex items-center gap-1 mt-1">
                               {(segment.changePercent ?? 0) >= 0 ? (

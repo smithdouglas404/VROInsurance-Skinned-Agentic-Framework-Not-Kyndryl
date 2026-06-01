@@ -19,6 +19,7 @@ import { AlertTriangle, Loader2, Sparkles } from 'lucide-react';
 import { AgentWidgetCard } from './AgentWidgetCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { FitText } from '@/components/FitText';
 
 // Inline `**bold**` → <strong> formatter so AI-emitted bullets like
 // "**Portfolio health:** 25 of 64 initiatives at-risk…" render with the
@@ -210,9 +211,9 @@ export function GenerativeWidget({
       const dir = object.kpi.direction;
       return (
         <div className="flex flex-col gap-1" data-testid={`${testId}-kpi`}>
-          <div className="text-3xl font-semibold text-gray-900 tracking-tight">
+          <FitText className="font-semibold text-gray-900 tracking-tight" maxFontSize={30}>
             {object.kpi.value || '—'}
-          </div>
+          </FitText>
           {object.kpi.delta && (
             <div
               className={cn(

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { componentSpecSchema, type ComponentBlock } from './componentSpec';
 import { AgentWidgetCard } from './AgentWidgetCard';
+import { FitText } from '@/components/FitText';
 
 /**
  * Non-RSC equivalent of Vercel's `streamUI`: opens a `streamObject` stream
@@ -85,7 +86,7 @@ function renderBlock(block: ComponentBlock, idx: number) {
         >
           <div className="text-xs font-medium uppercase tracking-wide opacity-80">{block.label}</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <div className="text-2xl font-semibold">{block.value}</div>
+            <FitText className="font-semibold min-w-0 flex-1" maxFontSize={24}>{block.value}</FitText>
             {block.delta && (
               <div className="text-xs flex items-center gap-1 opacity-90">
                 {block.direction === 'up' && <ChevronUp className="h-3 w-3" />}
