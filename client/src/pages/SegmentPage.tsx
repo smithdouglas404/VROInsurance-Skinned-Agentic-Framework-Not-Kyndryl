@@ -730,70 +730,14 @@ export default function SegmentPage() {
                         <p className="font-medium">{alert.title}</p>
                         <p className="text-sm text-gray-600 mt-1">{alert.description}</p>
                         <div className="flex gap-2 mt-2">
-                          {alert.actions.map((action, i) => (
-                            <Button 
-                              key={i} 
-                              size="sm" 
-                              variant={action.type === "primary" ? "default" : "outline"} 
-                              style={action.type === "primary" ? { backgroundColor: division.color || '#666' } : {}}
-                              onClick={() => {
-                                const label = action.label;
-                                if (label === 'Open Risk Center') {
-                                  const cat = alert.title?.toLowerCase().includes('credit') ? 'credit'
-                                    : alert.title?.toLowerCase().includes('liquidity') ? 'liquidity'
-                                    : alert.title?.toLowerCase().includes('market') ? 'market'
-                                    : alert.title?.toLowerCase().includes('insurance') ? 'insurance'
-                                    : '';
-                                  setLocation(`/risk${cat ? `?highlight=${cat}` : ''}`);
-                                  return;
-                                }
-                                if (label === 'Generate Risk Report' || label === 'Export Analysis' || label === 'Schedule Review' || label === 'Schedule Triage') {
-                                  setRiskReportAlert(alert);
-                                  return;
-                                }
-                                if (label === 'View KPI Dashboard') { setLocation('/dashboard/finops'); return; }
-                                if (label === 'View OKR Status') { setLocation('/dashboard/okr'); return; }
-                                if (label === 'View Resource Map' || label === 'WSJF Prioritization' || label === 'Capacity Report') { setLocation('/dashboard/planning'); return; }
-                                if (label === 'View At-Risk Projects' || label === 'View Projects' || label === 'View Project') {
-                                  const desc = alert.description || '';
-                                  const afterColon = desc.split(/:\s*/).slice(1).join(': ');
-                                  const cleaned = afterColon.replace(/\s+and\s+\d+\s+more\.?\s*$/i, '').replace(/\.\s*$/, '');
-                                  const namesFromDesc = cleaned
-                                    ? cleaned.split(/,\s*/).map(s => s.trim()).filter(Boolean)
-                                    : [];
-                                  const matched = namesFromDesc
-                                    .map(n => {
-                                      const lower = n.toLowerCase();
-                                      return (
-                                        enrichedProjects.find(p => p.name.toLowerCase() === lower) ||
-                                        enrichedProjects.find(p => p.name.toLowerCase().startsWith(lower)) ||
-                                        enrichedProjects.find(p => lower.startsWith(p.name.toLowerCase()))
-                                      );
-                                    })
-                                    .filter((p): p is NonNullable<typeof p> => !!p);
-                                  if (matched.length === 1) {
-                                    handleDrillDown('project', matched[0].id);
-                                    return;
-                                  }
-                                  // Multiple (or zero parsed) matches → switch to the Projects tab
-                                  // on this same segment page so the user sees the in-context list.
-                                  setActiveTab('projects');
-                                  if (matched.length > 1) {
-                                    setStageFilter('all');
-                                  }
-                                  setTimeout(() => {
-                                    document.querySelector('[data-testid="tab-projects"]')
-                                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                  }, 50);
-                                  return;
-                                }
-                                setRiskReportAlert(alert);
-                              }}
-                              data-testid={`alert-action-${alert.id}-${i}`}
-                            >
-                              {action.label}
-                            </Button>
-                          ))}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setRiskReportAlert(alert)}
+                            data-testid={`alert-action-details-${alert.id}`}
+                          >
+                            Details
+                          </Button>
                         </div>
                       </div>
                       <Badge variant="outline">{alert.confidence}% confidence</Badge>
