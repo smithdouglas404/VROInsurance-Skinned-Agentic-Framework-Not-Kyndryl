@@ -509,6 +509,7 @@ export interface IStorage {
   getDivision(id: string): Promise<Division | undefined>;
   createDivision(division: InsertDivision): Promise<Division>;
   getDivisionKpis(divisionId: string): Promise<DivisionKpi[]>;
+  getDivisionKpisByConfig(configId: string): Promise<DivisionKpi[]>;
   createDivisionKpi(kpi: InsertDivisionKpi): Promise<DivisionKpi>;
   getDivisionOkrs(divisionId: string): Promise<DivisionOkr[]>;
   createDivisionOkr(okr: InsertDivisionOkr): Promise<DivisionOkr>;
@@ -2411,6 +2412,10 @@ export class DatabaseStorage implements IStorage {
 
   async getDivisionKpis(divisionId: string): Promise<DivisionKpi[]> {
     return await db.select().from(divisionKpis).where(eq(divisionKpis.divisionId, divisionId));
+  }
+
+  async getDivisionKpisByConfig(configId: string): Promise<DivisionKpi[]> {
+    return await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
   }
 
   async createDivisionKpi(kpi: InsertDivisionKpi): Promise<DivisionKpi> {

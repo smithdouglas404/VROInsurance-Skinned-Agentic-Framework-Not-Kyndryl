@@ -3712,6 +3712,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         businessUnitId as string | undefined,
         cfgId,
       );
+      // The flat `kpis` table is empty by design for white-label tenants
+      // (dashboards read `division_kpis`). When it has no rows for this tenant,
+      // surface the real, sourced division KPIs so the panel isn't empty.
+      if (allKpis.length === 0 && !projectId && !businessUnitId) {
+        const divKpis = await storage.getDivisionKpisByConfig(cfgId);
+        if (divKpis.length) {
+          const { mapDivisionKpiToDbKpi } = await import("./kpiMapping");
+          return res.json({ kpis: divKpis.map(mapDivisionKpiToDbKpi) });
+        }
+      }
       res.json({ kpis: allKpis });
     } catch (error: any) {
       console.error("Get KPIs error:", error);

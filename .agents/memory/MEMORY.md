@@ -6,3 +6,4 @@
 - [Business-case risk](business-case-risk.md) — risk derives from project DELIVERY HEALTH, never priority; recompute at apply + backfill; skip unknown anchors (no fabrication); spread not all-high.
 - [Project date currency](project-date-currency.md) — OPEN projects must finish in the future; re-anchor at apply via projectDatesForStatus; milestones stay inside their project window even when the window didn't change.
 - [AI-gateway schema complexity](ai-gateway-schema-complexity.md) — generateObject against the AI-integration gateway rejects schemas with many .optional() fields ("Schema is too complex" / aborts); make fields required, reconcile downstream.
+- [Placeholder names + KPI source](placeholder-and-kpi-source.md) — all grounded ceo/cfo/cro writes must filter "Not specified" placeholders (3 paths); KPI panel must fall back from empty flat `kpis` to `division_kpis`.

@@ -968,7 +968,19 @@ export async function enrichWhiteLabelData(
     console.error(`[BusinessCaseRisk] recompute skipped (non-blocking): ${e.message}`);
   }
 
+  // Promote real, sourced leader names from leadershipInsights into ceo/cfo/cro
+  // when the 10-K grounding left placeholders ("Not specified in document").
+  // Deterministic, no AI.
+  let executivesBackfilled = 0;
+  try {
+    const { ensureTenantExecutives } = await import("./executiveBackfill");
+    const ex = await ensureTenantExecutives(configId);
+    executivesBackfilled = [ex.ceoSet, ex.cfoSet, ex.croSet].filter(Boolean).length;
+  } catch (e: any) {
+    console.error(`[Executives] backfill skipped (non-blocking): ${e.message}`);
+  }
+
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated, executivesBackfilled },
   };
 }

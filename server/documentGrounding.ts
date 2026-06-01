@@ -459,6 +459,22 @@ Only extract facts EXPLICITLY stated in the documents. If a section has no extra
  * regex rules `overrideConfigWithGroundedFacts` and `applyGroundedFactsToDashboard`
  * use, so override behaviour stays consistent. Exposed for regression tests.
  */
+const PLACEHOLDER_NAME_RE = /not\s+(specified|disclosed|available|stated|provided|listed|named|identified|in\s+document)|^(n\/?a|na|none|tbd|unknown|to\s+be\s+determined|null|—|-)$/i;
+
+/**
+ * True when a name string is a non-name placeholder ("Not specified in
+ * document", "Unknown", "N/A", blank). Used so 10-K grounding never overwrites
+ * a real, researched leader name with a placeholder, and placeholders never
+ * reach the UI. (A 10-K names officers by reference to the proxy, so the parser
+ * legitimately returns "not specified" — that must not clobber good research.)
+ */
+export function isPlaceholderName(name?: string | null): boolean {
+  if (!name) return true;
+  const t = name.trim();
+  if (!t) return true;
+  return PLACEHOLDER_NAME_RE.test(t);
+}
+
 export function findExecutiveByRole<T extends { title: string }>(
   executives: T[] | undefined | null,
   role: 'ceo' | 'cfo' | 'cro',
@@ -511,15 +527,15 @@ export async function overrideConfigWithGroundedFacts(configId: string): Promise
   const cfo = findExecutiveByRole(facts.executives, 'cfo');
   const cro = findExecutiveByRole(facts.executives, 'cro');
 
-  if (ceo?.name) {
+  if (ceo?.name && !isPlaceholderName(ceo.name)) {
     updates.ceo = ceo.name;
     overridden.push(`ceo→${ceo.name}`);
   }
-  if (cfo?.name) {
+  if (cfo?.name && !isPlaceholderName(cfo.name)) {
     updates.cfo = cfo.name;
     overridden.push(`cfo→${cfo.name}`);
   }
-  if (cro?.name) {
+  if (cro?.name && !isPlaceholderName(cro.name)) {
     updates.cro = cro.name;
     overridden.push(`cro→${cro.name}`);
   }
@@ -546,9 +562,9 @@ export async function overrideConfigWithGroundedFacts(configId: string): Promise
   if (cfgRows.length && cfgRows[0].aiResearchData) {
     try {
       const research = JSON.parse(cfgRows[0].aiResearchData);
-      if (ceo?.name) research.ceo = ceo.name;
-      if (cfo?.name) research.cfo = cfo.name;
-      if (cro?.name) research.cro = cro.name;
+      if (ceo?.name && !isPlaceholderName(ceo.name)) research.ceo = ceo.name;
+      if (cfo?.name && !isPlaceholderName(cfo.name)) research.cfo = cfo.name;
+      if (cro?.name && !isPlaceholderName(cro.name)) research.cro = cro.name;
       if (cf.employees) research.employees = cf.employees;
       if (cf.revenue) research.revenue = cf.revenue;
       if (cf.currency) research.currency = cf.currency;
@@ -620,9 +636,9 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   const cro = findExecutiveByRole(facts.executives, 'cro');
   if (ceo || cfo || cro) {
     const ovUpdate: any = {};
-    if (ceo?.name) ovUpdate.ceo = ceo.name;
-    if (cfo?.name) ovUpdate.cfo = cfo.name;
-    if (cro?.name) ovUpdate.cro = cro.name;
+    if (ceo?.name && !isPlaceholderName(ceo.name)) ovUpdate.ceo = ceo.name;
+    if (cfo?.name && !isPlaceholderName(cfo.name)) ovUpdate.cfo = cfo.name;
+    if (cro?.name && !isPlaceholderName(cro.name)) ovUpdate.cro = cro.name;
     if (Object.keys(ovUpdate).length > 0) {
       await db.update(companyOverview).set(ovUpdate).where(eq(companyOverview.configId, configId));
     }
