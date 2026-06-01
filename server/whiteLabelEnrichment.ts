@@ -21,7 +21,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import { db } from "./db";
-import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams, milestones } from "@shared/schema";
+import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams, milestones, businessCases } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   anthropic,
@@ -439,6 +439,7 @@ const RealismItemSchema = z.object({
   predictabilityPct: z.number(),
   flowEfficiencyPct: z.number(),
   strategicAlignment: z.number(),
+  priority: z.enum(["critical", "high", "medium", "low"]),
   okrObjective: z.string(),
   okrKeyResult: z.string(),
   okrProgressPct: z.number(),
@@ -449,6 +450,7 @@ const RealismBatchSchema = z.object({ projects: z.array(RealismItemSchema) });
 interface ProjectContext {
   name: string;
   status: string;
+  priority?: string | null;
   division?: string | null;
   durationMonths: number;
   current: ProjectMetricSnapshot;
@@ -483,17 +485,18 @@ async function researchProjectRealism(
 - Budgets (budgetTotalM, npvM) are in millions of the company's reporting currency. Express ROI/IRR/percentages as plain numbers (e.g. 18.5 means 18.5%).
 - Keep numbers consistent: spent tracks status/progress, realized ROI does not exceed expected for in-flight work, OKR progress tracks delivery, completed projects are near fully delivered and spent.
 - flowEfficiencyPct is SAFe flow efficiency (active work time ÷ total lead time) as a plain percentage; realistic enterprise programs land roughly 25–65% and should vary by project health (red/at-risk lower, healthy higher).
+- priority must reflect a REALISTIC portfolio mix — NOT everything "critical". In a real transformation portfolio only a minority of initiatives are truly business-critical or must-do regulatory (roughly 15–25% "critical"); most are "high" or "medium" priority, and some lower-stakes efforts are "low". Choose each project's priority from its strategic weight, scope and status (regulatory/solvency, core-platform and flagship growth bets skew higher; efficiency/optimization and localized efforts skew lower). Do NOT mark the whole portfolio critical.
 - Echo each project's name EXACTLY as given. Never invent projects.`;
   const prompt = `Company: ${ctxLabel}
 Projects (current numbers):
 ${batch
   .map(
     (p, i) =>
-      `${i + 1}. "${p.name}" — status=${p.status}, division=${p.division ?? "n/a"}, ~${p.durationMonths}mo; budgetTotalM=${p.current.budgetTotalM}, budgetSpentM=${p.current.budgetSpentM}, scopeTotal=${p.current.scopeTotal}, scopeDelivered=${p.current.scopeDelivered}, expectedRoiPct=${p.current.expectedRoiPct}, realizedRoiPct=${p.current.realizedRoiPct}, okrProgressPct=${p.current.okrProgressPct}, velocity=${p.current.velocity}, flowEfficiencyPct=${p.current.flowEfficiencyPct}`,
+      `${i + 1}. "${p.name}" — status=${p.status}, priority=${p.priority ?? "n/a"}, division=${p.division ?? "n/a"}, ~${p.durationMonths}mo; budgetTotalM=${p.current.budgetTotalM}, budgetSpentM=${p.current.budgetSpentM}, scopeTotal=${p.current.scopeTotal}, scopeDelivered=${p.current.scopeDelivered}, expectedRoiPct=${p.current.expectedRoiPct}, realizedRoiPct=${p.current.realizedRoiPct}, okrProgressPct=${p.current.okrProgressPct}, velocity=${p.current.velocity}, flowEfficiencyPct=${p.current.flowEfficiencyPct}`,
   )
   .join("\n")}
 
-Return realistic numbers for every project, plus a crisp okrObjective and okrKeyResult (a measurable target) for each.`;
+Return realistic numbers for every project, a realistic priority (critical/high/medium/low — see the mix rule, do not mark them all critical), plus a crisp okrObjective and okrKeyResult (a measurable target) for each.`;
 
   for (const model of ["claude-haiku-4-5", "claude-sonnet-4-5"]) {
     const controller = new AbortController();
@@ -559,6 +562,7 @@ async function applyRealismOverlay(
         predictability: `${m.predictabilityPct}%`,
         flowEfficiency: `${m.flowEfficiencyPct}%`,
         strategicAlignment: m.strategicAlignment,
+        ...(normalizePriority(ov.priority) ? { priority: normalizePriority(ov.priority)! } : {}),
         ...(ov.okrObjective ? { okrObjective: ov.okrObjective } : {}),
         ...(ov.okrKeyResult ? { okrKeyResult: ov.okrKeyResult } : {}),
       })
@@ -630,6 +634,7 @@ export async function ensureProjectRealism(configId: string): Promise<{ enriched
         return {
           name: p.name,
           status: p.status ?? "active",
+          priority: p.priority,
           division: p.businessUnitId,
           durationMonths,
           current: {
@@ -713,6 +718,115 @@ export async function ensureValueStreamMetrics(configId: string): Promise<{ upda
     if (Object.keys(set).length === 0) continue;
     set.updatedAt = new Date();
     await db.update(valueStreams).set(set).where(eq(valueStreams.id, vs.id));
+    updated++;
+  }
+  return { updated };
+}
+
+// ---------------------------------------------------------------------------
+// Business-case risk recompute (credit-free, deterministic)
+// ---------------------------------------------------------------------------
+
+/** Coerce any AI/seed priority string to a canonical bucket, or null if unknown. */
+export function normalizePriority(
+  v: string | null | undefined,
+): "critical" | "high" | "medium" | "low" | null {
+  const s = (v ?? "").trim().toLowerCase();
+  if (s === "critical" || s === "high" || s === "medium" || s === "low") return s;
+  return null;
+}
+
+/** Delivery-health signals that genuinely drive investment risk. */
+export interface ProjectRiskSignals {
+  status?: string | null;
+  predictability?: string | number | null;
+  flowEfficiency?: string | number | null;
+  scopeTotal?: number | null;
+  scopeDelivered?: number | null;
+  budgetTotal?: string | number | null;
+  budgetSpent?: string | number | null;
+}
+
+/**
+ * Derive a business case's risk band from its anchor project's DELIVERY HEALTH —
+ * NOT its strategic priority. The wizard's original `riskFromProject` conflated
+ * priority with risk (every `critical` project → "high"), so a portfolio seeded
+ * all-critical made every case "high". Risk is the likelihood a delivery is in
+ * trouble: a red/at-risk/delayed status, weak predictability or flow efficiency,
+ * or budget burning ahead of scope delivered. A healthy critical program is NOT
+ * high risk. Pure + unit-tested; no fabrication (missing signals score neutral).
+ */
+export function riskFromProjectHealth(
+  p: ProjectRiskSignals,
+): "high" | "medium" | "low" {
+  const s = (p.status ?? "").trim().toLowerCase();
+  if (s === "red" || s === "critical") return "high";
+
+  let score = 0;
+  if (s === "at-risk" || s === "amber" || s === "delayed") score += 2;
+
+  const pred = parseNum(p.predictability, 75);
+  const flow = parseNum(p.flowEfficiency, 45);
+  if (pred < 50) score += 2;
+  else if (pred < 70) score += 1;
+  if (flow < 30) score += 2;
+  else if (flow < 40) score += 1;
+
+  // Spending well ahead of delivery is an execution-risk signal (skip completed).
+  if (s !== "completed") {
+    const bt = parseNum(p.budgetTotal, 0);
+    const bs = parseNum(p.budgetSpent, 0);
+    const burn = bt > 0 ? bs / bt : 0;
+    const st = p.scopeTotal ?? 0;
+    const deliv = st > 0 ? (p.scopeDelivered ?? 0) / st : 0;
+    if (burn - deliv > 0.2) score += 1;
+  }
+
+  if (score >= 3) return "high";
+  if (score >= 1) return "medium";
+  return "low";
+}
+
+/**
+ * Recompute each business case's `risk_level` from its anchor (first) linked
+ * project's delivery health (see `riskFromProjectHealth`) — so risk reflects
+ * real execution signals instead of every case inheriting "high" from a
+ * priority-seeded portfolio. A rejected case stays "high" (it was rejected for
+ * cause). When the anchor can't be resolved we leave the stored value untouched
+ * rather than fabricate one. Credit-free, idempotent, per-`config_id`.
+ */
+export async function ensureBusinessCaseRisk(
+  configId: string,
+): Promise<{ updated: number }> {
+  const [cases, projRows] = await Promise.all([
+    db.select().from(businessCases).where(eq(businessCases.configId, configId)),
+    db.select().from(projectsTable).where(eq(projectsTable.configId, configId)),
+  ]);
+  if (!cases.length) return { updated: 0 };
+  const byName = new Map(projRows.map((p) => [normalizeName(p.name), p]));
+
+  let updated = 0;
+  for (const bc of cases) {
+    const anchorName = (bc.linkedProjects ?? [])[0];
+    const anchor = anchorName ? byName.get(normalizeName(anchorName)) : undefined;
+    if (!anchor) continue; // unknown anchor → never fabricate a risk band
+    const next =
+      (bc.status ?? "").trim().toLowerCase() === "rejected"
+        ? "high"
+        : riskFromProjectHealth({
+            status: anchor.status,
+            predictability: anchor.predictability,
+            flowEfficiency: anchor.flowEfficiency,
+            scopeTotal: anchor.scopeTotal,
+            scopeDelivered: anchor.scopeDelivered,
+            budgetTotal: anchor.budgetTotal,
+            budgetSpent: anchor.budgetSpent,
+          });
+    if (next === bc.riskLevel) continue;
+    await db
+      .update(businessCases)
+      .set({ riskLevel: next })
+      .where(eq(businessCases.id, bc.id));
     updated++;
   }
   return { updated };
@@ -841,7 +955,20 @@ export async function enrichWhiteLabelData(
     console.error(`[ValueStreamNamer] naming skipped (non-blocking): ${e.message}`);
   }
 
+  // 8) Business-case risk — recompute each case's risk band from its anchor
+  //    project's DELIVERY HEALTH (status/predictability/flow/burn-vs-delivery),
+  //    NOT priority, so cases no longer all inherit "high" from an all-critical
+  //    portfolio. Credit-free, idempotent. Runs AFTER realism so the health
+  //    signals it reads are the realistic, projected ones.
+  let businessCaseRiskUpdated = 0;
+  try {
+    const bcr = await ensureBusinessCaseRisk(configId);
+    businessCaseRiskUpdated = bcr.updated;
+  } catch (e: any) {
+    console.error(`[BusinessCaseRisk] recompute skipped (non-blocking): ${e.message}`);
+  }
+
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated },
   };
 }
