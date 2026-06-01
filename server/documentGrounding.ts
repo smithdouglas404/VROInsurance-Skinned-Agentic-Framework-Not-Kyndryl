@@ -316,10 +316,11 @@ const GroundedFactsSchema = z.object({
   executiveQuotes: z.array(QuoteSchema),
 });
 
-// Extraction is split into small grouped schemas run in PARALLEL. The full
-// schema above is too large/complex for the provider's structured-output (json
-// tool) mode and fails wholesale ("response did not match schema"); smaller
-// schemas succeed reliably and let one group fail without losing the others.
+// Extraction is split into small grouped schemas run SEQUENTIALLY (one section
+// at a time — see extractGroundedFacts). The full schema above is too
+// large/complex for the provider's structured-output (json tool) mode and fails
+// wholesale ("response did not match schema"); smaller schemas succeed reliably
+// and let one group fail without losing the others.
 const GroupProfileSchema = z.object({
   executives: z.array(ExecutiveSchema),
   companyFacts: CompanyFactsSchema,
@@ -403,20 +404,22 @@ Only extract facts EXPLICITLY stated in the documents. If a section has no extra
     return empty;
   }
 
-  const [profile, financial, strategy, risk] = await Promise.all([
-    runGroup("profile", GroupProfileSchema,
-      `- executives: title (e.g. "CEO"), name, since (year), sourceQuote\n- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic`,
-      { executives: [], companyFacts: {}, executiveQuotes: [] }),
-    runGroup("financial", GroupFinancialSchema,
-      `- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote\n- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)`,
-      { financialKpis: [], climateMetrics: [] }),
-    runGroup("strategy", GroupStrategySchema,
-      `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner\n- challenges: title, problem, solution, mechanism, metrics`,
-      { policies: [], capabilities: [], challenges: [] }, 120000),
-    runGroup("risk", GroupRiskSchema,
-      `- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact\n- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")`,
-      { externalInfluences: [], enterpriseRisks: [] }, 150000),
-  ]);
+  // Run the four extraction groups SEQUENTIALLY — one section finishes before the
+  // next begins — so we never hold multiple large (up to 150k-char) document
+  // prompts in flight at once. This keeps each call small from the provider's
+  // point of view and avoids concurrent-load / rate-limit spikes during apply.
+  const profile = await runGroup("profile", GroupProfileSchema,
+    `- executives: title (e.g. "CEO"), name, since (year), sourceQuote\n- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic`,
+    { executives: [], companyFacts: {}, executiveQuotes: [] });
+  const financial = await runGroup("financial", GroupFinancialSchema,
+    `- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote\n- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)`,
+    { financialKpis: [], climateMetrics: [] });
+  const strategy = await runGroup("strategy", GroupStrategySchema,
+    `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner\n- challenges: title, problem, solution, mechanism, metrics`,
+    { policies: [], capabilities: [], challenges: [] }, 120000);
+  const risk = await runGroup("risk", GroupRiskSchema,
+    `- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact\n- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")`,
+    { externalInfluences: [], enterpriseRisks: [] }, 150000);
 
   const facts: GroundedFacts = {
     source: documentTexts.map((d) => d.filename).join(", "),
