@@ -634,7 +634,7 @@ function DashboardContent() {
                       {divisions.map((segment) => (
                         <div 
                           key={segment.id}
-                          className="p-3 rounded-lg border bg-white hover:shadow-md transition-all cursor-pointer group"
+                          className="p-3 rounded-lg border bg-white hover:shadow-md transition-all cursor-pointer group flex flex-col"
                           style={{ borderLeftColor: segment.color || '#666', borderLeftWidth: '4px' }}
                           data-testid={`card-segment-${segment.id}`}
                           onClick={() => handleDrillDown("segment", segment.id)}
@@ -642,23 +642,23 @@ function DashboardContent() {
                           tabIndex={0}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", segment.id); } }}
                         >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-xs text-gray-500">{segment.name}</p>
-                              {hasFinancialData(segment.profit2024) ? (
-                                <>
-                                  <p className="text-lg font-bold" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
-                                  {hasFinancialData(segment.changePercent) ? (
-                                    <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
-                                      {formatPercent(segment.changePercent)}
-                                    </Badge>
-                                  ) : null}
-                                </>
-                              ) : (
-                                <p className="text-sm font-medium mt-1" style={{ color: segment.color || '#333' }}>View Details</p>
-                              )}
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
+                          <div className="flex items-start justify-between gap-1">
+                            <p className="text-xs text-gray-500 min-w-0 break-words">{segment.name}</p>
+                            <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0 mt-0.5" />
+                          </div>
+                          <div className="mt-auto pt-2">
+                            {hasFinancialData(segment.profit2024) ? (
+                              <>
+                                <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                                {hasFinancialData(segment.changePercent) ? (
+                                  <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                                    {formatPercent(segment.changePercent)}
+                                  </Badge>
+                                ) : null}
+                              </>
+                            ) : (
+                              <p className="text-sm font-medium" style={{ color: segment.color || '#333' }}>View Details</p>
+                            )}
                           </div>
                         </div>
                       ))}
