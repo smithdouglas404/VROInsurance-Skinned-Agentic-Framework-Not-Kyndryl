@@ -1,0 +1,62 @@
+---
+name: Observability health signals (blast radius / predictive risk)
+description: Why generated tenants showed all-green topology + zero predictive-risk, and the run-once-then-replay pattern that fixes it.
+---
+
+# Observability is two layers — catalog vs. health signals
+
+The Operational Health / AIOps pages have TWO independent data needs, and a tenant
+can have one without the other:
+
+1. **Catalog** — services + dependencies + SOPs. Generated per tenant by the
+   observability generator. It creates every service `status:"healthy"` and
+   creates NO incidents and NO deploy gates.
+2. **Health signals** — degraded/down service statuses + incidents + deploy
+   gates. These drive the blast-radius simulator colors AND the Predictive Risk
+   panel.
+
+**The trap:** Predictive Risk is REAL pure compute over `incidents` /
+`deploy_gates` / `services.status`. With only the catalog seeded, every generated
+tenant computes genuine zeros and an all-green topology — it *looks* fake/broken
+but the ontology is real; it just has no signals to compute over. Historically
+only the curated Tokio Marine seed had signals, so only Tokio looked alive.
+
+**Fix shape (mirror the other white-label passes):** a deterministic, credit-free
+generator seeded by a hash of `config_id` derives degraded/down + incidents +
+gates from the tenant's OWN services/deps/projects. Wired as a non-blocking step
+of the single enrichment entry point so EVERY future tenant gets it, plus a
+one-time backfill route for existing tenants.
+
+# Replay-safety is the easy thing to get wrong here
+
+First attempt used an all-or-nothing guard ("skip if any signal already exists").
+That is NOT replay-safe: a run interrupted after writing statuses but before gates
+is skipped forever, leaving the tenant permanently half-seeded.
+
+**Correct pattern (now in place):**
+- A "fully applied" marker in `grounded_facts` (alongside the other
+  `*GeneratedAt`/`*NamedAt` markers). Skip only when the marker is set.
+- Until marked, RECONCILE to the deterministic plan: add only the missing
+  statuses/incidents/gates, deduped by a STABLE key (incident = serviceId+title,
+  gate = serviceId+changeRef; both deterministic because the plan is seeded by
+  config_id). A half-finished run completes on the next pass; a finished run adds
+  zero.
+- Only set the marker after a clean, complete reconcile.
+
+**Curated seeds opt out by setting the marker themselves.** The reconcile would
+otherwise layer its generic plan on top of a hand-authored seed (different
+titles ⇒ not deduped ⇒ duplicates). The curated seed writes
+`healthSignalsSeededAt` so the generator never touches it. Any future curated
+observability seed must do the same.
+
+**Why:** matches the established run-once-then-replay convention (realism /
+observability catalog / value-stream naming) and survives the destructive
+purge+reseed of a white-label re-apply with zero re-spend (signals are
+deterministic, so they regenerate identically).
+
+# Adjacent UI bug
+
+The blast-radius SVG graph put click handlers on the node `<g>` but the `<text>`
+labels of adjacent nodes overlapped and intercepted clicks on small/dimmed nodes.
+Fix: a transparent generous hit-circle inside each node `<g>` plus
+`pointerEvents:'none'` on the decorative circles and the label text.

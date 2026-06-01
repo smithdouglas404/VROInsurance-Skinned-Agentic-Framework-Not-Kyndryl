@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import type { TenantScopedStorage } from "./storage";
+import { getGroundedFacts, saveGroundedFacts, emptyGroundedFacts } from "./documentGrounding";
 
 const TOKIO_CFG = "46a7ab82-d8f9-4efa-9cfa-ae043321960c";
 
@@ -303,6 +304,15 @@ export async function seedTokioObservability(): Promise<{
       gatesInserted++;
     }
   }
+
+  // Mark health signals fully applied so the deterministic generator
+  // (ensureObservabilityHealthSignals) never layers its own plan on top of this
+  // curated reference seed.
+  const facts = await getGroundedFacts(cfgId);
+  await saveGroundedFacts(cfgId, {
+    ...(facts ?? emptyGroundedFacts()),
+    healthSignalsSeededAt: new Date().toISOString(),
+  });
 
   return { servicesInserted, depsInserted, incidentsInserted, gatesInserted };
 }

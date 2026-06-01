@@ -333,6 +333,7 @@ export interface TenantScopedStorage {
   ): Promise<DashboardLayout | undefined>;
   // Task #20 — Observability / AIOps demo writes.
   createService(input: Omit<InsertService, 'configId'>): Promise<Service>;
+  updateServiceStatus(id: string, status: string): Promise<Service | undefined>;
   createServiceDependency(input: Omit<InsertServiceDependency, 'configId'>): Promise<ServiceDependency>;
   createIncident(input: Omit<InsertIncident, 'configId'>): Promise<Incident>;
   updateIncident(id: string, patch: Partial<InsertIncident>): Promise<Incident | undefined>;
@@ -743,6 +744,7 @@ export class DatabaseStorage implements IStorage {
         this.updateDashboardLayout(id, userId, updates, configId),
       // Task #20 — Observability writes.
       createService: (input) => this.createService({ ...(input as InsertService), configId }, configId),
+      updateServiceStatus: (id, status) => this.updateServiceStatus(id, status, configId),
       createServiceDependency: (input) => this.createServiceDependency({ ...(input as InsertServiceDependency), configId }, configId),
       createIncident: (input) => this.createIncident({ ...(input as InsertIncident), configId }, configId),
       updateIncident: (id, patch) => this.updateIncident(id, patch, configId),
@@ -3843,6 +3845,12 @@ export class DatabaseStorage implements IStorage {
   async createService(input: InsertService, configId?: string): Promise<Service> {
     const cfgId = configId ?? input.configId ?? await getActiveConfigId();
     const r = await db.insert(services).values({ ...input, configId: cfgId }).returning();
+    return r[0];
+  }
+  async updateServiceStatus(id: string, status: string, configId?: string): Promise<Service | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    const r = await db.update(services).set({ status })
+      .where(and(eq(services.id, id), eq(services.configId, cfgId))).returning();
     return r[0];
   }
   async getServiceDependencies(configId?: string): Promise<ServiceDependency[]> {

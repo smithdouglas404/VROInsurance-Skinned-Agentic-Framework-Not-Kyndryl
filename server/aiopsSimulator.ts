@@ -284,6 +284,12 @@ function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
       observability: 'pmo', risk: 'risk', ocm: 'ocm', tmo: 'tmo',
     };
     const primary = agentMap[t.agentSource] ?? 'pmo';
+    // Each automation deep-links to the surface that OWNS it (its agentSource),
+    // NOT the generic command center. Observability-run automations (incident
+    // routing, KPI back-fill) live on Operational Health.
+    const href = t.agentSource === 'observability'
+      ? '/operational-health'
+      : `${AGENT_BASE_HREF[primary]}?from=${encodeURIComponent(t.title)}`;
     const signal = failed ? `Automation failure: ${t.title}` : t.title;
     const triggeredAgentActions: AiopsTriggeredAgentAction[] = [
       handoff(primary, `${primary}-automation-${id}`, `${t.title} → ${primary} backlog`, 'automation', signal),
@@ -301,6 +307,7 @@ function buildAutomatedTasks(configId: string): AiopsAutomatedTask[] {
       hoursSavedThisMonth: hours,
       lastRunAt: new Date(now - Math.round(r() * 90 * 60_000)).toISOString(),
       agentSource: t.agentSource,
+      href,
       triggeredAgentActions,
     } satisfies AiopsAutomatedTask;
   });

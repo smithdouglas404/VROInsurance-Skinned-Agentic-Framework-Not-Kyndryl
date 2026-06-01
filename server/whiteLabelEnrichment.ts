@@ -706,6 +706,20 @@ export async function enrichWhiteLabelData(
     console.error(`[Observability] generation skipped (non-blocking): ${e.message}`);
   }
 
+  // 7b) Observability HEALTH SIGNALS — the catalog above is created all-healthy
+  //     with no incidents/gates, so the blast-radius simulator is all-green and
+  //     Predictive Risk (real compute) shows zeros. Deterministically seed
+  //     degraded/down statuses + incidents + deploy gates from the tenant's own
+  //     services. Credit-free, idempotent, non-blocking.
+  let healthSignals = 0;
+  try {
+    const { ensureObservabilityHealthSignals } = await import("./observabilityHealthSignals");
+    const hs = await ensureObservabilityHealthSignals(configId);
+    healthSignals = hs.degraded + hs.down + hs.incidents + hs.gates;
+  } catch (e: any) {
+    console.error(`[HealthSignals] seeding skipped (non-blocking): ${e.message}`);
+  }
+
   // 7) Value-stream NAMING — the wizard seeds value_streams 1:1 from divisions,
   //    so they carry org/segment names (e.g. "North America Commercial P&C")
   //    which are NOT value streams. Rewrite them to genuine flows of value.
@@ -720,6 +734,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, valueStreamsRenamed },
+    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed },
   };
 }

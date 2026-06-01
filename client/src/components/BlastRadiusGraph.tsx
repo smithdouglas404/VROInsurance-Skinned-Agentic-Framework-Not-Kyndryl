@@ -110,12 +110,15 @@ export function BlastRadiusGraph({
                style={{ cursor: onSelectService ? 'pointer' : 'default', opacity: dimmed ? 0.25 : 1 }}
                onClick={() => onSelectService?.(s.id)}
                data-testid={`graph-node-${s.slug}`}>
-              <circle cx={p.x} cy={p.y} r={r + 3} fill="white" stroke={isRoot ? '#dc2626' : aff ? '#fb7185' : '#94a3b8'} strokeWidth={isRoot ? 3 : 1.5} />
-              <circle cx={p.x} cy={p.y} r={r} fill={fill} />
+              {/* invisible, generous hit target so the whole node + its label
+                  area is clickable even when labels of adjacent nodes overlap */}
+              <circle cx={p.x} cy={p.y} r={Math.max(18, r + 8)} fill="transparent" />
+              <circle cx={p.x} cy={p.y} r={r + 3} fill="white" stroke={isRoot ? '#dc2626' : aff ? '#fb7185' : '#94a3b8'} strokeWidth={isRoot ? 3 : 1.5} style={{ pointerEvents: 'none' }} />
+              <circle cx={p.x} cy={p.y} r={r} fill={fill} style={{ pointerEvents: 'none' }} />
               <text
                 x={p.x} y={p.y + r + 11}
                 textAnchor="middle"
-                style={{ fontSize: 10, fontWeight: isRoot ? 700 : 500 }}
+                style={{ fontSize: 10, fontWeight: isRoot ? 700 : 500, pointerEvents: 'none' }}
                 className="fill-slate-700"
               >
                 {s.name}

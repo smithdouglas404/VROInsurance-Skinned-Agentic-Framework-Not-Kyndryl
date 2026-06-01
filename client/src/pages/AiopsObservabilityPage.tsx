@@ -346,7 +346,7 @@ function AutomationSection() {
                   {data.tasks.map(t => (
                     <Link
                       key={t.id}
-                      href="/command-center"
+                      href={t.href}
                       className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)] text-xs"
                       data-testid={`row-automation-${t.id}`}
                     >

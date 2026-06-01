@@ -8,6 +8,7 @@ import { db } from "./db";
 import { whiteLabelConfigs } from "@shared/schema";
 import { ensureValueStreamMetrics } from "./whiteLabelEnrichment";
 import { ensureTenantObservability } from "./observabilityGenerator";
+import { ensureObservabilityHealthSignals } from "./observabilityHealthSignals";
 import { ensureTenantValueStreams } from "./valueStreamNamer";
 
 interface TenantResult {
@@ -17,6 +18,7 @@ interface TenantResult {
   valueStreamsRenamed?: number;
   servicesInserted?: number;
   sopsInserted?: number;
+  healthSignals?: number;
   error?: string;
 }
 interface JobState {
@@ -65,6 +67,12 @@ export async function runObservabilityBackfill(opts?: { only?: string[] }): Prom
       res.error = `${res.error ? res.error + "; " : ""}observability: ${e.message}`;
     }
     try {
+      const hs = await ensureObservabilityHealthSignals(t.id);
+      res.healthSignals = hs.degraded + hs.down + hs.incidents + hs.gates;
+    } catch (e: any) {
+      res.error = `${res.error ? res.error + "; " : ""}health-signals: ${e.message}`;
+    }
+    try {
       const vsn = await ensureTenantValueStreams(t.id);
       res.valueStreamsRenamed = vsn.renamed;
     } catch (e: any) {
@@ -73,7 +81,7 @@ export async function runObservabilityBackfill(opts?: { only?: string[] }): Prom
     state.results.push(res);
     state.processed++;
     console.log(
-      `[obs-backfill] ${t.name}: vs=${res.valueStreamsUpdated ?? "-"} renamed=${res.valueStreamsRenamed ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"}${res.error ? " ERR " + res.error : ""}`,
+      `[obs-backfill] ${t.name}: vs=${res.valueStreamsUpdated ?? "-"} renamed=${res.valueStreamsRenamed ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"} health=${res.healthSignals ?? "-"}${res.error ? " ERR " + res.error : ""}`,
     );
   }
 

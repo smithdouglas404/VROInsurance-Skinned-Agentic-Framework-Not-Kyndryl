@@ -141,6 +141,15 @@ export interface GroundedFacts {
   // normalized original (seed) name kept as a defensive fallback key. Replayed
   // onto the freshly seeded value_streams without any Anthropic spend.
   valueStreamNames?: Array<{ id: string; match: string; name: string; type: "operational" | "development"; description: string }>;
+  // ISO timestamp set once observability HEALTH SIGNALS (degraded/down statuses +
+  // incidents + deploy gates) have been fully seeded for this tenant. These are
+  // deterministic (credit-free) and derived from the tenant's own services, so
+  // there is no cached payload — the marker just records "fully applied". Until
+  // it is set, every run RECONCILES (adds only the deterministically-missing
+  // statuses/incidents/gates, deduped by stable key) so an interrupted run is
+  // completed on the next pass instead of being skipped forever. Cleared when a
+  // document upload rebuilds grounded_facts (intentional retry).
+  healthSignalsSeededAt?: string;
 }
 
 /** AI-generated service catalog for a tenant's Operational Health / AIOps page. */

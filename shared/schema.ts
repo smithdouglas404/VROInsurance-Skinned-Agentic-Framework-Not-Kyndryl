@@ -2526,6 +2526,7 @@ export const aiopsAutomatedTaskSchema = z.object({
   hoursSavedThisMonth: z.number(),
   lastRunAt: z.string(),     // ISO timestamp
   agentSource: z.string(),   // observability | finops | governance | …
+  href: z.string(),          // deep-link to the surface that OWNS this automation
   triggeredAgentActions: z.array(aiopsTriggeredAgentActionSchema).default([]),
 });
 export type AiopsAutomatedTask = z.infer<typeof aiopsAutomatedTaskSchema>;
