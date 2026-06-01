@@ -3577,7 +3577,38 @@ function generateRichBusinessCases(
   });
 }
 
-export async function applyWhiteLabel(configId: string): Promise<{ success: boolean; summary: string }> {
+/**
+ * Pure validator for the NO-AI import endpoint (`POST /api/white-label/import`).
+ * The import path persists a pre-built ResearchResult JSON (produced offline,
+ * e.g. by the user's own Claude Code subscription) and applies it credit-free.
+ * `applyWhiteLabel` itself requires companyName + non-empty divisions + projects;
+ * this front-loads the same checks with caller-friendly messages so a bad
+ * payload is rejected BEFORE a config row is created.
+ */
+export function validateImportPayload(
+  body: any,
+): { ok: true; companyName: string } | { ok: false; error: string } {
+  const research = body?.research;
+  if (!research || typeof research !== "object" || Array.isArray(research)) {
+    return {
+      ok: false,
+      error: "Body must include a 'research' object — the company JSON (ResearchResult shape). Required keys: companyName (string), divisions (non-empty array), projects (non-empty array).",
+    };
+  }
+  const companyName = typeof research.companyName === "string" ? research.companyName.trim() : "";
+  if (!companyName) {
+    return { ok: false, error: "research.companyName is required and must be a non-empty string." };
+  }
+  if (!Array.isArray(research.divisions) || research.divisions.length === 0) {
+    return { ok: false, error: "research.divisions must be a non-empty array." };
+  }
+  if (!Array.isArray(research.projects) || research.projects.length === 0) {
+    return { ok: false, error: "research.projects must be a non-empty array." };
+  }
+  return { ok: true, companyName };
+}
+
+export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolean }): Promise<{ success: boolean; summary: string }> {
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
 
@@ -5336,7 +5367,7 @@ export async function applyWhiteLabel(configId: string): Promise<{ success: bool
   // skips. Single entry point so the apply and re-apply paths behave identically.
   let groundingInserted: Record<string, number> = {};
   try {
-    const result = await enrichWhiteLabelData(configId);
+    const result = await enrichWhiteLabelData(configId, { skipAi: opts?.skipAi === true });
     groundingInserted = result.inserted;
     const totalGrounded = Object.values(groundingInserted).reduce((a, b) => a + b, 0);
     if (totalGrounded > 0) {

@@ -848,8 +848,18 @@ export async function ensureBusinessCaseRisk(
  */
 export async function enrichWhiteLabelData(
   configId: string,
+  opts?: { skipAi?: boolean },
 ): Promise<{ inserted: Record<string, number> }> {
-  await ensureStrategyFacts(configId);
+  // skipAi: credit-free apply path (e.g. the no-AI import endpoint where Claude
+  // Code already produced the data). Skips every paid AI pass — strategy facts,
+  // realism, observability generation, value-stream naming, and the density
+  // executive-insight — while keeping all deterministic enrichment (date
+  // currency, segment floor, density backfill, value-stream rollups, health
+  // signals, business-case risk, executive backfill).
+  const skipAi = opts?.skipAi === true;
+  if (!skipAi) {
+    await ensureStrategyFacts(configId);
+  }
   const grounded = await applyGroundedFactsToDashboard(configId);
 
   // 1b) Date currency — re-anchor any OPEN project whose finish date has fallen
@@ -880,12 +890,14 @@ export async function enrichWhiteLabelData(
   }
 
   let projectsEnriched = 0;
-  try {
-    const realism = await ensureProjectRealism(configId);
-    projectsEnriched = realism.enriched;
-  } catch (e: any) {
-    // Non-blocking: realism failures must never break the apply.
-    console.error(`[Realism] enrichment skipped (non-blocking): ${e.message}`);
+  if (!skipAi) {
+    try {
+      const realism = await ensureProjectRealism(configId);
+      projectsEnriched = realism.enriched;
+    } catch (e: any) {
+      // Non-blocking: realism failures must never break the apply.
+      console.error(`[Realism] enrichment skipped (non-blocking): ${e.message}`);
+    }
   }
 
   // 4) Density enforcement — deterministically backfill any per-project shortfall
@@ -894,7 +906,7 @@ export async function enrichWhiteLabelData(
   const density: Record<string, number> = {};
   try {
     const { ensureTenantDensity } = await import("./whiteLabelDensity");
-    const d = await ensureTenantDensity(configId);
+    const d = await ensureTenantDensity(configId, { skipAi });
     density.resourcesFilled = d.resources;
     density.milestonesFilled = d.milestones;
     density.dependenciesFilled = d.dependencies;
@@ -920,12 +932,14 @@ export async function enrichWhiteLabelData(
   //    Operational Health / AIOps page is never empty. Run-once-then-replay,
   //    credit-aware, non-blocking. Tenants with curated/existing services skip.
   let servicesGenerated = 0;
-  try {
-    const { ensureTenantObservability } = await import("./observabilityGenerator");
-    const obs = await ensureTenantObservability(configId);
-    servicesGenerated = obs.inserted;
-  } catch (e: any) {
-    console.error(`[Observability] generation skipped (non-blocking): ${e.message}`);
+  if (!skipAi) {
+    try {
+      const { ensureTenantObservability } = await import("./observabilityGenerator");
+      const obs = await ensureTenantObservability(configId);
+      servicesGenerated = obs.inserted;
+    } catch (e: any) {
+      console.error(`[Observability] generation skipped (non-blocking): ${e.message}`);
+    }
   }
 
   // 7b) Observability HEALTH SIGNALS — the catalog above is created all-healthy
@@ -947,12 +961,14 @@ export async function enrichWhiteLabelData(
   //    which are NOT value streams. Rewrite them to genuine flows of value.
   //    Run-once-then-replay, credit-aware, idempotent, non-blocking.
   let valueStreamsRenamed = 0;
-  try {
-    const { ensureTenantValueStreams } = await import("./valueStreamNamer");
-    const vsn = await ensureTenantValueStreams(configId);
-    valueStreamsRenamed = vsn.renamed;
-  } catch (e: any) {
-    console.error(`[ValueStreamNamer] naming skipped (non-blocking): ${e.message}`);
+  if (!skipAi) {
+    try {
+      const { ensureTenantValueStreams } = await import("./valueStreamNamer");
+      const vsn = await ensureTenantValueStreams(configId);
+      valueStreamsRenamed = vsn.renamed;
+    } catch (e: any) {
+      console.error(`[ValueStreamNamer] naming skipped (non-blocking): ${e.message}`);
+    }
   }
 
   // 8) Business-case risk — recompute each case's risk band from its anchor

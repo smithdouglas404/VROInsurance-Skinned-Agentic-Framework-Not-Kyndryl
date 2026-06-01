@@ -6,7 +6,7 @@ import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
-import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig } from "./whiteLabelWizard";
+import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
@@ -8540,6 +8540,78 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({ success: true, facts, overridden: overrideResult.overridden, inserted: insertResult.inserted });
     } catch (error: any) {
       console.error("Extract grounded error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // NO-AI IMPORT — onboard a company from a pre-built JSON payload WITHOUT
+  // spending any Replit AI credits. Intended for the workflow where the user's
+  // OWN Claude Code subscription produces the company's structured data and the
+  // app merely stores + applies it. `applyWhiteLabel(id, { skipAi: true })`
+  // runs the full deterministic persist + density fill but skips every paid AI
+  // pass (strategy research, realism, observability generation, value-stream
+  // naming, executive insight). Zero Anthropic/Perplexity calls.
+  app.post("/api/white-label/import", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const validation = validateImportPayload(req.body);
+      if (!validation.ok) {
+        return res.status(400).json({ error: validation.error });
+      }
+      const { companyName } = validation;
+      const research = req.body.research;
+
+      const existing = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName, status: whiteLabelConfigs.status })
+        .from(whiteLabelConfigs)
+        .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName})`);
+      if (existing.length > 0) {
+        return res.status(409).json({
+          error: `"${existing[0].companyName}" already exists. Delete it first to re-import.`,
+          existingId: existing[0].id,
+          existingStatus: existing[0].status,
+        });
+      }
+
+      const [config] = await db.insert(whiteLabelConfigs).values({
+        companyName,
+        industry: research.industry || null,
+        ticker: research.ticker || null,
+        logoUrl: req.body.logoUrl || null,
+        primaryColor: research.brandColors?.primary || "#183A56",
+        secondaryColor: research.brandColors?.secondary || "#2E7D32",
+        accentColor: research.brandColors?.accent || "#C8102E",
+        ceo: research.ceo || null,
+        cfo: research.cfo || null,
+        cro: research.cro || null,
+        employees: typeof research.employees === "number" ? research.employees : null,
+        revenue: research.revenue || null,
+        currency: research.currency || "USD",
+        locale: research.locale || "en-US",
+        headquarters: research.headquarters || null,
+        fiscalYear: research.fiscalYear || null,
+        heroImageUrl: req.body.heroImageUrl || null,
+        faviconUrl: req.body.faviconUrl || null,
+        tagline: req.body.tagline || null,
+        aiResearchData: JSON.stringify(research),
+        divisionsData: JSON.stringify(research.divisions),
+        projectsData: JSON.stringify(research.projects),
+        strategicPlan: research.strategicPlan ? JSON.stringify(research.strategicPlan) : null,
+        sustainabilityData: research.sustainabilityData ? JSON.stringify(research.sustainabilityData) : null,
+        groundedFacts: research.groundedFacts ? JSON.stringify(research.groundedFacts) : null,
+        aiQuestions: research.questions ? JSON.stringify(research.questions) : null,
+        status: "imported",
+      }).returning();
+
+      try {
+        const result = await applyWhiteLabel(config.id, { skipAi: true });
+        return res.json({ configId: config.id, companyName, creditsUsed: 0, ...result });
+      } catch (applyErr: any) {
+        // Apply failed AFTER the config row was created — surface the id so the
+        // caller can delete + retry instead of leaving an orphaned config.
+        console.error("White-label import apply error:", applyErr);
+        return res.status(500).json({ error: applyErr.message, configId: config.id });
+      }
+    } catch (error: any) {
+      console.error("White-label import error:", error);
       res.status(500).json({ error: error.message });
     }
   });

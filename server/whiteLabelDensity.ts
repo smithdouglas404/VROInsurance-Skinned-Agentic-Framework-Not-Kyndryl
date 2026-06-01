@@ -362,7 +362,10 @@ export interface DensityResult {
  * per-project shortfall. Credit-free, idempotent, currency-aware. Gated off in
  * tests/CI. Non-blocking failures are swallowed by the caller.
  */
-export async function ensureTenantDensity(configId: string): Promise<DensityResult> {
+export async function ensureTenantDensity(
+  configId: string,
+  opts?: { skipAi?: boolean },
+): Promise<DensityResult> {
   const empty: DensityResult = {
     resources: 0,
     milestones: 0,
@@ -647,15 +650,17 @@ export async function ensureTenantDensity(configId: string): Promise<DensityResu
   // (generateExecutiveInsights resolves the active config internally), so a
   // freshly applied company gets its first insight without contaminating other
   // tenants. Tightly gated + non-blocking; one AI call at most.
-  try {
-    const active = await getActiveConfigId();
-    if (active === configId) {
-      const { generateExecutiveInsights } = await import("./executiveInsights");
-      await generateExecutiveInsights(true);
-      result.insightsTriggered = true;
+  if (!opts?.skipAi) {
+    try {
+      const active = await getActiveConfigId();
+      if (active === configId) {
+        const { generateExecutiveInsights } = await import("./executiveInsights");
+        await generateExecutiveInsights(true);
+        result.insightsTriggered = true;
+      }
+    } catch (e: any) {
+      console.warn(`[Density] executive-insight trigger skipped (non-blocking): ${e.message}`);
     }
-  } catch (e: any) {
-    console.warn(`[Density] executive-insight trigger skipped (non-blocking): ${e.message}`);
   }
 
   const total =
