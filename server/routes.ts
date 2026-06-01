@@ -11,7 +11,7 @@ import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
 import type { InsertIncident, InsertAgentMessage, InsertIntervention, InsertAuditTrail, Incident, Service, AgentMessage } from "@shared/schema";
-import { invalidateConfigCache } from "./storage";
+import { invalidateConfigCache, excludeTestTenants } from "./storage";
 
 const applyingConfigs = new Set<string>();
 async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; error?: string }> {
@@ -8749,7 +8749,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/white-label/configs", async (_req, res) => {
     try {
-      const configs = await db.select().from(whiteLabelConfigs);
+      const configs = await db.select().from(whiteLabelConfigs).where(excludeTestTenants);
       res.json(configs);
     } catch (error: any) {
       console.error("Failed to fetch configs:", error);
@@ -8795,7 +8795,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/white-label/active", async (_req, res) => {
     try {
       const active = await db.select().from(whiteLabelConfigs)
-        .where(isNotNull(whiteLabelConfigs.appliedAt))
+        .where(and(isNotNull(whiteLabelConfigs.appliedAt), excludeTestTenants))
         .orderBy(sql`applied_at DESC NULLS LAST`)
         .limit(1);
       res.json(active[0] || null);
@@ -9093,7 +9093,7 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
   app.get("/api/white-label/favicon", async (_req, res) => {
     try {
       const active = await db.select().from(whiteLabelConfigs)
-        .where(isNotNull(whiteLabelConfigs.appliedAt))
+        .where(and(isNotNull(whiteLabelConfigs.appliedAt), excludeTestTenants))
         .orderBy(sql`applied_at DESC NULLS LAST`)
         .limit(1);
       if (active[0]?.faviconUrl) {

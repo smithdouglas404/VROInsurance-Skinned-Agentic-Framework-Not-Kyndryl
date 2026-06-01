@@ -104,6 +104,14 @@ let cachedConfigId: string | null = null;
 let cachedConfigIdTime = 0;
 const CONFIG_CACHE_MS = 5000;
 
+// Test tenants (created by tests/applyWhiteLabel.test.ts with the `wl-int-`
+// company-name prefix) can leak into the dev DB when a test run is interrupted
+// before its best-effort teardown runs. A leaked, *applied* test tenant would
+// otherwise become the most-recently-applied row and silently hijack the active
+// dashboard / company list. This predicate excludes them from every "active
+// tenant" + list query so a user can never see or land on a test tenant.
+export const excludeTestTenants = sql`${whiteLabelConfigs.companyName} NOT ILIKE 'wl-int-%'`;
+
 export async function getActiveConfigId(): Promise<string> {
   const now = Date.now();
   if (cachedConfigId && (now - cachedConfigIdTime) < CONFIG_CACHE_MS) {
@@ -112,7 +120,7 @@ export async function getActiveConfigId(): Promise<string> {
   try {
     const result = await db.select({ id: whiteLabelConfigs.id })
       .from(whiteLabelConfigs)
-      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .where(and(isNotNull(whiteLabelConfigs.appliedAt), excludeTestTenants))
       .orderBy(desc(whiteLabelConfigs.appliedAt))
       .limit(1);
     cachedConfigId = result.length > 0 ? result[0].id : "default";
@@ -201,7 +209,7 @@ let cachedCurrencySymbolTime = 0;
 export async function warmCurrencyCache(): Promise<void> {
   try {
     const active = await db.select().from(whiteLabelConfigs)
-      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .where(and(isNotNull(whiteLabelConfigs.appliedAt), excludeTestTenants))
       .orderBy(desc(whiteLabelConfigs.appliedAt))
       .limit(1);
     const row = active[0];
@@ -242,7 +250,7 @@ const SERVER_CURRENCY_SYMBOLS: Record<string, string> = {
 export async function getActiveCurrencySymbol(): Promise<string> {
   try {
     const active = await db.select().from(whiteLabelConfigs)
-      .where(isNotNull(whiteLabelConfigs.appliedAt))
+      .where(and(isNotNull(whiteLabelConfigs.appliedAt), excludeTestTenants))
       .orderBy(desc(whiteLabelConfigs.appliedAt))
       .limit(1);
     const row = active[0];
