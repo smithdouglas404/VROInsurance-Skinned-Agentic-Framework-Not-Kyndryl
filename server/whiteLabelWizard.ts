@@ -3330,10 +3330,27 @@ function generateRichBusinessCases(
     const isRejected = idx === rejectIdx;
     const division = research.divisions.find(d => d.id === p.divisionId) || research.divisions[0];
     const divisionName = division?.name || "Enterprise";
-    const divisionHead = division?.head || ceo;
+    // Never fabricate or borrow a name when a real division head isn't known.
+    // Only accept a research-supplied head that isn't already a C-suite approver
+    // (otherwise the same person — e.g. the CEO — would be listed twice under
+    // contradictory titles). When unknown, use a generic role label rather than a
+    // person's name.
+    const SEGMENT_LEADER_LABEL = "Business Segment Leader";
+    const rawHead = (division?.head || "").trim();
+    const divisionHead = rawHead && ![ceo, cfo, cro].includes(rawHead) ? rawHead : null;
+    const segmentLeaderName = divisionHead || SEGMENT_LEADER_LABEL;
+    const segmentLeaderRole = divisionHead ? `Head of ${divisionName}` : `${SEGMENT_LEADER_LABEL} — ${divisionName}`;
+    const sponsorName = segmentLeaderName;
     const totalBudget = parseBudget(p.budgetTotal, p.budgetUnit);
-    const score = 72 + ((idx * 7 + (p.priority === "critical" ? 12 : p.priority === "high" ? 8 : 3)) % 22);
-    const strategicAlignment = 78 + ((idx * 5 + (p.priority === "critical" ? 14 : 7)) % 19);
+    // The governance DECISION drives every downstream signal so the business case
+    // is internally coherent: a rejected case must NOT show all-approve votes and
+    // all-green go/no-go criteria, and an in-review case shows genuine mixed signal.
+    const decision = statusFromProject(p.status, isRejected); // "approved" | "review" | "rejected"
+    const isApprovedBC = decision === "approved";
+    const isReviewBC = decision === "review";
+    const isRejectedBC = decision === "rejected";
+    const score = isRejectedBC ? 36 + ((idx * 3) % 15) : isReviewBC ? 60 + ((idx * 5) % 14) : 80 + ((idx * 5) % 15);
+    const strategicAlignment = isRejectedBC ? 44 + ((idx * 3) % 13) : isReviewBC ? 66 + ((idx * 4) % 14) : 82 + ((idx * 3) % 16);
     const roiPct = p.priority === "critical" ? 38 : p.priority === "high" ? 28 : 18;
     const irrPct = (roiPct - 6 + (idx % 4)).toFixed(1);
     const npvAmt = Math.round(totalBudget * (roiPct / 100) * 2.4);
@@ -3366,19 +3383,88 @@ function generateRichBusinessCases(
       { category: "Contingency (12%)", capex: Math.round(totalBudget * 0.12), opex: 0, year1: Math.round(totalBudget * 0.12), year2: 0, year3: 0 },
     ];
 
-    const goNoGoCriteria = [
-      { criterion: "Strategic alignment with corporate plan & sponsor mandate", weight: 25, score: Math.min(100, strategicAlignment + 5), status: "met", evidence: `Endorsed by ${divisionHead} as ${divisionName} priority initiative.` },
-      { criterion: "Financial viability — NPV positive, IRR above hurdle rate", weight: 20, score: roiPct >= 25 ? 90 : 70, status: roiPct >= 25 ? "met" : "partial", evidence: `Projected NPV ${fmtMoney(npvAmt)} over 3 years, IRR ${irrPct}%, payback ${paybackMo} months.` },
-      { criterion: "Regulatory & compliance approvals secured or in progress", weight: 20, score: p.status === "active" ? 85 : 70, status: p.status === "active" ? "met" : "partial", evidence: "Legal & compliance review complete; outstanding items tracked in governance log." },
-      { criterion: "Resource availability — funding, talent, infrastructure", weight: 20, score: p.status === "delayed" ? 55 : 80, status: p.status === "delayed" ? "partial" : "met", evidence: `Budget ${fmtMoney(totalBudget)} approved; cross-functional team identified across ${divisionName}.` },
-      { criterion: "Stakeholder consensus across executive sponsors", weight: 15, score: 78, status: "partial", evidence: `Executive Committee briefed; awaiting sign-off from ${cfo} on capital deployment schedule.` },
+    // Per-criterion go/no-go is DERIVED from real project signals (priority,
+    // status, ROI, payback) — never hardcoded constants — then penalised by the
+    // governance decision so a rejected case fails most gates while an approved
+    // case clears most. Because the inputs vary per project, no two cases are
+    // forced to the same X/Y, and the status is computed from the score (not
+    // pinned independently), so the panel can never show a green gate with a
+    // failing score (or vice-versa).
+    const clampPct = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+    const statusBonus = ({ completed: 8, active: 4, planning: -4, "at-risk": -10, delayed: -14 } as Record<string, number>)[p.status] ?? 0;
+    const prioBonus = p.priority === "critical" ? 16 : p.priority === "high" ? 8 : 0;
+    const decisionPenalty = isRejectedBC ? 46 : isReviewBC ? 16 : 0;
+    // Only financial (ROI) and resourcing (status/risk) can dip for an approved
+    // case, so its floor is ~3/5 while strong projects reach 5/5 — coherent AND
+    // varied (no two projects forced to the same X/Y).
+    const rawCritScores = [
+      84 + prioBonus * 0.3 + (idx % 4),                   // strategic (stays met)
+      56 + roiPct * 0.85 - Math.max(0, paybackMo - 22) * 0.5, // financial (ROI-sensitive)
+      82 + ((idx % 5) - 2) * 1.5,                         // regulatory (stays met)
+      80 + statusBonus + (idx % 4),                       // resourcing (status/risk-sensitive)
+      80 + prioBonus * 0.3 + ((idx % 5) - 2),             // stakeholder consensus
     ];
+    const critScores = rawCritScores.map(s => clampPct(s - decisionPenalty));
+    const statusFromScore = (s: number): "met" | "partial" | "not-met" => (s >= 72 ? "met" : s >= 45 ? "partial" : "not-met");
+    const critStatuses = critScores.map(statusFromScore);
+    const critEvidence = (i: number, st: "met" | "partial" | "not-met"): string => {
+      const table: Record<number, Record<"met" | "partial" | "not-met", string>> = {
+        0: {
+          "met": `Endorsed by ${sponsorName} as a ${divisionName} priority aligned to the corporate plan.`,
+          "partial": `Sponsor backing secured, but prioritisation of ${p.name} against competing ${divisionName} initiatives is still under review.`,
+          "not-met": `Investment Committee did not view ${p.name} as a ${divisionName} priority versus competing initiatives this cycle.`,
+        },
+        1: {
+          "met": `NPV ${fmtMoney(npvAmt)} over 3 years, IRR ${irrPct}%, payback ${paybackMo} months — clears the hurdle.`,
+          "partial": `NPV ${fmtMoney(npvAmt)}, IRR ${irrPct}%, ${paybackMo}-month payback — viable but benefits-timing sensitivity still outstanding.`,
+          "not-met": `Financial case does not clear the hurdle — IRR ${irrPct}% and ${paybackMo}-month payback judged insufficient against risk.`,
+        },
+        2: {
+          "met": "Legal & compliance review complete; regulatory approvals secured or clearly on track.",
+          "partial": "Compliance review underway; outstanding regulatory items tracked in the governance log.",
+          "not-met": "Outstanding regulatory and compliance dependencies remain unresolved; no clear path to approval.",
+        },
+        3: {
+          "met": `Budget ${fmtMoney(totalBudget)} approved; cross-functional team confirmed across ${divisionName}.`,
+          "partial": `Budget ${fmtMoney(totalBudget)} indicated; delivery capacity in ${divisionName} not yet fully committed.`,
+          "not-met": `No funded delivery capacity available in ${divisionName} for the proposed timeline.`,
+        },
+        4: {
+          "met": "Executive sponsors aligned; consensus reached across the steering committee.",
+          "partial": `Executive Committee briefed; awaiting final sign-off from ${cfo} on the capital deployment schedule.`,
+          "not-met": "Executive sponsors did not reach consensus; CFO and CRO declined to support in current form.",
+        },
+      };
+      return table[i][st];
+    };
+    const critMeta = [
+      { criterion: "Strategic alignment with corporate plan & sponsor mandate", weight: 25 },
+      { criterion: "Financial viability — NPV positive, IRR above hurdle rate", weight: 20 },
+      { criterion: "Regulatory & compliance approvals secured or in progress", weight: 20 },
+      { criterion: "Resource availability — funding, talent, infrastructure", weight: 20 },
+      { criterion: "Stakeholder consensus across executive sponsors", weight: 15 },
+    ];
+    const goNoGoCriteria = critMeta.map((m, i) => ({
+      criterion: m.criterion,
+      weight: m.weight,
+      score: critScores[i],
+      status: critStatuses[i],
+      evidence: critEvidence(i, critStatuses[i]),
+    }));
 
+    // Votes follow the decision. Rejected → majority reject; review → at least one
+    // defer (no false consensus); approved → all approve.
+    // An APPROVED decision means the committee signed off — every vote is approve
+    // (no lingering defer), so votes never contradict the headline decision.
+    const ceoVote = isRejectedBC ? "reject" : "approve";
+    const cfoVote = isRejectedBC ? "reject" : isReviewBC ? "defer" : "approve";
+    const croVote = isRejectedBC ? "reject" : isReviewBC ? "defer" : "approve";
+    const leaderVote = isRejectedBC ? "defer" : "approve";
     const stakeholderFeedback = [
-      { name: ceo, role: "CEO", division: "Enterprise", vote: "approve", comment: `${p.name} aligns directly with our strategic priorities for ${divisionName}. Recommend fast-track approval.`, date: new Date(Date.now() - (3 + idx) * 86400000).toISOString().slice(0, 10) },
-      { name: cfo, role: "CFO", division: "Enterprise", vote: roiPct >= 25 ? "approve" : "defer", comment: roiPct >= 25 ? `Financials are strong — IRR of ${irrPct}% comfortably above hurdle. Recommend quarterly benefits tracking.` : `Want firmer evidence on benefits realisation timing before final approval. Request updated NPV sensitivity analysis.`, date: new Date(Date.now() - (4 + idx) * 86400000).toISOString().slice(0, 10) },
-      { name: cro, role: "CRO", division: "Enterprise", vote: p.status === "at-risk" ? "defer" : "approve", comment: p.status === "at-risk" ? "Risk profile elevated — recommend mitigation plan review before next milestone gate." : "Risk profile acceptable; standard governance controls sufficient.", date: new Date(Date.now() - (5 + idx) * 86400000).toISOString().slice(0, 10) },
-      { name: divisionHead, role: `Head of ${divisionName}`, division: divisionName, vote: "approve", comment: `Critical capability for ${divisionName}. Team is ready to execute and deliver against the planned milestones.`, date: new Date(Date.now() - (2 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: ceo, role: "CEO", division: "Enterprise", vote: ceoVote, comment: isRejectedBC ? `${p.name} does not make the cut against competing ${divisionName} priorities this cycle. Not approving in current form — resubmit with tighter scope and a stronger ROI case.` : `${p.name} aligns directly with our strategic priorities for ${divisionName}. Recommend fast-track approval.`, date: new Date(Date.now() - (3 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: cfo, role: "CFO", division: "Enterprise", vote: cfoVote, comment: isRejectedBC ? `Financial case does not clear the hurdle — payback of ${paybackMo} months with unproven benefits. Cannot support capital allocation as presented.` : cfoVote === "approve" ? `Financials are strong — IRR of ${irrPct}% comfortably above hurdle. Recommend quarterly benefits tracking.` : `Want firmer evidence on benefits realisation timing before final approval. Request updated NPV sensitivity analysis.`, date: new Date(Date.now() - (4 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: cro, role: "CRO", division: "Enterprise", vote: croVote, comment: isRejectedBC ? "Risk exposure is outside appetite — unresolved compliance and delivery risks. Recommend rejection pending a full mitigation plan." : croVote === "defer" ? "Risk profile elevated — recommend mitigation plan review before next milestone gate." : "Risk profile acceptable; standard governance controls sufficient.", date: new Date(Date.now() - (5 + idx) * 86400000).toISOString().slice(0, 10) },
+      { name: segmentLeaderName, role: segmentLeaderRole, division: divisionName, vote: leaderVote, comment: isRejectedBC ? `Supportive of the intent, but ${divisionName} cannot commit delivery capacity this cycle. Defer until resourcing and scope are resolved.` : `Critical capability for ${divisionName}. Team is ready to execute and deliver against the planned milestones.`, date: new Date(Date.now() - (2 + idx) * 86400000).toISOString().slice(0, 10) },
     ];
 
     const startDate = p.startDate ? new Date(p.startDate) : new Date();
@@ -3464,7 +3550,7 @@ function generateRichBusinessCases(
       regulatoryImpact: `Aligned with applicable regulatory framework for ${divisionName}. Compliance review embedded in delivery checkpoints.`,
       nextMilestone,
       source: "wizard_auto",
-      sponsor: `${divisionHead} — Head of ${divisionName}`,
+      sponsor: divisionHead ? `${divisionHead} — Head of ${divisionName}` : `${SEGMENT_LEADER_LABEL} — ${divisionName}`,
       score,
       strategicAlignment,
       governanceStage: isRejected ? "Rejected — Investment Committee" : stageFromStatus(p.status),
