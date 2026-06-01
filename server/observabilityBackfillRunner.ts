@@ -6,7 +6,7 @@
  */
 import { db } from "./db";
 import { whiteLabelConfigs } from "@shared/schema";
-import { ensureValueStreamMetrics } from "./whiteLabelEnrichment";
+import { ensureValueStreamMetrics, ensureProjectRealism } from "./whiteLabelEnrichment";
 import { ensureTenantObservability } from "./observabilityGenerator";
 import { ensureObservabilityHealthSignals } from "./observabilityHealthSignals";
 import { ensureTenantValueStreams } from "./valueStreamNamer";
@@ -19,6 +19,7 @@ interface TenantResult {
   servicesInserted?: number;
   sopsInserted?: number;
   healthSignals?: number;
+  projectsEnriched?: number;
   error?: string;
 }
 interface JobState {
@@ -54,10 +55,16 @@ export async function runObservabilityBackfill(opts?: { only?: string[] }): Prom
     state.current = t.name;
     const res: TenantResult = { configId: t.id, name: t.name };
     try {
+      const pr = await ensureProjectRealism(t.id);
+      res.projectsEnriched = pr.enriched;
+    } catch (e: any) {
+      res.error = `realism: ${e.message}`;
+    }
+    try {
       const vs = await ensureValueStreamMetrics(t.id);
       res.valueStreamsUpdated = vs.updated;
     } catch (e: any) {
-      res.error = `value-streams: ${e.message}`;
+      res.error = `${res.error ? res.error + "; " : ""}value-streams: ${e.message}`;
     }
     try {
       const obs = await ensureTenantObservability(t.id);
@@ -81,7 +88,7 @@ export async function runObservabilityBackfill(opts?: { only?: string[] }): Prom
     state.results.push(res);
     state.processed++;
     console.log(
-      `[obs-backfill] ${t.name}: vs=${res.valueStreamsUpdated ?? "-"} renamed=${res.valueStreamsRenamed ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"} health=${res.healthSignals ?? "-"}${res.error ? " ERR " + res.error : ""}`,
+      `[obs-backfill] ${t.name}: realism=${res.projectsEnriched ?? "-"} vs=${res.valueStreamsUpdated ?? "-"} renamed=${res.valueStreamsRenamed ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"} health=${res.healthSignals ?? "-"}${res.error ? " ERR " + res.error : ""}`,
     );
   }
 

@@ -196,6 +196,7 @@ export interface ProjectRealismOverlay {
   scopeDeliveredPct?: number;
   velocity?: number;
   predictabilityPct?: number;
+  flowEfficiencyPct?: number;
   strategicAlignment?: number;
   okrObjective?: string;
   okrKeyResult?: string;

@@ -35,6 +35,7 @@ const existing: ProjectMetricSnapshot = {
   okrProgressPct: 40,
   velocity: 12,
   predictabilityPct: 80,
+  flowEfficiencyPct: 40,
   strategicAlignment: 70,
 };
 

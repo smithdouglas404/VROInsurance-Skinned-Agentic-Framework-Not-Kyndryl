@@ -1,6 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
 import type { EnrichedProject } from "@/lib/projects";
 
+const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.4375;
+
+/**
+ * Derive a project's timeline (in MONTHS) from its start/end dates. The stored
+ * `timeline_elapsed`/`timeline_total` columns are unreliable across tenants
+ * (some hold months, some days, some arbitrary caps), so dates are the source
+ * of truth. Returns {0,0} only when dates are missing/invalid.
+ */
+function computeTimelineFromDates(
+  startDate?: string,
+  endDate?: string,
+  status?: string,
+): { elapsed: number; total: number; unit: "months" } {
+  const start = startDate ? new Date(startDate) : null;
+  const end = endDate ? new Date(endDate) : null;
+  if (!start || !end || isNaN(start.getTime()) || isNaN(end.getTime())) {
+    return { elapsed: 0, total: 0, unit: "months" };
+  }
+  const total = Math.max(1, Math.round((end.getTime() - start.getTime()) / MS_PER_MONTH));
+  const isDone = (status || "").toLowerCase() === "completed";
+  let elapsed = isDone
+    ? total
+    : Math.round((Date.now() - start.getTime()) / MS_PER_MONTH);
+  elapsed = Math.min(total, Math.max(0, elapsed));
+  return { elapsed, total, unit: "months" };
+}
+
 export interface APIProject {
   id: string;
   name: string;
@@ -156,11 +183,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       total: parseFloat(p.budgetTotal) || 0,
       unit: p.budgetUnit || "M",
     },
-    timeline: { 
-      elapsed: Math.round((Number(p.timelineElapsed) || 0) / 30), 
-      total: Math.round((Number(p.timelineTotal) || 0) / 30), 
-      unit: "months" 
-    },
+    timeline: computeTimelineFromDates(p.startDate, p.endDate, p.status),
     deliverables: { completed: p.featureDoneCount ?? 0, total: p.featureCount ?? 0 },
     risks: [],
     nextMilestone: p.nextMilestone || "",

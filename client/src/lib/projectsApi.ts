@@ -3,6 +3,27 @@ import type { EnrichedProject } from "./projects";
 
 function cs() { return getActiveCurrencySymbol(); }
 
+const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.4375;
+
+/** Derive a project's timeline (MONTHS) from start/end dates. The stored
+ * timeline columns are unreliable across tenants, so dates are authoritative. */
+function computeTimelineFromDates(
+  startDate?: string,
+  endDate?: string,
+  status?: string,
+): { elapsed: number; total: number; unit: "months" } {
+  const start = startDate ? new Date(startDate) : null;
+  const end = endDate ? new Date(endDate) : null;
+  if (!start || !end || isNaN(start.getTime()) || isNaN(end.getTime())) {
+    return { elapsed: 0, total: 0, unit: "months" };
+  }
+  const total = Math.max(1, Math.round((end.getTime() - start.getTime()) / MS_PER_MONTH));
+  const isDone = (status || "").toLowerCase() === "completed";
+  let elapsed = isDone ? total : Math.round((Date.now() - start.getTime()) / MS_PER_MONTH);
+  elapsed = Math.min(total, Math.max(0, elapsed));
+  return { elapsed, total, unit: "months" };
+}
+
 
 let cachedProjects: EnrichedProject[] | null = null;
 let cacheTimestamp = 0;
@@ -80,7 +101,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       total: parseInt(p.budgetTotal) || 0,
       unit: p.budgetUnit || "M",
     },
-    timeline: { elapsed: 0, total: 0, unit: "months" },
+    timeline: computeTimelineFromDates(p.startDate, p.endDate, p.status),
     deliverables: { completed: 0, total: 0 },
     risks: [],
     nextMilestone: "",

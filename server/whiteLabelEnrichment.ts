@@ -361,6 +361,7 @@ export interface ProjectMetricSnapshot {
   okrProgressPct: number;
   velocity: number;
   predictabilityPct: number;
+  flowEfficiencyPct: number;
   strategicAlignment: number;
 }
 
@@ -411,27 +412,36 @@ export function reconcileProjectMetrics(
     okrProgressPct: Math.round(clampPct(parseNum(overlay.okrProgressPct, existing.okrProgressPct))),
     velocity: Math.max(1, Math.round(parseNum(overlay.velocity, existing.velocity))),
     predictabilityPct: Math.round(clampPct(parseNum(overlay.predictabilityPct, existing.predictabilityPct))),
+    flowEfficiencyPct: Math.round(clampPct(parseNum(overlay.flowEfficiencyPct, existing.flowEfficiencyPct))),
     strategicAlignment: Math.round(clampPct(parseNum(overlay.strategicAlignment, existing.strategicAlignment))),
   };
 }
 
+// NOTE: every field is REQUIRED (no `.optional()`). The AI-integration gateway
+// rejects schemas with many optional fields ("Schema is too complex" — optionals
+// become anyOf unions in the generated JSON schema and blow the gateway's
+// complexity budget). Required fields keep the schema flat so the gateway accepts
+// it. The model still echoes good incoming values (per the system prompt) and the
+// downstream `reconcileProjectMetrics` merge clamps/validates every value, so a
+// fully-populated overlay stays non-destructive.
 const RealismItemSchema = z.object({
   name: z.string(),
-  budgetTotalM: z.number().optional(),
-  budgetSpentPct: z.number().optional(),
-  expectedRoiPct: z.number().optional(),
-  realizedRoiPct: z.number().optional(),
-  npvM: z.number().optional(),
-  irrPct: z.number().optional(),
-  paybackMonths: z.number().optional(),
-  scopeTotal: z.number().optional(),
-  scopeDeliveredPct: z.number().optional(),
-  velocity: z.number().optional(),
-  predictabilityPct: z.number().optional(),
-  strategicAlignment: z.number().optional(),
-  okrObjective: z.string().optional(),
-  okrKeyResult: z.string().optional(),
-  okrProgressPct: z.number().optional(),
+  budgetTotalM: z.number(),
+  budgetSpentPct: z.number(),
+  expectedRoiPct: z.number(),
+  realizedRoiPct: z.number(),
+  npvM: z.number(),
+  irrPct: z.number(),
+  paybackMonths: z.number(),
+  scopeTotal: z.number(),
+  scopeDeliveredPct: z.number(),
+  velocity: z.number(),
+  predictabilityPct: z.number(),
+  flowEfficiencyPct: z.number(),
+  strategicAlignment: z.number(),
+  okrObjective: z.string(),
+  okrKeyResult: z.string(),
+  okrProgressPct: z.number(),
 });
 const RealismBatchSchema = z.object({ projects: z.array(RealismItemSchema) });
 
@@ -472,13 +482,14 @@ async function researchProjectRealism(
 - Keep a current value when it is already plausible; only change values that are missing, zero, or unrealistic for a project of this scope and status.
 - Budgets (budgetTotalM, npvM) are in millions of the company's reporting currency. Express ROI/IRR/percentages as plain numbers (e.g. 18.5 means 18.5%).
 - Keep numbers consistent: spent tracks status/progress, realized ROI does not exceed expected for in-flight work, OKR progress tracks delivery, completed projects are near fully delivered and spent.
+- flowEfficiencyPct is SAFe flow efficiency (active work time ÷ total lead time) as a plain percentage; realistic enterprise programs land roughly 25–65% and should vary by project health (red/at-risk lower, healthy higher).
 - Echo each project's name EXACTLY as given. Never invent projects.`;
   const prompt = `Company: ${ctxLabel}
 Projects (current numbers):
 ${batch
   .map(
     (p, i) =>
-      `${i + 1}. "${p.name}" — status=${p.status}, division=${p.division ?? "n/a"}, ~${p.durationMonths}mo; budgetTotalM=${p.current.budgetTotalM}, budgetSpentM=${p.current.budgetSpentM}, scopeTotal=${p.current.scopeTotal}, scopeDelivered=${p.current.scopeDelivered}, expectedRoiPct=${p.current.expectedRoiPct}, realizedRoiPct=${p.current.realizedRoiPct}, okrProgressPct=${p.current.okrProgressPct}, velocity=${p.current.velocity}`,
+      `${i + 1}. "${p.name}" — status=${p.status}, division=${p.division ?? "n/a"}, ~${p.durationMonths}mo; budgetTotalM=${p.current.budgetTotalM}, budgetSpentM=${p.current.budgetSpentM}, scopeTotal=${p.current.scopeTotal}, scopeDelivered=${p.current.scopeDelivered}, expectedRoiPct=${p.current.expectedRoiPct}, realizedRoiPct=${p.current.realizedRoiPct}, okrProgressPct=${p.current.okrProgressPct}, velocity=${p.current.velocity}, flowEfficiencyPct=${p.current.flowEfficiencyPct}`,
   )
   .join("\n")}
 
@@ -530,6 +541,7 @@ async function applyRealismOverlay(
       okrProgressPct: p.okrProgress ?? 0,
       velocity: parseNum(p.velocity, 10),
       predictabilityPct: parseNum(p.predictability, 80),
+      flowEfficiencyPct: parseNum(p.flowEfficiency, 40),
       strategicAlignment: p.strategicAlignment ?? 70,
     };
     const m = reconcileProjectMetrics(existing, ov, p.status ?? "active");
@@ -545,6 +557,7 @@ async function applyRealismOverlay(
         okrProgress: m.okrProgressPct,
         velocity: String(m.velocity),
         predictability: `${m.predictabilityPct}%`,
+        flowEfficiency: `${m.flowEfficiencyPct}%`,
         strategicAlignment: m.strategicAlignment,
         ...(ov.okrObjective ? { okrObjective: ov.okrObjective } : {}),
         ...(ov.okrKeyResult ? { okrKeyResult: ov.okrKeyResult } : {}),
@@ -573,7 +586,7 @@ async function applyRealismOverlay(
  * overlay onto the freshly seeded rows — no Anthropic credits spent. A document
  * upload rebuilds grounded_facts and clears the marker (intentional retry).
  */
-async function ensureProjectRealism(configId: string): Promise<{ enriched: number }> {
+export async function ensureProjectRealism(configId: string): Promise<{ enriched: number }> {
   const facts = await getGroundedFacts(configId);
   const rows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
   if (!rows.length) return { enriched: 0 };
@@ -605,7 +618,7 @@ async function ensureProjectRealism(configId: string): Promise<{ enriched: numbe
   const companyName = cfgRows[0]?.companyName ?? "the company";
 
   const overlay: Record<string, ProjectRealismOverlay> = {};
-  const batchSize = 8;
+  const batchSize = 4;
   let anyBatchFailed = false;
   try {
     for (let i = 0; i < rows.length; i += batchSize) {
@@ -629,6 +642,7 @@ async function ensureProjectRealism(configId: string): Promise<{ enriched: numbe
             okrProgressPct: p.okrProgress ?? 0,
             velocity: parseNum(p.velocity, 10),
             predictabilityPct: parseNum(p.predictability, 80),
+            flowEfficiencyPct: parseNum(p.flowEfficiency, 40),
             strategicAlignment: p.strategicAlignment ?? 70,
           },
         };
