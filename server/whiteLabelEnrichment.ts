@@ -21,7 +21,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import { db } from "./db";
-import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams } from "@shared/schema";
+import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams, milestones } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   anthropic,
@@ -85,6 +85,88 @@ export function remapDateToWindow(
   }
   frac = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 0.5));
   return new Date(newStart.getTime() + newSpan * frac);
+}
+
+// Pure predicate: does an OPEN project's window need re-anchoring? An open project
+// must never finish in the past. Completed projects are intentionally left alone
+// (they SHOULD end in the past). Also catches null/inverted/zero-length windows.
+export function needsDateReanchor(
+  status: string | null | undefined,
+  startDate: Date | string | null | undefined,
+  endDate: Date | string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if ((status || "").toLowerCase().trim() === "completed") return false;
+  const end = endDate ? new Date(endDate) : null;
+  if (!end || Number.isNaN(end.getTime())) return true;
+  if (end.getTime() < now.getTime()) return true; // open but already finished
+  const start = startDate ? new Date(startDate) : null;
+  if (start && !Number.isNaN(start.getTime()) && end.getTime() <= start.getTime()) return true;
+  return false;
+}
+
+// Re-anchor OPEN projects (and their milestones) whose finish date has fallen into
+// the past — or that were seeded by a curated path that never went through
+// `projectDatesForStatus` — so an in-flight portfolio never shows a stale 2024/2025
+// finish date relative to today. Completed projects keep their past dates (correct).
+// Credit-free, idempotent (a re-anchored project ends in the future → skipped next
+// run), per-`config_id`. Milestones are re-projected onto the fresh window so early
+// (completed) phases stay in the past and late phases move forward — never outside.
+export async function ensureProjectDateCurrency(
+  configId: string,
+): Promise<{ projectsReanchored: number; milestonesReanchored: number }> {
+  const now = new Date();
+  const rows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+  let projectsReanchored = 0;
+  let milestonesReanchored = 0;
+  for (const p of rows) {
+    const status = (p.status || "active").toLowerCase().trim();
+    if (status === "completed") continue; // completed projects keep their past dates
+
+    const prevStart = p.startDate ? new Date(p.startDate) : null;
+    const prevEnd = p.endDate ? new Date(p.endDate) : null;
+    const reanchor = needsDateReanchor(p.status, p.startDate, p.endDate, now);
+
+    let newStart: Date;
+    let newEnd: Date;
+    if (reanchor) {
+      ({ startDate: newStart, endDate: newEnd } = projectDatesForStatus(status));
+      await db.update(projectsTable).set({ startDate: newStart, endDate: newEnd }).where(eq(projectsTable.id, p.id));
+      projectsReanchored++;
+    } else {
+      // Window is already current — only milestones may be stale.
+      if (!prevStart || !prevEnd) continue;
+      newStart = prevStart;
+      newEnd = prevEnd;
+    }
+
+    const ms = await db.select().from(milestones).where(eq(milestones.projectId, p.id));
+    if (!ms.length) continue;
+
+    // When the project window changed, re-project from the OLD window. When it
+    // didn't, only act if some milestone now falls outside the window — and map
+    // proportionally from the milestone span so relative spacing is preserved.
+    const targets = ms
+      .map((m) => (m.targetDate ? new Date(m.targetDate).getTime() : NaN))
+      .filter((t) => !Number.isNaN(t));
+    const outOfWindow = targets.some((t) => t < newStart.getTime() || t > newEnd.getTime());
+    if (!reanchor && !outOfWindow) continue;
+
+    const oldStart = reanchor
+      ? (prevStart && !Number.isNaN(prevStart.getTime()) ? prevStart : newStart)
+      : new Date(targets.length ? Math.min(...targets) : newStart.getTime());
+    const oldEnd = reanchor
+      ? (prevEnd && !Number.isNaN(prevEnd.getTime()) ? prevEnd : newEnd)
+      : new Date(targets.length ? Math.max(...targets) : newEnd.getTime());
+
+    for (let i = 0; i < ms.length; i++) {
+      const fallbackFrac = ms.length > 1 ? (i + 1) / (ms.length + 1) : 0.5;
+      const remapped = remapDateToWindow(ms[i].targetDate, oldStart, oldEnd, newStart, newEnd, fallbackFrac);
+      await db.update(milestones).set({ targetDate: remapped }).where(eq(milestones.id, ms[i].id));
+      milestonesReanchored++;
+    }
+  }
+  return { projectsReanchored, milestonesReanchored };
 }
 
 // ---------------------------------------------------------------------------
@@ -642,6 +724,18 @@ export async function enrichWhiteLabelData(
   await ensureStrategyFacts(configId);
   const grounded = await applyGroundedFactsToDashboard(configId);
 
+  // 1b) Date currency — re-anchor any OPEN project whose finish date has fallen
+  //     into the past (or was seeded by a curated path that bypassed
+  //     projectDatesForStatus) so the portfolio never shows a stale finish year
+  //     relative to today. Credit-free, idempotent, non-blocking.
+  let datesReanchored = 0;
+  try {
+    const dc = await ensureProjectDateCurrency(configId);
+    datesReanchored = dc.projectsReanchored;
+  } catch (e: any) {
+    console.error(`[DateCurrency] re-anchor skipped (non-blocking): ${e.message}`);
+  }
+
   // 2b) Portfolio breadth — ensure every operating (leaf) division anchors at
   //     least the project floor, generating the deficit as deterministic
   //     industry-typical initiatives. Runs BEFORE realism + density so the new
@@ -734,6 +828,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed },
   };
 }

@@ -3346,11 +3346,12 @@ function generateRichBusinessCases(
     // is internally coherent: a rejected case must NOT show all-approve votes and
     // all-green go/no-go criteria, and an in-review case shows genuine mixed signal.
     const decision = statusFromProject(p.status, isRejected); // "approved" | "review" | "rejected"
-    const isApprovedBC = decision === "approved";
     const isReviewBC = decision === "review";
     const isRejectedBC = decision === "rejected";
-    const score = isRejectedBC ? 36 + ((idx * 3) % 15) : isReviewBC ? 60 + ((idx * 5) % 14) : 80 + ((idx * 5) % 15);
-    const strategicAlignment = isRejectedBC ? 44 + ((idx * 3) % 13) : isReviewBC ? 66 + ((idx * 4) % 14) : 82 + ((idx * 3) % 16);
+    // NOTE: `score` (the headline AI Score) and `strategicAlignment` are derived
+    // from the go/no-go criteria below (see `weightedGoNoGo`), NOT from an
+    // independent decision band — otherwise the card's AI Score can disagree with
+    // the GO/NO-GO recommendation (e.g. AI Score 83 next to a 0/5 NO-GO).
     const roiPct = p.priority === "critical" ? 38 : p.priority === "high" ? 28 : 18;
     const irrPct = (roiPct - 6 + (idx % 4)).toFixed(1);
     const npvAmt = Math.round(totalBudget * (roiPct / 100) * 2.4);
@@ -3451,6 +3452,17 @@ function generateRichBusinessCases(
       status: critStatuses[i],
       evidence: critEvidence(i, critStatuses[i]),
     }));
+
+    // Headline AI Score is the weighted go/no-go assessment plus a small holistic
+    // adjustment, CLAMPED to the same GO(>=75)/CONDITIONAL(>=50)/NO-GO band as the
+    // weighted score so the card's AI Score can never contradict the recommendation.
+    const weightedGoNoGo = clampPct(goNoGoCriteria.reduce((acc, c) => acc + c.score * c.weight / 100, 0));
+    const aiHolistic = clampPct(weightedGoNoGo + prioBonus * 0.15 - (statusBonus < 0 ? 3 : 0) + ((idx % 5) - 2));
+    const score = weightedGoNoGo >= 75 ? Math.max(75, Math.min(98, aiHolistic))
+      : weightedGoNoGo >= 50 ? Math.min(74, Math.max(50, aiHolistic))
+      : Math.min(49, Math.max(20, aiHolistic));
+    // Strategic Alignment header tracks the strategic criterion so they always agree.
+    const strategicAlignment = critScores[0];
 
     // Votes follow the decision. Rejected → majority reject; review → at least one
     // defer (no false consensus); approved → all approve.

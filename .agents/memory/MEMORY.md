@@ -3,3 +3,4 @@
 - [Tenant completeness bar](white-label-onboarding.md) — "done" = matching DENSITY of flagships (AXA/Burns/WTW/Tokio), not ≥1 row/table; realism adds no volume; see doc §12 for ratios + audit SQL.
 - [Observability health signals](observability-health-signals.md) — generated tenants get an all-healthy catalog with no incidents/gates, so Predictive Risk computes real zeros; seed deterministic signals (marker + reconcile), curated seeds set the marker to opt out.
 - [Business Case coherence](business-case-coherence.md) — go/no-go scores must be signal-derived (never constant literals); UI computes met/total from the criteria array, so stored go_no_go_score must match array length.
+- [Project date currency](project-date-currency.md) — OPEN projects must finish in the future; re-anchor at apply via projectDatesForStatus; milestones stay inside their project window even when the window didn't change.
