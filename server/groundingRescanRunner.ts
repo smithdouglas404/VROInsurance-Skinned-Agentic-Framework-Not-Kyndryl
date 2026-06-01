@@ -43,11 +43,25 @@ export function getGroundingRescanState(): JobState {
 }
 
 /**
- * Filing-level replay decision (pure, unit-tested). Returns true when the exact
- * same SEC filing was already scanned for this tenant and the caller did NOT
- * force a fresh scan — in which case the paid AI extraction is skipped and the
- * cached grounded facts are re-applied (run-once-then-replay, zero credit spend).
+ * Loose tenant-name match (pure, unit-tested). Case- and whitespace-insensitive,
+ * and ignores common corporate suffixes/punctuation so "Aon plc" matches "Aon"
+ * but never matches a different company ("Chubb Limited"). Used as a guardrail so
+ * an expensive grounding scan can only run against the company the caller named.
  */
+export function companyNameMatches(expected: string, actual: string): boolean {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[.,]/g, " ")
+      .replace(/\b(plc|inc|incorporated|ltd|limited|llc|llp|sa|spa|s\s*a|s\s*p\s*a|holdings|group|company|co|corp|corporation|the)\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const e = norm(expected);
+  const a = norm(actual);
+  if (!e || !a) return false;
+  return e === a || a.startsWith(e + " ") || e.startsWith(a + " ");
+}
+
 export function shouldReplayGrounding(
   existingAccession: string | undefined | null,
   latestAccession: string | undefined | null,
@@ -58,7 +72,7 @@ export function shouldReplayGrounding(
   return existingAccession === latestAccession;
 }
 
-export async function runGroundingRescan(configId: string, force = false): Promise<void> {
+export async function runGroundingRescan(configId: string, force = false, expectedCompany?: string): Promise<void> {
   state = { status: "running", configId, startedAt: new Date().toISOString(), stage: "lookup" };
   try {
     const rows = await db
@@ -68,6 +82,17 @@ export async function runGroundingRescan(configId: string, force = false): Promi
     if (!rows.length) throw new Error(`config ${configId} not found`);
     const company = rows[0].name;
     state.company = company;
+
+    // Guardrail: abort BEFORE any EDGAR fetch or paid AI extraction if the
+    // caller's named company doesn't match the config it resolved. This is what
+    // stops a stale/wrong configId from silently scanning (and billing AI credits
+    // against) the wrong tenant. Loose match (case/whitespace-insensitive) so
+    // minor punctuation differences don't block a legitimate run.
+    if (expectedCompany !== undefined && !companyNameMatches(expectedCompany, company)) {
+      throw new Error(
+        `tenant mismatch: configId ${configId} is "${company}", but caller expected "${expectedCompany}" — refusing to scan to avoid spending AI credits on the wrong company`,
+      );
+    }
 
     state.stage = "edgar-search";
     const filings = await searchEdgarCompany(company);

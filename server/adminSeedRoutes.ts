@@ -47,8 +47,13 @@ export function registerAdminSeedRoutes(app: Express): void {
     if (st.status === 'running') return res.status(409).json({ error: 'already running', state: st });
     const configId = typeof req.body?.configId === 'string' ? req.body.configId : undefined;
     if (!configId) return res.status(400).json({ error: 'configId required' });
+    // Guardrail: the caller MUST name the company it intends to scan. The runner
+    // refuses to spend any AI credits unless this matches the config it resolves,
+    // so a stale/wrong configId can never silently scan the wrong tenant.
+    const expectedCompany = typeof req.body?.expectedCompany === 'string' ? req.body.expectedCompany.trim() : '';
+    if (!expectedCompany) return res.status(400).json({ error: 'expectedCompany required (name the tenant you intend to scan, to prevent scanning the wrong company)' });
     const force = req.body?.force === true;
-    runGroundingRescan(configId, force).catch((e) => console.error('[grounding-rescan] background error', e));
+    runGroundingRescan(configId, force, expectedCompany).catch((e) => console.error('[grounding-rescan] background error', e));
     res.status(202).json({ accepted: true, state: getGroundingRescanState() });
   });
 
