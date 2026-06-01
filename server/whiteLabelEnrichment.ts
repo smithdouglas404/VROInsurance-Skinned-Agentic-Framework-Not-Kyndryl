@@ -21,7 +21,7 @@
 import { generateObject } from "ai";
 import { z } from "zod";
 import { db } from "./db";
-import { whiteLabelConfigs, projects as projectsTable, projectFinancials } from "@shared/schema";
+import { whiteLabelConfigs, projects as projectsTable, projectFinancials, valueStreams } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import {
   anthropic,
@@ -591,6 +591,38 @@ async function ensureProjectRealism(configId: string): Promise<{ enriched: numbe
 }
 
 // ---------------------------------------------------------------------------
+// 5) Value-stream rollups — persist real per-stream lead time / throughput
+// ---------------------------------------------------------------------------
+//
+// The Value Streams panel derives its Key Drivers live from each stream's own
+// projects, but the stream-level lead-time / throughput columns are also shown
+// (card header). This rolls those up from the stream's (Anthropic-enriched)
+// projects so they are real per-stream values rather than research-time guesses.
+// Credit-free + deterministic; runs after realism/density so the projects are
+// fully populated. value_streams is purged on re-apply, so we recompute each time.
+export async function ensureValueStreamMetrics(configId: string): Promise<{ updated: number }> {
+  const { computeStreamDrivers } = await import("./valueStreamDrivers");
+  const [streams, rows] = await Promise.all([
+    db.select().from(valueStreams).where(eq(valueStreams.configId, configId)),
+    db.select().from(projectsTable).where(eq(projectsTable.configId, configId)),
+  ]);
+  let updated = 0;
+  for (const vs of streams) {
+    const sp = rows.filter((p) => p.valueStreamId === vs.id);
+    if (sp.length === 0) continue; // no signal → never fabricate a stream metric
+    const { rollup } = computeStreamDrivers(vs.type, sp);
+    const set: Record<string, unknown> = {};
+    if (rollup.leadTimeDays != null) set.leadTime = String(rollup.leadTimeDays);
+    if (rollup.throughputPerPI != null) set.throughput = String(rollup.throughputPerPI);
+    if (Object.keys(set).length === 0) continue;
+    set.updatedAt = new Date();
+    await db.update(valueStreams).set(set).where(eq(valueStreams.id, vs.id));
+    updated++;
+  }
+  return { updated };
+}
+
+// ---------------------------------------------------------------------------
 // Service entry point
 // ---------------------------------------------------------------------------
 
@@ -652,5 +684,29 @@ export async function enrichWhiteLabelData(
     console.error(`[Density] enforcement skipped (non-blocking): ${e.message}`);
   }
 
-  return { inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density } };
+  // 5) Value-stream rollups — real per-stream lead time / throughput from the
+  //    (now fully populated + realistic) projects. Credit-free, non-blocking.
+  let valueStreamsUpdated = 0;
+  try {
+    const vs = await ensureValueStreamMetrics(configId);
+    valueStreamsUpdated = vs.updated;
+  } catch (e: any) {
+    console.error(`[ValueStreams] rollup skipped (non-blocking): ${e.message}`);
+  }
+
+  // 6) Observability catalog — generate a project-linked service catalog so the
+  //    Operational Health / AIOps page is never empty. Run-once-then-replay,
+  //    credit-aware, non-blocking. Tenants with curated/existing services skip.
+  let servicesGenerated = 0;
+  try {
+    const { ensureTenantObservability } = await import("./observabilityGenerator");
+    const obs = await ensureTenantObservability(configId);
+    servicesGenerated = obs.inserted;
+  } catch (e: any) {
+    console.error(`[Observability] generation skipped (non-blocking): ${e.message}`);
+  }
+
+  return {
+    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated },
+  };
 }

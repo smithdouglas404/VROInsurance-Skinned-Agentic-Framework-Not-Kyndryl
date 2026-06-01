@@ -7,6 +7,7 @@ import { runWtwLlmSeed, getSeedJobState } from './wtwLlmSeeder.js';
 import { runWtwRetrofit, getRetrofitJobState } from './wtwRetrofitRunner.js';
 import { runTokioLlmSeed, getTokioSeedJobState } from './tokioLlmSeeder.js';
 import { runProjectRegen, getRegenJobState } from './projectRegenerator.js';
+import { runObservabilityBackfill, getObservabilityBackfillState } from './observabilityBackfillRunner.js';
 
 function authed(req: Request): boolean {
   // Dev-only by design: this endpoint runs multi-minute Anthropic chains for
@@ -21,6 +22,21 @@ function authed(req: Request): boolean {
 }
 
 export function registerAdminSeedRoutes(app: Express): void {
+  // Backfill value-stream rollups + observability catalogs for existing tenants.
+  app.post('/api/admin/observability/backfill', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    const st = getObservabilityBackfillState();
+    if (st.status === 'running') return res.status(409).json({ error: 'already running', state: st });
+    const only = Array.isArray(req.body?.only) ? (req.body.only as string[]) : undefined;
+    runObservabilityBackfill({ only }).catch((e) => console.error('[obs-backfill] background error', e));
+    res.status(202).json({ accepted: true, state: getObservabilityBackfillState() });
+  });
+
+  app.get('/api/admin/observability/backfill/status', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    res.json(getObservabilityBackfillState());
+  });
+
   app.post('/api/admin/wtw/seed-llm-projects', (req: Request, res: Response) => {
     if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
     const state = getSeedJobState();

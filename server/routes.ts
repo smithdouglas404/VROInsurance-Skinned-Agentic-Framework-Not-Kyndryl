@@ -6759,33 +6759,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   app.get("/api/value-streams/dashboard", async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
-      const [streams, projects, allMetrics] = await Promise.all([
-        storage.getValueStreams(),
+      const { computeStreamDrivers } = await import("./valueStreamDrivers");
+      const [streams, projects] = await Promise.all([
+        storage.getValueStreams(undefined, cfgId),
         storage.getProjects(cfgId),
-        storage.getVroMetrics(),
       ]);
-
-      const dashMetrics = allMetrics.filter(m => m.category === 'dashboard-vro' || m.category === 'dashboard-pmo');
-      const metricByKey = new Map(dashMetrics.map(m => [m.metricKey, m]));
 
       const num = (v: any): number | null => {
         if (v === null || v === undefined || v === '') return null;
         const n = parseFloat(String(v).replace(/[^\d.\-]/g, ''));
         return isNaN(n) ? null : n;
-      };
-
-      // Static, deterministic mapping of which VRO/PMO metrics most impact each stream type.
-      // Based on SAFe value-stream operating model: operational streams care about throughput
-      // and flow; development streams care about predictability and ROI realization.
-      const impactMap: Record<string, { vro: string[]; pmo: string[] }> = {
-        operational: {
-          vro: ['dash-strategic-roi', 'dash-delivery-success'],
-          pmo: ['dash-cycle-time', 'dash-flow-efficiency', 'dash-throughput'],
-        },
-        development: {
-          vro: ['dash-okr-achievement', 'dash-delivery-predictability', 'dash-portfolio-velocity'],
-          pmo: ['dash-wip-items'],
-        },
       };
 
       const enriched = streams.map(vs => {
@@ -6817,28 +6800,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         }
 
         const type = (vs.type || 'operational').toLowerCase();
-        const impacts = impactMap[type] || impactMap.operational;
 
-        const linkedMetric = (key: string, role: 'primary' | 'supporting') => {
-          const m = metricByKey.get(key);
-          if (!m) return null;
-          return {
-            id: key,
-            name: m.label,
-            value: num(m.value),
-            target: num(m.color),
-            unit: m.unit || '',
-            role,
-            domain: m.category === 'dashboard-vro' ? 'VRO' : 'PMO',
-          };
-        };
-
-        const vroMetrics = impacts.vro
-          .map((k, i) => linkedMetric(k, i === 0 ? 'primary' : 'supporting'))
-          .filter((x): x is NonNullable<typeof x> => x !== null);
-        const pmoMetrics = impacts.pmo
-          .map((k, i) => linkedMetric(k, i === 0 ? 'primary' : 'supporting'))
-          .filter((x): x is NonNullable<typeof x> => x !== null);
+        // Key Drivers are now DERIVED from this stream's OWN projects (not the
+        // shared global VRO/PMO metrics), so each card shows its own numbers
+        // that trace back to real rows. No constant fallback: a stream with no
+        // projects yields no drivers.
+        const drivers = computeStreamDrivers(type, streamProjects);
+        const vroMetrics = drivers.vro;
+        const pmoMetrics = drivers.pmo;
 
         return {
           id: vs.id,

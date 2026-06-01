@@ -47,6 +47,14 @@ Re-apply PURGES and reseeds projects, so AI work written straight to project row
 **Why:** the user's explicit constraint — "we should not try to rerun every time"; numbers must look real but credits must not be re-spent on every re-apply.
 **How to apply:** gate the live pass behind its own env off-switch (`SKIP_PROJECT_REALISM=1`, also honoring `SKIP_STRATEGY_RESEARCH=1`) so integration tests that run a full applyWhiteLabel for synthetic tenants don't fire live calls; keep the merge/clamp logic pure + unit-tested (`reconcileProjectMetrics`) so realism stays non-destructive (keep good values, clamp spent≤total etc.).
 
+## Pattern: "run once then replay" must also be RESUMABLE (cache the AI output BEFORE persisting)
+A run-once-then-replay AI pass (project realism, observability catalog) needs more than a marker — it must survive a persist that fails *partway*. Two rules: (1) write the AI OUTPUT into `grounded_facts` BEFORE inserting rows, so an interrupted persist never loses paid output; (2) on every later run, RECONCILE the cached catalog onto whatever currently exists (conflict-safe inserts — services by stable slug, dependency edges deduped by upstream→downstream id pair, child rows guarded) so the run converges to the full set with zero AI re-spend. Do NOT early-return just because "some rows already exist" — that path can leave a tenant permanently partial (marker set + a few rows in, but generation skipped and replay blocked).
+**Why:** the first observability version early-returned on `services.length > 0` and set the marker before persisting; a mid-insert failure (e.g. a duplicate dependency edge throwing) left the tenant stuck incomplete with no way to recover and no replay.
+**How to apply:** reconcile-from-cache is the FIRST branch; only if there's no cached catalog do you check existing-rows / marker / SKIP gates and then generate. Make every insert in the persist step individually idempotent (pre-check sets), not just the top-level "should I run".
+
+## Trap: a single large LLM structured call can blow the ~2-min request timeout
+Generating a whole catalog (services + dependencies + SOPs) in ONE Anthropic call reliably hit the ~2-minute timeout. Split into SEPARATE smaller calls (services+deps first, then SOPs) with their own time caps and `maxRetries: 1`, haiku→sonnet fallback. Same family of failure as the oversized grounding schema — break big AI work into smaller independent calls.
+
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.
 

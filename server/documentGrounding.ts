@@ -120,6 +120,44 @@ export interface GroundedFacts {
   // seeded projects on every re-apply so the realistic numbers survive the purge
   // without re-spending Anthropic credits.
   projectRealism?: Record<string, ProjectRealismOverlay>;
+  // ISO timestamp set once the AI observability-catalog generation has been
+  // ATTEMPTED for this tenant (even if it returned nothing). Makes the pass
+  // credit-safe: once set, a tenant that has lost its `services` rows replays
+  // the cached `observability` catalog below instead of calling Anthropic again.
+  // Cleared when a document upload rebuilds grounded_facts (intentional retry).
+  observabilityGeneratedAt?: string;
+  // Cached AI-generated observability catalog (services + dependencies + SOPs),
+  // replayed onto an empty `services` table without re-spending Anthropic credits.
+  observability?: ObservabilityCatalog;
+}
+
+/** AI-generated service catalog for a tenant's Operational Health / AIOps page. */
+export interface ObservabilityCatalog {
+  services: Array<{
+    name: string;
+    slug: string;
+    tier: string;
+    domain?: string;
+    owner?: string;
+    region?: string;
+    description?: string;
+    slo?: { latencyMs: number; errorRate: number; availability: number };
+    linkedProjectName?: string;
+  }>;
+  dependencies: Array<{
+    upstreamSlug: string;
+    downstreamSlug: string;
+    criticality: string;
+  }>;
+  sops: Array<{
+    code: string;
+    title: string;
+    category: string;
+    regulator: string;
+    summary: string;
+    steps: Array<{ order: number; action: string; owner: string }>;
+    triggers: string[];
+  }>;
 }
 
 // AI-projected, internally-consistent numbers for a single project. Every field is
