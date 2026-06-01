@@ -1202,7 +1202,7 @@ export async function registerRoutes(
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
       });
       const result = streamObject({
-        model: anthropic('claude-sonnet-4-5'),
+        model: anthropic('claude-haiku-4-5'),
         schema: widgetSpecSchema,
         providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
@@ -1239,7 +1239,7 @@ export async function registerRoutes(
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
       });
       const result = streamObject({
-        model: anthropic('claude-sonnet-4-5'),
+        model: anthropic('claude-haiku-4-5'),
         schema: insightSpecSchema,
         providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
@@ -1280,7 +1280,7 @@ export async function registerRoutes(
         baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
       });
       const result = streamObject({
-        model: anthropic('claude-sonnet-4-5'),
+        model: anthropic('claude-haiku-4-5'),
         schema: componentSpecSchema,
         providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
         system: [
