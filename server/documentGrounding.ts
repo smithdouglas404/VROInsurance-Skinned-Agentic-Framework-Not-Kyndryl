@@ -129,6 +129,18 @@ export interface GroundedFacts {
   // Cached AI-generated observability catalog (services + dependencies + SOPs),
   // replayed onto an empty `services` table without re-spending Anthropic credits.
   observability?: ObservabilityCatalog;
+  // ISO timestamp set once the AI value-stream naming pass has been ATTEMPTED for
+  // this tenant. The wizard seeds value_streams 1:1 from divisions, so they
+  // inherit ORG/segment names (e.g. "North America Commercial P&C") which are NOT
+  // value streams. This pass rewrites them to genuine flows of value. Credit-safe:
+  // once set, re-applies REPLAY the cached `valueStreamNames` map instead of
+  // calling Anthropic again. Cleared when a document upload rebuilds grounded_facts.
+  valueStreamsNamedAt?: string;
+  // Cached value-stream rename map. Keyed primarily by the stable value-stream
+  // ID (deterministic across re-apply: `${configId}-vs-${div.id}`), with the
+  // normalized original (seed) name kept as a defensive fallback key. Replayed
+  // onto the freshly seeded value_streams without any Anthropic spend.
+  valueStreamNames?: Array<{ id: string; match: string; name: string; type: "operational" | "development"; description: string }>;
 }
 
 /** AI-generated service catalog for a tenant's Operational Health / AIOps page. */

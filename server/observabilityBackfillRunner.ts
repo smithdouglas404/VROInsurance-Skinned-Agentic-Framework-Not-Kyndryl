@@ -8,11 +8,13 @@ import { db } from "./db";
 import { whiteLabelConfigs } from "@shared/schema";
 import { ensureValueStreamMetrics } from "./whiteLabelEnrichment";
 import { ensureTenantObservability } from "./observabilityGenerator";
+import { ensureTenantValueStreams } from "./valueStreamNamer";
 
 interface TenantResult {
   configId: string;
   name: string;
   valueStreamsUpdated?: number;
+  valueStreamsRenamed?: number;
   servicesInserted?: number;
   sopsInserted?: number;
   error?: string;
@@ -62,10 +64,16 @@ export async function runObservabilityBackfill(opts?: { only?: string[] }): Prom
     } catch (e: any) {
       res.error = `${res.error ? res.error + "; " : ""}observability: ${e.message}`;
     }
+    try {
+      const vsn = await ensureTenantValueStreams(t.id);
+      res.valueStreamsRenamed = vsn.renamed;
+    } catch (e: any) {
+      res.error = `${res.error ? res.error + "; " : ""}vs-naming: ${e.message}`;
+    }
     state.results.push(res);
     state.processed++;
     console.log(
-      `[obs-backfill] ${t.name}: vs=${res.valueStreamsUpdated ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"}${res.error ? " ERR " + res.error : ""}`,
+      `[obs-backfill] ${t.name}: vs=${res.valueStreamsUpdated ?? "-"} renamed=${res.valueStreamsRenamed ?? "-"} services=${res.servicesInserted ?? "-"} sops=${res.sopsInserted ?? "-"}${res.error ? " ERR " + res.error : ""}`,
     );
   }
 

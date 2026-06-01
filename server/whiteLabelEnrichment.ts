@@ -706,7 +706,20 @@ export async function enrichWhiteLabelData(
     console.error(`[Observability] generation skipped (non-blocking): ${e.message}`);
   }
 
+  // 7) Value-stream NAMING — the wizard seeds value_streams 1:1 from divisions,
+  //    so they carry org/segment names (e.g. "North America Commercial P&C")
+  //    which are NOT value streams. Rewrite them to genuine flows of value.
+  //    Run-once-then-replay, credit-aware, idempotent, non-blocking.
+  let valueStreamsRenamed = 0;
+  try {
+    const { ensureTenantValueStreams } = await import("./valueStreamNamer");
+    const vsn = await ensureTenantValueStreams(configId);
+    valueStreamsRenamed = vsn.renamed;
+  } catch (e: any) {
+    console.error(`[ValueStreamNamer] naming skipped (non-blocking): ${e.message}`);
+  }
+
   return {
-    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated },
+    inserted: { ...grounded.inserted, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, valueStreamsRenamed },
   };
 }
