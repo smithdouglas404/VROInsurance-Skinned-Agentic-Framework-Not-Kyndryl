@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { TrendingUp, TrendingDown, BarChart3, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw, Layers } from "lucide-react";
+import { TrendingUp, TrendingDown, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -267,7 +267,6 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     }
   }, [isError, refetch]);
 
-  const vroMetrics = data?.vro || [];
   const pmoMetrics = data?.pmo || [];
   const lastUpdate = data?.timestamp ? new Date(data.timestamp) : new Date();
   const isLive = !!data;
@@ -315,7 +314,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
     );
   }
 
-  if (vroMetrics.length === 0 && pmoMetrics.length === 0) {
+  if (pmoMetrics.length === 0) {
     return (
       <div className="flex items-center justify-center py-8 text-gray-500" data-testid="metrics-empty">
         <Database className="h-5 w-5 mr-2" />
@@ -330,16 +329,12 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-blue-500" />
-            <span className="text-sm font-medium text-gray-600">VRO Metrics</span>
+            <div className="w-3 h-3 rounded-full bg-emerald-500" />
+            <span className="text-sm font-medium text-gray-600">Value Streams</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-purple-500" />
             <span className="text-sm font-medium text-gray-600">PMO Metrics</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-emerald-500" />
-            <span className="text-sm font-medium text-gray-600">Value Streams</span>
           </div>
         </div>
         {isLive && (
@@ -358,27 +353,9 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
         )}
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 pb-2 border-b border-blue-200">
-            <BarChart3 className="h-4 w-4 text-blue-600" />
-            <h3 className="text-sm font-semibold text-blue-800">Value Realization (VRO)</h3>
-            <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200">
-              Strategic Outcomes
-            </Badge>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {vroMetrics.map((metric) => (
-              <MetricCard
-                key={metric.id}
-                metric={metric}
-                prevValue={prevValues[metric.id]}
-                domain="VRO"
-              />
-            ))}
-          </div>
-        </div>
-        
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ValueStreamsColumn />
+
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-purple-200">
             <Clock className="h-4 w-4 text-purple-600" />
@@ -398,8 +375,6 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
             ))}
           </div>
         </div>
-
-        <ValueStreamsColumn />
       </div>
     </div>
   );

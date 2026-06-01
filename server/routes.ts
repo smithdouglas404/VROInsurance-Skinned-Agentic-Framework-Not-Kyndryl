@@ -4867,8 +4867,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           confidence: 84,
           source: 'KPI Analytics Engine',
           actions: [
-            { label: 'View KPI Dashboard', type: 'primary' },
-            { label: 'Export Analysis', type: 'secondary' },
+            { label: 'Details', type: 'secondary' },
           ],
           notifications: [],
         });
@@ -5029,8 +5028,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             confidence: 83,
             source: 'KPI Analytics Engine',
             actions: [
-              { label: 'View KPI Dashboard', type: 'primary' },
-              { label: 'Export Analysis', type: 'secondary' },
+              { label: 'Details', type: 'secondary' },
             ],
             notifications: [],
           });
@@ -5088,7 +5086,6 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             confidence: 88,
             source: 'KPI Analytics Engine',
             actions: [
-              { label: 'View KPI Dashboard', type: 'primary' },
               { label: 'Share Insights', type: 'secondary' },
             ],
             notifications: [],

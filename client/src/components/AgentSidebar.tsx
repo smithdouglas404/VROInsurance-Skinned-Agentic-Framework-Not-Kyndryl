@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { 
   Repeat, Calculator, Target, 
-  Shield, AlertTriangle, Calendar, Users, Sparkles, ChevronRight,
+  Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot, Activity,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
   LayoutGrid, Pin, Plus
@@ -87,16 +87,7 @@ const agents: Agent[] = [
     icon: Shield,
     href: '/dashboard/governance',
     color: 'bg-red-500',
-    description: 'Compliance & policies'
-  },
-  {
-    id: 'risk',
-    name: 'Risk',
-    shortName: 'RSK',
-    icon: AlertTriangle,
-    href: '/dashboard/risk',
-    color: 'bg-amber-500',
-    description: 'Agent-first risk command center'
+    description: 'Compliance, policies & risk'
   },
   {
     id: 'planning',

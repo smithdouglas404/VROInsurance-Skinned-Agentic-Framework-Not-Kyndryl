@@ -1498,7 +1498,7 @@ export default function SegmentPage() {
                         : alertData?.title?.toLowerCase().includes('insurance') ? 'insurance'
                         : '';
                       setLocation(`/risk${category ? `?highlight=${category}` : ''}`);
-                    } else if (actionLabel === 'Generate Risk Report' || actionLabel === 'Export Analysis') {
+                    } else if (actionLabel === 'Generate Risk Report' || actionLabel === 'Details') {
                       const alertData = divisionAlerts.find(a => a.id === alertId);
                       if (alertData) setRiskReportAlert(alertData);
                     } else if (actionLabel === 'View At-Risk Projects' || actionLabel === 'View Projects' || actionLabel === 'View Project') {
@@ -1540,8 +1540,6 @@ export default function SegmentPage() {
                             ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }, 50);
                       }
-                    } else if (actionLabel === 'View KPI Dashboard') {
-                      setLocation('/dashboard/finops');
                     } else if (actionLabel === 'View OKR Status') {
                       setLocation('/dashboard/okr');
                     } else if (actionLabel === 'View Resource Map' || actionLabel === 'WSJF Prioritization') {

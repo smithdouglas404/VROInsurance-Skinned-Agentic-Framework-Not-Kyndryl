@@ -21,7 +21,6 @@ import { AIExecutiveInsights } from "@/components/AIExecutiveInsights";
 import { UnifiedMetricsSection } from "@/components/UnifiedMetricsSection";
 import { startScenarioSimulation, stopScenarioSimulation } from "@/lib/scenarioSimulator";
 import { AIAlertTicker } from "@/components/AIAlertTicker";
-import { VROMetricsTable } from "@/components/VROMetricsTable";
 import { BusinessCaseAssessment } from "@/components/BusinessCaseAssessment";
 import { KPIAttributionPanel } from "@/components/KPIAttributionPanel";
 import { AutonomousRiskAgent } from "@/components/AutonomousRiskAgent";
@@ -39,7 +38,6 @@ import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-reac
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { ExternalInfluencesPanel } from "@/components/ExternalInfluences";
 import { SimulationProvider } from "@/components/SimulationProvider";
-import { VROMetricsGrid } from "@/components/VROMetricCard";
 import { useSimulation } from "@/lib/liveSimulationEngine";
 import { Switch } from "@/components/ui/switch";
 import { GitBranch, BookOpen, Compass } from "lucide-react";
@@ -521,15 +519,13 @@ function DashboardContent() {
                               navigate('/ingestion');
                             }
                           }
-                        } else if (action === 'View KPI Dashboard') {
-                          navigate('/dashboard/finops');
                         } else if (action === 'View OKR Status') {
                           navigate('/dashboard/okr');
                         } else if (action === 'View Resource Map') {
                           navigate('/dashboard/planning');
                         } else if (action === 'Schedule Review' || action === 'Schedule Triage') {
                           if (alertData) setRiskReportAlert(alertData);
-                        } else if (action === 'Export Analysis') {
+                        } else if (action === 'Details') {
                           if (alertData) setRiskReportAlert(alertData);
                         } else if (action === 'WSJF Prioritization') {
                           navigate('/dashboard/planning');
