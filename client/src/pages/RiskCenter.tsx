@@ -187,84 +187,13 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
   );
 
   const tabsSection = (
-    <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'categories'} className="space-y-6">
+    <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'emerging'} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
-            <TabsTrigger value="categories" data-testid="tab-categories">Risk Categories</TabsTrigger>
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>
             <TabsTrigger value="climate" data-testid="tab-climate-risk">Climate Risk</TabsTrigger>
             <TabsTrigger value="alerts" data-testid="tab-risk-alerts">AI Risk Alerts ({riskAlerts.length})</TabsTrigger>
             <TabsTrigger value="policies" data-testid="tab-policies">Policy Library</TabsTrigger>
           </TabsList>
-
-          <TabsContent value="categories" className="space-y-6">
-            <div className="grid grid-cols-1 gap-6">
-              {riskData.categories.map((category: any) => {
-                // Category id may be a UUID-prefixed slug like "<configId>-rc-market".
-                // Extract the short kind so the icon map ('market', 'credit', etc.) resolves.
-                const iconKey = (category.id || '').split('-rc-').pop() || category.id;
-                const cleanCompanyName = (companyName || '').trim();
-                const stripCompanySuffix = (s: string) => {
-                  if (!s) return s;
-                  if (cleanCompanyName) {
-                    const suffix = ` - ${cleanCompanyName}`;
-                    if (s.endsWith(suffix)) return s.slice(0, -suffix.length);
-                  }
-                  // Also strip a generic " - <Anything PLC/Inc/Ltd/Group/Holdings>" tail
-                  return s.replace(/\s+-\s+[^-]+(?:\s+(?:PLC|Inc\.?|Ltd\.?|Group|Holdings|Corporation|Corp\.?|SA|SE|AG|NV))\s*$/i, '');
-                };
-                return (
-                <Card 
-                  key={category.id}
-                  ref={(el: HTMLDivElement | null) => { categoryRefs.current[category.id] = el; }}
-                  className={`border-l-4 cursor-pointer hover:shadow-md transition-all duration-500 ${highlightedCategory === category.id ? 'ring-2 ring-blue-400 shadow-lg' : ''}`}
-                  style={{ borderLeftColor: category.color }}
-                  onClick={() => handleDrillDown('risk-category', category.id)}
-                  data-testid={`card-risk-category-${category.id}`}
-                >
-                  <CardHeader>
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg shrink-0" style={{ backgroundColor: `${category.color}20`, color: category.color }}>
-                        {categoryIcons[iconKey] || <Shield className="h-6 w-6" />}
-                      </div>
-                      <div className="min-w-0">
-                        <CardTitle className="truncate">{category.name}</CardTitle>
-                        <CardDescription className="truncate">{category.subtitle}</CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className={`grid grid-cols-1 ${category.subRisks.length > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
-                      {category.subRisks.map((risk: any, i: number) => {
-                        const displayName = stripCompanySuffix(risk.name) || risk.name;
-                        return (
-                        <div 
-                          key={i} 
-                          className={`p-4 rounded-lg border cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all min-w-0 ${risk.severity === "high" ? "border-red-200 bg-red-50" : risk.severity === "medium" ? "border-amber-200 bg-amber-50" : "border-green-200 bg-green-50"}`}
-                          onClick={(e) => { e.stopPropagation(); handleDrillDown('sub-risk', `${category.id}-${i}`); }}
-                          data-testid={`card-sub-risk-${category.id}-${i}`}
-                        >
-                          <div className="flex flex-col gap-2 mb-2">
-                            <span className="font-medium text-sm leading-snug break-words" title={risk.name}>{displayName}</span>
-                            <div className="flex flex-wrap gap-1">
-                              <Badge variant={risk.severity === "high" ? "destructive" : risk.severity === "medium" ? "secondary" : "default"} className="text-xs whitespace-nowrap">
-                                {risk.severity}
-                              </Badge>
-                              <Badge variant="outline" className={`text-xs whitespace-nowrap ${risk.trend === "worsening" ? "text-red-600" : risk.trend === "improving" ? "text-green-600" : risk.trend === "volatile" ? "text-amber-600" : ""}`}>
-                                {risk.trend}
-                              </Badge>
-                            </div>
-                          </div>
-                          <p className="text-xs text-gray-600 leading-relaxed">{risk.description}</p>
-                        </div>
-                        );
-                      })}
-                    </div>
-                  </CardContent>
-                </Card>
-                );
-              })}
-            </div>
-          </TabsContent>
 
           <TabsContent value="emerging" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
