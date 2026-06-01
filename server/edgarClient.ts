@@ -477,7 +477,10 @@ export async function fetchFilingDocument(filing: EdgarFiling): Promise<string |
     text = text.replace(/&#\d+;/g, "");
     text = text.replace(/\s+/g, " ").trim();
 
-    return text.substring(0, 200000);
+    // Keep the FULL filing (capped generously) so the grounding parser can scan
+    // the ENTIRE annual report — executives, KPIs, segments, governance, and
+    // risk sections all sit deep in a 10-K, well past the old 200K front slice.
+    return text.substring(0, 400000);
   } catch (err) {
     console.error("[EDGAR] Document fetch failed:", err);
     return null;

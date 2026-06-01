@@ -8,6 +8,7 @@ import { runWtwRetrofit, getRetrofitJobState } from './wtwRetrofitRunner.js';
 import { runTokioLlmSeed, getTokioSeedJobState } from './tokioLlmSeeder.js';
 import { runProjectRegen, getRegenJobState } from './projectRegenerator.js';
 import { runObservabilityBackfill, getObservabilityBackfillState } from './observabilityBackfillRunner.js';
+import { runGroundingRescan, getGroundingRescanState } from './groundingRescanRunner.js';
 
 function authed(req: Request): boolean {
   // Dev-only by design: this endpoint runs multi-minute Anthropic chains for
@@ -35,6 +36,25 @@ export function registerAdminSeedRoutes(app: Express): void {
   app.get('/api/admin/observability/backfill/status', (req: Request, res: Response) => {
     if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
     res.json(getObservabilityBackfillState());
+  });
+
+  // Re-scan a tenant's full SEC annual report for grounded facts (deep KPIs,
+  // segments, governance, execs) and apply them to the dashboard. The scan is
+  // the only paid step and is cached before apply, so re-applies replay free.
+  app.post('/api/admin/grounding/rescan', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    const st = getGroundingRescanState();
+    if (st.status === 'running') return res.status(409).json({ error: 'already running', state: st });
+    const configId = typeof req.body?.configId === 'string' ? req.body.configId : undefined;
+    if (!configId) return res.status(400).json({ error: 'configId required' });
+    const force = req.body?.force === true;
+    runGroundingRescan(configId, force).catch((e) => console.error('[grounding-rescan] background error', e));
+    res.status(202).json({ accepted: true, state: getGroundingRescanState() });
+  });
+
+  app.get('/api/admin/grounding/rescan/status', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    res.json(getGroundingRescanState());
   });
 
   app.post('/api/admin/wtw/seed-llm-projects', (req: Request, res: Response) => {
