@@ -39,6 +39,20 @@ import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIM
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
 import { layoutComposeRunner } from "./layoutCompose";
 import { getAnthropic } from "./aiModels";
+import { createAnthropic } from "@ai-sdk/anthropic";
+
+// Direct Anthropic client for streaming widgets - bypasses CLI mode to use the API gateway
+// This ensures streaming endpoints always work with proper real-time streaming
+let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;
+function getStreamingAnthropic() {
+  if (!_streamingAnthropic) {
+    _streamingAnthropic = createAnthropic({
+      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+    });
+  }
+  return _streamingAnthropic;
+}
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireRole } from "./roleMiddleware";
@@ -1104,7 +1118,7 @@ export async function registerRoutes(
       const systemPrompt = await buildAIChatSystemPrompt(pageContext, requestCfgId);
       const currencySymbol = getCurrentCurrencySymbol();
 
-      const anthropic = getAnthropic();
+      const anthropic = getStreamingAnthropic();
 
       const modelMessages = await convertToModelMessages(uiMessages);
 
@@ -1194,7 +1208,7 @@ export async function registerRoutes(
       const { prompt, context } = parsed.data;
       const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
-      const anthropic = getAnthropic();
+      const anthropic = getStreamingAnthropic();
       const result = streamObject({
         model: anthropic('claude-haiku-4-5'),
         schema: widgetSpecSchema,
@@ -1228,7 +1242,7 @@ export async function registerRoutes(
       const { prompt, context } = parsed.data;
       const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
-      const anthropic = getAnthropic();
+      const anthropic = getStreamingAnthropic();
       const result = streamObject({
         model: anthropic('claude-haiku-4-5'),
         schema: insightSpecSchema,
@@ -1266,7 +1280,7 @@ export async function registerRoutes(
       const { prompt, context } = parsed.data;
       const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
-      const anthropic = getAnthropic();
+      const anthropic = getStreamingAnthropic();
       const result = streamObject({
         model: anthropic('claude-haiku-4-5'),
         schema: componentSpecSchema,

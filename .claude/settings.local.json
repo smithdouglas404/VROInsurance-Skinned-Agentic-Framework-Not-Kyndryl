@@ -4,7 +4,9 @@
       "Bash(find:*)",
       "Bash(npx tsc:*)",
       "Bash(curl:*)",
-      "Bash(jq:*)"
+      "Bash(jq:*)",
+      "Bash(grep:*)",
+      "Bash(echo:*)"
     ]
   }
 }

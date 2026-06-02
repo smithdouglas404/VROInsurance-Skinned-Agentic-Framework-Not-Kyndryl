@@ -2,7 +2,7 @@
 // (see tests/agentLayoutComposeWiring.test.ts).
 
 import { streamObject } from 'ai';
-import { getAnthropic } from './aiModels';
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { layoutSpecSchema } from './agentTools';
 
 export interface LayoutComposeRunInput {
@@ -15,8 +15,20 @@ export interface LayoutComposeRunResult {
   pipeTextStreamToResponse: (res: import('http').ServerResponse) => void;
 }
 
+// Direct Anthropic client for streaming - bypasses CLI mode
+let _anthropic: ReturnType<typeof createAnthropic> | null = null;
+function getStreamingAnthropic() {
+  if (!_anthropic) {
+    _anthropic = createAnthropic({
+      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
+    });
+  }
+  return _anthropic;
+}
+
 function defaultLayoutComposeRun(input: LayoutComposeRunInput): LayoutComposeRunResult {
-  const anthropic = getAnthropic();
+  const anthropic = getStreamingAnthropic();
   const result = streamObject({
     model: anthropic('claude-haiku-4-5'),
     schema: layoutSpecSchema,
