@@ -38,6 +38,7 @@ import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { agentColors } from '@/lib/designTokens';
+import { FitText, FitTextGroup } from '@/components/FitText';
 
 function NavBar() {
   return (
@@ -387,68 +388,70 @@ export default function OCMDashboard() {
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OCM Items Needing Attention" agentFilter="OCM" />
 
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              <Card className="relative transition-shadow" data-testid="metric-readiness">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Change Readiness</p>
-                      <p className="text-2xl font-bold text-pink-600">{liveData.metrics.avgConfidence || avgReadiness}%</p>
+            <FitTextGroup>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <Card className="relative transition-shadow" data-testid="metric-readiness">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Change Readiness</p>
+                        <FitText className="font-bold text-pink-600" maxFontSize={24}>{liveData.metrics.avgConfidence || avgReadiness}%</FitText>
+                      </div>
+                      <TrendingUp className="h-8 w-8 text-pink-200 flex-shrink-0 ml-2" />
                     </div>
-                    <TrendingUp className="h-8 w-8 text-pink-200" />
-                  </div>
-                  <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-training">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Training Completion</p>
-                      <p className="text-2xl font-bold text-blue-600">{completionRate}%</p>
+                    <Progress value={liveData.metrics.avgConfidence || avgReadiness} className="h-1.5 mt-2" />
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-training">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Training Completion</p>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{completionRate}%</FitText>
+                      </div>
+                      <BookOpen className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                     </div>
-                    <BookOpen className="h-8 w-8 text-blue-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
-                </CardContent>
-              </Card>
-              <Card className="relative transition-shadow" data-testid="metric-sentiment">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Stakeholder Sentiment</p>
-                      <p className="text-2xl font-bold text-green-600">{positiveStakeholders}/{stakeholderGroups.length}</p>
+                    <p className="text-xs text-gray-500 mt-2">{totalCompleted.toLocaleString()} completed</p>
+                  </CardContent>
+                </Card>
+                <Card className="relative transition-shadow" data-testid="metric-sentiment">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Stakeholder Sentiment</p>
+                        <FitText className="font-bold text-green-600" maxFontSize={24}>{positiveStakeholders}/{stakeholderGroups.length}</FitText>
+                      </div>
+                      <MessageSquare className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                     </div>
-                    <MessageSquare className="h-8 w-8 text-green-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">positive groups</p>
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-satisfaction">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Avg Satisfaction</p>
-                      <p className="text-2xl font-bold text-amber-600">{avgSatisfaction}/5</p>
+                    <p className="text-xs text-gray-500 mt-2">positive groups</p>
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-satisfaction">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Avg Satisfaction</p>
+                        <FitText className="font-bold text-amber-600" maxFontSize={24}>{avgSatisfaction}/5</FitText>
+                      </div>
+                      <Award className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                     </div>
-                    <Award className="h-8 w-8 text-amber-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">training rating</p>
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-staff">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Impacted Staff</p>
-                      <p className="text-2xl font-bold text-purple-600">{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</p>
+                    <p className="text-xs text-gray-500 mt-2">training rating</p>
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-staff">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Impacted Staff</p>
+                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{companyMetrics?.totalEmployees.toLocaleString() ?? '0'}</FitText>
+                      </div>
+                      <Building2 className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                     </div>
-                    <Building2 className="h-8 w-8 text-purple-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">{companyName} employees</p>
-                </CardContent>
-              </Card>
-            </div>
+                    <p className="text-xs text-gray-500 mt-2">{companyName} employees</p>
+                  </CardContent>
+                </Card>
+              </div>
+            </FitTextGroup>
 
             <AgentCommentary
               agentName="OCM Agent"

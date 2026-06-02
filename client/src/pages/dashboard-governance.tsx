@@ -26,7 +26,7 @@ import { useCompanyConfig } from '@/lib/company-config-context';
 import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
-import { FitText } from '@/components/FitText';
+import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { useQuery } from '@tanstack/react-query';
@@ -539,48 +539,50 @@ export default function GovernanceDashboard() {
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="Governance" />
 
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="governance-kpi-strip">
-              <AgentKpiTile
-                label="Risk Categories"
-                value={String(totalCategories)}
-                caption={`${totalSubRisks} sub-risks tracked`}
-                tone="neutral"
-                icon={<Shield className="h-7 w-7" />}
-                testId="metric-risk-categories"
-              />
-              <AgentKpiTile
-                label="High Severity"
-                value={String(highSeverityCount)}
-                caption={totalSubRisks > 0 ? `${Math.round((highSeverityCount / totalSubRisks) * 100)}% of sub-risks` : 'No data'}
-                tone={highSeverityCount > 0 ? 'negative' : 'positive'}
-                icon={<AlertTriangle className="h-7 w-7" />}
-                testId="metric-high-severity"
-              />
-              <AgentKpiTile
-                label="Worsening Trend"
-                value={String(worseningCount)}
-                caption="risks trending worse"
-                tone={worseningCount > 0 ? 'warning' : 'positive'}
-                icon={<TrendingUp className="h-7 w-7" />}
-                testId="metric-worsening"
-              />
-              <AgentKpiTile
-                label="Emerging Risks"
-                value={String(emergingRiskCount)}
-                caption={`${climateCategoriesCount} climate categories`}
-                tone="neutral"
-                icon={<Compass className="h-7 w-7" />}
-                testId="metric-emerging"
-              />
-              <AgentKpiTile
-                label="AI Risk Alerts"
-                value={String(riskAlerts.length)}
-                caption={riskAlerts.length > 0 ? 'open alerts' : 'no active alerts'}
-                tone={riskAlerts.length > 0 ? 'warning' : 'positive'}
-                icon={<Sparkles className="h-7 w-7" />}
-                testId="metric-risk-alerts"
-              />
-            </div>
+            <FitTextGroup>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="governance-kpi-strip">
+                <AgentKpiTile
+                  label="Risk Categories"
+                  value={String(totalCategories)}
+                  caption={`${totalSubRisks} sub-risks tracked`}
+                  tone="neutral"
+                  icon={<Shield className="h-7 w-7" />}
+                  testId="metric-risk-categories"
+                />
+                <AgentKpiTile
+                  label="High Severity"
+                  value={String(highSeverityCount)}
+                  caption={totalSubRisks > 0 ? `${Math.round((highSeverityCount / totalSubRisks) * 100)}% of sub-risks` : 'No data'}
+                  tone={highSeverityCount > 0 ? 'negative' : 'positive'}
+                  icon={<AlertTriangle className="h-7 w-7" />}
+                  testId="metric-high-severity"
+                />
+                <AgentKpiTile
+                  label="Worsening Trend"
+                  value={String(worseningCount)}
+                  caption="risks trending worse"
+                  tone={worseningCount > 0 ? 'warning' : 'positive'}
+                  icon={<TrendingUp className="h-7 w-7" />}
+                  testId="metric-worsening"
+                />
+                <AgentKpiTile
+                  label="Emerging Risks"
+                  value={String(emergingRiskCount)}
+                  caption={`${climateCategoriesCount} climate categories`}
+                  tone="neutral"
+                  icon={<Compass className="h-7 w-7" />}
+                  testId="metric-emerging"
+                />
+                <AgentKpiTile
+                  label="AI Risk Alerts"
+                  value={String(riskAlerts.length)}
+                  caption={riskAlerts.length > 0 ? 'open alerts' : 'no active alerts'}
+                  tone={riskAlerts.length > 0 ? 'warning' : 'positive'}
+                  icon={<Sparkles className="h-7 w-7" />}
+                  testId="metric-risk-alerts"
+                />
+              </div>
+            </FitTextGroup>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <AgentWidgetCard

@@ -38,7 +38,7 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
-import { FitText } from '@/components/FitText';
+import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
@@ -767,48 +767,50 @@ export default function TMODashboard() {
             <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
 
             {/* Strategic KPI strip — agent-first surfaces */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="tmo-kpi-strip">
-              <AgentKpiTile
-                label="Plan Progress"
-                value={`${planProgress.percent}%`}
-                caption={planProgress.label}
-                tone="neutral"
-                icon={<Calendar className="h-7 w-7" />}
-                testId="metric-plan-progress"
-              />
-              <AgentKpiTile
-                label="Value at Stake"
-                value={valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
-                caption={`across ${initiatives.length} initiatives`}
-                tone="positive"
-                icon={<Sparkles className="h-7 w-7" />}
-                testId="metric-value-at-stake"
-              />
-              <AgentKpiTile
-                label="Active Initiatives"
-                value={String(initiatives.length)}
-                caption={`${completeInitiatives} complete · ${onTrackInitiatives} on track`}
-                tone="neutral"
-                icon={<Repeat className="h-7 w-7" />}
-                testId="metric-initiatives"
-              />
-              <AgentKpiTile
-                label="At Risk"
-                value={String(atRiskInitiatives)}
-                caption={initiatives.length > 0 ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio` : 'No active portfolio'}
-                tone={atRiskInitiatives > 0 ? 'negative' : 'positive'}
-                icon={<AlertTriangle className="h-7 w-7" />}
-                testId="metric-at-risk"
-              />
-              <AgentKpiTile
-                label="Capacity"
-                value={`${avgAdoption}%`}
-                caption={`${totalUsers.toLocaleString()} users · ${segmentCount} segments${companyMetrics?.totalEmployees ? ` · ${companyMetrics.totalEmployees.toLocaleString()} workforce` : ''}`}
-                tone="neutral"
-                icon={<Gauge className="h-7 w-7" />}
-                testId="metric-capacity"
-              />
-            </div>
+            <FitTextGroup>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="tmo-kpi-strip">
+                <AgentKpiTile
+                  label="Plan Progress"
+                  value={`${planProgress.percent}%`}
+                  caption={planProgress.label}
+                  tone="neutral"
+                  icon={<Calendar className="h-7 w-7" />}
+                  testId="metric-plan-progress"
+                />
+                <AgentKpiTile
+                  label="Value at Stake"
+                  value={valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
+                  caption={`across ${initiatives.length} initiatives`}
+                  tone="positive"
+                  icon={<Sparkles className="h-7 w-7" />}
+                  testId="metric-value-at-stake"
+                />
+                <AgentKpiTile
+                  label="Active Initiatives"
+                  value={String(initiatives.length)}
+                  caption={`${completeInitiatives} complete · ${onTrackInitiatives} on track`}
+                  tone="neutral"
+                  icon={<Repeat className="h-7 w-7" />}
+                  testId="metric-initiatives"
+                />
+                <AgentKpiTile
+                  label="At Risk"
+                  value={String(atRiskInitiatives)}
+                  caption={initiatives.length > 0 ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio` : 'No active portfolio'}
+                  tone={atRiskInitiatives > 0 ? 'negative' : 'positive'}
+                  icon={<AlertTriangle className="h-7 w-7" />}
+                  testId="metric-at-risk"
+                />
+                <AgentKpiTile
+                  label="Capacity"
+                  value={`${avgAdoption}%`}
+                  caption={`${totalUsers.toLocaleString()} users · ${segmentCount} segments${companyMetrics?.totalEmployees ? ` · ${companyMetrics.totalEmployees.toLocaleString()} workforce` : ''}`}
+                  tone="neutral"
+                  icon={<Gauge className="h-7 w-7" />}
+                  testId="metric-capacity"
+                />
+              </div>
+            </FitTextGroup>
 
             <AgentCommentary
               agentName="TMO Agent"

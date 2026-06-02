@@ -24,6 +24,7 @@ import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSi
 import { ActionItemsPanel } from '@/components/ActionItemsPanel';
 import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import RiskCenter from '@/pages/RiskCenter';
+import { FitText, FitTextGroup } from '@/components/FitText';
 
 function NavBar() {
   return (
@@ -219,58 +220,60 @@ export default function RiskDashboard() {
               <AiopsLinkedActionBanner />
               <ActionItemsPanel title="Risk Items Needing Attention" agentFilter="Risk" />
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-testid="risk-kpi-strip">
-                <Card data-testid="metric-risk-categories">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-500">Risk Categories</p>
-                        <p className="text-2xl font-bold text-gray-900">{categoryCount}</p>
+              <FitTextGroup>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4" data-testid="risk-kpi-strip">
+                  <Card data-testid="metric-risk-categories">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Risk Categories</p>
+                          <FitText className="font-bold text-gray-900" maxFontSize={24}>{categoryCount}</FitText>
+                        </div>
+                        <Shield className="h-8 w-8 text-gray-200 flex-shrink-0 ml-2" />
                       </div>
-                      <Shield className="h-8 w-8 text-gray-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">enterprise risk domains</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="metric-risk-high">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-500">High Severity</p>
-                        <p className="text-2xl font-bold text-red-600" data-testid="text-risk-high-count">
-                          {highSeverity}
-                        </p>
+                      <p className="text-xs text-gray-500 mt-2">enterprise risk domains</p>
+                    </CardContent>
+                  </Card>
+                  <Card data-testid="metric-risk-high">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">High Severity</p>
+                          <FitText className="font-bold text-red-600" maxFontSize={24} data-testid="text-risk-high-count">
+                            {highSeverity}
+                          </FitText>
+                        </div>
+                        <AlertTriangle className="h-8 w-8 text-red-200 flex-shrink-0 ml-2" />
                       </div>
-                      <AlertTriangle className="h-8 w-8 text-red-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">of {totalRisks} sub-risks</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="metric-risk-emerging">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-500">Emerging Risks</p>
-                        <p className="text-2xl font-bold text-amber-600">{emergingRisks}</p>
+                      <p className="text-xs text-gray-500 mt-2">of {totalRisks} sub-risks</p>
+                    </CardContent>
+                  </Card>
+                  <Card data-testid="metric-risk-emerging">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Emerging Risks</p>
+                          <FitText className="font-bold text-amber-600" maxFontSize={24}>{emergingRisks}</FitText>
+                        </div>
+                        <AlertCircle className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                       </div>
-                      <AlertCircle className="h-8 w-8 text-amber-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">on the agent's watchlist</p>
-                  </CardContent>
-                </Card>
-                <Card data-testid="metric-risk-climate">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-gray-500">Climate Exposures</p>
-                        <p className="text-2xl font-bold text-emerald-600">{climateCats}</p>
+                      <p className="text-xs text-gray-500 mt-2">on the agent's watchlist</p>
+                    </CardContent>
+                  </Card>
+                  <Card data-testid="metric-risk-climate">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Climate Exposures</p>
+                          <FitText className="font-bold text-emerald-600" maxFontSize={24}>{climateCats}</FitText>
+                        </div>
+                        <Brain className="h-8 w-8 text-emerald-200 flex-shrink-0 ml-2" />
                       </div>
-                      <Brain className="h-8 w-8 text-emerald-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">climate-linked categories</p>
-                  </CardContent>
-                </Card>
-              </div>
+                      <p className="text-xs text-gray-500 mt-2">climate-linked categories</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </FitTextGroup>
 
               <AgentCommentary
                 agentName="Risk Agent"

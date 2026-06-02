@@ -22,7 +22,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
 import { usePageContext } from "@/contexts/PageContext";
 import { useBUPortfolios, type BUPortfolio } from '@/hooks/usePortfolioData';
-import { Brain } from "lucide-react";
+import { Brain, DollarSign, Percent, BarChart3, PieChart, Wallet } from "lucide-react";
+import { FitText, FitTextGroup } from '@/components/FitText';
+import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -534,45 +536,71 @@ export default function SegmentPage() {
 
           <TabsContent value="overview" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <Card className="lg:col-span-2">
-                <CardHeader>
-                  <CardTitle>Reportable Segment Overview</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-gray-700 mb-6" data-testid="text-description">{division.description}</p>
-                  
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4">
-                    {divisionKpis.map((kpi, i) => (
-                      <div key={i} className="p-4 bg-gray-50 rounded-lg">
-                        <p className="text-sm text-gray-500">{kpi.name}</p>
-                        <p className="text-2xl font-bold" style={{ color: division.color || '#666' }}>
-                          {formatKpiValue(kpi.value2024, kpi.unit)}
-                        </p>
-                        {(() => {
-                          const rawStatus = (kpi.status || 'on-track').toLowerCase();
-                          const isGood = rawStatus === 'on-track' || rawStatus === 'green';
-                          const isWarn = rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow';
-                          const statusColor = isGood ? 'text-green-600' : isWarn ? 'text-amber-600' : 'text-red-600';
-                          const label = isGood ? 'on track' : isWarn ? 'at risk' : 'off track';
-                          return (
-                            <div className="flex items-center gap-1 mt-1" data-testid={`kpi-trend-${i}`}>
-                              {kpi.trend === "up" ? (
-                                <TrendingUp className={`h-4 w-4 ${statusColor}`} />
-                              ) : kpi.trend === "down" ? (
-                                <TrendingDown className={`h-4 w-4 ${statusColor}`} />
-                              ) : null}
-                              <span className={`text-xs ${statusColor}`}>{label}</span>
+              <div className="lg:col-span-2 space-y-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900 mb-1">Reportable Segment Overview</h2>
+                  <p className="text-sm text-gray-500" data-testid="text-description">{division.description}</p>
+                </div>
+
+                <FitTextGroup>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {divisionKpis.map((kpi, i) => {
+                      const rawStatus = (kpi.status || 'on-track').toLowerCase();
+                      const isGood = rawStatus === 'on-track' || rawStatus === 'green';
+                      const isWarn = rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow';
+                      const toneColor = isGood ? 'text-emerald-600' : isWarn ? 'text-amber-600' : 'text-rose-600';
+                      const iconBg = isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
+
+                      // Pick icon based on KPI name keywords
+                      const nameLower = kpi.name.toLowerCase();
+                      const KpiIcon = nameLower.includes('revenue') || nameLower.includes('profit') || nameLower.includes('income')
+                        ? DollarSign
+                        : nameLower.includes('ratio') || nameLower.includes('margin') || nameLower.includes('%')
+                        ? Percent
+                        : nameLower.includes('growth') || nameLower.includes('trend')
+                        ? BarChart3
+                        : nameLower.includes('share') || nameLower.includes('mix')
+                        ? PieChart
+                        : Wallet;
+
+                      return (
+                        <DashboardSurface key={i} compact testId={`kpi-tile-${i}`}>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[11px] uppercase tracking-wide text-gray-500 font-medium mb-1 leading-tight min-h-[32px]">
+                                {kpi.name}
+                              </p>
+                              <FitText
+                                className="font-semibold tracking-tight"
+                                maxFontSize={26}
+                                style={{ color: division.color || '#1f2937' }}
+                              >
+                                {formatKpiValue(kpi.value2024, kpi.unit)}
+                              </FitText>
+                              <div className="flex items-center gap-1.5 mt-2" data-testid={`kpi-trend-${i}`}>
+                                {kpi.trend === "up" ? (
+                                  <TrendingUp className={`h-3.5 w-3.5 ${toneColor}`} />
+                                ) : kpi.trend === "down" ? (
+                                  <TrendingDown className={`h-3.5 w-3.5 ${toneColor}`} />
+                                ) : null}
+                                <span className={`text-xs font-medium ${toneColor}`}>
+                                  {isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
+                                </span>
+                              </div>
                             </div>
-                          );
-                        })()}
-                        {kpi.source && (
-                          <p className="text-[9px] text-gray-400 italic mt-1 truncate">{kpi.source}</p>
-                        )}
-                      </div>
-                    ))}
+                            <div className={`p-2 rounded-lg ${iconBg} flex-shrink-0`}>
+                              <KpiIcon className="h-5 w-5" style={{ color: division.color || '#6b7280' }} />
+                            </div>
+                          </div>
+                          {kpi.source && (
+                            <p className="text-[10px] text-gray-400 mt-3 pt-2 border-t border-gray-100 truncate">{kpi.source}</p>
+                          )}
+                        </DashboardSurface>
+                      );
+                    })}
                   </div>
-                </CardContent>
-              </Card>
+                </FitTextGroup>
+              </div>
 
               <Card>
                 <CardHeader>

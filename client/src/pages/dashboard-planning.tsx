@@ -42,6 +42,7 @@ import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { agentColors } from '@/lib/designTokens';
+import { FitText, FitTextGroup } from '@/components/FitText';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -390,70 +391,72 @@ export default function PlanningDashboard() {
             <ProactiveAdjustmentsCard />
             <ActionItemsPanel title="Planning Items Needing Attention" agentFilter="Planning" />
 
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              <Card className="relative transition-shadow" data-testid="metric-phase">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Current Phase</p>
-                      <p className="text-2xl font-bold text-indigo-600">{completedPhases + 1}/{milestones.length}</p>
+            <FitTextGroup>
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <Card className="relative transition-shadow" data-testid="metric-phase">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Current Phase</p>
+                        <FitText className="font-bold text-indigo-600" maxFontSize={24}>{completedPhases + 1}/{milestones.length}</FitText>
+                      </div>
+                      <Flag className="h-8 w-8 text-indigo-200 flex-shrink-0 ml-2" />
                     </div>
-                    <Flag className="h-8 w-8 text-indigo-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">{currentPhase?.name.replace('Phase ', '').split(':')[1]?.trim() || 'Development'}</p>
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-progress">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Overall Progress</p>
-                      <p className="text-2xl font-bold text-green-600">{liveData.metrics.avgConfidence || overallProgress}%</p>
+                    <p className="text-xs text-gray-500 mt-2">{currentPhase?.name.replace('Phase ', '').split(':')[1]?.trim() || 'Development'}</p>
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-progress">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Overall Progress</p>
+                        <FitText className="font-bold text-green-600" maxFontSize={24}>{liveData.metrics.avgConfidence || overallProgress}%</FitText>
+                      </div>
+                      <Target className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                     </div>
-                    <Target className="h-8 w-8 text-green-200" />
-                  </div>
-                  <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-budget">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Budget Status</p>
-                      <p className="text-2xl font-bold text-blue-600">{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</p>
+                    <Progress value={liveData.metrics.avgConfidence || overallProgress} className="h-1.5 mt-2" />
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-budget">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Budget Status</p>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</FitText>
+                      </div>
+                      <BarChart3 className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                     </div>
-                    <BarChart3 className="h-8 w-8 text-blue-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
-                </CardContent>
-              </Card>
-              <Card className="relative transition-shadow" data-testid="metric-deadlines">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Deadlines On Track</p>
-                      <p className="text-2xl font-bold text-green-600">{onTrackDeadlines}/{deadlines.length}</p>
+                    <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
+                  </CardContent>
+                </Card>
+                <Card className="relative transition-shadow" data-testid="metric-deadlines">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Deadlines On Track</p>
+                        <FitText className="font-bold text-green-600" maxFontSize={24}>{onTrackDeadlines}/{deadlines.length}</FitText>
+                      </div>
+                      <CheckCircle2 className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                     </div>
-                    <CheckCircle2 className="h-8 w-8 text-green-200" />
-                  </div>
-                  {(liveData.metrics.atRiskProjects || atRiskDeadlines) > 0 && (
-                    <p className="text-xs text-red-600 mt-2">{liveData.metrics.atRiskProjects || atRiskDeadlines} at risk</p>
-                  )}
-                </CardContent>
-              </Card>
-              <Card className="transition-shadow" data-testid="metric-projects">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-gray-500">Active Projects</p>
-                      <p className="text-2xl font-bold text-purple-600">{liveData.metrics.totalProjects || inProgressProjects}</p>
+                    {(liveData.metrics.atRiskProjects || atRiskDeadlines) > 0 && (
+                      <p className="text-xs text-red-600 mt-2">{liveData.metrics.atRiskProjects || atRiskDeadlines} at risk</p>
+                    )}
+                  </CardContent>
+                </Card>
+                <Card className="transition-shadow" data-testid="metric-projects">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-gray-500">Active Projects</p>
+                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{liveData.metrics.totalProjects || inProgressProjects}</FitText>
+                      </div>
+                      <TrendingUp className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                     </div>
-                    <TrendingUp className="h-8 w-8 text-purple-200" />
-                  </div>
-                  <p className="text-xs text-gray-500 mt-2">across group functions</p>
-                </CardContent>
-              </Card>
-            </div>
+                    <p className="text-xs text-gray-500 mt-2">across group functions</p>
+                  </CardContent>
+                </Card>
+              </div>
+            </FitTextGroup>
 
             <AgentCommentary
               agentName="Planning Agent"

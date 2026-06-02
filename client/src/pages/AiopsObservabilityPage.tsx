@@ -17,7 +17,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
-  Activity, Cpu, Bot, Layers, ShieldAlert, Gauge, Sparkles, ArrowUpRight,
+  Activity, Cpu, Bot, Layers, ShieldAlert, Gauge, Sparkles, ArrowUpRight, ArrowLeft,
   TrendingUp, TrendingDown, AlertCircle, Database, Users, RefreshCw, Wrench,
 } from "lucide-react";
 import {
@@ -29,8 +29,9 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
-import { AgentSidebar } from "@/components/AgentSidebar";
+import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { cn } from "@/lib/utils";
 import type {
   AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
@@ -685,23 +686,49 @@ function StatTile({ label, value, tone }: { label: string; value: string; tone: 
 // ──────────────────────────────────────────────────────────────────────────
 // Page
 // ──────────────────────────────────────────────────────────────────────────
+function NavBar() {
+  return (
+    <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
+      <div className="flex items-center gap-4 md:gap-8">
+        <MobileMenuButton />
+        <Link href="/">
+          <CompanyLogo size="md" className="cursor-pointer whitespace-nowrap" />
+        </Link>
+        <nav className="hidden md:flex gap-6">
+          <Link href="/dashboard" className="text-sm font-medium text-[var(--color-brand-primary)]">
+            Dashboard
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 export default function AiopsObservabilityPage() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
+      <NavBar />
       <RouteBreadcrumb />
       <div className="flex">
         <AgentSidebar />
         <main className="flex-1 px-4 md:px-8 py-6 min-w-0 space-y-6" data-testid="page-aiops-observability">
           <header className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <h1 className="text-xl font-semibold flex items-center gap-2">
-                <Activity className="h-6 w-6 text-[var(--color-brand-primary)]" />
-                AIOps &amp; Observability
-              </h1>
-              <p className="text-sm text-muted-foreground mt-0.5 max-w-2xl">
-                A single hub for resource allocation, automation, value management, and governance — all wired off
-                live observability signals from the existing service catalog.
-              </p>
+            <div className="flex items-start gap-3">
+              <Link href="/dashboard">
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 mt-0.5" data-testid="button-back">
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+              </Link>
+              <div>
+                <h1 className="text-xl font-semibold flex items-center gap-2">
+                  <Activity className="h-6 w-6 text-[var(--color-brand-primary)]" />
+                  AIOps &amp; Observability
+                </h1>
+                <p className="text-sm text-muted-foreground mt-0.5 max-w-2xl">
+                  A single hub for resource allocation, automation, value management, and governance — all wired off
+                  live observability signals from the existing service catalog.
+                </p>
+              </div>
             </div>
             <Link href="/operational-health">
               <Button variant="outline" size="sm" data-testid="button-open-operational-health">

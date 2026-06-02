@@ -483,6 +483,31 @@ async function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * Resolve a neutral, writable working directory for CLI spawns. The `claude`
+ * CLI is git-aware: when launched inside a git repo it touches `.git/index.lock`,
+ * so multiple concurrent agent calls (e.g. a dashboard composing several widgets
+ * at once) race on that lock and fail — and a killed/timed-out child can leave a
+ * STALE lock that then breaks every later git op in the repo. Spawning the CLI
+ * OUTSIDE the repo removes all git interaction; these one-shot prompts inline all
+ * their context, so the CLI never needs repo files. Cached after first creation.
+ */
+let _cliCwd: string | null | undefined;
+async function cliSpawnCwd(): Promise<string | undefined> {
+  if (_cliCwd !== undefined) return _cliCwd ?? undefined;
+  try {
+    const { tmpdir } = await import("node:os");
+    const { mkdirSync } = await import("node:fs");
+    const path = await import("node:path");
+    const dir = path.join(tmpdir(), "ant-cli");
+    mkdirSync(dir, { recursive: true });
+    _cliCwd = dir;
+  } catch {
+    _cliCwd = null; // fall back to the process cwd if tmp isn't usable
+  }
+  return _cliCwd ?? undefined;
+}
+
+/**
  * Run the prompt through the local CLI (e.g. `claude -p ...`) and return the
  * assistant text. Uses your logged-in subscription — no API key, no per-token
  * API billing. Requires the CLI installed and authenticated on the host.
@@ -494,6 +519,7 @@ async function runCliChat(
 ): Promise<string> {
   const { execFile } = await import("node:child_process");
   const { command, args } = buildCliInvocation(messages, cfg, opts);
+  const cwd = await cliSpawnCwd();
   let lastErr: unknown;
 
   for (let attempt = 0; attempt <= cfg.maxRetries; attempt++) {
@@ -502,7 +528,7 @@ async function runCliChat(
         const child = execFile(
           command,
           args,
-          { timeout: cfg.cliTimeoutMs, maxBuffer: 64 * 1024 * 1024 },
+          { cwd, timeout: cfg.cliTimeoutMs, maxBuffer: 64 * 1024 * 1024 },
           (err, stdout, stderr) => {
             if (err) {
               const notFound = (err as NodeJS.ErrnoException).code === "ENOENT";

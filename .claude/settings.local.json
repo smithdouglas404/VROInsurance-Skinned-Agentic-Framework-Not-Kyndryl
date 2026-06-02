@@ -6,7 +6,16 @@
       "Bash(curl:*)",
       "Bash(jq:*)",
       "Bash(grep:*)",
-      "Bash(echo:*)"
+      "Bash(echo:*)",
+      "Bash(git log:*)",
+      "Bash(bun test:*)",
+      "Bash(bun run check:*)",
+      "WebSearch",
+      "WebFetch(domain:www.securityweek.com)",
+      "Bash(npx tsx:*)",
+      "Bash(psql:*)",
+      "Bash(npm run check:*)",
+      "Bash(npm run build)"
     ]
   }
 }

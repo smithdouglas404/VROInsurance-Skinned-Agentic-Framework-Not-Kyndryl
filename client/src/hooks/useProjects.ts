@@ -28,6 +28,50 @@ function computeTimelineFromDates(
   return { elapsed, total, unit: "months" };
 }
 
+/**
+ * Compute deliverables progress from multiple sources with smart fallbacks:
+ * 1. Features (if any exist in features table)
+ * 2. Project's own deliverablesDone/deliverablesTotal fields
+ * 3. Stories + Tasks combined
+ * 4. Timeline-based estimate as last resort
+ */
+function computeDeliverables(p: APIProject): { completed: number; total: number } {
+  // Priority 1: Use features if we have them
+  if (p.featureCount && p.featureCount > 0) {
+    return { completed: p.featureDoneCount ?? 0, total: p.featureCount };
+  }
+
+  // Priority 2: Use project's stored deliverables fields
+  const storedTotal = parseInt(String(p.deliverablesTotal || '0')) || 0;
+  const storedDone = parseInt(String(p.deliverablesDone || '0')) || 0;
+  if (storedTotal > 0) {
+    return { completed: storedDone, total: storedTotal };
+  }
+
+  // Priority 3: Use stories + tasks combined as proxy
+  const storyTotal = p.storyCount || 0;
+  const storyDone = p.storyDoneCount || 0;
+  const taskTotal = p.taskCount || 0;
+  const taskDone = p.taskDoneCount || 0;
+  const combinedTotal = storyTotal + taskTotal;
+  if (combinedTotal > 0) {
+    return { completed: storyDone + taskDone, total: combinedTotal };
+  }
+
+  // Priority 4: Estimate from timeline (assumes linear progress)
+  const timelineTotal = parseInt(String(p.timelineTotal || '0')) || 0;
+  const timelineElapsed = parseInt(String(p.timelineElapsed || '0')) || 0;
+  if (timelineTotal > 0) {
+    // Create synthetic deliverables based on timeline (10 units = 100%)
+    const syntheticTotal = 10;
+    const syntheticDone = Math.round((timelineElapsed / timelineTotal) * syntheticTotal);
+    return { completed: Math.min(syntheticDone, syntheticTotal), total: syntheticTotal };
+  }
+
+  // No data available
+  return { completed: 0, total: 0 };
+}
+
 export interface APIProject {
   id: string;
   name: string;
@@ -184,7 +228,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
       unit: p.budgetUnit || "M",
     },
     timeline: computeTimelineFromDates(p.startDate, p.endDate, p.status),
-    deliverables: { completed: p.featureDoneCount ?? 0, total: p.featureCount ?? 0 },
+    deliverables: computeDeliverables(p),
     risks: [],
     nextMilestone: p.nextMilestone || "",
     safe: {

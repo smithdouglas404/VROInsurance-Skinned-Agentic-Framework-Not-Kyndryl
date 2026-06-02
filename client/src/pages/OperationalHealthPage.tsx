@@ -9,11 +9,13 @@ import { Info } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, CheckCircle2, RefreshCw, TrendingUp, Brain, ShieldAlert } from "lucide-react";
+import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, CheckCircle2, RefreshCw, TrendingUp, Brain, ShieldAlert, ArrowLeft } from "lucide-react";
 import { BlastRadiusGraph } from "@/components/BlastRadiusGraph";
 import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { PreDeployGateCard } from "@/components/PreDeployGateCard";
+import { MobileMenuButton } from "@/components/AgentSidebar";
+import { CompanyLogo } from "@/components/CompanyLogo";
 import { toast } from "sonner";
 import type { Service, ServiceDependency, Incident, AgentMessage } from "@shared/schema";
 import type { ReactNode } from "react";
@@ -34,6 +36,24 @@ function fmtUsers(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
   return String(n);
+}
+
+function NavBar() {
+  return (
+    <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
+      <div className="flex items-center gap-4 md:gap-8">
+        <MobileMenuButton />
+        <Link href="/">
+          <CompanyLogo size="md" className="cursor-pointer whitespace-nowrap" />
+        </Link>
+        <nav className="hidden md:flex gap-6">
+          <Link href="/dashboard" className="text-sm font-medium text-[var(--color-brand-primary)]">
+            Dashboard
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
 }
 
 export default function OperationalHealthPage() {
@@ -96,17 +116,25 @@ export default function OperationalHealthPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
+      <NavBar />
       <RouteBreadcrumb />
       <div className="max-w-[1400px] mx-auto px-4 py-6 space-y-6">
         <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2" data-testid="text-page-title">
-              <Activity className="h-6 w-6 text-cyan-600" />
-              Operational Health
-            </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Service topology, blast-radius simulation, and the AIOps war room. Demo data, deterministic per service.
-            </p>
+          <div className="flex items-start gap-3">
+            <Link href="/dashboard">
+              <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 mt-0.5" data-testid="button-back">
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            </Link>
+            <div>
+              <h1 className="text-2xl font-semibold text-slate-900 flex items-center gap-2" data-testid="text-page-title">
+                <Activity className="h-6 w-6 text-cyan-600" />
+                Operational Health
+              </h1>
+              <p className="text-sm text-slate-500 mt-1">
+                Service topology, blast-radius simulation, and the AIOps war room. Demo data, deterministic per service.
+              </p>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setComposerOpen(true)} disabled={services.length === 0} data-testid="button-declare-incident">

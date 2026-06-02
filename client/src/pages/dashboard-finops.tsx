@@ -41,7 +41,7 @@ import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import { agentColors } from '@/lib/designTokens';
-import { FitText } from '@/components/FitText';
+import { FitText, FitTextGroup } from '@/components/FitText';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -350,70 +350,72 @@ export default function FinOpsDashboard() {
               <InfrastructureOptimizationCard />
               <ActionItemsPanel title="FinOps Items Needing Attention" agentFilter="FinOps" />
 
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                <Card className="relative transition-shadow" data-testid="metric-budget">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">Total Budget</p>
-                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</FitText>
+              <FitTextGroup>
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                  <Card className="relative transition-shadow" data-testid="metric-budget">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Total Budget</p>
+                          <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</FitText>
+                        </div>
+                        <DollarSign className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                       </div>
-                      <DollarSign className="h-8 w-8 text-blue-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
-                  </CardContent>
-                </Card>
-                <Card className="transition-shadow" data-testid="metric-spend">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">YTD Spend</p>
-                        <FitText className="font-bold text-green-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</FitText>
+                      <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="transition-shadow" data-testid="metric-spend">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">YTD Spend</p>
+                          <FitText className="font-bold text-green-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</FitText>
+                        </div>
+                        <TrendingUp className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                       </div>
-                      <TrendingUp className="h-8 w-8 text-green-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
-                  </CardContent>
-                </Card>
-                <Card className="relative transition-shadow" data-testid="metric-forecast">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">Forecast</p>
-                        <FitText className={`font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`} maxFontSize={24}>{formatMoney(Number(totalForecast) || 0)}</FitText>
+                      <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="relative transition-shadow" data-testid="metric-forecast">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Forecast</p>
+                          <FitText className={`font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`} maxFontSize={24}>{formatMoney(Number(totalForecast) || 0)}</FitText>
+                        </div>
+                        <BarChart3 className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                       </div>
-                      <BarChart3 className="h-8 w-8 text-amber-200" />
-                    </div>
-                    <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                      {forecastVariance > 0 ? '+' : ''}{forecastVariance.toFixed(1)}% vs budget
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card className="transition-shadow" data-testid="metric-savings">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">Savings Identified</p>
-                        <FitText className="font-bold text-purple-600" maxFontSize={24}>{formatMoney(Number(totalSavings) || 0)}</FitText>
+                      <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
+                        {forecastVariance > 0 ? '+' : ''}{forecastVariance.toFixed(1)}% vs budget
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="transition-shadow" data-testid="metric-savings">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Savings Identified</p>
+                          <FitText className="font-bold text-purple-600" maxFontSize={24}>{formatMoney(Number(totalSavings) || 0)}</FitText>
+                        </div>
+                        <PieChart className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                       </div>
-                      <PieChart className="h-8 w-8 text-purple-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
-                  </CardContent>
-                </Card>
-                <Card className="relative transition-shadow" data-testid="metric-profit">
-                  <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-gray-500">Group Profit</p>
-                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</FitText>
+                      <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="relative transition-shadow" data-testid="metric-profit">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs text-gray-500">Group Profit</p>
+                          <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(companyMetrics?.totalProfit) || 0)}</FitText>
+                        </div>
+                        <Building2 className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                       </div>
-                      <Building2 className="h-8 w-8 text-blue-200" />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">2024 actual</p>
-                  </CardContent>
-                </Card>
-              </div>
+                      <p className="text-xs text-gray-500 mt-2">2024 actual</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </FitTextGroup>
 
               <AgentCommentary
                 agentName="FinOps Agent"
