@@ -24,6 +24,7 @@ import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClie
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
 import { isEuropeanCompany, researchFromEuropeanSources, buildEuropeanContext, type EuropeanCompanyData } from "./europeanDataClient";
 import { deepResearchWithPerplexity, enrichDivisionGaps, getSegmentNumbersDirect, getExecutivesByDivision, getTransformationProjects, getSegmentOkrsKpis, getRecentDeals, askPerplexityDirect, QuotaExhaustedError, type PerplexityResearchResult } from "./perplexityClient";
+import { antJson, resolveAntAgentConfig, AntAgentRequestError } from "./antAgent";
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -1880,6 +1881,49 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
         }),
       ]);
     };
+
+    // ── Zero-cost path: extract via the local Claude CLI (user's subscription) ──
+    // When AI_PROVIDER=cli, every section is formatted by shelling out to the
+    // logged-in `claude` CLI instead of the paid Grok/Haiku endpoints, so a
+    // company search burns NO Replit AI credits. The CLI returns JSON which we
+    // validate against the SAME Zod schema; on failure we return null (the
+    // pipeline tolerates a missing section) rather than silently falling back to
+    // a paid model — that would defeat the whole point.
+    if (resolveAntAgentConfig().provider === "cli") {
+      try {
+        const raw = await hardTimeout(
+          antJson<unknown>(
+            [
+              {
+                role: "system",
+                content:
+                  systemContent +
+                  " Respond with ONLY the JSON object — no prose, no explanation, no markdown code fences. Match the exact shape shown in the user's message.",
+              },
+              { role: "user", content: userContent },
+            ],
+            { maxTokens },
+          ),
+          `CLI/${sectionName}`,
+        );
+        const parsed = schema.safeParse(raw);
+        if (parsed.success) {
+          const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+          console.log(`[Research] Section ${sectionName} complete via Claude CLI (${elapsed}s)`);
+          return parsed.data;
+        }
+        const issues = parsed.error.issues
+          .slice(0, 3)
+          .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+          .join("; ");
+        console.warn(`[Research] CLI output for ${sectionName} failed schema validation: ${issues}`);
+      } catch (cliErr: any) {
+        const detail = cliErr instanceof AntAgentRequestError ? cliErr.message : cliErr?.message;
+        console.error(`[Research] CLI formatting failed for ${sectionName}: ${detail}`);
+      }
+      // CLI is the chosen (credit-free) provider — do NOT fall through to paid models.
+      return null;
+    }
 
     if (process.env.XAI_API_KEY) {
       const grokAbort = new AbortController();
