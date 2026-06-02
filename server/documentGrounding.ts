@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { createAnthropic } from "@ai-sdk/anthropic";
+import { getAnthropic } from "./aiModels";
 import { z } from "zod";
 import { db } from "./db";
 import {
@@ -19,10 +19,7 @@ import {
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 
-export const anthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+export const anthropic = getAnthropic();
 
 export interface GroundedFacts {
   source: string;

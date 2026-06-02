@@ -6,12 +6,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// Ensure no Anthropic key is visible to the suggester for this test file —
-// we want to exercise the fallback path deterministically.
+// Ensure the suggester sees NO reachable AI model for the fallback tests in
+// this file: clear the Anthropic keys AND force provider 'off'. Without the
+// provider override, AI_PROVIDER=cli in the dev env would make the suggester
+// shell out to the local `claude` CLI and return real AI output (the feature
+// working) instead of the deterministic heuristic these tests assert.
 delete process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
+process.env.AI_PROVIDER = 'off';
 
-import { suggestCeoPriorityTags } from '../server/ceoPriorityTagSuggester.ts';
+import { suggestCeoPriorityTags, hasAiModelAccess } from '../server/ceoPriorityTagSuggester.ts';
 
 const PILLARS = [
   { name: 'Grow', description: 'expand market presence and accelerate growth' },
@@ -88,4 +92,31 @@ test('suggestCeoPriorityTags: missing pillars triggers heuristic + fallback reas
   assert.equal(out.provider, 'heuristic');
   assert.match(out.fallbackReason || '', /pillars|API key/i);
   assert.equal(out.suggestions.length, 1);
+});
+
+// Regression for the CLI-routing change: the local Claude subscription
+// (AI_PROVIDER=cli) is reachable with NO API key, so the suggester must use AI
+// in that mode; the paid gateway path still requires an Anthropic key.
+test('hasAiModelAccess: CLI subscription is reachable with no API key', () => {
+  assert.equal(hasAiModelAccess({ AI_PROVIDER: 'cli' } as NodeJS.ProcessEnv), true);
+  assert.equal(
+    hasAiModelAccess({
+      AI_PROVIDER: 'cli',
+      AI_INTEGRATIONS_ANTHROPIC_API_KEY: undefined,
+      ANTHROPIC_API_KEY: undefined,
+    } as NodeJS.ProcessEnv),
+    true,
+  );
+});
+
+test('hasAiModelAccess: gateway path requires an Anthropic key', () => {
+  assert.equal(hasAiModelAccess({ AI_PROVIDER: 'off' } as NodeJS.ProcessEnv), false);
+  assert.equal(
+    hasAiModelAccess({ AI_PROVIDER: 'off', AI_INTEGRATIONS_ANTHROPIC_API_KEY: 'x' } as NodeJS.ProcessEnv),
+    true,
+  );
+  assert.equal(
+    hasAiModelAccess({ AI_PROVIDER: 'off', ANTHROPIC_API_KEY: 'x' } as NodeJS.ProcessEnv),
+    true,
+  );
 });

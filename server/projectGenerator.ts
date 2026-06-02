@@ -15,14 +15,11 @@
 // Pacifico, Unipol, etc.
 
 import { generateObject } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 import { z } from 'zod';
 import { SEGMENT_TEMPLATES, type SegmentFamily } from './projectTemplates/index.js';
 
-const aiSdkAnthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+const aiSdkAnthropic = getAnthropic();
 
 const MODEL = 'claude-haiku-4-5';
 

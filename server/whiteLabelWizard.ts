@@ -13,7 +13,7 @@ import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResults';
 import { z } from "zod";
-import type { AnthropicProvider } from "@ai-sdk/anthropic";
+import type { LanguageModelV3 } from "@ai-sdk/provider";
 import type { XaiProvider } from "@ai-sdk/xai";
 import { generateObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
@@ -33,16 +33,13 @@ function cs() { return getServerCurrencySymbol(); }
 // imports this file — including pure unit tests for `validateResearchDataPreApply`
 // that never call out to either provider. Loading them on first use keeps
 // tests fast while preserving production behaviour.
-let anthropicProvider: AnthropicProvider | null = null;
-async function getAnthropic(): Promise<AnthropicProvider> {
-  if (!anthropicProvider) {
-    const { createAnthropic } = await import("@ai-sdk/anthropic");
-    anthropicProvider = createAnthropic({
-      apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-      baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-    });
-  }
-  return anthropicProvider;
+// Delegates to the shared model factory (server/aiModels.ts) so AI_PROVIDER=cli
+// routes the wizard's Anthropic extraction through the local `claude`
+// subscription instead of the paid gateway. Kept as a dynamic import so pure
+// unit tests that import this module don't pay the AI-SDK parse cost at load.
+async function getAnthropic(): Promise<(modelId: string) => LanguageModelV3> {
+  const { getAnthropic: factoryAnthropic } = await import("./aiModels");
+  return factoryAnthropic();
 }
 
 let xaiProvider: XaiProvider | null = null;

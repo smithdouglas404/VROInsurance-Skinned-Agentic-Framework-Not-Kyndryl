@@ -19,7 +19,8 @@
 //     Callers do not need to special-case missing fields.
 
 import { generateObject } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
+import { resolveAntAgentConfig } from './antAgent';
 import { z } from 'zod';
 import {
   priorityToOkrIds,
@@ -30,10 +31,17 @@ import {
 
 const DEFAULT_MODEL = 'claude-sonnet-4-5';
 
-const aiSdkAnthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+const aiSdkAnthropic = getAnthropic();
+
+/**
+ * True when an AI model is reachable. The local Claude CLI subscription
+ * (AI_PROVIDER=cli) needs no API key, so it's always available; the paid
+ * gateway path requires an Anthropic API key. Pure: pass any env-like object.
+ */
+export function hasAiModelAccess(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (resolveAntAgentConfig(env).provider === 'cli') return true;
+  return !!(env.AI_INTEGRATIONS_ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY);
+}
 
 export interface SuggestInputPriority {
   /** Free text of the priority (e.g. "Digital Transformation"). */
@@ -139,13 +147,13 @@ export async function suggestCeoPriorityTags(input: SuggestInput): Promise<Sugge
     return { suggestions: [], provider: 'heuristic' };
   }
 
-  const apiKey = process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
-  if (!apiKey || !input.pillars.length) {
+  const aiAvailable = hasAiModelAccess();
+  if (!aiAvailable || !input.pillars.length) {
     // No model access, or no pillars to choose from — heuristic only.
     return {
       suggestions: heuristicSuggestions(input),
       provider: 'heuristic',
-      fallbackReason: !apiKey ? 'No Anthropic API key configured' : 'No pillars supplied',
+      fallbackReason: !aiAvailable ? 'No Anthropic API key configured' : 'No pillars supplied',
     };
   }
 
