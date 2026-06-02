@@ -2,7 +2,7 @@
 // (see tests/agentLayoutComposeWiring.test.ts).
 
 import { streamObject } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 import { layoutSpecSchema } from './agentTools';
 
 export interface LayoutComposeRunInput {
@@ -16,10 +16,7 @@ export interface LayoutComposeRunResult {
 }
 
 function defaultLayoutComposeRun(input: LayoutComposeRunInput): LayoutComposeRunResult {
-  const anthropic = createAnthropic({
-    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-  });
+  const anthropic = getAnthropic();
   const result = streamObject({
     model: anthropic('claude-haiku-4-5'),
     schema: layoutSpecSchema,

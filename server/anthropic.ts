@@ -1,13 +1,10 @@
 import { generateObject, generateText } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 import { z } from 'zod';
 
 const DEFAULT_MODEL_STR = "claude-sonnet-4-5";
 
-const aiSdkAnthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+const aiSdkAnthropic = getAnthropic();
 
 export async function parsePolicyDocument(policyText: string): Promise<string> {
   const systemPrompt = `You are a Policy as Code expert. Your task is to analyze insurance/legal policy documents and convert them into structured YAML code that can be used by automated systems.

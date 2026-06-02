@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { createAnthropic } from "@ai-sdk/anthropic";
+import { getAnthropic } from "./aiModels";
 import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 
@@ -12,10 +12,7 @@ import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 
 function cs() { return getServerCurrencySymbol(); }
 
-const anthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+const anthropic = getAnthropic();
 
 const ExecutiveInsightSchema = z.object({
   headline: z.string().min(10),

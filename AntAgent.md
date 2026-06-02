@@ -60,6 +60,36 @@ AI_MODEL=claude-opus-4-1           # optional; empty = the CLI's own default mod
 > authenticate the CLI on that host, or (b) generate the data with the CLI offline
 > and feed the resulting JSON into your app's import path (see §6).
 
+### Headless / production auth (`CLAUDE_CODE_OAUTH_TOKEN`)
+
+A deployment has no interactive login. To run the `cli` provider there, mint a
+long-lived subscription token **once** on a logged-in machine and set it as a
+deployment secret:
+
+```bash
+claude setup-token            # prints a CLAUDE_CODE_OAUTH_TOKEN
+# → set CLAUDE_CODE_OAUTH_TOKEN + AI_PROVIDER=cli as deployment secrets
+```
+
+`@anthropic-ai/claude-code` is a runtime dependency, so the `claude` binary ships
+with the deployment automatically; the token authenticates it without a login.
+
+### Tenant-wide routing (`getModel` / `getAnthropic`)
+
+`AI_PROVIDER=cli` now routes **all** tenant-facing AI onto your subscription, not
+just the white-label data generation. Every tenant AI feature (executive insights,
+Ask-PM, business-case AIOps, layout compose, copilot, AI ingestion) builds its
+AI-SDK model via `getModel(modelId)` / `getAnthropic()` in `server/aiModels.ts`:
+
+- `AI_PROVIDER` unset/default → the AI-integrations Anthropic **gateway** (paid),
+  byte-for-byte the previous behavior.
+- `AI_PROVIDER=cli` → a custom `LanguageModelV3` (`server/cliModel.ts`) that shells
+  every `generateObject` / `generateText` / `streamObject` / `streamText` call to
+  the `claude` CLI. Object generation is preserved (the SDK's JSON schema is
+  injected into the prompt); **streaming is buffered** (the full answer arrives as
+  one chunk) and **app-defined tool calls are dropped** (chat degrades to a single
+  text answer) — accepted tradeoffs for $0 API cost.
+
 ---
 
 ## 2. Usage (identical for every provider)

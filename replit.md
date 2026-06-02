@@ -79,6 +79,14 @@ Use via Tailwind arbitrary values (`text-[var(--color-brand-primary)]`) or the t
 | Asana | `asanaClient.ts` | PAT / OAuth |
 | OpenProject | `openProjectClient.ts` | full CRUD + bidirectional sync at `/api/integrations/openproject/*` |
 
+## Swappable AI provider (tenant-wide, $0 API option)
+
+All tenant-facing AI (executive insights, Ask-PM, business-case AIOps, layout compose, copilot, AI ingestion — not just the white-label wizard) builds its AI-SDK model through `getModel(modelId)` / `getAnthropic()` in `server/aiModels.ts`. One env var flips every feature:
+- **Default / `AI_PROVIDER` unset** → the AI-integrations Anthropic gateway (paid), identical to prior behavior.
+- **`AI_PROVIDER=cli`** → a custom `LanguageModelV3` (`server/cliModel.ts`) that shells every `generateObject`/`generateText`/`streamObject`/`streamText` call to the local `claude` CLI (your Pro/Max subscription, zero API credits). Object generation works (SDK JSON schema injected into the prompt); streaming is buffered into one chunk and app-defined tool calls are dropped (chat degrades to a single text answer).
+
+Production: `@anthropic-ai/claude-code` is a runtime dependency so the binary ships automatically; authenticate headlessly with `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) + `AI_PROVIDER=cli` as deployment secrets. See `AntAgent.md` §1 for full details.
+
 Sync: cron-scheduled jobs (60-s tick), webhook receivers, conflict strategies (`source_wins` / `target_wins` / `last_write_wins` / `manual`). MCP tables: `sync_jobs`, `sync_job_runs`, `webhook_endpoints`, `webhook_events`, `ingestion_sessions`, `qa_reviews`, `clarifying_questions`.
 
 ## Dev / prod database

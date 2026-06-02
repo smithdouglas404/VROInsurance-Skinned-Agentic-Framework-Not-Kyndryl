@@ -1,6 +1,6 @@
 import { storage, getServerCurrencySymbol } from './storage';
 import { generateText } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -225,10 +225,7 @@ export async function askPM(
   configId?: string,
 ): Promise<string> {
   const systemPrompt = await buildAIChatSystemPrompt(pageContext, configId);
-  const anthropic = createAnthropic({
-    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-  });
+  const anthropic = getAnthropic();
   const { text } = await generateText({
     model: anthropic('claude-sonnet-4-5'),
     system: systemPrompt,

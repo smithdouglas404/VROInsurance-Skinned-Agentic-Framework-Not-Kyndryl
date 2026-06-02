@@ -1,13 +1,10 @@
 import type { Express } from 'express';
 import { streamText, generateObject } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 import { z } from 'zod';
 import { getServerCurrencySymbol } from './storage';
 
-const anthropic = createAnthropic({
-  apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-});
+const anthropic = getAnthropic();
 
 const model = () => anthropic('claude-sonnet-4-5');
 

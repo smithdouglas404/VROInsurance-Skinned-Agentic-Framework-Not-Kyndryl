@@ -29,7 +29,7 @@ import type {
   BusinessCaseAiopsCitation,
 } from '@shared/schema';
 import { generateObject } from 'ai';
-import { createAnthropic } from '@ai-sdk/anthropic';
+import { getAnthropic } from './aiModels';
 import { z } from 'zod';
 
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
@@ -104,14 +104,8 @@ export type LlmOpsRiskEstimate = z.infer<typeof LlmEstimateSchema> & {
   estimatedAt: string;
 };
 
-let _anthropic: ReturnType<typeof createAnthropic> | null = null;
 function getAnthropicClient() {
-  if (_anthropic) return _anthropic;
-  _anthropic = createAnthropic({
-    apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_API_KEY,
-    baseURL: process.env.AI_INTEGRATIONS_ANTHROPIC_BASE_URL,
-  });
-  return _anthropic;
+  return getAnthropic();
 }
 
 const ESTIMATE_MODEL = 'claude-haiku-4-5';
