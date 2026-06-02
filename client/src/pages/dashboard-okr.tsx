@@ -35,7 +35,7 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
-import { FitText } from '@/components/FitText';
+import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardShell, DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
@@ -495,6 +495,7 @@ export default function OKRDashboard() {
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 
+            <FitTextGroup>
             <div className="grid grid-cols-1 md:grid-cols-6 gap-3" data-testid="okr-kpi-strip">
               <AgentKpiTile
                 label="Overall Progress"
@@ -544,6 +545,7 @@ export default function OKRDashboard() {
                 testId="metric-initiatives"
               />
             </div>
+            </FitTextGroup>
 
             <AgentCommentary
               agentName="OKR Agent"
