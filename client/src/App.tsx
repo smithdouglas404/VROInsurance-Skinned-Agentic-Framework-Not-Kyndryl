@@ -270,9 +270,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 
 function ConditionalAskPMChat() {
   const [location] = useLocation();
-  if (location === '/' || location === '/home' || location.startsWith('/white-label')) {
+  // Exclude certain routes entirely
+  if (location === '/' || location === '/home' || location.startsWith('/white-label') || location.startsWith('/select')) {
     return null;
   }
+  // This component renders its own isDefault check via useCompanyConfig internally
   return <AskPMChat />;
 }
 

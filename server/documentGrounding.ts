@@ -19,7 +19,7 @@ import {
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 
-export const anthropic = getAnthropic();
+export const anthropic = getAnthropic("whitelabel");
 
 export interface GroundedFacts {
   source: string;

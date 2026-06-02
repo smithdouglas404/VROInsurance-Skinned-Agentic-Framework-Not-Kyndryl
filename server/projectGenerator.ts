@@ -19,7 +19,7 @@ import { getAnthropic } from './aiModels';
 import { z } from 'zod';
 import { SEGMENT_TEMPLATES, type SegmentFamily } from './projectTemplates/index.js';
 
-const aiSdkAnthropic = getAnthropic();
+const aiSdkAnthropic = getAnthropic('whitelabel');
 
 const MODEL = 'claude-haiku-4-5';
 

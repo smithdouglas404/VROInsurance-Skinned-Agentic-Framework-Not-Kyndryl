@@ -54,6 +54,8 @@ export function PendingInterventionsSidecar({
   const companyConfig = useCompanyConfig();
 
   const fetchInterventions = useCallback(async () => {
+    // Skip fetch for default demo tenant
+    if (companyConfig.isDefault) return;
     try {
       const r = await fetch(`/api/interventions?status=pending&agent=${encodeURIComponent(agent)}`);
       if (!r.ok) return;
@@ -62,7 +64,7 @@ export function PendingInterventionsSidecar({
     } catch (e) {
       console.warn('[PendingInterventionsSidecar] failed to fetch', e);
     }
-  }, [agent, limit]);
+  }, [agent, limit, companyConfig.isDefault]);
 
   useEffect(() => {
     fetchInterventions();
@@ -119,6 +121,11 @@ export function PendingInterventionsSidecar({
     },
     [fetchInterventions, toast],
   );
+
+  // Only show tool-call interventions for white-label tenants, not default demo
+  if (companyConfig.isDefault) {
+    return null;
+  }
 
   return (
     <DashboardSurface compact testId={`pending-interventions-${agent.toLowerCase()}`}>

@@ -19,6 +19,7 @@ import {
   type FullScreenChatRenderHelpers,
 } from "@/components/FullScreenChat";
 import type { AIChatPageContext, AIChatMessage } from "@/hooks/useAIChat";
+import { useCompanyConfig } from "@/lib/company-config-context";
 
 const ALLOWED_CHAT_PAGE_TYPES: ReadonlyArray<NonNullable<AIChatPageContext["pageType"]>> = [
   "dashboard",
@@ -49,6 +50,18 @@ export function AskPMChat() {
   const { data: projects = [] } = useEnrichedProjects();
   const { notificationPanelOpen, chatOpen: chatOpenCtx, setChatOpen } = useFloatingPanels();
   const [isOpen, setIsOpenLocal] = useState(false);
+  const { isDefault } = useCompanyConfig();
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    scenario: ActionScenario;
+    originalText: string;
+  } | null>(null);
+  // Captures the scenario from the most recent confirm so that when the
+  // server's UIMessage metadata returns its agentCascade ids, we can run the
+  // existing visual cascade (toasts + simulation events + intervention
+  // refresh event) without re-creating any DB rows.
+  const lastConfirmedScenarioRef = useRef<ActionScenario | null>(null);
+
   const setIsOpen = (open: boolean) => {
     setIsOpenLocal(open);
     setChatOpen(open);
@@ -61,16 +74,10 @@ export function AskPMChat() {
     }
   }, [chatOpenCtx]);
 
-  const [pendingAction, setPendingAction] = useState<{
-    id: string;
-    scenario: ActionScenario;
-    originalText: string;
-  } | null>(null);
-  // Captures the scenario from the most recent confirm so that when the
-  // server's UIMessage metadata returns its agentCascade ids, we can run the
-  // existing visual cascade (toasts + simulation events + intervention
-  // refresh event) without re-creating any DB rows.
-  const lastConfirmedScenarioRef = useRef<ActionScenario | null>(null);
+  // Only show AskPM chat for white-label tenants, not default demo
+  if (isDefault) {
+    return null;
+  }
 
   const suggestedQuestions = getSuggestedQuestions(context);
 

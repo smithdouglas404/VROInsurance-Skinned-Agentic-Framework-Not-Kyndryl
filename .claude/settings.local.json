@@ -15,7 +15,9 @@
       "Bash(npx tsx:*)",
       "Bash(psql:*)",
       "Bash(npm run check:*)",
-      "Bash(npm run build)"
+      "Bash(npm run build)",
+      "Bash(claude --version)",
+      "Bash(ls -la .env*)"
     ]
   }
 }

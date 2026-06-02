@@ -86,6 +86,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { SimulationProvider } from '../client/src/contexts/SimulationContext';
 import { SidebarProvider } from '../client/src/hooks/useSidebar';
+import { CompanyConfigProvider } from '../client/src/lib/company-config-context';
 import OKRDashboard from '../client/src/pages/dashboard-okr';
 import RiskDashboard from '../client/src/pages/dashboard-risk';
 import TMODashboard from '../client/src/pages/dashboard-tmo';
@@ -242,6 +243,10 @@ function freshClient(): QueryClient {
   qc.setQueryData(['/api/risk-data'], mockRiskData);
   qc.setQueryData(['/api/segments'], mockSegments);
   qc.setQueryData(['/api/portfolio-data'], mockPortfolioData);
+  // Render as a white-label tenant (not the default demo). The
+  // PendingInterventionsSidecar only mounts for non-default tenants, so the
+  // CompanyConfigProvider needs an active config to keep that slot present.
+  qc.setQueryData(['/api/white-label/active'], { id: 'wl-test', companyName: 'Test Tenant' });
   return qc;
 }
 
@@ -251,9 +256,13 @@ function renderDashboard(Page: React.ComponentType): string {
       QueryClientProvider,
       { client: freshClient() },
       React.createElement(
-        SimulationProvider,
+        CompanyConfigProvider,
         null,
-        React.createElement(SidebarProvider, null, React.createElement(Page)),
+        React.createElement(
+          SimulationProvider,
+          null,
+          React.createElement(SidebarProvider, null, React.createElement(Page)),
+        ),
       ),
     ),
   );

@@ -39,7 +39,7 @@ function cs() { return getServerCurrencySymbol(); }
 // unit tests that import this module don't pay the AI-SDK parse cost at load.
 async function getAnthropic(): Promise<(modelId: string) => LanguageModelV3> {
   const { getAnthropic: factoryAnthropic } = await import("./aiModels");
-  return factoryAnthropic();
+  return factoryAnthropic("whitelabel");
 }
 
 let xaiProvider: XaiProvider | null = null;
