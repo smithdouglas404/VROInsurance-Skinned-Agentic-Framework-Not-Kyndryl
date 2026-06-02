@@ -5553,6 +5553,16 @@ function makeIssueId(cat: string, entity: string, field: string): string {
   return `dq-${cat}-${entity.replace(/\s+/g, "-").toLowerCase().slice(0, 20)}-${field}`;
 }
 
+// Factual financial figures grounded from a company's official filings (10-K /
+// annual report) are REPORTED FACTS, not KPIs the company sets a forward target
+// for. No company publishes a "2025 target" for Goodwill, Cost of Sales, Cash,
+// Amortization, Retained Earnings, etc. Flagging them as "missing a target" is
+// pure noise. Only expect a forward target on a KPI that is NOT such a row.
+export function kpiTargetIsExpected(kpi: { source?: string | null }): boolean {
+  const src = (kpi.source || "").trim().toLowerCase();
+  return src !== "grounded-10k";
+}
+
 export async function runDataQualityAudit(configId: string): Promise<DataQualityAudit> {
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
@@ -5667,7 +5677,11 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   }
   for (const kpi of kpiRows) {
     check("kpi", "warning", "value2024", kpi.name, kpi.value2024, `KPI "${kpi.name}" has no current value`, `Enter the current value for "${kpi.name}"`, kpi.id.toString());
-    check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+    // Reported facts from official filings (grounded-10k) are NOT target-bearing
+    // KPIs — only expect a 2025 target on genuinely target-bearing metrics.
+    if (kpiTargetIsExpected(kpi)) {
+      check("kpi", "warning", "target2025", kpi.name, kpi.target2025, `KPI "${kpi.name}" has no target value`, `Set a target for "${kpi.name}"`, kpi.id.toString());
+    }
     if (kpi.source?.startsWith("Fallback")) {
       totalChecks++;
       issues.push({
