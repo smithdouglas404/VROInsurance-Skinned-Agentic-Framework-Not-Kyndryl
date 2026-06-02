@@ -1,6 +1,6 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as LinkIcon, FileText, ArrowRight, RefreshCw, Play, Pause, Download, TrendingDown, Brain, BarChart3, Building2, AlertCircle, Briefcase, AlertOctagon, PieChart, FileCode, Zap, Settings, Network, ChevronDown, CheckCircle2, AlertTriangle as AlertTriangleIcon, XCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Activity, Clock, TrendingUp, Filter, Search, User, Target, Link as LinkIcon, FileText, ArrowRight, RefreshCw, Play, Pause, Download, TrendingDown, Brain, BarChart3, Building2, AlertCircle, Briefcase, AlertOctagon, PieChart, FileCode, Zap, Settings, Network, ChevronDown } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,6 @@ import { AgentSidebar } from "@/components/AgentSidebar";
 import { CrossAgentCollaboration } from "@/components/CrossAgentCollaboration";
 import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultLgAnnualReportData } from "@/lib/scenarios";
 import { useDivisions } from "@/hooks/useCompanyData";
-import { useVroMetrics } from "@/hooks/useVroMetrics";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
 import { colors } from "@/lib/designTokens";
@@ -76,131 +75,6 @@ const NEE = {
   grey700: cssVar.neutralGrey700,
 };
 
-
-// VRO_METRICS_DATA is now loaded from database via useVroMetrics hook
-
-// VRO Metrics Summary - Shown in PMO view to show PMO rolls up to VRO (Uses live simulation data)
-function VROMetricsSummaryLive() {
-  const { state } = useSimulation();
-  const metrics = state.vroMetrics;
-  const shouldReduceMotion = useReducedMotion();
-  
-  return (
-    <div className="mt-4">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
-          <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">SIMULATED</span>
-          {state.isLive && (
-            <motion.div
-              animate={shouldReduceMotion ? {} : { scale: [1, 1.2, 1] }}
-              transition={shouldReduceMotion ? {} : { repeat: Infinity, duration: 1.5 }}
-              className="flex items-center gap-1"
-            >
-              <span className="w-2 h-2 rounded-full bg-green-500" />
-              <span className="text-xs text-green-600 font-medium">LIVE</span>
-            </motion.div>
-          )}
-        </div>
-        <span className="text-xs text-gray-400">Updated: {state.lastUpdate.toLocaleTimeString()}</span>
-      </div>
-      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-5 gap-3">
-        {metrics.map((metric, i) => {
-          const isPulsing = state.pulsingMetrics.includes(`vro-${metric.id}`);
-          const isOnTarget = metric.currentValue >= metric.targetValue * 0.9;
-          
-          return (
-            <motion.div
-              key={metric.id}
-              animate={isPulsing && !shouldReduceMotion ? { scale: [1, 1.02, 1], backgroundColor: ['rgba(59, 130, 246, 0)', 'rgba(59, 130, 246, 0.1)', 'rgba(59, 130, 246, 0)'] } : {}}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.5 }}
-              className={cn(
-                "bg-blue-50 border border-blue-200 rounded-[4px] p-3 flex flex-col transition-all",
-                isPulsing && "ring-2 ring-blue-400 ring-opacity-50"
-              )}
-              data-testid={`vro-stat-${metric.id}`}
-            >
-              <span className="text-xs font-medium text-gray-500 mb-1 truncate">{metric.name}</span>
-              <div className="flex items-baseline gap-1">
-                <motion.span 
-                  className={cn("text-xl font-bold", isOnTarget ? "text-green-600" : "text-amber-600")}
-                  animate={isPulsing && !shouldReduceMotion ? { scale: [1, 1.1, 1] } : {}}
-                >
-                  {metric.currentValue}
-                </motion.span>
-                <span className="text-sm text-gray-500">{metric.unit}</span>
-                {isOnTarget ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600 ml-1" aria-label="On track" />
-                ) : (
-                  <AlertTriangleIcon className="h-3.5 w-3.5 text-amber-600 ml-1" aria-label="At risk" />
-                )}
-              </div>
-              <Progress 
-                value={Math.min(100, (metric.currentValue / metric.targetValue) * 100)} 
-                className="h-1 mt-2"
-              />
-              <div className="mt-1 text-[10px] text-gray-400">
-                Target: {metric.targetValue}{metric.unit}
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// Database-driven VRO Metrics Summary (fallback for static mode)
-function VROMetricsSummary() {
-  const { data: vroMetrics, isLoading } = useVroMetrics();
-  
-  if (isLoading) {
-    return (
-      <div className="mt-4">
-        <div className="flex items-center gap-2 mb-3">
-          <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
-          <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1,2,3,4].map(i => (
-            <div key={i} className="bg-blue-50 border border-blue-200 rounded-[4px] p-4 animate-pulse h-24" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-  
-  const metricsToDisplay = vroMetrics || [];
-  
-  return (
-    <div className="mt-4">
-      <div className="flex items-center gap-2 mb-3">
-        <TrendingUp className="h-4 w-4 text-[var(--color-brand-primary)]" />
-        <span className="text-sm font-medium text-gray-600">VRO Stats (PMO Rolls Up)</span>
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">SIMULATED</span>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {metricsToDisplay.map((kpi) => (
-          <div
-            key={kpi.id}
-            className="bg-blue-50 border border-blue-200 rounded-[4px] p-4 flex flex-col"
-            data-testid={`vro-stat-${kpi.metricKey}`}
-          >
-            <span className="text-xs font-medium text-gray-500 mb-1">{kpi.label}</span>
-            <div className="flex items-baseline gap-1">
-              <span className={cn("text-2xl font-bold", kpi.color || "text-[var(--color-brand-primary)]")}>{kpi.value}</span>
-              <span className="text-sm text-gray-500">{kpi.unit}</span>
-            </div>
-            <div className="mt-2 pt-2 border-t border-blue-200">
-              <p className="text-[10px] font-semibold text-[var(--color-brand-primary)]">{kpi.source}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function LiveIndicatorButton({ isLive, onToggle }: { isLive: boolean; onToggle: () => void }) {
   return (
