@@ -110,3 +110,59 @@ test("DENSITY_TARGETS: every floor is <= its target and matches the §12 bar ban
   assert.equal(DENSITY_TARGETS.dependencies.min, 2);
   assert.equal(DENSITY_TARGETS.storiesPerFeature, 3);
 });
+
+import { INTERVENTION_KINDS } from "../server/whiteLabelDensity";
+
+type Ctx = { shortName: string; team: string; feature: string; discipline: string };
+const ctxA: Ctx = { shortName: "Claims Acceleration", team: "Claims Team", feature: "Intake Automation", discipline: "data engineering" };
+const ctxB: Ctx = { shortName: "Customer Experience", team: "Customer Team", feature: "Self-Serve Portal", discipline: "UX design" };
+
+test("interventions: every kind references the project context (no static template strings)", () => {
+  for (const kind of INTERVENTION_KINDS) {
+    const c = kind.build(ctxA);
+    const blob = `${c.title} ${c.description} ${c.action} ${c.impact}`;
+    assert.ok(
+      blob.includes(ctxA.shortName),
+      `${kind.type} should mention the project short name`,
+    );
+  }
+});
+
+test("interventions: the SAME kind reads differently across two projects", () => {
+  for (const kind of INTERVENTION_KINDS) {
+    const a = kind.build(ctxA);
+    const b = kind.build(ctxB);
+    assert.notEqual(a.action, b.action, `${kind.type} action must differ across projects`);
+    assert.notEqual(a.impact, b.impact, `${kind.type} impact must differ across projects`);
+    assert.notEqual(a.title, b.title, `${kind.type} title must differ across projects`);
+  }
+});
+
+test("interventions: within ONE project, no two kinds share an action string", () => {
+  const actions = INTERVENTION_KINDS.map((k) => k.build(ctxA).action);
+  assert.equal(new Set(actions).size, actions.length, "all kinds must produce distinct actions");
+});
+
+test("interventions: builder is deterministic for identical context", () => {
+  for (const kind of INTERVENTION_KINDS) {
+    const a = kind.build(ctxA);
+    const b = kind.build({ ...ctxA });
+    assert.deepEqual(a, b, `${kind.type} must be deterministic`);
+  }
+});
+
+test("interventions: a distinct project name alone differentiates the text (no prefix collision)", () => {
+  // Two projects that share team, feature, and discipline but have different
+  // full names must still produce non-identical cards — the full project name
+  // is the per-project discriminator the density pass uses for `shortName`.
+  const shared = { team: "Platform Team", feature: "Core Modernization", discipline: "DevOps" };
+  const p1: Ctx = { ...shared, shortName: "Platform Modernization Wave 1" };
+  const p2: Ctx = { ...shared, shortName: "Platform Modernization Wave 2" };
+  for (const kind of INTERVENTION_KINDS) {
+    const a = kind.build(p1);
+    const b = kind.build(p2);
+    assert.notEqual(a.title, b.title, `${kind.type} title must differ`);
+    assert.notEqual(a.action, b.action, `${kind.type} action must differ`);
+    assert.notEqual(a.impact, b.impact, `${kind.type} impact must differ`);
+  }
+});

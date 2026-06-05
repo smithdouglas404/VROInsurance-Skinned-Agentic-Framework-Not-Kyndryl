@@ -23,7 +23,7 @@
  *  - NON-BLOCKING + gated off in tests/CI via SKIP_DENSITY_FILL=1 (also honors
  *    the existing SKIP_STRATEGY_RESEARCH=1 master test off-switch).
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   whiteLabelConfigs,
@@ -155,54 +155,97 @@ const DEP_POOL = [
 ] as const;
 const DEP_STATUS = ["green", "green", "amber", "amber", "red"] as const;
 
-const INTERVENTION_KINDS = [
+// Context handed to each intervention builder so the generated title /
+// description / action / impact reference THIS project (its short name, its
+// team, one of its real features, and a deterministic constrained discipline)
+// instead of reusing one verbatim template across every project. All inputs
+// are real portfolio artifacts — this grounds the agent recommendation, it
+// does not fabricate company-specific facts.
+type IntvCtx = {
+  shortName: string;
+  team: string;
+  feature: string;
+  discipline: string;
+};
+type IntvContent = { title: string; description: string; action: string; impact: string };
+type IntvKind = { type: string; agent: string; build: (c: IntvCtx) => IntvContent };
+
+// Constrained skill referenced by capacity / risk recommendations. Picked
+// deterministically per intervention so even repeated kinds within one project
+// read differently.
+const DISCIPLINE_POOL = [
+  "backend engineering",
+  "data engineering",
+  "QA automation",
+  "UX design",
+  "DevOps",
+  "integration architecture",
+  "business analysis",
+  "change management",
+  "security engineering",
+  "product ownership",
+] as const;
+
+export const INTERVENTION_KINDS: readonly IntvKind[] = [
   {
     type: "budget",
     agent: "Budget Agent",
-    title: "Budget variance detected",
-    description: "Forecast spend is trending above the approved baseline for this period.",
-    action: "Re-baseline the budget and review scope for low-value workstreams.",
-    impact: "Protects margin and avoids an end-of-quarter overrun.",
+    build: (c) => ({
+      title: `Budget variance on ${c.shortName}`,
+      description: `Forecast spend on ${c.shortName} is trending above the approved baseline for this period.`,
+      action: `Re-baseline the ${c.shortName} budget and review ${c.feature} scope for low-value workstreams.`,
+      impact: `Protects margin on ${c.shortName} and avoids an end-of-quarter overrun.`,
+    }),
   },
   {
     type: "timeline",
     agent: "Schedule Agent",
-    title: "Schedule slippage risk",
-    description: "Critical-path milestones are drifting beyond their committed dates.",
-    action: "Resequence dependent features and add a focused recovery sprint.",
-    impact: "Recovers the go-live date and protects committed PI objectives.",
+    build: (c) => ({
+      title: `Schedule slippage on ${c.shortName}`,
+      description: `Critical-path milestones for ${c.feature} are drifting beyond their committed dates.`,
+      action: `Resequence ${c.feature} on ${c.shortName} and add a focused recovery sprint for the ${c.team}.`,
+      impact: `Recovers the ${c.shortName} go-live date and protects its committed PI objectives.`,
+    }),
   },
   {
     type: "resource",
     agent: "Resource Agent",
-    title: "Resource capacity gap",
-    description: "Allocated capacity is below the demand needed to hit sprint goals.",
-    action: "Rebalance allocations and onboard a contractor for the constrained skill.",
-    impact: "Restores velocity and reduces team burnout risk.",
+    build: (c) => ({
+      title: `Capacity gap on ${c.shortName}`,
+      description: `${c.team} capacity in ${c.discipline} is below the demand needed to hit ${c.shortName} sprint goals.`,
+      action: `Rebalance ${c.discipline} allocations on ${c.shortName} and onboard a contractor for the gap.`,
+      impact: `Restores ${c.team} velocity and reduces burnout risk on ${c.shortName}.`,
+    }),
   },
   {
     type: "dependency",
     agent: "Dependency Agent",
-    title: "Cross-team dependency at risk",
-    description: "An upstream dependency is amber and threatens this project's plan.",
-    action: "Escalate to the ART sync and agree a firm hand-off date.",
-    impact: "Prevents a cascade delay across dependent value streams.",
+    build: (c) => ({
+      title: `Cross-team dependency risk on ${c.shortName}`,
+      description: `An upstream dependency for ${c.feature} is amber and threatens the ${c.shortName} plan.`,
+      action: `Escalate the ${c.feature} dependency for ${c.shortName} at the ART sync and agree a firm hand-off date.`,
+      impact: `Prevents a cascade delay from ${c.shortName} into dependent value streams.`,
+    }),
   },
   {
     type: "quality",
     agent: "Quality Agent",
-    title: "Quality threshold breach",
-    description: "Defect escape rate and rework are above the quality guardrail.",
-    action: "Add automated regression coverage and a hardening sprint.",
-    impact: "Reduces production incidents and rework cost.",
+    build: (c) => ({
+      title: `Quality threshold breach on ${c.shortName}`,
+      description: `Defect escape rate and rework on ${c.feature} are above the quality guardrail.`,
+      action: `Add automated regression coverage for ${c.feature} on ${c.shortName} and a hardening sprint.`,
+      impact: `Reduces production incidents on ${c.shortName} and rework cost.`,
+    }),
   },
   {
     type: "risk",
     agent: "Risk Agent",
-    title: "Emerging delivery risk",
-    description: "A new risk has been flagged that could impact scope or compliance.",
-    action: "Add a mitigation owner and track to closure in the risk register.",
-    impact: "Keeps the risk exposure within the agreed appetite.",
+    build: (c) => ({
+      title: `Emerging delivery risk on ${c.shortName}`,
+      description: `A new risk on ${c.shortName} could impact ${c.feature} scope or compliance.`,
+      action: `Assign a mitigation owner for ${c.shortName} and track ${c.discipline} exposure to closure.`,
+      impact: `Keeps ${c.shortName} risk exposure within the agreed appetite.`,
+    }),
   },
 ] as const;
 const SEVERITY = ["medium", "medium", "medium", "high", "high", "critical"] as const;
@@ -511,6 +554,9 @@ export async function ensureTenantDensity(
     }
 
     // --- Features (+ stories) -------------------------------------------
+    // Names of features created in this pass, so the intervention context below
+    // can reference a real feature even for projects that started with none.
+    const addedFeatNames: string[] = [];
     const featHave = featCounts.get(p.id) ?? 0;
     const featAdd = densityTopUp(featHave, DENSITY_TARGETS.features.min, DENSITY_TARGETS.features.target);
     for (let i = 0; i < featAdd; i++) {
@@ -521,6 +567,7 @@ export async function ensureTenantDensity(
       const pts = numFrom(seed, 8, 34);
       const done = status === "done" ? pts : status === "in-progress" ? Math.floor(pts * 0.5) : 0;
       const featureId = `${p.id}-dffeat-${idx}`;
+      addedFeatNames.push(`${theme} ${t.suffix}`);
       await db
         .insert(featuresTable)
         .values({
@@ -606,6 +653,68 @@ export async function ensureTenantDensity(
     }
 
     // --- Interventions ---------------------------------------------------
+    // Each density intervention's text is built from THIS project's context
+    // (short name, team, one of its own features, a deterministic discipline)
+    // so the "Proactive Actions" / "AI Agent" cards never read identically
+    // across projects — and repeated kinds within a project differ too.
+    // Feature names this project can reference: pre-existing + any just created.
+    const projFeatureNames = [
+      ...(featuresByProject.get(p.id) ?? [])
+        .map((f) => f.name)
+        .filter((n): n is string => !!n),
+      ...addedFeatNames,
+    ];
+    const buildIntvCtx = (idx: number): IntvCtx => {
+      const ctxSeed = `${p.id}:intv:${idx}`;
+      const feature = projFeatureNames.length
+        ? pick(projFeatureNames, `${ctxSeed}:feat`)
+        : theme;
+      // shortName is the FULL project name (unique within a tenant) so every
+      // builder's title/action/impact differs across projects — guarding against
+      // same-prefix collisions a truncated label would allow.
+      return {
+        shortName: p.name,
+        team,
+        feature,
+        discipline: pick(DISCIPLINE_POOL, `${ctxSeed}:disc`),
+      };
+    };
+
+    // Refresh any pre-existing density interventions so a re-apply / backfill
+    // differentiates them per project. Touches ONLY our `-dfintv-` rows, and on
+    // those updates ONLY the presentational fields that drive the cards —
+    // type/title/description/suggestedAction/impact and agentSource (the "AI
+    // Agent" label). Stateful fields (status, approval, severity, confidence,
+    // triggerSource) and every non-density (wizard / curated / simulation) row
+    // are left intact.
+    const existingDf = await db
+      .select({ id: interventionsTable.id })
+      .from(interventionsTable)
+      .where(
+        and(
+          eq(interventionsTable.configId, configId),
+          like(interventionsTable.id, `${p.id}-dfintv-%`),
+        ),
+      );
+    for (const row of existingDf) {
+      const m = /-dfintv-(\d+)$/.exec(row.id);
+      if (!m) continue;
+      const idx = parseInt(m[1], 10);
+      const kind = INTERVENTION_KINDS[idx % INTERVENTION_KINDS.length];
+      const c = kind.build(buildIntvCtx(idx));
+      await db
+        .update(interventionsTable)
+        .set({
+          type: kind.type,
+          title: c.title,
+          description: c.description,
+          suggestedAction: c.action,
+          impact: c.impact,
+          agentSource: kind.agent,
+        })
+        .where(eq(interventionsTable.id, row.id));
+    }
+
     const intvHave = intvCounts.get(p.id) ?? 0;
     const intvAdd = densityTopUp(intvHave, DENSITY_TARGETS.interventions.min, DENSITY_TARGETS.interventions.target);
     for (let i = 0; i < intvAdd; i++) {
@@ -617,19 +726,20 @@ export async function ensureTenantDensity(
       const now = new Date();
       const approvedAt = status === "approved" ? now : null;
       const dismissedAt = status === "dismissed" ? now : null;
+      const c = kind.build(buildIntvCtx(idx));
       await db
         .insert(interventionsTable)
         .values({
           id: `${p.id}-dfintv-${idx}`,
           type: kind.type,
           severity,
-          title: `${kind.title} — ${theme}`,
-          description: kind.description,
+          title: c.title,
+          description: c.description,
           projectId: p.id,
           projectName: p.name,
           confidence: `0.${numFrom(seed, 78, 96)}`,
-          suggestedAction: kind.action,
-          impact: kind.impact,
+          suggestedAction: c.action,
+          impact: c.impact,
           status,
           agentSource: kind.agent,
           isAutonomous: "false",

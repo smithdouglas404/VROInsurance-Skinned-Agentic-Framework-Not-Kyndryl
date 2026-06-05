@@ -377,7 +377,7 @@ async function maybeCreatePendingAlert(): Promise<void> {
     projectId: `proj-${project.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     projectName: project,
     confidence: String((0.75 + Math.random() * 0.2).toFixed(2)),
-    suggestedAction: `Review and address ${alertTemplate.type} issue`,
+    suggestedAction: `Review "${alertTemplate.title}" on ${project} and assign an owner to resolve the ${alertTemplate.type} signal`,
     impact: `Potential impact to ${project} delivery`,
     status: 'pending',
     agentSource: agent.name,
