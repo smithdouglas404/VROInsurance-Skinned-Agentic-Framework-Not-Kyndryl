@@ -9,3 +9,4 @@
 - [Zero-cost AI via Claude CLI](zero-cost-ai-cli.md) — subscription (no API key): shell out to `claude -p --output-format json` (AntAgent `cli` provider) OR use the skipAi no-AI import path; never use OpenRouter/gateway (they bill).
 - [Active tenant resolution](active-tenant-resolution.md) — "active" = newest applied_at (no flag), and it gets mutated as a side effect; re-validate the target config before any expensive/destructive per-tenant op, never trust an inherited/hardcoded id.
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — all grounded ceo/cfo/cro writes must filter "Not specified" placeholders (3 paths); KPI panel must fall back from empty flat `kpis` to `division_kpis`.
+- [Intervention card text sources](intervention-card-text-sources.md) — cards show MOST-RECENT interventions = the background simulator's, not density builders; fix BOTH generator (embed project) AND back-fill, or it's invisible.
