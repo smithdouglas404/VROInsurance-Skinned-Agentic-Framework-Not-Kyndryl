@@ -270,6 +270,152 @@ async function persistCatalog(configId: string, catalog: ObservabilityCatalog): 
   return { inserted, sopsInserted };
 }
 
+// --- Connectivity floor -----------------------------------------------------
+// The AI-generated dependency list is often sparse, leaving many services with
+// zero edges. An isolated node has no blast radius (clicking it shows only
+// itself) and makes the dependency graph read as "very weak cross-links". This
+// pure planner guarantees every service participates in at least one edge,
+// connecting it along the tier gradient so the blast-radius BFS stays correct:
+// an edge is upstream -> downstream, and "when upstream breaks, downstream is
+// affected", so the MORE-foundational service (higher tier index, e.g. tier-3
+// shared infra) must be the upstream of a less-foundational consumer (tier-0
+// customer-facing). Deterministic + idempotent: the plan is a pure function of
+// the current graph, so once applied a re-run finds no isolated node and adds
+// nothing.
+export interface ConnNode {
+  id: string;
+  slug: string;
+  tier: string;
+}
+export interface ConnEdge {
+  upstreamId: string;
+  downstreamId: string;
+  criticality: string;
+}
+
+const tierIdx = (t: string): number => {
+  const i = TIERS.indexOf(t as (typeof TIERS)[number]);
+  return i < 0 ? 2 : i;
+};
+
+export function planConnectivityEdges(
+  services: ConnNode[],
+  existing: { upstreamId: string; downstreamId: string }[],
+): ConnEdge[] {
+  if (services.length < 2) return [];
+
+  const pairSeen = new Set(existing.map((e) => `${e.upstreamId}->${e.downstreamId}`));
+  const connected = new Set<string>();
+  const edgeCount = new Map<string, number>(services.map((s) => [s.id, 0]));
+  for (const e of existing) {
+    connected.add(e.upstreamId);
+    connected.add(e.downstreamId);
+    edgeCount.set(e.upstreamId, (edgeCount.get(e.upstreamId) ?? 0) + 1);
+    edgeCount.set(e.downstreamId, (edgeCount.get(e.downstreamId) ?? 0) + 1);
+  }
+
+  const byTier = new Map<number, ConnNode[]>();
+  for (const s of services) {
+    const ti = tierIdx(s.tier);
+    if (!byTier.has(ti)) byTier.set(ti, []);
+    byTier.get(ti)!.push(s);
+  }
+  const tiersPresent = [...byTier.keys()].sort((a, b) => a - b);
+
+  const planned: ConnEdge[] = [];
+  const addEdge = (upId: string, downId: string, crit: string): boolean => {
+    if (upId === downId) return false;
+    if (pairSeen.has(`${upId}->${downId}`) || pairSeen.has(`${downId}->${upId}`)) return false;
+    pairSeen.add(`${upId}->${downId}`);
+    edgeCount.set(upId, (edgeCount.get(upId) ?? 0) + 1);
+    edgeCount.set(downId, (edgeCount.get(downId) ?? 0) + 1);
+    connected.add(upId);
+    connected.add(downId);
+    planned.push({ upstreamId: upId, downstreamId: downId, criticality: crit });
+    return true;
+  };
+
+  // Pick a deterministic target. Connectedness DOMINATES so an isolated node
+  // bridges into the existing component instead of pairing with another isolated
+  // node to form a disconnected island; among equally-connected candidates,
+  // prefer the nearest tier (keeps the gradient sensible), then least-connected,
+  // then slug. `refTier` is the tier of the node being connected.
+  const pick = (cands: ConnNode[], excludeId: string, refTier: number): ConnNode | null => {
+    const filtered = cands.filter((c) => c.id !== excludeId);
+    if (!filtered.length) return null;
+    return filtered.slice().sort((a, b) => {
+      const ca = connected.has(a.id) ? 0 : 1;
+      const cb = connected.has(b.id) ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      const da = Math.abs(tierIdx(a.tier) - refTier);
+      const dbb = Math.abs(tierIdx(b.tier) - refTier);
+      if (da !== dbb) return da - dbb;
+      const ea = edgeCount.get(a.id) ?? 0;
+      const eb = edgeCount.get(b.id) ?? 0;
+      if (ea !== eb) return ea - eb;
+      return a.slug.localeCompare(b.slug);
+    })[0];
+  };
+
+  const ordered = services.slice().sort((a, b) => {
+    const ta = tierIdx(a.tier);
+    const tb = tierIdx(b.tier);
+    if (ta !== tb) return ta - tb;
+    return a.slug.localeCompare(b.slug);
+  });
+
+  for (const s of ordered) {
+    if ((edgeCount.get(s.id) ?? 0) > 0) continue;
+    const ti = tierIdx(s.tier);
+    // Prefer linking to a MORE-foundational service (s depends on it):
+    // foundational = upstream. Pool spans ALL higher tiers so an already-connected
+    // foundational service wins over a closer-but-isolated one.
+    const foundationals = services.filter((c) => tierIdx(c.tier) > ti);
+    if (foundationals.length) {
+      const target = pick(foundationals, s.id, ti);
+      if (target && addEdge(target.id, s.id, "high")) continue;
+    }
+    // s is already the most-foundational present: a consumer depends on s (s=upstream).
+    const consumers = services.filter((c) => tierIdx(c.tier) < ti);
+    if (consumers.length) {
+      const target = pick(consumers, s.id, ti);
+      if (target && addEdge(s.id, target.id, "high")) continue;
+    }
+    // Single tier present: connect to a sibling.
+    const sibling = pick(byTier.get(ti)!, s.id, ti);
+    if (sibling) addEdge(sibling.id, s.id, "medium");
+  }
+
+  return planned;
+}
+
+/**
+ * Apply the connectivity floor to a tenant: ensure no service is isolated in the
+ * dependency graph. Deterministic + idempotent (a re-run adds nothing once every
+ * node is connected); per-config; writes through the scoped storage view.
+ */
+export async function ensureServiceConnectivity(configId: string): Promise<number> {
+  const services = await storage.getServices(configId);
+  if (services.length < 2) return 0;
+  const deps = await storage.getServiceDependencies(configId);
+  const planned = planConnectivityEdges(
+    services.map((s) => ({ id: s.id, slug: s.slug, tier: s.tier ?? "tier-2" })),
+    deps.map((d) => ({ upstreamId: d.upstreamId, downstreamId: d.downstreamId })),
+  );
+  if (!planned.length) return 0;
+  const tenant = storage.scoped(configId);
+  for (const e of planned) {
+    await tenant.createServiceDependency({
+      upstreamId: e.upstreamId,
+      downstreamId: e.downstreamId,
+      callType: "sync",
+      criticality: e.criticality,
+    });
+  }
+  console.log(`[Observability] connectivity floor: +${planned.length} dependency edges for ${configId}`);
+  return planned.length;
+}
+
 /**
  * Ensure a tenant has an observability catalog. Generates one with Anthropic on
  * the first apply (grounded in the tenant's projects/divisions), caches it, and
@@ -288,6 +434,7 @@ export async function ensureTenantObservability(configId: string): Promise<{ ins
   // new AI spend.
   if (facts?.observability?.services?.length) {
     const r = await persistCatalog(configId, facts.observability);
+    await ensureServiceConnectivity(configId);
     if (r.inserted || r.sopsInserted) {
       console.log(`[Observability] reconciled cached catalog (+${r.inserted} services, +${r.sopsInserted} sops) — no AI spend`);
     }
@@ -346,5 +493,7 @@ export async function ensureTenantObservability(configId: string): Promise<{ ins
     observability: catalog,
     observabilityGeneratedAt: new Date().toISOString(),
   });
-  return await persistCatalog(configId, catalog);
+  const res = await persistCatalog(configId, catalog);
+  await ensureServiceConnectivity(configId);
+  return res;
 }
