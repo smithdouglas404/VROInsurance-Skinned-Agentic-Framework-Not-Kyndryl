@@ -120,6 +120,69 @@ function components(
   return new Set(services.map((s) => find(s.id))).size;
 }
 
+function outdegree(
+  services: ConnNode[],
+  edges: { upstreamId: string; downstreamId: string }[],
+): Map<string, number> {
+  const d = new Map<string, number>(services.map((s) => [s.id, 0]));
+  for (const e of edges) d.set(e.upstreamId, (d.get(e.upstreamId) ?? 0) + 1);
+  return d;
+}
+
+function indegree(
+  services: ConnNode[],
+  edges: { upstreamId: string; downstreamId: string }[],
+): Map<string, number> {
+  const d = new Map<string, number>(services.map((s) => [s.id, 0]));
+  for (const e of edges) d.set(e.downstreamId, (d.get(e.downstreamId) ?? 0) + 1);
+  return d;
+}
+
+test("connectivity: densifies — each non-foundational service depends on >=2 foundational services", () => {
+  const services = [
+    svc("c0a", "tier-0"),
+    svc("c0b", "tier-0"),
+    svc("c1a", "tier-1"),
+    svc("c1b", "tier-1"),
+    svc("f2a", "tier-2"),
+    svc("f2b", "tier-2"),
+    svc("f3a", "tier-3"),
+  ];
+  const planned = planConnectivityEdges(services, []);
+  const inDeg = indegree(services, planned);
+  // Every service that has >=2 more-foundational services available should end
+  // up depending on at least 2 of them (a real mesh, not a thin tree).
+  for (const s of services) {
+    const ti = ["tier-0", "tier-1", "tier-2", "tier-3"].indexOf(s.tier);
+    const foundationalCount = services.filter(
+      (c) => ["tier-0", "tier-1", "tier-2", "tier-3"].indexOf(c.tier) > ti,
+    ).length;
+    const expected = Math.min(2, foundationalCount);
+    assert.ok(
+      (inDeg.get(s.id) ?? 0) >= expected,
+      `${s.id} should depend on >=${expected} foundational services`,
+    );
+  }
+});
+
+test("connectivity: foundational + mid-tier nodes get a non-empty blast radius (downstream dependents)", () => {
+  const services = [
+    svc("c0a", "tier-0"),
+    svc("c0b", "tier-0"),
+    svc("c1a", "tier-1"),
+    svc("c1b", "tier-1"),
+    svc("f2a", "tier-2"),
+    svc("f2b", "tier-2"),
+  ];
+  const planned = planConnectivityEdges(services, []);
+  const outDeg = outdegree(services, planned);
+  // Anything that is NOT in the top consumer tier must have at least one
+  // dependent (so clicking it scopes a real blast radius).
+  for (const s of services.filter((x) => x.tier !== "tier-0")) {
+    assert.ok((outDeg.get(s.id) ?? 0) > 0, `${s.id} should have >=1 downstream dependent`);
+  }
+});
+
 test("connectivity: bridges isolated nodes into the existing component (no islands)", () => {
   // One pre-connected pair (a<-d) plus isolated nodes spread across tiers.
   const services = [

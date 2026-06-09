@@ -322,6 +322,25 @@ export function planConnectivityEdges(
   }
   const tiersPresent = [...byTier.keys()].sort((a, b) => a - b);
 
+  // Target number of upstream dependencies per service. A thin "every node has
+  // >=1 edge" tree still reads as disconnected and leaves most nodes with an
+  // empty blast radius (clicking them shows nothing), because a node only has a
+  // blast radius if something DEPENDS on it. Giving each service ~2 upstream
+  // deps turns the graph into a real mesh: foundational + mid-tier services
+  // accumulate multiple dependents (a meaningful blast radius), and every node
+  // shows visible cross-tier links.
+  const TARGET_UPSTREAM = 2;
+
+  // dependents[id] = how many services depend on id (id is the upstream); used to
+  // spread new edges so foundational nodes fan out evenly instead of all piling
+  // onto one hub. upstreamOf[id] = how many services id already depends on.
+  const dependents = new Map<string, number>(services.map((s) => [s.id, 0]));
+  const upstreamOf = new Map<string, number>(services.map((s) => [s.id, 0]));
+  for (const e of existing) {
+    dependents.set(e.upstreamId, (dependents.get(e.upstreamId) ?? 0) + 1);
+    upstreamOf.set(e.downstreamId, (upstreamOf.get(e.downstreamId) ?? 0) + 1);
+  }
+
   const planned: ConnEdge[] = [];
   const addEdge = (upId: string, downId: string, crit: string): boolean => {
     if (upId === downId) return false;
@@ -329,33 +348,15 @@ export function planConnectivityEdges(
     pairSeen.add(`${upId}->${downId}`);
     edgeCount.set(upId, (edgeCount.get(upId) ?? 0) + 1);
     edgeCount.set(downId, (edgeCount.get(downId) ?? 0) + 1);
+    dependents.set(upId, (dependents.get(upId) ?? 0) + 1);
+    upstreamOf.set(downId, (upstreamOf.get(downId) ?? 0) + 1);
     connected.add(upId);
     connected.add(downId);
     planned.push({ upstreamId: upId, downstreamId: downId, criticality: crit });
     return true;
   };
 
-  // Pick a deterministic target. Connectedness DOMINATES so an isolated node
-  // bridges into the existing component instead of pairing with another isolated
-  // node to form a disconnected island; among equally-connected candidates,
-  // prefer the nearest tier (keeps the gradient sensible), then least-connected,
-  // then slug. `refTier` is the tier of the node being connected.
-  const pick = (cands: ConnNode[], excludeId: string, refTier: number): ConnNode | null => {
-    const filtered = cands.filter((c) => c.id !== excludeId);
-    if (!filtered.length) return null;
-    return filtered.slice().sort((a, b) => {
-      const ca = connected.has(a.id) ? 0 : 1;
-      const cb = connected.has(b.id) ? 0 : 1;
-      if (ca !== cb) return ca - cb;
-      const da = Math.abs(tierIdx(a.tier) - refTier);
-      const dbb = Math.abs(tierIdx(b.tier) - refTier);
-      if (da !== dbb) return da - dbb;
-      const ea = edgeCount.get(a.id) ?? 0;
-      const eb = edgeCount.get(b.id) ?? 0;
-      if (ea !== eb) return ea - eb;
-      return a.slug.localeCompare(b.slug);
-    })[0];
-  };
+  const linked = (a: string, b: string) => pairSeen.has(`${a}->${b}`) || pairSeen.has(`${b}->${a}`);
 
   const ordered = services.slice().sort((a, b) => {
     const ta = tierIdx(a.tier);
@@ -364,26 +365,115 @@ export function planConnectivityEdges(
     return a.slug.localeCompare(b.slug);
   });
 
+  // Phase 1 — densify: every service depends on up to TARGET_UPSTREAM more-
+  // foundational services. Candidates are ranked by nearest tier first (keeps the
+  // gradient legible), then by FEWEST existing dependents (even fan-out), then
+  // slug. This gives mid/foundational tiers real dependents → real blast radius.
+  for (const s of ordered) {
+    const ti = tierIdx(s.tier);
+    const foundationals = services.filter((c) => tierIdx(c.tier) > ti && c.id !== s.id);
+    if (!foundationals.length) continue;
+    const target = Math.min(TARGET_UPSTREAM, foundationals.length);
+    let need = target - (upstreamOf.get(s.id) ?? 0);
+    if (need <= 0) continue;
+    const cands = foundationals
+      .filter((c) => !linked(c.id, s.id))
+      .sort((a, b) => {
+        const da = tierIdx(a.tier) - ti;
+        const dbb = tierIdx(b.tier) - ti;
+        if (da !== dbb) return da - dbb;
+        const ra = dependents.get(a.id) ?? 0;
+        const rb = dependents.get(b.id) ?? 0;
+        if (ra !== rb) return ra - rb;
+        return a.slug.localeCompare(b.slug);
+      });
+    for (const c of cands) {
+      if (need <= 0) break;
+      if (addEdge(c.id, s.id, "high")) need--;
+    }
+  }
+
+  // Phase 1.5 — guarantee a non-empty blast radius for every non-top-tier
+  // service. A node only scopes a blast radius if something DEPENDS on it, so any
+  // service above the top consumer tier that still has zero dependents gets one:
+  // the nearest, least-dependent consumer in a lower tier depends on it. (Top
+  // consumer-tier services legitimately stay leaves — they sit atop the stack.)
+  const topTier = tiersPresent[0];
+  for (const s of ordered) {
+    const ti = tierIdx(s.tier);
+    if (ti <= topTier) continue;
+    if ((dependents.get(s.id) ?? 0) > 0) continue;
+    const consumer = services
+      .filter((c) => tierIdx(c.tier) < ti && c.id !== s.id && !linked(s.id, c.id))
+      .sort((a, b) => {
+        const da = ti - tierIdx(a.tier);
+        const dbb = ti - tierIdx(b.tier);
+        if (da !== dbb) return da - dbb;
+        return (upstreamOf.get(a.id) ?? 0) - (upstreamOf.get(b.id) ?? 0) || a.slug.localeCompare(b.slug);
+      })[0];
+    if (consumer) addEdge(s.id, consumer.id, "high");
+  }
+
+  // Phase 2 — de-isolate anything still without an edge (the most-foundational
+  // tier when nothing has linked to it yet, or a single-tier graph).
   for (const s of ordered) {
     if ((edgeCount.get(s.id) ?? 0) > 0) continue;
     const ti = tierIdx(s.tier);
-    // Prefer linking to a MORE-foundational service (s depends on it):
-    // foundational = upstream. Pool spans ALL higher tiers so an already-connected
-    // foundational service wins over a closer-but-isolated one.
-    const foundationals = services.filter((c) => tierIdx(c.tier) > ti);
-    if (foundationals.length) {
-      const target = pick(foundationals, s.id, ti);
-      if (target && addEdge(target.id, s.id, "high")) continue;
-    }
-    // s is already the most-foundational present: a consumer depends on s (s=upstream).
-    const consumers = services.filter((c) => tierIdx(c.tier) < ti);
+    const consumers = services
+      .filter((c) => tierIdx(c.tier) < ti && c.id !== s.id && !linked(c.id, s.id))
+      .sort((a, b) => {
+        const da = ti - tierIdx(a.tier);
+        const dbb = ti - tierIdx(b.tier);
+        if (da !== dbb) return da - dbb;
+        return (upstreamOf.get(a.id) ?? 0) - (upstreamOf.get(b.id) ?? 0) || a.slug.localeCompare(b.slug);
+      });
     if (consumers.length) {
-      const target = pick(consumers, s.id, ti);
-      if (target && addEdge(s.id, target.id, "high")) continue;
+      addEdge(s.id, consumers[0].id, "high");
+      continue;
     }
-    // Single tier present: connect to a sibling.
-    const sibling = pick(byTier.get(ti)!, s.id, ti);
+    const sibling = byTier
+      .get(ti)!
+      .filter((c) => c.id !== s.id && !linked(c.id, s.id))
+      .sort((a, b) => (edgeCount.get(a.id) ?? 0) - (edgeCount.get(b.id) ?? 0) || a.slug.localeCompare(b.slug))[0];
     if (sibling) addEdge(sibling.id, s.id, "medium");
+  }
+
+  // Phase 3 — guarantee a SINGLE connected component. Independent hubs (e.g. two
+  // foundational services with disjoint dependents) would otherwise render as
+  // separate islands. Union-find over existing + planned edges, then bridge every
+  // extra component into the largest one (foundational service as the upstream).
+  const parent = new Map<string, string>(services.map((s) => [s.id, s.id]));
+  const find = (x: string): string => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    while (parent.get(x) !== r) {
+      const nxt = parent.get(x)!;
+      parent.set(x, r);
+      x = nxt;
+    }
+    return r;
+  };
+  const union = (a: string, b: string) => parent.set(find(a), find(b));
+  for (const e of existing) union(e.upstreamId, e.downstreamId);
+  for (const e of planned) union(e.upstreamId, e.downstreamId);
+
+  const groups = new Map<string, ConnNode[]>();
+  for (const s of services) {
+    const root = find(s.id);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root)!.push(s);
+  }
+  if (groups.size > 1) {
+    const comps = [...groups.values()].sort((a, b) => b.length - a.length || a[0].slug.localeCompare(b[0].slug));
+    const main = comps[0];
+    // Most-foundational node of the main component, as a stable bridge anchor.
+    const mainAnchor = main.slice().sort((a, b) => tierIdx(b.tier) - tierIdx(a.tier) || a.slug.localeCompare(b.slug))[0];
+    for (let i = 1; i < comps.length; i++) {
+      const rep = comps[i].slice().sort((a, b) => tierIdx(b.tier) - tierIdx(a.tier) || a.slug.localeCompare(b.slug))[0];
+      // The more-foundational of the two is the upstream.
+      if (tierIdx(rep.tier) >= tierIdx(mainAnchor.tier)) addEdge(rep.id, mainAnchor.id, "high");
+      else addEdge(mainAnchor.id, rep.id, "high");
+    }
   }
 
   return planned;

@@ -88,9 +88,9 @@ export function BlastRadiusGraph({
           const b = layout.positions.get(d.downstreamId);
           if (!a || !b) return null;
           const aff = isAffected(d.upstreamId) && isAffected(d.downstreamId);
-          const stroke = aff ? '#dc2626' : '#cbd5e1';
-          const opacity = rootServiceId ? (aff ? 0.85 : 0.18) : 0.55;
-          const w = aff ? (d.criticality === 'critical' ? 2.2 : 1.6) : 1;
+          const stroke = aff ? '#dc2626' : '#94a3b8';
+          const opacity = rootServiceId ? (aff ? 0.9 : 0.3) : 0.6;
+          const w = aff ? (d.criticality === 'critical' ? 2.4 : 1.8) : 1.2;
           return (
             <line key={d.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={stroke} strokeOpacity={opacity} strokeWidth={w} />
           );

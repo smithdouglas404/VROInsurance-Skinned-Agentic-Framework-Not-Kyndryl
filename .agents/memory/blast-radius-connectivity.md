@@ -22,10 +22,23 @@ the blast radius propagates the wrong way.
 
 **Rule — a connectivity floor must BRIDGE, not just de-isolate.** Guaranteeing
 "no zero-degree node" is not enough: if you connect an isolated node to another
-*isolated* node you create a disconnected island. Connectedness must DOMINATE
-target selection (prefer an already-connected target across all valid-direction
-tiers) so isolated nodes merge into the existing component. Verify with a
-connected-component count, not just an isolated-node count.
+*isolated* node you create a disconnected island. Enforce a single component
+(union-find bridge pass), not just an isolated-node count.
+
+**Rule — de-isolation (degree>=1) is STILL not enough; you need a MESH.** A thin
+tree where every node has one edge still reads as "not linking" because a node
+only scopes a blast radius if something DEPENDS on it (it must be an *upstream*).
+A degree-1 leaf consumer has zero downstream → clicking it shows nothing. Fix is
+density, not just connectivity: (1) each service depends on ~2 more-foundational
+services (TARGET_UPSTREAM=2), ranked nearest-tier then fewest-dependents for even
+fan-out; (2) explicitly guarantee every non-top-tier service has >=1 dependent
+(non-empty blast radius). Top consumer-tier (lowest tier index) nodes stay
+leaves by design — they sit atop the stack. Verify with `nontop_no_blast = 0`,
+not just isolated = 0.
+
+**Rule — rendering matters too.** Even good data reads as unlinked if edges are
+near-invisible. In the selected state, keep non-blast edges visible (~0.3
+opacity, not 0.18) so the topology stays legible while the blast path highlights.
 
 **Why:** users judge the graph by whether clicking a service shows a meaningful
 cross-service blast radius; islands and isolated nodes both defeat that.
