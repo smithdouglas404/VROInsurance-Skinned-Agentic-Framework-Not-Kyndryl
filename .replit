@@ -54,6 +54,10 @@ args = "typecheck"
 task = "workflow.run"
 args = "test"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "guidewell-research"
+
 [[workflows.workflow]]
 name = "Start application"
 author = "agent"
@@ -87,6 +91,17 @@ outputType = "console"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "SKIP_STRATEGY_RESEARCH=1 TSX_TSCONFIG_PATH=tsconfig.test.json node --import tsx --test tests/*.test.ts"
+
+[[workflows.workflow]]
+name = "guidewell-research"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "node --import tsx scripts/diagnose-guidewell-research.ts"
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [agent]
 mockupState = "FULLSTACK"
