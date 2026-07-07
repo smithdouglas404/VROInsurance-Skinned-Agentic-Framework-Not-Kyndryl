@@ -44,7 +44,6 @@ import { DashboardShell, DashboardSurface } from '@/components/agent-first/Dashb
 import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
-import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { HitlAccordion } from '@/components/HitlAccordion';
 import { CEOPrioritiesPanel } from '@/components/CEOPrioritiesPanel';
 import {
@@ -803,12 +802,6 @@ export default function TMODashboard() {
                 }}
                 initialTitle={`"${planName}" — execution snapshot`}
                 testId="generative-widget-tmo-hero"
-              />
-            }
-            sidecar={
-              <PendingInterventionsSidecar
-                agent="TMO"
-                onNavigateToProject={(id) => navigate(`/projects/${id}`)}
               />
             }
             testId="dashboard-tmo"
