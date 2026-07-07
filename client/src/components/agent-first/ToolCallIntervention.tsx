@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, ChevronDown, ChevronUp, Loader2, Sparkles, Wrench, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Lightbulb, Loader2, Sparkles, Target, Wrench, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -60,6 +60,19 @@ export interface ToolCallInterventionProps {
    * (e.g. an OKR row on project X matches `okr-realign-X`).
    */
   actionIds?: string[];
+  /**
+   * Presentation variant. `'tool'` (default) keeps the developer-facing tool
+   * log look (mono `toolName()` label + raw-JSON input). `'decision'` reframes
+   * the card as an executive decision brief: it hides the function-name label
+   * and renders the collapsible context as a readable list instead of JSON.
+   */
+  variant?: 'tool' | 'decision';
+  /** Business recommendation — rendered as a readable "Suggested action" line. */
+  suggestedAction?: string;
+  /** Expected impact — rendered as a readable "Expected impact" line. */
+  impact?: string;
+  /** Label for the collapsible context toggle. Defaults to "Tool input". */
+  detailsLabel?: string;
 }
 
 const SEVERITY_LABEL: Record<NonNullable<ToolCallInterventionProps['severity']>, string> = {
@@ -101,8 +114,13 @@ export function ToolCallIntervention({
   testId = 'tool-call-intervention',
   actionId,
   actionIds,
+  variant = 'tool',
+  suggestedAction,
+  impact,
+  detailsLabel = 'Tool input',
 }: ToolCallInterventionProps) {
   const { autonomyMode } = useCompanyConfig();
+  const isDecision = variant === 'decision';
   const [showInput, setShowInput] = useState(false);
   const [working, setWorking] = useState<'approve' | 'dismiss' | null>(null);
 
@@ -146,9 +164,11 @@ export function ToolCallIntervention({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-mono text-gray-500" data-testid={`${testId}-tool-name`}>
-                {toolName}()
-              </span>
+              {!isDecision && (
+                <span className="text-[11px] font-mono text-gray-500" data-testid={`${testId}-tool-name`}>
+                  {toolName}()
+                </span>
+              )}
               <Badge variant="outline" className="text-[10px] capitalize" style={{ background: tone.bg, color: tone.fg, borderColor: tone.border }}>
                 {status}
               </Badge>
@@ -203,6 +223,35 @@ export function ToolCallIntervention({
 
         {description && <div className="text-sm text-gray-700 leading-relaxed">{description}</div>}
 
+        {(suggestedAction || impact) && (
+          <div className="space-y-2">
+            {suggestedAction && (
+              <div
+                className="flex items-start gap-2 p-2.5 rounded-md bg-blue-50 border border-blue-100"
+                data-testid={`${testId}-suggested-action`}
+              >
+                <Lightbulb className="h-3.5 w-3.5 text-blue-500 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-blue-700 uppercase tracking-wide">Suggested action</p>
+                  <p className="text-sm text-blue-900 mt-0.5">{suggestedAction}</p>
+                </div>
+              </div>
+            )}
+            {impact && (
+              <div
+                className="flex items-start gap-2 p-2.5 rounded-md bg-purple-50 border border-purple-100"
+                data-testid={`${testId}-impact`}
+              >
+                <Target className="h-3.5 w-3.5 text-purple-500 mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-purple-700 uppercase tracking-wide">Expected impact</p>
+                  <p className="text-sm text-purple-900 mt-0.5">{impact}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {output && (
           <div className="rounded-md p-3 text-sm" style={{ background: tone.bg, color: tone.fg, border: `1px solid ${tone.border}` }}>
             <div className="text-[11px] uppercase tracking-wide font-semibold mb-1 opacity-80">Result</div>
@@ -219,20 +268,40 @@ export function ToolCallIntervention({
               data-testid={`${testId}-toggle-input`}
             >
               {showInput ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              Tool input
+              {detailsLabel}
             </button>
             <AnimatePresence initial={false}>
               {showInput && (
-                <motion.pre
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={motionTokens.slideIn}
-                  className="overflow-hidden mt-2 p-2.5 rounded-md bg-gray-50 border border-gray-200 text-[11px] font-mono text-gray-700 whitespace-pre-wrap break-words"
-                  data-testid={`${testId}-input`}
-                >
-                  {inputJson}
-                </motion.pre>
+                isDecision ? (
+                  <motion.dl
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={motionTokens.slideIn}
+                    className="overflow-hidden mt-2 p-2.5 rounded-md bg-gray-50 border border-gray-200 space-y-1"
+                    data-testid={`${testId}-input`}
+                  >
+                    {Object.entries(input ?? {})
+                      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+                      .map(([k, v]) => (
+                        <div key={k} className="flex items-baseline gap-2 text-[11px]">
+                          <dt className="text-gray-500 shrink-0">{k}</dt>
+                          <dd className="text-gray-800 font-medium break-words min-w-0">{String(v)}</dd>
+                        </div>
+                      ))}
+                  </motion.dl>
+                ) : (
+                  <motion.pre
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={motionTokens.slideIn}
+                    className="overflow-hidden mt-2 p-2.5 rounded-md bg-gray-50 border border-gray-200 text-[11px] font-mono text-gray-700 whitespace-pre-wrap break-words"
+                    data-testid={`${testId}-input`}
+                  >
+                    {inputJson}
+                  </motion.pre>
+                )
               )}
             </AnimatePresence>
           </div>

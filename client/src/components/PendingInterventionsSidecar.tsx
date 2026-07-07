@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Wrench } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
@@ -36,7 +36,7 @@ interface PendingInterventionsSidecarProps {
   agent: string;
   /** Optional click handler to drill into a project from a tool-call card. */
   onNavigateToProject?: (projectId: string) => void;
-  /** Override the sidecar headline. Defaults to `${agent} tool calls`. */
+  /** Override the sidecar headline. Defaults to `${agent} recommended actions`. */
   title?: string;
   /** Max interventions to show. Default 5. */
   limit?: number;
@@ -130,38 +130,42 @@ export function PendingInterventionsSidecar({
   return (
     <DashboardSurface compact testId={`pending-interventions-${agent.toLowerCase()}`}>
       <div className="flex items-center gap-2 mb-3">
-        <Wrench className="h-4 w-4" style={{ color: agentColors.accent }} />
-        <span className="text-sm font-semibold text-gray-900">{title ?? `${agent} tool calls`}</span>
+        <ClipboardList className="h-4 w-4" style={{ color: agentColors.accent }} />
+        <span className="text-sm font-semibold text-gray-900">{title ?? `${agent} recommended actions`}</span>
         <Badge variant="outline" className="ml-auto text-[10px] border-0 bg-amber-100 text-amber-700">
-          {interventions.length} pending
+          {interventions.length} awaiting approval
         </Badge>
       </div>
       <div className="space-y-3">
         {interventions.length === 0 && (
           <div className="text-xs text-gray-500 text-center py-4 border border-dashed rounded-md">
-            No pending interventions. {agent} will queue tool calls here when action is needed.
+            No actions awaiting your approval. {agent} will surface recommendations here when action is needed.
           </div>
         )}
         {interventions.map((iv) => {
           const status: ToolCallStatus =
             iv.status === 'pending' ? (pendingId === iv.id ? 'executing' : 'pending') : (iv.status as ToolCallStatus);
           const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
+          const confNum = iv.confidence ? parseFloat(iv.confidence) : NaN;
+          const hasConf = Number.isFinite(confNum);
           return (
             <ToolCallIntervention
               key={iv.id}
+              variant="decision"
+              detailsLabel="Why this?"
               toolName="proposeIntervention"
               headline={iv.title}
               description={iv.description}
+              suggestedAction={iv.suggestedAction}
+              impact={iv.impact}
               input={{
-                type: iv.type,
-                severity: sev,
-                projectId: iv.projectId,
-                suggestedAction: iv.suggestedAction,
-                impact: iv.impact,
+                Signal: iv.type ? iv.type.charAt(0).toUpperCase() + iv.type.slice(1) : undefined,
+                Confidence: hasConf ? `${Math.round(confNum * 100)}%` : undefined,
+                'Detected by': iv.agentSource,
               }}
               status={status}
               severity={sev}
-              confidence={iv.confidence ? parseFloat(iv.confidence) : undefined}
+              confidence={hasConf ? confNum : undefined}
               projectName={iv.projectName}
               onProjectClick={
                 iv.projectId && onNavigateToProject ? () => onNavigateToProject(iv.projectId!) : undefined
