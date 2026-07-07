@@ -37,7 +37,21 @@ function cs() { return getServerCurrencySymbol(); }
 // routes the wizard's Anthropic extraction through the local `claude`
 // subscription instead of the paid gateway. Kept as a dynamic import so pure
 // unit tests that import this module don't pay the AI-SDK parse cost at load.
+let directAnthropic: ((modelId: string) => LanguageModelV3) | null = null;
 async function getAnthropic(): Promise<(modelId: string) => LanguageModelV3> {
+  // When the user supplies their own ANTHROPIC_API_KEY (and we're not on the
+  // zero-cost CLI path), extract through the direct Anthropic API instead of the
+  // shared AI-integrations gateway. The user's own account has healthier rate
+  // limits, so onboarding's 6-way parallel section fan-out finishes faster and
+  // stops tripping the per-section timeout under gateway concurrency throttling.
+  if (process.env.ANTHROPIC_API_KEY && resolveAntAgentConfig().provider !== "cli") {
+    if (!directAnthropic) {
+      const { createAnthropic } = await import("@ai-sdk/anthropic");
+      const provider = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+      directAnthropic = (modelId: string) => provider(modelId);
+    }
+    return directAnthropic;
+  }
   const { getAnthropic: factoryAnthropic } = await import("./aiModels");
   return factoryAnthropic("whitelabel");
 }
@@ -1571,25 +1585,27 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   // optional because the source data is often partial; the schemas are about
   // *shape enforcement* (no parse failures, no markdown leakage), not strict
   // value validation.
+  // Flat + required to stay under Anthropic's structured-output complexity limit.
+  // The previous shape (many .optional()/.nullable() fields + a nested brandColors
+  // object) trips the API's "Schema is too complex" rejection; masked by the
+  // per-section abort timeout, that silently failed the ENTIRE basics extraction
+  // (no CEO/revenue/industry -> tenant stuck in needs-review). The prompt instructs
+  // the model to fill every field ("unknown"/estimates when missing) and downstream
+  // cleanValue()/isRealName() already sanitize those placeholders. brandColors /
+  // fiscalYear / confidence are dropped here — the research object supplies its own
+  // defaults for them (see facts.* below), so nothing downstream loses data.
   const basicsSchema = z.object({
-    companyName: z.string().optional(),
-    industry: z.string().optional(),
-    ticker: z.string().nullable().optional(),
-    headquarters: z.string().optional(),
-    ceo: z.string().optional(),
-    cfo: z.string().optional(),
-    cro: z.string().nullable().optional(),
-    employees: z.number().optional(),
-    revenue: z.string().optional(),
-    currency: z.string().optional(),
-    locale: z.string().optional(),
-    fiscalYear: z.string().optional(),
-    brandColors: z.object({
-      primary: z.string().optional(),
-      secondary: z.string().optional(),
-      accent: z.string().optional(),
-    }).optional(),
-    confidence: z.number().optional(),
+    companyName: z.string(),
+    industry: z.string(),
+    ticker: z.string(),
+    headquarters: z.string(),
+    ceo: z.string(),
+    cfo: z.string(),
+    cro: z.string(),
+    employees: z.number(),
+    revenue: z.string(),
+    currency: z.string(),
+    locale: z.string(),
   });
 
   const divisionsListSchema = z.object({
@@ -1616,7 +1632,14 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
         description: z.string().optional(),
         targets: z.array(z.string()).optional(),
       })).optional(),
-      financialTargets: z.record(z.string(), z.string()).optional(),
+      financialTargets: z.object({
+        revenue: z.string().optional(),
+        profitBeforeTax: z.string().optional(),
+        netProfit: z.string().optional(),
+        margin: z.string().optional(),
+        roe: z.string().optional(),
+        costSavings: z.string().optional(),
+      }).optional(),
     }).optional(),
   });
 
@@ -1867,7 +1890,7 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
     // capped upstream (see MAX_PERPLEXITY_CHARS), so a healthy call returns in
     // a few seconds; this longer ceiling only absorbs occasional endpoint spikes
     // before the section is retried, instead of stranding the company.
-    const TIMEOUT_MS = 60000;
+    const TIMEOUT_MS = 120000;
 
     const hardTimeout = <R>(promise: Promise<R>, label: string): Promise<R> => {
       let timer: ReturnType<typeof setTimeout>;
@@ -1980,8 +2003,8 @@ Energy: Capacity Factor, SAIDI/SAIFI, Carbon Intensity, EBITDA/MW, Renewable Mix
   // Q1: Company basics
   const basicsPrompt = `${baseContext}
 Extract basic company facts. Return JSON:
-{"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or null","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or null","employees":12000,"revenue":"${cs()}17.4B","currency":"EUR","locale":"it-IT","fiscalYear":"2024","brandColors":{"primary":"#003366","secondary":"#0066cc","accent":"#ff6600"},"confidence":0.85}
-Fill ALL fields from the research. Use best estimates where exact data unavailable.`;
+{"companyName":"Full legal name","industry":"specific industry","ticker":"stock ticker or N/A","headquarters":"City, Country","ceo":"full name","cfo":"full name or unknown","cro":"full name or unknown","employees":12000,"revenue":"${cs()}17.4B","currency":"USD","locale":"en-US"}
+Fill EVERY field. Use "unknown" for any executive name not found and best estimates for numbers; never omit a field.`;
   const q1_basics = callFormatter(basicsPrompt, "basics", basicsSchema, 2000);
 
   // Q2: Divisions — from direct Perplexity data + executive data
