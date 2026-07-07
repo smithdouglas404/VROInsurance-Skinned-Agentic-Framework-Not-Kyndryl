@@ -25,6 +25,7 @@ import { useBUPortfolios, type BUPortfolio } from '@/hooks/usePortfolioData';
 import { Brain, DollarSign, Percent, BarChart3, PieChart, Wallet } from "lucide-react";
 import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
+import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -544,8 +545,8 @@ export default function SegmentPage() {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-4">
+            <div className="space-y-6">
+              <div className="space-y-4">
                 <div>
                   <h2 className="text-lg font-semibold text-gray-900 mb-1">Reportable Segment Overview</h2>
                   <p className="text-sm text-gray-500" data-testid="text-description">{division.description}</p>
@@ -612,25 +613,11 @@ export default function SegmentPage() {
                 </FitTextGroup>
               </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5" style={{ color: division.color || '#666' }} />
-                    Profit Trend
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ResponsiveContainer width="100%" height={200}>
-                    <LineChart data={profitTrend}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="year" tick={{ fontSize: 12 }} />
-                      <YAxis tick={{ fontSize: 12 }} />
-                      <Tooltip formatter={(value) => [formatMoney(value as number), "Profit"]} />
-                      <Line type="monotone" dataKey="profit" stroke={division.color || '#666'} strokeWidth={3} dot={{ fill: division.color || '#666', strokeWidth: 2, r: 6 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
+              <ServiceHealthPanel
+                divisionColor={division.color}
+                divisionName={division.name}
+                projectIds={segmentProjects.map((p) => p.id)}
+              />
             </div>
 
             {/* VRO VALUE + PMO DELIVERY Dual-Lane Metrics */}
