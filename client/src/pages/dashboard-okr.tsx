@@ -41,6 +41,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { HitlAccordion } from '@/components/HitlAccordion';
 
 function NavBar() {
   return (
@@ -492,6 +493,7 @@ export default function OKRDashboard() {
             sidecar={<PendingInterventionsSidecar agent="OKR" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />}
             testId="dashboard-okr"
           >
+            <HitlAccordion agent="OKR" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 

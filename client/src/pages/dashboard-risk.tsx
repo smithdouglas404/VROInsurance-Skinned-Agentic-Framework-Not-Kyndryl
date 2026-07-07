@@ -21,6 +21,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { HitlAccordion } from '@/components/HitlAccordion';
 import { ActionItemsPanel } from '@/components/ActionItemsPanel';
 import { AiopsLinkedActionBanner } from '@/components/AiopsLinkedActionBanner';
 import RiskCenter from '@/pages/RiskCenter';
@@ -217,6 +218,7 @@ export default function RiskDashboard() {
               }
               testId="dashboard-risk"
             >
+              <HitlAccordion agent="Risk" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
               <AiopsLinkedActionBanner />
               <ActionItemsPanel title="Risk Items Needing Attention" agentFilter="Risk" />
 

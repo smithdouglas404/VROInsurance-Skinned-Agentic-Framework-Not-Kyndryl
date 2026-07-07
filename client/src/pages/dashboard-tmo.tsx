@@ -45,6 +45,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { HitlAccordion } from '@/components/HitlAccordion';
 import { CEOPrioritiesPanel } from '@/components/CEOPrioritiesPanel';
 import {
   prioritiesByPillar,
@@ -812,6 +813,7 @@ export default function TMODashboard() {
             }
             testId="dashboard-tmo"
           >
+            <HitlAccordion agent="TMO" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
             {Object.keys(planFinancialTargets).length > 0 && (
               <DashboardSurface compact testId="tmo-plan-targets">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">

@@ -37,6 +37,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { HitlAccordion } from '@/components/HitlAccordion';
 import { agentColors } from '@/lib/designTokens';
 import { FitText, FitTextGroup } from '@/components/FitText';
 
@@ -385,6 +386,7 @@ export default function OCMDashboard() {
             sidecar={<PendingInterventionsSidecar agent="OCM" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
             testId="ocm-shell"
           >
+            <HitlAccordion agent="OCM" onNavigateToProject={(id) => handleDrillDown('project', id)} />
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OCM Items Needing Attention" agentFilter="OCM" />
 

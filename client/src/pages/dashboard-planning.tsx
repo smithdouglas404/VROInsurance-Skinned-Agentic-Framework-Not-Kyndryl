@@ -41,6 +41,7 @@ import { AgentWidgetCard } from '@/components/agent-first/AgentWidgetCard';
 import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
+import { HitlAccordion } from '@/components/HitlAccordion';
 import { agentColors } from '@/lib/designTokens';
 import { FitText, FitTextGroup } from '@/components/FitText';
 
@@ -386,6 +387,7 @@ export default function PlanningDashboard() {
             sidecar={<PendingInterventionsSidecar agent="Planning" onNavigateToProject={(id) => handleDrillDown('project', id)} />}
             testId="planning-shell"
           >
+            <HitlAccordion agent="Planning" onNavigateToProject={(id) => handleDrillDown('project', id)} />
             <AiopsLinkedActionBanner />
             {/* Hoisted from page-bottom so AIOps deep-links land on a visible row, not below the fold. */}
             <ProactiveAdjustmentsCard />
