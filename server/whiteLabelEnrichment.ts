@@ -971,6 +971,19 @@ export async function enrichWhiteLabelData(
     }
   }
 
+  // 7b) Thematic project→value-stream mapping — deterministic, credit-free
+  //     keyword matching persisted to grounded_facts so the value-streams
+  //     dashboard can serve a stable "By theme" grouping. Runs AFTER the
+  //     namer so themes match the genuine flow-of-value names. Non-blocking.
+  let valueStreamThemesMapped = 0;
+  try {
+    const { ensureValueStreamThemeMapping } = await import("./valueStreamThemes");
+    const vst = await ensureValueStreamThemeMapping(configId);
+    valueStreamThemesMapped = vst.mapped;
+  } catch (e: any) {
+    console.error(`[ValueStreamThemes] mapping skipped (non-blocking): ${e.message}`);
+  }
+
   // 8) Business-case risk — recompute each case's risk band from its anchor
   //    project's DELIVERY HEALTH (status/predictability/flow/burn-vs-delivery),
   //    NOT priority, so cases no longer all inherit "high" from an all-critical
@@ -1011,6 +1024,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated, qbrOkrsApplied, executivesBackfilled },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, executivesBackfilled },
   };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize, assignProjectsByTheme, scoreMatch } from "../server/valueStreamThemes";
+import { tokenize, assignProjectsByTheme, scoreMatch, buildThemeMapRecord, applyThemeMap } from "../server/valueStreamThemes";
 
 const streams = [
   { id: "vs-claims", name: "Claims Intake-to-Settlement", description: "End-to-end claims processing and settlement" },
@@ -64,6 +64,30 @@ test("every project appears in exactly one stream (counts match)", () => {
   const map = assignProjectsByTheme(streams, projects);
   const all = [...map.values()].flat().map(p => p.id).sort();
   assert.deepEqual(all, ["p1", "p2", "p3", "p4"]);
+});
+
+test("buildThemeMapRecord flattens assignment to projectId → streamId", () => {
+  const projects = [
+    { id: "p1", name: "Claims Fraud Analytics", valueStreamId: "vs-claims" },
+    { id: "p2", name: "Member Mobile App", valueStreamId: "vs-digital" },
+  ];
+  const record = buildThemeMapRecord(assignProjectsByTheme(streams, projects));
+  assert.equal(record["p1"], "vs-claims");
+  assert.equal(record["p2"], "vs-digital");
+});
+
+test("applyThemeMap serves stored mapping and ignores stale ids", () => {
+  const projects = [
+    { id: "p1", name: "A", valueStreamId: "vs-claims" },
+    { id: "p2", name: "B", valueStreamId: "vs-digital" },
+    { id: "p-new", name: "Added later", valueStreamId: "vs-platform" },
+  ];
+  const stored = { p1: "vs-digital", p2: "vs-gone", "p-deleted": "vs-claims" };
+  const map = applyThemeMap(streams, projects, stored);
+  assert.deepEqual(map.get("vs-digital")!.map(p => p.id), ["p1"]);
+  // stale stream id and deleted project ignored; new project not in theme view
+  assert.equal(map.get("vs-claims")!.length, 0);
+  assert.equal(map.get("vs-platform")!.length, 0);
 });
 
 test("deterministic across repeated runs", () => {

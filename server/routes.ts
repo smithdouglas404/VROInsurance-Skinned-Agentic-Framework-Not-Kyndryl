@@ -6781,15 +6781,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     try {
       const cfgId = await getRequestConfigId(req);
       const { computeStreamDrivers } = await import("./valueStreamDrivers");
-      const { assignProjectsByTheme } = await import("./valueStreamThemes");
-      const [streams, projects] = await Promise.all([
+      const { applyThemeMap } = await import("./valueStreamThemes");
+      const { getGroundedFacts } = await import("./documentGrounding");
+      const [streams, projects, facts] = await Promise.all([
         storage.getValueStreams(undefined, cfgId),
         storage.getProjects(cfgId),
+        getGroundedFacts(cfgId).catch(() => null),
       ]);
 
-      // Deterministic per-tenant thematic best-fit grouping (secondary view;
-      // division-based valueStreamId stays the default grouping).
-      const themeMap = assignProjectsByTheme(streams, projects);
+      // Thematic grouping is served ONLY from the tenant's STORED mapping in
+      // grounded_facts (persisted by ensureValueStreamThemeMapping at apply).
+      // Tenants without a stored mapping fall back to the division grouping.
+      const storedThemeMap = facts?.valueStreamThemeMap;
+      const themeMap = storedThemeMap ? applyThemeMap(streams, projects, storedThemeMap) : null;
       const projectSummary = (p: any) => ({ id: p.id, name: p.name, status: p.status || 'active' });
 
       const num = (v: any): number | null => {
@@ -6864,7 +6868,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           impactedMetrics: { vro: vroMetrics, pmo: pmoMetrics },
           projects: {
             division: streamProjects.map(projectSummary),
-            theme: (themeMap.get(vs.id) || []).map(projectSummary),
+            // No stored thematic mapping → theme view mirrors the division view.
+            theme: themeMap ? (themeMap.get(vs.id) || []).map(projectSummary) : streamProjects.map(projectSummary),
           },
         };
       });

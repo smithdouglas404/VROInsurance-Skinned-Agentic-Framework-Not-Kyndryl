@@ -161,6 +161,14 @@ export interface GroundedFacts {
   // normalized original (seed) name kept as a defensive fallback key. Replayed
   // onto the freshly seeded value_streams without any Anthropic spend.
   valueStreamNames?: Array<{ id: string; match: string; name: string; type: "operational" | "development"; description: string }>;
+  // ISO timestamp set once the deterministic THEMATIC project→value-stream
+  // mapping has been computed for this tenant. Credit-free (pure keyword
+  // matching), but persisted so the dashboard serves a stable stored mapping
+  // and tenants WITHOUT a mapping fall back to the division grouping.
+  valueStreamThemesAt?: string;
+  // Stored thematic best-fit mapping: projectId → valueStreamId. Only re-groups
+  // the tenant's real project rows; never fabricates projects or streams.
+  valueStreamThemeMap?: Record<string, string>;
   // ISO timestamp set once observability HEALTH SIGNALS (degraded/down statuses +
   // incidents + deploy gates) have been fully seeded for this tenant. These are
   // deterministic (credit-free) and derived from the tenant's own services, so
