@@ -6799,12 +6799,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const atRiskCount = streamProjects.filter(p => p.status === 'at-risk' || p.status === 'critical').length;
         const onTrackCount = streamProjects.filter(p => p.status === 'active' || p.status === 'on-track').length;
 
-        // Health: derived from on-track ratio + predictability
-        let health: 'green' | 'amber' | 'red' = 'green';
+        // Health: realistic SAFe bands from predictability + on-track ratio + at-risk load.
+        // SAFe PI predictability ≥80% is the "reliable" target; 60–80% needs attention;
+        // <60% is unreliable. Prior bands (green needed ≥85%, red below 75%) forced every
+        // stream red because real predictability sits in the 60–80% range.
+        let health: 'green' | 'amber' | 'red';
         const onTrackRatio = projectCount > 0 ? onTrackCount / projectCount : 1;
-        if (onTrackRatio < 0.5 || (avgPredictability !== null && avgPredictability < 75) || atRiskCount >= 5) {
+        if ((avgPredictability !== null && avgPredictability < 60) || onTrackRatio < 0.5 || atRiskCount >= 4) {
           health = 'red';
-        } else if (onTrackRatio < 0.8 || (avgPredictability !== null && avgPredictability < 85) || atRiskCount >= 2) {
+        } else if ((avgPredictability === null || avgPredictability >= 70) && onTrackRatio >= 0.7 && atRiskCount <= 1) {
+          health = 'green';
+        } else {
           health = 'amber';
         }
 
