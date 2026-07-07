@@ -11,3 +11,4 @@
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — all grounded ceo/cfo/cro writes must filter "Not specified" placeholders (3 paths); KPI panel must fall back from empty flat `kpis` to `division_kpis`.
 - [Blast-radius connectivity](blast-radius-connectivity.md) — sparse AI dep lists leave isolated services → weak blast radius; floor must bridge to the existing component (not just de-isolate); edge dir = foundational(upstream)→consumer(downstream).
 - [Intervention card text sources](intervention-card-text-sources.md) — cards show MOST-RECENT interventions = the background simulator's, not density builders; fix BOTH generator (embed project) AND back-fill, or it's invisible.
+- [AI narrative grounding](ai-narrative-grounding.md) — every number in exec-insight/Ask-PM/impact narrative must be a figure printed in the context; never prompt for "specific numbers" or give numeric examples; express "leakage" as budget-at-risk.

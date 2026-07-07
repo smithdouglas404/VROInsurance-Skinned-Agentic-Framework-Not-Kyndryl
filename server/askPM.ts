@@ -54,6 +54,7 @@ async function buildProjectContext(configId?: string): Promise<string> {
 
   const totalBudget = projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal || '0') || 0), 0);
   const totalSpent = projects.reduce((sum, p) => sum + (parseFloat(p.budgetSpent || '0') || 0), 0);
+  const totalRoiValue = projects.reduce((sum, p) => sum + (parseFloat(p.roiValue || '0') || 0), 0);
   const greenCount = projects.filter(p => p.status === 'green' || p.status === 'active').length;
   const amberCount = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
   const redCount = projects.filter(p => p.status === 'red').length;
@@ -75,6 +76,7 @@ PROJECT: ${p.name} (ID: ${p.id})
 PORTFOLIO SUMMARY (${projects.length} Projects):
 - Total Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M
 - Total Spent: ${cs()}${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
+- Realized ROI value (sum of project roi_value): ${cs()}${(totalRoiValue / 1000000).toFixed(1)}M
 - Status: ${greenCount} Green, ${amberCount} Amber, ${redCount} Red
 - At-Risk Projects: ${atRiskProjects.length}
 
@@ -178,7 +180,7 @@ IMPORTANT: When the user says "the project", "this project", "the project's budg
 
   return `You are an AI-powered Project Management assistant for the VRO (Value Realization Office) at ${companyName}. You have access to the complete portfolio of enterprise transformation projects following SAFe 6.0 methodology.
 
-All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context.
+All company data, division details, project information, and financial figures are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any figures not present in the context. If a number the user asks about is not in the context, say so and answer qualitatively rather than inventing a value or percentage. Never fabricate a metric (e.g. a "value leakage %") that the context does not contain — if you must reference such a concept, express it using a real figure that IS provided (e.g. total spent, budget at risk, realized ROI value).
 
 CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
 

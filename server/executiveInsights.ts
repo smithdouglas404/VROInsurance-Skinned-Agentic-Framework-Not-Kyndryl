@@ -170,6 +170,21 @@ async function buildExecutiveContext(): Promise<string> {
   const amberProjects = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
   const redProjects = projects.filter(p => p.status === 'red' || p.status === 'off-track').length;
 
+  // Real portfolio financials computed the same way as the /api/portfolio/metrics
+  // endpoint and the dashboard cards — so any figure the model cites here is
+  // traceable to a value shown elsewhere in the app. No invented percentages.
+  const num = (v: unknown) => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : 0; };
+  const totalProjectBudget = projects.reduce((sum, p) => sum + num(p.budgetTotal), 0);
+  const totalProjectSpent = projects.reduce((sum, p) => sum + num(p.budgetSpent), 0);
+  const budgetUtilization = totalProjectBudget > 0 ? Math.round((totalProjectSpent / totalProjectBudget) * 100) : null;
+  const totalRoiValue = projects.reduce((sum, p) => sum + num(p.roiValue), 0);
+  const expectedRoiVals = projects.map(p => num(p.expectedRoi)).filter(n => n > 0);
+  const avgExpectedRoi = expectedRoiVals.length ? Math.round(expectedRoiVals.reduce((a, b) => a + b, 0) / expectedRoiVals.length) : null;
+  // "Value at risk" — the concrete figure that stands in for any "leakage"
+  // narrative: total budget of epics currently at-risk/red. Never a made-up %.
+  const atRiskEpicBudget = atRiskEpics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
+  const budgetUnit = (projects[0]?.budgetUnit || `${cs()}m`).replace(/[$€£¥₹]/g, '').trim() || 'm';
+
   const companyName = companyData?.companyName || 'Insurance Group';
   const profit = companyData?.adjustedOperatingProfitValue || 0;
   const assets = companyData?.assetsUnderManagementValue || 0;
@@ -196,6 +211,13 @@ PORTFOLIO OVERVIEW:
 - Total Portfolio Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
 - Active Projects: ${projects.length} across ${divisions.length} divisions
 - Project Health: ${greenProjects} Green | ${amberProjects} Amber | ${redProjects} Red
+
+PORTFOLIO FINANCIALS (from database — the ONLY money/ROI figures you may cite):
+- Project Budget (allocated): ${cs()}${totalProjectBudget.toFixed(1)}${budgetUnit}
+- Project Budget (spent): ${cs()}${totalProjectSpent.toFixed(1)}${budgetUnit}${budgetUtilization != null ? ` (${budgetUtilization}% utilized)` : ''}
+- Realized ROI value (sum of project roi_value): ${cs()}${totalRoiValue.toFixed(1)}${budgetUnit}
+- Average expected ROI across projects: ${avgExpectedRoi != null ? `${avgExpectedRoi}%` : 'N/A'}
+- Budget at risk (total budget of at-risk/red epics — use THIS for any "value at risk"/"leakage" statement, never a made-up %): ${cs()}${(atRiskEpicBudget / 1000000).toFixed(1)}M across ${atRiskEpics.length} epics
 
 VRO METRICS (Value Realization — business value delivery):
 ${vroOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
@@ -315,10 +337,11 @@ CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbo
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
-2. QUANTIFIED - Include specific numbers, percentages, and financial impacts using ${currencySymbol} symbol
+2. GROUNDED - Cite ONLY figures that literally appear in the context below (portfolio budget, spent, budget utilization, realized ROI value, average expected ROI, budget at risk, KPI values/targets, VRO/PMO metric values, division financials, epic costs). NEVER invent, extrapolate, or compute a new percentage or amount that is not printed in the context. If you want to reference a quantity that is not provided (e.g. a "value leakage %"), either express it using a real figure that IS provided (e.g. the "Budget at risk" amount) or describe it qualitatively with NO number. Omitting a number is always better than inventing one.
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
-5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business`;
+5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
+6. CURRENCY - Every monetary value must use the "${currencySymbol}" symbol.`;
 
   const userPrompt = `Based on this portfolio data sourced from the database, generate an executive insight report:
 
@@ -332,20 +355,20 @@ Generate a JSON response with this exact structure:
   "keyRisks": [
     {
       "title": "Risk title",
-      "impact": "Quantified impact (e.g., ${cs()}2.5M potential value leakage)",
+      "impact": "Impact stated using ONLY a figure printed in the context (e.g. the Budget at risk amount, an epic cost, or a KPI gap). If no relevant figure exists in the context, describe the impact qualitatively with NO invented number.",
       "mitigation": "Recommended mitigation action",
       "severity": "high" | "medium" | "low",
       "linkedEntity": "Related project display name",
-      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-claims')"
+      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list"
     }
   ],
   "opportunities": [
     {
       "title": "Opportunity title",
-      "potentialValue": "Quantified value (e.g., ${cs()}4M acceleration opportunity)",
+      "potentialValue": "Value stated using ONLY a figure printed in the context (e.g. realized ROI value, an epic cost, budget utilization headroom). If no relevant figure exists, describe the value qualitatively with NO invented number.",
       "action": "Specific action to capture value",
       "linkedEntity": "Related project display name",
-      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list (e.g. 'proj-motor-telematics')"
+      "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list"
     }
   ],
   "recommendations": [
@@ -358,15 +381,16 @@ Generate a JSON response with this exact structure:
   ],
   "kpiHighlights": [
     {
-      "name": "KPI name",
+      "name": "KPI name (must be a KPI/metric named in the context)",
       "status": "on-track" | "at-risk" | "off-track",
-      "delta": "Change indicator like '+5% vs target' or '-2% this month'"
+      "delta": "Value-vs-target derived ONLY from the KPI's value and target as printed in the context (e.g. current 92 vs target 95). Do NOT invent a change figure the context does not support."
     }
   ]
 }
 
 Provide exactly 3 key risks, 2-3 opportunities, 3 recommendations, and 4 KPI highlights.
-Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.`;
+Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.
+REMINDER: Every number in your entire response must be copied or directly derived from the context above. If a figure is not in the context, describe it in words instead of inventing a value.`;
 
   try {
     console.log(`[ExecutiveInsights] Calling Anthropic API for configId=${configId.substring(0,8)}...`);

@@ -278,10 +278,10 @@ export function generateImpactSummary(result: ImpactAnalysisResult): string {
 - New End Date: ${directScheduleImpact.newEndDate}
 - Delay: ${directScheduleImpact.delayDays} days
 
-💰 COST IMPACT:
-- Direct Cost: $${(result.directCostImpact / 1000).toFixed(0)}K
-- Cascade Cost: $${(result.cascadeCostImpact / 1000).toFixed(0)}K
-- Total Impact: $${(totalCostImpact / 1000).toFixed(0)}K
+💰 COST IMPACT (estimated — derived from delay duration using standard per-day rates, not a measured actual):
+- Direct Cost (est.): ${cs()}${(result.directCostImpact / 1000).toFixed(0)}K
+- Cascade Cost (est.): ${cs()}${(result.cascadeCostImpact / 1000).toFixed(0)}K
+- Total Impact (est.): ${cs()}${(totalCostImpact / 1000).toFixed(0)}K
 `;
 
   if (newRisks.length > 0) {
@@ -291,7 +291,7 @@ export function generateImpactSummary(result: ImpactAnalysisResult): string {
   if (mitigationOptions.length > 0) {
     summary += `\n🛡️ MITIGATION OPTIONS:\n`;
     for (const opt of mitigationOptions) {
-      summary += `- ${opt.option}\n  Cost: $${(opt.costToImplement / 1000).toFixed(0)}K | Recovery: ${opt.scheduleRecoveryDays} days | Feasibility: ${opt.feasibility}\n`;
+      summary += `- ${opt.option}\n  Cost (est.): ${cs()}${(opt.costToImplement / 1000).toFixed(0)}K | Recovery: ${opt.scheduleRecoveryDays} days | Feasibility: ${opt.feasibility}\n`;
     }
   }
   
