@@ -243,7 +243,7 @@ ${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | 
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
-${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: ${cs()}${((Number(e.estimatedCost) || 0) / 1000000).toFixed(1)}M | Status: ${e.status}`).join('\n')}
+${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: ${cs()}${(Number(e.estimatedCost) || 0).toFixed(1)}M | Status: ${e.status}`).join('\n')}
 
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}

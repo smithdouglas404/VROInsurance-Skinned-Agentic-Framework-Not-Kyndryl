@@ -348,7 +348,7 @@ export function AIExecutiveInsights() {
                     Budget at Risk
                   </div>
                   <div className="text-base font-bold text-red-700 leading-tight" data-testid="header-text-budget-at-risk">
-                    {getActiveCurrencySymbol()}{(budgetAtRisk / 1_000_000).toFixed(1)}M
+                    {getActiveCurrencySymbol()}{budgetAtRisk.toFixed(1)}M
                   </div>
                   <div className="text-[10px] text-red-500 leading-tight" data-testid="header-text-budget-at-risk-detail">
                     {budgetAtRiskEpicCount} at-risk / red epics
