@@ -1,7 +1,8 @@
-import { type JSX } from "react";
+import { type JSX, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "wouter";
+import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity, ChevronDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/formatters";
@@ -16,6 +17,14 @@ interface ImpactedMetric {
   role: "primary" | "supporting";
   domain: "VRO" | "PMO";
 }
+
+interface StreamProject {
+  id: string;
+  name: string;
+  status: string;
+}
+
+type Grouping = "division" | "theme";
 
 interface ValueStreamCard {
   id: string;
@@ -35,6 +44,7 @@ interface ValueStreamCard {
     onTrackCount: number;
   };
   impactedMetrics: { vro: ImpactedMetric[]; pmo: ImpactedMetric[] };
+  projects?: { division: StreamProject[]; theme: StreamProject[] };
 }
 
 interface DashboardResponse {
@@ -116,20 +126,67 @@ function MetricChip({ m }: { m: ImpactedMetric }) {
   );
 }
 
-function StreamCard({ vs }: { vs: ValueStreamCard }) {
+const PROJECT_STATUS_DOT: Record<string, string> = {
+  "on-track": "bg-emerald-500",
+  active: "bg-emerald-500",
+  completed: "bg-blue-500",
+  planning: "bg-slate-400",
+  "at-risk": "bg-amber-500",
+  critical: "bg-red-500",
+};
+
+function StreamProjectList({ streamId, projects }: { streamId: string; projects: StreamProject[] }) {
+  if (projects.length === 0) {
+    return (
+      <p className="text-[11px] text-muted-foreground italic px-1 py-1.5" data-testid={`vs-projects-empty-${streamId}`}>
+        No projects in this grouping
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1 pt-1.5 border-t border-slate-100" data-testid={`vs-projects-${streamId}`}>
+      {projects.map(p => (
+        <Link
+          key={p.id}
+          href={`/project/${p.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="flex items-center justify-between gap-2 px-2 py-1 rounded hover:bg-slate-50 group"
+          data-testid={`vs-project-link-${p.id}`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", PROJECT_STATUS_DOT[p.status] || "bg-slate-400")} />
+            <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[9px] uppercase tracking-wide text-slate-400">{p.status}</span>
+            <ExternalLink className="h-2.5 w-2.5 text-slate-300 group-hover:text-slate-500" />
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function StreamCard({ vs, grouping }: { vs: ValueStreamCard; grouping: Grouping }) {
+  const [expanded, setExpanded] = useState(false);
   const h = HEALTH_STYLES[vs.health];
   const allMetrics = [...vs.impactedMetrics.vro, ...vs.impactedMetrics.pmo];
   const primaryMetrics = allMetrics.filter(m => m.role === "primary");
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
+  const groupedProjects = vs.projects?.[grouping] ?? [];
+  const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className={cn(
-        "p-3 rounded-lg border-2 bg-white space-y-2.5",
+        "p-3 rounded-lg border-2 bg-white space-y-2.5 cursor-pointer transition-shadow hover:shadow-md",
         h.ring
       )}
+      onClick={() => setExpanded(v => !v)}
+      role="button"
+      aria-expanded={expanded}
       data-testid={`value-stream-${vs.id}`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -137,6 +194,7 @@ function StreamCard({ vs }: { vs: ValueStreamCard }) {
           <div className="flex items-center gap-1.5 mb-0.5">
             <span className={cn("w-2 h-2 rounded-full shrink-0", h.dot)} />
             <h4 className="text-sm font-semibold truncate">{vs.name}</h4>
+            <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 shrink-0 transition-transform", expanded && "rotate-180")} />
           </div>
           {vs.owner && (
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -160,7 +218,7 @@ function StreamCard({ vs }: { vs: ValueStreamCard }) {
             <FolderKanban className="h-2.5 w-2.5" />
             Projects
           </div>
-          <p className="text-sm font-bold text-slate-800">{vs.stats.projectCount}</p>
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{projectCount}</p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
@@ -194,11 +252,26 @@ function StreamCard({ vs }: { vs: ValueStreamCard }) {
           </div>
         )}
       </div>
+
+      <AnimatePresence initial={false}>
+        {expanded && vs.projects && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <StreamProjectList streamId={vs.id} projects={groupedProjects} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
 
 export function ValueStreamsColumn() {
+  const [grouping, setGrouping] = useState<Grouping>("division");
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
     queryKey: ["value-streams-dashboard"],
     queryFn: async () => {
@@ -217,6 +290,23 @@ export function ValueStreamsColumn() {
         <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
           Annual Report
         </Badge>
+        <div className="ml-auto flex items-center rounded-md border border-emerald-200 overflow-hidden">
+          {(["division", "theme"] as Grouping[]).map(g => (
+            <button
+              key={g}
+              onClick={() => setGrouping(g)}
+              className={cn(
+                "px-2 py-0.5 text-[10px] font-medium transition-colors",
+                grouping === g
+                  ? "bg-emerald-600 text-white"
+                  : "bg-white text-emerald-700 hover:bg-emerald-50"
+              )}
+              data-testid={`button-vs-grouping-${g}`}
+            >
+              {g === "division" ? "By division" : "By theme"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {isLoading && (
@@ -237,7 +327,7 @@ export function ValueStreamsColumn() {
       {data && data.valueStreams.length > 0 && (
         <>
           <div className="space-y-2.5">
-            {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} />)}
+            {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} />)}
           </div>
           <p className="text-[9px] text-muted-foreground italic pt-1">
             Source: {data.source}

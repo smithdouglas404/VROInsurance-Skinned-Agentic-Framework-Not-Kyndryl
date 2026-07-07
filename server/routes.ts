@@ -6781,10 +6781,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     try {
       const cfgId = await getRequestConfigId(req);
       const { computeStreamDrivers } = await import("./valueStreamDrivers");
+      const { assignProjectsByTheme } = await import("./valueStreamThemes");
       const [streams, projects] = await Promise.all([
         storage.getValueStreams(undefined, cfgId),
         storage.getProjects(cfgId),
       ]);
+
+      // Deterministic per-tenant thematic best-fit grouping (secondary view;
+      // division-based valueStreamId stays the default grouping).
+      const themeMap = assignProjectsByTheme(streams, projects);
+      const projectSummary = (p: any) => ({ id: p.id, name: p.name, status: p.status || 'active' });
 
       const num = (v: any): number | null => {
         if (v === null || v === undefined || v === '') return null;
@@ -6856,25 +6862,20 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             onTrackCount,
           },
           impactedMetrics: { vro: vroMetrics, pmo: pmoMetrics },
+          projects: {
+            division: streamProjects.map(projectSummary),
+            theme: (themeMap.get(vs.id) || []).map(projectSummary),
+          },
         };
       });
 
-      // Sort all by project count (proxy for strategic weight) desc, then enforce 3-5 window:
-      // prefer streams with projects, but pad with empty ones if needed to hit the floor of 3.
+      // Return ALL streams (sorted by project count desc, streams with projects
+      // first) so every stream is drillable and the by-theme regrouping covers
+      // the whole tenant portfolio. The previous 3–5 cap hid real streams.
       const sortedAll = enriched.sort((a, b) => b.stats.projectCount - a.stats.projectCount);
-      const withProjects = sortedAll.filter(s => s.stats.projectCount > 0);
-      const MIN_STREAMS = 3;
-      const MAX_STREAMS = 5;
-      let top: typeof sortedAll;
-      if (withProjects.length >= MIN_STREAMS) {
-        top = withProjects.slice(0, MAX_STREAMS);
-      } else {
-        const need = Math.min(MAX_STREAMS, Math.max(MIN_STREAMS, sortedAll.length));
-        top = sortedAll.slice(0, need);
-      }
 
       res.json({
-        valueStreams: top,
+        valueStreams: sortedAll,
         timestamp: new Date().toISOString(),
         source: 'value_streams table (sourced from company Annual Report segment structure)',
       });
