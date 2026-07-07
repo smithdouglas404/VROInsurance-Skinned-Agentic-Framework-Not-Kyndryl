@@ -23,6 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { DrillDownDrawer, type InsightDrilldownData } from "@/components/DrillDownDrawer";
+import { usePortfolioMetrics } from "@/hooks/usePortfolioMetrics";
+import { getActiveCurrencySymbol } from "@/lib/utils";
 
 interface ExecutiveInsight {
   headline: string;
@@ -118,6 +120,10 @@ export function AIExecutiveInsights() {
     staleTime: 24 * 60 * 60 * 1000,
     refetchOnWindowFocus: false
   });
+
+  const { data: portfolioMetrics } = usePortfolioMetrics();
+  const budgetAtRisk = portfolioMetrics?.financial.budgetAtRisk ?? 0;
+  const budgetAtRiskEpicCount = portfolioMetrics?.financial.budgetAtRiskEpicCount ?? 0;
 
   const refreshMutation = useMutation({
     mutationFn: refreshExecutiveInsights,
@@ -332,6 +338,23 @@ export function AIExecutiveInsights() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {budgetAtRiskEpicCount > 0 && (
+                <div
+                  className="hidden sm:flex flex-col items-end px-3 py-1.5 rounded-lg bg-red-50 border border-red-200"
+                  data-testid="header-budget-at-risk"
+                >
+                  <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-red-500">
+                    <AlertTriangle className="h-3 w-3" />
+                    Budget at Risk
+                  </div>
+                  <div className="text-base font-bold text-red-700 leading-tight" data-testid="header-text-budget-at-risk">
+                    {getActiveCurrencySymbol()}{(budgetAtRisk / 1_000_000).toFixed(1)}M
+                  </div>
+                  <div className="text-[10px] text-red-500 leading-tight" data-testid="header-text-budget-at-risk-detail">
+                    {budgetAtRiskEpicCount} at-risk / red epics
+                  </div>
+                </div>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
