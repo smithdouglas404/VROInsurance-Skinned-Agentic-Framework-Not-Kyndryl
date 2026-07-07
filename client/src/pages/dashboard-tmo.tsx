@@ -8,6 +8,7 @@ import {
   Calendar, Shield, Brain, AlertCircle, RefreshCw,
   Compass, Gauge, Sparkles, Activity,
   Layers, TrendingUp, Crown,
+  Wallet, ShieldAlert, CalendarClock, HeartPulse,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +30,7 @@ import {
   type TransformedInitiative
 } from '@/lib/agentDataTransformers';
 import { countInitiativesByStatus } from '@/lib/initiativeCounts';
+import { computeTmoScorecard, normalizeRiskSeverity } from '@/lib/tmoScorecard';
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
@@ -515,7 +517,48 @@ export default function TMODashboard() {
     setDrillDownOpen(true);
   };
   
-  const { adoptionMetrics, initiatives, companyMetrics, isLoading, error } = useTMOData();
+  const { adoptionMetrics, initiatives, companyMetrics, projects, milestones, risks, isLoading, error } = useTMOData();
+
+  // TMO governance scorecard — genuine transformation-office measures computed
+  // from REAL data only (schedule/milestones, cost/budget, benefits/ROI, RAID
+  // risk). Undisclosed inputs surface as null so the UI renders "—" (never a
+  // misleading zero). Unit-tested in tests/tmoScorecard.test.ts.
+  const scorecard = useMemo(
+    () => computeTmoScorecard({ projects, milestones, risks }),
+    [projects, milestones, risks],
+  );
+  const projectNameById = useMemo(
+    () => new Map(projects.map((p) => [p.id, p.name])),
+    [projects],
+  );
+
+  // Milestone rows for the Schedule panel, ordered overdue → due-soon → future
+  // → complete, then by target date. Uses the same overdue/due-soon definition
+  // as the scorecard helper.
+  const milestoneRows = useMemo(() => {
+    const now = Date.now();
+    const soon = now + 30 * 24 * 60 * 60 * 1000;
+    return milestones
+      .map((m) => {
+        const done = /^(completed|complete|done)$/i.test(m.status || '');
+        const t = m.targetDate ? new Date(m.targetDate).getTime() : NaN;
+        const hasDate = !isNaN(t);
+        const overdue = !done && hasDate && t < now;
+        const dueSoon = !done && hasDate && t >= now && t <= soon;
+        const bucket = done ? 3 : overdue ? 0 : dueSoon ? 1 : 2;
+        return { m, done, overdue, dueSoon, bucket, t: hasDate ? t : Infinity };
+      })
+      .sort((a, b) => a.bucket - b.bucket || a.t - b.t);
+  }, [milestones]);
+
+  // Open RAID risks ordered by severity (critical → high → medium → low).
+  const riskRows = useMemo(() => {
+    const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+    return risks
+      .filter((r) => !/clos|resolv|mitigat|accept|complete|done/i.test(r.status || ''))
+      .map((r) => ({ r, sev: normalizeRiskSeverity(r.severity) }))
+      .sort((a, b) => rank[a.sev] - rank[b.sev]);
+  }, [risks]);
 
   // Derived metrics & sorted/grouped collections.
   // IMPORTANT: declare all hooks before any early `return` so React's hook
@@ -602,8 +645,8 @@ export default function TMODashboard() {
               <Skeleton className="h-10 w-10 rounded-lg" />
               <div className="space-y-2"><Skeleton className="h-7 w-64" /><Skeleton className="h-4 w-48" /></div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              {[1,2,3,4,5].map(i => (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {[1,2,3,4,5,6].map(i => (
                 <Card key={i}><CardContent className="p-4 space-y-3"><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-24" /><Skeleton className="h-1.5 w-full" /></CardContent></Card>
               ))}
             </div>
@@ -650,6 +693,10 @@ export default function TMODashboard() {
     atRisk: atRiskInitiatives,
     onTrack: onTrackInitiatives,
   } = countInitiativesByStatus(initiatives);
+  // Programme health (RAG): share of initiatives that are on-track or complete.
+  const programmeHealthPct = initiatives.length > 0
+    ? Math.round(((onTrackInitiatives + completeInitiatives) / initiatives.length) * 100)
+    : 0;
   const segmentCount = adoptionMetrics.length || divisions.length;
 
   const heroSubtitle = `${companyName}'s enterprise transformation plan — execution health, value delivery, and pillar progress.`;
@@ -730,8 +777,16 @@ export default function TMODashboard() {
                   planName,
                   kpis: {
                     valueAtStakeM,
+                    programmeHealthPct,
                     atRiskInitiatives,
                     totalInitiatives: initiatives.length,
+                    milestonesTotal: scorecard.milestones.total,
+                    milestonesOverdue: scorecard.milestones.overdue,
+                    milestonesDueSoon: scorecard.milestones.dueSoon,
+                    budgetUtilizationPct: scorecard.budget.utilizationPct,
+                    avgExpectedRoiPct: scorecard.roi.avgExpectedPct,
+                    openRisks: scorecard.risks.open,
+                    highCriticalRisks: scorecard.risks.highOpen,
                     planProgressPct: planProgress.percent,
                     planProgressLabel: planProgress.label,
                     avgAdoption,
@@ -766,48 +821,87 @@ export default function TMODashboard() {
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="TMO" />
 
-            {/* Strategic KPI strip — agent-first surfaces */}
+            {/* Plan timeline — schedule position against the multi-year plan */}
+            <DashboardSurface compact testId="tmo-plan-progress">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Plan timeline</p>
+                  <p className="text-sm font-medium text-gray-800" data-testid="text-plan-progress-label">{planProgress.label}</p>
+                </div>
+                <div className="w-full sm:max-w-sm">
+                  <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1">
+                    <span data-testid="text-plan-period">{strategicPlanPeriod || '—'}</span>
+                    <span className="font-semibold text-gray-800" data-testid="text-plan-progress-pct">{planProgress.percent}%</span>
+                  </div>
+                  <Progress value={planProgress.percent} className="h-1.5" />
+                </div>
+              </div>
+            </DashboardSurface>
+
+            {/* TMO scorecard — the governance measures a transformation office
+                actually runs on: health (RAG), schedule, cost, benefits, risk,
+                and change adoption. Every value is real or renders "—". */}
             <FitTextGroup>
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3" data-testid="tmo-kpi-strip">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" data-testid="tmo-kpi-strip">
                 <AgentKpiTile
-                  label="Plan Progress"
-                  value={`${planProgress.percent}%`}
-                  caption={planProgress.label}
-                  tone="neutral"
-                  icon={<Calendar className="h-7 w-7" />}
-                  testId="metric-plan-progress"
+                  label="Programme Health"
+                  value={initiatives.length > 0 ? `${programmeHealthPct}%` : '—'}
+                  caption={initiatives.length > 0
+                    ? `${onTrackInitiatives} on track · ${completeInitiatives} done · ${atRiskInitiatives} at risk`
+                    : 'No active initiatives'}
+                  tone={initiatives.length === 0 ? 'neutral' : programmeHealthPct >= 70 ? 'positive' : programmeHealthPct >= 40 ? 'warning' : 'negative'}
+                  icon={<HeartPulse className="h-7 w-7" />}
+                  testId="metric-programme-health"
                 />
                 <AgentKpiTile
-                  label="Value at Stake"
-                  value={valueAtStakeM > 0 ? formatMoney(valueAtStakeM) : '—'}
-                  caption={`across ${initiatives.length} initiatives`}
-                  tone="positive"
-                  icon={<Sparkles className="h-7 w-7" />}
-                  testId="metric-value-at-stake"
+                  label="Milestone Adherence"
+                  value={scorecard.milestones.total > 0 ? `${scorecard.milestones.completed}/${scorecard.milestones.total}` : '—'}
+                  caption={scorecard.milestones.total > 0
+                    ? `${scorecard.milestones.overdue} overdue · ${scorecard.milestones.dueSoon} due ≤30d`
+                    : 'No milestones recorded'}
+                  tone={scorecard.milestones.total === 0 ? 'neutral' : scorecard.milestones.overdue > 0 ? 'negative' : 'positive'}
+                  icon={<CalendarClock className="h-7 w-7" />}
+                  testId="metric-milestone-adherence"
                 />
                 <AgentKpiTile
-                  label="Active Initiatives"
-                  value={String(initiatives.length)}
-                  caption={`${completeInitiatives} complete · ${onTrackInitiatives} on track`}
-                  tone="neutral"
-                  icon={<Repeat className="h-7 w-7" />}
-                  testId="metric-initiatives"
+                  label="Budget Utilization"
+                  value={scorecard.budget.utilizationPct !== null ? `${scorecard.budget.utilizationPct}%` : '—'}
+                  caption={scorecard.budget.utilizationPct !== null
+                    ? `${formatMoney(scorecard.budget.totalSpent)} of ${formatMoney(scorecard.budget.totalBudget)} · ${scorecard.budget.disclosed}/${scorecard.budget.totalProjects} disclosed`
+                    : 'Budget not disclosed'}
+                  tone={scorecard.budget.utilizationPct !== null && scorecard.budget.utilizationPct > 90 ? 'warning' : 'neutral'}
+                  icon={<Wallet className="h-7 w-7" />}
+                  testId="metric-budget-utilization"
                 />
                 <AgentKpiTile
-                  label="At Risk"
-                  value={String(atRiskInitiatives)}
-                  caption={initiatives.length > 0 ? `${Math.round((atRiskInitiatives / initiatives.length) * 100)}% of portfolio` : 'No active portfolio'}
-                  tone={atRiskInitiatives > 0 ? 'negative' : 'positive'}
-                  icon={<AlertTriangle className="h-7 w-7" />}
-                  testId="metric-at-risk"
+                  label="Expected ROI"
+                  value={scorecard.roi.avgExpectedPct !== null ? `${scorecard.roi.avgExpectedPct}%` : '—'}
+                  caption={scorecard.roi.avgExpectedPct !== null
+                    ? `avg · ${scorecard.roi.disclosed}/${scorecard.roi.totalProjects} disclosed`
+                    : 'ROI not disclosed'}
+                  tone={scorecard.roi.avgExpectedPct !== null ? 'positive' : 'neutral'}
+                  icon={<TrendingUp className="h-7 w-7" />}
+                  testId="metric-expected-roi"
                 />
                 <AgentKpiTile
-                  label="Capacity"
-                  value={`${avgAdoption}%`}
-                  caption={`${totalUsers.toLocaleString()} users · ${segmentCount} segments${companyMetrics?.totalEmployees ? ` · ${companyMetrics.totalEmployees.toLocaleString()} workforce` : ''}`}
+                  label="Open Risks (RAID)"
+                  value={String(scorecard.risks.open)}
+                  caption={scorecard.risks.total > 0
+                    ? `${scorecard.risks.highOpen} high/critical · ${scorecard.risks.total} logged`
+                    : 'No risks logged'}
+                  tone={scorecard.risks.highOpen > 0 ? 'negative' : scorecard.risks.open > 0 ? 'warning' : 'positive'}
+                  icon={<ShieldAlert className="h-7 w-7" />}
+                  testId="metric-open-risks"
+                />
+                <AgentKpiTile
+                  label="Change Adoption"
+                  value={adoptionMetrics.length > 0 ? `${avgAdoption}%` : '—'}
+                  caption={adoptionMetrics.length > 0
+                    ? `${totalUsers.toLocaleString()} users · ${segmentCount} segments`
+                    : 'No adoption data'}
                   tone="neutral"
                   icon={<Gauge className="h-7 w-7" />}
-                  testId="metric-capacity"
+                  testId="metric-change-adoption"
                 />
               </div>
             </FitTextGroup>
@@ -816,8 +910,8 @@ export default function TMODashboard() {
               agentName="TMO Agent"
               commentary={
                 atRiskInitiatives > 0
-                  ? `${formatMoney(valueAtStakeM)} of value is in flight across ${initiatives.length} initiatives, with ${atRiskInitiatives} (${initiatives.length > 0 ? Math.round((atRiskInitiatives / initiatives.length) * 100) : 0}%) flagged at risk. Plan progress is ${planProgress.percent}% (${planProgress.label}). I would sequence pillars with concentrated at-risk load before the next steering review — capacity at ${avgAdoption}% across ${segmentCount} segments is the ceiling on how much we can absorb.`
-                  : `${formatMoney(valueAtStakeM)} of value is in flight across ${initiatives.length} initiatives with no at-risk flags. Plan progress is ${planProgress.percent}% (${planProgress.label}). With capacity at ${avgAdoption}%, I would propose accelerating the next pillar's stretch initiatives at the upcoming steering review.`
+                  ? `Programme health is ${programmeHealthPct}% (${atRiskInitiatives} of ${initiatives.length} initiatives at risk) against ${planProgress.percent}% plan progress (${planProgress.label}). Schedule is the pressure point: ${scorecard.milestones.overdue} milestones are overdue and ${scorecard.milestones.dueSoon} fall due within 30 days, and ${scorecard.risks.highOpen} high/critical risks are open. I would clear the overdue milestones and high-severity risks before the next steering review.`
+                  : `Programme health is ${programmeHealthPct}% with no at-risk initiatives, tracking ${planProgress.percent}% plan progress (${planProgress.label}). ${scorecard.milestones.overdue} milestones are overdue and ${scorecard.risks.highOpen} high/critical risks are open. With adoption at ${avgAdoption}% across ${segmentCount} segments, headroom exists to accelerate the next pillar's stretch initiatives.`
               }
               reasoning={`Value at stake aggregates the value impact across all ${initiatives.length} initiatives in "${planName}". At-risk count uses the canonical \`countInitiativesByStatus\` invariant (tested in tests/initiativeCounts.test.ts) so this number reconciles with the KPI strip and the Pillars widget.`}
               sources={[
@@ -948,6 +1042,137 @@ export default function TMODashboard() {
             )}
 
             <AIRecommendations agentType="tmo" />
+
+            {/* TMO governance artefacts — Schedule/milestones and RAID risk
+                register, both built from real portfolio rows. */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <AgentWidgetCard
+                title="Schedule & Milestone Adherence"
+                subtitle="Real milestone dates and delivery status across the portfolio"
+                icon={<CalendarClock className="h-4 w-4" />}
+                badges={
+                  <Badge
+                    variant="outline"
+                    className={cn('text-[10px]', scorecard.milestones.overdue > 0 && 'border-red-300 text-red-600')}
+                    data-testid="badge-milestones-overdue"
+                  >
+                    {scorecard.milestones.overdue} overdue
+                  </Badge>
+                }
+                testId="card-milestone-adherence"
+              >
+                {milestoneRows.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-6 text-center" data-testid="milestones-empty">
+                    No milestones recorded for this portfolio.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5" data-testid="milestone-list">
+                    {milestoneRows.slice(0, 8).map(({ m, done, overdue, dueSoon }) => (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
+                        data-testid={`milestone-row-${m.id}`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-800 truncate">{m.name}</p>
+                          <p className="text-[11px] text-gray-500 truncate">{projectNameById.get(m.projectId) || '—'}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] text-gray-500 tabular-nums">
+                            {m.targetDate ? new Date(m.targetDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px]',
+                              done ? 'border-emerald-300 text-emerald-600'
+                                : overdue ? 'border-red-300 text-red-600'
+                                : dueSoon ? 'border-amber-300 text-amber-600'
+                                : 'text-gray-500',
+                            )}
+                          >
+                            {done ? 'Complete' : overdue ? 'Overdue' : dueSoon ? 'Due soon' : 'On track'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <AgentCommentary
+                  agentName="TMO Agent"
+                  commentary={scorecard.milestones.total > 0
+                    ? `${scorecard.milestones.completed} of ${scorecard.milestones.total} milestones are complete; ${scorecard.milestones.overdue} are past their target date and ${scorecard.milestones.dueSoon} fall due within 30 days. Overdue milestones are the earliest signal of slippage — I would confirm a recovery plan for each before the next steering review.`
+                    : `No milestones are recorded for this portfolio yet, so schedule adherence cannot be assessed. Establishing milestone baselines is the first governance step for a TMO.`}
+                  reasoning="Overdue = target date in the past with status not complete; due-soon = target date within the next 30 days. Computed from real milestone dates on agent-dashboard-data (tests/tmoScorecard.test.ts)."
+                  sources={[{ label: 'Portfolio milestones', caption: `${scorecard.milestones.total} milestones · ${projects.length} projects` }]}
+                  confidence={scorecard.milestones.total > 0 ? 0.8 : 0.5}
+                  compact
+                  className="mt-3"
+                />
+              </AgentWidgetCard>
+
+              <AgentWidgetCard
+                title="RAID / Risk Register"
+                subtitle="Open risks across the portfolio, ranked by severity"
+                icon={<ShieldAlert className="h-4 w-4" />}
+                badges={
+                  <Badge
+                    variant="outline"
+                    className={cn('text-[10px]', scorecard.risks.highOpen > 0 && 'border-red-300 text-red-600')}
+                    data-testid="badge-risks-high"
+                  >
+                    {scorecard.risks.highOpen} high/critical
+                  </Badge>
+                }
+                testId="card-risk-register"
+              >
+                {riskRows.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-6 text-center" data-testid="risks-empty">
+                    No open risks logged for this portfolio.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5" data-testid="risk-list">
+                    {riskRows.slice(0, 10).map(({ r, sev }) => (
+                      <div
+                        key={r.id}
+                        className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2"
+                        data-testid={`risk-row-${r.id}`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-800 truncate">{r.name || r.description}</p>
+                          <p className="text-[11px] text-gray-500 truncate">
+                            {projectNameById.get(r.projectId) || '—'}
+                            {r.mitigation ? ` · ${r.mitigation}` : ''}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] shrink-0 capitalize',
+                            sev === 'critical' || sev === 'high' ? 'border-red-300 text-red-600'
+                              : sev === 'medium' ? 'border-amber-300 text-amber-600'
+                              : 'text-gray-500',
+                          )}
+                        >
+                          {sev}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <AgentCommentary
+                  agentName="TMO Agent"
+                  commentary={scorecard.risks.total > 0
+                    ? `${scorecard.risks.open} of ${scorecard.risks.total} logged risks are open, ${scorecard.risks.highOpen} at high or critical severity. High/critical items should carry a named owner and a mitigation with a due date before the next risk review.`
+                    : `No risks are logged for this portfolio. An empty risk register is itself a governance flag — a live transformation of this size should be surfacing risks.`}
+                  reasoning="Severity is derived from each risk's impact rating (critical/high/medium/low); a risk counts as open unless its status is closed, resolved, mitigated, or accepted."
+                  sources={[{ label: 'RAID risk register', caption: `${scorecard.risks.total} risks logged` }]}
+                  confidence={scorecard.risks.total > 0 ? 0.78 : 0.5}
+                  compact
+                  className="mt-3"
+                />
+              </AgentWidgetCard>
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <AgentWidgetCard

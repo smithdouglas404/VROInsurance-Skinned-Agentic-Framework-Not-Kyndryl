@@ -97,13 +97,18 @@ export function useTMOData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, adoptionMetrics: [], initiatives: [], companyMetrics: null };
+    if (!data) return { isLoading, error, adoptionMetrics: [], initiatives: [], companyMetrics: null, projects: [], milestones: [], risks: [] };
     return {
       isLoading: false,
       error: null,
       adoptionMetrics: getAdoptionMetricsFromDivisions(dataMode, data),
       initiatives: getInitiativesFromDivisions(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
+      // Raw, untransformed rows for the TMO governance scorecard/panels
+      // (real milestone dates + statuses, RAID risks, project budgets).
+      projects: data.projects,
+      milestones: data.milestones,
+      risks: data.risks,
     };
   }, [data, dataMode, isLoading, error]);
 }
