@@ -1,5 +1,5 @@
 ---
-name: Zero-cost AI via Claude CLI
+name: AI provider routing + zero-cost CLI
 description: How to get LLM output without paid API credits when only a Claude subscription is available
 ---
 
@@ -27,6 +27,25 @@ or any per-token API — they all bill. Two zero-API-cost paths exist:
    (date re-anchor, segment floor, density fill, vs metrics, health signals, business-case
    risk). Generate the JSON offline with the CLI, POST it to `/api/white-label/import`,
    apply with `skipAi:true` → fully populated tenant at zero credits. Deploy-safe.
+
+**Provider routing gotcha (bit us):** `AI_PROVIDER` in `pickProvider` (antAgent.ts)
+is explicit-wins. The white-label ENRICHMENT passes (value-stream naming,
+observability, realism, business-case risk — all `antChat()`/`resolveAntAgentConfig`
+based) follow it. So if the user gives a direct `ANTHROPIC_API_KEY` and wants "their"
+Anthropic used, set **`AI_PROVIDER=anthropic`** (or leave it unset so it infers
+`anthropic` from the key). Setting `AI_PROVIDER=replit` forces those calls onto the
+paid AI-integrations GATEWAY instead of the user's key. Note `aiModels.ts` TENANT
+surface (executive insights/Ask-PM/copilot) ALWAYS uses the gateway regardless of
+`AI_PROVIDER` (by design, for streaming/tool reliability) — only `cli` and the
+whitelabel surface honor the flag.
+
+**Completing an interrupted onboarding without a destructive re-run:** the dev-only
+`POST /api/admin/observability/backfill {only:[configId]}` replays realism +
+value-stream metrics/naming + observability + health-signals + business-case risk
+for one tenant (poll `/status`). It does NOT regenerate the observability catalog if
+`grounded_facts.observability.services` is cached — it reconciles the cache. So if an
+interrupted run cached services but empty `sops`, the backfill inserts services but
+SOPs stay 0; generate SOPs directly (same schema, write to `sops` + patch the cache).
 
 **Rule:** `AI_PROVIDER=off` must throw, and with no key + no CLI command + no explicit
 provider, resolution defaults to `off` — never guess a paid provider.
