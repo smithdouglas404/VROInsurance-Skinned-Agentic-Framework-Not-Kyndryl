@@ -1,6 +1,7 @@
 import { emitAgentIntervention, NewIntervention } from './commandCenterBridge';
 import { executeAction, ActionType } from './agentActionEngine';
 import { notifyAction } from './backgroundAgentMonitor';
+import { decideBreachAlert, type BreachLevel } from './breachAlertPolicy';
 
 export interface MetricThreshold {
   metricId: string;
@@ -32,6 +33,14 @@ export interface MetricChangeEvent {
 const metricThresholds: Map<string, MetricThreshold> = new Map();
 const metricHistory: Map<string, number[]> = new Map();
 const autonomousActionsLog: { timestamp: Date; action: string; result: string }[] = [];
+
+// De-dup / cooldown state (see breachAlertPolicy.decideBreachAlert). Keyed by
+// projectId::metricId so the same metric id on different projects can't collide.
+// `incidentPeakAlerted` holds the highest severity already alerted in the current
+// open incident; absent = no open incident (re-armed).
+const incidentPeakAlerted: Map<string, BreachLevel> = new Map();
+const lastAlertAt: Map<string, number> = new Map();
+const BREACH_COOLDOWN_MS = 10 * 60 * 1000;
 
 export function registerMetricThreshold(threshold: MetricThreshold): void {
   metricThresholds.set(threshold.metricId, threshold);
@@ -78,14 +87,37 @@ async function evaluateThreshold(event: MetricChangeEvent): Promise<void> {
     }
   }
   
-  if (breachLevel !== 'none') {
-    console.log(`[ReactiveMonitor] THRESHOLD BREACH: ${threshold.metricName} = ${event.currentValue} (${breachLevel})`);
-    
-    const intervention = await createInterventionFromBreach(threshold, event, breachLevel);
-    
-    if (threshold.autonomousAction && !threshold.autonomousAction.requiresApproval) {
-      await executeAutonomousAction(threshold, event, intervention);
-    }
+  const stateKey = `${threshold.projectId}::${event.metricId}`;
+
+  // Recovered to a healthy value — close the incident so the next genuine breach
+  // raises a fresh alert.
+  if (breachLevel === 'none') {
+    incidentPeakAlerted.delete(stateKey);
+    return;
+  }
+
+  const decision = decideBreachAlert({
+    breachLevel,
+    incidentPeak: incidentPeakAlerted.get(stateKey) ?? 'none',
+    lastAlertAt: lastAlertAt.get(stateKey) ?? 0,
+    now: Date.now(),
+    cooldownMs: BREACH_COOLDOWN_MS,
+  });
+
+  // Still breached without a new severity high, and inside the cooldown — suppress.
+  if (!decision.shouldAlert) {
+    console.log(`[ReactiveMonitor] Breach still active for ${threshold.metricName} (${breachLevel}) — suppressing duplicate alert`);
+    return;
+  }
+
+  incidentPeakAlerted.set(stateKey, decision.nextPeak);
+  lastAlertAt.set(stateKey, Date.now());
+  console.log(`[ReactiveMonitor] THRESHOLD BREACH: ${threshold.metricName} = ${event.currentValue} (${breachLevel})`);
+
+  const intervention = await createInterventionFromBreach(threshold, event, breachLevel);
+
+  if (threshold.autonomousAction && !threshold.autonomousAction.requiresApproval) {
+    await executeAutonomousAction(threshold, event, intervention);
   }
 }
 
