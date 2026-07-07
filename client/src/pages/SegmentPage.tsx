@@ -29,6 +29,13 @@ import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 function cs() { return getActiveCurrencySymbol(); }
 
 
+function hasKpiValue(value: string | number | null | undefined): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'number') return !isNaN(value);
+  const t = value.trim().toLowerCase();
+  return t !== '' && t !== 'not found' && t !== 'not disclosed' && t !== 'n/a';
+}
+
 function formatKpiValue(value: string | number | null, unit: string | null): string {
   const sym = cs();
   let numValue: number;
@@ -41,8 +48,10 @@ function formatKpiValue(value: string | number | null, unit: string | null): str
       const unitStr = unit || '';
       return unitStr && !trimmed.toLowerCase().includes(unitStr.toLowerCase()) ? `${trimmed} ${unitStr}`.trim() : trimmed;
     }
+  } else if (value === null || value === undefined) {
+    return '—';
   } else {
-    numValue = value ?? 0;
+    numValue = value;
   }
   if (isNaN(numValue)) numValue = 0;
   
@@ -545,11 +554,12 @@ export default function SegmentPage() {
                 <FitTextGroup>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {divisionKpis.map((kpi, i) => {
+                      const disclosed = hasKpiValue(kpi.value2024);
                       const rawStatus = (kpi.status || 'on-track').toLowerCase();
-                      const isGood = rawStatus === 'on-track' || rawStatus === 'green';
-                      const isWarn = rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow';
-                      const toneColor = isGood ? 'text-emerald-600' : isWarn ? 'text-amber-600' : 'text-rose-600';
-                      const iconBg = isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
+                      const isGood = disclosed && (rawStatus === 'on-track' || rawStatus === 'green');
+                      const isWarn = disclosed && (rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow');
+                      const toneColor = !disclosed ? 'text-gray-400' : isGood ? 'text-emerald-600' : isWarn ? 'text-amber-600' : 'text-rose-600';
+                      const iconBg = !disclosed ? 'bg-gray-50' : isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
 
                       // Pick icon based on KPI name keywords
                       const nameLower = kpi.name.toLowerCase();
@@ -578,13 +588,13 @@ export default function SegmentPage() {
                                 {formatKpiValue(kpi.value2024, kpi.unit)}
                               </FitText>
                               <div className="flex items-center gap-1.5 mt-2" data-testid={`kpi-trend-${i}`}>
-                                {kpi.trend === "up" ? (
+                                {disclosed && kpi.trend === "up" ? (
                                   <TrendingUp className={`h-3.5 w-3.5 ${toneColor}`} />
-                                ) : kpi.trend === "down" ? (
+                                ) : disclosed && kpi.trend === "down" ? (
                                   <TrendingDown className={`h-3.5 w-3.5 ${toneColor}`} />
                                 ) : null}
                                 <span className={`text-xs font-medium ${toneColor}`}>
-                                  {isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
+                                  {!disclosed ? 'Not disclosed' : isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
                                 </span>
                               </div>
                             </div>
@@ -1010,6 +1020,7 @@ export default function SegmentPage() {
                     const linkedOkr = divisionOkrs[linkedOkrIndex];
                     const okrColor = okrColors[linkedOkrIndex % okrColors.length];
                     
+                    const disclosed = hasKpiValue(kpi.value2024);
                     const value2024 = parseFloat(kpi.value2024 || '0') || 0;
                     const value2023 = parseFloat(kpi.value2023 || '0') || 0;
                     const target2025 = parseFloat(kpi.target2025 || '0') || 0;
@@ -1033,10 +1044,10 @@ export default function SegmentPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-medium text-sm">{kpi.name}</span>
                                 <Badge 
-                                  variant={kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
+                                  variant={!disclosed ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
                                   className="text-[10px]"
                                 >
-                                  {kpi.status}
+                                  {!disclosed ? 'Not disclosed' : kpi.status}
                                 </Badge>
                               </div>
                               {linkedOkr && (
@@ -1062,6 +1073,7 @@ export default function SegmentPage() {
                               <div className="text-xl font-bold" style={{ color: okrColor }}>
                                 {formatKpiValue(kpi.value2024, kpi.unit)}
                               </div>
+                              {disclosed && (
                               <div className="flex items-center gap-1 justify-end">
                                 {variance >= 0 ? (
                                   <TrendingUp className="h-3 w-3 text-green-600" />
@@ -1072,6 +1084,7 @@ export default function SegmentPage() {
                                   {variance >= 0 ? '+' : ''}{variance}% YoY
                                 </span>
                               </div>
+                              )}
                             </div>
                           </div>
                           
@@ -1079,10 +1092,10 @@ export default function SegmentPage() {
                           <div className="space-y-1">
                             <div className="flex justify-between text-xs text-gray-500">
                               <span>Progress to 2025 Target</span>
-                              <span>{progressPercent}%</span>
+                              <span>{disclosed ? `${progressPercent}%` : '—'}</span>
                             </div>
                             <div className="relative">
-                              <Progress value={Math.min(100, progressPercent)} className="h-2" />
+                              <Progress value={disclosed ? Math.min(100, progressPercent) : 0} className="h-2" />
                             </div>
                             <div className="flex justify-between text-[10px] text-gray-400">
                               <span>Current: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
