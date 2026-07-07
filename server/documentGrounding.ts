@@ -170,6 +170,14 @@ export interface GroundedFacts {
   // completed on the next pass instead of being skipped forever. Cleared when a
   // document upload rebuilds grounded_facts (intentional retry).
   healthSignalsSeededAt?: string;
+  // Structured OKR/OCM content extracted deterministically from an uploaded
+  // strategy deck (e.g. the GuideWell IT Strategy QBR pptx). Cached here so a
+  // wizard purge+reseed REPLAYS the deck-derived OKRs + OCM journey without
+  // re-extraction (run-once-then-replay). See server/qbrDeckSeeder.ts.
+  qbrDeck?: import("./qbrDeckSeeder").QbrDeckFacts;
+  // ISO timestamp of the last qbrDeck replay onto the OKR tables
+  // (observability only — the replay is deterministic and idempotent).
+  qbrAppliedAt?: string;
 }
 
 /** AI-generated service catalog for a tenant's Operational Health / AIOps page. */

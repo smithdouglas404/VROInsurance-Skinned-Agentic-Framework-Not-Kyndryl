@@ -16,6 +16,18 @@ export interface AgentDashboardData {
   companyOverview: AgentCompanyOverview;
   projectMetrics: AgentProjectMetric[];
   okrs: AgentOkr[];
+  // Per-tenant, deck-derived OCM engagement journey (e.g. GuideWell's QBR
+  // slide-7 Clementine narrative). Null/absent for tenants without one.
+  ocmJourney?: OcmJourney | null;
+}
+
+export interface OcmJourney {
+  title: string;
+  vision: string;
+  persona: { name: string; age: number; profile: string[] };
+  stages: { step: number; name: string; detail: string }[];
+  outcomes: string[];
+  source: string;
 }
 
 export interface AgentDivision {

@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Users, BookOpen, MessageSquare, TrendingUp,
   Award, ChevronDown, ChevronRight,
-  Bot, Building2, Brain, AlertCircle, RefreshCw
+  Bot, Building2, Brain, AlertCircle, RefreshCw,
+  Route, CheckCircle2, UserRound
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -25,7 +26,8 @@ import {
   type DataMode,
   type TransformedReadinessMetric,
   type TransformedStakeholderGroup,
-  type TransformedTrainingProgram
+  type TransformedTrainingProgram,
+  type OcmJourney
 } from '@/lib/agentDataTransformers';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
@@ -255,6 +257,65 @@ function TrainingCard({ program, mode: _mode }: { program: TransformedTrainingPr
   );
 }
 
+// Deck-derived, per-tenant engagement journey (e.g. GuideWell's QBR slide-7
+// Clementine narrative). Rendered only when the tenant's grounded facts carry
+// an ocmJourney — all other tenants keep the generic OCM console unchanged.
+function EngagementJourneyCard({ journey }: { journey: OcmJourney }) {
+  return (
+    <AgentWidgetCard
+      title="Member Engagement Journey"
+      subtitle={journey.title}
+      icon={<Route className="h-4 w-4" />}
+      badges={<Badge variant="outline" className="text-xs">{journey.stages.length} stages</Badge>}
+      testId="widget-engagement-journey"
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-gray-700" data-testid="text-journey-vision">{journey.vision}</p>
+
+        <div className="p-3 rounded-lg border bg-pink-50 border-pink-100" data-testid="card-journey-persona">
+          <h4 className="font-semibold text-sm mb-1 flex items-center gap-2">
+            <UserRound className="h-4 w-4 text-pink-500" />
+            Meet {journey.persona.name}, {journey.persona.age}
+          </h4>
+          <ul className="text-xs text-gray-600 list-disc pl-5 space-y-0.5">
+            {journey.persona.profile.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {journey.stages.map((stage) => (
+            <div key={stage.step} className="border rounded-lg bg-white p-3" data-testid={`journey-stage-${stage.step}`}>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="flex items-center justify-center h-5 w-5 rounded-full bg-[var(--color-brand-primary)] text-white text-[10px] font-bold shrink-0">
+                  {stage.step}
+                </span>
+                <span className="font-semibold text-sm">{stage.name}</span>
+              </div>
+              <p className="text-xs text-gray-600">{stage.detail}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="p-3 rounded-lg border bg-green-50 border-green-100" data-testid="card-journey-outcomes">
+          <h4 className="font-semibold text-sm mb-2">Outcomes</h4>
+          <ul className="space-y-1">
+            {journey.outcomes.map((o, i) => (
+              <li key={i} className="flex items-start gap-2 text-xs text-gray-700">
+                <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
+                <span>{o}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="text-[10px] text-gray-400" data-testid="text-journey-source">Source: {journey.source}</p>
+      </div>
+    </AgentWidgetCard>
+  );
+}
+
 export default function OCMDashboard() {
   const { dataMode, viewMode, setViewMode } = useSimulation();
   const { setPageContext } = usePageContext();
@@ -280,7 +341,7 @@ export default function OCMDashboard() {
     setDrillDownOpen(true);
   };
   
-  const { readiness: readinessMetrics, stakeholders: stakeholderGroups, trainingPrograms, companyMetrics, isLoading, error } = useOCMData();
+  const { readiness: readinessMetrics, stakeholders: stakeholderGroups, trainingPrograms, companyMetrics, ocmJourney, isLoading, error } = useOCMData();
   
   const avgReadiness = readinessMetrics.length > 0 ? Math.round(readinessMetrics.reduce((sum, m) => sum + m.score, 0) / readinessMetrics.length) : 0;
   const totalCompleted = trainingPrograms.reduce((sum, p) => sum + p.completed, 0);
@@ -474,6 +535,8 @@ export default function OCMDashboard() {
             />
 
             <AIRecommendations agentType="ocm" />
+
+            {ocmJourney && <EngagementJourneyCard journey={ocmJourney} />}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <AgentWidgetCard

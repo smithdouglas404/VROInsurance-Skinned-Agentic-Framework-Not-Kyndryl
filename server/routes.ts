@@ -2419,6 +2419,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         unit: m.unit ?? '',
       }));
 
+      // Per-tenant OCM engagement journey (deck-derived, e.g. GuideWell QBR
+      // slide 7). Null for tenants without qbrDeck grounded facts.
+      let ocmJourney: unknown = null;
+      try {
+        const { getGroundedFacts } = await import("./documentGrounding");
+        const facts = await getGroundedFacts(cfgId);
+        ocmJourney = (facts as any)?.qbrDeck?.ocmJourney ?? null;
+      } catch {
+        ocmJourney = null;
+      }
+
       const okrsFormatted = allOkrsWithKr.map(o => ({
         id: o.id,
         name: o.objective,
@@ -2442,6 +2453,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         companyOverview: companyOverviewFormatted,
         projectMetrics: projectMetricsFormatted,
         okrs: okrsFormatted,
+        ocmJourney,
       });
     } catch (error) {
       console.error("Agent dashboard data error:", error);

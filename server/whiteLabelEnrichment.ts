@@ -984,6 +984,20 @@ export async function enrichWhiteLabelData(
     console.error(`[BusinessCaseRisk] recompute skipped (non-blocking): ${e.message}`);
   }
 
+  // 9) QBR deck replay — tenants whose grounded_facts carry structured deck
+  //    OKR/OCM content (e.g. GuideWell's IT Strategy QBR) get their corporate
+  //    + division OKRs REPLACED with the deck-derived set and remediation
+  //    OKRs re-linked to projects. Credit-free, idempotent, non-blocking;
+  //    no-op for tenants without qbrDeck facts.
+  let qbrOkrsApplied = 0;
+  try {
+    const { ensureQbrDeckContent } = await import("./qbrDeckSeeder");
+    const qbr = await ensureQbrDeckContent(configId);
+    qbrOkrsApplied = qbr.corporateOkrs + qbr.divisionOkrs;
+  } catch (e: any) {
+    console.error(`[QBR] deck replay skipped (non-blocking): ${e.message}`);
+  }
+
   // Promote real, sourced leader names from leadershipInsights into ceo/cfo/cro
   // when the 10-K grounding left placeholders ("Not specified in document").
   // Deterministic, no AI.
@@ -997,6 +1011,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated, executivesBackfilled },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, businessCaseRiskUpdated, qbrOkrsApplied, executivesBackfilled },
   };
 }

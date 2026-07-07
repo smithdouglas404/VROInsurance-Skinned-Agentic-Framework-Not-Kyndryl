@@ -64,7 +64,7 @@ export function useOCMData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, readiness: [], stakeholders: [], trainingPrograms: [], companyMetrics: null };
+    if (!data) return { isLoading, error, readiness: [], stakeholders: [], trainingPrograms: [], companyMetrics: null, ocmJourney: null };
     return {
       isLoading: false,
       error: null,
@@ -72,6 +72,7 @@ export function useOCMData() {
       stakeholders: getStakeholderGroupsFromDivisions(dataMode, data),
       trainingPrograms: getTrainingProgramsFromOKRs(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
+      ocmJourney: data.ocmJourney ?? null,
     };
   }, [data, dataMode, isLoading, error]);
 }

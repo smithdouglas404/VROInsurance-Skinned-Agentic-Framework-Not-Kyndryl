@@ -303,7 +303,10 @@ const SPECS = [
     Page: TMODashboard,
     shellTestId: 'dashboard-tmo',
     heroTestId: 'generative-widget-tmo-hero',
-    sidecarTestId: 'pending-interventions-tmo',
+    // TMO's right-hand pending-interventions panel was intentionally removed
+    // ("Remove the right-hand panel with recommended actions from the TMO
+    // dashboard"), so no sidecar is expected for this page.
+    sidecarTestId: null,
     headlineCommentaryTestId: 'agent-commentary-tmo-headline',
   },
 ] as const;
@@ -339,9 +342,12 @@ for (const spec of SPECS) {
     assertTestId(html, `${spec.shellTestId}-hero`, spec.name);
     assertTestId(html, spec.heroTestId, spec.name);
 
-    // 5. PendingInterventionsSidecar.
-    assertTestId(html, `${spec.shellTestId}-sidecar`, spec.name);
-    assertTestId(html, spec.sidecarTestId, spec.name);
+    // 5. PendingInterventionsSidecar (pages with sidecarTestId: null have
+    // intentionally dropped the right-hand panel).
+    if (spec.sidecarTestId) {
+      assertTestId(html, `${spec.shellTestId}-sidecar`, spec.name);
+      assertTestId(html, spec.sidecarTestId, spec.name);
+    }
 
     // 6. Headline AgentCommentary — the one *immediately* below the KPI strip.
     // Its `-text` testId is rendered by AgentCommentary's body, so checking

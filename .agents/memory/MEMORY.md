@@ -14,3 +14,4 @@
 - [Blast-radius connectivity](blast-radius-connectivity.md) — sparse AI dep lists leave isolated services → weak blast radius; floor must bridge to the existing component (not just de-isolate); edge dir = foundational(upstream)→consumer(downstream).
 - [Intervention card text sources](intervention-card-text-sources.md) — cards show MOST-RECENT interventions = the background simulator's, not density builders; fix BOTH generator (embed project) AND back-fill, or it's invisible.
 - [AI narrative grounding](ai-narrative-grounding.md) — every number in exec-insight/Ask-PM/impact narrative must be a figure printed in the context; never prompt for "specific numbers" or give numeric examples; express "leakage" as budget-at-risk.
+- [Deck-to-dashboard mapping](deck-to-dashboard.md) — uploaded strategy decks map via hardcoded-in-code facts cached in grounded_facts (run-once-then-replay); per-tenant UI extras must be null-gated so other tenants render unchanged.
