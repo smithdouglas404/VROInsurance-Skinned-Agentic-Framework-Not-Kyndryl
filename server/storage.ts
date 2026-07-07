@@ -473,7 +473,7 @@ export interface IStorage {
   createTeam(team: InsertTeam): Promise<Team>;
   getProgramIncrements(artId?: string): Promise<ProgramIncrement[]>;
   createProgramIncrement(pi: InsertProgramIncrement): Promise<ProgramIncrement>;
-  getEpics(portfolioId?: string, valueStreamId?: string): Promise<Epic[]>;
+  getEpics(portfolioId?: string, valueStreamId?: string, configId?: string): Promise<Epic[]>;
   createEpic(epic: InsertEpic): Promise<Epic>;
   getCapabilities(epicId?: string): Promise<Capability[]>;
   createCapability(cap: InsertCapability): Promise<Capability>;
@@ -2218,8 +2218,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getEpics(portfolioId?: string, valueStreamId?: string): Promise<Epic[]> {
-    const cfgId = await getActiveConfigId();
+  async getEpics(portfolioId?: string, valueStreamId?: string, configId?: string): Promise<Epic[]> {
+    const cfgId = configId || await getActiveConfigId();
     const cfgFilter = eq(epics.configId, cfgId);
     if (portfolioId && valueStreamId) {
       return await db.select().from(epics).where(and(eq(epics.portfolioId, portfolioId), eq(epics.valueStreamId, valueStreamId), cfgFilter));

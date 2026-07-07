@@ -12,6 +12,16 @@ import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 
 function cs() { return getServerCurrencySymbol(); }
 
+// "Budget at risk" — the concrete figure that stands in for any "value
+// leakage" narrative: total estimatedCost of epics currently at-risk/red.
+// Shared with the /api/portfolio/metrics dashboard card so the number the
+// AI narrative cites and the number shown on the dashboard are identical.
+export function computeAtRiskEpicBudget(epics: Array<{ status: string | null; estimatedCost: unknown }>): { amount: number; count: number } {
+  const atRiskEpics = epics.filter(e => e.status === 'at-risk' || e.status === 'red');
+  const amount = atRiskEpics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
+  return { amount, count: atRiskEpics.length };
+}
+
 const anthropic = getAnthropic();
 
 const ExecutiveInsightSchema = z.object({
@@ -182,7 +192,7 @@ async function buildExecutiveContext(): Promise<string> {
   const avgExpectedRoi = expectedRoiVals.length ? Math.round(expectedRoiVals.reduce((a, b) => a + b, 0) / expectedRoiVals.length) : null;
   // "Value at risk" — the concrete figure that stands in for any "leakage"
   // narrative: total budget of epics currently at-risk/red. Never a made-up %.
-  const atRiskEpicBudget = atRiskEpics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
+  const atRiskEpicBudget = computeAtRiskEpicBudget(epics).amount;
   const budgetUnit = (projects[0]?.budgetUnit || `${cs()}m`).replace(/[$€£¥₹]/g, '').trim() || 'm';
 
   const companyName = companyData?.companyName || 'Insurance Group';

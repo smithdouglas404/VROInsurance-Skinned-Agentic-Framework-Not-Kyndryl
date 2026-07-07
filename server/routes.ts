@@ -53,7 +53,7 @@ function getStreamingAnthropic() {
   }
   return _streamingAnthropic;
 }
-import { generateExecutiveInsights, refreshInsights, clearInsightsCache } from "./executiveInsights";
+import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireRole } from "./roleMiddleware";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
@@ -7028,6 +7028,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     try {
       const cfgId = await getRequestConfigId(req);
       const projects = await storage.getProjects(cfgId);
+      const epics = await storage.getEpics(undefined, undefined, cfgId);
       
       const totalProjects = projects.length;
       const projectsByStatus = {
@@ -7065,6 +7066,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       const criticalProjects = projects.filter(p => p.priority === 'critical').length;
       const highProjects = projects.filter(p => p.priority === 'high').length;
+
+      // Budget at risk — total estimatedCost of at-risk/red epics. Same
+      // computation the AI executive-insight narrative cites so the dashboard
+      // card and the narrative always show the identical figure.
+      const { amount: budgetAtRisk, count: budgetAtRiskEpicCount } = computeAtRiskEpicBudget(epics);
       
       res.json({
         summary: {
@@ -7079,6 +7085,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           budgetUtilization: Math.round(budgetUtilization),
           totalRoiValue,
           budgetUnit: projects[0]?.budgetUnit || `${cs()}m`,
+          budgetAtRisk,
+          budgetAtRiskEpicCount,
         },
         performance: {
           avgPredictability: Math.round(avgPredictability),

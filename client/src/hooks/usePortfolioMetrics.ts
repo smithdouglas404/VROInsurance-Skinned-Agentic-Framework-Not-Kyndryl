@@ -17,6 +17,8 @@ export interface PortfolioMetrics {
     budgetUtilization: number;
     totalRoiValue: number;
     budgetUnit: string;
+    budgetAtRisk: number;
+    budgetAtRiskEpicCount: number;
   };
   performance: {
     avgPredictability: number;

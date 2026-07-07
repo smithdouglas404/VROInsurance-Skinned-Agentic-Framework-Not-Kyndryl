@@ -485,6 +485,18 @@ function PortfolioStats() {
         </Card>
       </div>
 
+      <Card className="border-l-4 border-l-red-500" data-testid="card-budget-at-risk">
+        <CardHeader className="pb-2">
+          <CardDescription>Budget at Risk</CardDescription>
+          <CardTitle className="text-2xl" data-testid="text-budget-at-risk">
+            {cs()}{((metrics?.financial.budgetAtRisk ?? 0) / 1_000_000).toFixed(1)}M
+          </CardTitle>
+          <p className="text-xs text-gray-500" data-testid="text-budget-at-risk-detail">
+            Total budget of {metrics?.financial.budgetAtRiskEpicCount ?? 0} at-risk / red epics
+          </p>
+        </CardHeader>
+      </Card>
+
       <div className="grid grid-cols-3 gap-4">
         <Card className="border-l-4 border-l-green-500">
           <CardHeader className="pb-2">
