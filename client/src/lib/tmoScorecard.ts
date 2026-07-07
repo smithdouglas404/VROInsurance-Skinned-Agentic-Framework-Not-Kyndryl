@@ -179,3 +179,15 @@ export function computeTmoScorecard(input: {
     roi: computeRoiStats(input.projects),
   };
 }
+
+// White-label research sometimes stores a sentence like "Not found - <company>
+// does not publicly disclose …" in a field that is meant to hold a short value
+// (e.g. a plan name or period). Rendering that sentence as a title/badge looks
+// broken, and parsing it for dates yields bogus results. `sanitizeResearchValue`
+// returns the trimmed value, or `undefined` when it is such a placeholder, so
+// callers can fall back to a clean label AND avoid feeding it to date parsing.
+export function sanitizeResearchValue(value: string | null | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return /^not\s+(found|specified|disclosed|available)/i.test(trimmed) ? undefined : trimmed;
+}

@@ -30,7 +30,7 @@ import {
   type TransformedInitiative
 } from '@/lib/agentDataTransformers';
 import { countInitiativesByStatus } from '@/lib/initiativeCounts';
-import { computeTmoScorecard, normalizeRiskSeverity } from '@/lib/tmoScorecard';
+import { computeTmoScorecard, normalizeRiskSeverity, sanitizeResearchValue } from '@/lib/tmoScorecard';
 import { useTMOData } from '@/hooks/useAgentDashboardData';
 import { AIRecommendations } from "@/components/AIRecommendations";
 import { ActionItemsPanel } from "@/components/ActionItemsPanel";
@@ -495,11 +495,17 @@ export default function TMODashboard() {
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
   const companyConfig = useCompanyConfig();
   const { id: configId, companyName, ceo, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
-  const planName = strategicPlan?.name || 'Strategic Transformation Plan';
+  // Guard against research placeholders (e.g. "Not found - <company> does not
+  // publicly disclose …") leaking into the title/period. `sanitizeResearchValue`
+  // returns undefined for such placeholders so we fall back to a clean label and
+  // never parse the placeholder for dates. Unit-tested in tests/tmoScorecard.test.ts.
+  const planName = sanitizeResearchValue(strategicPlan?.name) ?? 'Strategic Transformation Plan';
+  const guardedPeriod = sanitizeResearchValue(strategicPlanPeriod);
+  const planPeriodLabel = guardedPeriod ?? '—';
   const planPillars = strategicPlan?.pillars || [];
   const planFinancialTargets = strategicPlan?.financialTargets || {};
   const ceoPriorities = strategicPlan?.ceoPriorities || [];
-  const planProgress = useMemo(() => computePlanProgress(strategicPlanPeriod), [strategicPlanPeriod]);
+  const planProgress = useMemo(() => computePlanProgress(guardedPeriod), [guardedPeriod]);
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -709,7 +715,7 @@ export default function TMODashboard() {
   const titleSlot = (
     <>
       <Badge variant="outline" className="text-xs" data-testid="badge-plan-period">
-        {strategicPlanPeriod || '—'}
+        {planPeriodLabel}
       </Badge>
       <Badge className="bg-green-100 text-green-700 gap-1">
         <span className="relative flex h-1.5 w-1.5">
@@ -830,7 +836,7 @@ export default function TMODashboard() {
                 </div>
                 <div className="w-full sm:max-w-sm">
                   <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1">
-                    <span data-testid="text-plan-period">{strategicPlanPeriod || '—'}</span>
+                    <span data-testid="text-plan-period">{planPeriodLabel}</span>
                     <span className="font-semibold text-gray-800" data-testid="text-plan-progress-pct">{planProgress.percent}%</span>
                   </div>
                   <Progress value={planProgress.percent} className="h-1.5" />

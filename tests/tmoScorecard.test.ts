@@ -12,6 +12,7 @@ import {
   computeRoiStats,
   computeTmoScorecard,
   normalizeRiskSeverity,
+  sanitizeResearchValue,
 } from "../client/src/lib/tmoScorecard";
 import type {
   AgentProject,
@@ -148,4 +149,20 @@ test("computeTmoScorecard aggregates all domains", () => {
   assert.equal(card.roi.avgExpectedPct, 20);
   assert.equal(card.milestones.completed, 1);
   assert.equal(card.risks.highOpen, 1);
+});
+
+test("sanitizeResearchValue keeps real values, drops research placeholders", () => {
+  // Real values pass through (trimmed).
+  assert.equal(sanitizeResearchValue("GWMHC - Transformation"), "GWMHC - Transformation");
+  assert.equal(sanitizeResearchValue("  2024-2026  "), "2024-2026");
+  // Placeholders and empties become undefined so callers fall back cleanly.
+  assert.equal(sanitizeResearchValue("Not found - GuideWell does not publicly disclose a plan"), undefined);
+  assert.equal(sanitizeResearchValue("Not specified"), undefined);
+  assert.equal(sanitizeResearchValue("not disclosed"), undefined);
+  assert.equal(sanitizeResearchValue("   "), undefined);
+  assert.equal(sanitizeResearchValue(null), undefined);
+  assert.equal(sanitizeResearchValue(undefined), undefined);
+  // A placeholder that happens to contain years must NOT survive (it would
+  // otherwise be parsed into a bogus plan-progress %).
+  assert.equal(sanitizeResearchValue("Not specified - internal roadmap 2024-2026"), undefined);
 });
