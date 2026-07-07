@@ -107,6 +107,7 @@ export interface AgentOkr {
   id: string;
   name: string;
   description: string;
+  owner?: string;
   keyResults: { id: string; name: string; currentValue: number; targetValue: number; unit: string; status: string }[];
 }
 
@@ -929,10 +930,27 @@ export interface TransformedObjective {
   totalValueImpact: { costSavings: number; revenueImpact: number };
 }
 
+// QBR deck themes (slide 5 strategic goals + slide 8 North Star). Only owners
+// matching this set surface as theme badges, so other tenants — whose `owner`
+// is a person/team name — render unchanged.
+const QBR_STRATEGY_THEMES = [
+  'Commercial & Individual',
+  'Government',
+  'Engagement',
+  'Operations',
+  'Health Services',
+  'Shared Services',
+  'North Star',
+] as const;
+
 export interface TransformedEnterpriseOkr {
   id: string;
   name: string;
   description: string;
+  /** QBR deck theme (e.g. "Operations", "North Star") or null for non-QBR tenants. */
+  theme: string | null;
+  /** True when this is the North Star operating-model OKR (slide 8). */
+  isNorthStar: boolean;
   keyResults: {
     id: string;
     name: string;
@@ -962,10 +980,15 @@ export function getEnterpriseOkrs(mode: DataMode, data: AgentDashboardData): Tra
       : 0;
     const status: 'on-track' | 'at-risk' | 'ahead' =
       avgProgress > 85 ? 'ahead' : avgProgress > 50 ? 'on-track' : 'at-risk';
+    const theme = okr.owner && (QBR_STRATEGY_THEMES as readonly string[]).includes(okr.owner)
+      ? okr.owner
+      : null;
     return {
       id: okr.id,
       name: okr.name,
       description: okr.description,
+      theme,
+      isNorthStar: theme === 'North Star',
       keyResults: krs,
       overallProgress: avgProgress,
       status,

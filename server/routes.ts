@@ -2434,6 +2434,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         id: o.id,
         name: o.objective,
         description: o.strategicPriority ?? '',
+        owner: o.owner ?? '',
         keyResults: o.keyResults.map(kr => ({
           id: kr.id,
           name: kr.description,

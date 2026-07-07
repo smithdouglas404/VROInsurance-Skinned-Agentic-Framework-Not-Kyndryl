@@ -24,6 +24,7 @@ import {
   getInitiativesFromDivisions,
   getAdoptionMetricsFromDivisions,
   getCompanyMetrics,
+  getEnterpriseOkrs,
   type AgentDashboardData,
 } from '../client/src/lib/agentDataTransformers.ts';
 
@@ -301,4 +302,37 @@ test('getCompanyMetrics: handles divisions with null profit2024', () => {
   });
   const metrics = getCompanyMetrics(data);
   assert.equal(metrics.totalProfit, 100, 'null profit2024 must be treated as 0');
+});
+
+// ---------------------------------------------------------------------------
+// getEnterpriseOkrs — QBR theme mapping (Task: show deck themes on OKR cards)
+// ---------------------------------------------------------------------------
+
+test('getEnterpriseOkrs: QBR theme owners map to theme + isNorthStar', () => {
+  const data = makeData({
+    okrs: [
+      { id: 'o1', name: 'Win markets', description: 'critical', owner: 'Commercial & Individual', keyResults: [] },
+      { id: 'o2', name: 'Operating model', description: 'critical', owner: 'North Star', keyResults: [] },
+    ],
+  });
+  const okrs = getEnterpriseOkrs('VRO', data);
+  assert.equal(okrs[0].theme, 'Commercial & Individual');
+  assert.equal(okrs[0].isNorthStar, false);
+  assert.equal(okrs[1].theme, 'North Star');
+  assert.equal(okrs[1].isNorthStar, true);
+});
+
+test('getEnterpriseOkrs: non-QBR owners (person names / missing) yield null theme', () => {
+  const data = makeData({
+    okrs: [
+      { id: 'o1', name: 'X', description: '', owner: 'Jane Smith', keyResults: [] },
+      { id: 'o2', name: 'Y', description: '', keyResults: [] },
+      { id: 'o3', name: 'Z', description: '', owner: 'IT Strategy QBR', keyResults: [] },
+    ],
+  });
+  const okrs = getEnterpriseOkrs('VRO', data);
+  for (const o of okrs) {
+    assert.equal(o.theme, null);
+    assert.equal(o.isNorthStar, false);
+  }
 });

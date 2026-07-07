@@ -222,9 +222,15 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <Card className="overflow-hidden border-l-4 border-l-orange-400" data-testid={`enterprise-okr-${okr.id}`}>
+    <Card
+      className={cn(
+        'overflow-hidden border-l-4',
+        okr.isNorthStar ? 'border-l-purple-500 bg-purple-50/30' : 'border-l-orange-400',
+      )}
+      data-testid={`enterprise-okr-${okr.id}`}
+    >
       <div
-        className="p-4 cursor-pointer hover:bg-orange-50/50 transition-colors"
+        className={cn('p-4 cursor-pointer transition-colors', okr.isNorthStar ? 'hover:bg-purple-50/60' : 'hover:bg-orange-50/50')}
         onClick={() => setExpanded(!expanded)}
         data-testid={`enterprise-okr-toggle-${okr.id}`}
         role="button"
@@ -240,6 +246,17 @@ function EnterpriseOkrCard({ okr }: { okr: TransformedEnterpriseOkr }) {
               {okr.overallProgress}%
             </div>
             <div>
+              {okr.theme && (
+                <Badge
+                  className={cn(
+                    'mb-1 text-[10px] font-semibold uppercase tracking-wide border-0',
+                    okr.isNorthStar ? 'bg-purple-100 text-purple-700' : 'bg-orange-100 text-orange-700',
+                  )}
+                  data-testid={`okr-theme-badge-${okr.id}`}
+                >
+                  {okr.isNorthStar ? 'North Star · Operating Model' : okr.theme}
+                </Badge>
+              )}
               <h3 className="font-semibold text-base">{okr.name}</h3>
               <p className="text-xs text-gray-500 mt-0.5">{okr.description}</p>
             </div>
@@ -403,6 +420,12 @@ export default function OKRDashboard() {
       </div>
     );
   }
+
+  // QBR deck grouping: split the six strategic goals from the North Star
+  // operating-model OKR. Non-QBR tenants (no themes) keep the flat list.
+  const hasQbrThemes = enterpriseOkrs.some((o) => o.theme);
+  const strategicGoalOkrs = enterpriseOkrs.filter((o) => !o.isNorthStar);
+  const northStarOkrs = enterpriseOkrs.filter((o) => o.isNorthStar);
 
   const allOkrCount = enterpriseOkrs.length + objectives.length;
   const allProgressItems = [
@@ -583,11 +606,32 @@ export default function OKRDashboard() {
                   compact: true,
                 }}
               >
-                <div className="space-y-3">
-                  {enterpriseOkrs.map((okr) => (
-                    <EnterpriseOkrCard key={okr.id} okr={okr} />
-                  ))}
-                </div>
+                {hasQbrThemes ? (
+                  <div className="space-y-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500" data-testid="okr-group-strategic-goals">
+                      Strategic Goals ({strategicGoalOkrs.length})
+                    </p>
+                    {strategicGoalOkrs.map((okr) => (
+                      <EnterpriseOkrCard key={okr.id} okr={okr} />
+                    ))}
+                    {northStarOkrs.length > 0 && (
+                      <>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-purple-600 pt-2" data-testid="okr-group-north-star">
+                          North Star — Operating Model
+                        </p>
+                        {northStarOkrs.map((okr) => (
+                          <EnterpriseOkrCard key={okr.id} okr={okr} />
+                        ))}
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {enterpriseOkrs.map((okr) => (
+                      <EnterpriseOkrCard key={okr.id} okr={okr} />
+                    ))}
+                  </div>
+                )}
               </AgentWidgetCard>
             )}
 
