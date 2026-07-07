@@ -493,6 +493,8 @@ export default function TMODashboard() {
   const { data: divisions = [] } = useSegments();
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const [drillDownEntity, setDrillDownEntity] = useState({ type: '', id: '' });
+  // Which pillar card + status bucket is expanded to reveal its projects.
+  const [expandedPillarStatus, setExpandedPillarStatus] = useState<{ idx: number; status: 'complete' | 'on-track' | 'at-risk' } | null>(null);
   const companyConfig = useCompanyConfig();
   const { id: configId, companyName, ceo, strategicPlan, strategicPlanPeriod, isDefault } = companyConfig;
   // Guard against research placeholders (e.g. "Not found - <company> does not
@@ -986,11 +988,63 @@ export default function TMODashboard() {
                           <Badge variant="outline" className="text-[10px] shrink-0">{total}</Badge>
                         </div>
                         <div className="flex items-center gap-3 mt-3 text-[11px]">
-                          <span className="text-green-600">● {complete} done</span>
-                          <span className="text-blue-600">● {onTrack} on track</span>
-                          <span className={atRisk > 0 ? 'text-red-600' : 'text-gray-400'}>● {atRisk} at risk</span>
+                          {([
+                            { status: 'complete' as const, count: complete, label: 'done', active: 'text-green-600', idle: 'text-gray-400', dot: 'bg-green-500' },
+                            { status: 'on-track' as const, count: onTrack, label: 'on track', active: 'text-blue-600', idle: 'text-gray-400', dot: 'bg-blue-500' },
+                            { status: 'at-risk' as const, count: atRisk, label: 'at risk', active: 'text-red-600', idle: 'text-gray-400', dot: 'bg-red-500' },
+                          ]).map(({ status, count, label, active, idle }) => {
+                            const isOpen = expandedPillarStatus?.idx === idx && expandedPillarStatus?.status === status;
+                            return (
+                              <button
+                                key={status}
+                                type="button"
+                                disabled={count === 0}
+                                onClick={() => setExpandedPillarStatus(isOpen ? null : { idx, status })}
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors',
+                                  count > 0 ? `${active} hover:bg-slate-100 cursor-pointer` : `${idle} cursor-default`,
+                                  isOpen && 'bg-slate-100 ring-1 ring-slate-300',
+                                )}
+                                aria-expanded={isOpen}
+                                aria-controls={isOpen ? `pillar-status-region-${idx}` : undefined}
+                                title={count > 0 ? `Show the ${count} ${label} project${count === 1 ? '' : 's'}` : `No ${label} projects`}
+                                data-testid={`pillar-status-${idx}-${status}`}
+                              >
+                                ● {count} {label}
+                              </button>
+                            );
+                          })}
                         </div>
                         <Progress value={healthPct} className="h-1 mt-2" />
+                        {expandedPillarStatus?.idx === idx && (() => {
+                          const status = expandedPillarStatus.status;
+                          const matches = bucket.items.filter((i) => i.status === status);
+                          const statusLabel = status === 'complete' ? 'done' : status === 'on-track' ? 'on track' : 'at risk';
+                          const dotClass = status === 'complete' ? 'bg-green-500' : status === 'on-track' ? 'bg-blue-500' : 'bg-red-500';
+                          return (
+                            <div id={`pillar-status-region-${idx}`} className="mt-2 pt-2 border-t border-slate-200" data-testid={`pillar-status-list-${idx}`}>
+                              <div className="text-[9px] uppercase tracking-wide text-gray-500 mb-1">
+                                {matches.length} {statusLabel} · click a project to open
+                              </div>
+                              <div className="space-y-1">
+                                {matches.map((item) => (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => navigate(`/projects/${item.id}`)}
+                                    className="w-full flex items-center gap-1.5 text-left text-[11px] rounded px-1.5 py-1 hover:bg-slate-100 transition-colors"
+                                    title={`Open "${item.name}" (${item.division})`}
+                                    data-testid={`pillar-status-project-${idx}-${item.id}`}
+                                  >
+                                    <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dotClass)} />
+                                    <span className="truncate text-gray-800">{item.name}</span>
+                                    <span className="ml-auto shrink-0 text-[9px] text-gray-400 truncate max-w-[40%]">{item.division}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
                         {linkedPriorities.length > 0 && (
                           <div
                             className="mt-3 pt-3 border-t border-slate-200"
