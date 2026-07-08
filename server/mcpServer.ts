@@ -346,6 +346,21 @@ async function handleToolCall(name: string, args: Record<string, any>): Promise<
 }
 
 export function registerMCPServer(app: Express): void {
+  // Rehydrate connection state from the persisted adapter so a saved
+  // OpenProject connection survives server restarts.
+  storage.getMcpAdapters().then(adapters => {
+    const saved = adapters.find(a => a.adapterType === 'openproject' && a.status === 'active');
+    if (saved) {
+      try {
+        const cfg = JSON.parse(saved.configuration || '{}');
+        if (cfg.baseUrl && cfg.apiKey) {
+          connectionState.connected = true;
+          connectionState.openProjectUrl = cfg.baseUrl;
+        }
+      } catch {}
+    }
+  }).catch(() => {});
+
   app.post("/mcp", async (req: Request, res: Response) => {
     const request = req.body as MCPRequest;
 
@@ -486,6 +501,33 @@ export function registerMCPServer(app: Express): void {
 
         const projects = await client.getProjects();
         connectionState.projectCount = projects.length;
+
+        // Persist the connection as an MCP adapter so it survives restarts
+        // and powers the scheduled AI-review sync + project push features.
+        try {
+          const adapters = await storage.getMcpAdapters();
+          const existing = adapters.find(a => a.adapterType === 'openproject');
+          let existingProjectId = '';
+          if (existing) {
+            try { existingProjectId = JSON.parse(existing.configuration || '{}').projectId || ''; } catch {}
+          }
+          const projectId = existingProjectId || (projects.length === 1 ? String(projects[0].identifier || projects[0].id) : '');
+          const configuration = JSON.stringify({ baseUrl: openProjectUrl, apiKey, projectId });
+          if (existing) {
+            await storage.updateMcpAdapter(existing.id, { serverUrl: openProjectUrl, configuration, status: 'active', healthStatus: 'healthy' });
+          } else {
+            await storage.createMcpAdapter({
+              name: 'OpenProject MCP Adapter',
+              adapterType: 'openproject',
+              serverUrl: openProjectUrl,
+              status: 'active',
+              healthStatus: 'healthy',
+              configuration,
+            });
+          }
+        } catch (persistError: any) {
+          console.error('[MCP Server] Failed to persist OpenProject connection:', persistError.message);
+        }
 
         connectionState.syncHistory.push({
           timestamp: new Date(),

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'wouter';
@@ -1981,12 +1981,14 @@ function OpenProjectSyncPanel() {
     queryKey: ['/api/integrations/openproject/setup'],
   });
 
-  if (setup && !hydrated) {
-    setBaseUrl(setup.baseUrl || '');
-    setProjectId(setup.projectId || '');
-    if (setup.job?.cronExpression) setCron(setup.job.cronExpression);
-    setHydrated(true);
-  }
+  useEffect(() => {
+    if (setup && !hydrated) {
+      setBaseUrl(setup.baseUrl || '');
+      setProjectId(setup.projectId || '');
+      if (setup.job?.cronExpression) setCron(setup.job.cronExpression);
+      setHydrated(true);
+    }
+  }, [setup, hydrated]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -2003,6 +2005,23 @@ function OpenProjectSyncPanel() {
       toast.success(`OpenProject connected${data.connectedAs ? ` as ${data.connectedAs}` : ''} — sync scheduled`);
       setApiKey('');
       queryClient.invalidateQueries({ queryKey: ['/api/integrations/openproject/setup'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const pushProjectsMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/integrations/openproject/push-projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || (data.errors && data.errors[0]) || 'Push failed');
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success(`Pushed ${data.created} project(s) to OpenProject (${data.skippedExisting} already existed)`);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -2083,6 +2102,13 @@ function OpenProjectSyncPanel() {
           {setup?.job?.nextRunAt ? ` • Next run: ${new Date(setup.job.nextRunAt).toLocaleString()}` : ''}
         </div>
         <div className="flex gap-2">
+          {setup?.configured && (
+            <Button variant="outline" size="sm" onClick={() => pushProjectsMutation.mutate()}
+              disabled={pushProjectsMutation.isPending} data-testid="button-openproject-push-projects">
+              {pushProjectsMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Upload className="h-4 w-4 mr-2" />}
+              Push Projects
+            </Button>
+          )}
           {setup?.configured && (
             <Button variant="outline" size="sm" onClick={() => reviewNowMutation.mutate()}
               disabled={reviewNowMutation.isPending} data-testid="button-openproject-review-now">

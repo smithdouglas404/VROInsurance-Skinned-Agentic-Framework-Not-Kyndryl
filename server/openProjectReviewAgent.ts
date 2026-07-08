@@ -214,7 +214,30 @@ export interface ReviewCycleResult {
 /** Cap AI reviews per cycle to bound cost/latency; remaining changes are picked up next run. */
 const MAX_REVIEWS_PER_CYCLE = 5;
 
+/** In-process lock so a scheduled run and a manual "review now" can't overlap and double-post comments. */
+const activeCycles = new Set<string>();
+
 export async function runOpenProjectReviewCycle(adapterId: string, projectId: string): Promise<ReviewCycleResult> {
+  const lockKey = `${adapterId}:${projectId}`;
+  if (activeCycles.has(lockKey)) {
+    return {
+      success: false,
+      workPackagesSeen: 0,
+      changesDetected: 0,
+      reviewsPosted: 0,
+      firstRunBaseline: false,
+      errors: ["A review cycle for this project is already running — try again in a moment"],
+    };
+  }
+  activeCycles.add(lockKey);
+  try {
+    return await runCycleInner(adapterId, projectId);
+  } finally {
+    activeCycles.delete(lockKey);
+  }
+}
+
+async function runCycleInner(adapterId: string, projectId: string): Promise<ReviewCycleResult> {
   const result: ReviewCycleResult = {
     success: false,
     workPackagesSeen: 0,

@@ -4388,7 +4388,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Persistent OpenProject connection + scheduled AI-review sync job.
   // Saves the connection as an MCP adapter and creates/updates an 'openproject'
   // sync job whose schedule is editable from the MCP Config page.
-  app.get("/api/integrations/openproject/setup", async (req, res) => {
+  app.get("/api/integrations/openproject/setup", isAuthenticated, async (req, res) => {
     try {
       const adapters = await storage.getMcpAdapters();
       const adapter = adapters.find(a => a.adapterType === 'openproject');
@@ -4510,6 +4510,31 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { runOpenProjectReviewCycle } = await import("./openProjectReviewAgent");
       const result = await runOpenProjectReviewCycle(adapter.id, String(config.projectId));
       res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Outbound push: dashboard projects → OpenProject work packages (idempotent).
+  app.post("/api/integrations/openproject/push-projects", isAuthenticated, async (req, res) => {
+    try {
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(a => a.adapterType === 'openproject');
+      if (!adapter) {
+        return res.status(400).json({ error: "OpenProject is not connected yet — save the connection first" });
+      }
+      let config: any = {};
+      try { config = JSON.parse(adapter.configuration || '{}'); } catch {}
+      const openProjectProjectId = req.body?.projectId || config.projectId;
+      if (!openProjectProjectId) {
+        return res.status(400).json({ error: "No OpenProject project configured" });
+      }
+      // Tenant is resolved from the request context only — never from the body,
+      // so a caller can't export another tenant's projects.
+      const configId = await getRequestConfigId(req);
+      const { pushProjectsToOpenProject } = await import("./openProjectPush");
+      const result = await pushProjectsToOpenProject(adapter.id, String(openProjectProjectId), configId);
+      res.status(result.success || result.created > 0 ? 200 : 500).json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
