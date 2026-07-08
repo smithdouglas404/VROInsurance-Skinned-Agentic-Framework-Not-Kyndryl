@@ -48,6 +48,8 @@ export interface CreateWorkPackageInput {
   estimatedTime?: string;
   percentageDone?: number;
   parentId?: number;
+  /** Milestone-type work packages use a single `date` instead of start/due. */
+  date?: string;
 }
 
 export interface SAFeMappedEntities {
@@ -82,15 +84,26 @@ export class OpenProjectClient {
    */
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        'Authorization': `Basic ${this.authHeader}`,
-        'Accept': 'application/hal+json',
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-    });
+    // Hard 30s timeout so a single stalled request can never hang a whole sync.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          'Authorization': `Basic ${this.authHeader}`,
+          'Accept': 'application/hal+json',
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      });
+    } catch (e: any) {
+      throw new Error(e?.name === 'AbortError' ? `Request timed out after 30s: ${endpoint}` : e.message);
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -166,6 +179,30 @@ export class OpenProjectClient {
   }
 
   /**
+   * Retrieve ALL work packages for a project, following offset pagination.
+   * Needed for idempotent pushes on projects with more than one page of items.
+   */
+  async getAllWorkPackages(projectId: string): Promise<OpenProjectWorkPackage[]> {
+    const all: OpenProjectWorkPackage[] = [];
+    const pageSize = 200;
+    let offset = 1;
+    try {
+      for (;;) {
+        const url = `/api/v3/projects/${encodeURIComponent(projectId)}/work_packages?pageSize=${pageSize}&offset=${offset}`;
+        const response = await this.request<any>(url);
+        const elements = response?._embedded?.elements || [];
+        all.push(...elements.map((wp: any) => this.mapWorkPackage(wp)));
+        const total = Number(response?.total ?? all.length);
+        if (all.length >= total || elements.length === 0) break;
+        offset += 1;
+      }
+      return all;
+    } catch (error: any) {
+      throw new Error(`Failed to fetch all work packages for project ${projectId}: ${error.message}`);
+    }
+  }
+
+  /**
    * Retrieve work packages filtered by type for a specific project.
    * Common types: Epic, Feature, Task, User story
    */
@@ -195,6 +232,7 @@ export class OpenProjectClient {
         description: data.description ? { format: 'markdown', raw: data.description } : undefined,
         startDate: data.startDate || undefined,
         dueDate: data.dueDate || undefined,
+        date: data.date || undefined,
         estimatedTime: data.estimatedTime || undefined,
         percentageDone: data.percentageDone ?? undefined,
         _links: {} as any,
@@ -250,6 +288,10 @@ export class OpenProjectClient {
         payload._links = links;
       }
 
+      // OpenProject requires the current lockVersion for optimistic locking.
+      const current = await this.request<any>(`/api/v3/work_packages/${id}`);
+      payload.lockVersion = current.lockVersion;
+
       const response = await this.request<any>(
         `/api/v3/work_packages/${id}`,
         { method: 'PATCH', body: JSON.stringify(payload) }
@@ -290,6 +332,20 @@ export class OpenProjectClient {
       }));
     } catch (error: any) {
       throw new Error(`Failed to fetch statuses: ${error.message}`);
+    }
+  }
+
+  /**
+   * Retrieve the work package types ENABLED for a specific project.
+   * Creating a work package with a type outside this list fails with a 422.
+   */
+  async getProjectTypes(projectId: string): Promise<{ id: number; name: string }[]> {
+    try {
+      const response = await this.request<any>(`/api/v3/projects/${encodeURIComponent(projectId)}/types`);
+      const elements = response?._embedded?.elements || [];
+      return elements.map((t: any) => ({ id: t.id, name: t.name }));
+    } catch (error: any) {
+      throw new Error(`Failed to fetch types for project ${projectId}: ${error.message}`);
     }
   }
 

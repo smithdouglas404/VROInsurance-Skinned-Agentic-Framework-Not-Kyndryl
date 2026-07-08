@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { createOpenProjectClientFromAdapter, type OpenProjectWorkPackage, type CreateWorkPackageInput } from "./openProjectClient";
-import type { Project } from "@shared/schema";
+import type { Project, Feature, Story, Milestone, Dependency, Resource, Risk } from "@shared/schema";
 
 /**
  * Outbound push: dashboard projects → OpenProject work packages.
@@ -35,7 +35,13 @@ export function projectProgressPercent(p: Project): number | undefined {
   return undefined;
 }
 
-export function projectToWorkPackageInput(p: Project): CreateWorkPackageInput {
+export interface ProjectExtras {
+  risks?: Risk[];
+  dependencies?: Dependency[];
+  resources?: Resource[];
+}
+
+export function projectToWorkPackageInput(p: Project, extras?: ProjectExtras): CreateWorkPackageInput {
   const descLines: string[] = [];
   if (p.description) descLines.push(p.description, "");
   descLines.push(`_Pushed from Transformation Dashboard (project ${p.id})._`);
@@ -47,12 +53,117 @@ export function projectToWorkPackageInput(p: Project): CreateWorkPackageInput {
   if (p.budgetTotal) facts.push(`Budget: ${p.budgetSpent || "?"} / ${p.budgetTotal} ${p.budgetUnit || ""}`.trim());
   if (facts.length > 0) descLines.push("", facts.map(f => `- ${f}`).join("\n"));
 
+  // OKR alignment (stored on the project row) — OpenProject has no native OKR
+  // concept, so it goes in the description verbatim.
+  if (p.okrObjective || p.okrKeyResult) {
+    descLines.push("", "## OKR alignment");
+    if (p.okrObjective) descLines.push(`- Objective: ${p.okrObjective}`);
+    if (p.okrKeyResult) descLines.push(`- Key result: ${p.okrKeyResult}`);
+    if (p.okrProgress != null) descLines.push(`- Progress: ${p.okrProgress}%`);
+  }
+
+  const risks = extras?.risks || [];
+  if (risks.length > 0) {
+    descLines.push("", "## Risks");
+    for (const r of risks) {
+      const bits = [`probability: ${r.probability || "?"}`, `impact: ${r.impact || "?"}`, `status: ${r.status || "?"}`];
+      if (r.owner) bits.push(`owner: ${r.owner}`);
+      descLines.push(`- **${r.name}** (${bits.join(", ")})${r.mitigation ? ` — mitigation: ${r.mitigation}` : ""}`);
+    }
+  }
+
+  const deps = extras?.dependencies || [];
+  if (deps.length > 0) {
+    descLines.push("", "## Dependencies");
+    for (const d of deps) {
+      descLines.push(`- **${d.name}** (${d.dependencyType || "related"}, status: ${d.status || "?"})${d.impactIfDelayed ? ` — if delayed: ${d.impactIfDelayed}` : ""}`);
+    }
+  }
+
+  const resources = extras?.resources || [];
+  if (resources.length > 0) {
+    descLines.push("", "## Team / resources");
+    for (const r of resources) {
+      const bits: string[] = [r.role];
+      if (r.allocation) bits.push(`${r.allocation} allocation`);
+      if (r.team) bits.push(`team: ${r.team}`);
+      descLines.push(`- ${r.name} — ${bits.join(", ")}`);
+    }
+  }
+
   return {
     subject: p.name,
     description: descLines.join("\n"),
     startDate: toIsoDate(p.startDate),
     dueDate: toIsoDate(p.endDate),
     percentageDone: projectProgressPercent(p),
+  };
+}
+
+export function featurePercentDone(f: Feature): number | undefined {
+  const total = Number.parseFloat(String(f.storyPoints ?? ""));
+  const done = Number.parseFloat(String(f.completedPoints ?? ""));
+  if (Number.isFinite(total) && total > 0 && Number.isFinite(done) && done >= 0) {
+    return Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+  }
+  return undefined;
+}
+
+export function featureToWorkPackageInput(f: Feature, parentId: number, typeId?: number): CreateWorkPackageInput {
+  const lines: string[] = [];
+  if (f.description) lines.push(f.description, "");
+  const facts: string[] = [];
+  if (f.status) facts.push(`Status: ${f.status}`);
+  if (f.priority) facts.push(`Priority: ${f.priority}`);
+  if (f.targetPi) facts.push(`Target PI: ${f.targetPi}`);
+  if (f.storyPoints) facts.push(`Story points: ${f.completedPoints || "0"} / ${f.storyPoints}`);
+  if (f.wsjfScore) facts.push(`WSJF: ${f.wsjfScore}`);
+  if (facts.length > 0) lines.push(facts.map(x => `- ${x}`).join("\n"));
+  if (f.acceptanceCriteria) lines.push("", `**Acceptance criteria:** ${f.acceptanceCriteria}`);
+  return {
+    subject: f.name,
+    description: lines.join("\n") || undefined,
+    parentId,
+    type: typeId != null ? String(typeId) : undefined,
+    percentageDone: featurePercentDone(f),
+  };
+}
+
+export function storyToWorkPackageInput(s: Story, parentId: number, typeId?: number): CreateWorkPackageInput {
+  const lines: string[] = [];
+  if (s.description) lines.push(s.description, "");
+  const facts: string[] = [];
+  if (s.status) facts.push(`Status: ${s.status}`);
+  if (s.storyPoints) facts.push(`Story points: ${s.storyPoints}`);
+  if (s.sprint) facts.push(`Sprint: ${s.sprint}`);
+  if (s.assignedTeam) facts.push(`Team: ${s.assignedTeam}`);
+  if (facts.length > 0) lines.push(facts.map(x => `- ${x}`).join("\n"));
+  if (s.acceptanceCriteria) lines.push("", `**Acceptance criteria:** ${s.acceptanceCriteria}`);
+  return {
+    subject: s.name,
+    description: lines.join("\n") || undefined,
+    parentId,
+    type: typeId != null ? String(typeId) : undefined,
+  };
+}
+
+export function milestoneToWorkPackageInput(m: Milestone, parentId: number, typeId?: number): CreateWorkPackageInput {
+  const lines: string[] = [];
+  const facts: string[] = [];
+  if (m.status) facts.push(`Status: ${m.status}`);
+  if (m.piNumber) facts.push(`PI: ${m.piNumber}`);
+  if (facts.length > 0) lines.push(facts.map(x => `- ${x}`).join("\n"));
+  if (m.deliverables) lines.push("", `**Deliverables:** ${m.deliverables}`);
+  const iso = toIsoDate(m.targetDate);
+  const isMilestoneType = typeId != null;
+  return {
+    subject: m.name,
+    description: lines.join("\n") || undefined,
+    parentId,
+    type: typeId != null ? String(typeId) : undefined,
+    // OpenProject milestone type uses a single `date`; other types use dueDate.
+    date: isMilestoneType ? iso : undefined,
+    dueDate: isMilestoneType ? undefined : iso,
   };
 }
 
@@ -78,11 +189,24 @@ export interface PushResult {
   totalProjects: number;
   created: number;
   skippedExisting: number;
+  createdFeatures: number;
+  createdStories: number;
+  createdMilestones: number;
+  updatedProjects: number;
   errors: string[];
 }
 
+/** Key existing work packages by (parent, normalized subject) for idempotent matching. */
+export function existingKey(parentId: number | undefined | null, subject: string): string {
+  return `${parentId ?? 0}|${normalizeSubject(subject || "")}`;
+}
+
 export async function pushProjectsToOpenProject(adapterId: string, openProjectProjectId: string, configId: string): Promise<PushResult> {
-  const result: PushResult = { success: false, totalProjects: 0, created: 0, skippedExisting: 0, errors: [] };
+  const result: PushResult = {
+    success: false, totalProjects: 0, created: 0, skippedExisting: 0,
+    createdFeatures: 0, createdStories: 0, createdMilestones: 0, updatedProjects: 0,
+    errors: [],
+  };
 
   const client = await createOpenProjectClientFromAdapter(adapterId);
   if (!client) {
@@ -97,25 +221,127 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
     return result;
   }
 
-  const existing = await client.getWorkPackages(openProjectProjectId);
-  const { toCreate, skipped } = planPush(projects, existing);
-  result.skippedExisting = skipped.length;
+  // Resolve work-package type ids from THIS OpenProject instance (never hardcoded).
+  let epicTypeId: number | undefined;
+  let featureTypeId: number | undefined;
+  let storyTypeId: number | undefined;
+  let milestoneTypeId: number | undefined;
+  try {
+    // Only types ENABLED for this OpenProject project are usable — anything
+    // else is rejected with a 422. Fall back to the default type when a
+    // matching type isn't enabled.
+    const types = await client.getProjectTypes(openProjectProjectId);
+    epicTypeId = types.find(t => t.name.toLowerCase() === "epic")?.id;
+    featureTypeId = types.find(t => t.name.toLowerCase() === "feature")?.id;
+    storyTypeId = types.find(t => t.name.toLowerCase() === "user story")?.id
+      ?? types.find(t => t.name.toLowerCase() === "task")?.id;
+    milestoneTypeId = types.find(t => t.name.toLowerCase() === "milestone")?.id;
+  } catch (e: any) {
+    result.errors.push(`Could not load work package types (children will use the default type): ${e.message}`);
+  }
 
-  for (const p of toCreate) {
+  const existing = await client.getAllWorkPackages(openProjectProjectId);
+  const byKey = new Map<string, OpenProjectWorkPackage>();
+  for (const wp of existing) byKey.set(existingKey(wp.parentId, wp.subject), wp);
+
+  const ensure = async (key: string, create: () => Promise<OpenProjectWorkPackage>): Promise<{ wp: OpenProjectWorkPackage; wasCreated: boolean }> => {
+    const found = byKey.get(key);
+    if (found) return { wp: found, wasCreated: false };
+    const wp = await create();
+    byKey.set(key, wp);
+    return { wp, wasCreated: true };
+  };
+
+  for (const p of projects) {
+    if (!p.name) continue;
+    console.log(`[OpenProjectPush] ${p.name} — created so far: ${result.created + result.createdFeatures + result.createdStories + result.createdMilestones}, errors: ${result.errors.length}`);
     try {
-      await client.createWorkPackage(openProjectProjectId, projectToWorkPackageInput(p));
-      result.created++;
+      const [features, milestones, deps, resources, risks] = await Promise.all([
+        storage.getFeatures(p.id),
+        storage.getMilestones(p.id),
+        storage.getDependencies(p.id),
+        storage.getResources(p.id),
+        storage.getRisks(p.id),
+      ]);
+      const input = projectToWorkPackageInput(p, { risks, dependencies: deps, resources });
+
+      const projectKey = existingKey(undefined, p.name);
+      const existingProjectWp = byKey.get(projectKey);
+      let projectWp: OpenProjectWorkPackage;
+      if (existingProjectWp) {
+        result.skippedExisting++;
+        // Refresh the description (OKRs/risks/dependencies/resources) and
+        // promote the type to Epic so the SAFe hierarchy reads correctly.
+        try {
+          projectWp = await client.updateWorkPackage(existingProjectWp.id, {
+            description: input.description,
+            type: epicTypeId != null && existingProjectWp.type?.toLowerCase() !== "epic" ? String(epicTypeId) : undefined,
+          });
+          result.updatedProjects++;
+        } catch (e: any) {
+          projectWp = existingProjectWp;
+          result.errors.push(`Update "${p.name}": ${e.message}`);
+        }
+      } else {
+        projectWp = await client.createWorkPackage(openProjectProjectId, {
+          ...input,
+          type: epicTypeId != null ? String(epicTypeId) : undefined,
+        });
+        byKey.set(projectKey, projectWp);
+        result.created++;
+      }
+
+      for (const f of features) {
+        if (!f.name) continue;
+        try {
+          const { wp: featureWp, wasCreated } = await ensure(
+            existingKey(projectWp.id, f.name),
+            () => client.createWorkPackage(openProjectProjectId, featureToWorkPackageInput(f, projectWp.id, featureTypeId)),
+          );
+          if (wasCreated) result.createdFeatures++;
+
+          const stories = await storage.getStories(f.id);
+          for (const s of stories) {
+            if (!s.name) continue;
+            try {
+              const { wasCreated: storyCreated } = await ensure(
+                existingKey(featureWp.id, s.name),
+                () => client.createWorkPackage(openProjectProjectId, storyToWorkPackageInput(s, featureWp.id, storyTypeId)),
+              );
+              if (storyCreated) result.createdStories++;
+            } catch (e: any) {
+              result.errors.push(`Story "${s.name}": ${e.message}`);
+            }
+          }
+        } catch (e: any) {
+          result.errors.push(`Feature "${f.name}": ${e.message}`);
+        }
+      }
+
+      for (const m of milestones) {
+        if (!m.name) continue;
+        try {
+          const { wasCreated } = await ensure(
+            existingKey(projectWp.id, m.name),
+            () => client.createWorkPackage(openProjectProjectId, milestoneToWorkPackageInput(m, projectWp.id, milestoneTypeId)),
+          );
+          if (wasCreated) result.createdMilestones++;
+        } catch (e: any) {
+          result.errors.push(`Milestone "${m.name}": ${e.message}`);
+        }
+      }
     } catch (error: any) {
       result.errors.push(`"${p.name}": ${error.message}`);
     }
   }
 
-  if (result.created > 0) {
+  const totalCreated = result.created + result.createdFeatures + result.createdStories + result.createdMilestones;
+  if (totalCreated > 0) {
     try {
       await storage.createNotification({
         type: "success",
         title: "Projects pushed to OpenProject",
-        message: `Created ${result.created} work package(s) in OpenProject project "${openProjectProjectId}" (${result.skippedExisting} already existed).`,
+        message: `OpenProject project "${openProjectProjectId}": ${result.created} project(s), ${result.createdFeatures} feature(s), ${result.createdStories} story(ies), ${result.createdMilestones} milestone(s) created; ${result.skippedExisting} project(s) already existed.`,
         severity: "info",
         source: "openproject_push",
         sourceId: openProjectProjectId,
