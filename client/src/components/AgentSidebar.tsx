@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { useAllAgentsSummary } from '@/hooks/useAgentData';
 import { AgentType } from '@/lib/dataHub';
 import { useSidebar } from '@/hooks/useSidebar';
+import { useCompanyConfig } from '@/lib/company-config-context';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import type { DashboardLayout } from '@shared/schema';
 
@@ -31,6 +32,20 @@ const coreNavItems: NavItem[] = [
   { id: "ingestion", label: "Project Ingestion", icon: Upload },
   { id: "vro-framework", label: "VRO Framework", icon: Sparkles },
 ];
+
+// Per-tenant nav hiding: menu ids hidden for specific tenants (matched by
+// company slug substring). GuideWell hides the observability pair.
+const TENANT_HIDDEN_NAV: Array<{ slugIncludes: string; hiddenIds: string[] }> = [
+  { slugIncludes: "guidewell", hiddenIds: ["operational-health", "aiops-observability"] },
+];
+
+export function visibleNavItems(companySlug: string): NavItem[] {
+  const slug = (companySlug || "").toLowerCase();
+  const hidden = new Set(
+    TENANT_HIDDEN_NAV.filter((r) => slug.includes(r.slugIncludes)).flatMap((r) => r.hiddenIds),
+  );
+  return coreNavItems.filter((item) => !hidden.has(item.id));
+}
 
 
 interface Agent {
@@ -132,6 +147,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
   const [location, setLocation] = useLocation();
   const agentSummary = useAllAgentsSummary();
   const { collapsed, mobileOpen, toggleCollapsed, closeMobile } = useSidebar();
+  const { companySlug } = useCompanyConfig();
+  const navItems = visibleNavItems(companySlug);
   
   const isOnDashboard = location === '/dashboard' || location === '/';
 
@@ -248,7 +265,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
           </div>
         )}
         <div className="px-2 space-y-0.5">
-          {coreNavItems.map((item) => renderNavButton(item))}
+          {navItems.map((item) => renderNavButton(item))}
         </div>
 
         <div className="mx-3 my-1.5 border-t border-gray-200" />
@@ -499,6 +516,8 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeTab: string; onTabChange: (tab: string) => void; closeMobile: () => void }) {
   const [location, setLocation] = useLocation();
   const agentSummary = useAllAgentsSummary();
+  const { companySlug } = useCompanyConfig();
+  const navItems = visibleNavItems(companySlug);
   const isOnDashboard = location === '/dashboard' || location === '/';
 
   const isActive = (href: string) => {
@@ -550,7 +569,7 @@ function MobileSidebarContent({ activeTab, onTabChange, closeMobile }: { activeT
           </span>
         </div>
         <div className="px-2 space-y-0.5">
-          {coreNavItems.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const mobileRouteMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'vro-framework': '/vro-framework' };
             const isItemActive = mobileRouteMap[item.id] ? location.startsWith(mobileRouteMap[item.id]) : (activeTab === item.id && isOnDashboard);
