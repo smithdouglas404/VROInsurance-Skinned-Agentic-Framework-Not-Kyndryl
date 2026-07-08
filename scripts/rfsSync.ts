@@ -15,7 +15,7 @@ const RENAMES: Array<[string, string]> = [
   "Lumina — Workplace Services",
   "Lumina — Mainframe",
   "Lumina — On-Demand Services",
-].map((n) => [n, `${n} - RFS`]);
+].map((n) => [`${n} - RFS`, n]);
 
 async function main() {
   const step = process.argv[2] || "all";
