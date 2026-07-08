@@ -225,6 +225,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
   let epicTypeId: number | undefined;
   let featureTypeId: number | undefined;
   let storyTypeId: number | undefined;
+  let storyTypeName = "user story";
   let milestoneTypeId: number | undefined;
   try {
     // Only types ENABLED for this OpenProject project are usable — anything
@@ -233,8 +234,10 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
     const types = await client.getProjectTypes(openProjectProjectId);
     epicTypeId = types.find(t => t.name.toLowerCase() === "epic")?.id;
     featureTypeId = types.find(t => t.name.toLowerCase() === "feature")?.id;
-    storyTypeId = types.find(t => t.name.toLowerCase() === "user story")?.id
-      ?? types.find(t => t.name.toLowerCase() === "task")?.id;
+    const storyType = types.find(t => t.name.toLowerCase() === "user story")
+      ?? types.find(t => t.name.toLowerCase() === "task");
+    storyTypeId = storyType?.id;
+    if (storyType) storyTypeName = storyType.name.toLowerCase();
     milestoneTypeId = types.find(t => t.name.toLowerCase() === "milestone")?.id;
   } catch (e: any) {
     result.errors.push(`Could not load work package types (children will use the default type): ${e.message}`);
@@ -244,9 +247,31 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
   const byKey = new Map<string, OpenProjectWorkPackage>();
   for (const wp of existing) byKey.set(existingKey(wp.parentId, wp.subject), wp);
 
-  const ensure = async (key: string, create: () => Promise<OpenProjectWorkPackage>): Promise<{ wp: OpenProjectWorkPackage; wasCreated: boolean }> => {
+  // When the work package already exists but its type doesn't match the
+  // desired one (e.g. it was created as "Task" before Epic/Feature/User story
+  // were enabled on the OpenProject project), retype it in place.
+  const ensure = async (
+    key: string,
+    create: () => Promise<OpenProjectWorkPackage>,
+    desired?: { typeId?: number; typeName: string },
+  ): Promise<{ wp: OpenProjectWorkPackage; wasCreated: boolean }> => {
     const found = byKey.get(key);
-    if (found) return { wp: found, wasCreated: false };
+    if (found) {
+      if (
+        desired?.typeId != null &&
+        found.type &&
+        found.type.toLowerCase() !== desired.typeName.toLowerCase()
+      ) {
+        try {
+          const retyped = await client.updateWorkPackage(found.id, { type: String(desired.typeId) });
+          byKey.set(key, retyped);
+          return { wp: retyped, wasCreated: false };
+        } catch (e: any) {
+          result.errors.push(`Retype "${found.subject}" → ${desired.typeName}: ${e.message}`);
+        }
+      }
+      return { wp: found, wasCreated: false };
+    }
     const wp = await create();
     byKey.set(key, wp);
     return { wp, wasCreated: true };
@@ -297,6 +322,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
           const { wp: featureWp, wasCreated } = await ensure(
             existingKey(projectWp.id, f.name),
             () => client.createWorkPackage(openProjectProjectId, featureToWorkPackageInput(f, projectWp.id, featureTypeId)),
+            featureTypeId != null ? { typeId: featureTypeId, typeName: "feature" } : undefined,
           );
           if (wasCreated) result.createdFeatures++;
 
@@ -307,6 +333,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
               const { wasCreated: storyCreated } = await ensure(
                 existingKey(featureWp.id, s.name),
                 () => client.createWorkPackage(openProjectProjectId, storyToWorkPackageInput(s, featureWp.id, storyTypeId)),
+                storyTypeId != null ? { typeId: storyTypeId, typeName: storyTypeName } : undefined,
               );
               if (storyCreated) result.createdStories++;
             } catch (e: any) {
@@ -324,6 +351,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
           const { wasCreated } = await ensure(
             existingKey(projectWp.id, m.name),
             () => client.createWorkPackage(openProjectProjectId, milestoneToWorkPackageInput(m, projectWp.id, milestoneTypeId)),
+            milestoneTypeId != null ? { typeId: milestoneTypeId, typeName: "milestone" } : undefined,
           );
           if (wasCreated) result.createdMilestones++;
         } catch (e: any) {
