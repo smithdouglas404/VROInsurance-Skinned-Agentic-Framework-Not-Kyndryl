@@ -319,8 +319,28 @@ async function executeSyncJob(jobId: string): Promise<void> {
         recordsProcessed = recordsCreated;
         recordsFailed = result.errors?.length || 0;
         errors.push(...(result.errors || []));
+      } else if (job.syncType === 'openproject' && job.mcpAdapterId) {
+        const { runOpenProjectReviewCycle } = await import("./openProjectReviewAgent");
+
+        let config: { projectId?: string } = {};
+        try {
+          config = JSON.parse(job.filterCriteria || '{}');
+        } catch (e) {
+          throw new Error("Invalid filterCriteria JSON in sync job configuration");
+        }
+
+        const projectId = config.projectId;
+        if (!projectId) {
+          throw new Error("Missing projectId in sync job filterCriteria - set filterCriteria to {\"projectId\":\"YOUR_OPENPROJECT_PROJECT\"}");
+        }
+
+        const result = await runOpenProjectReviewCycle(job.mcpAdapterId, projectId);
+        recordsProcessed = result.workPackagesSeen;
+        recordsCreated = result.reviewsPosted;
+        recordsFailed = result.errors.length;
+        errors.push(...result.errors);
       } else {
-        throw new Error(`Unsupported sync type: ${job.syncType} - supported types: jira, servicenow, azure_devops, planview, msproject, smartsheet, rally, monday, asana`);
+        throw new Error(`Unsupported sync type: ${job.syncType} - supported types: jira, servicenow, azure_devops, planview, msproject, smartsheet, rally, monday, asana, openproject`);
       }
 
       await storage.updateSyncJobRun(run.id, {

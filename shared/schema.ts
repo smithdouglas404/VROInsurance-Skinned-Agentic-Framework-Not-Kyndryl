@@ -1481,6 +1481,23 @@ export const insertSyncJobSchema = createInsertSchema(syncJobs).omit({
 export type InsertSyncJob = z.infer<typeof insertSyncJobSchema>;
 export type SyncJob = typeof syncJobs.$inferSelect;
 
+// OpenProject sync snapshots - last-seen work package state per adapter+project,
+// used to detect inbound changes that should trigger the AI review agent.
+export const openprojectSnapshots = pgTable("openproject_snapshots", {
+  id: varchar("id").primaryKey(), // `${adapterId}:${projectId}`
+  mcpAdapterId: varchar("mcp_adapter_id").references(() => mcpAdapters.id),
+  projectId: text("project_id").notNull(),
+  snapshot: text("snapshot").notNull(), // JSON map: workPackageId -> tracked fields
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOpenprojectSnapshotSchema = createInsertSchema(openprojectSnapshots).omit({
+  updatedAt: true,
+});
+
+export type InsertOpenprojectSnapshot = z.infer<typeof insertOpenprojectSnapshotSchema>;
+export type OpenprojectSnapshot = typeof openprojectSnapshots.$inferSelect;
+
 // Sync Job Runs - Execution history for sync jobs
 export const syncJobRuns = pgTable("sync_job_runs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

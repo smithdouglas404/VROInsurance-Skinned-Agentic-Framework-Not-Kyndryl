@@ -261,6 +261,21 @@ export class OpenProjectClient {
   }
 
   /**
+   * Add a comment (activity) to a work package.
+   * Used by the AI review agent to push insights/recommendations back to OpenProject.
+   */
+  async addComment(workPackageId: number, text: string): Promise<void> {
+    try {
+      await this.request<any>(
+        `/api/v3/work_packages/${workPackageId}/activities`,
+        { method: 'POST', body: JSON.stringify({ comment: { format: 'markdown', raw: text } }) }
+      );
+    } catch (error: any) {
+      throw new Error(`Failed to add comment to work package ${workPackageId}: ${error.message}`);
+    }
+  }
+
+  /**
    * Retrieve all available statuses from the OpenProject instance.
    * Returns status ID, name, and whether it represents a closed state.
    */

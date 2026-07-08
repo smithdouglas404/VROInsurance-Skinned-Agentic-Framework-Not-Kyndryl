@@ -4385,6 +4385,136 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  // Persistent OpenProject connection + scheduled AI-review sync job.
+  // Saves the connection as an MCP adapter and creates/updates an 'openproject'
+  // sync job whose schedule is editable from the MCP Config page.
+  app.get("/api/integrations/openproject/setup", async (req, res) => {
+    try {
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(a => a.adapterType === 'openproject');
+      if (!adapter) {
+        return res.json({ configured: false });
+      }
+      let config: any = {};
+      try { config = JSON.parse(adapter.configuration || '{}'); } catch {}
+      const jobs = await storage.getSyncJobs(adapter.id);
+      const job = jobs.find(j => j.syncType === 'openproject');
+      res.json({
+        configured: true,
+        adapterId: adapter.id,
+        baseUrl: config.baseUrl || '',
+        projectId: config.projectId || '',
+        hasApiKey: Boolean(config.apiKey),
+        job: job ? {
+          id: job.id,
+          cronExpression: job.cronExpression,
+          isEnabled: job.isEnabled,
+          lastRunAt: job.lastRunAt,
+          lastRunStatus: job.lastRunStatus,
+          nextRunAt: job.nextRunAt,
+        } : null,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/integrations/openproject/setup", isAuthenticated, async (req, res) => {
+    try {
+      const { baseUrl, apiKey, projectId, cronExpression } = req.body;
+      if (!baseUrl || !projectId) {
+        return res.status(400).json({ error: "baseUrl and projectId are required" });
+      }
+      const cron = (typeof cronExpression === 'string' && cronExpression.trim().split(/\s+/).length === 5)
+        ? cronExpression.trim()
+        : "0 * * * *"; // default: hourly
+
+      const adapters = await storage.getMcpAdapters();
+      let adapter = adapters.find(a => a.adapterType === 'openproject');
+
+      // Keep the previously stored API key when the form doesn't resend it.
+      let existingKey = '';
+      if (adapter) {
+        try { existingKey = JSON.parse(adapter.configuration || '{}').apiKey || ''; } catch {}
+      }
+      const effectiveKey = apiKey || existingKey;
+      if (!effectiveKey) {
+        return res.status(400).json({ error: "apiKey is required for the first setup" });
+      }
+
+      // Verify the connection before persisting anything.
+      const { OpenProjectClient } = await import("./openProjectClient");
+      const testClient = new OpenProjectClient({ baseUrl, apiKey: effectiveKey });
+      const test = await testClient.testConnection();
+      if (!test.success) {
+        return res.status(400).json({ error: `Connection test failed: ${test.error}` });
+      }
+
+      const configuration = JSON.stringify({ baseUrl, apiKey: effectiveKey, projectId });
+      if (adapter) {
+        await storage.updateMcpAdapter(adapter.id, { configuration, status: 'active', healthStatus: 'healthy' });
+      } else {
+        adapter = await storage.createMcpAdapter({
+          name: 'OpenProject MCP Adapter',
+          adapterType: 'openproject',
+          serverUrl: baseUrl,
+          status: 'active',
+          healthStatus: 'healthy',
+          configuration,
+        });
+      }
+
+      const jobs = await storage.getSyncJobs(adapter.id);
+      let job = jobs.find(j => j.syncType === 'openproject');
+      const jobFields = {
+        cronExpression: cron,
+        filterCriteria: JSON.stringify({ projectId }),
+        isEnabled: 'true',
+      };
+      if (job) {
+        job = (await storage.updateSyncJob(job.id, jobFields)) || job;
+      } else {
+        job = await storage.createSyncJob({
+          name: 'OpenProject Sync + AI Review',
+          description: 'Detects OpenProject work-package changes, runs the AI review agent, and posts insights/recommendations back to OpenProject.',
+          mcpAdapterId: adapter.id,
+          syncType: 'openproject',
+          syncDirection: 'bidirectional',
+          ...jobFields,
+        });
+      }
+
+      const { reloadScheduledJobs } = await import("./syncScheduler");
+      await reloadScheduledJobs();
+
+      res.json({ success: true, adapterId: adapter.id, jobId: job.id, cronExpression: cron, connectedAs: test.user });
+    } catch (error: any) {
+      console.error("OpenProject setup error:", error);
+      res.status(500).json({ error: error.message || "Failed to save OpenProject setup" });
+    }
+  });
+
+  // Run the change-detection + AI review cycle immediately ("sync now").
+  app.post("/api/integrations/openproject/review-now", isAuthenticated, async (req, res) => {
+    try {
+      const adapters = await storage.getMcpAdapters();
+      const adapter = adapters.find(a => a.adapterType === 'openproject');
+      if (!adapter) {
+        return res.status(400).json({ error: "OpenProject is not configured yet" });
+      }
+      let config: any = {};
+      try { config = JSON.parse(adapter.configuration || '{}'); } catch {}
+      if (!config.projectId) {
+        return res.status(400).json({ error: "No projectId stored in the OpenProject adapter" });
+      }
+      const { runOpenProjectReviewCycle } = await import("./openProjectReviewAgent");
+      const result = await runOpenProjectReviewCycle(adapter.id, String(config.projectId));
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/integrations/openproject/projects", isAuthenticated, async (req, res) => {
     try {
       const { baseUrl, apiKey } = req.body;

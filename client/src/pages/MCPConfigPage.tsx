@@ -1462,6 +1462,7 @@ export default function MCPConfigPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
+                        <OpenProjectSyncPanel />
                         {ingestionJobs?.ingestionJobs?.slice(0, 10).map((job) => (
                           <div 
                             key={job.id}
@@ -1940,6 +1941,162 @@ export default function MCPConfigPage() {
           </div>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+interface OpenProjectSetupInfo {
+  configured: boolean;
+  adapterId?: string;
+  baseUrl?: string;
+  projectId?: string;
+  hasApiKey?: boolean;
+  job?: {
+    id: string;
+    cronExpression: string | null;
+    isEnabled: string | null;
+    lastRunAt: string | null;
+    lastRunStatus: string | null;
+    nextRunAt: string | null;
+  } | null;
+}
+
+const OPENPROJECT_SCHEDULES: { label: string; cron: string }[] = [
+  { label: 'Every 15 minutes', cron: '*/15 * * * *' },
+  { label: 'Every 30 minutes', cron: '*/30 * * * *' },
+  { label: 'Every hour (default)', cron: '0 * * * *' },
+  { label: 'Every 6 hours', cron: '0 */6 * * *' },
+  { label: 'Daily at 6:00', cron: '0 6 * * *' },
+];
+
+function OpenProjectSyncPanel() {
+  const queryClient = useQueryClient();
+  const [baseUrl, setBaseUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [cron, setCron] = useState('0 * * * *');
+  const [hydrated, setHydrated] = useState(false);
+
+  const { data: setup, isLoading } = useQuery<OpenProjectSetupInfo>({
+    queryKey: ['/api/integrations/openproject/setup'],
+  });
+
+  if (setup && !hydrated) {
+    setBaseUrl(setup.baseUrl || '');
+    setProjectId(setup.projectId || '');
+    if (setup.job?.cronExpression) setCron(setup.job.cronExpression);
+    setHydrated(true);
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/integrations/openproject/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl, apiKey: apiKey || undefined, projectId, cronExpression: cron }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save');
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success(`OpenProject connected${data.connectedAs ? ` as ${data.connectedAs}` : ''} — sync scheduled`);
+      setApiKey('');
+      queryClient.invalidateQueries({ queryKey: ['/api/integrations/openproject/setup'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reviewNowMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/integrations/openproject/review-now', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Review run failed');
+      return data;
+    },
+    onSuccess: (data) => {
+      if (data.firstRunBaseline) {
+        toast.success(`Baseline captured for ${data.workPackagesSeen} work packages — future changes will trigger AI reviews`);
+      } else {
+        toast.success(`${data.changesDetected} change(s) detected, ${data.reviewsPosted} AI review(s) posted back to OpenProject`);
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/integrations/openproject/setup'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <div className="p-4 border rounded-lg space-y-4" data-testid="panel-openproject-sync">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="font-medium flex items-center gap-2">
+            <ArrowRightLeft className="h-4 w-4 text-blue-500" />
+            OpenProject Sync &amp; AI Review Agent
+          </div>
+          <div className="text-sm text-gray-500 mt-1">
+            When work packages change in OpenProject, the agent reviews the update and posts an insight,
+            recommendation, and methodology guidance back to the record immediately. Otherwise it runs on the schedule below.
+          </div>
+        </div>
+        {setup?.configured && (
+          <Badge className="bg-green-100 text-green-800" data-testid="badge-openproject-status">Connected</Badge>
+        )}
+      </div>
+
+      {!isLoading && (
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="op-url">OpenProject URL</Label>
+            <Input id="op-url" placeholder="https://openproject.example.com" value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)} data-testid="input-openproject-url" />
+          </div>
+          <div>
+            <Label htmlFor="op-key">API Key {setup?.hasApiKey && <span className="text-xs text-gray-400">(saved — leave blank to keep)</span>}</Label>
+            <Input id="op-key" type="password" placeholder={setup?.hasApiKey ? '••••••••' : 'API key'} value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)} data-testid="input-openproject-apikey" />
+          </div>
+          <div>
+            <Label htmlFor="op-project">Project ID / identifier</Label>
+            <Input id="op-project" placeholder="e.g. transformation-portfolio" value={projectId}
+              onChange={(e) => setProjectId(e.target.value)} data-testid="input-openproject-project" />
+          </div>
+          <div>
+            <Label htmlFor="op-schedule">Sync schedule</Label>
+            <select id="op-schedule" value={cron} onChange={(e) => setCron(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg text-sm h-9" data-testid="select-openproject-schedule">
+              {OPENPROJECT_SCHEDULES.map(s => (
+                <option key={s.cron} value={s.cron}>{s.label}</option>
+              ))}
+              {!OPENPROJECT_SCHEDULES.some(s => s.cron === cron) && (
+                <option value={cron}>Custom: {cron}</option>
+              )}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-gray-500" data-testid="text-openproject-lastrun">
+          {setup?.job?.lastRunAt
+            ? `Last run: ${new Date(setup.job.lastRunAt).toLocaleString()} (${setup.job.lastRunStatus || 'unknown'})`
+            : setup?.configured ? 'Not run yet' : 'Not connected'}
+          {setup?.job?.nextRunAt ? ` • Next run: ${new Date(setup.job.nextRunAt).toLocaleString()}` : ''}
+        </div>
+        <div className="flex gap-2">
+          {setup?.configured && (
+            <Button variant="outline" size="sm" onClick={() => reviewNowMutation.mutate()}
+              disabled={reviewNowMutation.isPending} data-testid="button-openproject-review-now">
+              {reviewNowMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Zap className="h-4 w-4 mr-2" />}
+              Check &amp; Review Now
+            </Button>
+          )}
+          <Button size="sm" onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending || !baseUrl || !projectId} data-testid="button-openproject-save">
+            {saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+            Save &amp; Schedule
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
