@@ -74,6 +74,7 @@
     "ioredis": "^5.10.0",
     "js-yaml": "^4.1.1",
     "jsdom": "^29.1.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.545.0",
     "memoizee": "^0.4.17",
     "memorystore": "^1.6.7",

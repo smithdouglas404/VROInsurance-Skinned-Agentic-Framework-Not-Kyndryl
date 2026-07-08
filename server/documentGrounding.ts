@@ -182,10 +182,41 @@ export interface GroundedFacts {
   // strategy deck (e.g. the GuideWell IT Strategy QBR pptx). Cached here so a
   // wizard purge+reseed REPLAYS the deck-derived OKRs + OCM journey without
   // re-extraction (run-once-then-replay). See server/qbrDeckSeeder.ts.
-  qbrDeck?: import("./qbrDeckSeeder").QbrDeckFacts;
+  // A refreshed deck (server/qbrDeckRefresh.ts) also carries a `fingerprint`
+  // content hash so re-uploading the SAME deck replays with zero AI spend.
+  qbrDeck?: import("./qbrDeckSeeder").QbrDeckFacts & { fingerprint?: string };
   // ISO timestamp of the last qbrDeck replay onto the OKR tables
   // (observability only — the replay is deterministic and idempotent).
   qbrAppliedAt?: string;
+  // Set when a NEWER QBR-style deck was uploaded but re-extraction failed —
+  // the cached qbrDeck keeps replaying but is honestly flagged out-of-date.
+  // Cleared by the next successful refresh.
+  qbrDeckStale?: boolean;
+  qbrDeckStaleReason?: string;
+}
+
+/**
+ * Carry deck-derived facts (qbrDeck + markers) from a previous grounded_facts
+ * blob onto a freshly re-extracted one. Document re-grounding rebuilds the
+ * GroundedFacts object from scratch, which would otherwise silently DROP the
+ * cached qbrDeck (and with it the deck-derived OKRs on the next re-apply).
+ * Refreshing the deck content itself is qbrDeckRefresh.ts's job — this only
+ * prevents accidental loss. Mutates and returns `next`.
+ */
+export function carryOverDeckFacts(
+  prev: GroundedFacts | null | undefined,
+  next: GroundedFacts,
+): GroundedFacts {
+  if (!prev) return next;
+  const p = prev as any;
+  const n = next as any;
+  if (p.qbrDeck && !n.qbrDeck) n.qbrDeck = p.qbrDeck;
+  if (p.qbrAppliedAt && !n.qbrAppliedAt) n.qbrAppliedAt = p.qbrAppliedAt;
+  if (p.qbrDeckStale && !n.qbrDeckStale) {
+    n.qbrDeckStale = p.qbrDeckStale;
+    if (p.qbrDeckStaleReason) n.qbrDeckStaleReason = p.qbrDeckStaleReason;
+  }
+  return next;
 }
 
 /** AI-generated service catalog for a tenant's Operational Health / AIOps page. */

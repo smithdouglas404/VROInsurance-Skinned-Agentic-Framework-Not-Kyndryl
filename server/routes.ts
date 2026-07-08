@@ -236,10 +236,17 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
+    const isPdf = file.mimetype === 'application/pdf';
+    // Strategy decks (e.g. a QBR pptx) are accepted on the white-label docs
+    // step: parsed deterministically per-slide (server/pptxExtract.ts) and,
+    // when the deck is NEW, they refresh grounded_facts.qbrDeck.
+    const isPptx =
+      file.mimetype === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
+      /\.pptx$/i.test(file.originalname || '');
+    if (isPdf || isPptx) {
       cb(null, true);
     } else {
-      cb(new Error('Only PDF files are allowed'));
+      cb(new Error('Only PDF and PPTX files are allowed'));
     }
   }
 });
@@ -8351,14 +8358,24 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       const configId = req.body.configId;
       const newlyParsed: Array<{ filename: string; text: string; fileSize: number; pageCount?: number }> = [];
+      // Per-slide text of newly uploaded pptx decks, kept aside so a QBR-style
+      // deck can drive a grounded_facts.qbrDeck refresh after grounding runs.
+      const newPptxSlides = new Map<string, import("./pptxExtract").PptxSlide[]>();
 
       for (const file of files) {
         try {
-          const parsed = await parsePdfBuffer(file.buffer);
-          newlyParsed.push({ filename: file.originalname, text: parsed.text, fileSize: file.size, pageCount: (parsed as any).numpages });
+          if (/\.pptx$/i.test(file.originalname || "")) {
+            const { extractPptxSlides, slidesToDocumentText } = await import("./pptxExtract");
+            const slides = await extractPptxSlides(file.buffer);
+            newPptxSlides.set(file.originalname, slides);
+            newlyParsed.push({ filename: file.originalname, text: slidesToDocumentText(slides), fileSize: file.size, pageCount: slides.length });
+          } else {
+            const parsed = await parsePdfBuffer(file.buffer);
+            newlyParsed.push({ filename: file.originalname, text: parsed.text, fileSize: file.size, pageCount: (parsed as any).numpages });
+          }
         } catch (parseErr) {
           console.error(`Failed to parse ${file.originalname}:`, parseErr);
-          newlyParsed.push({ filename: file.originalname, text: `[Failed to parse PDF: ${file.originalname}]`, fileSize: file.size });
+          newlyParsed.push({ filename: file.originalname, text: `[Failed to parse document: ${file.originalname}]`, fileSize: file.size });
         }
       }
 
@@ -8397,13 +8414,37 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           let groundedFacts;
           let groundingError;
           try {
-            const { extractGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
+            const { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, carryOverDeckFacts } = await import("./documentGrounding");
+            const prevFacts = await getGroundedFacts(configId);
             groundedFacts = await extractGroundedFacts(configs[0].companyName, allDocumentTexts);
+            // Re-grounding rebuilds the facts blob — carry the cached qbrDeck
+            // over so it isn't silently dropped (the refresh below decides
+            // whether it must actually be re-extracted).
+            carryOverDeckFacts(prevFacts, groundedFacts);
             await saveGroundedFacts(configId, groundedFacts);
             console.log(`[Grounding] Extracted from ${allDocumentTexts.length} doc(s): ${groundedFacts.executives.length} executives, ${groundedFacts.financialKpis.length} KPIs, ${groundedFacts.policies.length} policies, ${groundedFacts.climateMetrics.length} climate metrics, ${groundedFacts.enterpriseRisks.length} enterprise risks for ${configs[0].companyName}`);
           } catch (groundErr: any) {
             groundingError = groundErr.message;
             console.error(`[Grounding] Failed to extract grounded facts: ${groundErr.message}`);
+          }
+
+          // QBR deck refresh: if a newly uploaded pptx looks like a QBR-style
+          // strategy deck, refresh grounded_facts.qbrDeck from it (no-op with
+          // zero AI spend when the deck content is unchanged; a failed
+          // extraction flags the cached facts stale instead of losing them).
+          // Runs AFTER saveGroundedFacts above so its write isn't clobbered.
+          let qbrRefresh;
+          for (const doc of newlyParsed) {
+            const slides = newPptxSlides.get(doc.filename);
+            if (!slides || slides.length === 0) continue;
+            const { isQbrStyleDeck, refreshQbrDeckFacts } = await import("./qbrDeckRefresh");
+            if (!isQbrStyleDeck(doc.filename, doc.text)) continue;
+            try {
+              qbrRefresh = await refreshQbrDeckFacts(configId, doc.filename, slides, configs[0].companyName);
+            } catch (qErr: any) {
+              console.error(`[QBR-refresh] failed for ${doc.filename}: ${qErr.message}`);
+              qbrRefresh = { refreshed: false, reason: qErr.message };
+            }
           }
 
           let reapplyResult;
@@ -8418,6 +8459,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             newQuestions: result.newQuestions,
             groundedFacts,
             groundingError,
+            qbrRefresh,
             reapplyResult,
             uploadedFiles: allDocumentTexts.map(d => d.filename),
             totalFileCount: allDocumentTexts.length,
@@ -8470,9 +8512,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const cfgRows = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
         if (cfgRows.length) {
           try {
-            const { extractGroundedFacts, saveGroundedFacts } = await import("./documentGrounding");
+            const { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, carryOverDeckFacts } = await import("./documentGrounding");
+            const prevFacts = await getGroundedFacts(configId);
             const docTexts = remaining.map(f => ({ filename: f.filename, text: f.text }));
             groundedFacts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);
+            carryOverDeckFacts(prevFacts, groundedFacts);
             await saveGroundedFacts(configId, groundedFacts);
           } catch (e: any) {
             console.error(`[Grounding] Re-extract after delete failed: ${e.message}`);
@@ -8563,9 +8607,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
       const docTexts = persistedFiles.map(f => ({ filename: f.filename, text: f.text }));
 
-      const { extractGroundedFacts, saveGroundedFacts, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
+      const { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, carryOverDeckFacts, overrideConfigWithGroundedFacts } = await import("./documentGrounding");
       const { enrichWhiteLabelData } = await import("./whiteLabelEnrichment");
+      const prevFacts = await getGroundedFacts(configId);
       const facts = await extractGroundedFacts(cfgRows[0].companyName, docTexts);
+      carryOverDeckFacts(prevFacts, facts);
       await saveGroundedFacts(configId, facts);
 
       const overrideResult = await overrideConfigWithGroundedFacts(configId);
