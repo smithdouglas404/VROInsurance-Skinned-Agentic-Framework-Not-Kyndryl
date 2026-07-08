@@ -12,6 +12,7 @@ vite.config.ts.*
 
 # Database dumps (kept locally for prod-seed re-syncs, never deployed)
 *.sql
+attached_assets/*.sql
 
 # Large source documents uploaded once and parsed into the DB.
 # The runtime-needed subdirs (project_templates/, generated_images/, etc.)

@@ -7,8 +7,18 @@ node_modules
 .cache
 .config
 
-# Database dumps (kept locally for prod-seed re-syncs, never deployed)
+# Database dumps (kept locally for prod-seed re-syncs, never deployed).
+# NOTE: a bare `*.sql` only matches files at the repo root, so nested dumps
+# (e.g. attached_assets/*.sql) need their own pattern.
 *.sql
+attached_assets/*.sql
+
+# Dev-only seed/import data — parsed into the DB once, never read at runtime
+scripts/data-imports
+
+# Local artifacts never needed in production
+screenshots
+*.log
 
 # Large source documents uploaded once and parsed into the DB.
 # Runtime-needed subdirs (project_templates/, generated_images/, etc.) stay,
