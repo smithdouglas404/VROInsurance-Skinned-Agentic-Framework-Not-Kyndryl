@@ -1,6 +1,6 @@
 import { storage } from "./storage";
 import { createOpenProjectClientFromAdapter, type OpenProjectWorkPackage, type CreateWorkPackageInput } from "./openProjectClient";
-import type { Project, Feature, Story, Milestone, Dependency, Resource, Risk } from "@shared/schema";
+import type { Project, Feature, Story, Milestone, Dependency, Resource, Risk, Epic, ValueStream, DivisionKpi } from "@shared/schema";
 
 /**
  * Outbound push: dashboard projects → OpenProject work packages.
@@ -39,6 +39,8 @@ export interface ProjectExtras {
   risks?: Risk[];
   dependencies?: Dependency[];
   resources?: Resource[];
+  epic?: Epic;
+  valueStreamName?: string;
 }
 
 export function projectToWorkPackageInput(p: Project, extras?: ProjectExtras): CreateWorkPackageInput {
@@ -51,7 +53,18 @@ export function projectToWorkPackageInput(p: Project, extras?: ProjectExtras): C
   if (p.artName) facts.push(`ART: ${p.artName}`);
   if (p.portfolioTheme) facts.push(`Portfolio theme: ${p.portfolioTheme}`);
   if (p.budgetTotal) facts.push(`Budget: ${p.budgetSpent || "?"} / ${p.budgetTotal} ${p.budgetUnit || ""}`.trim());
+  if (extras?.valueStreamName) facts.push(`Value stream: ${extras.valueStreamName}`);
   if (facts.length > 0) descLines.push("", facts.map(f => `- ${f}`).join("\n"));
+
+  // Portfolio epic (from the dashboard ontology) — shown verbatim.
+  const epic = extras?.epic;
+  if (epic) {
+    descLines.push("", "## Portfolio epic");
+    descLines.push(`- ${epic.name}`);
+    if (epic.status) descLines.push(`- Status: ${epic.status}`);
+    if (epic.progress != null && epic.progress !== "") descLines.push(`- Progress: ${epic.progress}%`);
+    if (epic.wsjfScore) descLines.push(`- WSJF score: ${epic.wsjfScore}`);
+  }
 
   // OKR alignment (stored on the project row) — OpenProject has no native OKR
   // concept, so it goes in the description verbatim.
@@ -98,6 +111,31 @@ export function projectToWorkPackageInput(p: Project, extras?: ProjectExtras): C
     dueDate: toIsoDate(p.endDate),
     percentageDone: projectProgressPercent(p),
   };
+}
+
+export function valueStreamToWorkPackageInput(vs: ValueStream, kpis: DivisionKpi[]): CreateWorkPackageInput {
+  const lines: string[] = [];
+  if (vs.description) lines.push(vs.description, "");
+  lines.push(`_Pushed from Transformation Dashboard (value stream ${vs.id})._`);
+  const facts: string[] = [];
+  if (vs.type) facts.push(`Type: ${vs.type} value stream`);
+  if (vs.owner) facts.push(`Owner: ${vs.owner}`);
+  if (vs.leadTime) facts.push(`Lead time: ${vs.leadTime}`);
+  if (vs.throughput) facts.push(`Throughput: ${vs.throughput}`);
+  if (vs.customerSegment) facts.push(`Customer segment: ${vs.customerSegment}`);
+  if (facts.length > 0) lines.push("", facts.map(f => `- ${f}`).join("\n"));
+  if (kpis.length > 0) {
+    lines.push("", "## KPIs (from linked divisions)");
+    for (const k of kpis) {
+      const bits: string[] = [];
+      if (k.value2024 != null && k.value2024 !== "") bits.push(`2024: ${k.value2024}${k.unit || ""}`);
+      else if (k.value2023 != null && k.value2023 !== "") bits.push(`2023: ${k.value2023}${k.unit || ""}`);
+      if (k.target2025 != null && k.target2025 !== "") bits.push(`2025 target: ${k.target2025}${k.unit || ""}`);
+      if (k.trend) bits.push(`trend: ${k.trend}`);
+      lines.push(`- **${k.name}**${bits.length ? ` (${bits.join(", ")})` : ""}`);
+    }
+  }
+  return { subject: vs.name, description: lines.join("\n") };
 }
 
 export function featurePercentDone(f: Feature): number | undefined {
@@ -192,6 +230,7 @@ export interface PushResult {
   createdFeatures: number;
   createdStories: number;
   createdMilestones: number;
+  createdValueStreams: number;
   updatedProjects: number;
   errors: string[];
 }
@@ -204,7 +243,7 @@ export function existingKey(parentId: number | undefined | null, subject: string
 export async function pushProjectsToOpenProject(adapterId: string, openProjectProjectId: string, configId: string): Promise<PushResult> {
   const result: PushResult = {
     success: false, totalProjects: 0, created: 0, skippedExisting: 0,
-    createdFeatures: 0, createdStories: 0, createdMilestones: 0, updatedProjects: 0,
+    createdFeatures: 0, createdStories: 0, createdMilestones: 0, createdValueStreams: 0, updatedProjects: 0,
     errors: [],
   };
 
@@ -227,6 +266,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
   let storyTypeId: number | undefined;
   let storyTypeName = "user story";
   let milestoneTypeId: number | undefined;
+  let summaryTypeId: number | undefined;
   try {
     // Only types ENABLED for this OpenProject project are usable — anything
     // else is rejected with a 422. Fall back to the default type when a
@@ -239,6 +279,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
     storyTypeId = storyType?.id;
     if (storyType) storyTypeName = storyType.name.toLowerCase();
     milestoneTypeId = types.find(t => t.name.toLowerCase() === "milestone")?.id;
+    summaryTypeId = types.find(t => t.name.toLowerCase() === "summary task")?.id;
   } catch (e: any) {
     result.errors.push(`Could not load work package types (children will use the default type): ${e.message}`);
   }
@@ -277,6 +318,63 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
     return { wp, wasCreated: true };
   };
 
+  // ---------- Value-stream layer (top-level parents of project Epics) ----------
+  const valueStreams = await storage.getValueStreams(undefined, configId);
+  const epics = await storage.getEpics(undefined, undefined, configId);
+  const epicById = new Map<string, Epic>(epics.map(e => [e.id, e]));
+  const vsById = new Map<string, ValueStream>(valueStreams.map(v => [v.id, v]));
+  const allKpis = await storage.getDivisionKpisByConfig(configId).catch(() => [] as DivisionKpi[]);
+  const kpisByDivision = new Map<string, DivisionKpi[]>();
+  for (const k of allKpis) {
+    if (!k.divisionId) continue;
+    const arr = kpisByDivision.get(k.divisionId) ?? [];
+    arr.push(k);
+    kpisByDivision.set(k.divisionId, arr);
+  }
+  // KPIs shown on a value stream = KPIs of the divisions its projects belong to.
+  const divisionsByStream = new Map<string, Set<string>>();
+  for (const p of projects) {
+    if (!p.valueStreamId || !p.divisionId) continue;
+    const set = divisionsByStream.get(p.valueStreamId) ?? new Set<string>();
+    set.add(p.divisionId);
+    divisionsByStream.set(p.valueStreamId, set);
+  }
+
+  const vsWpByStreamId = new Map<string, OpenProjectWorkPackage>();
+  for (const vs of valueStreams) {
+    if (!vs.name) continue;
+    const kpis: DivisionKpi[] = [];
+    for (const divId of divisionsByStream.get(vs.id) ?? []) kpis.push(...(kpisByDivision.get(divId) ?? []));
+    const input = valueStreamToWorkPackageInput(vs, kpis);
+    try {
+      const key = existingKey(undefined, vs.name);
+      const found = byKey.get(key);
+      if (found) {
+        try {
+          const updated = await client.updateWorkPackage(found.id, {
+            description: input.description,
+            type: summaryTypeId != null && found.type?.toLowerCase() !== "summary task" ? String(summaryTypeId) : undefined,
+          });
+          byKey.set(key, updated);
+          vsWpByStreamId.set(vs.id, updated);
+        } catch (e: any) {
+          vsWpByStreamId.set(vs.id, found);
+          result.errors.push(`Update value stream "${vs.name}": ${e.message}`);
+        }
+      } else {
+        const wp = await client.createWorkPackage(openProjectProjectId, {
+          ...input,
+          type: summaryTypeId != null ? String(summaryTypeId) : undefined,
+        });
+        byKey.set(key, wp);
+        vsWpByStreamId.set(vs.id, wp);
+        result.createdValueStreams++;
+      }
+    } catch (e: any) {
+      result.errors.push(`Value stream "${vs.name}": ${e.message}`);
+    }
+  }
+
   for (const p of projects) {
     if (!p.name) continue;
     console.log(`[OpenProjectPush] ${p.name} — created so far: ${result.created + result.createdFeatures + result.createdStories + result.createdMilestones}, errors: ${result.errors.length}`);
@@ -288,20 +386,30 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
         storage.getResources(p.id),
         storage.getRisks(p.id),
       ]);
-      const input = projectToWorkPackageInput(p, { risks, dependencies: deps, resources });
+      const vsWp = p.valueStreamId ? vsWpByStreamId.get(p.valueStreamId) : undefined;
+      const input = projectToWorkPackageInput(p, {
+        risks, dependencies: deps, resources,
+        epic: p.epicId ? epicById.get(p.epicId) : undefined,
+        valueStreamName: p.valueStreamId ? vsById.get(p.valueStreamId)?.name : undefined,
+      });
 
+      // Match the project WP whether it is top-level (legacy pushes) or
+      // already parented under its value stream.
       const projectKey = existingKey(undefined, p.name);
-      const existingProjectWp = byKey.get(projectKey);
+      const parentedKey = vsWp ? existingKey(vsWp.id, p.name) : projectKey;
+      const existingProjectWp = byKey.get(parentedKey) ?? byKey.get(projectKey);
       let projectWp: OpenProjectWorkPackage;
       if (existingProjectWp) {
         result.skippedExisting++;
-        // Refresh the description (OKRs/risks/dependencies/resources) and
-        // promote the type to Epic so the SAFe hierarchy reads correctly.
+        // Refresh the description (OKRs/risks/dependencies/resources), promote
+        // the type to Epic, and parent it under its value stream.
         try {
           projectWp = await client.updateWorkPackage(existingProjectWp.id, {
             description: input.description,
             type: epicTypeId != null && existingProjectWp.type?.toLowerCase() !== "epic" ? String(epicTypeId) : undefined,
+            parentId: vsWp && existingProjectWp.parentId !== vsWp.id ? vsWp.id : undefined,
           });
+          byKey.set(existingKey(projectWp.parentId, p.name), projectWp);
           result.updatedProjects++;
         } catch (e: any) {
           projectWp = existingProjectWp;
@@ -311,8 +419,9 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
         projectWp = await client.createWorkPackage(openProjectProjectId, {
           ...input,
           type: epicTypeId != null ? String(epicTypeId) : undefined,
+          parentId: vsWp?.id,
         });
-        byKey.set(projectKey, projectWp);
+        byKey.set(existingKey(projectWp.parentId, p.name), projectWp);
         result.created++;
       }
 
