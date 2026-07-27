@@ -50,7 +50,11 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        // Truncate response bodies: dumping full JSON payloads grew the
+        // workflow log by ~40 MB/min and broke deployment layer pushes.
+        let body = JSON.stringify(capturedJsonResponse);
+        if (body.length > 120) body = body.slice(0, 119) + "…";
+        logLine += ` :: ${body}`;
       }
 
       log(logLine);
