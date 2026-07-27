@@ -9,7 +9,7 @@
 - [Zero-cost AI via Claude CLI](zero-cost-ai-cli.md) — subscription (no API key): shell out to `claude -p --output-format json` (AntAgent `cli` provider) OR use the skipAi no-AI import path; never use OpenRouter/gateway (they bill).
 - [Active tenant resolution](active-tenant-resolution.md) — "active" = newest applied_at (no flag), and it gets mutated as a side effect; re-validate the target config before any expensive/destructive per-tenant op, never trust an inherited/hardcoded id.
 - [Reactive alert flooding](reactive-alert-flooding.md) — a CLIENT demo loop (agentOrchestrator) simulates random metric values every 60s; de-dup is per-incident in breachAlertPolicy; thresholds aren't the bug.
-- [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; bare `*.sql` ignore rules only match repo root, so nested dumps ship unless explicitly excluded.
+- [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; nested dumps need explicit ignore patterns; unbounded per-tick simulator logging grew workflow logs to 14 GB and broke the layer push (gate behind SIM_VERBOSE).
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — all grounded ceo/cfo/cro writes must filter "Not specified" placeholders (3 paths); KPI panel must fall back from empty flat `kpis` to `division_kpis`.
 - [Value-stream health bands](value-stream-health-bands.md) — health color must be calibrated to real predictability range (~60–80%), not textbook 80–100; over-strict bands force every stream red.
