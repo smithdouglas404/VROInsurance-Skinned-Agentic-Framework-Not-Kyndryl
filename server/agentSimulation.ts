@@ -4,13 +4,6 @@ import { db } from "./db";
 import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 
-// Per-tick simulator chatter is silenced by default: at a 12s interval it
-// grew the workflow log to 14 GB and broke deployment layer pushes.
-// Set SIM_VERBOSE=1 to re-enable for debugging. Startup/stop logs stay on.
-const simLog: typeof console.log = process.env.SIM_VERBOSE
-  ? console.log.bind(console)
-  : () => {};
-
 // Tenant scoping (Task #121): this module runs as a background simulator
 // driven by `setInterval`, with no Express request context. All
 // `getActiveConfigId()` calls below resolve to the *globally* active
@@ -317,7 +310,6 @@ async function rotateEnterpriseRisks(): Promise<void> {
       await db.update(enterpriseRisks)
         .set({ severity: 'high', trend: newTrend })
         .where(eq(enterpriseRisks.id, escalate.id));
-      simLog(`[AgentSimulation] Risk ESCALATED: "${escalate.name}" → high/${newTrend}`);
 
       const activity: InsertAgentActivityLog = {
         eventType: 'detection',
@@ -334,7 +326,6 @@ async function rotateEnterpriseRisks(): Promise<void> {
       await db.update(enterpriseRisks)
         .set({ trend: newTrend })
         .where(eq(enterpriseRisks.id, deescalate.id));
-      simLog(`[AgentSimulation] Risk DE-ESCALATED: "${deescalate.name}" → trend now ${newTrend}`);
 
       const activity: InsertAgentActivityLog = {
         eventType: 'observation',
@@ -350,7 +341,6 @@ async function rotateEnterpriseRisks(): Promise<void> {
       await db.update(enterpriseRisks)
         .set({ severity: 'medium', trend: 'improving' })
         .where(eq(enterpriseRisks.id, shift.id));
-      simLog(`[AgentSimulation] Risk DOWNGRADED: "${shift.name}" → medium/improving`);
 
       const activity: InsertAgentActivityLog = {
         eventType: 'autonomous_action',
@@ -396,7 +386,6 @@ async function maybeCreatePendingAlert(): Promise<void> {
   
   try {
     await storage.createIntervention(intervention);
-    simLog(`[AgentSimulation] Created PENDING alert: ${agent.name} - ${alertTemplate.title}`);
   } catch (error) {
     console.error('[AgentSimulation] Error creating pending alert:', error);
   }
@@ -435,7 +424,6 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   
   try {
     await storage.createIntervention(intervention);
-    simLog(`[AgentSimulation] Created self-approved action: ${agent.name} - ${actionTemplate.action}`);
   } catch (error) {
     console.error('[AgentSimulation] Error creating self-approved intervention:', error);
   }
@@ -492,7 +480,6 @@ async function driftClimateMetrics(): Promise<void> {
       await db.update(climateMetrics)
         .set({ value: next })
         .where(eq(climateMetrics.id, row.id));
-      simLog(`[AgentSimulation] Climate drift: ${row.metricName} ${current} → ${next} ${row.unit || ''}`);
     }
   } catch (error) {
     console.error('[AgentSimulation] Error drifting climate metrics:', error);
@@ -521,7 +508,6 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
     try {
       const activity = generateWorkflowActivity();
       await storage.createAgentActivityLog(activity);
-      simLog(`[AgentSimulation] Generated: ${activity.summary}`);
       
       await maybeCreateSelfApprovedIntervention();
       await maybeCreatePendingAlert();
