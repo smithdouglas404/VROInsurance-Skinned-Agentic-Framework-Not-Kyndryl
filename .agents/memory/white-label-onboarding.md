@@ -108,3 +108,8 @@ When a company has no EDGAR filings, ground from uploaded report PDFs: parse PDF
 ## Long-running ops: detached shell processes get killed
 `nohup`/`setsid` background processes die silently after the shell call returns (empty logs). Drive long work through the RUNNING dev server instead: async job endpoints where they exist, or fire curl with --max-time and let the server finish after the client timeout, then poll the DB for completion markers (applied_at, job status).
 **Why:** two detached onboarding attempts died silently before this was understood; server-side execution survives because the workflow process persists.
+
+## Hierarchy + grounded KPI attach traps (found in density audit)
+- Wizard once wrote division parent_id with an 8-char configId prefix while ids use the full configId — every parent link dangled, so ALL divisions looked like leaves (segments got floor projects, KPI root pick was arbitrary). Fixed in wizard; older tenants may still carry dangling parent_ids — repair with `UPDATE ... parent_id = config_id || substring(parent_id from 9)`.
+- Grounded (10-K/AR) financial KPIs are delete/reinserted on every apply and attached to a "root" division: root now prefers a corporate-named parentless division, and KPIs whose name contains a division name attach there. Multi-root tenants without a Corporate division pile ~150 consolidated KPIs onto an arbitrary segment — give doc-grounded tenants a real "Corporate & Other"-style root segment (with 3 projects + vs/ART/teams in safeHierarchy so its epics associate correctly).
+- **Why:** density bar says every leaf ≥3 projects/≥3 KPIs and ~1 epic/project; wizard epic fallback only covers the first 10 projects — put full epicsData in research so replay regenerates all of them.

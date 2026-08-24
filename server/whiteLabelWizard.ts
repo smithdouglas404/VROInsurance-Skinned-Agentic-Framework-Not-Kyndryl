@@ -3819,7 +3819,9 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
         return current.replace(ext.raw, formatScaled(target));
       };
 
-      const parentSlug = div.parentId ? `${configId.substring(0, 8)}-${div.parentId}` : null;
+      // Must use the FULL configId prefix — child division ids are `${configId}-${slug}`,
+      // so an 8-char prefix creates dangling parent links and every division looks like a leaf.
+      const parentSlug = div.parentId ? `${configId}-${div.parentId}` : null;
       await tx.insert(divisions).values({
         id: scopedDivId,
         configId,

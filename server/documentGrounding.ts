@@ -825,11 +825,29 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   const finKpis = facts.financialKpis || [];
   if (finKpis.length > 0) {
     const divRows = await db
-      .select({ id: divisions.id, parentId: divisions.parentId })
+      .select({ id: divisions.id, name: divisions.name, parentId: divisions.parentId })
       .from(divisions)
       .where(eq(divisions.configId, configId));
     if (divRows.length > 0) {
-      const rootDiv = divRows.find((d) => !d.parentId) || divRows[0];
+      // Consolidated company-level KPIs belong on a corporate-style root when one
+      // exists; otherwise the first parentless division. KPIs whose name mentions a
+      // specific division are attached to that division instead of the root, so a
+      // multi-root hierarchy doesn't pile every scanned KPI on one arbitrary segment.
+      const roots = divRows.filter((d) => !d.parentId);
+      const rootDiv =
+        roots.find((d) => /corporate|group|holdings|consolidated/i.test(d.name || "")) ||
+        roots[0] || divRows[0];
+      const divisionForKpi = (kpiName: string): string => {
+        const n = (kpiName || "").toLowerCase();
+        let best: { id: string; len: number } | null = null;
+        for (const d of divRows) {
+          const dn = (d.name || "").trim().toLowerCase();
+          if (dn.length >= 3 && n.includes(dn) && (!best || dn.length > best.len)) {
+            best = { id: d.id, len: dn.length };
+          }
+        }
+        return best?.id || rootDiv.id;
+      };
       await db.delete(divisionKpis).where(and(
         eq(divisionKpis.configId, configId),
         eq(divisionKpis.source, "grounded-10k"),
@@ -846,7 +864,7 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
         seen.add(key);
         await db.insert(divisionKpis).values({
           id: `${configId}-grounded-kpi-${i + 1}`,
-          divisionId: rootDiv.id,
+          divisionId: divisionForKpi(k.name || ""),
           name: k.name,
           value2023: k.value2023 || null,
           value2024: k.value2024 || null,
