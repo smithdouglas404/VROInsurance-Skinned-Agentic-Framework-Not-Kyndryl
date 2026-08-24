@@ -1011,6 +1011,19 @@ export async function enrichWhiteLabelData(
     console.error(`[QBR] deck replay skipped (non-blocking): ${e.message}`);
   }
 
+  // 10) Depth-fill replay — curated depth data (business cases, VRO business
+  //     metrics, alerts, value-stream detail) cached in grounded_facts.depthFill
+  //     is re-inserted if the purge removed it. No-op for tenants without
+  //     depthFill facts. Credit-free, idempotent, non-blocking.
+  let depthFillRestored = 0;
+  try {
+    const { ensureDepthFillReplay } = await import("./depthFillReplay");
+    const df = await ensureDepthFillReplay(configId);
+    depthFillRestored = df.restored;
+  } catch (e: any) {
+    console.error(`[DepthFill] replay skipped (non-blocking): ${e.message}`);
+  }
+
   // Promote real, sourced leader names from leadershipInsights into ceo/cfo/cro
   // when the 10-K grounding left placeholders ("Not specified in document").
   // Deterministic, no AI.
@@ -1024,6 +1037,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, executivesBackfilled },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, executivesBackfilled },
   };
 }
