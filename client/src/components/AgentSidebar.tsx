@@ -4,7 +4,7 @@ import {
   Shield, Calendar, Users, Sparkles, ChevronRight,
   BarChart3, Building2, Briefcase, PieChart, Upload, Bot, Activity,
   Settings, Network, Zap, PanelLeftClose, PanelLeft, X, Menu, ArrowLeftRight,
-  LayoutGrid, Pin, Plus
+  LayoutGrid, Pin, Plus, ChartNoAxesCombined
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
@@ -44,7 +44,11 @@ export function visibleNavItems(companySlug: string): NavItem[] {
   const hidden = new Set(
     TENANT_HIDDEN_NAV.filter((r) => slug.includes(r.slugIncludes)).flatMap((r) => r.hiddenIds),
   );
-  return coreNavItems.filter((item) => !hidden.has(item.id));
+  const items = coreNavItems.filter((item) => !hidden.has(item.id));
+  if (slug.includes("intact")) {
+    items.splice(1, 0, { id: "delivery-executive", label: "Delivery Executive", icon: ChartNoAxesCombined });
+  }
+  return items;
 }
 
 
@@ -192,6 +196,11 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       closeMobile();
       return;
     }
+    if (itemId === 'delivery-executive') {
+      setLocation('/delivery-executive');
+      closeMobile();
+      return;
+    }
     if (itemId === 'vro-framework') {
       setLocation('/vro-framework');
       closeMobile();
@@ -206,7 +215,7 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
 
   const renderNavButton = (item: NavItem) => {
     const Icon = item.icon;
-    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'vro-framework': '/vro-framework' };
+    const routeMap: Record<string, string> = { 'ingestion': '/ingestion', 'agent-command': '/command-center', 'operational-health': '/operational-health', 'aiops-observability': '/aiops-observability', 'delivery-executive': '/delivery-executive', 'vro-framework': '/vro-framework' };
     const isItemActive = routeMap[item.id] ? location.startsWith(routeMap[item.id]) : (activeTab === item.id && isOnDashboard);
     const activeClass = "bg-[var(--color-brand-primary)] text-white";
     

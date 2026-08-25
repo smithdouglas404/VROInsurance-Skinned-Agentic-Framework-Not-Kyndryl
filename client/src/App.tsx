@@ -49,6 +49,7 @@ import WhiteLabelWizardPage from "@/pages/WhiteLabelWizardPage";
 import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
 import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
+import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
 
 function Router() {
   return (
@@ -80,6 +81,7 @@ function Router() {
       <Route path="/command-center" component={AgentCommandCenterPage} />
       <Route path="/operational-health" component={OperationalHealthPage} />
       <Route path="/aiops-observability" component={AiopsObservabilityPage} />
+      <Route path="/delivery-executive" component={DeliveryExecutivePage} />
       <Route path="/mcp-config" component={MCPConfigPage} />
       <Route path="/settings" component={SettingsPage} />
       <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
