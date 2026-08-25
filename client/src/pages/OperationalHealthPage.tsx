@@ -17,6 +17,7 @@ import { PreDeployGateCard } from "@/components/PreDeployGateCard";
 import { MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { toast } from "sonner";
+import { tenantFetch } from "@/lib/queryClient";
 import type { Service, ServiceDependency, Incident, AgentMessage } from "@shared/schema";
 import type { ReactNode } from "react";
 import type { BlastRadius } from "../../../server/observabilityAgent";
@@ -65,7 +66,7 @@ export default function OperationalHealthPage() {
   const { data: topology, isLoading } = useQuery<{ services: Service[]; dependencies: ServiceDependency[] }>({
     queryKey: ["/api/observability/services"],
     queryFn: async () => {
-      const r = await fetch("/api/observability/services");
+      const r = await tenantFetch("/api/observability/services");
       if (!r.ok) return { services: [], dependencies: [] };
       return r.json();
     },
@@ -79,7 +80,7 @@ export default function OperationalHealthPage() {
     queryKey: ["/api/observability/blast-radius", selectedServiceId],
     enabled: !!selectedServiceId,
     queryFn: async () => {
-      const r = await fetch(`/api/observability/blast-radius/${selectedServiceId}`);
+      const r = await tenantFetch(`/api/observability/blast-radius/${selectedServiceId}`);
       if (!r.ok) throw new Error();
       return r.json();
     },
@@ -88,7 +89,7 @@ export default function OperationalHealthPage() {
   const { data: incidentsData } = useQuery<{ incidents: Incident[] }>({
     queryKey: ["/api/observability/incidents"],
     queryFn: async () => {
-      const r = await fetch("/api/observability/incidents");
+      const r = await tenantFetch("/api/observability/incidents");
       if (!r.ok) return { incidents: [] };
       return r.json();
     },
@@ -99,7 +100,7 @@ export default function OperationalHealthPage() {
 
   const seedMutation = useMutation({
     mutationFn: async () => {
-      const r = await fetch("/api/observability/seed", { method: "POST" });
+      const r = await tenantFetch("/api/observability/seed", { method: "POST" });
       if (!r.ok) throw new Error("Seed failed");
       return r.json();
     },
@@ -353,7 +354,7 @@ function PredictiveRiskSection() {
   const { data: warningsData, isLoading: loadingW } = useQuery<{ warnings: EarlyWarning[] }>({
     queryKey: ['/api/predictive-risk/early-warnings'],
     queryFn: async () => {
-      const r = await fetch('/api/predictive-risk/early-warnings');
+      const r = await tenantFetch('/api/predictive-risk/early-warnings');
       if (!r.ok) return { warnings: [] };
       return r.json();
     },
@@ -362,7 +363,7 @@ function PredictiveRiskSection() {
   const { data: impactsData, isLoading: loadingI } = useQuery<{ impacts: ProjectImpact[] }>({
     queryKey: ['/api/predictive-risk/project-impact'],
     queryFn: async () => {
-      const r = await fetch('/api/predictive-risk/project-impact');
+      const r = await tenantFetch('/api/predictive-risk/project-impact');
       if (!r.ok) return { impacts: [] };
       return r.json();
     },
@@ -379,7 +380,7 @@ function PredictiveRiskSection() {
   const { data: projectsListData } = useQuery<{ projects: Array<{ id: string }> }>({
     queryKey: ['/api/projects-lite-for-tracked-count'],
     queryFn: async () => {
-      const r = await fetch('/api/projects');
+      const r = await tenantFetch('/api/projects');
       if (!r.ok) return { projects: [] };
       const j = await r.json();
       return { projects: Array.isArray(j) ? j : (j.projects ?? []) };
@@ -391,7 +392,7 @@ function PredictiveRiskSection() {
 
   const promote = useMutation({
     mutationFn: async () => {
-      const r = await fetch('/api/predictive-risk/promote-to-interventions', { method: 'POST' });
+      const r = await tenantFetch('/api/predictive-risk/promote-to-interventions', { method: 'POST' });
       if (!r.ok) throw new Error('Failed to promote');
       return r.json() as Promise<{ created: number; scannedWarnings: number }>;
     },
@@ -634,7 +635,7 @@ function DoraAndGateSection() {
   const { data: projects = [] } = useQuery<Array<{ id: string; name: string }>>({
     queryKey: ['/api/projects'],
     queryFn: async () => {
-      const r = await fetch('/api/projects');
+      const r = await tenantFetch('/api/projects');
       if (!r.ok) return [];
       const arr = await r.json();
       return Array.isArray(arr) ? arr : [];
@@ -649,7 +650,7 @@ function DoraAndGateSection() {
     queryKey: ['/api/observability/telemetry', projectId],
     enabled: !!projectId,
     queryFn: async () => {
-      const r = await fetch(`/api/observability/telemetry/${projectId}`);
+      const r = await tenantFetch(`/api/observability/telemetry/${projectId}`);
       if (!r.ok) return null;
       return await r.json();
     },
@@ -747,7 +748,7 @@ function IncidentComposerSheet({
 
   const create = useMutation({
     mutationFn: async () => {
-      const r = await fetch("/api/observability/simulate-incident", {
+      const r = await tenantFetch("/api/observability/simulate-incident", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ serviceId, severity, symptom, attackType }),
       });
@@ -824,7 +825,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
     queryKey: ["/api/observability/incidents", incidentId],
     enabled: !!incidentId,
     queryFn: async () => {
-      const r = await fetch(`/api/observability/incidents/${incidentId}`);
+      const r = await tenantFetch(`/api/observability/incidents/${incidentId}`);
       if (!r.ok) throw new Error();
       return r.json();
     },
@@ -836,7 +837,7 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
 
   const resolve = useMutation({
     mutationFn: async () => {
-      const r = await fetch(`/api/observability/incidents/${incidentId}/resolve`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const r = await tenantFetch(`/api/observability/incidents/${incidentId}/resolve`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       if (!r.ok) throw new Error();
       return r.json();
     },
@@ -940,7 +941,7 @@ function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: 
   const queryClient = useQueryClient();
   const startBridge = useMutation({
     mutationFn: async () => {
-      const r = await fetch(`/api/observability/incidents/${incident.id}/start-bridge`, { method: 'POST' });
+      const r = await tenantFetch(`/api/observability/incidents/${incident.id}/start-bridge`, { method: 'POST' });
       if (!r.ok) throw new Error('Failed to start bridge');
       return r.json();
     },

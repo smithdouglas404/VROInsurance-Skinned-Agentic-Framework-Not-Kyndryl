@@ -427,9 +427,13 @@ function buildUtilizationSparkline(timestamps: number[], now: number = Date.now(
 export function computeBusinessCaseAiops(input: ComputeInput): BusinessCaseAiops {
   const { businessCaseId, linkedProjectNames, projects, services, incidents, deployGates } = input;
 
-  // Match linked_projects (case-insensitive name → project) to find project IDs.
+  // linked_projects exists in both legacy name-based and newer ID-based data.
+  // Resolve either representation so valid project links do not disappear.
   const nameSet = new Set(linkedProjectNames.map(n => n.trim().toLowerCase()).filter(Boolean));
-  const matchedProjects = projects.filter(p => nameSet.has((p.name || '').trim().toLowerCase()));
+  const matchedProjects = projects.filter(p =>
+    nameSet.has((p.name || '').trim().toLowerCase()) ||
+    nameSet.has((p.id || '').trim().toLowerCase()),
+  );
   const projectIds = new Set(matchedProjects.map(p => p.id));
 
   // Heuristic linkage (per task spec): a service is "linked" if EITHER

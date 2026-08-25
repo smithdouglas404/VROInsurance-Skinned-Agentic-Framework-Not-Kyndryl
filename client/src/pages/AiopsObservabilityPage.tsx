@@ -33,6 +33,7 @@ import { AgentSidebar, MobileMenuButton } from "@/components/AgentSidebar";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { cn } from "@/lib/utils";
+import { tenantFetch } from "@/lib/queryClient";
 import type {
   AiopsResourceAllocation, AiopsAutomation, AiopsValueManagement, AiopsGovernance,
   AiopsUtilizationCell, AiopsGovernanceTile,
@@ -52,7 +53,7 @@ function useAiops<T>(path: string, key: string) {
   return useQuery<T>({
     queryKey: ["aiops", key],
     queryFn: async () => {
-      const r = await fetch(`/api/aiops/${path}`);
+      const r = await tenantFetch(`/api/aiops/${path}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
@@ -113,7 +114,7 @@ function AgentBadges({ agentIds, label = "Feeds" }: { agentIds: Array<keyof type
 function EmptyState({ message }: { message: string }) {
   const seedNow = async () => {
     try {
-      const res = await fetch('/api/observability/seed', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const res = await tenantFetch('/api/observability/seed', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
       if (res.ok) window.location.reload();
     } catch {
       // user can still navigate to operational-health

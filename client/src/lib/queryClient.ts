@@ -50,6 +50,14 @@ function tenantHeaders(base?: Record<string, string>): Record<string, string> {
   return h;
 }
 
+/** Drop-in fetch wrapper for pages that need custom Response handling. */
+export function tenantFetch(url: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const existing = new Headers(init.headers);
+  const id = resolveOutboundTenantId();
+  if (id) existing.set("x-config-id", id);
+  return fetch(url, { ...init, headers: existing, credentials: init.credentials ?? "include" });
+}
+
 export async function apiRequest(
   method: string,
   url: string,
