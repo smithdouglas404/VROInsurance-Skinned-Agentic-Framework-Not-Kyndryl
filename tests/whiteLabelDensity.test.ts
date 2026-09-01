@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  completeProjectMetrics,
   densityTopUp,
   DENSITY_TARGETS,
   leafDivisionIds,
@@ -86,6 +87,101 @@ test("leafDivisionIds: a leaf segment with no children still counts as an anchor
   assert.ok(leaves.has("child"));
   assert.ok(leaves.has("seg-leaf"));
   assert.ok(!leaves.has("seg-parent"));
+});
+
+test("completeProjectMetrics fills every zero/missing financial and delivery value", () => {
+  const result = completeProjectMetrics({
+    id: "tenant-project-a",
+    status: "active",
+    budgetTotal: "0",
+    budgetSpent: null,
+    expectedRoi: "0%",
+    roiValue: null,
+    scopeTotal: 0,
+    scopeDelivered: 0,
+    deliverablesTotal: 0,
+    deliverablesDone: 0,
+    velocity: "0",
+    predictability: null,
+    flowEfficiency: "0%",
+  });
+
+  for (const [key, value] of Object.entries(result)) {
+    assert.ok(value > 0, `${key} must be positive`);
+  }
+  assert.ok(result.budgetSpent <= result.budgetTotal);
+  assert.ok(result.scopeDelivered <= result.scopeTotal);
+  assert.ok(result.deliverablesDone <= result.deliverablesTotal);
+  assert.ok(result.realizedRoi <= result.expectedRoi);
+});
+
+test("completeProjectMetrics is stable but varied across project rows", () => {
+  const first = completeProjectMetrics({ id: "tenant-project-a", status: "active" });
+  const replay = completeProjectMetrics({ id: "tenant-project-a", status: "active" });
+  const second = completeProjectMetrics({ id: "tenant-project-b", status: "active" });
+
+  assert.deepEqual(first, replay);
+  assert.notDeepEqual(first, second);
+});
+
+test("completeProjectMetrics repairs positive but implausible values", () => {
+  const result = completeProjectMetrics({
+    id: "tenant-project-extreme",
+    status: "active",
+    budgetTotal: "99999",
+    budgetSpent: "88888",
+    expectedRoi: "999%",
+    roiValue: "500%",
+    scopeTotal: 999999,
+    scopeDelivered: 888888,
+    deliverablesTotal: 9999,
+    deliverablesDone: 8888,
+    velocity: "9999",
+    predictability: "300%",
+    flowEfficiency: "900%",
+  });
+
+  assert.ok(result.budgetTotal <= 500);
+  assert.ok(result.budgetSpent <= result.budgetTotal);
+  assert.ok(result.expectedRoi <= 80);
+  assert.ok(result.realizedRoi <= result.expectedRoi);
+  assert.ok(result.scopeTotal <= 5000);
+  assert.ok(result.scopeDelivered <= result.scopeTotal);
+  assert.ok(result.deliverablesTotal <= 200);
+  assert.ok(result.deliverablesDone <= result.deliverablesTotal);
+  assert.ok(result.velocity <= 200);
+  assert.ok(result.predictability <= 100);
+  assert.ok(result.flowEfficiency <= 85);
+});
+
+test("completeProjectMetrics preserves plausible curated project values", () => {
+  const result = completeProjectMetrics({
+    id: "tenant-project-curated",
+    status: "active",
+    budgetTotal: "42.5",
+    budgetSpent: "18.4",
+    expectedRoi: "24%",
+    roiValue: "8.5%",
+    scopeTotal: 240,
+    scopeDelivered: 98,
+    deliverablesTotal: 18,
+    deliverablesDone: 7,
+    velocity: "41",
+    predictability: "79%",
+    flowEfficiency: "48%",
+  });
+
+  assert.equal(result.budgetTotal, 42.5);
+  assert.equal(result.budgetSpent, 18.4);
+  assert.equal(result.expectedRoi, 24);
+  assert.equal(result.realizedRoi, 8.5);
+  assert.equal(result.scopeTotal, 240);
+  assert.equal(result.scopeDelivered, 98);
+  assert.equal(result.deliverablesTotal, 18);
+  assert.equal(result.deliverablesDone, 7);
+  assert.equal(result.velocity, 41);
+  assert.equal(result.predictability, 79);
+  assert.equal(result.flowEfficiency, 48);
 });
 
 test("project floor: divisions below the floor are topped up to exactly the floor", () => {

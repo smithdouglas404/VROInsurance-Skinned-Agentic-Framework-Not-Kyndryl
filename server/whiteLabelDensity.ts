@@ -72,6 +72,42 @@ export function densityTopUp(current: number, min: number, target: number): numb
   return Math.max(0, target - current);
 }
 
+export interface CompleteProjectMetricsInput {
+  id: string;
+  status?: string | null;
+  budgetTotal?: string | null;
+  budgetSpent?: string | null;
+  expectedRoi?: string | null;
+  roiValue?: string | null;
+  scopeTotal?: number | null;
+  scopeDelivered?: number | null;
+  deliverablesTotal?: number | null;
+  deliverablesDone?: number | null;
+  velocity?: string | null;
+  predictability?: string | null;
+  flowEfficiency?: string | null;
+}
+
+export interface CompleteProjectMetricsResult {
+  budgetTotal: number;
+  budgetSpent: number;
+  expectedRoi: number;
+  realizedRoi: number;
+  scopeTotal: number;
+  scopeDelivered: number;
+  deliverablesTotal: number;
+  deliverablesDone: number;
+  velocity: number;
+  predictability: number;
+  flowEfficiency: number;
+  capitalex: number;
+  opex: number;
+  contingency: number;
+  npv: number;
+  irr: number;
+  paybackMonths: number;
+}
+
 /**
  * Pure: given a tenant's divisions, return the ids of the LEAF operating units —
  * divisions that are NOT a parent of any other division. Projects anchor here,
@@ -101,6 +137,97 @@ function hashStr(s: string): number {
 const pick = <T>(arr: readonly T[], seed: string): T => arr[hashStr(seed) % arr.length];
 const numFrom = (seed: string, lo: number, hi: number): number =>
   lo + (hashStr(seed) % (hi - lo + 1));
+const decimalFrom = (seed: string, loTenths: number, hiTenths: number): number =>
+  numFrom(seed, loTenths, hiTenths) / 10;
+
+const positiveNumber = (value: unknown): number | null => {
+  const parsed = Number.parseFloat(String(value ?? "").replace(/[^0-9.-]/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+const plausibleNumber = (value: unknown, min: number, max: number): number | null => {
+  const parsed = positiveNumber(value);
+  return parsed != null && parsed >= min && parsed <= max ? parsed : null;
+};
+
+/**
+ * Produce a complete, non-zero, internally consistent modeled metric set for a
+ * project. Existing plausible values win; only missing/zero values are filled.
+ * The project id makes every generated value stable while avoiding repeated
+ * cookie-cutter numbers across rows.
+ */
+export function completeProjectMetrics(
+  project: CompleteProjectMetricsInput,
+): CompleteProjectMetricsResult {
+  const seed = project.id;
+  const status = (project.status || "active").toLowerCase().trim();
+  const baseProgress =
+    status === "completed"
+      ? numFrom(`${seed}:progress`, 94, 100)
+      : status === "planning"
+        ? numFrom(`${seed}:progress`, 8, 24)
+        : status === "at-risk" || status === "delayed" || status === "critical"
+          ? numFrom(`${seed}:progress`, 28, 52)
+          : numFrom(`${seed}:progress`, 42, 76);
+  const progress = baseProgress / 100;
+
+  const budgetTotal = plausibleNumber(project.budgetTotal, 0.5, 500) ?? decimalFrom(`${seed}:budget`, 65, 1450);
+  const currentSpent = plausibleNumber(project.budgetSpent, 0.1, budgetTotal);
+  const budgetSpent = Math.min(
+    budgetTotal,
+    currentSpent ?? Math.max(0.1, budgetTotal * progress * decimalFrom(`${seed}:burn`, 88, 106) / 10),
+  );
+  const expectedRoi = plausibleNumber(project.expectedRoi, 3, 80) ?? decimalFrom(`${seed}:expected-roi`, 115, 385);
+  const currentRealizedRoi = plausibleNumber(
+    project.roiValue,
+    0.1,
+    expectedRoi * (status === "completed" ? 1.2 : 1),
+  );
+  const realizedRoi = Math.min(
+    expectedRoi * (status === "completed" ? 1.08 : 0.92),
+    currentRealizedRoi ?? Math.max(0.1, expectedRoi * progress * decimalFrom(`${seed}:roi-progress`, 62, 88) / 10),
+  );
+
+  const scopeTotal = Math.round(
+    plausibleNumber(project.scopeTotal, 5, 5000) ?? numFrom(`${seed}:scope`, 72, 420),
+  );
+  const currentScopeDelivered = plausibleNumber(project.scopeDelivered, 1, scopeTotal);
+  const scopeDelivered = Math.min(
+    scopeTotal,
+    Math.max(1, Math.round(currentScopeDelivered ?? scopeTotal * progress)),
+  );
+  const deliverablesTotal = Math.round(
+    plausibleNumber(project.deliverablesTotal, 2, 200) ?? numFrom(`${seed}:deliverables`, 8, 24),
+  );
+  const currentDeliverablesDone = plausibleNumber(project.deliverablesDone, 1, deliverablesTotal);
+  const deliverablesDone = Math.min(
+    deliverablesTotal,
+    Math.max(1, Math.round(currentDeliverablesDone ?? deliverablesTotal * progress)),
+  );
+
+  const capitalex = budgetTotal * numFrom(`${seed}:capex-share`, 48, 62) / 100;
+  const contingency = budgetTotal * numFrom(`${seed}:contingency-share`, 7, 12) / 100;
+  const opex = Math.max(0.1, budgetTotal - capitalex - contingency);
+
+  return {
+    budgetTotal: Math.round(budgetTotal * 10) / 10,
+    budgetSpent: Math.round(budgetSpent * 10) / 10,
+    expectedRoi: Math.round(expectedRoi * 10) / 10,
+    realizedRoi: Math.round(realizedRoi * 10) / 10,
+    scopeTotal,
+    scopeDelivered,
+    deliverablesTotal,
+    deliverablesDone,
+    velocity: plausibleNumber(project.velocity, 5, 200) ?? numFrom(`${seed}:velocity`, 24, 62),
+    predictability: plausibleNumber(project.predictability, 35, 100) ?? numFrom(`${seed}:predictability`, status === "at-risk" ? 58 : 68, status === "at-risk" ? 76 : 94),
+    flowEfficiency: plausibleNumber(project.flowEfficiency, 15, 85) ?? numFrom(`${seed}:flow`, status === "at-risk" ? 28 : 38, status === "at-risk" ? 46 : 66),
+    capitalex: Math.round(capitalex * 10) / 10,
+    opex: Math.round(opex * 10) / 10,
+    contingency: Math.round(contingency * 10) / 10,
+    npv: Math.round(budgetTotal * (expectedRoi / 100) * decimalFrom(`${seed}:npv-horizon`, 18, 32) * 10) / 10,
+    irr: Math.round(decimalFrom(`${seed}:irr`, 118, 342) * 10) / 10,
+    paybackMonths: numFrom(`${seed}:payback`, 16, 46),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Content pools (mirror the flagship distributions). Templated but varied —
@@ -324,6 +451,68 @@ const INITIATIVE_POOL = [
     status: "planning",
     objective: "Modernize controls and ESG/regulatory reporting",
     outcome: "Stronger compliance and transparent reporting",
+  },
+] as const;
+const INSURANCE_INITIATIVE_POOL = [
+  {
+    suffix: "Underwriting Workbench Modernization",
+    status: "active",
+    objective: "Unify risk selection, pricing evidence and referral workflows",
+    outcome: "Faster underwriting decisions with stronger portfolio controls",
+  },
+  {
+    suffix: "Broker Quote-to-Bind Enablement",
+    status: "active",
+    objective: "Streamline broker submission, quote and bind journeys",
+    outcome: "Higher digital placement conversion and lower handling effort",
+  },
+  {
+    suffix: "Claims Intake & Triage Transformation",
+    status: "active",
+    objective: "Digitize first notice of loss and automate claims triage",
+    outcome: "Shorter claims cycle time and improved customer outcomes",
+  },
+  {
+    suffix: "Policy Servicing Automation",
+    status: "active",
+    objective: "Automate endorsements, renewals and policy servicing controls",
+    outcome: "Reduced rework and faster broker and customer service",
+  },
+  {
+    suffix: "Pricing & Exposure Analytics",
+    status: "active",
+    objective: "Improve pricing insight and accumulation monitoring",
+    outcome: "Stronger risk-adjusted growth and portfolio visibility",
+  },
+  {
+    suffix: "Fraud & Claims Leakage Reduction",
+    status: "at-risk",
+    objective: "Strengthen fraud detection and claims leakage controls",
+    outcome: "Lower avoidable claims cost with fair customer treatment",
+  },
+  {
+    suffix: "Regulatory Reporting Controls",
+    status: "planning",
+    objective: "Automate evidence, lineage and regulatory reporting workflows",
+    outcome: "More reliable compliance reporting and audit readiness",
+  },
+  {
+    suffix: "Customer Self-Service & Retention",
+    status: "active",
+    objective: "Improve digital servicing and retention journeys",
+    outcome: "Higher self-service adoption and customer retention",
+  },
+  {
+    suffix: "Core Platform Resilience",
+    status: "at-risk",
+    objective: "Modernize core insurance platforms and resilience controls",
+    outcome: "More reliable change delivery and lower operational risk",
+  },
+  {
+    suffix: "Insurance Data & AI Enablement",
+    status: "planning",
+    objective: "Establish governed insurance data products and AI services",
+    outcome: "Faster analytics delivery with controlled AI adoption",
   },
 ] as const;
 const PROJ_PRIORITY = ["high", "high", "medium", "medium", "low"] as const;
@@ -792,6 +981,156 @@ export interface ProjectFloorResult {
 }
 
 /**
+ * Ensure every project has complete non-zero delivery and financial metrics.
+ * Values are explicitly modeled portfolio telemetry: deterministic, varied by
+ * project, currency-aware, and internally consistent.
+ */
+export async function ensureProjectDataCompleteness(
+  configId: string,
+): Promise<{ projectsUpdated: number; financialsUpserted: number; generatedProjectsRenamed: number }> {
+  if (process.env.SKIP_DENSITY_FILL === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
+    return { projectsUpdated: 0, financialsUpserted: 0, generatedProjectsRenamed: 0 };
+  }
+
+  return db.transaction(async (tx) => {
+    const rows = await tx.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+    const existingFinancials = await tx
+      .select()
+      .from(projectFinancialsTable)
+      .where(eq(projectFinancialsTable.configId, configId));
+    const financialByProject = new Map(existingFinancials.map((row) => [row.projectId, row]));
+    const divisions = await tx
+      .select({ id: divisionsTable.id, name: divisionsTable.name })
+      .from(divisionsTable)
+      .where(eq(divisionsTable.configId, configId));
+    const divisionNames = new Map(divisions.map((division) => [division.id, division.name]));
+    const config = await tx
+      .select({ industry: whiteLabelConfigs.industry })
+      .from(whiteLabelConfigs)
+      .where(eq(whiteLabelConfigs.id, configId));
+    const initiativePool = /insurance|insurer|property.*casualty/i.test(config[0]?.industry ?? "")
+      ? INSURANCE_INITIATIVE_POOL
+      : INITIATIVE_POOL;
+    let projectsUpdated = 0;
+    let financialsUpserted = 0;
+    let generatedProjectsRenamed = 0;
+    const usedGeneratedNames = new Set<string>();
+
+    for (const project of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
+      const generatedMatch = project.id.match(/-segproj-(\d+)$/);
+      let generatedProjectCopy: { name: string; description: string } | undefined;
+      if (generatedMatch && project.divisionId) {
+        const divisionName = divisionNames.get(project.divisionId) ?? "Enterprise";
+        const namePrefix = themeOf(divisionName);
+        const offset = hashStr(`${project.id}:initiative-offset`) % initiativePool.length;
+        let initiative = initiativePool[offset];
+        let candidateName = `${namePrefix} ${initiative.suffix}`;
+        for (let step = 0; step < initiativePool.length; step++) {
+          const candidate = initiativePool[(offset + step) % initiativePool.length];
+          const nextName = `${namePrefix} ${candidate.suffix}`;
+          if (!usedGeneratedNames.has(nextName.toLowerCase())) {
+            initiative = candidate;
+            candidateName = nextName;
+            break;
+          }
+        }
+        if (usedGeneratedNames.has(candidateName.toLowerCase())) {
+          const sameDivisionCount = [...usedGeneratedNames].filter((name) =>
+            name.startsWith(`${namePrefix.toLowerCase()} `),
+          ).length;
+          candidateName = `${candidateName} — Wave ${Math.floor(sameDivisionCount / initiativePool.length) + 2}`;
+          while (usedGeneratedNames.has(candidateName.toLowerCase())) {
+            candidateName = `${candidateName}A`;
+          }
+        }
+        generatedProjectCopy = {
+          name: candidateName,
+          description: `${initiative.objective} for ${divisionName}. Modeled portfolio initiative; financial and delivery values are planning telemetry, not reported company results.`,
+        };
+        usedGeneratedNames.add(generatedProjectCopy.name.toLowerCase());
+        generatedProjectsRenamed++;
+      }
+      // Generated floor projects contain modeled telemetry by definition. Rebuild
+      // their metrics from the stable project id so legacy repeated seed values do
+      // not survive remediation. Curated/researched projects preserve good values.
+      const modeled = completeProjectMetrics(
+        generatedMatch
+          ? {
+              id: project.id,
+              status: project.status,
+            }
+          : project,
+      );
+      await tx
+        .update(projectsTable)
+        .set({
+          ...generatedProjectCopy,
+          budgetTotal: String(modeled.budgetTotal),
+          budgetSpent: String(modeled.budgetSpent),
+          expectedRoi: `${modeled.expectedRoi}%`,
+          roiValue: `${modeled.realizedRoi}%`,
+          scopeTotal: modeled.scopeTotal,
+          scopeDelivered: modeled.scopeDelivered,
+          deliverablesTotal: modeled.deliverablesTotal,
+          deliverablesDone: modeled.deliverablesDone,
+          velocity: String(modeled.velocity),
+          predictability: `${modeled.predictability}%`,
+          flowEfficiency: `${modeled.flowEfficiency}%`,
+        })
+        .where(and(eq(projectsTable.id, project.id), eq(projectsTable.configId, configId)));
+      projectsUpdated++;
+
+      const existingFinancial = generatedMatch ? undefined : financialByProject.get(project.id);
+      const existingCapex = positiveNumber(existingFinancial?.capitalex);
+      const existingOpex = positiveNumber(existingFinancial?.opex);
+      const existingContingency = positiveNumber(existingFinancial?.contingency);
+      const existingCostTotal = (existingCapex ?? 0) + (existingOpex ?? 0) + (existingContingency ?? 0);
+      const existingCostMixIsPlausible =
+        existingCapex != null &&
+        existingOpex != null &&
+        existingContingency != null &&
+        existingCostTotal >= modeled.budgetTotal * 0.97 &&
+        existingCostTotal <= modeled.budgetTotal * 1.03 &&
+        existingCapex / existingCostTotal >= 0.2 &&
+        existingCapex / existingCostTotal <= 0.8 &&
+        existingContingency / existingCostTotal >= 0.03 &&
+        existingContingency / existingCostTotal <= 0.2;
+      const existingNpv = positiveNumber(existingFinancial?.npv);
+      const existingIrr = positiveNumber(existingFinancial?.irr);
+      const existingPayback = positiveNumber(existingFinancial?.paybackMonths);
+      const financialValues = {
+        projectId: project.id,
+        configId,
+        capitalex: String(existingCostMixIsPlausible ? existingCapex : modeled.capitalex),
+        opex: String(existingCostMixIsPlausible ? existingOpex : modeled.opex),
+        contingency: String(existingCostMixIsPlausible ? existingContingency : modeled.contingency),
+        npv: String(existingNpv != null && existingNpv <= modeled.budgetTotal * 4 ? existingNpv : modeled.npv),
+        irr: `${existingIrr != null && existingIrr >= 5 && existingIrr <= 60 ? existingIrr : modeled.irr}%`,
+        paybackMonths: String(existingPayback != null && existingPayback >= 6 && existingPayback <= 84 ? existingPayback : modeled.paybackMonths),
+      };
+      await tx
+        .insert(projectFinancialsTable)
+        .values(financialValues)
+        .onConflictDoUpdate({
+          target: projectFinancialsTable.projectId,
+          set: {
+            capitalex: financialValues.capitalex,
+            opex: financialValues.opex,
+            contingency: financialValues.contingency,
+            npv: financialValues.npv,
+            irr: financialValues.irr,
+            paybackMonths: financialValues.paybackMonths,
+            configId,
+          },
+        });
+      financialsUpserted++;
+    }
+
+    return { projectsUpdated, financialsUpserted, generatedProjectsRenamed };
+  });
+}
+
+/**
  * Ensure every OPERATING (leaf) division anchors at least
  * `PROJECTS_PER_DIVISION_FLOOR` projects, generating the deficit as
  * deterministic, currency-aware, industry-typical transformation initiatives.
@@ -820,10 +1159,13 @@ export async function ensureSegmentProjectFloor(
   const leaves = leafDivisionIds(divs);
 
   const cfg = await db
-    .select({ currency: whiteLabelConfigs.currency })
+    .select({ currency: whiteLabelConfigs.currency, industry: whiteLabelConfigs.industry })
     .from(whiteLabelConfigs)
     .where(eq(whiteLabelConfigs.id, configId));
   const sym = getCurrencySymbolForCode(cfg[0]?.currency ?? "USD");
+  const initiativePool = /insurance|insurer|property.*casualty/i.test(cfg[0]?.industry ?? "")
+    ? INSURANCE_INITIATIVE_POOL
+    : INITIATIVE_POOL;
 
   // Existing project counts per division.
   const projRows = await db
@@ -836,7 +1178,7 @@ export async function ensureSegmentProjectFloor(
 
   const result: ProjectFloorResult = { ...empty };
 
-  for (const d of divs) {
+  for (const d of [...divs].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!leaves.has(d.id)) continue; // skip segment/container divisions
     const have = projByDiv.get(d.id) ?? 0;
     const add = densityTopUp(have, floor, floor);
@@ -845,7 +1187,8 @@ export async function ensureSegmentProjectFloor(
 
     for (let i = 0; i < add; i++) {
       const idx = have + i;
-      const tmpl = INITIATIVE_POOL[idx % INITIATIVE_POOL.length];
+      const divisionOffset = hashStr(`${d.id}:initiative-offset`) % initiativePool.length;
+      const tmpl = initiativePool[(divisionOffset + idx) % initiativePool.length];
       const seed = `${d.id}:proj:${idx}`;
       const status = tmpl.status;
       const projectId = `${d.id}-segproj-${idx}`;
@@ -862,7 +1205,7 @@ export async function ensureSegmentProjectFloor(
         .values({
           id: projectId,
           name: `${themeOf(d.name)} ${tmpl.suffix}`,
-          description: `${tmpl.suffix} for the ${d.name} division — ${tmpl.objective.toLowerCase()}. Industry-typical transformation initiative.`,
+          description: `${tmpl.objective} for ${d.name}. Modeled portfolio initiative; financial and delivery values are planning telemetry, not reported company results.`,
           status,
           divisionId: d.id,
           priority: pick(PROJ_PRIORITY, seed),

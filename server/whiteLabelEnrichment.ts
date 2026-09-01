@@ -1024,6 +1024,19 @@ export async function enrichWhiteLabelData(
     console.error(`[DepthFill] replay skipped (non-blocking): ${e.message}`);
   }
 
+  // 12) Final metric completeness — depth replay can add or restore projects
+  //     after the earlier realism/density passes. Guarantee every current
+  //     project has varied, non-zero, internally consistent modeled delivery
+  //     and financial metrics, including exactly one complete financial row.
+  let projectMetricsCompleted = 0;
+  let projectFinancialsCompleted = 0;
+  let generatedProjectsRenamed = 0;
+  const { ensureProjectDataCompleteness } = await import("./whiteLabelDensity");
+  const completed = await ensureProjectDataCompleteness(configId);
+  projectMetricsCompleted = completed.projectsUpdated;
+  projectFinancialsCompleted = completed.financialsUpserted;
+  generatedProjectsRenamed = completed.generatedProjectsRenamed;
+
   // Promote real, sourced leader names from leadershipInsights into ceo/cfo/cro
   // when the 10-K grounding left placeholders ("Not specified in document").
   // Deterministic, no AI.
@@ -1037,6 +1050,6 @@ export async function enrichWhiteLabelData(
   }
 
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, executivesBackfilled },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled },
   };
 }
