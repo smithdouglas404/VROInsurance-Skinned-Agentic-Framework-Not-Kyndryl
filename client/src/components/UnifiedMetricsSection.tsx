@@ -10,6 +10,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
+import { tenantFetch } from "@/lib/queryClient";
+import { useSectionLayout } from "@/hooks/useSectionLayout";
+import { SectionLayoutControls } from "@/components/SectionLayoutControls";
 
 interface DashboardMetric {
   id: string;
@@ -224,13 +228,17 @@ interface UnifiedMetricsSectionProps {
 }
 
 export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProps) {
+  const config = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
+  const { widgets } = useSectionLayout("delivery");
   const prevMetricsRef = useRef<Record<string, number>>({});
   const [prevValues, setPrevValues] = useState<Record<string, number>>({});
 
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardMetricsResponse>({
-    queryKey: ['dashboard-metrics'],
+    queryKey: ['dashboard-metrics', config.id],
+    enabled: resolved,
     queryFn: async () => {
-      const res = await fetch('/api/dashboard-metrics');
+      const res = await tenantFetch('/api/dashboard-metrics', { headers: { "x-config-id": config.id } });
       if (!res.ok) throw new Error('Failed to fetch dashboard metrics');
       return res.json();
     },
@@ -269,6 +277,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
   }, [isError, refetch]);
 
   const pmoMetrics = data?.pmo || [];
+  const metricById = new Map(pmoMetrics.map(metric => [metric.id, metric]));
   const lastUpdate = data?.timestamp ? new Date(data.timestamp) : new Date();
   const isLive = !!data;
 
@@ -355,7 +364,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
       </div>
       
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ValueStreamsColumn />
+        <ValueStreamsColumn key={config.id} />
 
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-purple-200">
@@ -364,9 +373,11 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
             <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200">
               Flow Metrics
             </Badge>
+            <div className="ml-auto"><SectionLayoutControls section="delivery" /></div>
           </div>
-          <DeliveryQuickWidgets />
-          <div className="grid grid-cols-2 gap-3">
+          {widgets === null ? <>
+            <DeliveryQuickWidgets key={config.id} />
+            <div className="grid grid-cols-2 gap-3">
             {pmoMetrics.map((metric) => (
               <MetricCard
                 key={metric.id}
@@ -375,7 +386,22 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
                 domain="PMO"
               />
             ))}
-          </div>
+            </div>
+          </> : widgets.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-4">No widgets in your view. Choose Customize to add widgets or reset to the company default.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="custom-delivery-widgets">
+              {widgets.map(id => {
+                if (id === "delivery-risk" || id === "delivery-budget") {
+                  return <DeliveryQuickWidgets key={`${config.id}:${id}`} widget={id} />;
+                }
+                const metric = metricById.get(id);
+                return metric ? <MetricCard key={id} metric={metric} prevValue={prevValues[id]} domain="PMO" /> : (
+                  <div key={id} className="rounded-lg border p-3 text-xs text-muted-foreground">This delivery metric is not available for this company.</div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

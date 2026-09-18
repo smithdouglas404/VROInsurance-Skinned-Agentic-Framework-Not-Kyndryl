@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { JSDOM } from "jsdom";
+import { CompanyConfigProvider } from "../client/src/lib/company-config-context";
+import { UnifiedMetricsSection } from "../client/src/components/UnifiedMetricsSection";
+import { StreamCard } from "../client/src/components/ValueStreamsColumn";
+import { SECTION_WIDGETS, type SectionLayoutResponse } from "../shared/dashboardSectionLayouts";
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
+const g = globalThis as unknown as Record<string, unknown>;
+for (const key of ["window", "document", "navigator", "HTMLElement", "Node", "Element", "location", "history"]) {
+  g[key] = (dom.window as unknown as Record<string, unknown>)[key];
+}
+g.addEventListener = dom.window.addEventListener.bind(dom.window);
+g.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+
+const tenant = "render-tenant";
+const user = "render-user";
+const stream = {
+  id: "stream-a", name: "Existing stream", type: "operational", owner: "Owner",
+  description: null, valueProposition: null, health: "green" as const,
+  stats: { projectCount: 2, totalBudgetMillions: 4, burnPct: 25, avgPredictability: 78, avgFlow: 50, atRiskCount: 0, onTrackCount: 2 },
+  impactedMetrics: {
+    vro: [{ id: "driver-a", name: "Existing driver", value: 78, target: 80, unit: "%", role: "primary" as const, domain: "VRO" as const }],
+    pmo: [],
+  },
+  projects: {
+    division: [{ id: "project-a", name: "Project A", status: "active" }],
+    theme: [{ id: "project-b", name: "Project B", status: "at-risk" }],
+  },
+};
+
+function cache() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } } });
+  client.setQueryData(["/api/white-label/active"], { id: tenant, companyName: "Render Company" });
+  client.setQueryData(["/api/auth/user"], { id: user });
+  client.setQueryData(["dashboard-metrics", tenant], {
+    vro: [],
+    pmo: SECTION_WIDGETS.delivery.filter(w => w.id.startsWith("dash-")).map(w => ({
+      id: w.id, name: w.name, currentValue: 12, targetValue: 20, unit: "%", source: "Recorded source", lastUpdated: "2026-01-01",
+    })),
+    timestamp: "2026-01-01",
+  });
+  client.setQueryData(["value-streams-dashboard", tenant], { valueStreams: [stream], timestamp: "2026-01-01", source: "Recorded source" });
+  client.setQueryData(["delivery-quick-projects", tenant], [
+    { id: "project-a", configId: tenant, name: "Project A", status: "active", budgetTotal: "100", budgetSpent: "25" },
+  ]);
+  return client;
+}
+
+function render(client: QueryClient, component = React.createElement(UnifiedMetricsSection)) {
+  return renderToStaticMarkup(React.createElement(QueryClientProvider, { client },
+    React.createElement(CompanyConfigProvider, null, component)));
+}
+
+function setLayout(client: QueryClient, section: "delivery" | "value-streams", effectiveWidgets: string[] | null, identity = user, config = tenant) {
+  const ids = SECTION_WIDGETS[section].map(w => w.id);
+  client.setQueryData(["/api/layouts/sections", section, config, identity], {
+    section, availableWidgets: ids, defaultWidgets: ids, effectiveWidgets, customized: effectiveWidgets !== null,
+  } satisfies SectionLayoutResponse);
+}
+
+test("untouched dashboard keeps legacy grids, all cards, their order and metric values", () => {
+  const client = cache();
+  const html = render(client);
+  assert.ok(!html.includes('data-testid="custom-delivery-widgets"'));
+  const ids = ["delivery-risk-widget", "delivery-budget-widget", ...SECTION_WIDGETS.delivery.slice(2).map(w => `metric-card-${w.id}`)];
+  let previous = -1;
+  for (const id of ids) {
+    const position = html.indexOf(`data-testid="${id}"`);
+    assert.ok(position > previous, `${id} should retain its legacy position`);
+    previous = position;
+  }
+  assert.ok(html.includes("25%"));
+  assert.ok(html.includes("View projects"));
+  assert.ok(html.includes("View spend by project"));
+  assert.ok(html.includes("vs-summary-stream-a"));
+  assert.ok(html.includes("vs-drivers-stream-a"));
+  setLayout(client, "delivery", null);
+  setLayout(client, "value-streams", null);
+  assert.equal(render(client), html, "no saved customization must render the same markup");
+  client.clear();
+});
+
+test("delivery view hides and reorders only requested cards without changing their values", () => {
+  const client = cache();
+  setLayout(client, "delivery", ["dash-throughput", "delivery-budget", "delivery-risk"]);
+  const html = render(client);
+  assert.ok(html.includes('data-testid="custom-delivery-widgets"'));
+  assert.ok(html.indexOf("metric-card-dash-throughput") < html.indexOf("delivery-budget-widget"));
+  assert.ok(html.indexOf("delivery-budget-widget") < html.indexOf("delivery-risk-widget"));
+  assert.ok(!html.includes("metric-card-dash-cycle-time"));
+  assert.ok(html.includes("25%"));
+  assert.ok(html.includes("View spend by project"));
+  setLayout(client, "delivery", []);
+  assert.ok(render(client).includes("No widgets in your view."));
+  assert.ok(!render(client).includes("delivery-risk-widget"));
+  client.clear();
+});
+
+test("preferences cached for another tenant or user never alter the default renderer", () => {
+  const client = cache();
+  const original = render(client);
+  setLayout(client, "delivery", [], "other-user");
+  setLayout(client, "value-streams", [], user, "other-tenant");
+  assert.equal(render(client), original);
+  client.clear();
+});
+
+test("value-stream default is unchanged; summary/driver reorder and hide retain grouping counts and drilldown shell", () => {
+  const client = cache();
+  const renderCard = (widgets: string[] | null, grouping: "division" | "theme" = "division") =>
+    render(client, React.createElement(StreamCard, { vs: stream, grouping, widgets }));
+  assert.equal(renderCard(null), renderCard(["stream-summary", "stream-drivers"]));
+  const reversed = renderCard(["stream-drivers", "stream-summary"]);
+  assert.ok(reversed.indexOf('data-testid="vs-drivers-stream-a"') < reversed.indexOf('data-testid="vs-summary-stream-a"'));
+  const driversOnly = renderCard(["stream-drivers"]);
+  assert.ok(!driversOnly.includes("vs-summary-stream-a"));
+  assert.ok(driversOnly.includes("Existing stream"));
+  assert.ok(driversOnly.includes('aria-expanded="false"'));
+  const theme = renderCard(["stream-summary"], "theme");
+  assert.match(theme, /data-testid="vs-project-count-stream-a">1<\/p>/);
+  assert.ok(!theme.includes("vs-drivers-stream-a"));
+  assert.ok(renderCard([]).includes("value-stream-stream-a"));
+  client.clear();
+});
+
+test("customized stream keeps project drilldowns and updates links for the selected grouping", async () => {
+  const { createRoot } = await import("react-dom/client");
+  g.IS_REACT_ACT_ENVIRONMENT = true;
+  const client = cache();
+  client.setQueryData(["aiops", "cross-page-summary"], { valueStreamHealth: [] });
+  const container = dom.window.document.createElement("div");
+  dom.window.document.body.append(container);
+  const root = createRoot(container);
+  const show = (grouping: "division" | "theme") => React.createElement(QueryClientProvider, { client },
+    React.createElement(StreamCard, { vs: stream, widgets: ["stream-drivers"], grouping }));
+  try {
+    await React.act(async () => root.render(show("division")));
+    const card = container.querySelector('[data-testid="value-stream-stream-a"]')!;
+    await React.act(async () => card.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+    assert.equal(card.getAttribute("aria-expanded"), "true");
+    assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]')?.getAttribute("href"), "/project/project-a");
+    await React.act(async () => root.render(show("theme")));
+    assert.equal(container.querySelector('[data-testid="vs-project-link-project-b"]')?.getAttribute("href"), "/project/project-b");
+    assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]'), null);
+  } finally {
+    await React.act(async () => root.unmount());
+    container.remove();
+    client.clear();
+    g.IS_REACT_ACT_ENVIRONMENT = false;
+  }
+});

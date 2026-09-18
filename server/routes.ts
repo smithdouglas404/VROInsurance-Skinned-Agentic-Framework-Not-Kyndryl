@@ -1,7 +1,6 @@
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { createServer, type Server } from "http";
-import { storage, getActiveConfigId, getRequestConfigId, getServerCurrencySymbol } from './storage';
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
@@ -25,6 +24,17 @@ import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIM
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { storage, getActiveConfigId, getRequestConfigId, getExplicitRequestConfigId, getServerCurrencySymbol } from './storage';
+import {
+  companySectionLayoutBodySchema,
+  dashboardSectionSchema,
+  personalSectionLayoutBodySchema,
+  reservedSectionLayoutSpecSchema,
+  resolveSectionLayout,
+  sectionWidgetIds,
+  validateUniqueKnownWidgets,
+  type ReservedSectionLayoutSpec,
+} from "@shared/dashboardSectionLayouts";
 
 const applyingConfigs = new Set<string>();
 let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;
@@ -995,7 +1005,7 @@ export async function registerRoutes(
   interface AuthClaims { sub?: string }
   interface MaybeAuthSession { userId?: string }
   interface AuthedRequest {
-    user?: { claims?: AuthClaims };
+    user?: { id?: string; claims?: AuthClaims };
     session?: MaybeAuthSession;
     headers: { cookie?: string };
   }
@@ -1018,6 +1028,12 @@ export async function registerRoutes(
       `chat_uid=${encodeURIComponent(fresh)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${60 * 60 * 24 * 365}`,
     );
     return fresh;
+  }
+
+  function getRealAuthenticatedUserId(req: AuthedRequest): string | null {
+    const candidate = req.user?.claims?.sub ?? req.user?.id ?? req.session?.userId;
+    if (!candidate || candidate === "anonymous" || candidate.startsWith("anon_")) return null;
+    return candidate;
   }
 
   function extractUIMessageText(msg: UIMessage | undefined): string {
@@ -1451,6 +1467,112 @@ export async function registerRoutes(
     }
   });
 
+  const COMPANY_SECTION_OWNER = "__company_section_policy__";
+  const parseStoredSectionSpec = (value: unknown): ReservedSectionLayoutSpec | null => {
+    const parsed = reservedSectionLayoutSpecSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  };
+  // These routes intentionally do not use the current no-op auth/role
+  // middleware. Until real auth is configured, anonymous demo users can read
+  // the rest of the app but cannot read or mutate personal section settings.
+  app.get('/api/layouts/sections/:section', async (req, res) => {
+    const sectionParsed = dashboardSectionSchema.safeParse(req.params.section);
+    if (!sectionParsed.success) return res.status(400).json({ error: 'Unknown dashboard section' });
+    const userId = getRealAuthenticatedUserId(req as unknown as AuthedRequest);
+    if (!userId) return res.status(401).json({ error: 'Authentication required' });
+    try {
+      const cfgId = await getExplicitRequestConfigId(req);
+      const [companyRow, userRow] = await Promise.all([
+        storage.getSectionLayout(sectionParsed.data, COMPANY_SECTION_OWNER, cfgId),
+        storage.getSectionLayout(sectionParsed.data, userId, cfgId),
+      ]);
+      res.json(resolveSectionLayout(
+        sectionParsed.data,
+        parseStoredSectionSpec(companyRow?.spec),
+        parseStoredSectionSpec(userRow?.spec),
+      ));
+    } catch (error: any) {
+      res.status(error?.message?.includes('x-config-id') ? 400 : 500).json({ error: error.message || 'Failed to load section layout' });
+    }
+  });
+
+  app.put('/api/layouts/sections/:section', async (req, res) => {
+    const sectionParsed = dashboardSectionSchema.safeParse(req.params.section);
+    if (!sectionParsed.success) return res.status(400).json({ error: 'Unknown dashboard section' });
+    const body = personalSectionLayoutBodySchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: body.error.errors[0].message });
+    const userId = getRealAuthenticatedUserId(req as unknown as AuthedRequest);
+    if (!userId) return res.status(401).json({ error: 'Authentication required' });
+    try {
+      const cfgId = await getExplicitRequestConfigId(req);
+      const companyRow = await storage.getSectionLayout(sectionParsed.data, COMPANY_SECTION_OWNER, cfgId);
+      const companySpec = parseStoredSectionSpec(companyRow?.spec);
+      const approved = companySpec?.scope === 'company' ? companySpec.availableWidgets : sectionWidgetIds(sectionParsed.data);
+      const invalid = validateUniqueKnownWidgets(sectionParsed.data, body.data.widgets, approved);
+      if (invalid) return res.status(400).json({ error: invalid });
+      const userSpec: ReservedSectionLayoutSpec = {
+        kind: 'dashboard-section-layout', version: 1, section: sectionParsed.data,
+        scope: 'user', mode: 'custom', widgets: body.data.widgets,
+      };
+      await storage.upsertSectionLayout(sectionParsed.data, userId, userSpec, cfgId);
+      res.json(resolveSectionLayout(sectionParsed.data, companySpec, userSpec));
+    } catch (error: any) {
+      res.status(error?.message?.includes('x-config-id') ? 400 : 500).json({ error: error.message || 'Failed to save section layout' });
+    }
+  });
+
+  app.delete('/api/layouts/sections/:section', async (req, res) => {
+    const sectionParsed = dashboardSectionSchema.safeParse(req.params.section);
+    if (!sectionParsed.success) return res.status(400).json({ error: 'Unknown dashboard section' });
+    const userId = getRealAuthenticatedUserId(req as unknown as AuthedRequest);
+    if (!userId) return res.status(401).json({ error: 'Authentication required' });
+    try {
+      const cfgId = await getExplicitRequestConfigId(req);
+      const companyRow = await storage.getSectionLayout(sectionParsed.data, COMPANY_SECTION_OWNER, cfgId);
+      const companySpec = parseStoredSectionSpec(companyRow?.spec);
+      await storage.deleteSectionLayout(sectionParsed.data, userId, cfgId);
+      let userSpec: ReservedSectionLayoutSpec | null = null;
+      if (companySpec?.scope === 'company') {
+        userSpec = {
+          kind: 'dashboard-section-layout', version: 1, section: sectionParsed.data,
+          scope: 'user', mode: 'company',
+        };
+        await storage.upsertSectionLayout(sectionParsed.data, userId, userSpec, cfgId);
+      }
+      res.json(resolveSectionLayout(sectionParsed.data, companySpec, userSpec));
+    } catch (error: any) {
+      res.status(error?.message?.includes('x-config-id') ? 400 : 500).json({ error: error.message || 'Failed to reset section layout' });
+    }
+  });
+
+  app.put('/api/layouts/sections/:section/company', async (req, res) => {
+    const sectionParsed = dashboardSectionSchema.safeParse(req.params.section);
+    if (!sectionParsed.success) return res.status(400).json({ error: 'Unknown dashboard section' });
+    const body = companySectionLayoutBodySchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: body.error.errors[0].message });
+    const userId = getRealAuthenticatedUserId(req as unknown as AuthedRequest);
+    if (!userId) return res.status(401).json({ error: 'Authentication required' });
+    try {
+      const cfgId = await getExplicitRequestConfigId(req);
+      const role = await storage.getUserRole(userId);
+      if (role?.role !== 'admin') return res.status(403).json({ error: 'Administrator role required' });
+      const availableError = validateUniqueKnownWidgets(sectionParsed.data, body.data.availableWidgets);
+      if (availableError) return res.status(400).json({ error: availableError });
+      const defaultError = validateUniqueKnownWidgets(sectionParsed.data, body.data.defaultWidgets, body.data.availableWidgets);
+      if (defaultError) return res.status(400).json({ error: defaultError });
+      const companySpec: ReservedSectionLayoutSpec = {
+        kind: 'dashboard-section-layout', version: 1, section: sectionParsed.data,
+        scope: 'company', availableWidgets: body.data.availableWidgets,
+        defaultWidgets: body.data.defaultWidgets,
+      };
+      await storage.upsertSectionLayout(sectionParsed.data, COMPANY_SECTION_OWNER, companySpec, cfgId);
+      await storage.enforceSectionPolicy(sectionParsed.data, body.data.availableWidgets, cfgId);
+      res.json(resolveSectionLayout(sectionParsed.data, companySpec, null));
+    } catch (error: any) {
+      res.status(error?.message?.includes('x-config-id') ? 400 : 500).json({ error: error.message || 'Failed to save company section policy' });
+    }
+  });
+
   // Must be declared before `/api/layouts/:id` so "default" is not captured as `:id`.
   app.get('/api/layouts/default', isAuthenticated, async (req, res) => {
     try {
@@ -1486,6 +1608,9 @@ export async function registerRoutes(
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { name, spec, pinned, isDefaultTemplate } = parsed.data;
+      if (name.trim().startsWith('__section_layout__:')) {
+        return res.status(400).json({ error: 'Reserved dashboard layout name' });
+      }
       const layout = await storage.scoped(cfgId).createDashboardLayout({
         userId,
         name: name.trim(),
@@ -1507,6 +1632,9 @@ export async function registerRoutes(
       const parsed = layoutPatchBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
+      }
+      if (parsed.data.name?.trim().startsWith('__section_layout__:')) {
+        return res.status(400).json({ error: 'Reserved dashboard layout name' });
       }
       const updated = await storage.scoped(cfgId).updateDashboardLayout(req.params.id, userId, {
         name: parsed.data.name?.trim(),
@@ -7066,9 +7194,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/dashboard-metrics", async (_req, res) => {
+  app.get("/api/dashboard-metrics", async (req, res) => {
     try {
-      const allMetrics = await storage.getVroMetrics();
+      const cfgId = await getRequestConfigId(req);
+      // getVroMetrics takes category first; undefined requests every category.
+      const allMetrics = await storage.getVroMetrics(undefined, cfgId);
       const dashVro = allMetrics.filter(m => m.category === 'dashboard-vro');
       const dashPmo = allMetrics.filter(m => m.category === 'dashboard-pmo');
       res.json({

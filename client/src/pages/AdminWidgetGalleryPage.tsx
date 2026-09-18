@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ArrowLeft, ChevronDown, Loader2, Moon, Sun } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Loader2, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import type { DashboardSection, SectionLayoutResponse } from '@shared/dashboardSectionLayouts';
+import { getSectionWidgets } from '@/lib/widgetRegistry';
+import { useAuth } from '@/hooks/use-auth';
 import {
   AgentWidgetCard,
   type AgentWidgetCardProps,
@@ -138,6 +142,196 @@ interface WhiteLabelConfigSummary {
   id: string;
   companyName: string;
   appliedAt?: string | null;
+}
+
+export function CompanySectionPolicy({
+  section,
+  configId,
+  userIdentity,
+}: {
+  section: DashboardSection;
+  configId: string;
+  userIdentity: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const definitions = getSectionWidgets(section);
+  const queryKey = ['/api/layouts/sections', section, 'company-policy', configId, userIdentity ?? 'signed-out'] as const;
+  const policyQuery = useQuery<SectionLayoutResponse>({
+    queryKey,
+    queryFn: async () => {
+      const response = await fetch(`/api/layouts/sections/${section}`, {
+        credentials: 'include',
+        headers: { 'x-config-id': configId },
+      });
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('Sign in as an admin to manage this company policy.');
+      }
+      if (!response.ok) throw new Error(`Failed to load company policy (${response.status})`);
+      return response.json();
+    },
+    enabled: !!userIdentity,
+  });
+  const [available, setAvailable] = useState<Set<string>>(new Set());
+  const [defaultOrder, setDefaultOrder] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!policyQuery.data) return;
+    setAvailable(new Set(policyQuery.data.availableWidgets));
+    setDefaultOrder(policyQuery.data.defaultWidgets);
+  }, [policyQuery.data, configId]);
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const availableWidgets = definitions
+        .map((widget) => widget.id)
+        .filter((id) => available.has(id));
+      const defaultWidgets = defaultOrder.filter((id) => available.has(id));
+      const response = await fetch(`/api/layouts/sections/${section}/company`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-config-id': configId,
+        },
+        body: JSON.stringify({ availableWidgets, defaultWidgets }),
+      });
+      if (response.status === 401 || response.status === 403) {
+        const body = await response.json().catch(() => null) as { error?: string; message?: string } | null;
+        throw new Error(body?.error || body?.message || 'Sign in as an admin to save this company policy.');
+      }
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error || `Failed to save company policy (${response.status})`);
+      }
+      return response.json() as Promise<SectionLayoutResponse>;
+    },
+    onSuccess: (response) => {
+      queryClient.setQueryData(queryKey, response);
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          return key[0] === '/api/layouts/sections'
+            && key[1] === section
+            && key[2] === configId;
+        },
+      });
+    },
+  });
+
+  const toggleDefault = (id: string, checked: boolean) => {
+    setDefaultOrder((current) => checked
+      ? (current.includes(id) ? current : [...current, id])
+      : current.filter((item) => item !== id));
+  };
+  const moveDefault = (id: string, direction: -1 | 1) => {
+    setDefaultOrder((current) => {
+      const index = current.indexOf(id);
+      const destination = index + direction;
+      if (index < 0 || destination < 0 || destination >= current.length) return current;
+      const next = [...current];
+      [next[index], next[destination]] = [next[destination], next[index]];
+      return next;
+    });
+  };
+  const unavailableDefaults = defaultOrder.filter((id) => !available.has(id));
+  const blocked = !userIdentity || policyQuery.isError || policyQuery.isLoading || saveMutation.isPending;
+  const displayedDefinitions = [
+    ...defaultOrder
+      .map((id) => definitions.find((widget) => widget.id === id))
+      .filter((widget): widget is (typeof definitions)[number] => !!widget),
+    ...definitions.filter((widget) => !defaultOrder.includes(widget.id)),
+  ];
+
+  return (
+    <Card data-testid={`card-section-policy-${section}`}>
+      <CardContent className="pt-6 space-y-4">
+        <div>
+          <h3 className="font-semibold text-gray-900">
+            {section === 'delivery' ? 'Delivery' : 'Value streams'}
+          </h3>
+          <p className="text-xs text-gray-500">
+            Approve available cards, then choose the company default visibility and order.
+            Nothing changes until Save company default is selected.
+          </p>
+        </div>
+        {policyQuery.isLoading && (
+          <p className="text-sm text-gray-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Loading policy…</p>
+        )}
+        {!userIdentity && (
+          <p role="alert" className="text-sm text-red-600">
+            Sign in as an admin to manage this company policy.
+          </p>
+        )}
+        {displayedDefinitions.map((widget) => {
+          const approved = available.has(widget.id);
+          const isDefault = defaultOrder.includes(widget.id);
+          const position = defaultOrder.indexOf(widget.id);
+          return (
+            <div key={widget.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 rounded-md border p-3">
+              <div>
+                <div className="text-sm font-medium">{widget.name}</div>
+                <div className="text-xs text-gray-500">{widget.description}</div>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <Checkbox
+                  checked={approved}
+                  disabled={blocked}
+                  onCheckedChange={(checked) => setAvailable((current) => {
+                    const next = new Set(current);
+                    if (checked === true) {
+                      next.add(widget.id);
+                    } else {
+                      next.delete(widget.id);
+                      setDefaultOrder((order) => order.filter((id) => id !== widget.id));
+                    }
+                    return next;
+                  })}
+                  aria-label={`Approve ${widget.name}`}
+                />
+                Approved
+              </label>
+              <div className="flex items-center gap-1">
+                <label className="flex items-center gap-2 text-xs">
+                  <Checkbox
+                    checked={isDefault}
+                    disabled={blocked || !approved}
+                    onCheckedChange={(checked) => toggleDefault(widget.id, checked === true)}
+                    aria-label={`Show ${widget.name} by default`}
+                  />
+                  Default
+                </label>
+                <Button size="icon" variant="ghost" className="h-7 w-7" disabled={blocked || !approved || !isDefault || position <= 0} onClick={() => moveDefault(widget.id, -1)} aria-label={`Move ${widget.name} up`}>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="icon" variant="ghost" className="h-7 w-7" disabled={blocked || !approved || !isDefault || position >= defaultOrder.length - 1} onClick={() => moveDefault(widget.id, 1)} aria-label={`Move ${widget.name} down`}>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+        {unavailableDefaults.length > 0 && (
+          <p role="alert" className="text-sm text-red-600">
+            Every default card must also be approved. Re-approve it or remove it from the default.
+          </p>
+        )}
+        {(policyQuery.error || saveMutation.error) && (
+          <p role="alert" className="text-sm text-red-600">
+            {((saveMutation.error ?? policyQuery.error) as Error).message}
+          </p>
+        )}
+        <div className="flex justify-end">
+          <Button
+            disabled={blocked || unavailableDefaults.length > 0}
+            onClick={() => saveMutation.mutate()}
+          >
+            {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save company default
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function GalleryHeader({
@@ -398,6 +592,10 @@ export default function AdminWidgetGalleryPage() {
   const [forceDark, setForceDark] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [accessChecked, setAccessChecked] = useState(false);
+  const { user } = useAuth();
+  const adminUserIdentity = user && user.id !== 'anonymous' && !user.id.startsWith('anon_')
+    ? user.id
+    : null;
 
   const accessQuery = useQuery({
     queryKey: ['/api/admin/widget-gallery/access'],
@@ -519,8 +717,9 @@ export default function AdminWidgetGalleryPage() {
           <CardContent className="pt-6 space-y-2">
             <p className="text-sm text-gray-700">
               This is a developer/admin surface that mounts every static widget primitive against
-              fixture data so visual issues across tenants are obvious. Switching tenant in the
-              header re-renders the whole page under that tenant&apos;s branding and currency.
+              fixture data so visual issues across tenants are obvious. The company policy editor
+              above is the only server-backed area. Switching tenant re-renders previews under that
+              tenant&apos;s branding and currency.
             </p>
             <ul className="text-xs text-gray-500 list-disc list-inside space-y-0.5">
               <li>Generative widgets compose themselves dynamically and are deliberately excluded.</li>
@@ -551,6 +750,21 @@ export default function AdminWidgetGalleryPage() {
             </div>
           </CardContent>
         </Card>
+
+        <section className="mb-10 space-y-4" data-testid="gallery-section-company-layout-policy">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Company section defaults</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Configure the approved gallery and initial card order for the active tenant.
+              Untouched demo rendering remains unchanged. Reset views adopt the latest default,
+              and unapproved cards are hidden from existing custom views.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <CompanySectionPolicy key={`${company.id}:${adminUserIdentity}:delivery`} section="delivery" configId={company.id} userIdentity={adminUserIdentity} />
+            <CompanySectionPolicy key={`${company.id}:${adminUserIdentity}:value-streams`} section="value-streams" configId={company.id} userIdentity={adminUserIdentity} />
+          </div>
+        </section>
 
         <GallerySectionGrid
           section={gallerySections.dashboardShell}

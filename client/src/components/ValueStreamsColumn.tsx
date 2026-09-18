@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/formatters";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
+import { tenantFetch } from "@/lib/queryClient";
+import { useSectionLayout } from "@/hooks/useSectionLayout";
+import { SectionLayoutControls } from "@/components/SectionLayoutControls";
 
 interface ImpactedMetric {
   id: string;
@@ -163,7 +167,7 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
   );
 }
 
-function StreamCard({ vs, grouping }: { vs: ValueStreamCard; grouping: Grouping }) {
+export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCard; grouping: Grouping; widgets?: string[] | null }) {
   const [expanded, setExpanded] = useState(false);
   const h = HEALTH_STYLES[vs.health];
   const allMetrics = [...vs.impactedMetrics.vro, ...vs.impactedMetrics.pmo];
@@ -171,6 +175,46 @@ function StreamCard({ vs, grouping }: { vs: ValueStreamCard; grouping: Grouping 
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
+
+  const summary = <div className="grid grid-cols-3 gap-1.5 text-center" key="stream-summary" data-testid={`vs-summary-${vs.id}`}>
+        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
+          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
+            <FolderKanban className="h-2.5 w-2.5" />
+            Projects
+          </div>
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{projectCount}</p>
+        </div>
+        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
+          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
+            <Coins className="h-2.5 w-2.5" />
+            Budget
+          </div>
+          <p className="text-sm font-bold text-slate-800">{fmtBudget(vs.stats.totalBudgetMillions)}</p>
+        </div>
+        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
+          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
+            <Activity className="h-2.5 w-2.5" />
+            Pred.
+          </div>
+          <p className="text-sm font-bold text-slate-800">
+            {vs.stats.avgPredictability !== null ? `${vs.stats.avgPredictability}%` : "—"}
+          </p>
+        </div>
+      </div>;
+  const drivers = <div className="space-y-1" key="stream-drivers" data-testid={`vs-drivers-${vs.id}`}>
+        <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-500 flex items-center gap-1">
+          Key Drivers
+          <span className="text-slate-400 normal-case font-normal">— metrics impacting this stream</span>
+        </p>
+        <div className="space-y-1">
+          {primaryMetrics.map(m => <MetricChip key={m.id} m={m} />)}
+        </div>
+        {supportingMetrics.length > 0 && (
+          <div className="grid grid-cols-2 gap-1 mt-1">
+            {supportingMetrics.map(m => <MetricChip key={m.id} m={m} />)}
+          </div>
+        )}
+      </div>;
 
   return (
     <motion.div
@@ -208,46 +252,7 @@ function StreamCard({ vs, grouping }: { vs: ValueStreamCard; grouping: Grouping 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 text-center">
-        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
-          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
-            <FolderKanban className="h-2.5 w-2.5" />
-            Projects
-          </div>
-          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{projectCount}</p>
-        </div>
-        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
-          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
-            <Coins className="h-2.5 w-2.5" />
-            Budget
-          </div>
-          <p className="text-sm font-bold text-slate-800">{fmtBudget(vs.stats.totalBudgetMillions)}</p>
-        </div>
-        <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
-          <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
-            <Activity className="h-2.5 w-2.5" />
-            Pred.
-          </div>
-          <p className="text-sm font-bold text-slate-800">
-            {vs.stats.avgPredictability !== null ? `${vs.stats.avgPredictability}%` : "—"}
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-500 flex items-center gap-1">
-          Key Drivers
-          <span className="text-slate-400 normal-case font-normal">— metrics impacting this stream</span>
-        </p>
-        <div className="space-y-1">
-          {primaryMetrics.map(m => <MetricChip key={m.id} m={m} />)}
-        </div>
-        {supportingMetrics.length > 0 && (
-          <div className="grid grid-cols-2 gap-1 mt-1">
-            {supportingMetrics.map(m => <MetricChip key={m.id} m={m} />)}
-          </div>
-        )}
-      </div>
+      {(widgets ?? ["stream-summary", "stream-drivers"]).map(id => id === "stream-summary" ? summary : id === "stream-drivers" ? drivers : null)}
 
       <AnimatePresence initial={false}>
         {expanded && vs.projects && (
@@ -267,11 +272,15 @@ function StreamCard({ vs, grouping }: { vs: ValueStreamCard; grouping: Grouping 
 }
 
 export function ValueStreamsColumn() {
+  const config = useCompanyConfig();
+  const resolved = useCompanyConfigResolved();
+  const { widgets } = useSectionLayout("value-streams");
   const [grouping, setGrouping] = useState<Grouping>("division");
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
-    queryKey: ["value-streams-dashboard"],
+    queryKey: ["value-streams-dashboard", config.id],
+    enabled: resolved,
     queryFn: async () => {
-      const r = await fetch("/api/value-streams/dashboard");
+      const r = await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": config.id } });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json();
     },
@@ -303,6 +312,7 @@ export function ValueStreamsColumn() {
             </button>
           ))}
         </div>
+        <SectionLayoutControls section="value-streams" />
       </div>
 
       {isLoading && (
@@ -323,7 +333,7 @@ export function ValueStreamsColumn() {
       {data && data.valueStreams.length > 0 && (
         <>
           <div className="space-y-2.5">
-            {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} />)}
+            {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} />)}
           </div>
           <p className="text-[9px] text-muted-foreground italic pt-1">
             Source: {data.source}

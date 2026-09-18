@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { getDeliveryQuickMetrics, type DeliveryProject } from "@shared/deliveryQuickMetrics";
 
-export function DeliveryQuickWidgets() {
+export function DeliveryQuickWidgets({ widget }: { widget?: "delivery-risk" | "delivery-budget" } = {}) {
   const config = useCompanyConfig();
   const resolved = useCompanyConfigResolved();
   const [detail, setDetail] = useState<"risk" | "budget" | null>(null);
@@ -40,8 +40,8 @@ export function DeliveryQuickWidgets() {
     : riskProjects.map(project => ({ project, percent: null }));
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="delivery-quick-widgets">
-        <div className="rounded-lg border border-purple-100 bg-white p-3" data-testid="delivery-risk-widget">
+      <div className={widget ? "contents" : "grid grid-cols-1 sm:grid-cols-2 gap-3"} data-testid="delivery-quick-widgets">
+        {(!widget || widget === "delivery-risk") && <div className="rounded-lg border border-purple-100 bg-white p-3" data-testid="delivery-risk-widget">
           <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
             <AlertTriangle className="h-4 w-4 text-purple-600" /> Delivery Risk
           </h4>
@@ -60,8 +60,8 @@ export function DeliveryQuickWidgets() {
           <Button variant="link" size="sm" className="mt-1 h-auto px-0 text-xs text-purple-700" disabled={!metrics.open.length} onClick={() => setDetail("risk")} data-testid="button-delivery-risk-projects">
             View projects <ArrowRight className="ml-1 h-3 w-3" />
           </Button>
-        </div>
-        <div className="rounded-lg border border-purple-100 bg-white p-3" data-testid="delivery-budget-widget">
+        </div>}
+        {(!widget || widget === "delivery-budget") && <div className="rounded-lg border border-purple-100 bg-white p-3" data-testid="delivery-budget-widget">
           <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
             <Wallet className="h-4 w-4 text-purple-600" /> Budget Consumption
           </h4>
@@ -76,7 +76,7 @@ export function DeliveryQuickWidgets() {
           <Button variant="link" size="sm" className="mt-1 h-auto px-0 text-xs text-purple-700" disabled={!metrics.budgets.length} onClick={() => setDetail("budget")} data-testid="button-delivery-budget-projects">
             View spend by project <ArrowRight className="ml-1 h-3 w-3" />
           </Button>
-        </div>
+        </div>}
       </div>
       <Sheet open={detail !== null} onOpenChange={open => { if (!open) setDetail(null); }}>
         <SheetContent className="overflow-y-auto">

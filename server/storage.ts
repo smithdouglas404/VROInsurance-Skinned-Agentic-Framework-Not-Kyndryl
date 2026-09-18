@@ -96,8 +96,14 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ne, desc, and, or, inArray, gte, isNotNull, isNull, sql } from "drizzle-orm";
+import { eq, ne, desc, and, or, inArray, gte, isNotNull, isNull, sql, notLike } from "drizzle-orm";
 import pkg from "pg";
+import { createHash } from "crypto";
+import {
+  reservedSectionLayoutSpecSchema,
+  type DashboardSection,
+  type ReservedSectionLayoutSpec,
+} from "@shared/dashboardSectionLayouts";
 const { Pool } = pkg;
 
 let cachedConfigId: string | null = null;
@@ -201,6 +207,16 @@ export async function getRequestConfigId(req: TenantRequestLike | undefined | nu
     }
   }
   return getActiveConfigId();
+}
+
+export async function getExplicitRequestConfigId(req: TenantRequestLike | undefined | null): Promise<string> {
+  const headers = req?.headers as Record<string, string | string[] | undefined> | undefined;
+  const raw = headers?.['x-config-id'] ?? headers?.['X-Config-Id'];
+  const candidate = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  if (!candidate || !/^[a-zA-Z0-9_-]+$/.test(candidate) || !(await isKnownConfigId(candidate))) {
+    throw new Error('A valid x-config-id tenant header is required');
+  }
+  return candidate;
 }
 
 let cachedCurrencySymbol: string | null = null;
@@ -678,6 +694,10 @@ export interface IStorage {
     configId?: string,
   ): Promise<DashboardLayout | undefined>;
   deleteDashboardLayout(id: string, userId: string, configId?: string): Promise<boolean>;
+  getSectionLayout(section: DashboardSection, ownerId: string, configId: string): Promise<DashboardLayout | undefined>;
+  upsertSectionLayout(section: DashboardSection, ownerId: string, spec: ReservedSectionLayoutSpec, configId: string): Promise<DashboardLayout>;
+  deleteSectionLayout(section: DashboardSection, ownerId: string, configId: string): Promise<boolean>;
+  enforceSectionPolicy(section: DashboardSection, availableWidgets: string[], configId: string): Promise<void>;
 
   // Observability (Task #20) — reads + write helpers.
   getServices(configId?: string): Promise<Service[]>;
@@ -3690,8 +3710,9 @@ export class DatabaseStorage implements IStorage {
           eq(dashboardLayouts.configId, cfgId),
           eq(dashboardLayouts.userId, userId),
           eq(dashboardLayouts.pinned, true),
+          notLike(dashboardLayouts.name, '__section_layout__:%'),
         )
-      : and(eq(dashboardLayouts.configId, cfgId), eq(dashboardLayouts.userId, userId));
+      : and(eq(dashboardLayouts.configId, cfgId), eq(dashboardLayouts.userId, userId), notLike(dashboardLayouts.name, '__section_layout__:%'));
     return await db
       .select()
       .from(dashboardLayouts)
@@ -3710,6 +3731,7 @@ export class DatabaseStorage implements IStorage {
           eq(dashboardLayouts.id, id),
           eq(dashboardLayouts.userId, userId),
           eq(dashboardLayouts.configId, cfgId),
+          notLike(dashboardLayouts.name, '__section_layout__:%'),
         ),
       )
       .limit(1);
@@ -3726,6 +3748,7 @@ export class DatabaseStorage implements IStorage {
           eq(dashboardLayouts.configId, cfgId),
           eq(dashboardLayouts.userId, userId),
           eq(dashboardLayouts.isDefaultTemplate, true),
+          notLike(dashboardLayouts.name, '__section_layout__:%'),
         ),
       )
       .limit(1);
@@ -3734,6 +3757,9 @@ export class DatabaseStorage implements IStorage {
 
   async createDashboardLayout(input: Omit<InsertDashboardLayout, 'configId'>, configId?: string): Promise<DashboardLayout> {
     const cfgId = configId ?? await getActiveConfigId();
+    if (input.name.startsWith('__section_layout__:')) {
+      throw new Error('Reserved dashboard layout name');
+    }
     if (input.isDefaultTemplate) {
       return await db.transaction(async (tx) => {
         await tx
@@ -3784,6 +3810,7 @@ export class DatabaseStorage implements IStorage {
               eq(dashboardLayouts.id, id),
               eq(dashboardLayouts.userId, userId),
               eq(dashboardLayouts.configId, cfgId),
+              notLike(dashboardLayouts.name, '__section_layout__:%'),
             ),
           )
           .for('update')
@@ -3810,6 +3837,7 @@ export class DatabaseStorage implements IStorage {
               eq(dashboardLayouts.id, id),
               eq(dashboardLayouts.userId, userId),
               eq(dashboardLayouts.configId, cfgId),
+              notLike(dashboardLayouts.name, '__section_layout__:%'),
             ),
           )
           .returning();
@@ -3824,6 +3852,7 @@ export class DatabaseStorage implements IStorage {
           eq(dashboardLayouts.id, id),
           eq(dashboardLayouts.userId, userId),
           eq(dashboardLayouts.configId, cfgId),
+          notLike(dashboardLayouts.name, '__section_layout__:%'),
         ),
       )
       .returning();
@@ -3839,10 +3868,79 @@ export class DatabaseStorage implements IStorage {
           eq(dashboardLayouts.id, id),
           eq(dashboardLayouts.userId, userId),
           eq(dashboardLayouts.configId, cfgId),
+          notLike(dashboardLayouts.name, '__section_layout__:%'),
         ),
       )
       .returning({ id: dashboardLayouts.id });
     return result.length > 0;
+  }
+
+  private sectionLayoutId(section: DashboardSection, ownerId: string, configId: string): string {
+    return `section_${createHash('sha256').update(`${configId}\0${ownerId}\0${section}`).digest('hex').slice(0, 40)}`;
+  }
+
+  async getSectionLayout(section: DashboardSection, ownerId: string, configId: string): Promise<DashboardLayout | undefined> {
+    const [row] = await db.select().from(dashboardLayouts).where(and(
+      eq(dashboardLayouts.id, this.sectionLayoutId(section, ownerId, configId)),
+      eq(dashboardLayouts.configId, configId),
+      eq(dashboardLayouts.userId, ownerId),
+      eq(dashboardLayouts.name, `__section_layout__:${section}`),
+    )).limit(1);
+    return row;
+  }
+
+  async upsertSectionLayout(
+    section: DashboardSection,
+    ownerId: string,
+    spec: ReservedSectionLayoutSpec,
+    configId: string,
+  ): Promise<DashboardLayout> {
+    const id = this.sectionLayoutId(section, ownerId, configId);
+    const [row] = await db.insert(dashboardLayouts).values({
+      id,
+      configId,
+      userId: ownerId,
+      name: `__section_layout__:${section}`,
+      spec,
+      pinned: false,
+      isDefaultTemplate: false,
+    }).onConflictDoUpdate({
+      target: dashboardLayouts.id,
+      set: { spec, updatedAt: new Date() },
+      setWhere: and(eq(dashboardLayouts.configId, configId), eq(dashboardLayouts.userId, ownerId)),
+    }).returning();
+    if (!row) throw new Error('Section layout ownership conflict');
+    return row;
+  }
+
+  async deleteSectionLayout(section: DashboardSection, ownerId: string, configId: string): Promise<boolean> {
+    const rows = await db.delete(dashboardLayouts).where(and(
+      eq(dashboardLayouts.id, this.sectionLayoutId(section, ownerId, configId)),
+      eq(dashboardLayouts.configId, configId),
+      eq(dashboardLayouts.userId, ownerId),
+      eq(dashboardLayouts.name, `__section_layout__:${section}`),
+    )).returning({ id: dashboardLayouts.id });
+    return rows.length > 0;
+  }
+
+  async enforceSectionPolicy(section: DashboardSection, availableWidgets: string[], configId: string): Promise<void> {
+    const rows = await db.select().from(dashboardLayouts).where(and(
+      eq(dashboardLayouts.configId, configId),
+      eq(dashboardLayouts.name, `__section_layout__:${section}`),
+    ));
+    const allowed = new Set(availableWidgets);
+    await db.transaction(async (tx) => {
+      for (const row of rows) {
+        const parsed = reservedSectionLayoutSpecSchema.safeParse(row.spec);
+        if (!parsed.success || parsed.data.scope !== 'user' || parsed.data.mode !== 'custom') continue;
+        const widgets = (parsed.data.widgets ?? []).filter((id) => allowed.has(id));
+        if (widgets.length === (parsed.data.widgets ?? []).length) continue;
+        await tx.update(dashboardLayouts).set({
+          spec: { ...parsed.data, widgets },
+          updatedAt: new Date(),
+        }).where(and(eq(dashboardLayouts.id, row.id), eq(dashboardLayouts.configId, configId)));
+      }
+    });
   }
 
   // ───── Observability / AIOps (Task #20) ──────────────────────────────────

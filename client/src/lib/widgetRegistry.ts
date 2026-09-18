@@ -1,4 +1,8 @@
 import { ComponentType, lazy } from 'react';
+import {
+  SECTION_WIDGETS,
+  type DashboardSection,
+} from '@shared/dashboardSectionLayouts';
 
 export type WidgetSize = 'small' | 'medium' | 'large' | 'full';
 
@@ -33,6 +37,33 @@ export interface DashboardConfig {
   };
   visibleWidgets: string[];
   widgetSizes: Record<string, WidgetSize>;
+}
+
+export type SectionWidgetDefinition = {
+  id: string;
+  name: string;
+  description: string;
+};
+
+/**
+ * Widgets managed by the Delivery and Value Streams section policies. These
+ * intentionally do not participate in widgetDefinitions, legacy tabs, or the
+ * legacy default dashboard configuration.
+ */
+export const sectionWidgetDefinitions: Record<DashboardSection, SectionWidgetDefinition[]> = {
+  delivery: SECTION_WIDGETS.delivery.map((widget) => ({ ...widget })),
+  'value-streams': SECTION_WIDGETS['value-streams'].map((widget) => ({ ...widget })),
+};
+
+export function getSectionWidgets(section: DashboardSection): SectionWidgetDefinition[] {
+  return sectionWidgetDefinitions[section];
+}
+
+export function getSectionWidgetById(
+  section: DashboardSection,
+  id: string,
+): SectionWidgetDefinition | undefined {
+  return sectionWidgetDefinitions[section].find((widget) => widget.id === id);
 }
 
 export const sizeToGrid: Record<WidgetSize, { w: number; h: number }> = {
