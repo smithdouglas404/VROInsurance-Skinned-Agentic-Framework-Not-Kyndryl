@@ -734,7 +734,6 @@ export async function buildPortfolioContextString(
     acc[sev] = (acc[sev] ?? 0) + 1;
     return acc;
   }, {});
-  const top = projectsList.slice(0, 8);
 
   const lines = [
     `Mode: ${opts?.mode ?? 'vro'} (vro = Value Realization Office, pmo = Programme Management Office).`,
@@ -743,8 +742,8 @@ export async function buildPortfolioContextString(
     `Portfolio: ${projectsList.length} projects, budget ${formatBudgetAggregate(budgets, 'total')}, spent ${formatBudgetAggregate(budgets, 'spent')}; utilization ${budgets.utilizationPct == null ? 'not established' : `${budgets.utilizationPct.toFixed(1)}%`}.`,
     `Status counts (all recorded categories): ${JSON.stringify(statuses.byStatus)}.`,
     `Pending interventions: ${interventions.length} (by severity: ${JSON.stringify(interventionCounts)}).`,
-    `Representative projects:`,
-    ...top.map(
+    `All recorded projects (complete tenant coverage):`,
+    ...projectsList.map(
       (p) =>
         `- ${p.name} | status=${p.status} | spend ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)} / ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} (${p.budgetUtilizationPct == null ? 'utilization not recorded' : `${p.budgetUtilizationPct.toFixed(1)}%`}) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
     ),

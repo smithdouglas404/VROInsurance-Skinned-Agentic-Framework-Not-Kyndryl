@@ -12,3 +12,12 @@ segment priorities and supporting projects, with less duplicate description.
 Clearly separate reported facts from proposed actions, never fill disclosure gaps
 with modeled targets, and only link existing projects in the same tenant and
 segment. Keep other companies' existing overview when reviewed evidence is absent.
+
+Reviewed executive cards should add segment coverage without displacing unrelated
+existing cards just to satisfy the AI generator's output limits.
+**Why:** adding Pacific Life Re to a capped reviewed-plus-generated list would
+silently remove other segment content, contrary to the user's requirement to
+retain it.
+**How to apply:** distinguish generation limits from presentation limits,
+deduplicate reviewed evidence by stable identity, and check both summary cards
+and shared AI context for segment coverage.

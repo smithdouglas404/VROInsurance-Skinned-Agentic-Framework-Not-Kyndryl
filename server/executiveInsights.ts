@@ -3,6 +3,7 @@ import { getAnthropic } from "./aiModels";
 import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
+import { buildReExecutiveCards, toExecutiveEvidenceSource } from "./pacificLifeReExecutiveEvidence";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 import type { SegmentStrategyBrief } from "@shared/segmentStrategyBrief";
 import { buildSegmentStrategyBrief } from "./pacificLifeSegmentStrategyBrief";
@@ -66,7 +67,7 @@ export interface ExecutiveEvidenceSource {
   url: string;
   period: string;
   freshness: string;
-  provenance: 'reviewed annual report';
+  provenance: 'reviewed annual report' | 'company announcement';
 }
 
 interface EvidenceLinked {
@@ -99,6 +100,8 @@ export interface ExecutiveInsight {
     rationale: string;
     priority: 'urgent' | 'high' | 'medium';
     actionRef?: string;
+    evidenceId?: string;
+    sources?: ExecutiveEvidenceSource[];
   }>;
   kpiHighlights: Array<{
     name: string;
@@ -137,14 +140,7 @@ async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | nu
   }
 }
 
-const evidenceSource = (source: ReStrategyBrief["priorities"][number]["sources"][number]): ExecutiveEvidenceSource => ({
-  label: `${source.title} · FY${source.period.replace(/^FY/i, '')}`,
-  title: source.title,
-  url: source.url,
-  period: source.period,
-  freshness: `Historical disclosure · reviewed FY${source.period.replace(/^FY/i, '')}`,
-  provenance: 'reviewed annual report',
-});
+const evidenceSource = toExecutiveEvidenceSource;
 
 const uniqueSources = (sources: ExecutiveEvidenceSource[]) =>
   Array.from(new Map(sources.map(source => [`${source.url}|${source.title}|${source.period}`, source])).values());
@@ -211,8 +207,9 @@ function reviewedSegmentBriefs(
   });
 }
 
-export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStrategyBrief[]): ExecutiveInsight {
+export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStrategyBrief[], reBrief?: ReStrategyBrief | null, projectIds = new Set<string>()): ExecutiveInsight {
   const cards = buildSourceBackedExecutiveCards(briefs);
+  const reCards = buildReExecutiveCards(reBrief, projectIds);
   const merge = <T extends EvidenceLinked & { title: string }>(generated: T[], reviewed: T[]) => {
     const reviewedIds = new Set(reviewed.map(card => card.evidenceId));
     const reviewedTitles = new Set(reviewed.map(card => card.title.toLowerCase()));
@@ -235,8 +232,12 @@ export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStr
     : insight.opportunities;
   return {
     ...insight,
-    keyRisks: merge(generatedRisks, cards.keyRisks).slice(0, 5),
-    opportunities: merge(generatedOpportunities, cards.opportunities).slice(0, 4),
+    keyRisks: merge(generatedRisks, [...cards.keyRisks, ...reCards.keyRisks]),
+    opportunities: merge(generatedOpportunities, [...cards.opportunities, ...reCards.opportunities]),
+    recommendations: [
+      ...insight.recommendations.filter(rec => !reCards.recommendations.some(reviewed => reviewed.evidenceId === rec.evidenceId || reviewed.action === rec.action)),
+      ...reCards.recommendations,
+    ],
   };
 }
 
@@ -344,6 +345,7 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
 
   const companyName = companyData?.companyName || 'Insurance Group';
   const segmentBriefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
+  const reBrief = buildReStrategyBrief(configId, companyName);
   const dataSource = companyData?.source || 'Latest Results';
 
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
@@ -418,6 +420,12 @@ ${segmentBriefs.length ? segmentBriefs.map(brief => [
   ...brief.priorities.map(priority =>
     `  • ${priority.title} | REPORTED FACT: ${priority.reportedFact} | PROPOSED ACTION: ${priority.proposedAction} | SOURCES: ${priority.sources.map(source => `${source.title} (${source.period}) ${source.url}`).join('; ')}`),
 ].join('\n')).join('\n') : 'No reviewed segment strategy evidence is available for this tenant.'}
+
+REVIEWED PACIFIC LIFE RE STRATEGY EVIDENCE:
+${reBrief ? [
+  reBrief.disclosure,
+  ...reBrief.priorities.map(priority => `${priority.title} | REPORTED FACT: ${priority.reportedFact} | PROPOSED ACTION: ${priority.proposedAction} | SOURCES: ${priority.sources.map(source => `${source.title} (${source.period}) ${source.url}`).join('; ')}`),
+].join('\n') : 'No reviewed Re strategy evidence is available for this tenant.'}
 `;
   console.log(`[ExecutiveInsights] Context built in ${Date.now() - ctxStart}ms (${context.length} chars)`);
   return context;
@@ -434,7 +442,7 @@ async function attachGroundedEvidence(insight: ExecutiveInsight, configId: strin
   const reStrategyBrief = buildReStrategyBrief(configId, companyName);
   const briefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
   const guarded = groundExecutiveInsight(insight, evidenceText, summarizeExecutivePortfolio(companyName, projects));
-  const merged = mergeEvidenceCards(guarded, briefs);
+  const merged = mergeEvidenceCards(guarded, briefs, reStrategyBrief, new Set(projects.filter(p => p.configId === configId).map(p => p.id)));
   return reStrategyBrief ? { ...merged, reStrategyBrief } : merged;
 }
 

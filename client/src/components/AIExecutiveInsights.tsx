@@ -62,6 +62,7 @@ interface ExecutiveInsight {
     rationale: string;
     priority: 'urgent' | 'high' | 'medium';
     actionRef?: string;
+    sources?: ExecutiveEvidenceSource[];
   }>;
   kpiHighlights: Array<{
     name: string;
@@ -78,7 +79,7 @@ interface ExecutiveEvidenceSource {
   url: string;
   period: string;
   freshness: string;
-  provenance: 'reviewed annual report';
+  provenance: 'reviewed annual report' | 'company announcement';
 }
 
 export function ExecutiveSourceCitations({ sources }: { sources?: ExecutiveEvidenceSource[] }) {
@@ -593,6 +594,7 @@ export function AIExecutiveInsights() {
                     </Badge>
                   </div>
                   <p className="text-xs text-gray-600">{rec.rationale}</p>
+                  <ExecutiveSourceCitations sources={rec.sources} />
                   {rec.actionRef && (
                     <div className="flex items-center gap-1 mt-2 text-xs text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
                       <ArrowUpRight className="h-3 w-3" />
