@@ -123,6 +123,7 @@ export default function WhiteLabelWizardPage() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [hasSavedDocuments, setHasSavedDocuments] = useState(false);
   const [research, setResearch] = useState<ResearchResult | null>(null);
   const [configId, setConfigId] = useState<string | null>(null);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
@@ -240,7 +241,7 @@ export default function WhiteLabelWizardPage() {
               }
             }
           }
-          setStep(3);
+          // Stay on Documents so staged reports are not silently skipped.
         } else if (job.status === "failed") {
           setResearchPolling(false);
           setQuotaRetryAt(null);
@@ -311,6 +312,31 @@ export default function WhiteLabelWizardPage() {
     },
     onSuccess: (data) => {
       if (data.updatedResearch) setResearch(data.updatedResearch);
+      if (data.configId) setConfigId(data.configId);
+      setHasSavedDocuments(true);
+      setUploadedFiles([]);
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files'] });
+    },
+  });
+
+  const documentDraftMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await fetch("/api/white-label/document-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyName: name }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not start document upload.");
+      return { ...data, companyName: name };
+    },
+    onSuccess: (data) => {
+      setCompanyName(data.companyName);
+      setConfigId(data.configId);
+      setResearch(null);
+      setHasSavedDocuments(false);
+      uploadMutation.reset();
+      setStep(2);
     },
   });
 
@@ -457,9 +483,11 @@ export default function WhiteLabelWizardPage() {
       try {
         const result = await uploadMutation.mutateAsync(uploadedFiles);
         if (result?.updatedResearch) setResearch(result.updatedResearch);
-      } catch {}
+      } catch {
+        return; // Keep the report and error visible; never proceed after a failed upload.
+      }
     }
-    setStep(3);
+    if (uploadedFiles.length > 0 || research) setStep(3);
   };
 
   const activeConfigId = useMemo(() => {
@@ -575,9 +603,10 @@ export default function WhiteLabelWizardPage() {
               logoPreview={logoPreview}
               onLogoUpload={handleLogoUpload}
               onNext={handleStartResearch}
+              onDocuments={(name) => documentDraftMutation.mutate(name)}
               onBack={() => setStep(0)}
-              isLoading={researchMutation.isPending}
-              error={jobFailureMessage || (researchMutation.error?.message === "already_exists" ? undefined : researchMutation.error?.message)}
+              isLoading={researchMutation.isPending || documentDraftMutation.isPending}
+              error={documentDraftMutation.error?.message || jobFailureMessage || (researchMutation.error?.message === "already_exists" ? undefined : researchMutation.error?.message)}
               existingMatch={existingMatch}
               onSwitchToExisting={(configId) => {
                 if (configId === activeConfigId) {
@@ -596,6 +625,8 @@ export default function WhiteLabelWizardPage() {
               onNext={handleUploadAndContinue}
               onBack={() => setStep(1)}
               isUploading={uploadMutation.isPending}
+              error={uploadMutation.error?.message}
+              hasResearch={!!research}
               researchPolling={researchPolling}
               researchProgress={researchProgress}
               researchPercent={researchPercent}
@@ -614,7 +645,7 @@ export default function WhiteLabelWizardPage() {
               setUserAnswers={setUserAnswers}
               onNext={() => setStep(4)}
               onBack={() => setStep(2)}
-              hasDocuments={uploadedFiles.length > 0}
+              hasDocuments={hasSavedDocuments || uploadedFiles.length > 0}
               onUploadDocs={() => setStep(2)}
             />
           )}
@@ -1273,13 +1304,14 @@ interface CompanyCandidate {
 
 function Step1CompanyInput({
   companyName, setCompanyName, logoPreview, onLogoUpload, onNext, onBack, isLoading, error,
-  existingMatch, onSwitchToExisting,
+  existingMatch, onSwitchToExisting, onDocuments,
 }: {
   companyName: string;
   setCompanyName: (v: string) => void;
   logoPreview: string | null;
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onNext: (nameOverride?: string) => void;
+  onDocuments: (name: string) => void;
   onBack: () => void;
   isLoading: boolean;
   error?: string;
@@ -1390,6 +1422,20 @@ function Step1CompanyInput({
             </div>
           )}
 
+          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3">
+            <p className="text-sm text-slate-700">Have an annual report? Start with your documents. Company search and a stock ticker are optional.</p>
+            <button
+              onClick={() => onDocuments(searchQuery.trim())}
+              disabled={isLoading || searchQuery.trim().length < 2}
+              className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+              data-testid="button-upload-report-first"
+            >
+              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              Upload annual report
+            </button>
+            <p className="text-xs text-slate-500">Enter the company name above, then upload its PDF. No need to wait for web research.</p>
+          </div>
+
           {hasSearched && candidates.length > 0 && (
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-2">
@@ -1434,10 +1480,9 @@ function Step1CompanyInput({
             </div>
           )}
 
-          {hasSearched && candidates.length === 0 && !searchError && (
+          {searchQuery.trim().length >= 2 && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
-              <p className="text-sm text-slate-600 mb-2">No matches found for "{searchQuery.trim()}"</p>
-              <p className="text-xs text-slate-500 mb-4">Try a different spelling, the parent company name, or a stock ticker symbol.</p>
+              <p className="text-sm text-slate-600 mb-2">Prefer to start with web research?</p>
               <div className="border-t border-slate-200 pt-4">
                 <p className="text-sm font-medium text-slate-700 mb-3">Or continue with this company name:</p>
                 <button
@@ -1589,7 +1634,7 @@ function Step1CompanyInput({
 function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
   researchPolling, researchProgress, researchPercent, researchFindings,
-  quotaRetryAt, quotaCountdown, quotaCheckCount, configId,
+  quotaRetryAt, quotaCountdown, quotaCheckCount, configId, error, hasResearch,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1597,6 +1642,8 @@ function Step2DocumentUpload({
   onNext: () => void;
   onBack: () => void;
   isUploading: boolean;
+  error?: string;
+  hasResearch: boolean;
   researchPolling?: boolean;
   researchProgress?: string | null;
   researchPercent?: number;
@@ -1639,19 +1686,20 @@ function Step2DocumentUpload({
           <div className="w-16 h-16 rounded-2xl bg-green-50 flex items-center justify-center mx-auto mb-4">
             <Upload className="w-8 h-8 text-green-500" />
           </div>
-          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step2-title">Upload Additional Documents</h2>
+          <h2 className="text-2xl font-bold mb-2 text-slate-900" data-testid="text-step2-title">Upload Annual Reports & Documents</h2>
           <p className="text-slate-500">Upload annual reports, 10-K filings, sustainability reports, or strategic plans to enhance AI analysis</p>
         </div>
 
         <div className="space-y-6">
           <label className="block border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-blue-50/30">
             <FileText className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-            <p className="text-slate-700 font-medium">Drop files here or click to upload</p>
+            <p className="text-blue-700 font-semibold">Click to choose your annual report PDF</p>
             <p className="text-sm text-slate-400 mt-1">PDF files up to 10MB each</p>
             <input
               type="file"
               accept=".pdf"
               multiple
+              disabled={isUploading}
               onChange={onUpload}
               className="hidden"
               data-testid="input-document-upload"
@@ -1795,18 +1843,22 @@ function Step2DocumentUpload({
             </div>
           )}
 
+          {error && <p role="alert" className="p-3 rounded-lg bg-red-50 text-red-700">{error}</p>}
+          {!hasResearch && !researchPolling && uploadedFiles.length === 0 && (
+            <p className="text-sm text-slate-600">Choose a report above to build this company's research from its documents.</p>
+          )}
           <div className="flex gap-3">
-            <button onClick={onBack} disabled={researchPolling} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" data-testid="button-step2-back">
+            <button onClick={onBack} disabled={researchPolling || isUploading} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" data-testid="button-step2-back">
               <ArrowLeft className="w-4 h-4" /> Back
             </button>
             <button
               onClick={onNext}
-              disabled={isUploading || researchPolling}
+              disabled={isUploading || researchPolling || (!hasResearch && uploadedFiles.length === 0)}
               className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white disabled:opacity-50"
               data-testid="button-step2-next"
             >
               {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {researchPolling ? "Waiting for research..." : (uploadedFiles.length > 0 ? "Upload & Continue" : "Skip & Continue")}
+              {isUploading ? "Uploading & analysing report..." : researchPolling ? "Research running — files can be selected above" : (uploadedFiles.length > 0 ? "Upload & Analyse Report" : "Continue to Review")}
               {!researchPolling && <ArrowRight className="w-4 h-4" />}
             </button>
           </div>

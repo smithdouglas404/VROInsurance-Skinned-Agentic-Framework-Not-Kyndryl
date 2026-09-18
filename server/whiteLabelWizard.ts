@@ -3180,7 +3180,8 @@ export async function analyzeUploadedDocuments(
 
 ---
 
-You previously researched "${companyName}" and generated initial data with these divisions: ${existingDivisions}
+Company: "${companyName}". Existing divisions: ${existingDivisions}.
+If there is no existing research, this is document-first onboarding: build the complete research object from the supplied reports. A stock ticker or web-search match is not required. Leave undisclosed facts unknown rather than inventing them, and clearly label inferred planning data.
 
 EXISTING RESEARCH (abbreviated):
 - Company: ${existingResearch.companyName}

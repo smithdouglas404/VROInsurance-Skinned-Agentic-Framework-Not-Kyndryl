@@ -8504,6 +8504,35 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
+  // A private company needs no ticker or successful web research to supply reports.
+  app.post("/api/white-label/document-draft", requireRole('admin', 'editor'), async (req, res) => {
+    const name = typeof req.body.companyName === "string" ? req.body.companyName.trim() : "";
+    if (name.length < 2 || name.length > 100) {
+      return res.status(400).json({ error: "Enter a company name between 2 and 100 characters." });
+    }
+    try {
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`document-draft:${name.toLowerCase()}`}))`);
+        const [existing] = await tx.select().from(whiteLabelConfigs)
+          .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${name})`);
+        if (existing) {
+          return existing.status === "document-draft"
+            ? { configId: existing.id }
+            : { error: "This company already exists. Open its Documents manager to add the report.", existingConfigId: existing.id };
+        }
+        const [draft] = await tx.insert(whiteLabelConfigs).values({
+          companyName: name,
+          status: "document-draft",
+          aiResearchData: JSON.stringify({ companyName: name, divisions: [], projects: [] }),
+        }).returning({ id: whiteLabelConfigs.id });
+        return { configId: draft.id };
+      });
+      res.status("error" in result ? 409 : 200).json(result);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/white-label/upload-documents", requireRole('admin', 'editor'), upload.array("documents", 10), async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
@@ -8530,8 +8559,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           }
         } catch (parseErr) {
           console.error(`Failed to parse ${file.originalname}:`, parseErr);
-          newlyParsed.push({ filename: file.originalname, text: `[Failed to parse document: ${file.originalname}]`, fileSize: file.size });
+          return res.status(422).json({ error: `Could not read ${file.originalname}. Upload a readable PDF or presentation and try again.` });
         }
+      }
+
+      if (newlyParsed.some(doc => !doc.text.trim())) {
+        return res.status(422).json({ error: "The document contains no readable text. Please upload a text-based PDF." });
       }
 
       if (configId) {
@@ -8539,6 +8572,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         if (configs.length > 0) {
           // Persist each newly uploaded file (append, do not replace)
           for (const doc of newlyParsed) {
+            // A failed analysis can be retried without duplicating persisted sources.
+            const [saved] = await db.select({ id: uploadedDocumentFiles.id }).from(uploadedDocumentFiles)
+              .where(and(eq(uploadedDocumentFiles.configId, configId), eq(uploadedDocumentFiles.filename, doc.filename), eq(uploadedDocumentFiles.text, doc.text)));
+            if (saved) continue;
             await db.insert(uploadedDocumentFiles).values({
               configId,
               filename: doc.filename,
@@ -8556,10 +8593,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
           const existingResearch = JSON.parse(configs[0].aiResearchData || "{}");
           const result = await analyzeUploadedDocuments(configs[0].companyName, existingResearch, allDocumentTexts);
+          if (!result.updatedResearch || !Array.isArray(result.updatedResearch.divisions) || !Array.isArray(result.updatedResearch.projects)) {
+            return res.status(422).json({ error: "The report analysis did not return a complete company structure. Your documents are saved; please retry the analysis." });
+          }
+          result.updatedResearch.companyName = configs[0].companyName;
 
           await db.update(whiteLabelConfigs)
             .set({
               aiResearchData: JSON.stringify(result.updatedResearch),
+              ...(configs[0].status === "document-draft" ? { status: "researched" } : {}),
               uploadedDocuments: JSON.stringify(allDocumentTexts.map(d => d.filename)),
               updatedAt: new Date(),
             })
@@ -8610,6 +8652,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           }
 
           return res.json({
+            configId,
             updatedResearch: result.updatedResearch,
             newQuestions: result.newQuestions,
             groundedFacts,
@@ -8620,6 +8663,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             totalFileCount: allDocumentTexts.length,
           });
         }
+        return res.status(404).json({ error: "Company setup was not found. Please return to the Company step." });
       }
 
       res.json({ documentTexts: newlyParsed.map(d => ({ filename: d.filename, length: d.text.length })) });
