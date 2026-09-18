@@ -26,7 +26,7 @@ import { Brain, DollarSign, Percent, BarChart3, PieChart, Wallet } from "lucide-
 import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
-import { ReinsuranceStrategyBrief } from '@/components/segment/ReinsuranceStrategyBrief';
+import { SegmentStrategyOverview } from '@/components/segment/SegmentStrategyOverview';
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { getProjectStatus } from '@shared/projectStatus';
@@ -510,9 +510,9 @@ export default function SegmentPage() {
 
           <TabsContent value="overview" className="space-y-6">
             <div className="space-y-6">
-              <div className="space-y-4">
+              <SegmentStrategyOverview divisionId={division.id} fallback={(forStrategyDetail) => <div className="space-y-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900 mb-1">Reportable Segment Overview</h2>
+                  {!forStrategyDetail && <h2 className="text-lg font-semibold text-gray-900 mb-1">Reportable Segment Overview</h2>}
                   <p className="text-sm text-gray-500" data-testid="text-description">{division.description}</p>
                 </div>
 
@@ -577,11 +577,7 @@ export default function SegmentPage() {
                     })}
                   </div>
                 </FitTextGroup>
-              </div>
-
-              {companyName === "Pacific Life" && division.name === "Reinsurance" && (
-                <ReinsuranceStrategyBrief />
-              )}
+              </div>} />
 
               <ServiceHealthPanel
                 divisionColor={division.color}
