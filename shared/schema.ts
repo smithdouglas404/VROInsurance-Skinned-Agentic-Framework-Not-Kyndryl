@@ -893,6 +893,8 @@ export const kpis = pgTable("kpis", {
   dataSourceDate: text("data_source_date"),
   measurementFrequency: text("measurement_frequency").default("quarterly"),
   lastMeasuredDate: text("last_measured_date"),
+  improvementDirection: text("improvement_direction", { enum: ["higher", "lower"] }),
+  reportingPeriod: text("reporting_period"),
   configId: text("config_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -905,6 +907,38 @@ export const insertKpiSchema = createInsertSchema(kpis).omit({
 
 export type InsertKpi = z.infer<typeof insertKpiSchema>;
 export type Kpi = typeof kpis.$inferSelect;
+
+// Interactive project entry is deliberately stricter than reported/imported
+// facts. Do not apply these constraints retroactively to sourced business KPIs.
+const kpiEntryText = z.string().trim().min(1, "Must not be blank");
+const kpiEntryDecimal = kpiEntryText.refine(
+  (value) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) && Number.isFinite(Number(value)),
+  "Must be a finite decimal string",
+);
+export const projectKpiFieldsSchema = z.object({
+  projectId: kpiEntryText,
+  businessUnitId: kpiEntryText.nullable(),
+  name: kpiEntryText,
+  unit: kpiEntryText,
+  currentValue: kpiEntryDecimal.nullable(),
+  targetValue: kpiEntryDecimal,
+  dataSource: kpiEntryText,
+  dataSourceUrl: z.string().trim().url().refine(
+    (value) => /^https?:\/\//i.test(value), "Must be an HTTP(S) URL",
+  ).nullable().optional(),
+  improvementDirection: z.enum(["higher", "lower"]),
+  reportingPeriod: kpiEntryText,
+  description: kpiEntryText.nullable().optional(),
+  category: kpiEntryText.nullable().optional(),
+  baselineValue: kpiEntryDecimal.nullable().optional(),
+  measurementFrequency: kpiEntryText.nullable().optional(),
+}).strict();
+export const createProjectKpiSchema = projectKpiFieldsSchema.extend({
+  id: kpiEntryText.max(200).optional(),
+});
+export const updateProjectKpiSchema = projectKpiFieldsSchema.partial().refine(
+  (value) => Object.keys(value).length > 0, "At least one KPI field is required",
+);
 
 // ============================================================================
 // SAFe ONTOLOGY HIERARCHY - Complete Well-Architected Model

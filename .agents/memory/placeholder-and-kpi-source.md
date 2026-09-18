@@ -30,9 +30,11 @@ collection instead. Do not assume either collection is always empty.
 **Why:** the panel originally looked empty despite populated division dashboards;
 later curated disclosures made blanket division fallbacks risk duplication.
 
-**How to apply:** fall back to `division_kpis` (mapped to the panel's DbKpi
-shape) ONLY when the flat table returns zero rows AND no project/businessUnit
-filter is set — otherwise tenants that DO have flat rows (e.g. Chubb) break.
+**How to apply:** decide business-context fallback using the tenant's full
+collection, before applying project/division filters. Project-owned records must
+not suppress division context. Curated flat business facts still take precedence
+over division fallback; merging both can duplicate differently represented
+disclosures. This keeps first-time project entry from removing reported facts.
 
 # Reported business context is not project KPI attribution
 

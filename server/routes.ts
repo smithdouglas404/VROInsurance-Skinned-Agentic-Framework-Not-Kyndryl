@@ -24,6 +24,8 @@ import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIM
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { convertToModelMessages, streamText, streamObject, stepCountIs, type UIMessage, type ToolSet, type TextStreamPart } from "ai";
+import { askPM, buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol } from "./askPM";
 
 const applyingConfigs = new Set<string>();
 let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;
@@ -39,6 +41,8 @@ function getStreamingAnthropic() {
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireRole } from "./roleMiddleware";
+import { registerKpiRoutes } from "./kpiRoutes";
+import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
@@ -3776,82 +3780,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  // KPI endpoints
-  app.get("/api/kpis", async (req, res) => {
-    try {
-      const cfgId = await getRequestConfigId(req);
-      const { projectId, businessUnitId } = req.query;
-      let allKpis: any[] = await storage.getKpis(
-        projectId as string | undefined, 
-        businessUnitId as string | undefined,
-        cfgId,
-      );
-      // The flat `kpis` table is empty by design for white-label tenants
-      // (dashboards read `division_kpis`). When it has no rows for this tenant,
-      // surface the real, sourced division KPIs so the panel isn't empty.
-      if (allKpis.length === 0 && !projectId && !businessUnitId) {
-        const divKpis = await storage.getDivisionKpisByConfig(cfgId);
-        if (divKpis.length) {
-          const { mapDivisionKpiToDbKpi } = await import("./kpiMapping");
-           allKpis = divKpis.map(mapDivisionKpiToDbKpi);
-        }
-      }
-       const [overview, allProjects, divisions] = await Promise.all([
-         storage.getCompanyOverview(cfgId),
-         storage.getProjects(cfgId),
-         storage.getDivisions(cfgId),
-       ]);
-       const projects = projectId
-         ? allProjects.filter((project) => project.id === projectId)
-         : businessUnitId
-           ? allProjects.filter((project) =>
-               (project.divisionId ?? project.businessUnitId) === businessUnitId)
-           : allProjects;
-       const { buildKpiCoverage } = await import("./kpiCoverage");
-       const coverage = buildKpiCoverage({
-         configId: cfgId,
-         companyName: overview?.companyName,
-         kpis: allKpis,
-         projects,
-         divisions,
-       });
-       res.json({ kpis: allKpis, coverage });
-    } catch (error: any) {
-      console.error("Get KPIs error:", error);
-      res.status(500).json({ error: "Failed to get KPIs" });
-    }
-  });
-
-  app.post("/api/kpis", isAuthenticated, async (req, res) => {
-    try {
-      const cfgId = await getRequestConfigId(req);
-      const kpi = req.body;
-      if (!kpi || !kpi.id || !kpi.name) {
-        return res.status(400).json({ error: "KPI id and name are required" });
-      }
-      const created = await storage.scoped(cfgId).createKpi(kpi);
-      res.json({ success: true, kpi: created });
-    } catch (error: any) {
-      console.error("Create KPI error:", error);
-      res.status(500).json({ error: "Failed to create KPI" });
-    }
-  });
-
-  app.patch("/api/kpis/:id", isAuthenticated, async (req, res) => {
-    try {
-      const cfgId = await getRequestConfigId(req);
-      const { id } = req.params;
-      const updates = req.body;
-      const updated = await storage.scoped(cfgId).updateKpi(id, updates);
-      if (!updated) {
-        return res.status(404).json({ error: "KPI not found" });
-      }
-      res.json({ success: true, kpi: updated });
-    } catch (error: any) {
-      console.error("Update KPI error:", error);
-      res.status(500).json({ error: "Failed to update KPI" });
-    }
-  });
+  // Await additive DDL before requests/seeds can select the new KPI fields.
+  await ensureKpiEntrySchema();
+  registerKpiRoutes(app, { storage, getRequestConfigId, isAuthenticated });
 
   // Seed OKRs and KPIs endpoint
   app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {

@@ -12,7 +12,7 @@
 - [Reactive alert flooding](reactive-alert-flooding.md) — a CLIENT demo loop (agentOrchestrator) simulates random metric values every 60s; de-dup is per-incident in breachAlertPolicy; thresholds aren't the bug.
 - [Deployment image size](deployment-image-size.md) — image sits near the 8 GiB publish cap; nested dumps need explicit ignore patterns; unbounded per-tick simulator logging grew workflow logs to 14 GB and broke the layer push (gate behind SIM_VERBOSE).
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
-- [Placeholder names + KPI source](placeholder-and-kpi-source.md) — all grounded ceo/cfo/cro writes must filter "Not specified" placeholders (3 paths); KPI panel must fall back from empty flat `kpis` to `division_kpis`.
+- [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; project KPI entry must not hide division context or duplicate curated business disclosures.
 - [Value-stream health bands](value-stream-health-bands.md) — health color must be calibrated to real predictability range (~60–80%), not textbook 80–100; over-strict bands force every stream red.
 - [Blast-radius connectivity](blast-radius-connectivity.md) — sparse AI dep lists leave isolated services → weak blast radius; floor must bridge to the existing component (not just de-isolate); edge dir = foundational(upstream)→consumer(downstream).
 - [Intervention card text sources](intervention-card-text-sources.md) — cards show MOST-RECENT interventions = the background simulator's, not density builders; fix BOTH generator (embed project) AND back-fill, or it's invisible.

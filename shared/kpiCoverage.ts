@@ -1,4 +1,5 @@
 export type KpiMeasurementStatus = "on-track" | "at-risk" | "off-track" | "not-measured";
+export type KpiImprovementDirection = "higher" | "lower";
 
 export interface KpiProjectLink {
   projectId: string;

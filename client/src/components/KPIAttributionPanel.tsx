@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,6 +12,8 @@ import {
   FileText,
   FolderKanban,
   Link2,
+  Plus,
+  Pencil,
   RefreshCw,
   Target,
   Unlink,
@@ -32,9 +34,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import { tenantFetch } from "@/lib/queryClient";
+import { isEditableProjectKpi } from "@/lib/projectKpiForm";
+import { ProjectKpiForm } from "@/components/ProjectKpiForm";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface DbKpi {
   id: string;
+  projectId?: string | null;
+  businessUnitId?: string | null;
+  reportingPeriod?: string | null;
+  improvementDirection?: string | null;
   name: string;
   description: string | null;
   category: string | null;
@@ -53,9 +62,10 @@ interface DbKpi {
 interface KpiResponse {
   kpis: DbKpi[];
   coverage: KpiCoverage;
+  canEdit: boolean;
 }
 
-const KPI_COVERAGE_CACHE_REVISION = "project-mapping-v2";
+const KPI_COVERAGE_CACHE_REVISION = "project-entry-v3";
 
 const statusPresentation: Record<KpiMeasurementStatus, { label: string; color: string; border: string }> = {
   "on-track": { label: "On Track", color: "text-emerald-700 bg-emerald-50 border-emerald-200", border: "border-l-emerald-500" },
@@ -123,6 +133,8 @@ export function KPIAttributionPanel() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [projectFilter, setProjectFilter] = useState("all");
   const [divisionFilter, setDivisionFilter] = useState("all");
+  const [editor, setEditor] = useState<{ configId: string; record?: DbKpi; projectId?: string } | null>(null);
+  const currentContext = useRef({ configId: config.id, resolved: isConfigResolved, canEdit: false });
 
   useEffect(() => {
     if (isConfigResolved) {
@@ -138,6 +150,7 @@ export function KPIAttributionPanel() {
     setCategoryFilter("all");
     setProjectFilter("all");
     setDivisionFilter("all");
+    setEditor(null);
   }, [config.id]);
 
   const changeTab = (value: string) => {
@@ -170,6 +183,12 @@ export function KPIAttributionPanel() {
 
   const kpis = query.data?.kpis ?? [];
   const coverage = query.data?.coverage;
+  const canEdit = query.data?.canEdit === true;
+  currentContext.current = { configId: config.id, resolved: isConfigResolved, canEdit };
+  const openCreate = (projectId?: string) => setEditor({ configId: config.id, projectId });
+  const canEditRecord = (record: DbKpi) => canEdit && isEditableProjectKpi(
+    record, coverage?.metrics.find((metric) => metric.metricId === record.id), coverage?.projects ?? [],
+  );
   const metricCoverage = useMemo(
     () => new Map((coverage?.metrics ?? []).map((metric) => [metric.metricId, metric])),
     [coverage],
@@ -252,7 +271,8 @@ export function KPIAttributionPanel() {
       "Metric ID", "Name", "Category", "Current", "Baseline", "Target", "Unit",
       "Measured status", "Status reason", "Scope type", "Scope ID", "Scope name",
       "Project IDs", "Project names", "Link basis", "Link reason", "Sources", "Source period",
-      "Measurement frequency", "Last measured",
+      "Measurement frequency", "Last measured", "Owning project ID", "Owning division ID",
+      "Reporting period", "Improvement direction", "Evidence URL", "Actual availability",
     ];
     const rows = filteredKpis.map((kpi) => {
       const annotation = metricCoverage.get(kpi.id)!;
@@ -264,6 +284,8 @@ export function KPIAttributionPanel() {
         annotation.projectLinks.map((link) => link.basis).join("; "),
         annotation.projectLinks.map((link) => link.reason).join("; "),
         kpi.dataSource, kpi.dataSourceDate, kpi.measurementFrequency, kpi.lastMeasuredDate,
+        kpi.projectId, kpi.businessUnitId, kpi.reportingPeriod, kpi.improvementDirection, kpi.dataSourceUrl,
+        kpi.currentValue == null ? "Unavailable" : "Recorded",
       ];
     });
     const blob = new Blob([[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
@@ -343,6 +365,29 @@ export function KPIAttributionPanel() {
 
   return (
     <div className="space-y-6" data-testid="kpi-section">
+      {editor && editor.configId === config.id && canEdit && (
+        <Dialog open onOpenChange={(open) => { if (!open) setEditor(null); }}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{editor.record ? "Edit project-owned KPI" : "Add project-owned KPI"}</DialogTitle>
+              <DialogDescription>Record project delivery evidence for {config.companyName}. Business context remains read-only.</DialogDescription>
+            </DialogHeader>
+            <ProjectKpiForm
+              key={`${editor.configId}-${editor.record?.id ?? "new"}-${editor.projectId ?? ""}`}
+              configId={editor.configId}
+              projects={coverage.projects}
+              record={editor.record}
+              initialProjectId={editor.projectId}
+              isActive={() => currentContext.current.configId === editor.configId && currentContext.current.resolved && currentContext.current.canEdit}
+              onCancel={() => setEditor(null)}
+              onSaved={async () => {
+                await queryClient.invalidateQueries({ queryKey: ["kpis", editor.configId] });
+                if (currentContext.current.configId === editor.configId) setEditor((current) => current === editor ? null : current);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-2xl font-bold">
@@ -353,7 +398,8 @@ export function KPIAttributionPanel() {
             Reported company and segment metrics are business context, not project outcomes. Direct ownership and related context are shown separately.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {canEdit && <Button size="sm" onClick={() => openCreate(projectFilter === "all" ? undefined : projectFilter)} disabled={!coverage.projects.length}><Plus size={14} className="mr-2" />Add project KPI</Button>}
           <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
             <RefreshCw size={14} className={`mr-2 ${query.isFetching ? "animate-spin" : ""}`} />Refresh
           </Button>
@@ -463,13 +509,17 @@ export function KPIAttributionPanel() {
                           {kpi.targetValue != null && <span className="text-xs text-muted-foreground">target {formatReportedMetricValue(kpi.targetValue, kpi.unit)}</span>}
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">{annotation.statusReason}</p>
+                        {kpi.projectId && kpi.currentValue === null && <p className="mt-1 text-xs text-muted-foreground">Actual unavailable — no measurement recorded.</p>}
                         <div className="mt-3 rounded-md bg-slate-50 p-2 text-xs">
                           <span className="font-medium capitalize">{annotation.scope.type} scope:</span> {annotation.scope.name}
                         </div>
                         <div className="mt-3 text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">Period/source:</span>{" "}
-                          {[kpi.dataSourceDate || kpi.lastMeasuredDate || "Period not recorded", kpi.dataSource || "Source not recorded"].join(" · ")}
+                          {[kpi.reportingPeriod || kpi.dataSourceDate || kpi.lastMeasuredDate || "Period not recorded", kpi.dataSource || "Source not recorded"].join(" · ")}
                         </div>
+                        {kpi.improvementDirection && <p className="mt-2 text-xs text-muted-foreground">Improvement direction: {kpi.improvementDirection} is better</p>}
+                        {kpi.dataSourceUrl && /^https?:\/\//i.test(kpi.dataSourceUrl) && <a href={kpi.dataSourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-[var(--color-brand-primary)] underline">View evidence source</a>}
+                        {canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}><Pencil size={13} className="mr-2" />Edit project KPI</Button>}
                         <div className="mt-3"><MetricLinks coverage={annotation} onNavigate={(id) => navigate(`/project/${id}`)} /></div>
                         <button type="button" className="mt-3 flex w-full justify-center text-muted-foreground" onClick={() => setExpandedKpi(expanded ? null : kpi.id)} aria-expanded={expanded}>
                           {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -512,6 +562,7 @@ export function KPIAttributionPanel() {
                     </button>
                     <ProjectStatusBadge status={project.deliveryStatus} />
                   </div>
+                  {canEdit && <Button className="mt-3" variant="outline" size="sm" onClick={() => openCreate(project.projectId)}><Plus size={13} className="mr-2" />Add project KPI</Button>}
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     <div>
                       <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Direct KPIs ({direct.length})</div>
@@ -547,6 +598,7 @@ export function KPIAttributionPanel() {
                   <div className="font-medium">{kpi?.name || metric.metricId}</div>
                   <div className="mt-1 text-sm text-muted-foreground">{metric.statusReason}</div>
                   {metric.warnings.map((warning) => <div key={warning} className="mt-1 text-xs text-amber-700">{warning}</div>)}
+                  {kpi && canEditRecord(kpi) && <Button className="mt-3" size="sm" variant="outline" onClick={() => setEditor({ configId: config.id, record: kpi })}>Edit project KPI</Button>}
                 </CardContent>
               </Card>
             );
@@ -556,6 +608,7 @@ export function KPIAttributionPanel() {
               <CardContent className="p-4">
                 <button className="font-medium text-[var(--color-brand-primary)] hover:underline" onClick={() => navigate(`/project/${project.projectId}`)}>{project.projectName}</button>
                 {project.gaps.map((gap) => <div key={gap} className="mt-1 text-sm text-muted-foreground">{gap}</div>)}
+                {canEdit && <Button className="mt-3" size="sm" variant="outline" onClick={() => openCreate(project.projectId)}>Add project KPI</Button>}
               </CardContent>
             </Card>
           ))}

@@ -1,4 +1,4 @@
-import type { KpiCoverage, KpiMeasurementStatus, KpiProjectLink } from "@shared/kpiCoverage";
+import type { KpiCoverage, KpiImprovementDirection, KpiMeasurementStatus, KpiProjectLink } from "@shared/kpiCoverage";
 import type { Division, Project } from "@shared/schema";
 import {
   PACIFIC_LIFE_REPORT_COMPANY,
@@ -17,6 +17,7 @@ export interface CoverageKpi {
   businessUnitId?: string | null;
   divisionId?: string | null;
   category?: string | null;
+  improvementDirection?: KpiImprovementDirection | string | null;
 }
 
 export interface BuildKpiCoverageInput {
@@ -35,10 +36,11 @@ function numeric(value: string | null | undefined): number | null {
   const raw = String(value).trim();
   // Qualifiers and composite values are reported facts, but are not safe point estimates.
   if (/\b(?:more than|nearly|approximately|about|over|through|including|top)\b/i.test(raw)) return null;
-  const match = raw.replace(/,/g, "").match(/^[#$]?\s*(-?\d+(?:\.\d+)?)\s*([KMBT])?\s*%?$/i);
+  const match = raw.replace(/,/g, "").match(/^[#$]?\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([KMBT])?\s*%?$/i);
   if (!match) return null;
   const multiplier = ({ K: 1e3, M: 1e6, B: 1e9, T: 1e12 } as const)[match[2]?.toUpperCase() as "K"] ?? 1;
-  return Number(match[1]) * multiplier;
+  const result = Number(match[1]) * multiplier;
+  return Number.isFinite(result) ? result : null;
 }
 
 function measurementStatus(kpi: CoverageKpi): { status: KpiMeasurementStatus; reason: string } {
@@ -48,6 +50,22 @@ function measurementStatus(kpi: CoverageKpi): { status: KpiMeasurementStatus; re
     return {
       status: "not-measured",
       reason: current == null ? "Current and target are not numerically comparable." : "No numerical target is disclosed.",
+    };
+  }
+  // Explicit direction takes precedence over legacy baseline-derived attainment.
+  // Use distance to target, not current/target, which reverses lower/negative goals.
+  if (kpi.improvementDirection === "higher" || kpi.improvementDirection === "lower") {
+    const direction = kpi.improvementDirection;
+    const met = direction === "higher" ? current >= target : current <= target;
+    if (met) return { status: "on-track", reason: `Approved target met (${direction} is better).` };
+    const distance = Math.abs(current - target);
+    // A zero target has no relative tolerance: any miss remains off-track.
+    const near = target !== 0 && distance / Math.abs(target) <= 0.2 + Number.EPSILON;
+    return {
+      status: near ? "at-risk" : "off-track",
+      reason: target === 0
+        ? `Approved zero target not met (${direction} is better); percentage attainment is undefined.`
+        : `Actual is ${Math.round(distance / Math.abs(target) * 100)}% short of the approved target (${direction} is better).`,
     };
   }
   const baseline = numeric(kpi.baselineValue);

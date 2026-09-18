@@ -44,6 +44,57 @@ const metric = (key: string, divisionSuffix?: string, extra: Record<string, unkn
   ...extra,
 });
 
+test("explicit improvement direction handles decreasing, zero, and negative approved targets", () => {
+  const cases = [
+    ["lower", "9", "10", "on-track"],
+    ["lower", "12", "10", "at-risk"],
+    ["lower", "13", "10", "off-track"],
+    ["higher", "10", "10", "on-track"],
+    ["higher", "8", "10", "at-risk"],
+    ["higher", "7", "10", "off-track"],
+    ["lower", "0", "0", "on-track"],
+    ["lower", "-1", "0", "on-track"],
+    ["lower", "1", "0", "off-track"],
+    ["higher", "1", "0", "on-track"],
+    ["higher", "-1", "0", "off-track"],
+    ["higher", "-9", "-10", "on-track"],
+    ["higher", "-12", "-10", "at-risk"],
+    ["higher", "-13", "-10", "off-track"],
+    ["lower", "-11", "-10", "on-track"],
+    ["lower", "-8", "-10", "at-risk"],
+    ["lower", "-7", "-10", "off-track"],
+    ["higher", "+1", "1.", "on-track"],
+    ["lower", ".5", "1.", "on-track"],
+    ["lower", "-.5", "-1.", "off-track"],
+  ];
+  for (const [improvementDirection, currentValue, targetValue, expected] of cases) {
+    const result = buildKpiCoverage({
+      configId: cfg, projects, divisions,
+      kpis: [metric("owned", "RE", {
+        projectId: projects[0].id, improvementDirection, currentValue, targetValue,
+        baselineValue: "100", // Must not override the explicitly approved direction.
+      })],
+    });
+    assert.equal(result.metrics[0].status, expected, `${improvementDirection}: ${currentValue} vs ${targetValue}`);
+    assert.deepEqual(result.projects[0].measurableMetricIds, [`${cfg}-report-2025-owned`]);
+  }
+});
+
+test("unavailable observations never turn into measured project results", () => {
+  for (const currentValue of [null, "", "Unavailable", "Not disclosed", "N/A", "—", "9".repeat(400)]) {
+    const result = buildKpiCoverage({
+      configId: cfg, projects, divisions,
+      kpis: [metric("owned", "RE", {
+        projectId: projects[0].id, improvementDirection: "lower", currentValue, targetValue: "0",
+      })],
+    });
+    assert.equal(result.metrics[0].status, "not-measured");
+    assert.equal(result.summary.directProjectMetrics, 1);
+    assert.equal(result.summary.measurable, 0);
+    assert.deepEqual(result.projects[0].measurableMetricIds, []);
+  }
+});
+
 test("builder preserves one coverage row per input metric and an explicit row for every project", () => {
   const kpis = Array.from({ length: 55 }, (_, index) => metric(`fact-${index}`));
   const result = buildKpiCoverage({
