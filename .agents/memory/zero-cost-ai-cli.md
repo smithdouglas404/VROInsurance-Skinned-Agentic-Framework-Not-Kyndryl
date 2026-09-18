@@ -28,6 +28,10 @@ or any per-token API — they all bill. Two zero-API-cost paths exist:
    risk). Generate the JSON offline with the CLI, POST it to `/api/white-label/import`,
    apply with `skipAi:true` → fully populated tenant at zero credits. Deploy-safe.
 
+**Rule:** Explicit provider selection must win over the mere presence of a saved API key, including in wizard-specific model factories.
+**Why:** A stale direct Anthropic key previously overrode the Replit selection and blocked document analysis with an authentication error.
+**How to apply:** Never automatically fall back between billed providers on authentication failure; honor the selected provider and obtain approval before switching billing accounts.
+
 **Provider routing gotcha (bit us):** `AI_PROVIDER` in `pickProvider` (antAgent.ts)
 is explicit-wins. The white-label ENRICHMENT passes (value-stream naming,
 observability, realism, business-case risk — all `antChat()`/`resolveAntAgentConfig`

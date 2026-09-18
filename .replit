@@ -103,4 +103,4 @@ timeoutMs = 120000
 [userenv]
 
 [userenv.development]
-AI_PROVIDER = "anthropic"
+AI_PROVIDER = "replit"

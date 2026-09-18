@@ -39,12 +39,9 @@ function cs() { return getServerCurrencySymbol(); }
 // unit tests that import this module don't pay the AI-SDK parse cost at load.
 let directAnthropic: ((modelId: string) => LanguageModelV3) | null = null;
 async function getAnthropic(): Promise<(modelId: string) => LanguageModelV3> {
-  // When the user supplies their own ANTHROPIC_API_KEY (and we're not on the
-  // zero-cost CLI path), extract through the direct Anthropic API instead of the
-  // shared AI-integrations gateway. The user's own account has healthier rate
-  // limits, so onboarding's 6-way parallel section fan-out finishes faster and
-  // stops tripping the per-section timeout under gateway concurrency throttling.
-  if (process.env.ANTHROPIC_API_KEY && resolveAntAgentConfig().provider !== "cli") {
+  // Respect the selected provider: a saved direct key must not override an
+  // explicit Replit gateway selection (including when that key is invalid).
+  if (resolveAntAgentConfig().provider === "anthropic") {
     if (!directAnthropic) {
       const { createAnthropic } = await import("@ai-sdk/anthropic");
       const provider = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
