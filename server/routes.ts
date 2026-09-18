@@ -23,6 +23,7 @@ import { invalidateConfigCache, excludeTestTenants } from "./storage";
 import { registerCoPilotRoutes } from "./copilot";
 import { registerAdminSeedRoutes } from "./adminSeedRoutes";
 import { registerSegmentStrategyRoutes } from "./segmentStrategyRoutes";
+import { registerPacificLifeReturnScenarioRoutes } from "./pacificLifeReturnScenarioRoutes";
 import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
 import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
@@ -321,6 +322,7 @@ export async function registerRoutes(
   // Admin: long-running WTW LLM seed jobs (guarded by ADMIN_SEED_TOKEN).
   registerAdminSeedRoutes(app);
   registerSegmentStrategyRoutes(app);
+  await registerPacificLifeReturnScenarioRoutes(app);
 
   // Existing source-backed brief, read independently without generating AI insights.
   app.get("/api/insights/reinsurance-strategy", async (req, res) => {

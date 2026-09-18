@@ -315,6 +315,28 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type Project = typeof projects.$inferSelect;
 
+// Immutable, tenant-scoped snapshots of reviewer-created Pacific Life ROI
+// scenarios. Both inputs and calculated outputs are captured so historical
+// versions cannot drift when the baseline model is refined later.
+export const projectReturnScenarios = pgTable("project_return_scenarios", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  projectId: varchar("project_id").notNull(),
+  name: text("name").notNull(),
+  version: integer("version").notNull(),
+  assumptions: jsonb("assumptions").notNull(),
+  baselineAssumptions: jsonb("baseline_assumptions").notNull(),
+  model: jsonb("model").notNull(),
+  baselineModel: jsonb("baseline_model").notNull(),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  projectVersion: uniqueIndex("project_return_scenarios_config_project_version_idx")
+    .on(table.configId, table.projectId, table.version),
+}));
+
+export type ProjectReturnScenario = typeof projectReturnScenarios.$inferSelect;
+
 // Project Templates - Stores reusable project templates for the ingestion wizard
 export const projectTemplates = pgTable("project_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -1877,6 +1899,23 @@ export const insertUserRoleSchema = createInsertSchema(userRoles).omit({
 
 export type InsertUserRole = z.infer<typeof insertUserRoleSchema>;
 export type UserRole = typeof userRoles.$inferSelect;
+
+// Tenant membership is intentionally separate from the legacy global role.
+// Security-sensitive tenant writes must use this table, not the demo-oriented
+// role middleware which currently grants anonymous admin access.
+export const tenantUserRoles = pgTable("tenant_user_roles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  role: text("role").notNull().default("viewer"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantUser: uniqueIndex("tenant_user_roles_config_user_idx")
+    .on(table.configId, table.userId),
+}));
+
+export type TenantUserRole = typeof tenantUserRoles.$inferSelect;
 
 // ============================================================================
 // SCHEDULED REPORTS - Report scheduling and distribution

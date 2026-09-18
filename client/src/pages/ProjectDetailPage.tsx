@@ -6,6 +6,7 @@ import { formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from 
 import { formatProjectPi, parsePlannedPis } from "@shared/projectPi";
 import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
+import { ProjectReturnScenarios } from "@/components/ProjectReturnScenarios";
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -98,7 +99,7 @@ export default function ProjectDetailPage() {
   const [drilldownEntityId, setDrilldownEntityId] = useState('');
   const [showSummary, setShowSummary] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
-  const { currencySymbol: cSym, isDefault } = useCompanyConfig();
+  const { currencySymbol: cSym, isDefault, companySlug } = useCompanyConfig();
   const [executiveSummary, setExecutiveSummary] = useState<string | null>(null);
   
   // Fetch project from database API
@@ -1273,6 +1274,9 @@ export default function ProjectDetailPage() {
 
               <ProjectRoiAnalysis roi={project.financials.roi} model={returnModel} />
             </div>
+            {companySlug === "pacific-life" && returnModel && fullProject?.project && (
+              <ProjectReturnScenarios key={`${companySlug}-${project.id}`} project={fullProject.project} baselineModel={returnModel} />
+            )}
           </TabsContent>
 
           <TabsContent value="ai-insights" className="space-y-6">

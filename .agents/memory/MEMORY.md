@@ -27,3 +27,4 @@
 - [Chat evidence disclosure](chat-evidence-disclosure.md) — keep successful tool traces optional and collapsed, but progress and errors visible outside the disclosure.
 - [Segment strategy evidence](segment-strategy-evidence.md) — replace Pacific Life overviews with evidence-backed strategy, retaining KPIs and periods without duplicating the old block.
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.
+- [Return scenario policy](return-scenario-policy.md) — preserve historical baseline comparisons; local demo exploration never grants tenant-scoped persistence permission.
