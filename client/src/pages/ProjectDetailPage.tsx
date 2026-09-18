@@ -1,6 +1,8 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { formatMoney } from '../lib/formatters';
 import { buildProjectRoi, formatRoiPercent } from "@shared/projectRoi";
+import { formatProjectPi, parsePlannedPis } from "@shared/projectPi";
+import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -100,6 +102,10 @@ export default function ProjectDetailPage() {
   // Fetch project from database API
   const { data: fullProject, isLoading: isLoadingProject, isError: isProjectError, error: projectError } = useFullProject(params.id || '');
   const { data: divisionData } = useDivision(fullProject?.project?.divisionId || '');
+  const returnModel = useMemo(
+    () => fullProject?.project ? getPacificLifeReturnModel(fullProject.project) : null,
+    [fullProject?.project],
+  );
   
   // Transform API data to SAFeProject format for rendering
   const project = useMemo(() => {
@@ -159,8 +165,8 @@ export default function ProjectDetailPage() {
       safeStage: p.safeStage as any || 'backlog',
       startDate: p.startDate?.split('T')[0] || '',
       targetEndDate: p.endDate?.split('T')[0] || '',
-      currentPI: parseFloat(p.currentPi?.replace(/[^\d.]/g, '') || '25.1'),
-      totalPIs: parseInt(p.totalPis) || 4,
+      currentPI: p.currentPi,
+      totalPIs: parsePlannedPis(p.totalPis),
       portfolioTheme: p.portfolioTheme || '',
       velocity: parseInt(p.velocity) || 0,
       totalFTE: (fullProject.resources || []).length,
@@ -218,18 +224,20 @@ export default function ProjectDetailPage() {
         financialImpact: d.financialImpact
       })),
       riskFlags: (fullProject.risks || []).map((r: any) => r.description || r.name),
-      aiRecommendations: [`Expected ROI: ${p.expectedRoi}`],
+      aiRecommendations: [
+        `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
+      ],
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
       pmoDataFeeds: [`Budget utilization: ${Math.round((budgetSpent / budgetTotal) * 100)}%`]
     };
-  }, [fullProject, divisionData]);
+  }, [fullProject, divisionData, returnModel]);
 
   // Rich AI insights derived from the actual project data
   const aiInsights = useMemo(() => {
     if (!fullProject?.project) return null;
     const p = fullProject.project;
-    const budgetSpent = parseInt(p.budgetSpent) || 0;
-    const budgetTotal = parseInt(p.budgetTotal) || 1;
+    const budgetSpent = parseFloat(p.budgetSpent) || 0;
+    const budgetTotal = parseFloat(p.budgetTotal) || 0;
     return generateProjectInsights(
       {
         id: p.id,
@@ -239,14 +247,13 @@ export default function ProjectDetailPage() {
         safeStage: p.safeStage,
         startDate: p.startDate,
         targetEndDate: p.endDate,
-        currentPI: parseFloat((p.currentPi || '').replace(/[^\d.]/g, '')) || undefined,
-        totalPIs: parseInt(p.totalPis) || undefined,
+        currentPI: p.currentPi || undefined,
+        totalPIs: parsePlannedPis(p.totalPis) ?? undefined,
         velocity: parseInt(p.velocity) || undefined,
         predictability: parseInt(p.predictability) || undefined,
         flowEfficiency: parseInt(p.flowEfficiency) || undefined,
         epicProgress: parseInt(p.epicProgress) || undefined,
-        expectedROI: p.expectedRoi,
-        roiValue: p.roiValue ? parseFloat(String(p.roiValue).replace(/[^\d.]/g, '')) : undefined,
+        expectedROI: returnModel ? `${returnModel.roiPercent}%` : p.expectedRoi,
         portfolioTheme: p.portfolioTheme,
         budgetSpent,
         budgetTotal,
@@ -266,7 +273,7 @@ export default function ProjectDetailPage() {
         features: (fullProject.features || []).map((f: any) => ({ status: f.status })),
       }
     );
-  }, [fullProject]);
+  }, [fullProject, returnModel]);
   
   // Update page context for Ask PM chat
   const projectName = project?.name;
@@ -407,7 +414,26 @@ export default function ProjectDetailPage() {
             bu: project.bu,
             budget: (budget / 1000000).toFixed(1),
             budgetUtilization,
-            expectedRoi: project.financials.roi.expectedPercent,
+            expectedRoi: returnModel?.roiPercent ?? project.financials.roi.expectedPercent,
+            returnModel: returnModel ? {
+              horizonYears: returnModel.horizonYears,
+              initialInvestmentMillions: returnModel.initialInvestmentMillions,
+              annualOperatingCostMillions: returnModel.annualOperatingCostMillions,
+              benefitDrivers: returnModel.benefitDrivers.map(({ label, annualBenefitMillions }) => ({
+                label,
+                annualBenefitMillions,
+              })),
+              totalBenefitsMillions: returnModel.totalBenefitsMillions,
+              totalCostsMillions: returnModel.totalCostsMillions,
+              roiPercent: returnModel.roiPercent,
+              irrPercent: returnModel.irrPercent,
+              paybackMonths: returnModel.paybackMonths,
+              npvMillions: returnModel.npvMillions,
+              discountRatePercent: returnModel.discountRatePercent,
+              downsideRoiPercent: returnModel.downsideRoiPercent,
+              upsideRoiPercent: returnModel.upsideRoiPercent,
+              basis: "Illustrative pre-tax nominal USD millions; full investment at year 0; no terminal value",
+            } : undefined,
             currentPI: project.currentPI,
             totalPIs: project.totalPIs,
             risks: project.aiRecommendations?.join(', ') || 'None identified',
@@ -493,11 +519,13 @@ export default function ProjectDetailPage() {
               <p className="text-gray-600 mt-1">{project.bu} | {project.artName}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-gray-500">PI {project.currentPI} of {project.totalPIs}</p>
+              <p className="text-sm text-gray-500">{formatProjectPi(project.currentPI, project.totalPIs)}</p>
               <p className="text-2xl font-bold text-purple-600">
-                {formatRoiPercent(project.financials.roi.expectedPercent)}
+                {formatRoiPercent(returnModel?.roiPercent ?? project.financials.roi.expectedPercent)}
               </p>
-              <p className="text-xs text-gray-500">Expected ROI · planning estimate</p>
+              <p className="text-xs text-gray-500">
+                {returnModel ? `${returnModel.horizonYears}-year ROI · illustrative modeled planning` : "Expected ROI · planning estimate"}
+              </p>
             </div>
             <Button 
               onClick={generateExecutiveSummary}
@@ -1232,7 +1260,7 @@ export default function ProjectDetailPage() {
                 </CardContent>
               </Card>
 
-              <ProjectRoiAnalysis roi={project.financials.roi} />
+              <ProjectRoiAnalysis roi={project.financials.roi} model={returnModel} />
             </div>
           </TabsContent>
 

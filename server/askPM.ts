@@ -1,6 +1,8 @@
 import { storage, getServerCurrencySymbol } from './storage';
 import { generateText } from 'ai';
 import { getAnthropic } from './aiModels';
+import { averageExpectedRoi, formatRoiPercent } from '@shared/projectRoi';
+import { getPacificLifeReturnModel } from '@shared/pacificLifeProjectReturns';
 
 function cs() { return getServerCurrencySymbol(); }
 
@@ -54,7 +56,7 @@ async function buildProjectContext(configId?: string): Promise<string> {
 
   const totalBudget = projects.reduce((sum, p) => sum + (parseFloat(p.budgetTotal || '0') || 0), 0);
   const totalSpent = projects.reduce((sum, p) => sum + (parseFloat(p.budgetSpent || '0') || 0), 0);
-  const totalRoiValue = projects.reduce((sum, p) => sum + (parseFloat(p.roiValue || '0') || 0), 0);
+  const expectedRoi = averageExpectedRoi(projects.map(p => p.expectedRoi));
   const greenCount = projects.filter(p => p.status === 'green' || p.status === 'active').length;
   const amberCount = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
   const redCount = projects.filter(p => p.status === 'red').length;
@@ -70,13 +72,21 @@ PROJECT: ${p.name} (ID: ${p.id})
 - Division: ${p.divisionId || 'N/A'}
 - Status: ${(p.status || 'unknown').toUpperCase()} | Priority: ${p.priority || 'medium'} | Stage: ${p.safeStage || 'funnel'}
 - Budget: ${cs()}${parseFloat(p.budgetTotal || '0').toFixed(1)}${unitLabel(p.budgetUnit)} | Spent: ${cs()}${parseFloat(p.budgetSpent || '0').toFixed(1)}${unitLabel(p.budgetUnit)}
+- Expected ROI: ${p.expectedRoi || 'Not recorded'}${(() => {
+  const model = getPacificLifeReturnModel(p);
+  return model ? ` (illustrative ${model.horizonYears}-year cost-benefit model, not company-reported).
+- Benefit assumptions: ${model.benefitDrivers.map(d => `${d.label}: ${d.assumption}`).join('; ')}
+- Annual operating cost: $${model.annualOperatingCostMillions}M. Total modeled benefits: $${model.totalBenefitsMillions}M; all-in costs: $${model.totalCostsMillions}M.
+- Strategic rationale: ${model.strategicRationale}
+- Validate before funding: ${model.validationNeeded}` : ' (planning estimate, not realized return)';
+})()}
 `).join('\n');
 
   return `
 PORTFOLIO SUMMARY (${projects.length} Projects):
 - Total Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M
 - Total Spent: ${cs()}${(totalSpent / 1000000).toFixed(1)}M (${totalBudget > 0 ? Math.round(totalSpent/totalBudget*100) : 0}% utilized)
-- Realized ROI value (sum of project roi_value): ${cs()}${(totalRoiValue / 1000000).toFixed(1)}M
+- Average expected ROI (unweighted): ${formatRoiPercent(expectedRoi.value)} across ${expectedRoi.count} of ${projects.length} projects. Planning estimates only; realized returns and monetary benefits are not established by these figures.
 - Status: ${greenCount} Green, ${amberCount} Amber, ${redCount} Red
 - At-Risk Projects: ${atRiskProjects.length}
 

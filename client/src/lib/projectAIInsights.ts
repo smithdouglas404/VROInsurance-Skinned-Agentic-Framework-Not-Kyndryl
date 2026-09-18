@@ -5,6 +5,9 @@
  * and predictive indicators (if no action is taken). Pure function — no I/O.
  */
 
+import { formatProjectPi } from "@shared/projectPi";
+import { formatRoiPercent, parseRoiPercent } from "@shared/projectRoi";
+
 export type InsightSeverity = 'critical' | 'high' | 'medium' | 'low' | 'positive';
 
 export interface AIInsightItem {
@@ -41,14 +44,13 @@ interface ProjectInput {
   safeStage?: string;
   startDate?: string;
   targetEndDate?: string;
-  currentPI?: number;
+  currentPI?: string | number;
   totalPIs?: number;
   velocity?: number;
   predictability?: number;            // 0-100
   flowEfficiency?: number;            // 0-100
   epicProgress?: number;              // 0-100
   expectedROI?: string;               // rich string
-  roiValue?: number;                  // numeric IRR
   portfolioTheme?: string;
   budgetSpent?: number;               // in unit (e.g. €m)
   budgetTotal?: number;
@@ -236,17 +238,6 @@ export function generateProjectInsights(
     });
   }
 
-  // 9. ROI confidence reinforcement (positive when on-track)
-  if (health === 'green' && p.roiValue && p.roiValue > 20 && burnVsTime < 5) {
-    recommendations.push({
-      title: 'On track to deliver ROI commitment',
-      detail: `Health is green, burn is in line with schedule, and forecasted IRR of ${fmtPct(p.roiValue)} is above the 20% portfolio hurdle.`,
-      action: 'Maintain pace; consider accelerating Wave-2 scope to capture early benefits.',
-      severity: 'positive',
-      metric: `${fmtPct(p.roiValue)} IRR`,
-    });
-  }
-
   // ============ VRO VALUE INSIGHTS ============
   const vroValue: AIInsightItem[] = [];
 
@@ -256,13 +247,13 @@ export function generateProjectInsights(
     severity: 'positive',
   });
 
-  if (p.roiValue && budgetTotal > 0) {
-    const expectedNetBenefit = (p.roiValue / 100) * budgetTotal * 3; // 3-yr horizon
+  const expectedRoi = parseRoiPercent(p.expectedROI);
+  if (expectedRoi !== null) {
     vroValue.push({
-      title: 'Forecast net value',
-      detail: `Modelled net benefit ≈ ${fmtMoney(expectedNetBenefit, p.budgetUnit || '€m')} over 3 years on a ${fmtMoney(budgetTotal, p.budgetUnit || '€m')} investment, assuming ${fmtPct(p.roiValue)} IRR holds.`,
-      severity: p.roiValue > 25 ? 'positive' : 'medium',
-      metric: `${fmtMoney(expectedNetBenefit, p.budgetUnit || '€m')} NPV`,
+      title: 'Expected ROI · planning estimate',
+      detail: `Recorded expected ROI is ${formatRoiPercent(expectedRoi)}. This is a planning estimate, not a realized return, IRR, or monetary benefit.`,
+      severity: 'low',
+      metric: formatRoiPercent(expectedRoi),
     });
   }
 
@@ -305,9 +296,9 @@ export function generateProjectInsights(
 
   pmoSignals.push({
     title: 'PI execution',
-    detail: `Currently in PI ${p.currentPI ?? '—'} of ${p.totalPIs ?? '—'}. SAFe stage: ${(p.safeStage || 'unknown').replace(/-/g, ' ')}.`,
+    detail: `${formatProjectPi(p.currentPI, p.totalPIs)}. The current PI is an identifier, not a completed PI count. SAFe stage: ${(p.safeStage || 'unknown').replace(/-/g, ' ')}.`,
     severity: 'positive',
-    metric: `PI ${p.currentPI ?? '?'}/${p.totalPIs ?? '?'}`,
+    metric: formatProjectPi(p.currentPI, p.totalPIs),
   });
 
   if (predictability > 0 || velocity > 0 || flowEff > 0) {
@@ -361,19 +352,6 @@ export function generateProjectInsights(
         severity: overrunPct > 15 ? 'critical' : 'high',
       });
     }
-  }
-
-  // ROI erosion
-  if (p.roiValue && (overdueMilestones.length > 0 || burnVsTime > 15)) {
-    const slipMonths = overdueMilestones.length * 1.5 + Math.max(0, burnVsTime / 10);
-    const irrErosion = Math.min(p.roiValue * 0.4, slipMonths * 1.2);
-    predictiveIndicators.push({
-      horizon: '6 months',
-      outcome: `IRR erodes from ${fmtPct(p.roiValue)} to ~${fmtPct(p.roiValue - irrErosion)}`,
-      impact: `Loss of ~${fmtPct(irrErosion)} IRR ≈ ${fmtMoney((irrErosion / 100) * budgetTotal * 3, p.budgetUnit || '€m')} NPV foregone over the 3-yr horizon.`,
-      probability: 65 + Math.min(25, overdueMilestones.length * 8),
-      severity: 'high',
-    });
   }
 
   // Predictability spiral
@@ -447,7 +425,7 @@ export function generateProjectInsights(
   const summaryBits: string[] = [];
   summaryBits.push(`${p.name} is currently ${health === 'green' ? 'on track' : health === 'amber' ? 'at risk' : 'off track'}`);
   summaryBits.push(`with ${fmtPct(burnPct)} of budget consumed against ${fmtPct(elapsedPct)} of timeline`);
-  if (p.roiValue) summaryBits.push(`forecasting ${fmtPct(p.roiValue)} IRR`);
+  if (expectedRoi !== null) summaryBits.push(`with recorded expected ROI of ${formatRoiPercent(expectedRoi)} (planning estimate, not realized return)`);
   if (overdueMilestones.length > 0) summaryBits.push(`${overdueMilestones.length} milestone${overdueMilestones.length > 1 ? 's' : ''} are past due`);
   if (redDeps > 0) summaryBits.push(`${redDeps} red dependenc${redDeps > 1 ? 'ies' : 'y'} need escalation`);
   if (highRisks > 0) summaryBits.push(`${highRisks} high-severity risk${highRisks > 1 ? 's are' : ' is'} unmitigated`);

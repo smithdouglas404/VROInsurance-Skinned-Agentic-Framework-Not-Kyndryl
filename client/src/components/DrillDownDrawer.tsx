@@ -16,7 +16,8 @@ import { getStageLabel, type EnrichedProject } from '@/lib/projects';
 import { useEnrichedProjects } from '@/hooks/useProjects';
 import { usePortfolioData, type BUPortfolio, type PMOProject } from '@/hooks/usePortfolioData';
 import { getDrilldownContent, type DrilldownContent } from '@/lib/drilldownRegistry';
-import { formatValueWithUnit, formatRoiCompact, formatRoi } from '@/lib/formatters';
+import { formatValueWithUnit, formatRoi } from '@/lib/formatters';
+import { formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { useRiskData, useAIAlerts } from '@/hooks/useCompanyData';
 
@@ -1921,20 +1922,19 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             </div>
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline gap-2">
-                                <span className="text-xs text-teal-600">ROI</span>
+                                <span className="text-xs text-teal-600">Expected ROI · estimate</span>
                                 <span
-                                  className="text-sm font-bold text-teal-700 truncate"
+                                  className={`text-sm font-bold truncate ${(parseRoiPercent(enrichedProject.expectedROI) ?? 0) < 0 ? "text-red-700" : "text-teal-700"}`}
                                   title={formatRoi(enrichedProject.expectedROI)}
                                   data-testid={`text-drawer-roi-${enrichedProject.id}`}
                                 >
-                                  {formatRoiCompact(enrichedProject.expectedROI)}
+                                  {formatRoiPercent(parseRoiPercent(enrichedProject.expectedROI))}
                                 </span>
                               </div>
                               <div className="flex justify-between items-baseline">
-                                <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-emerald-700">{cs()}{Math.round(enrichedProject.budget.spent * 0.6)}m</span>
+                                <span className="text-xs text-teal-600">Realized return</span>
+                                <span className="text-xs text-teal-700">Not recorded</span>
                               </div>
-                              <Progress value={60} className="h-1.5 mt-1" />
                             </div>
                           </div>
                           

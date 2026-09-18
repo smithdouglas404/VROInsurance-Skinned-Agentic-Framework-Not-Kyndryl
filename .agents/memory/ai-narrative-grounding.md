@@ -52,3 +52,21 @@ the shared business case linked to them.
 financial estimates, and label forecasts separately from realized returns.
 Disclose missing valuation horizons and supporting assumptions rather than
 inventing confidence or a constant budget-overrun forecast.
+
+Apply this rule to deterministic insight generators as well as LLM prompts.
+**Why:** formula-generated narratives can fabricate NPV, IRR erosion, and
+realized benefits just as convincingly as an LLM; correcting only the prompt
+leaves contradictory financial claims elsewhere in the same project experience.
+**How to apply:** review cards, drawers, local insights, and server context
+together; a fixed share of spend is not evidence of realized benefits.
+
+## Pacific Life demo investment cases
+Use distinct project-specific operating assumptions for demo returns, rather
+than assigning a common ROI or making percentages unique by arbitrary offsets.
+**Why:** the intended strategy audience needs to challenge the benefit mechanism
+and cost basis, not just see plausible-looking percentages. These are authorized
+illustrative investment cases, not evidence of Pacific Life's internal economics.
+**How to apply:** expose assumptions and sensitivity alongside ROI, keep all return
+measures on the same cash flows, and retain explicit illustrative labeling.
+Do not silently change project budgets or force positive returns for mandatory
+controls; discuss unmonetized strategic value separately from the financial case.

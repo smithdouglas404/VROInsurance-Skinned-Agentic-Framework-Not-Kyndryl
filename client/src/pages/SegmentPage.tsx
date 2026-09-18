@@ -15,7 +15,7 @@ import { useAIAlerts, useBenchmarks, useDivisions, useFullDivision, useRiskData 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
-import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoiCompact, formatRoi } from "@/lib/formatters";
+import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoi } from "@/lib/formatters";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
@@ -30,7 +30,7 @@ import { ReinsuranceStrategyBrief } from '@/components/segment/ReinsuranceStrate
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { getProjectStatus } from '@shared/projectStatus';
-import { averageExpectedRoi, formatRoiPercent } from '@shared/projectRoi';
+import { averageExpectedRoi, formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -426,7 +426,7 @@ export default function SegmentPage() {
     : staticPortfolioData?.predictability || 0;
     
   const currentPIProject = segmentProjects.find(p => p.safe?.currentPI);
-  const currentPI = currentPIProject?.safe?.currentPI || staticPortfolioData?.currentPI || 'PI 25.1';
+  const currentPI = currentPIProject?.safe?.currentPI || 'PI not recorded';
   
   const expectedRoiSummary = averageExpectedRoi(segmentProjects.map(project => project.expectedROI));
   const healthyProjects = segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length;
@@ -1202,11 +1202,11 @@ export default function SegmentPage() {
                           </div>
                         </div>
                         <span
-                          className="text-lg font-bold text-green-600 whitespace-nowrap"
+                          className={`text-lg font-bold whitespace-nowrap ${(parseRoiPercent(project.expectedROI) ?? 0) < 0 ? "text-red-600" : "text-green-600"}`}
                           title={formatRoi(project.expectedROI)}
                           data-testid={`text-project-roi-${project.id}`}
                         >
-                          {formatRoiCompact(project.expectedROI)}
+                          {formatRoiPercent(parseRoiPercent(project.expectedROI))}
                         </span>
                       </div>
                     </CardHeader>
@@ -1229,11 +1229,11 @@ export default function SegmentPage() {
                             <div>
                               <span className="text-[10px] text-teal-600 block">Expected ROI · estimate</span>
                               <span
-                                className="text-sm font-bold text-teal-700 truncate block"
+                                className={`text-sm font-bold truncate block ${(parseRoiPercent(project.expectedROI) ?? 0) < 0 ? "text-red-700" : "text-teal-700"}`}
                                 title={formatRoi(project.expectedROI)}
                                 data-testid={`text-project-vro-roi-${project.id}`}
                               >
-                                {formatRoiCompact(project.expectedROI)}
+                                {formatRoiPercent(parseRoiPercent(project.expectedROI))}
                               </span>
                             </div>
                             <div>

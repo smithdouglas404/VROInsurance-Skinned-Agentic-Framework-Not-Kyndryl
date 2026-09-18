@@ -1631,6 +1631,13 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Project ID is required" });
       }
       const { formatRoiPercent, parseRoiPercent } = await import("@shared/projectRoi");
+      const { formatProjectPi } = await import("@shared/projectPi");
+      const { getPacificLifeReturnModel } = await import("@shared/pacificLifeProjectReturns");
+      const storedProject = await storage.getProject(projectId);
+      if (!storedProject || storedProject.configId !== cfgId) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      const returnModel = getPacificLifeReturnModel(storedProject);
       const prompt = `Generate a concise executive summary (150-200 words) for this project for a C-level audience. Focus on strategic value, key risks, and recommended actions.
 
 Project: ${projectName || projectId}
@@ -1639,11 +1646,27 @@ Status: ${projectData.status}
 Priority: ${projectData.priority}
 Business Unit: ${projectData.bu}
 Budget: $${projectData.budget}M (${projectData.budgetUtilization}% utilized)
-Expected ROI: ${formatRoiPercent(parseRoiPercent(projectData.expectedRoi))} (planning estimate, not a monetary benefit or realized return)
-Timeline: PI ${projectData.currentPI} of ${projectData.totalPIs}
+Expected ROI: ${formatRoiPercent(returnModel?.roiPercent ?? parseRoiPercent(projectData.expectedRoi))} (planning estimate, not a monetary benefit or realized return)
+Timeline: ${formatProjectPi(projectData.currentPI, projectData.totalPIs)} (PI identifier, not a completed PI count)
 Key Risks: ${projectData.risks || 'None identified'}
 Dependencies: ${projectData.dependencies || 'None'}
 ` : ''}
+${returnModel ? `
+PROJECT-SPECIFIC ILLUSTRATIVE INVESTMENT CASE (not Pacific Life-reported figures):
+Horizon: ${returnModel.horizonYears} years; all monetary figures below in USD millions, nominal pre-tax.
+Initial investment: ${returnModel.initialInvestmentMillions}; annual operating cost: ${returnModel.annualOperatingCostMillions}.
+Mature annual benefit drivers:
+${returnModel.benefitDrivers.map(d => `- ${d.label}: ${d.annualBenefitMillions.toFixed(2)}; assumption: ${d.assumption}`).join("\n")}
+Annual benefit ramp: ${returnModel.ramp.map(v => `${Math.round(v * 100)}%`).join(", ")}.
+Total benefits: ${returnModel.totalBenefitsMillions}; total costs: ${returnModel.totalCostsMillions}.
+Five-year ROI = (total benefits - total costs) / total costs: ${returnModel.roiPercent}%.
+Annualized IRR: ${formatRoiPercent(returnModel.irrPercent)}; payback: ${returnModel.paybackMonths === null ? "not reached within five years" : `${returnModel.paybackMonths} months`}.
+NPV at assumed ${returnModel.discountRatePercent}% discount rate: ${returnModel.npvMillions}.
+Downside ROI: ${returnModel.downsideRoiPercent}% (benefits -25%, all costs +15%); upside: ${returnModel.upsideRoiPercent}% (benefits +20%, unchanged costs).
+Strategic rationale: ${returnModel.strategicRationale}
+Assumptions requiring validation: ${returnModel.validationNeeded}
+State explicitly that this is an illustrative model. Do not call its assumptions reported facts or realized savings.
+` : ""}
 
 Format the response with clear sections: Strategic Value, Current Status, Key Risks, Recommended Actions.`;
 

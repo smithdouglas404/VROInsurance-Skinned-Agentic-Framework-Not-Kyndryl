@@ -1068,6 +1068,7 @@ export async function enrichWhiteLabelData(
     const { reconcilePacificLifeReport } = await import("./pacificLifeReportReconciliation");
     const { reconcilePacificLifeGraph } = await import("./pacificLifeGraphReconciliation");
     const { reconcilePacificLifeSupplementalSources } = await import("./pacificLifeSupplementalSources");
+    const { reconcilePacificLifeProjectReturns } = await import("./pacificLifeProjectReturns");
     fieldCompletion = {
       ...fieldCompletion,
       ...reWorkstreamCompletion,
@@ -1080,6 +1081,8 @@ export async function enrichWhiteLabelData(
       // Graph repair is deliberately last: generic hierarchy, strategy, report,
       // supplemental-source, and Re workstream passes must not restore stale links.
       ...await reconcilePacificLifeGraph(configId),
+      // Project-specific modeled returns follow generic financial completion.
+      ...await reconcilePacificLifeProjectReturns(configId),
     };
   }
 

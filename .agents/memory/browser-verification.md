@@ -13,3 +13,10 @@ completed, briefly showing zero coverage despite existing records.
 **How to apply:** use CDP Input mouse events on the tab's bounding rectangle.
 Wait for the expected loaded project coverage or completed loading state,
 not merely the summary container's presence or a fixed sleep.
+
+Compare rendered text using the UI's displayed precision and casing.
+**Why:** browser `innerText` reflects CSS uppercase transforms and rounded
+display values; matching raw model precision or source-label casing caused
+false failures even though the financial panel was correct.
+**How to apply:** normalize case for prose assertions and check rounded display
+values separately from the exact numerical calculations tested in unit tests.
