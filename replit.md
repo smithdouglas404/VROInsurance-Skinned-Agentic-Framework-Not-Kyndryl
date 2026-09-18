@@ -91,9 +91,9 @@ Sync: cron-scheduled jobs (60-s tick), webhook receivers, conflict strategies (`
 
 ## Dev / prod database
 
-Dev uses the Repl's Replit-managed Postgres. Production deployment gets its own Replit-managed Postgres (auto-provisioned on first publish). Workflow: `pg_dump` from dev → restore into prod via `psql "$PROD_DATABASE_URL" < .local/backups/<dump>.sql`. After that, dev and prod are independent — agent experiments in dev don't affect live users.
+Dev and production use separate Replit-managed Postgres databases. Publishing applies development schema changes to production, but normal republishing does not copy development records. To replace production with current development data, the user must explicitly select the development-data/overwrite option in Publishing's production database settings. Do not restore old bundled SQL/snapshot files, point production at the development database, or add custom production schema migrations to startup/build scripts.
 
-A re-sync **overwrites prod-only writes**. The white-label wizard is destructive (`purgeConfigData()` truncates 30+ tables); with separate DBs that risk is contained to whichever environment ran the wizard. On first publish before the seed restore runs, the prod app briefly shows default seed data — the restore replaces it within ~1 minute.
+A full replacement **overwrites prod-only writes across all companies**. Explain this before replacement, preserve any needed production data, and let the user confirm the operation in Publishing. Afterwards, verify the active company, project values, and retained uploaded-document records using read-only production queries. Dev and prod remain independent after the copy; later development changes require another explicit data copy. The white-label wizard is destructive, so it is not a substitute for data synchronization. Uploaded reports retain parsed content in the database, not their original binary files.
 
 Deployment payload: `.gitignore` and `.dockerignore` exclude `.local/`, `.cache/`, `.config/`, `*.sql`, and bulk source files (`attached_assets/*.{pdf,mp3,xlsx,docx,zip}`). Subdirectories of `attached_assets/` (e.g. `project_templates/`, `generated_images/`) are still shipped because the wildcards only match top-level files. **If you add new runtime assets under `attached_assets/`, put them in a subdirectory.**
 
