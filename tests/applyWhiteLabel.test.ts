@@ -325,6 +325,93 @@ after(async () => {
   } catch { /* ignore */ }
 });
 
+test('applyWhiteLabel: repairs missing, empty and stale SAFe hierarchies from current leaf divisions', async (t) => {
+  const base = makeResearch('safe-fixture');
+  const parent: DivisionData = { ...base.divisions[0], id: 'group', name: 'Group', level: 'division' };
+  // More than eight leaves catches the old generator cap. Level labels are
+  // intentionally inverted: only the parent/child graph determines a leaf.
+  const leaves: DivisionData[] = Array.from({ length: 9 }, (_, i) => ({
+    ...base.divisions[1], id: `leaf-${i}`, name: `Operating Unit ${i}`,
+    parentId: parent.id, level: 'segment',
+  }));
+  const staleHierarchy: NonNullable<ResearchResult['safeHierarchy']> = {
+    valueStreams: [{
+      id: 'vs-old', portfolioId: 'port1', name: 'Old division',
+      description: '', type: 'operational', owner: 'Old owner',
+    }],
+    arts: [], teams: [],
+  };
+  const cases = [
+    { name: 'missing', hierarchy: undefined, divisions: base.divisions, portfolios: [] },
+    { name: 'empty', hierarchy: { valueStreams: [], arts: [], teams: [] }, divisions: [parent, ...leaves], portfolios: base.portfolios },
+    // Same count but different division ids must trigger regeneration too.
+    { name: 'stale', hierarchy: staleHierarchy, divisions: [leaves[0]], portfolios: base.portfolios },
+    // A formerly operating division becomes a parent when a child is added.
+    { name: 'new-child', hierarchy: {
+      ...staleHierarchy, valueStreams: [{ ...staleHierarchy.valueStreams[0], id: 'vs-group' }],
+    }, divisions: [parent, leaves[0]], portfolios: base.portfolios },
+    // Duplicate ids must not hide a missing operating division.
+    { name: 'duplicate', hierarchy: {
+      ...staleHierarchy, valueStreams: [0, 1].map(() => ({ ...staleHierarchy.valueStreams[0], id: 'vs-d1' })),
+    }, divisions: base.divisions, portfolios: base.portfolios },
+  ] satisfies Array<{
+    name: string; hierarchy: ResearchResult['safeHierarchy'];
+    divisions: DivisionData[]; portfolios: ResearchResult['portfolios'];
+  }>;
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, async () => {
+      const r = makeResearch('safe-fixture', {
+        divisions: scenario.divisions,
+        portfolios: scenario.portfolios,
+        safeHierarchy: scenario.hierarchy,
+        projects: [{ ...base.projects[0], divisionId: scenario.divisions.at(-1)!.id }],
+      });
+      const { configId } = await createConfig(`safe-${scenario.name}`, r);
+      const result = await applyWhiteLabel(configId, { skipAi: true });
+      assert.equal(result.success, true);
+
+      const parentIds = new Set(r.divisions.map(d => d.parentId).filter(Boolean));
+      const expectedIds = r.divisions.filter(d => !parentIds.has(d.id)).map(d => `${configId}-vs-${d.id}`).sort();
+      const vsRows = await db.select().from(valueStreams).where(eq(valueStreams.configId, configId));
+      assert.deepEqual(vsRows.map(v => v.id).sort(), expectedIds);
+      const artRows = await db.select().from(arts).where(eq(arts.configId, configId));
+      const teamRows = await db.select().from(teams).where(eq(teams.configId, configId));
+      for (const vs of vsRows) {
+        assert.equal(vs.portfolioId, scenario.portfolios?.length ? `${configId}-port1` : null);
+        assert.ok(artRows.some(a => a.valueStreamId === vs.id), 'each stream has an ART');
+      }
+      for (const art of artRows) {
+        assert.ok(expectedIds.includes(art.valueStreamId!), 'ART points to a current stream');
+        assert.ok(teamRows.some(team => team.artId === art.id), 'each ART has teams');
+      }
+      for (const team of teamRows) {
+        assert.ok(artRows.some(a => a.id === team.artId), 'team points to a current ART');
+      }
+      const projectRows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+      assert.ok(projectRows[0].artName, 'hierarchy exists before projects are seeded');
+      const [stored] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+      const saved: ResearchResult = JSON.parse(stored.aiResearchData!);
+      assert.deepEqual(saved.safeHierarchy!.valueStreams.map(v => `${configId}-${v.id}`).sort(), expectedIds);
+
+      if (scenario.name === 'empty') {
+        // Matching saved hierarchies must be preserved, not randomly regenerated.
+        saved.safeHierarchy!.valueStreams[0].name = 'Custom end-to-end flow';
+        saved.safeHierarchy!.arts[0].velocity = '321';
+        await setResearch(configId, saved);
+        await applyWhiteLabel(configId, { skipAi: true });
+        const replayVs = await db.select().from(valueStreams).where(eq(valueStreams.configId, configId));
+        assert.deepEqual(replayVs.map(v => v.id).sort(), expectedIds);
+        assert.equal(replayVs.find(v => v.id === `${configId}-vs-leaf-0`)?.name, 'Custom end-to-end flow');
+        const replayArts = await db.select().from(arts).where(eq(arts.configId, configId));
+        assert.equal(replayArts.find(a => a.id === `${configId}-${saved.safeHierarchy!.arts[0].id}`)?.velocity, '321');
+        const [replayed] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
+        assert.deepEqual(JSON.parse(replayed.aiResearchData!).safeHierarchy, saved.safeHierarchy);
+      }
+    });
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 1. PURGE COVERAGE — every dashboard table is purged on re-apply.
 //

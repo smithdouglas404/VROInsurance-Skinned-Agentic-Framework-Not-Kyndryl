@@ -1213,8 +1213,10 @@ function generateSafeHierarchy(divisions: DivisionData[], portfolios: Array<{id:
   const teams: NonNullable<ResearchResult["safeHierarchy"]>["teams"] = [];
   const teamTypes: Array<"feature" | "platform" | "enabler" | "shared-services"> = ["feature", "platform", "enabler", "shared-services"];
 
-  for (let di = 0; di < Math.min(divisions.length, 8); di++) {
-    const div = divisions[di];
+  const parentIds = new Set(divisions.map(d => d.parentId).filter(Boolean));
+  const leaves = divisions.filter(d => !parentIds.has(d.id));
+  for (let di = 0; di < leaves.length; di++) {
+    const div = leaves[di];
     const vsId = `vs-${div.id}`;
     const matchingPortfolio = portfolios.find(p =>
       p.name.toLowerCase().includes(div.name.toLowerCase().split(" ")[0]) ||
@@ -1381,11 +1383,11 @@ export async function researchCompany(companyName: string, onProgress?: (step: s
     }
   } catch (err) { console.error("[Research] Website failed:", err); }
 
-  // =====================================================
+  // -----------------------------------------------------
   // Step 2: PERPLEXITY DEEP RESEARCH — PRIMARY DATA SOURCE
   // 8 parallel questions + follow-up + direct segment query
   // Uses company info from above to ask better questions
-  // =====================================================
+  // -----------------------------------------------------
   let pxDeepResult: Awaited<ReturnType<typeof deepResearchWithPerplexity>> | null = null;
   let directSegmentData: { content: string; citations: string[] } | null = null;
   let executiveData: { content: string; citations: string[] } | null = null;
@@ -3774,12 +3776,34 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
     throw new Error("Research data is incomplete. Required: companyName, divisions, and projects.");
   }
 
+  // Documents/prep can add or replace divisions after research generated SAFe.
+  // Reconcile before projects consume the hierarchy, not just before VS inserts.
+  // Stable vs-<divisionId> ids also preserve value-stream naming cache keys.
+  const parentIds = new Set(research.divisions.map(d => d.parentId).filter(Boolean));
+  const expectedVsIds = new Set(research.divisions
+    .filter(d => !parentIds.has(d.id))
+    .map(d => `vs-${d.id}`));
+  const existingVs = research.safeHierarchy?.valueStreams || [];
+  const regenerateHierarchy = existingVs.length === 0 ||
+    existingVs.length !== expectedVsIds.size ||
+    new Set(existingVs.map(vs => vs.id)).size !== expectedVsIds.size ||
+    existingVs.some(vs => !expectedVsIds.has(vs.id));
+  if (regenerateHierarchy) {
+    research.safeHierarchy = generateSafeHierarchy(research.divisions, research.portfolios || [], research.projects);
+  }
+
   let kpiCount = 0;
   let okrCount = 0;
   let riskCount = 0;
   let taskCount = 0;
 
   await db.transaction(async (tx) => {
+    // Persist the repaired seed atomically with apply so re-apply reuses it.
+    if (regenerateHierarchy) {
+      await tx.update(whiteLabelConfigs)
+        .set({ aiResearchData: JSON.stringify(research), updatedAt: new Date() })
+        .where(eq(whiteLabelConfigs.id, configId));
+    }
     // Similar names do not establish shared ownership. Only rebuild the
     // explicitly selected config; other customers must never be deleted here.
     console.log(`[ApplyWhiteLabel] Purging ALL config-scoped data for "${research.companyName}" (${configId})...`);

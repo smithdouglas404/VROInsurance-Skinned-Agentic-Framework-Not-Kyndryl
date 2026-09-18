@@ -1,4 +1,5 @@
-- [White-label onboarding](white-label-onboarding.md) — making a NEW tenant come out fully populated: never-fabricate research fallback, recompute dates at apply, one enrichment service, EDGAR + doc-grounded (SEDAR/PDF) traps incl. empty safeHierarchy, subsidiary-exec role mismatch, purge deletes uploaded docs; long ops via server not detached shells.
+- [White-label onboarding](white-label-onboarding.md) — grounded fallback, apply-time reconciliation, document-first traps, subsidiary execs, uploaded-doc retention, and long-running operations.
+- [Merge marker validation](merge-marker-validation.md) — decorative equals-sign comments can falsely block merge continuation; replace those separators with dashes.
 - [Credit-safe AI enrichment](white-label-onboarding.md) — "run once then replay": cache AI output in grounded_facts (survives purge), mark + replay on re-apply, leave unmarked on failure to retry.
 - [Tenant completeness bar](white-label-onboarding.md) — "done" = matching DENSITY of flagships (AXA/Burns/WTW/Tokio), not ≥1 row/table; realism adds no volume; see doc §12 for ratios + audit SQL.
 - [Observability health signals](observability-health-signals.md) — generated tenants get an all-healthy catalog with no incidents/gates, so Predictive Risk computes real zeros; seed deterministic signals (marker + reconcile), curated seeds set the marker to opt out.
