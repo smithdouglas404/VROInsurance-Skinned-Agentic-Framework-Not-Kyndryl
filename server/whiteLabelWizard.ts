@@ -3232,7 +3232,7 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
 
   // Document analysis can take longer due to 32k max tokens - use 120s timeout
   const docAbort = new AbortController();
-  const docTimer = setTimeout(() => docAbort.abort(), 120000);
+  const docTimer = setTimeout(() => docAbort.abort(), 600000);
 
   // The document-analysis prompt asks the model to return a *complete*
   // updated research object, whose shape mirrors the ResearchResult
@@ -3260,6 +3260,7 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
       // them while the SDK still validates the returned object locally.
       providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
       maxOutputTokens: 32000,
+      maxRetries: 0,
       abortSignal: docAbort.signal,
       prompt,
     });
@@ -3272,7 +3273,11 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
     };
   } catch (err: any) {
     clearTimeout(docTimer);
+    const timedOut = docAbort.signal.aborted;
     docAbort.abort();
+    if (timedOut) {
+      throw new Error("Document analysis reached its 10-minute limit. Your uploaded document is saved. Please retry the analysis.");
+    }
     throw new Error(`Document analysis failed: ${err.message}`);
   }
 }
