@@ -108,6 +108,14 @@ Both gates also run in `.github/workflows/test.yml` on every push and PR. To mak
 
 To add a regression test, drop `*.test.ts` into `tests/` using `node:test` + `node:assert/strict` — it's auto-discovered by both runners.
 
+### Log volume matters for publishing
+
+Two publish failures happened because workflow logs (`.local/state/workflow-logs`) grew to ~15 GB, pushing the deployment image past its ~8 GiB cap and failing the layer push. Root causes: (1) the demo simulator logged several lines per 12s tick, and (2) the express request logger dumped full JSON response bodies for every /api call (~40 MB/min). Rules for contributors:
+
+- **Never log per-tick** in background loops (`server/agentSimulation.ts` etc.). Log at startup and on error (`console.error`) only.
+- **Keep the request-logger truncation** in `server/index.ts` (bodies capped to 120 chars).
+- Guards: `tests/logVolumeGuard.test.ts` fails if the truncation is removed or per-tick logging returns; `server/logVolumeWatchdog.ts` measures the log dir at boot + hourly and warns loudly past 1 GiB.
+
 ### Test import hygiene
 
 `server/storage.ts` exports `bootstrapStorage()` for seed side-effects. Module-load is side-effect-free; only `server/index.ts` calls `bootstrapStorage()` at boot. **If you add new seed logic, place it inside `bootstrapStorage()` — not at module top-level** (otherwise every test that transitively imports storage will trigger 10–12 s of seed queries). Heavy SDK clients in `whiteLabelWizard.ts` are lazy-instantiated via `getAnthropic()` / `getXai()` getters for the same reason.

@@ -136,6 +136,17 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+
+      // Log-volume watchdog: two publish failures were caused by workflow
+      // logs growing to ~15 GB (deployment layer push fails past the image
+      // size cap). Warn loudly at boot + hourly if the workflow-log dir is
+      // growing past a safe threshold, so a logger regression is caught
+      // days before it breaks publishing.
+      import("./logVolumeWatchdog").then(({ startLogVolumeWatchdog }) => {
+        startLogVolumeWatchdog();
+      }).catch(err => {
+        console.error("Failed to start log volume watchdog:", err);
+      });
       
       // Start continuous agent simulation (generates activity every 12 seconds)
       startAgentSimulation(12000).catch(err => {
