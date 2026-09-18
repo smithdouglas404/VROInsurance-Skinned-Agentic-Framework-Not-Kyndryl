@@ -20,6 +20,8 @@ import { AgentWidgetCard } from './AgentWidgetCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { FitText } from '@/components/FitText';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
+import { tenantStreamRequestOptions } from '@/lib/queryClient';
 
 // Inline `**bold**` → <strong> formatter so AI-emitted bullets like
 // "**Portfolio health:** 25 of 64 initiatives at-risk…" render with the
@@ -123,10 +125,15 @@ export function GenerativeWidget({
   className,
   testId = 'generative-widget',
 }: GenerativeWidgetProps) {
+  const company = useCompanyConfig();
+  const isConfigResolved = useCompanyConfigResolved();
+  const explicitConfigId = typeof context?.configId === 'string' ? context.configId : undefined;
+  const requestConfigId = explicitConfigId || company.id;
   const { object, submit, isLoading, error, stop } = useObject({
     api: endpoint,
     schema: generativeWidgetSpec,
-    id,
+    id: `${id ?? endpoint}:${requestConfigId}`,
+    ...tenantStreamRequestOptions(requestConfigId),
   });
 
   // Soft-fail timeout: if the streaming compose has neither errored nor
@@ -138,7 +145,7 @@ export function GenerativeWidget({
 
   useEffect(() => {
     setTimedOut(false);
-    if (autoRun) {
+    if (autoRun && isConfigResolved) {
       submit({ prompt, context });
     }
     return () => {
@@ -146,7 +153,7 @@ export function GenerativeWidget({
     };
     // We deliberately do not include `submit`/`stop` to avoid retrigger loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint, prompt, JSON.stringify(context ?? null), autoRun]);
+  }, [endpoint, prompt, JSON.stringify(context ?? null), autoRun, isConfigResolved, requestConfigId]);
 
   useEffect(() => {
     if (!isLoading || object || error) return;
@@ -159,6 +166,7 @@ export function GenerativeWidget({
   }, [isLoading, !!object, !!error]);
 
   const retry = () => {
+    if (!isConfigResolved) return;
     setTimedOut(false);
     submit({ prompt, context });
   };

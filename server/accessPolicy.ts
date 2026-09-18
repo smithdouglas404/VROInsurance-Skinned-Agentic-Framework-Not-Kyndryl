@@ -57,6 +57,9 @@ export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | 
   }
   if (safe) return "public";
   if (req.method === "POST" && path === "/api/ai/chat") return "public";
+  // These compose a response only; they do not save layouts or mutate data.
+  // Their route handlers still require explicit, validated tenant context.
+  if (req.method === "POST" && ["/api/agent/widget", "/api/agent/insight", "/api/agent/ui"].includes(path)) return "public";
   if (/^\/api\/layouts\/sections\/[^/]+\/company$/.test(path)) return "tenant-admin";
   if (/^\/api\/layouts(?:\/|$)/.test(path)) return "tenant-member";
   return "tenant-editor";
@@ -64,6 +67,20 @@ export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | 
 
 /** One decision function for write enforcement and public UI capability discovery. */
 export function createAccessPolicy(deps: AccessDependencies) {
+  const requireTenantContext: RequestHandler = async (req, res, next) => {
+    let configId: string;
+    try {
+      configId = await deps.resolveTenant(req);
+    } catch {
+      return void res.status(400).json({ error: "A valid x-config-id tenant header is required" });
+    }
+    if (req.body?.context?.configId !== undefined && req.body.context.configId !== configId) {
+      return void res.status(403).json({ error: "Tenant does not match the selected company" });
+    }
+    res.locals.composeConfigId = configId;
+    next();
+  };
+
   async function capabilities(req: Request) {
     const userId = authenticatedUserId(req);
     let configId: string | null = null;
@@ -132,5 +149,5 @@ export function createAccessPolicy(deps: AccessDependencies) {
       case "public": return next();
     }
   };
-  return { capabilities, requireRoles, requirePlatformAdmin, writeBoundary };
+  return { capabilities, requireRoles, requirePlatformAdmin, requireTenantContext, writeBoundary };
 }

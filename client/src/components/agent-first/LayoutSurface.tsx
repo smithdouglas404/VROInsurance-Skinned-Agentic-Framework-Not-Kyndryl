@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +33,8 @@ import { renderAgentBlock } from './AgentSurface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { apiRequest } from '@/lib/queryClient';
+import { apiRequest, tenantStreamRequestOptions } from '@/lib/queryClient';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
 
 /**
  * `<LayoutSurface>` — the multi-WIDGET sibling of `<AgentSurface>`. Renders
@@ -56,7 +57,7 @@ export interface LayoutSurfaceProps {
    */
   compose?: {
     prompt: string;
-    context?: { mode?: 'vro' | 'pmo'; focus?: string };
+    context?: { mode?: 'vro' | 'pmo'; focus?: string; configId?: string };
     templateId?: string;
   };
   /** Saved mode: pass a hydrated layout record. */
@@ -319,19 +320,24 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
+  const company = useCompanyConfig();
+  const isConfigResolved = useCompanyConfigResolved();
+  const requestConfigId = compose?.context?.configId || company.id;
 
   // Compose mode owns its own working spec via useObject; saved mode owns
   // an in-memory editable copy that persists via PATCH on each change.
   const composeStream = useObject({
     api: '/api/agent/layout',
     schema: layoutSpecSchema,
+    id: `layout-surface:${requestConfigId}`,
+    ...tenantStreamRequestOptions(requestConfigId),
   });
 
   const isComposeMode = !!compose;
   const isSavedMode = !!saved;
 
   useEffect(() => {
-    if (compose) {
+    if (compose && isConfigResolved) {
       composeStream.submit({
         prompt: compose.prompt,
         context: compose.context,
@@ -342,9 +348,16 @@ export function LayoutSurface({ compose, saved, className }: LayoutSurfaceProps)
       if (compose) composeStream.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compose?.prompt, compose?.context?.mode, compose?.context?.focus, compose?.templateId]);
+  }, [compose?.prompt, compose?.context?.mode, compose?.context?.focus, compose?.context?.configId, compose?.templateId, isConfigResolved, requestConfigId]);
 
   const [working, setWorking] = useState<LayoutSpec | null>(saved?.spec ?? null);
+  // Unlike useObject's tenant-keyed SWR state, `working` is local. Clear it
+  // before paint when a compose target changes so the previous tenant's
+  // completed layout cannot flash while the new stream starts.
+  useLayoutEffect(() => {
+    if (isComposeMode) setWorking(null);
+  }, [isComposeMode, requestConfigId, compose?.prompt, compose?.templateId]);
+
   // Hydrate working spec when streaming completes / saved record swaps in.
   useEffect(() => {
     if (saved) setWorking(saved.spec);

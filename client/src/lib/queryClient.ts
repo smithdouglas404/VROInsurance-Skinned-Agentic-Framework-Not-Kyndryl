@@ -60,6 +60,19 @@ export function tenantFetch(url: RequestInfo | URL, init: RequestInit = {}): Pro
   return fetch(url, { ...init, headers: existing, credentials: init.credentials ?? "include" });
 }
 
+/**
+ * Transport options for AI SDK hooks. Supplying the resolved config id
+ * explicitly prevents an in-flight tenant switch from re-scoping a streamed
+ * request through the mutable global fallback.
+ */
+export function tenantStreamRequestOptions(configId: string) {
+  return {
+    fetch: tenantFetch,
+    headers: { "x-config-id": configId },
+    credentials: "include" as const,
+  };
+}
+
 export async function apiRequest(
   method: string,
   url: string,

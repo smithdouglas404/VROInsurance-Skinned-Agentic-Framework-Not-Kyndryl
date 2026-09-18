@@ -38,8 +38,8 @@ import { ToolCallIntervention, type ToolCallStatus } from './ToolCallInterventio
 import { AgentSurface } from './AgentSurface';
 import { insightSpecSchema } from './insightSpec';
 import { useCapabilities } from '@/hooks/use-capabilities';
-import { tenantFetch } from '@/lib/queryClient';
-import { useCompanyConfig } from '@/lib/company-config-context';
+import { tenantFetch, tenantStreamRequestOptions } from '@/lib/queryClient';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
 
 interface RawIntervention {
   id: string;
@@ -108,6 +108,7 @@ const AGENT_LOAD: AgentLoad[] = [
 export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateToProject }: AgentCommandCenterRedesignedProps) {
   const { canEdit } = useCapabilities();
   const company = useCompanyConfig();
+  const isConfigResolved = useCompanyConfigResolved();
   const [mode, setMode] = useState<CommandCenterMode>(initialMode);
   const [interventions, setInterventions] = useState<RawIntervention[]>([]);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -149,16 +150,19 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
   }, [fetchInterventions]);
 
   // Streaming structured insight via useObject — replaces an old static hero.
-  const { object: insight, submit: submitInsight, isLoading: insightLoading, error: insightError } = useObject({
+  const { object: insight, submit: submitInsight, isLoading: insightLoading, error: insightError, stop: stopInsight } = useObject({
     api: '/api/agent/insight',
     schema: insightSpecSchema,
-    id: `command-center-insight-${mode}`,
+    id: `command-center-insight-${company.id}-${mode}`,
+    ...tenantStreamRequestOptions(company.id),
   });
 
   useEffect(() => {
-    submitInsight({ prompt: copy.insightPrompt, context: { mode } });
+    if (!isConfigResolved) return;
+    submitInsight({ prompt: copy.insightPrompt, context: { mode, configId: company.id } });
+    return () => stopInsight();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [mode, company.id, isConfigResolved]);
 
   // ── Intervention approve / dismiss handlers ──
   const handleApprove = useCallback(async (id: string) => {
@@ -395,8 +399,8 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
       <GenerativeWidget
         endpoint="/api/agent/widget"
         prompt={copy.widgetPrompt}
-        context={{ mode }}
-        id={`gen-widget-portfolio-${mode}`}
+        context={{ mode, configId: company.id }}
+        id={`gen-widget-portfolio-${company.id}-${mode}`}
         initialTitle={mode === 'vro' ? 'Composing portfolio value chart…' : 'Composing portfolio delivery chart…'}
         className="lg:col-span-2"
         testId="generative-widget-portfolio"
@@ -409,7 +413,7 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
             ? 'Compose an executive Value-Realization briefing for the portfolio. Include 2 KpiTile blocks (one for portfolio ROI, one for outcome quality), one BarChart of project ROI variance, one AlertList of value-at-risk projects, one RecommendationList with 3 next-best actions, and a closing CommentaryBlock.'
             : 'Compose an executive Programme-Management briefing for the portfolio. Include 2 KpiTile blocks (delivery health and burn-down), one BarChart of epic progress by project, one AlertList of RAID hotspots, one RecommendationList with 3 next-best actions, and a closing CommentaryBlock.'
         }
-        context={{ mode, focus: mode === 'vro' ? 'value-realization' : 'programme-management' }}
+        context={{ mode, focus: mode === 'vro' ? 'value-realization' : 'programme-management', configId: company.id }}
         title={mode === 'vro' ? 'Agent-composed VRO briefing' : 'Agent-composed PMO briefing'}
         className="lg:col-span-2"
       />

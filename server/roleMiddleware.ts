@@ -37,6 +37,7 @@ export const requireEditor = () => requireRole("admin", "editor");
 export const requirePlatformAdmin = () => accessPolicy.requirePlatformAdmin;
 export const getTenantCapabilities = accessPolicy.capabilities;
 export const enforceApiWriteAccess = accessPolicy.writeBoundary;
+export const requireTenantContext = accessPolicy.requireTenantContext;
 
 /** Session loading is handled centrally; optional auth must never invent a user. */
 export const optionalAuth = (): RequestHandler => (_req, _res, next) => next();

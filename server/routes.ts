@@ -58,7 +58,7 @@ function getStreamingAnthropic() {
 }
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, enforceApiWriteAccess, authenticatedUserId } from "./roleMiddleware";
+import { requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, enforceApiWriteAccess, authenticatedUserId, requireTenantContext } from "./roleMiddleware";
 import { registerKpiRoutes } from "./kpiRoutes";
 import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
@@ -1100,9 +1100,10 @@ export async function registerRoutes(
     })(req, res, () => {});
   });
 
-  // Shared body shape for the three agent streamObject endpoints below.
-  // Tenant scoping is enforced explicitly: each handler resolves the caller's
-  // configId via `getRequestConfigId(req)` and threads it into
+  // Stateless demo composition does not require permission to save changes.
+  // Tenant scoping is enforced explicitly by requireTenantContext, which
+  // validates x-config-id without falling back to the global active tenant.
+  // Each handler threads the validated company into
   // `buildPortfolioContextString(cfgId, …)` so the seeded model context only
   // contains rows belonging to that tenant.
   const agentObjectBodySchema = z.object({
@@ -1116,14 +1117,14 @@ export async function registerRoutes(
       .optional(),
   });
 
-  app.post('/api/agent/widget', isAuthenticated, async (req, res) => {
+  app.post('/api/agent/widget', requireTenantContext, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId = await getRequestConfigId(req);
+      const cfgId: string = res.locals.composeConfigId;
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({
@@ -1150,14 +1151,14 @@ export async function registerRoutes(
   });
 
   // Hero of the redesigned Command Center: streamObject + insightSpecSchema.
-  app.post('/api/agent/insight', isAuthenticated, async (req, res) => {
+  app.post('/api/agent/insight', requireTenantContext, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId = await getRequestConfigId(req);
+      const cfgId: string = res.locals.composeConfigId;
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({
@@ -1188,14 +1189,14 @@ export async function registerRoutes(
   // Multi-block surface (streamUI replacement for non-RSC). The model picks
   // components from `componentSpecSchema`'s allow-list; the client renders
   // them via `<AgentSurface>`. See `componentSpecSchema` in agentTools.ts.
-  app.post('/api/agent/ui', isAuthenticated, async (req, res) => {
+  app.post('/api/agent/ui', requireTenantContext, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId = await getRequestConfigId(req);
+      const cfgId: string = res.locals.composeConfigId;
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({

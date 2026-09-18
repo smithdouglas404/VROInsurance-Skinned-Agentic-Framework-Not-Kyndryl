@@ -45,6 +45,10 @@ async function fixture(t: TestContext) {
   });
 
   app.use("/api", policy.writeBoundary);
+  for (const path of ["/api/agent/widget", "/api/agent/insight", "/api/agent/ui"]) {
+    app.post(path, policy.requireTenantContext, (_req, res) =>
+      res.json({ configId: res.locals.composeConfigId }));
+  }
   app.get("/api/admin/legacy-role-guard", policy.requireRoles("admin"), (_req, res) => {
     res.status(200).json({ ok: true });
   });
@@ -210,4 +214,30 @@ test("layout policy distinguishes personal membership from company administratio
   assert.equal((await request("PATCH", "/api/layouts/sections/finance/company", {
     identity: "admin-a",
   })).status, 200);
+});
+
+test("stateless demo composition accepts guests and viewers only with explicit matching tenant context", async t => {
+  const { request } = await fixture(t);
+  for (const path of ["/api/agent/widget", "/api/agent/insight", "/api/agent/ui"]) {
+    for (const identity of ["anonymous", "viewer-a", "editor-a"]) {
+      const response = await request("POST", path, { identity, tenant: "a", body: { context: { configId: "a" } } });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.configId, "a");
+    }
+    assert.equal((await request("POST", path, { identity: "anonymous", tenant: null })).status, 400);
+    assert.equal((await request("POST", path, { identity: "anonymous", tenant: "invalid" })).status, 400);
+    assert.equal((await request("POST", path, { identity: "anonymous", body: { context: { configId: "b" } } })).status, 403);
+    assert.equal((await request("POST", path, { identity: "anonymous", tenant: "b" })).body.configId, "b");
+    assert.equal((await request("DELETE", path, { identity: "anonymous" })).status, 401);
+    assert.equal((await request("POST", `${path}/save`, { identity: "anonymous" })).status, 401);
+  }
+});
+
+test("public composition never opens private layout preferences, saves or tenant writes", async t => {
+  const { request } = await fixture(t);
+  for (const path of ["/api/agent/layout", "/api/layouts", "/api/projects"]) {
+    assert.equal((await request("POST", path, { identity: "anonymous" })).status, 401);
+  }
+  assert.equal((await request("POST", "/api/projects", { identity: "viewer-a" })).status, 403);
+  assert.equal((await request("POST", "/api/projects", { identity: "editor-a" })).status, 200);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { tenantFetch } from '@/lib/queryClient';
+import { tenantFetch, tenantStreamRequestOptions } from '@/lib/queryClient';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from '@/contexts/PageContext';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
@@ -23,7 +23,7 @@ import { AIRecommendations } from '@/components/AIRecommendations';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAIAlerts, useRiskData } from '@/hooks/useCompanyData';
-import { useCompanyConfig } from '@/lib/company-config-context';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
 import { projectDetailPath } from '@/lib/projectNavigation';
 import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
@@ -143,16 +143,22 @@ function GovernanceHero({ prompt, context, fallbackTitle }: {
   context: Record<string, unknown>;
   fallbackTitle: string;
 }) {
-  const { object: insight, submit, isLoading, error } = useObject({
+  const company = useCompanyConfig();
+  const isConfigResolved = useCompanyConfigResolved();
+  const requestConfigId = typeof context.configId === 'string' ? context.configId : company.id;
+  const { object: insight, submit, isLoading, error, stop } = useObject({
     api: '/api/agent/insight',
     schema: insightSpecSchema,
-    id: `governance-insight-${context.companyName ?? 'live'}`,
+    id: `governance-insight-${requestConfigId}-${context.companyName ?? 'live'}`,
+    ...tenantStreamRequestOptions(requestConfigId),
   });
 
   useEffect(() => {
+    if (!isConfigResolved) return;
     submit({ prompt, context });
+    return () => stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prompt, JSON.stringify(context)]);
+  }, [prompt, JSON.stringify(context), isConfigResolved, requestConfigId]);
 
   return (
     <DashboardSurface className="relative overflow-hidden" testId="governance-hero">
@@ -424,7 +430,7 @@ const EMPTY_RISK_DATA: RiskDataShape = {
 export default function GovernanceDashboard() {
   const { setPageContext } = usePageContext();
   const [, navigate] = useLocation();
-  const { companyName } = useCompanyConfig();
+  const { id: configId, companyName } = useCompanyConfig();
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: riskDataRaw } = useRiskData();
   const riskData = (riskDataRaw ?? EMPTY_RISK_DATA) as RiskDataShape;
@@ -531,7 +537,7 @@ export default function GovernanceDashboard() {
             hero={
               <GovernanceHero
                 prompt={heroPrompt}
-                context={{ mode: 'vro', companyName, totalCategories, highSeverityCount }}
+                context={{ mode: 'vro', configId, companyName, totalCategories, highSeverityCount }}
                 fallbackTitle={`${companyName} — governance posture snapshot`}
               />
             }
@@ -717,8 +723,8 @@ export default function GovernanceDashboard() {
             <GenerativeWidget
               endpoint="/api/agent/widget"
               prompt={`Compose a chart that ranks the ${totalCategories} risk categories by their high+medium severity sub-risk counts. Use a horizontal bar chart with red for high counts. Include a 1-2 sentence Governance Guardian commentary on where exposure concentrates.`}
-              context={{ mode: 'vro', companyName, totalCategories, highSeverityCount }}
-              id={`gen-widget-governance-${companyName}`}
+              context={{ mode: 'vro', configId, companyName, totalCategories, highSeverityCount }}
+              id={`gen-widget-governance-${configId}`}
               initialTitle="Composing risk-exposure chart…"
               testId="generative-widget-governance"
             />

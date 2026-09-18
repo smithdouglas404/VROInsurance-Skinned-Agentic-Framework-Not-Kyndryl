@@ -29,6 +29,8 @@ import {
 import { componentSpecSchema, type ComponentBlock } from './componentSpec';
 import { AgentWidgetCard } from './AgentWidgetCard';
 import { FitText } from '@/components/FitText';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
+import { tenantStreamRequestOptions } from '@/lib/queryClient';
 
 /**
  * Non-RSC equivalent of Vercel's `streamUI`: opens a `streamObject` stream
@@ -38,7 +40,7 @@ import { FitText } from '@/components/FitText';
  */
 export interface AgentSurfaceProps {
   prompt: string;
-  context?: { mode?: 'vro' | 'pmo'; focus?: string };
+  context?: { mode?: 'vro' | 'pmo'; focus?: string; configId?: string };
   title?: string;
   className?: string;
   /** Endpoint to call. Defaults to the canonical `/api/agent/ui` route. */
@@ -473,22 +475,28 @@ export function renderAgentBlock(block: ComponentBlock, idx: number) {
 }
 
 export function AgentSurface({ prompt, context, title, className, endpoint = '/api/agent/ui' }: AgentSurfaceProps) {
+  const company = useCompanyConfig();
+  const isConfigResolved = useCompanyConfigResolved();
+  const requestConfigId = context?.configId || company.id;
   const { object, isLoading, error, submit, stop } = useObject({
     api: endpoint,
     schema: componentSpecSchema,
+    id: `agent-surface:${endpoint}:${requestConfigId}`,
+    ...tenantStreamRequestOptions(requestConfigId),
   });
 
   // Auto-fire when the prompt/context change. `useObject` is manual-trigger
   // by default, so we kick it from an effect (not render) and call `stop()`
   // on cleanup to abort the in-flight stream.
   useEffect(() => {
+    if (!isConfigResolved) return;
     submit({ prompt, context });
     return () => {
       stop();
     };
     // submit/stop intentionally omitted to avoid retrigger loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint, prompt, context?.mode, context?.focus]);
+  }, [endpoint, prompt, context?.mode, context?.focus, context?.configId, isConfigResolved, requestConfigId]);
 
   const blocks = (object?.blocks ?? []).filter(Boolean) as ComponentBlock[];
   const empty = !isLoading && !error && blocks.length === 0;
