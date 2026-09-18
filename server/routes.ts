@@ -9800,7 +9800,7 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
   });
 
   // Spec-aligned alias for the war-room workflow. Adds:
-  //   - attack-type modulation of the blast radius
+  //   - attack-type labeling for the simulated incident
   //   - adjacent-project intervention fanout (one card per affected project)
   //   - audit-trail entry for the declaration itself
   app.post("/api/observability/simulate-incident", isAuthenticated, async (req, res) => {
@@ -9874,7 +9874,9 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
         projectName: proj.name,
         confidence: '0.9',
         suggestedAction: 'Pause non-essential deploys, review your service-level dependencies, and join the bridge if invited.',
-        impact: `Up to ${blast.totals.users.toLocaleString()} users; $${Math.round(blast.totals.revenuePerHour/1000)}k/hr exposure.`,
+        impact:
+          `${blast.totals.services} downstream catalog service(s) are potentially affected based on recorded dependency topology. ` +
+          `Measured user and financial impact are unavailable; verify against service telemetry, unique-user scope, and finance data.`,
         status: 'pending',
         agentSource: 'observability',
         isAutonomous: 'true',

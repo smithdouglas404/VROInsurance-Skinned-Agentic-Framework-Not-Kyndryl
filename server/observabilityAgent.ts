@@ -85,8 +85,14 @@ export interface BlastRadiusNode {
   tier: string;
   hops: number;             // 1 = direct, 2 = 2nd-degree, ...
   impactScore: number;      // 0..1
-  estUsers: number;
-  estRevenuePerHour: number;
+  /** Legacy compatibility field. Null until measured unique-user scope is available. */
+  estUsers: number | null;
+  /** Legacy compatibility field. Null until measured financial scope is available. */
+  estRevenuePerHour: number | null;
+}
+export interface BlastRadiusProvenance {
+  kind: 'modeled';
+  description: string;
 }
 export interface BlastRadius {
   rootServiceId: string;
@@ -94,17 +100,14 @@ export interface BlastRadius {
   affected: BlastRadiusNode[];
   /** BFS first-reach edges used to explain propagation; not every induced graph edge. */
   propagationEdges?: Array<{ upstreamId: string; downstreamId: string }>;
-  totals: { services: number; users: number; revenuePerHour: number; criticalCount: number };
+  totals: { services: number; users: number | null; revenuePerHour: number | null; criticalCount: number };
+  provenance: BlastRadiusProvenance;
 }
 
-// Attack-type modifiers shape the simulated impact (revenue/users) without
-// changing the BFS topology. Keeps the demo deterministic per (service, attack).
-const ATTACK_PROFILE: Record<AttackType, { rev: number; users: number; label: string }> = {
-  'service-outage':       { rev: 1.0,  users: 1.0,  label: 'Service outage' },
-  'ransomware':           { rev: 1.4,  users: 1.2,  label: 'Ransomware encryption event' },
-  'ddos':                 { rev: 0.9,  users: 1.6,  label: 'Distributed denial-of-service' },
-  'data-exfil':           { rev: 0.6,  users: 0.8,  label: 'Data exfiltration in progress' },
-  'cloud-region-outage':  { rev: 1.6,  users: 1.5,  label: 'Cloud region failure' },
+const BLAST_RADIUS_PROVENANCE: BlastRadiusProvenance = {
+  kind: 'modeled',
+  description:
+    'Modeled from recorded catalog topology. Tier and edge criticality with BFS hop attenuation produce a relative-priority score, not an outage probability or percentage of users. User and financial impact are unavailable without measured unique-user and financial scope.',
 };
 
 export function computeBlastRadius(
@@ -113,7 +116,9 @@ export function computeBlastRadius(
   deps: ServiceDependency[],
   attack: AttackType = 'service-outage',
 ): BlastRadius {
-  const profile = ATTACK_PROFILE[attack] ?? ATTACK_PROFILE['service-outage'];
+  // Attack type remains part of the public simulation API and incident labels,
+  // but does not alter topology-derived scores or manufacture business impact.
+  void attack;
   const byId = new Map(servicesIn.map(s => [s.id, s]));
   const root = byId.get(rootServiceId);
   if (!root) {
@@ -121,7 +126,8 @@ export function computeBlastRadius(
       rootServiceId,
       rootServiceName: 'Unknown',
       affected: [],
-      totals: { services: 0, users: 0, revenuePerHour: 0, criticalCount: 0 },
+      totals: { services: 0, users: null, revenuePerHour: null, criticalCount: 0 },
+      provenance: BLAST_RADIUS_PROVENANCE,
     };
   }
   // BFS: who depends (transitively) on root? edge: upstream -> downstream
@@ -156,22 +162,34 @@ export function computeBlastRadius(
     if (!s) continue;
     const tierW = TIER_WEIGHT[s.tier] ?? 0.25;
     const impact = Math.max(0.05, Math.min(1, tierW * meta.edgeCrit * (1 / Math.max(1, meta.hops * 0.6))));
-    // Demo dollar/users heuristic: tier-0 ~ 50k users, $80k/hr; scale down by tier.
-    const users = Math.round(50_000 * tierW * impact * profile.users);
-    const revenue = Math.round(80_000 * tierW * impact * profile.rev);
-    affected.push({ id, name: s.name, tier: s.tier, hops: meta.hops, impactScore: impact, estUsers: users, estRevenuePerHour: revenue });
+    affected.push({
+      id,
+      name: s.name,
+      tier: s.tier,
+      hops: meta.hops,
+      impactScore: impact,
+      estUsers: null,
+      estRevenuePerHour: null,
+    });
   }
   affected.sort((a, b) => b.impactScore - a.impactScore);
   const totals = affected.reduce(
     (acc, n) => ({
       services: acc.services + 1,
-      users: acc.users + n.estUsers,
-      revenuePerHour: acc.revenuePerHour + n.estRevenuePerHour,
+      users: null,
+      revenuePerHour: null,
       criticalCount: acc.criticalCount + (n.tier === 'tier-0' || n.tier === 'tier-1' ? 1 : 0),
     }),
-    { services: 0, users: 0, revenuePerHour: 0, criticalCount: 0 },
+    { services: 0, users: null as number | null, revenuePerHour: null as number | null, criticalCount: 0 },
   );
-  return { rootServiceId: root.id, rootServiceName: root.name, affected, propagationEdges, totals };
+  return {
+    rootServiceId: root.id,
+    rootServiceName: root.name,
+    affected,
+    propagationEdges,
+    totals,
+    provenance: BLAST_RADIUS_PROVENANCE,
+  };
 }
 
 // ── Pre-deployment gate ────────────────────────────────────────────────────
@@ -291,10 +309,6 @@ export interface WarRoomInput {
 export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
   const sop = opts.sopName || 'SOP-OPS-014: Service-Down Failover';
   const top3 = opts.blast.affected.slice(0, 3).map(a => a.name);
-  const fmtMoney = (n: number) =>
-    n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : `$${Math.round(n / 1000)}k`;
-  const fmtUsers = (n: number) =>
-    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
   // Confidence is a function of signal strength: more affected services and
   // a tier-0/1 root produce higher confidence in the assertion.
@@ -307,7 +321,7 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       confidence: baseConf,
       content:
         `Detected ${opts.incident.severity.toUpperCase()} on **${opts.incident.serviceName}** — ${opts.incident.symptom || opts.incident.title}. ` +
-        `Blast radius: ${opts.blast.totals.services} downstream services, est. ${fmtUsers(opts.blast.totals.users)} users impacted. ` +
+        `Catalog topology identifies ${opts.blast.totals.services} potentially affected downstream services; verify affected users from measured telemetry and unique-user scope. ` +
         (top3.length ? `Top exposure: ${top3.join(', ')}.` : ''),
     },
     {
@@ -317,7 +331,7 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       stance: 'support',
       confidence: Math.min(90, baseConf - 5),
       content:
-        `Quantify revenue exposure and recommend a cap. My estimate is **${fmtMoney(opts.blast.totals.revenuePerHour)}/hr** on direct downstream services.`,
+        `Please verify financial exposure from measured transaction and finance data before recommending a response-spend cap; the catalog model does not provide financial impact.`,
     },
     {
       fromAgent: 'finops',
@@ -326,7 +340,7 @@ export function composeWarRoom(opts: WarRoomInput): AgentTurn[] {
       stance: 'support',
       confidence: Math.min(92, baseConf),
       content:
-        `Confirmed exposure ~${fmtMoney(opts.blast.totals.revenuePerHour)}/hr. Recommend authorising the active-active failover spend (~$${(8 + Math.floor((opts.blast.totals.revenuePerHour / 80_000)) * 4)}k/hr surge cost) — ROI positive after 28 minutes of outage.`,
+        `Financial exposure and response ROI are not confirmed. Obtain measured transaction loss, response cost, and finance approval before making a financial claim.`,
     },
     {
       fromAgent: 'observability',

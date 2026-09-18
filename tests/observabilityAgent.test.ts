@@ -85,7 +85,35 @@ test('computeBlastRadius walks downstream BFS with hop counts', () => {
   assert.equal(bff.hops, 2);
   assert.equal(lonely, undefined);
   assert.ok(portal.impactScore >= bff.impactScore, 'direct dep should outrank 2nd-hop');
-  assert.ok(blast.totals.users > 0);
+  assert.equal(blast.totals.users, null);
+  assert.equal(blast.totals.revenuePerHour, null);
+  assert.ok(blast.affected.every(node => node.estUsers === null && node.estRevenuePerHour === null));
+  assert.equal(blast.provenance.kind, 'modeled');
+  assert.match(blast.provenance.description, /relative-priority score/i);
+  assert.match(blast.provenance.description, /not an outage probability/i);
+});
+
+test('computeBlastRadius returns truthful empty estimates and provenance for an unknown root', () => {
+  const blast = computeBlastRadius('missing', [svc('known')], []);
+  assert.deepEqual(blast.affected, []);
+  assert.deepEqual(blast.totals, {
+    services: 0,
+    users: null,
+    revenuePerHour: null,
+    criticalCount: 0,
+  });
+  assert.equal(blast.provenance.kind, 'modeled');
+});
+
+test('attack labels do not fabricate totals or alter deterministic topology scores', () => {
+  const services = [svc('root'), svc('downstream', { tier: 'tier-0' })];
+  const deps = [dep('root', 'downstream', 'critical')];
+  const outage = computeBlastRadius('root', services, deps, 'service-outage');
+  const ransomware = computeBlastRadius('root', services, deps, 'ransomware');
+  assert.deepEqual(ransomware.affected, outage.affected);
+  assert.deepEqual(ransomware.propagationEdges, outage.propagationEdges);
+  assert.equal(ransomware.totals.users, null);
+  assert.equal(ransomware.totals.revenuePerHour, null);
 });
 
 test('runPreDeployGate is deterministic for same input window and weights tier-0 higher', () => {
@@ -117,4 +145,25 @@ test('composeWarRoom emits a 6-turn observability/finops/governance dialogue', (
   assert.equal(turns[turns.length - 1].intent, 'resolve');
   // Tier-0 sev1 should mention DORA in the governance turn.
   assert.match(turns[4].content, /DORA/);
+  const dialogue = turns.map(turn => turn.content).join(' ');
+  assert.match(dialogue, /verify affected users/i);
+  assert.match(dialogue, /finance data/i);
+  assert.doesNotMatch(dialogue, /\$|revenue exposure|surge cost|28 minutes|ROI positive/i);
+});
+
+test('composeWarRoom never repeats historical numeric user or financial estimates', () => {
+  const blast = computeBlastRadius('iam', [svc('iam'), svc('portal')], [dep('iam', 'portal')]);
+  // Stored incidents may still contain old positive estimates. Dialogue for new
+  // calls must not turn those legacy values into confirmed claims.
+  blast.totals.users = 142_000;
+  blast.totals.revenuePerHour = 227_000;
+  blast.affected[0].estUsers = 142_000;
+  blast.affected[0].estRevenuePerHour = 227_000;
+  const incident = {
+    id: 'legacy', serviceName: 'IAM', title: 'IAM down', severity: 'sev1',
+    status: 'mitigating', symptom: 'OIDC errors', startedAt: new Date(),
+  } as Incident;
+  const dialogue = composeWarRoom({ incident, blast }).map(turn => turn.content).join(' ');
+  assert.doesNotMatch(dialogue, /142|227|\$|ROI positive|surge cost/i);
+  assert.match(dialogue, /not confirmed/i);
 });

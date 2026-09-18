@@ -7,8 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Activity, AlertTriangle, Zap, Users, DollarSign, Loader2, ServerCrash, CheckCircle2, RefreshCw, TrendingUp, Brain, ShieldAlert, ArrowLeft } from "lucide-react";
+import { Activity, AlertTriangle, Zap, Loader2, ServerCrash, CheckCircle2, RefreshCw, TrendingUp, Brain, ShieldAlert, ArrowLeft } from "lucide-react";
 import { BlastRadiusGraph } from "@/components/BlastRadiusGraph";
+import { BlastRadiusSummary, blastPriority } from "@/components/BlastRadiusSummary";
 import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { PreDeployGateCard } from "@/components/PreDeployGateCard";
@@ -27,17 +28,6 @@ const SEV_BADGE: Record<string, string> = {
   sev2: "bg-amber-100 text-amber-700 border-amber-200",
   sev3: "bg-slate-100 text-slate-700 border-slate-200",
 };
-
-function fmtMoney(n: number) {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${Math.round(n / 1_000)}k`;
-  return `$${n}`;
-}
-function fmtUsers(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
-  return String(n);
-}
 
 function normalizedSeverity(severity: string | null | undefined): "sev1" | "sev2" | "sev3" | null {
   const value = (severity ?? "").trim().toLowerCase();
@@ -137,7 +127,7 @@ export default function OperationalHealthPage() {
   const dependencies = snapshot?.dependencies ?? [];
   const selectedService = services.find(s => s.id === selectedServiceId) || null;
 
-  const { data: blastData, isFetching: isBlastLoading } = useQuery<BlastRadius>({
+  const { data: blastData, isFetching: isBlastLoading, isError: isBlastError, refetch: refetchBlast } = useQuery<BlastRadius>({
     queryKey: ["/api/observability/blast-radius", config.id, selectedProjectId, selectedServiceId],
     enabled: configResolved && !!selectedServiceId && !!selectedService,
     queryFn: async () => {
@@ -150,7 +140,7 @@ export default function OperationalHealthPage() {
   });
 
   const incidents = snapshot?.incidents ?? [];
-  const selectedBlast = !isBlastLoading && blastData?.rootServiceId === selectedServiceId ? blastData : null;
+  const selectedBlast = !isBlastLoading && !isBlastError && blastData?.rootServiceId === selectedServiceId ? blastData : null;
   const selectedRelatedServiceIds = new Set([
     ...(selectedServiceId ? [selectedServiceId] : []),
     ...(selectedBlast?.affected.map(service => service.id) ?? []),
@@ -363,25 +353,15 @@ export default function OperationalHealthPage() {
                   <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
               )}
+              {selectedService && isBlastError && !isBlastLoading && (
+                <div role="alert" className="space-y-2 text-sm text-rose-800">
+                  <p>Dependency exposure could not be loaded. No current estimate is available.</p>
+                  <Button size="sm" variant="outline" onClick={() => refetchBlast()}>Retry</Button>
+                </div>
+              )}
               {selectedService && selectedBlast && (
                 <div className="space-y-3" data-testid="blast-readout">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <Mini icon={<ServerCrash className="h-3.5 w-3.5" />} label="Services" value={String(selectedBlast.totals.services)} />
-                    <Mini icon={<Users className="h-3.5 w-3.5" />} label="Users" value={fmtUsers(selectedBlast.totals.users)} />
-                    <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(selectedBlast.totals.revenuePerHour)} />
-                  </div>
-                  <div className="text-xs text-slate-500 uppercase tracking-wide font-medium pt-1">Top exposure</div>
-                  <ul className="space-y-1.5" data-testid="blast-affected-list">
-                    {selectedBlast.affected.slice(0, 6).map(a => (
-                      <li key={a.id} className="flex items-center justify-between text-sm">
-                        <span className="truncate">{a.name}</span>
-                        <span className="text-xs text-slate-500">
-                          {a.tier} · hop {a.hops} · {Math.round(a.impactScore * 100)}%
-                        </span>
-                      </li>
-                    ))}
-                    {selectedBlast.affected.length === 0 && <li className="text-xs text-slate-400 italic">No downstream exposure.</li>}
-                  </ul>
+                  <BlastRadiusSummary blast={selectedBlast} />
                   <div className="border-t pt-3 space-y-1.5" data-testid="related-project-links">
                     <div className="text-xs font-medium text-slate-600">Related projects</div>
                     {relatedProjects.length > 0 ? relatedProjects.map(project => (
@@ -400,7 +380,8 @@ export default function OperationalHealthPage() {
                   <Button size="sm" className="w-full mt-2" variant="default" onClick={() => setComposerOpen(true)} data-testid="button-declare-from-readout">
                     <ServerCrash className="h-3.5 w-3.5 mr-1" /> Declare incident on {selectedService.name}
                   </Button>
-                  <div className="mt-3 border-t pt-2 h-56">
+                  <p className="mt-3 text-[11px] text-slate-500">Agent messages are simulation history; older user and revenue estimates are unverified.</p>
+                  <div className="border-t pt-2 h-56">
                     <AgentDialoguePanel
                       channel={`service:${selectedService.id}`}
                       emptyHint="Agents will narrate the simulated blast radius here once an incident is declared."
@@ -1066,14 +1047,13 @@ function IncidentDetailSheet({
               </SheetDescription>
             </SheetHeader>
             {blast && (
-              <div className="px-6 py-3 grid grid-cols-3 gap-2 border-b">
-                <Mini icon={<ServerCrash className="h-3.5 w-3.5" />} label="Services" value={String(blast.totals.services)} />
-                <Mini icon={<Users className="h-3.5 w-3.5" />} label="Users" value={fmtUsers(blast.totals.users)} />
-                <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(blast.totals.revenuePerHour)} />
+              <div className="px-6 py-3 border-b">
+                <BlastRadiusSummary blast={blast} showAffected={false} />
               </div>
             )}
             <RegulatoryClocks startedAt={incident.startedAt ?? null} severity={incident.severity} />
             <BridgePack incident={incident} blast={blast} evidence={evidence} onBridgeStarted={onClose} />
+            <p className="px-6 py-2 text-[11px] text-slate-500">Agent messages are simulation history; older user and revenue estimates are unverified.</p>
             <div className="flex-1 min-h-0">
               <AgentDialoguePanel channel={`incident:${incident.id}`} emptyHint="The war room has no messages yet." />
             </div>
@@ -1176,10 +1156,10 @@ function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: 
         <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">Evidence pack</div>
         <div className="text-[11px] text-slate-600 space-y-2" data-testid="evidence-pack">
           <div data-testid="evidence-affected">
-            <div className="font-semibold text-slate-700">Top affected services</div>
+            <div className="font-semibold text-slate-700">Potential downstream services · modeled</div>
             {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
             {top3.map(a => (
-              <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — ~{fmtUsers(a.estUsers)} users, {fmtMoney(a.estRevenuePerHour)}/hr</div>
+              <div key={a.id}>· <span className="font-medium">{a.name}</span> ({a.tier}, {a.hops} hop{a.hops === 1 ? '' : 's'}) — {blastPriority(a.impactScore)} modeled priority; user and revenue impact not measured.</div>
             ))}
           </div>
           <div data-testid="evidence-deploys">

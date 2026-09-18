@@ -113,7 +113,8 @@ test("project scope includes incidents and health from its full upstream graph c
     "a-open", "a-resolved-status", "a-resolved-at", "b-open", "unmapped-open",
   ]);
   assert.deepEqual(snapshot.deployGates.map((item) => item.id), ["a-gate", "project-gate"]);
-  assert.match(snapshot.sourceNotice, /modelled estimates, not confirmed loss/i);
+  assert.match(snapshot.sourceNotice, /dependency priorities are modeled/i);
+  assert.match(snapshot.sourceNotice, /users and revenue impact are not measured/i);
 });
 
 test("all, unmapped, and reset scopes retain the intended records", () => {

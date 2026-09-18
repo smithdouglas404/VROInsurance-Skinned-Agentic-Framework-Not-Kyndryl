@@ -99,16 +99,21 @@ test('CRUD round-trip: sops table per tenant', async () => {
   assert.ok(list.find(s => s.id === sop.id));
 });
 
-test('attack-type modulates blast-radius impact', async () => {
+test('attack-specific simulations preserve topology without fabricating business impact', async () => {
   const services = await storage.getServices(cfgA);
   const deps = await storage.getServiceDependencies(cfgA);
   const baseline = computeBlastRadius(services[0].id, services, deps, 'service-outage');
   const ddos     = computeBlastRadius(services[0].id, services, deps, 'ddos' as AttackType);
   const region   = computeBlastRadius(services[0].id, services, deps, 'cloud-region-outage' as AttackType);
-  // Cloud region failure has the highest revenue multiplier (1.6×).
-  assert.ok(region.totals.revenuePerHour >= baseline.totals.revenuePerHour);
-  // DDoS has higher user impact (1.6×) but lower revenue (0.9×).
-  assert.ok(ddos.totals.users >= baseline.totals.users);
+  assert.deepEqual(region.affected, baseline.affected);
+  assert.deepEqual(ddos.affected, baseline.affected);
+  assert.deepEqual(region.propagationEdges, baseline.propagationEdges);
+  assert.deepEqual(ddos.propagationEdges, baseline.propagationEdges);
+  for (const blast of [baseline, ddos, region]) {
+    assert.equal(blast.totals.users, null);
+    assert.equal(blast.totals.revenuePerHour, null);
+    assert.equal(blast.provenance.kind, 'modeled');
+  }
 });
 
 test('DORA metrics are deterministic per projectId', () => {

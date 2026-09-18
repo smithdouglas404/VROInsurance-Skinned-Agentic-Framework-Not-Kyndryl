@@ -64,3 +64,16 @@ cross-project incident relationships rather than repair the selection.
 Use the same related-service scope for severity counts and their incident details,
 and retain a direct/dependency breakdown. A dense graph alone is not evidence that
 every connection represents a separate active incident.
+
+# Dependency exposure is not customer or financial exposure
+
+Do not convert service tiers or dependency scores into customer counts or hourly
+revenue. Unknown user and financial impact must stay unavailable, including when
+displaying older saved simulations. Present tier/path scores as relative model
+priorities, never outage probabilities or percentages of affected customers.
+**Why:** service-based estimates invented a customer and dollar baseline, then
+summed shared dependencies as though each represented distinct customers/revenue.
+This made a topology simulation look like measured business impact.
+**How to apply:** preserve graph reachability and scope, use recorded service
+counts, disclose ranking assumptions, and keep generated incident narratives from
+claiming confirmed financial loss, failover spend or ROI without sourced inputs.

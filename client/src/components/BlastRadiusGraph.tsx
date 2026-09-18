@@ -147,7 +147,7 @@ export function BlastRadiusGraph({
         <Legend color={STATUS_COLOR.degraded} label="Degraded" />
         <Legend color={STATUS_COLOR.down} label="Down" />
         <Legend color="#2563eb" label="Selected / potential impact" />
-        <span className="ml-2 italic">Status fill is actual health; blue outlines model potential impact.</span>
+        <span className="ml-2 italic">Status fill shows recorded health; blue outlines show modeled propagation.</span>
       </div>
     </div>
   );
