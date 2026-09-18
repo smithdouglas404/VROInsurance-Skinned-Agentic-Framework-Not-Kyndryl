@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScenarioChartsGrid } from "@/components/ScenarioCharts";
 import { BusinessPerformanceSection } from "@/components/BusinessPerformance";
 import { AIExecutiveInsights } from "@/components/AIExecutiveInsights";
+import { CompanySustainabilityStrip } from "@/components/CompanySustainabilityStrip";
 import { UnifiedMetricsSection } from "@/components/UnifiedMetricsSection";
 import { startScenarioSimulation, stopScenarioSimulation } from "@/lib/scenarioSimulator";
 import { AIAlertTicker } from "@/components/AIAlertTicker";
@@ -621,7 +622,7 @@ function DashboardContent() {
                 );
               })()}
               
-              <div 
+              {!climateData?.reportedSustainability && <div
                 className="p-3 rounded-lg border border-green-200 bg-green-50 hover:shadow-md transition-all cursor-pointer group" 
                 data-testid="card-sustainability"
                 onClick={() => handleDrillDown("sustainability", "sustainability-overview")}
@@ -654,7 +655,7 @@ function DashboardContent() {
                   </div>
                   <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-green-400 transition-colors group-hover:text-green-600" />
                 </div>
-              </div>
+              </div>}
               
               <div 
                 className="p-3 rounded-lg border border-slate-200 bg-slate-50 hover:shadow-md transition-all cursor-pointer group" 
@@ -677,6 +678,13 @@ function DashboardContent() {
                 </div>
               </div>
             </div>
+
+            {climateData?.reportedSustainability && (
+              <CompanySustainabilityStrip
+                companyName={climateData.reportedSustainability.companyName}
+                metrics={reportedSustainabilityMetrics}
+              />
+            )}
 
             <CollapsibleSection
               storageKey="portfolios-ma-activity"
