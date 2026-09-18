@@ -35,3 +35,11 @@ their own defaults downstream rather than carrying them optional. A tiny schema
 (2–3 fields) works fine optional; the limit bites once you stack ~10+ optionals or
 add nesting. Verify a schema change against the LIVE API, not just typecheck —
 this failure is invisible to `tsc`.
+
+## Open-ended objects and native output format
+
+Open-ended records are not compatible with Anthropic's native output-format schema restrictions. Use JSON-tool mode when a genuinely dynamic research payload cannot be expressed as a closed object, retaining local SDK validation.
+
+**Why:** Authentication can succeed while the document request fails on `additionalProperties: object`; a text-only connection test does not exercise this constraint.
+
+**How to apply:** Verify the actual schema and provider options against the selected live model with a short prompt. Do not treat a successful text request as verification of structured document analysis.

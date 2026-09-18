@@ -3255,6 +3255,10 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
     const docResult = await generateObject({
       model: (await getAnthropic())("claude-sonnet-4-5"),
       schema: docAnalysisSchema,
+      // The complete research object has open-ended keys. Anthropic's native
+      // outputFormat forbids additionalProperties schemas; tool JSON supports
+      // them while the SDK still validates the returned object locally.
+      providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
       maxOutputTokens: 32000,
       abortSignal: docAbort.signal,
       prompt,
