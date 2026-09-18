@@ -93,14 +93,13 @@ export function ExecutiveSourceCitations({ sources }: { sources?: ExecutiveEvide
           rel="noreferrer"
           onClick={event => event.stopPropagation()}
           className="block rounded bg-slate-50 px-2 py-1.5 text-[10px] text-slate-600 hover:bg-slate-100 hover:text-blue-700"
-          title={`${source.provenance}: ${source.title}`}
+          title={source.title}
         >
           <span className="flex items-center gap-1 font-semibold">
             <BookOpen className="h-3 w-3 shrink-0" />
             {source.label}
             <ExternalLink className="h-2.5 w-2.5 ml-auto shrink-0" />
           </span>
-          <span className="block mt-0.5 text-slate-500">{source.freshness}</span>
         </a>
       ))}
     </div>
@@ -148,7 +147,15 @@ const kpiStatusColors = {
   'off-track': 'text-red-600 bg-red-50'
 };
 
-const EXECUTIVE_INSIGHTS_CACHE_REVISION = "source-backed-executive-v2";
+const EXECUTIVE_INSIGHTS_CACHE_REVISION = "concise-executive-v3";
+
+function presentExecutiveCopy(value: string): string {
+  return value
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter(sentence => !/\[[^\]]*unavailable[^\]]*supplied evidence[^\]]*\]/i.test(sentence))
+    .join(" ")
+    .trim();
+}
 
 export function AIExecutiveInsights() {
   const [, setLocation] = useLocation();
@@ -213,10 +220,10 @@ export function AIExecutiveInsights() {
 
     openDrilldown('risk', riskId, {
       title: risk.title,
-      subtitle: `${risk.classification === 'proposed risk' ? 'Proposed risk' : 'Risk'} · Severity: ${risk.severity.toUpperCase()}`,
+      subtitle: `Risk · Severity: ${risk.severity.toUpperCase()}`,
       description: `${risk.impact}\n\n${risk.mitigation}`,
-      aiInsight: risk.classification === 'proposed risk'
-        ? `This is a discussion proposal informed by reviewed source evidence, not an asserted incident or forecast. Severity for discussion: ${risk.severity}.`
+      aiInsight: risk.classification
+        ? undefined
         : `This risk was identified by the AI Executive Intelligence engine based on current portfolio data and strategic plan targets. Severity: ${risk.severity}.`,
       actions: [
         { id: `${riskId}-investigate`, label: 'Investigate Root Cause', description: 'Analyze underlying factors driving this risk' },
@@ -250,8 +257,8 @@ export function AIExecutiveInsights() {
       title: opp.title,
       subtitle: `Potential Value: ${opp.potentialValue}`,
       description: opp.action,
-      aiInsight: opp.classification === 'proposed opportunity'
-        ? `This is a discussion proposal informed by reviewed source evidence, not a forecast or announced commitment. Reported evidence: ${opp.potentialValue}.`
+      aiInsight: opp.classification
+        ? undefined
         : `This opportunity was identified by the AI Executive Intelligence engine. Estimated value: ${opp.potentialValue}.`,
       actions: [
         { id: `${oppId}-evaluate`, label: 'Evaluate Opportunity', description: 'Assess feasibility, resource requirements, and timeline' },
@@ -392,9 +399,6 @@ export function AIExecutiveInsights() {
               <div>
                 <CardTitle className="text-lg font-semibold text-gray-900 flex flex-wrap items-center gap-2">
                   AI Executive Intelligence
-                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">
-                     Grounded intelligence
-                   </span>
                    <Badge
                      variant="outline"
                      className={`text-xs ${health.light} ${health.text} border-0`}
@@ -465,9 +469,9 @@ export function AIExecutiveInsights() {
             className={`p-4 rounded-lg ${health.light} border ${health.border}`}
           >
             <h3 className={`text-lg font-semibold ${health.text} mb-2`}>
-              {insights.headline}
+              {presentExecutiveCopy(insights.headline)}
             </h3>
-            <p className="text-sm text-gray-700">{insights.healthSummary}</p>
+            <p className="text-sm text-gray-700">{presentExecutiveCopy(insights.healthSummary)}</p>
           </motion.div>
 
           <div className="flex gap-2 overflow-x-auto pb-2">
@@ -511,11 +515,6 @@ export function AIExecutiveInsights() {
                       {risk.severity}
                     </Badge>
                   </div>
-                   {risk.classification && (
-                     <Badge variant="outline" className="mb-1 text-[10px] font-medium text-slate-600">
-                       Proposal · not an asserted incident
-                     </Badge>
-                   )}
                   <p className="text-xs text-red-600 font-medium mb-1">{risk.impact}</p>
                   <p className="text-xs text-gray-600">{risk.mitigation}</p>
                   {risk.linkedEntity && (
@@ -555,13 +554,6 @@ export function AIExecutiveInsights() {
                   data-testid={`opportunity-card-${i}`}
                 >
                   <span className="text-sm font-medium text-gray-900">{opp.title}</span>
-                   {opp.classification && (
-                     <div>
-                       <Badge variant="outline" className="mt-1 text-[10px] font-medium text-slate-600">
-                         Proposal · not a forecast
-                       </Badge>
-                     </div>
-                   )}
                   <p className="text-xs text-emerald-600 font-medium mt-1">{opp.potentialValue}</p>
                   <p className="text-xs text-gray-600 mt-1">{opp.action}</p>
                   {opp.linkedEntity && (

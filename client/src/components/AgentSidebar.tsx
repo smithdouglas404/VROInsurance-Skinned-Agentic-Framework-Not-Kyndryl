@@ -265,7 +265,6 @@ export function AgentSidebar({ activeTab = "overview", onTabChange = () => {} }:
       </div>
 
       <nav className="flex-1 overflow-y-auto py-1.5" aria-label="Dashboard navigation">
-        {!collapsed && <p className="mx-2 mb-2 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900" data-testid="sidebar-simulation-disclosure">Legacy agent metrics and drill-down examples are simulation content, not live reported results for the selected company. Recorded source data is separate.</p>}
         {!collapsed && (
           <div className="px-3 mb-0.5">
             <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">

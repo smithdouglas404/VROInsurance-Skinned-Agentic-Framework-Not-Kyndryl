@@ -6,7 +6,7 @@ import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 import type { SegmentStrategyBrief } from "@shared/segmentStrategyBrief";
 import { buildSegmentStrategyBrief } from "./pacificLifeSegmentStrategyBrief";
-import { groundNarrativeText } from "./narrativeGrounding";
+import { cleanExecutiveText, summarizeExecutivePortfolio } from "./executiveNarrative";
 import { aggregateAtRiskEpicBudgets, aggregateProjectBudgets, formatBudgetAggregate, formatRecordedBudget } from "@shared/projectBudget";
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 
@@ -241,32 +241,32 @@ export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStr
 }
 
 export function groundExecutiveInsight(insight: ExecutiveInsight, evidenceText: string): ExecutiveInsight {
-  const grounded = (text: string) => groundNarrativeText(text, evidenceText).text;
+  const grounded = (text: string, fallback: string) => cleanExecutiveText(text, evidenceText, fallback);
   return {
     ...insight,
-    headline: grounded(insight.headline),
-    healthSummary: grounded(insight.healthSummary),
+    headline: grounded(insight.headline, "Focus on delivery priorities and strategic outcomes."),
+    healthSummary: grounded(insight.healthSummary, "Prioritize delivery risks, review milestones, and align project owners on the next actions."),
     keyRisks: insight.keyRisks.map(risk => ({
       ...risk,
-      title: grounded(risk.title),
-      impact: grounded(risk.impact),
-      mitigation: grounded(risk.mitigation),
+      title: grounded(risk.title, "Delivery execution risk"),
+      impact: grounded(risk.impact, "This area needs focused leadership attention."),
+      mitigation: grounded(risk.mitigation, "Review priorities and next steps with the project owner."),
     })),
     opportunities: insight.opportunities.map(opportunity => ({
       ...opportunity,
-      title: grounded(opportunity.title),
-      potentialValue: grounded(opportunity.potentialValue),
-      action: grounded(opportunity.action),
+      title: grounded(opportunity.title, "Strategic growth opportunity"),
+      potentialValue: grounded(opportunity.potentialValue, "Strengthen delivery and strategic outcomes."),
+      action: grounded(opportunity.action, "Assess the opportunity and agree on next steps."),
     })),
     recommendations: insight.recommendations.map(recommendation => ({
       ...recommendation,
-      action: grounded(recommendation.action),
-      rationale: grounded(recommendation.rationale),
+      action: grounded(recommendation.action, "Review delivery priorities."),
+      rationale: grounded(recommendation.rationale, "Keep execution aligned with strategic outcomes."),
     })),
     kpiHighlights: insight.kpiHighlights.map(kpi => ({
       ...kpi,
-      name: grounded(kpi.name),
-      delta: grounded(kpi.delta),
+      name: grounded(kpi.name, "Delivery performance"),
+      delta: grounded(kpi.delta, "Review target"),
     })),
   };
 }
@@ -434,7 +434,10 @@ async function attachGroundedEvidence(insight: ExecutiveInsight, configId: strin
   const reStrategyBrief = buildReStrategyBrief(configId, companyName);
   const briefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
   const guarded = groundExecutiveInsight(insight, evidenceText);
-  const merged = mergeEvidenceCards(guarded, briefs);
+  const merged = {
+    ...mergeEvidenceCards(guarded, briefs),
+    ...summarizeExecutivePortfolio(companyName, projects),
+  };
   return reStrategyBrief ? { ...merged, reStrategyBrief } : merged;
 }
 
@@ -453,13 +456,8 @@ async function buildReviewedEvidenceOnlyInsight(configId: string): Promise<Execu
   const cards = buildSourceBackedExecutiveCards(briefs);
   if (!cards.keyRisks.length && !cards.opportunities.length) return null;
 
-  const statuses = summarizeProjectStatuses(projects);
-  const portfolioHealth: ExecutiveInsight["portfolioHealth"] =
-    statuses.red > 0 ? "red" : statuses.amber > 0 ? "amber" : "green";
   return {
-    headline: "Reviewed strategy evidence is available for executive discussion",
-    portfolioHealth,
-    healthSummary: "Portfolio health reflects current recorded project statuses. Source-backed strategy proposals are shown independently and do not assert an incident, commitment, or forecast.",
+    ...summarizeExecutivePortfolio(companyOverview?.companyName || "Portfolio", projects),
     keyRisks: cards.keyRisks,
     opportunities: cards.opportunities,
     recommendations: [],
@@ -544,9 +542,9 @@ ${context}
 
 Generate a JSON response with this exact structure:
 {
-  "headline": "One impactful sentence summarizing the portfolio state",
+  "headline": "One short, direct sentence of at most 16 words",
   "portfolioHealth": "green" | "amber" | "red",
-  "healthSummary": "2-3 sentence explanation of overall portfolio health",
+  "healthSummary": "At most two short sentences: portfolio status and the most important leadership action. No repeated headline, disclaimers, provenance commentary, or placeholder text.",
   "keyRisks": [
     {
       "title": "Risk title",

@@ -125,7 +125,8 @@ test("runtime guard removes unsupported numbers from cached free-text fields", (
   assert.doesNotMatch(guarded.healthSummary, /13\.5%|\$99M/);
   assert.doesNotMatch(guarded.recommendations[0].action, /13\.5%/);
   assert.doesNotMatch(guarded.recommendations[0].rationale, /\$99M/);
-  assert.match(guarded.healthSummary, /figure unavailable in supplied evidence/);
+  assert.doesNotMatch(JSON.stringify(guarded), /figure unavailable in supplied evidence/);
+  assert.match(guarded.healthSummary, /Prioritize delivery risks/);
 });
 
 test("reviewed source cards do not require automatic provider regeneration", () => {
