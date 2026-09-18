@@ -86,6 +86,9 @@ function Router() {
       <Route path="/ingestion" component={ProjectIngestionPage} />
       <Route path="/command-center" component={AgentCommandCenterPage} />
       <Route path="/operational-health" component={OperationalHealthPage} />
+      <Route path="/aiops">
+        <Redirect to={`/aiops-observability${window.location.search}${window.location.hash}`} />
+      </Route>
       <Route path="/aiops-observability" component={AiopsObservabilityPage} />
       <Route path="/delivery-executive" component={DeliveryExecutivePage} />
       <Route path="/mcp-config" component={MCPConfigPage} />

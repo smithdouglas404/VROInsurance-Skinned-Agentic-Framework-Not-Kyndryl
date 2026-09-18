@@ -18,3 +18,10 @@ crash. Earlier observations can also become stale while publishing completes.
 **How to apply:** refresh the deployment state, compare current production
 records with development, then probe the live API. Once the intended data
 matches, repair and republish code while preserving the production database.
+
+Do not describe build/data parity as a complete demo-readiness check.
+**Why:** matching environments and passing string-based link tests still allowed
+a shared return arrow to point at an unregistered route.
+**How to apply:** test actual navigation against registered destinations and
+loaded page content, including return links, not just expected href strings.
+State the tested scope explicitly rather than assuring every interaction works.

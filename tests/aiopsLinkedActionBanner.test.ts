@@ -30,8 +30,12 @@ g.HTMLElement = dom.window.HTMLElement;
 g.HTMLAnchorElement = dom.window.HTMLAnchorElement;
 g.Node = dom.window.Node;
 g.Element = dom.window.Element;
+g.Event = dom.window.Event;
 g.location = dom.window.location;
 g.history = dom.window.history;
+g.addEventListener = dom.window.addEventListener.bind(dom.window);
+g.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+g.dispatchEvent = dom.window.dispatchEvent.bind(dom.window);
 g.requestAnimationFrame = (cb: FrameRequestCallback) =>
   dom.window.setTimeout(() => cb(Date.now()), 0) as unknown as number;
 g.cancelAnimationFrame = (id: number) => dom.window.clearTimeout(id as unknown as ReturnType<typeof setTimeout>);
@@ -40,6 +44,7 @@ g.cancelAnimationFrame = (id: number) => dom.window.clearTimeout(id as unknown a
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as React from 'react';
 (globalThis as unknown as { React: unknown }).React = React;
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -49,6 +54,16 @@ import { AiopsLinkedActionBanner } from '../client/src/components/AiopsLinkedAct
 import { useActionHighlight } from '../client/src/hooks/useActionHighlight';
 
 const wait = (ms: number) => new Promise<void>((r) => dom.window.setTimeout(r, ms));
+const appSource = readFileSync(new URL('../client/src/App.tsx', import.meta.url), 'utf8');
+const canonicalAiopsRoute = appSource.match(
+  /<Route path="(\/aiops-observability)" component=\{AiopsObservabilityPage\}/,
+)?.[1];
+
+assert.equal(
+  canonicalAiopsRoute,
+  '/aiops-observability',
+  'the test must derive the canonical AIOps route from App.tsx',
+);
 
 test('AiopsLinkedActionBanner renders the linked action with a data-action-id when ?action= is present', () => {
   const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
@@ -66,7 +81,7 @@ test('AiopsLinkedActionBanner renders the linked action with a data-action-id wh
     'banner should derive a human-readable label from the action id',
   );
   assert.ok(
-    html.includes('href="/aiops"'),
+    html.includes('href="/aiops-observability"'),
     'banner should offer a Back-to-AIOps link so users can return to the originating signal',
   );
 });
@@ -87,8 +102,42 @@ test('AiopsLinkedActionBanner prefers ?from= label over slugified action id (Tas
     'banner should NOT show the slugified id when a real label is supplied',
   );
   assert.ok(
-    html.includes('href="/aiops#section-resource-allocation"'),
+    html.includes('href="/aiops-observability#section-resource-allocation"'),
     'Back-to-AIOps link should preserve the originating section as a hash anchor',
+  );
+});
+
+test('AiopsLinkedActionBanner links all four known ?src= sections to canonical AIOps anchors', () => {
+  const sections = [
+    'resource-allocation',
+    'automation',
+    'value-management',
+    'governance',
+  ];
+
+  for (const section of sections) {
+    dom.reconfigure({
+      url: `http://localhost/dashboard/finops?action=finops-x&src=${section}`,
+    });
+
+    const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
+    assert.ok(
+      html.includes(`href="${canonicalAiopsRoute}#section-${section}"`),
+      `${section} should link to its section anchor on the canonical route from App.tsx`,
+    );
+  }
+});
+
+test('AiopsLinkedActionBanner uses the canonical AIOps route when ?src= is missing', () => {
+  dom.reconfigure({
+    url: 'http://localhost/dashboard/finops?action=finops-x',
+  });
+
+  const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
+
+  assert.ok(
+    html.includes(`href="${canonicalAiopsRoute}"`),
+    'a missing section should link to the canonical AIOps page without a hash',
   );
 });
 
@@ -117,15 +166,53 @@ test('AiopsLinkedActionBanner shows the originating signal title and the action 
   );
 });
 
-test('AiopsLinkedActionBanner ignores an unknown ?src= section and falls back to /aiops (Task #35)', () => {
+test('AiopsLinkedActionBanner ignores an unknown ?src= section and falls back to the canonical AIOps route (Task #35)', () => {
   dom.reconfigure({
     url: 'http://localhost/dashboard/finops?action=finops-x&from=Whatever&src=evil%20thing',
   });
 
   const html = renderToStaticMarkup(React.createElement(AiopsLinkedActionBanner));
 
-  assert.ok(html.includes('href="/aiops"'), 'unknown section value must not produce a hash anchor');
+  assert.ok(
+    html.includes(`href="${canonicalAiopsRoute}"`),
+    'unknown section value must link to the canonical AIOps page without a hash',
+  );
   assert.ok(!html.includes('section-evil'), 'unknown section value must be ignored, not echoed into href');
+});
+
+test('clicking the shared Link navigates to the canonical AIOps pathname and section hash', async () => {
+  dom.reconfigure({
+    url: 'http://localhost/dashboard/finops?action=finops-x&src=value-management',
+  });
+
+  const host = dom.window.document.getElementById('root')!;
+  const root = createRoot(host as unknown as Element);
+  await act(async () => {
+    root.render(React.createElement(AiopsLinkedActionBanner));
+  });
+
+  const link = host.querySelector<HTMLAnchorElement>('[data-testid="link-back-to-aiops"]');
+  assert.ok(link, 'the banner should render the shared wouter Link');
+  assert.equal(
+    link.getAttribute('href'),
+    `${canonicalAiopsRoute}#section-value-management`,
+    'the DOM link href should use the canonical App.tsx route',
+  );
+
+  await act(async () => {
+    link.dispatchEvent(new dom.window.MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    }));
+  });
+
+  assert.equal(dom.window.location.pathname, canonicalAiopsRoute);
+  assert.equal(dom.window.location.hash, '#section-value-management');
+
+  await act(async () => {
+    root.unmount();
+  });
 });
 
 test('AiopsLinkedActionBanner renders nothing when no ?action= param is present', () => {

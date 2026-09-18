@@ -14,7 +14,8 @@
 // `getRequestConfigId`). Charts use Recharts; brand colors come from CSS
 // custom properties on `:root` in `client/src/index.css`.
 
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
   Activity, Cpu, Bot, Layers, ShieldAlert, Gauge, Sparkles, ArrowUpRight, ArrowLeft,
@@ -355,12 +356,12 @@ function AutomationSection() {
                 <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Automated Tasks</h3>
                 <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1" data-testid="list-automated-tasks">
                   {data.tasks.map(t => (
-                    <Link
+                    <div
                       key={t.id}
-                      href={t.href}
                       className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)] text-xs"
                       data-testid={`row-automation-${t.id}`}
                     >
+                      <Link href={t.href} className="block">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium truncate">{t.title}</span>
                         <Badge variant="outline" className={cn(
@@ -376,8 +377,9 @@ function AutomationSection() {
                         <span>{t.runsThisMonth} runs · {t.hoursSavedThisMonth}h saved</span>
                         <span className="text-[9px] uppercase tracking-wide">· {t.agentSource}</span>
                       </div>
+                      </Link>
                       <HandoffBadges actions={t.triggeredAgentActions} />
-                    </Link>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -572,12 +574,12 @@ function ValueManagementSection() {
                   </p>
                 )}
                 {data.strategicAlignment.valueStreams.map(vs => (
-                  <Link
+                  <div
                     key={vs.valueStreamId}
-                    href={vs.href}
                     className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)]"
                     data-testid={`row-vsm-${vs.valueStreamId}`}
                   >
+                    <Link href={vs.href} className="block">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium truncate">{vs.name}</span>
                       <Badge variant="outline" className={cn(
@@ -594,8 +596,9 @@ function ValueManagementSection() {
                       <span>Tput {vs.throughputPerWeek}/wk</span>
                       <span className="font-mono text-emerald-700">MBV {fmtUsd(vs.measurableBusinessValueUsd)}</span>
                     </div>
+                    </Link>
                     <HandoffBadges actions={vs.triggeredAgentActions} />
-                  </Link>
+                  </div>
                 ))}
               </CardContent>
             </Card>
@@ -715,6 +718,25 @@ function NavBar() {
 }
 
 export default function AiopsObservabilityPage() {
+  const loadingSections = useIsFetching({ queryKey: ["aiops"] });
+  useEffect(() => {
+    if (loadingSections) return;
+    // SPA navigation updates the hash before this page's sections mount.
+    const restoreSection = () => {
+      const id = window.location.hash.slice(1);
+      if (/^section-(resource-allocation|automation|value-management|governance)$/.test(id)) {
+        const target = document.getElementById(id);
+        if (target) {
+          target.style.scrollMarginTop = "5rem";
+          target.scrollIntoView({ block: "start" });
+        }
+      }
+    };
+    restoreSection();
+    window.addEventListener("hashchange", restoreSection);
+    return () => window.removeEventListener("hashchange", restoreSection);
+  }, [loadingSections]);
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <NavBar />

@@ -46,8 +46,8 @@ export function AiopsLinkedActionBanner() {
   // Preserve the originating AIOps tab/section in the back link via a hash
   // anchor that matches the section's `id` on AiopsObservabilityPage.
   const backHref = src && AIOPS_SECTIONS.has(src)
-    ? `/aiops#section-${src}`
-    : '/aiops';
+    ? `/aiops-observability#section-${src}`
+    : '/aiops-observability';
 
   return (
     <div
