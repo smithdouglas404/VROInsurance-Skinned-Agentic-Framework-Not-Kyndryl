@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenantFetch } from "@/lib/queryClient";
 
 export interface AppConfig {
   id: string;
@@ -43,7 +44,7 @@ export function useSetAppConfig() {
       description?: string; 
       category?: string 
     }) => {
-      const response = await fetch(`/api/config/${key}`, {
+      const response = await tenantFetch(`/api/config/${key}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ value, description, category }),

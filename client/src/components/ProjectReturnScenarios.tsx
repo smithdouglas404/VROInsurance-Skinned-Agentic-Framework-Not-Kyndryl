@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { tenantFetch } from "@/lib/queryClient";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCapabilities } from "@/hooks/use-capabilities";
 
 type ScenarioRow = { id: string; name: string; version: number; createdAt: string; assumptions: PacificReturnAssumptions; baselineAssumptions: PacificReturnAssumptions; model: PacificLifeReturnModel; baselineModel: PacificLifeReturnModel };
 type ScenarioResponse = { canSave: boolean; scenarios: ScenarioRow[] };
@@ -24,6 +25,7 @@ function Metrics({ label, model }: { label: string; model: PacificLifeReturnMode
 
 export function ProjectReturnScenarios({ project, baselineModel }: Props) {
   const config = useCompanyConfig();
+  const capabilities = useCapabilities();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PacificReturnAssumptions | null>(null);
@@ -112,8 +114,8 @@ export function ProjectReturnScenarios({ project, baselineModel }: Props) {
         {validation.message && <p className="flex gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="h-4 w-4 shrink-0" />{validation.message}</p>}
         {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4"><Input aria-label="Scenario name" disabled={save.isPending} maxLength={80} placeholder="Name this illustrative version" className="max-w-sm" value={name} onChange={e => setName(e.target.value)} />
-          <Button disabled={!scenariosQuery.data?.canSave || !name.trim() || !!validation.message || save.isPending} onClick={() => draft && save.mutate({ assumptions: structuredClone(draft), name: name.trim(), tenantId: config.id, projectId: project.id })}><BookmarkPlus className="mr-1 h-4 w-4" />{save.isPending ? "Saving…" : "Save immutable version"}</Button>
-          {scenariosQuery.data && !scenariosQuery.data.canSave && <span className="text-xs text-slate-500">Sign in with project edit permission to save an immutable version. Local exploration remains available.</span>}
+          <Button disabled={!capabilities.canEdit || !scenariosQuery.data?.canSave || !name.trim() || !!validation.message || save.isPending} onClick={() => draft && capabilities.canEdit && save.mutate({ assumptions: structuredClone(draft), name: name.trim(), tenantId: config.id, projectId: project.id })}><BookmarkPlus className="mr-1 h-4 w-4" />{save.isPending ? "Saving…" : "Save immutable version"}</Button>
+          {(!capabilities.canEdit || (scenariosQuery.data && !scenariosQuery.data.canSave)) && <span className="text-xs text-slate-500">Sign in with project edit permission to save an immutable version. Local exploration remains available.</span>}
           {savedNotice && <span className="text-xs font-medium text-emerald-700">{savedNotice}</span>}
         </div>
       </>}

@@ -1,3 +1,4 @@
+import { tenantFetch } from '@/lib/queryClient';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -166,7 +167,7 @@ function SchemaExplorerContent() {
   const { data: schemaCounts } = useQuery({
     queryKey: ['schema-counts'],
     queryFn: async () => {
-      const res = await fetch('/api/safe/schema-counts');
+      const res = await tenantFetch('/api/safe/schema-counts');
       if (!res.ok) return null;
       return res.json();
     },
@@ -412,27 +413,27 @@ export default function MCPConfigPage() {
 
   const { data: sourceSystems } = useQuery<{ sourceSystems: SourceSystem[] }>({
     queryKey: ['source-systems'],
-    queryFn: () => fetch('/api/integrations/source-systems').then(r => r.json()),
+    queryFn: () => tenantFetch('/api/integrations/source-systems').then(r => r.json()),
   });
 
   const { data: ingestionJobs } = useQuery<{ ingestionJobs: IngestionJob[] }>({
     queryKey: ['ingestion-jobs'],
-    queryFn: () => fetch('/api/integrations/ingestion-jobs').then(r => r.json()),
+    queryFn: () => tenantFetch('/api/integrations/ingestion-jobs').then(r => r.json()),
   });
 
   const { data: fieldMappings } = useQuery<{ fieldMappings: FieldMapping[] }>({
     queryKey: ['field-mappings'],
-    queryFn: () => fetch('/api/integrations/field-mappings').then(r => r.json()),
+    queryFn: () => tenantFetch('/api/integrations/field-mappings').then(r => r.json()),
   });
 
   const { data: syncMappings } = useQuery<{ mappings: string[] }>({
     queryKey: ['sync-mappings'],
-    queryFn: () => fetch('/api/sync/mappings').then(r => r.json()),
+    queryFn: () => tenantFetch('/api/sync/mappings').then(r => r.json()),
   });
 
   const startSyncMutation = useMutation({
     mutationFn: async (params: { sourceSystemId: string; entityTypes: string[]; direction: string }) => {
-      const res = await fetch('/api/sync/start', {
+      const res = await tenantFetch('/api/sync/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
@@ -453,7 +454,7 @@ export default function MCPConfigPage() {
     
     setIsConnecting(true);
     try {
-      const res = await fetch(`/api/integrations/source-systems/${connectingSystem.id}/connect`, {
+      const res = await tenantFetch(`/api/integrations/source-systems/${connectingSystem.id}/connect`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -485,7 +486,7 @@ export default function MCPConfigPage() {
     setOpStatus('testing');
     setOpConnectionInfo(null);
     try {
-      const res = await fetch('/api/integrations/openproject/test', {
+      const res = await tenantFetch('/api/integrations/openproject/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey }),
@@ -495,7 +496,7 @@ export default function MCPConfigPage() {
         setOpStatus('connected');
         setOpConnectionInfo(result);
         toast.success(`Connected to OpenProject as ${result.user}`);
-        const projRes = await fetch('/api/integrations/openproject/projects', {
+        const projRes = await tenantFetch('/api/integrations/openproject/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey }),
@@ -524,7 +525,7 @@ export default function MCPConfigPage() {
     setOpSyncing(true);
     setOpSyncResult(null);
     try {
-      const res = await fetch('/api/integrations/openproject/sync', {
+      const res = await tenantFetch('/api/integrations/openproject/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseUrl: opBaseUrl, apiKey: opApiKey, projectId: opSelectedProject }),
@@ -559,7 +560,7 @@ export default function MCPConfigPage() {
       const records = Array.isArray(parsed) ? parsed : [parsed];
       
       if (useAI) {
-        const res = await fetch('/api/sync/ai-analyze', {
+        const res = await tenantFetch('/api/sync/ai-analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -577,7 +578,7 @@ export default function MCPConfigPage() {
           toast.error('AI analysis failed');
         }
       } else {
-        const res = await fetch('/api/sync/analyze', {
+        const res = await tenantFetch('/api/sync/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -799,7 +800,7 @@ export default function MCPConfigPage() {
                                   const parsed = JSON.parse(sampleData);
                                   const records = Array.isArray(parsed) ? parsed : [parsed];
                                   
-                                  const sessionRes = await fetch('/api/ingestion/sessions', {
+                                  const sessionRes = await tenantFetch('/api/ingestion/sessions', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
@@ -813,7 +814,7 @@ export default function MCPConfigPage() {
                                   }
                                   const { session } = await sessionRes.json();
                                   
-                                  const analyzeRes = await fetch(`/api/ingestion/sessions/${session.id}/analyze`, {
+                                  const analyzeRes = await tenantFetch(`/api/ingestion/sessions/${session.id}/analyze`, {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
@@ -914,7 +915,7 @@ export default function MCPConfigPage() {
                                 if (!currentSession) return;
                                 setIsGeneratingQuestions(true);
                                 try {
-                                  const res = await fetch(`/api/ingestion/sessions/${currentSession.id}/questions`, {
+                                  const res = await tenantFetch(`/api/ingestion/sessions/${currentSession.id}/questions`, {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ sourceSystem: 'manual', sourceEntityType: 'unknown' })
@@ -1000,7 +1001,7 @@ export default function MCPConfigPage() {
                                             onClick={async () => {
                                               if (!currentAnswer.trim()) return;
                                               try {
-                                                await fetch(`/api/ingestion/questions/${q.id}/answer`, {
+                                                await tenantFetch(`/api/ingestion/questions/${q.id}/answer`, {
                                                   method: 'POST',
                                                   headers: { 'Content-Type': 'application/json' },
                                                   body: JSON.stringify({ answer: currentAnswer })
@@ -1105,13 +1106,13 @@ export default function MCPConfigPage() {
                               onClick={async () => {
                                 if (!currentSession) return;
                                 try {
-                                  await fetch(`/api/ingestion/sessions/${currentSession.id}/approve`, {
+                                  await tenantFetch(`/api/ingestion/sessions/${currentSession.id}/approve`, {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ approvedBy: 'user' })
                                   });
                                   
-                                  const res = await fetch(`/api/ingestion/sessions/${currentSession.id}/ingest`, {
+                                  const res = await tenantFetch(`/api/ingestion/sessions/${currentSession.id}/ingest`, {
                                     method: 'POST'
                                   });
                                   const result = await res.json();
@@ -1992,7 +1993,7 @@ function OpenProjectSyncPanel() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/integrations/openproject/setup', {
+      const res = await tenantFetch('/api/integrations/openproject/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseUrl, apiKey: apiKey || undefined, projectId, cronExpression: cron }),
@@ -2011,7 +2012,7 @@ function OpenProjectSyncPanel() {
 
   const pushProjectsMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/integrations/openproject/push-projects', {
+      const res = await tenantFetch('/api/integrations/openproject/push-projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
@@ -2028,7 +2029,7 @@ function OpenProjectSyncPanel() {
 
   const reviewNowMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/integrations/openproject/review-now', { method: 'POST' });
+      const res = await tenantFetch('/api/integrations/openproject/review-now', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Review run failed');
       return data;

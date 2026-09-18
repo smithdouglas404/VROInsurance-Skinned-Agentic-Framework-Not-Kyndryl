@@ -20,6 +20,7 @@ import { formatValueWithUnit, formatRoi } from '@/lib/formatters';
 import { formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import { useRiskData, useAIAlerts } from '@/hooks/useCompanyData';
+import { tenantFetch } from '@/lib/queryClient';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -541,7 +542,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
     
     const fetchRelatedIntervention = async () => {
       try {
-        const response = await fetch('/api/interventions');
+        const response = await tenantFetch('/api/interventions');
         if (response.ok) {
           const interventions = await response.json();
           const entityLower = internalEntityId.toLowerCase();

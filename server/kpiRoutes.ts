@@ -9,17 +9,16 @@ interface KpiRouteDependencies {
   storage: Pick<IStorage, "getKpis" | "getDivisionKpisByConfig" | "getCompanyOverview" |
     "getProjects" | "getProject" | "getDivisions" | "scoped">;
   getRequestConfigId: (req: Request) => Promise<string>;
-  isAuthenticated: RequestHandler;
+  requireEditor: RequestHandler;
 }
 
-// Evaluate precisely the write middleware, without sending its denial to the
-// public read response. This also honors the application's current open-access
-// middleware; it does not pretend anonymous users are denied in that mode.
+// Evaluate the shared tenant editor policy without sending a denial to the
+// public demo read response. Capability discovery and writes use the same guard.
 export async function kpiEditCapability(req: Request, authenticate: RequestHandler): Promise<boolean> {
   return new Promise<boolean>((resolve, reject) => {
     const denied = () => { resolve(false); return response; };
     const response = {
-      status: () => response, json: denied, send: denied, end: denied,
+      locals: {}, status: () => response, json: denied, send: denied, end: denied,
       sendStatus: denied, redirect: denied,
     } as unknown as Response;
     try {
@@ -34,7 +33,7 @@ export async function kpiEditCapability(req: Request, authenticate: RequestHandl
 }
 
 export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): void {
-  const { storage, getRequestConfigId, isAuthenticated } = deps;
+  const { storage, getRequestConfigId, requireEditor } = deps;
 
   app.get("/api/kpis", async (req, res) => {
     try {
@@ -50,7 +49,7 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         storage.getCompanyOverview(cfgId),
         storage.getProjects(cfgId),
         storage.getDivisions(cfgId),
-        kpiEditCapability(req, isAuthenticated),
+        kpiEditCapability(req, requireEditor),
       ]);
       // Preserve the curated flat business dataset when present: division
       // facts may be alternate representations of that same reported context.
@@ -93,7 +92,7 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
     return true;
   }
 
-  app.post("/api/kpis", isAuthenticated, async (req, res) => {
+  app.post("/api/kpis", requireEditor, async (req, res) => {
     try {
       const parsed = createProjectKpiSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -116,7 +115,7 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
     }
   });
 
-  app.patch("/api/kpis/:id", isAuthenticated, async (req, res) => {
+  app.patch("/api/kpis/:id", requireEditor, async (req, res) => {
     try {
       const parsed = updateProjectKpiSchema.safeParse(req.body);
       if (!parsed.success) {

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 import { streamTextResponse } from '@/lib/streamFetch';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface PageContext {
   pageName: string;
@@ -143,7 +144,7 @@ export function PageAgentWizard({ context, agentName = 'AI Agent', onDrillDown }
     async function fetchInsights() {
       setIsLoading(true);
       try {
-        const response = await fetch('/api/copilot/page-summary', {
+        const response = await tenantFetch('/api/copilot/page-summary', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(context),

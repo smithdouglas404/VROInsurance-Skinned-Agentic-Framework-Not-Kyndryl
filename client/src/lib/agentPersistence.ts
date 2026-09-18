@@ -1,4 +1,5 @@
 import { AgentType } from './dataHub';
+import { tenantFetch } from './queryClient';
 
 export interface PersistableIntervention {
   type: 'dependency' | 'budget' | 'timeline' | 'resource' | 'quality';
@@ -48,7 +49,7 @@ export function onDiscussionCreated(callback: (discussion: any) => void): () => 
 
 export async function persistIntervention(intervention: PersistableIntervention): Promise<any> {
   try {
-    const response = await fetch('/api/interventions', {
+    const response = await tenantFetch('/api/interventions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(intervention)
@@ -72,7 +73,7 @@ export async function persistDiscussion(
   discussion: PersistableDiscussion
 ): Promise<any> {
   try {
-    const response = await fetch('/api/agent-discussions', {
+    const response = await tenantFetch('/api/agent-discussions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(discussion)
@@ -101,7 +102,7 @@ export async function addDiscussionMessage(
       ...message,
       agentId: message.agentId || message.agentName.toLowerCase().replace(/\s+/g, '-')
     };
-    const response = await fetch(`/api/agent-discussions/${discussionId}/messages`, {
+    const response = await tenantFetch(`/api/agent-discussions/${discussionId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(messageWithId)

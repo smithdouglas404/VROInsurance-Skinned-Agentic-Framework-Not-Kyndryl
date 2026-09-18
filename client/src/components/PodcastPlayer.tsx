@@ -4,6 +4,7 @@ import { Play, Pause, Mic, Loader2, Volume2, SkipBack, SkipForward, Radio, X, Ch
 import { Button } from "@/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
+import { tenantFetch } from "@/lib/queryClient";
 
 interface PodcastData {
   id: string;
@@ -470,7 +471,7 @@ export function PodcastPlayer() {
 
   const generateMutation = useMutation({
     mutationFn: async (code?: string) => {
-      const res = await fetch("/api/podcast/generate", {
+      const res = await tenantFetch("/api/podcast/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(code ? { code } : {}),
@@ -502,7 +503,7 @@ export function PodcastPlayer() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       console.log("[Podcast] Deleting podcast:", id);
-      const res = await fetch(`/api/podcast/${id}`, { method: "DELETE" });
+      const res = await tenantFetch(`/api/podcast/${id}`, { method: "DELETE" });
       console.log("[Podcast] Delete response status:", res.status);
       if (!res.ok) {
         const errData = await res.text();

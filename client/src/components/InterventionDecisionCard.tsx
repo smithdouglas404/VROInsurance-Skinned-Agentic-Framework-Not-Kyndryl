@@ -2,6 +2,7 @@ import { ToolCallIntervention, type ToolCallStatus } from '@/components/agent-fi
 import { actionIdsForRow } from '@/lib/aiopsActionIds';
 import { useCompanyConfig } from '@/lib/company-config-context';
 import type { RawIntervention } from '@/hooks/usePendingInterventions';
+import { useCapabilities } from '@/hooks/use-capabilities';
 
 interface InterventionDecisionCardProps {
   iv: RawIntervention;
@@ -27,6 +28,7 @@ export function InterventionDecisionCard({
   onNavigateToProject,
 }: InterventionDecisionCardProps) {
   const companyConfig = useCompanyConfig();
+  const { canEdit } = useCapabilities();
   const status: ToolCallStatus =
     iv.status === 'pending' ? (pendingId === iv.id ? 'executing' : 'pending') : (iv.status as ToolCallStatus);
   const sev = (iv.severity ?? 'medium') as 'critical' | 'high' | 'medium' | 'low';
@@ -64,8 +66,8 @@ export function InterventionDecisionCard({
         dismissedBy: iv.dismissedBy,
         agentSource: iv.agentSource,
       }}
-      onApprove={() => onApprove(iv.id)}
-      onDismiss={() => onDismiss(iv.id)}
+      onApprove={canEdit ? () => onApprove(iv.id) : undefined}
+      onDismiss={canEdit ? () => onDismiss(iv.id) : undefined}
       testId={`tool-intervention-${iv.id}`}
       actionId={iv.id}
       actionIds={actionIdsForRow({

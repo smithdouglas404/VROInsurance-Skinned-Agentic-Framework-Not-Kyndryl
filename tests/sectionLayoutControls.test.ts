@@ -36,6 +36,16 @@ const layout = (
   customized: effectiveWidgets !== null,
 });
 
+const capabilities = (configId: string, role: "admin" | "viewer" = "viewer") => ({
+  isAuthenticated: true,
+  role,
+  canEdit: role === "admin",
+  canAdmin: role === "admin",
+  canManagePlatform: false,
+  permissions: role === "admin" ? ["tenant:edit", "tenant:admin"] : ["tenant:view"],
+  configId,
+});
+
 test("personal section dialog saves show/hide/order, cancels, resets, preserves empty layouts and reports errors", { concurrency: false }, async () => {
   const dom = installDom();
   const React = await import("react");
@@ -57,6 +67,7 @@ test("personal section dialog saves show/hide/order, cancels, resets, preserves 
   const active = { ...DEFAULT_COMPANY_CONFIG, id: "tenant-a", companySlug: "tenant-a", isDefault: false };
   client.setQueryData(["/api/white-label/active"], active);
   client.setQueryData(["/api/auth/user"], { id: "user-a", email: "a@example.test" });
+  client.setQueryData(["/api/auth/capabilities", "tenant-a"], capabilities("tenant-a"));
   const keyA = ["/api/layouts/sections", "delivery", "tenant-a", "user-a"];
   client.setQueryData(keyA, layout());
 
@@ -191,6 +202,8 @@ test("a deferred personal save remains scoped after tenant and user identities s
     ...DEFAULT_COMPANY_CONFIG, id: "tenant-a", companySlug: "tenant-a", isDefault: false,
   });
   client.setQueryData(["/api/auth/user"], { id: "user-a" });
+  client.setQueryData(["/api/auth/capabilities", "tenant-a"], capabilities("tenant-a"));
+  client.setQueryData(["/api/auth/capabilities", "tenant-b"], capabilities("tenant-b"));
   const keyA = ["/api/layouts/sections", "delivery", "tenant-a", "user-a"];
   const keyB = ["/api/layouts/sections", "delivery", "tenant-b", "user-b"];
   client.setQueryData(keyA, layout());
@@ -202,6 +215,10 @@ test("a deferred personal save remains scoped after tenant and user identities s
   globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url === "/api/auth/user") return Response.json(currentUser);
+    if (url === "/api/auth/capabilities") {
+      const tenantId = currentUser.id === "user-b" ? "tenant-b" : "tenant-a";
+      return Response.json(capabilities(tenantId));
+    }
     if (url === "/api/white-label/active") {
       return Response.json({
         ...DEFAULT_COMPANY_CONFIG, id: "tenant-a", companySlug: "tenant-a", isDefault: false,
@@ -279,7 +296,7 @@ test("admin company policy disables unauthorized editing and surfaces save failu
   try {
     await act(async () => {
       root.render(React.createElement(QueryClientProvider, { client },
-        React.createElement(CompanySectionPolicy, { section: "delivery", configId: "tenant-denied", userIdentity: "admin-a" })));
+        React.createElement(CompanySectionPolicy, { section: "delivery", configId: "tenant-denied", canAdmin: false })));
       await pause();
     });
     await act(async () => { await pause(); });
@@ -289,7 +306,7 @@ test("admin company policy disables unauthorized editing and surfaces save failu
     mode = "save-error";
     await act(async () => {
       root.render(React.createElement(QueryClientProvider, { client },
-        React.createElement(CompanySectionPolicy, { key: "allowed", section: "delivery", configId: "tenant-allowed", userIdentity: "admin-a" })));
+        React.createElement(CompanySectionPolicy, { key: "allowed", section: "delivery", configId: "tenant-allowed", canAdmin: true })));
       await pause();
     });
     await act(async () => { await pause(); });

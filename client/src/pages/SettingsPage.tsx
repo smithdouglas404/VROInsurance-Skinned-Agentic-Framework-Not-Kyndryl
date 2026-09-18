@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { tenantFetch } from "@/lib/queryClient";
 import { formatBudgetAggregate } from '@shared/projectBudget';
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import { usePortfolioMetrics } from "@/hooks/usePortfolioMetrics";
 import { useExportJobs, useCreateExportJob } from "@/hooks/useExportJobs";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useCapabilities } from "@/hooks/use-capabilities";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -213,7 +215,7 @@ function AutonomySettings() {
     if (mode === config.autonomyMode) return;
     setSaving(mode);
     try {
-      const res = await fetch(`/api/white-label/config/${config.id}`, {
+      const res = await tenantFetch(`/api/white-label/config/${config.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ autonomyMode: mode }),
@@ -290,7 +292,7 @@ function APIKeySettings() {
   const checkKeyStatus = async () => {
     setKeyStatus('checking');
     try {
-      const res = await fetch('/api/ai/check-key');
+      const res = await tenantFetch('/api/ai/check-key');
       const data = await res.json();
       setKeyStatus(data.valid ? 'valid' : 'invalid');
     } catch {
@@ -310,7 +312,7 @@ function APIKeySettings() {
     
     setIsSaving(true);
     try {
-      const res = await fetch('/api/admin/api-keys', {
+      const res = await tenantFetch('/api/admin/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key: 'ANTHROPIC_API_KEY', value: anthropicKey })
@@ -676,6 +678,8 @@ function DataExport() {
 
 export default function SettingsPage() {
   const [, setLocation] = useLocation();
+  const capabilities = useCapabilities();
+  const canManagePlatform = capabilities.canManagePlatform;
   
   return (
     <div>
@@ -699,12 +703,21 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="widgets" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-6">
+      {!canManagePlatform && (
+        <Alert className="mb-6" data-testid="settings-read-only-notice">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Platform settings are read-only</AlertTitle>
+          <AlertDescription>Metrics and existing exports remain available. System, API key, widget, and white-label configuration requires separate platform administrator access.</AlertDescription>
+        </Alert>
+      )}
+      <Tabs defaultValue={canManagePlatform ? "widgets" : "metrics"} className="space-y-6">
+        <TabsList className={cn("grid w-full", canManagePlatform ? "grid-cols-6" : "grid-cols-2")}>
+          {canManagePlatform && (
           <TabsTrigger value="widgets" className="flex items-center gap-2" data-testid="tab-widgets">
             <Layout className="h-4 w-4" />
             Widgets
           </TabsTrigger>
+          )}
           <TabsTrigger value="metrics" className="flex items-center gap-2" data-testid="tab-metrics">
             <Database className="h-4 w-4" />
             Metrics
@@ -713,21 +726,21 @@ export default function SettingsPage() {
             <Download className="h-4 w-4" />
             Export
           </TabsTrigger>
-          <TabsTrigger value="api-keys" className="flex items-center gap-2" data-testid="tab-api-keys">
+          {canManagePlatform && <TabsTrigger value="api-keys" className="flex items-center gap-2" data-testid="tab-api-keys">
             <Key className="h-4 w-4" />
             API Keys
-          </TabsTrigger>
-          <TabsTrigger value="system" className="flex items-center gap-2" data-testid="tab-system">
+          </TabsTrigger>}
+          {canManagePlatform && <TabsTrigger value="system" className="flex items-center gap-2" data-testid="tab-system">
             <Activity className="h-4 w-4" />
             System
-          </TabsTrigger>
-          <TabsTrigger value="white-label" className="flex items-center gap-2" data-testid="tab-white-label">
+          </TabsTrigger>}
+          {canManagePlatform && <TabsTrigger value="white-label" className="flex items-center gap-2" data-testid="tab-white-label">
             <Sparkles className="h-4 w-4" />
             White-Label
-          </TabsTrigger>
+          </TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="widgets">
+        {canManagePlatform && <TabsContent value="widgets">
           <Card>
             <CardHeader>
               <CardTitle>Dashboard Widget Configuration</CardTitle>
@@ -739,7 +752,7 @@ export default function SettingsPage() {
               <WidgetConfiguration />
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         <TabsContent value="metrics">
           <Card>
@@ -769,7 +782,7 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="api-keys">
+        {canManagePlatform && <TabsContent value="api-keys">
           <Card>
             <CardHeader>
               <CardTitle>API Key Management</CardTitle>
@@ -781,9 +794,9 @@ export default function SettingsPage() {
               <APIKeySettings />
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="system">
+        {canManagePlatform && <TabsContent value="system">
           <Card>
             <CardHeader>
               <CardTitle>System Settings</CardTitle>
@@ -802,9 +815,9 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
-        <TabsContent value="white-label">
+        {canManagePlatform && <TabsContent value="white-label">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -842,7 +855,7 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
     </div>
     </div>

@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Badge } from '@/components/ui/badge';
 import { useLocation } from 'wouter';
 import { useFloatingPanels } from '@/contexts/FloatingPanelContext';
+import { useCapabilities } from '@/hooks/use-capabilities';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface Notification {
   id: string;
@@ -20,6 +22,7 @@ interface Notification {
 }
 
 export function SideNotificationPanel() {
+  const { canEdit } = useCapabilities();
   const [location] = useLocation();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
@@ -43,7 +46,7 @@ export function SideNotificationPanel() {
     if (isHomePage) return;
     const fetchNotifications = async () => {
       try {
-        const response = await fetch('/api/interventions?status=pending');
+        const response = await tenantFetch('/api/interventions?status=pending');
         if (response.ok) {
           const data = await response.json();
           const list = data.interventions || [];
@@ -68,10 +71,11 @@ export function SideNotificationPanel() {
   }, [dismissedIds, isHomePage]);
 
   const handleDismiss = async (id: string) => {
+    if (!canEdit) return;
     setDismissedIds(prev => { const next = new Set(Array.from(prev)); next.add(id); return next; });
     setNotifications(prev => prev.filter(n => n.id !== id));
     try {
-      await fetch('/api/interventions/dismiss', {
+      await tenantFetch('/api/interventions/dismiss', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interventionId: id, userId: 'current-user' })
@@ -232,7 +236,7 @@ export function SideNotificationPanel() {
                         }`}>
                           View Details <ChevronRight className="h-3 w-3" />
                         </span>
-                        <button
+                        {canEdit && <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -242,7 +246,7 @@ export function SideNotificationPanel() {
                           aria-label={`Dismiss alert: ${notification.title}`}
                         >
                           Dismiss
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </div>
@@ -292,12 +296,12 @@ export function SideNotificationPanel() {
                   <span className="text-xs text-gray-500">
                     Confidence: {(parseFloat(selectedNotification.confidence || '0') * 100).toFixed(0)}%
                   </span>
-                  <button
+                  {canEdit && <button
                     onClick={handleAcknowledge}
                     className="px-4 py-2 bg-gray-900 text-white text-sm font-medium rounded-lg hover:bg-gray-800"
                   >
                     Acknowledge & Dismiss
-                  </button>
+                  </button>}
                 </div>
               </div>
             </>

@@ -56,6 +56,18 @@ const activeCompany = {
   autonomyMode: "hitl",
 };
 
+function capabilities(role: "editor" | "viewer" | null) {
+  return {
+    isAuthenticated: role !== null,
+    role,
+    canEdit: role === "editor",
+    canAdmin: false,
+    canManagePlatform: false,
+    permissions: role === "editor" ? ["tenant:edit"] : [],
+    configId: "tenant-a",
+  };
+}
+
 type DbKpi = {
   id: string;
   projectId: string | null;
@@ -198,6 +210,7 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
   globals.URL = dom.window.URL;
   globalThis.fetch = async (url, init) => {
     if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
+    if (String(url) === "/api/auth/capabilities") return Response.json(capabilities("editor"));
     if (String(url) === "/api/kpis" && (!init?.method || init.method === "GET")) {
       kpiGets++;
       return Response.json(kpiGets === 1
@@ -290,6 +303,7 @@ test("read-only KPI panel omits create and edit controls", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
+    if (String(url) === "/api/auth/capabilities") return Response.json(capabilities("viewer"));
     if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext], false));
     throw new Error(`Unexpected fetch: ${String(url)}`);
   };

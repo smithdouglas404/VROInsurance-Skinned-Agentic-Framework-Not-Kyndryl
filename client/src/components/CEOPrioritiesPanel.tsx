@@ -24,6 +24,7 @@ import {
   type CeoPriority,
   type CeoPriorityTagged,
 } from '@/lib/ceoPriorityLinks';
+import { useCapabilities } from '@/hooks/use-capabilities';
 
 interface PillarInput {
   name: string;
@@ -82,6 +83,7 @@ export function CEOPrioritiesPanel({
   configId,
   pillarColors = DEFAULT_PILLAR_COLORS,
 }: CEOPrioritiesPanelProps) {
+  const { canEdit } = useCapabilities();
   // Uses the default tenant-aware queryFn from queryClient.ts, which attaches
   // the active x-config-id header so the OKR list is scoped to the same
   // white-label tenant as the rest of the dashboard.
@@ -141,7 +143,7 @@ export function CEOPrioritiesPanel({
           )}
         </>
       }
-      actions={configId ? (
+      actions={configId && canEdit ? (
         <Button
           variant="outline"
           size="sm"
@@ -292,7 +294,7 @@ export function CEOPrioritiesPanel({
         })}
       </div>
 
-      {configId && (
+      {configId && canEdit && (
         <CEOPrioritiesEditor
           open={editorOpen}
           onClose={() => setEditorOpen(false)}

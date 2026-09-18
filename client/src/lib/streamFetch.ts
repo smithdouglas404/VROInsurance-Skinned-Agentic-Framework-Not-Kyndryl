@@ -1,3 +1,5 @@
+import { tenantFetch } from './queryClient';
+
 export interface StreamFetchOptions {
   url: string;
   body: unknown;
@@ -7,7 +9,7 @@ export interface StreamFetchOptions {
 }
 
 export async function streamTextResponse(opts: StreamFetchOptions): Promise<string> {
-  const response = await fetch(opts.url, {
+  const response = await tenantFetch(opts.url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(opts.body),

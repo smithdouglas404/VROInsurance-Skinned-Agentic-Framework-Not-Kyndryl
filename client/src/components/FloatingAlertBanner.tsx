@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Brain, AlertTriangle, Lightbulb, TrendingUp, GitBranch, Zap, Target, X, DollarSign, Clock, Users, Shield } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useLocation } from 'wouter';
+import { useCapabilities } from '@/hooks/use-capabilities';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface CommandCenterIntervention {
   id: string;
@@ -43,6 +45,7 @@ const typeIcons: Record<string, React.ReactNode> = {
 };
 
 export function FloatingAlertBanner() {
+  const { canEdit } = useCapabilities();
   const [location, setLocation] = useLocation();
   const [showBanner, setShowBanner] = useState(false);
   const [currentIntervention, setCurrentIntervention] = useState<CommandCenterIntervention | null>(null);
@@ -73,7 +76,7 @@ export function FloatingAlertBanner() {
       abortControllerRef.current = new AbortController();
       
       try {
-        const response = await fetch('/api/interventions', {
+        const response = await tenantFetch('/api/interventions', {
           signal: abortControllerRef.current.signal
         });
         if (response.ok) {
@@ -140,10 +143,11 @@ export function FloatingAlertBanner() {
 
   const handleDismiss = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEdit) return;
     if (currentIntervention) {
       seenIdsRef.current.add(currentIntervention.id);
       try {
-        await fetch('/api/interventions/dismiss', {
+        await tenantFetch('/api/interventions/dismiss', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ interventionId: currentIntervention.id, userId: 'current-user' })
@@ -205,12 +209,12 @@ export function FloatingAlertBanner() {
                   <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{currentIntervention.description}</p>
                 </div>
                 
-                <button
+              {canEdit && <button
                   onClick={handleDismiss}
                   className="p-1 hover:bg-gray-100 rounded-full flex-shrink-0"
                 >
                   <X size={16} className="text-muted-foreground" />
-                </button>
+              </button>}
               </div>
               
               <motion.div 

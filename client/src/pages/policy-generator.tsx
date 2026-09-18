@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { tenantFetch } from '@/lib/queryClient';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FileCode, Upload, Sparkles, Library, Copy, Download, 
@@ -106,7 +107,7 @@ export default function PolicyGenerator() {
 
   const fetchPolicies = async () => {
     try {
-      const res = await fetch('/api/policies');
+      const res = await tenantFetch('/api/policies');
       if (res.ok) {
         const data = await res.json();
         setPolicies(data);
@@ -127,7 +128,7 @@ export default function PolicyGenerator() {
     setGeneratedCode('');
 
     try {
-      const res = await fetch('/api/policies/parse', {
+      const res = await tenantFetch('/api/policies/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -177,7 +178,7 @@ export default function PolicyGenerator() {
 
   const handleDelete = async (id: string) => {
     try {
-      await fetch(`/api/policies/${id}`, { method: 'DELETE' });
+      await tenantFetch(`/api/policies/${id}`, { method: 'DELETE' });
       setPolicies(prev => prev.filter(p => p.id !== id));
       if (selectedPolicy?.id === id) {
         setSelectedPolicy(null);
@@ -214,7 +215,7 @@ export default function PolicyGenerator() {
       const formData = new FormData();
       formData.append('pdf', file);
 
-      const res = await fetch('/api/policies/upload-pdf', {
+      const res = await tenantFetch('/api/policies/upload-pdf', {
         method: 'POST',
         body: formData,
       });

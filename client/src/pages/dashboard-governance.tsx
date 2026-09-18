@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { tenantFetch } from '@/lib/queryClient';
 import { Link, useLocation } from 'wouter';
 import { usePageContext } from '@/contexts/PageContext';
 import { experimental_useObject as useObject } from '@ai-sdk/react';
@@ -73,7 +74,7 @@ function SOPLibraryCard() {
   const { data, isLoading } = useQuery<{ sops: Sop[] }>({
     queryKey: ['/api/observability/sops'],
     queryFn: async () => {
-      const r = await fetch('/api/observability/sops');
+      const r = await tenantFetch('/api/observability/sops');
       if (!r.ok) return { sops: [] };
       return r.json();
     },
@@ -234,7 +235,7 @@ function GovernanceInterventionStream({ onNavigate }: { onNavigate?: (projectId:
       // Filter for "Governance" — server matches both "Governance Agent" and
       // "Governance Guardian" via case-insensitive substring on agentSource.
       const params = new URLSearchParams({ status: 'pending', agent: 'Governance' });
-      const r = await fetch(`/api/interventions?${params.toString()}`);
+      const r = await tenantFetch(`/api/interventions?${params.toString()}`);
       if (!r.ok) return;
       const data = await r.json();
       setInterventions((data.interventions ?? []).slice(0, 6));
@@ -252,7 +253,7 @@ function GovernanceInterventionStream({ onNavigate }: { onNavigate?: (projectId:
   const handleApprove = useCallback(async (id: string) => {
     setPendingId(id);
     try {
-      const r = await fetch('/api/interventions/approve', {
+      const r = await tenantFetch('/api/interventions/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interventionId: id }),
@@ -270,7 +271,7 @@ function GovernanceInterventionStream({ onNavigate }: { onNavigate?: (projectId:
   const handleDismiss = useCallback(async (id: string) => {
     setPendingId(id);
     try {
-      const r = await fetch('/api/interventions/dismiss', {
+      const r = await tenantFetch('/api/interventions/dismiss', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interventionId: id }),

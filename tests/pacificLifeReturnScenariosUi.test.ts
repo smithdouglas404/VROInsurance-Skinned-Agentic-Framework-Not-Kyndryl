@@ -33,6 +33,10 @@ test("scenario editor recalculates, validates, saves/reloads immutable versions,
   client.setQueryData(["/api/white-label/active"], {
     id: PACIFIC_RETURN_CONFIG_ID, companyName: "Pacific Life", isDefault: false,
   });
+  client.setQueryData(["/api/auth/capabilities", PACIFIC_RETURN_CONFIG_ID], {
+    isAuthenticated: true, role: "editor", canEdit: true, canAdmin: false,
+    canManagePlatform: false, permissions: ["tenant:edit"], configId: PACIFIC_RETURN_CONFIG_ID,
+  });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input);

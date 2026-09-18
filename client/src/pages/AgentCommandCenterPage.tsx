@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { tenantFetch } from "@/lib/queryClient";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { motion } from "framer-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,6 +18,7 @@ import { AIChat } from "@/components/AIChat";
 import type { AgentCascadeIds } from "@/hooks/useAIChat";
 import { AutonomyBadge } from "@/components/AutonomyBadge";
 import { useCompanyConfig } from "@/lib/company-config-context";
+import { useCapabilities } from "@/hooks/use-capabilities";
 import {
   Brain,
   MessageSquare,
@@ -82,7 +84,7 @@ interface AgentMessage {
 }
 
 async function fetchInterventions(): Promise<RiskIntervention[]> {
-  const response = await fetch('/api/interventions');
+  const response = await tenantFetch('/api/interventions');
   if (!response.ok) throw new Error('Failed to fetch interventions');
   const data = await response.json();
   if (!data.interventions) return [];
@@ -147,7 +149,7 @@ interface AgentActivity {
 }
 
 async function fetchAgentActivity(): Promise<AgentActivity[]> {
-  const response = await fetch('/api/agent-activity?limit=50');
+  const response = await tenantFetch('/api/agent-activity?limit=50');
   if (!response.ok) return [];
   const data = await response.json();
   return (data.activities || []).map((a: any) => ({
@@ -157,12 +159,12 @@ async function fetchAgentActivity(): Promise<AgentActivity[]> {
 }
 
 async function fetchDiscussions(): Promise<AgentMessage[]> {
-  const response = await fetch('/api/agent-discussions');
+  const response = await tenantFetch('/api/agent-discussions');
   if (!response.ok) throw new Error('Failed to fetch discussions');
   const data = await response.json();
   if (!data.discussions || data.discussions.length === 0) return [];
   const latestDiscussion = data.discussions[0];
-  const messagesResponse = await fetch(`/api/agent-discussions/${latestDiscussion.id}/messages`);
+  const messagesResponse = await tenantFetch(`/api/agent-discussions/${latestDiscussion.id}/messages`);
   if (!messagesResponse.ok) return [];
   const messagesData = await messagesResponse.json();
   return (messagesData.messages || []).map((m: any) => ({
@@ -331,6 +333,7 @@ function AutonomyRollupStrip({
 }
 
 export default function AgentCommandCenterPage() {
+  const { canEdit } = useCapabilities();
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const queryClient = useQueryClient();
@@ -403,11 +406,12 @@ export default function AgentCommandCenterPage() {
   }, [highlightedId, interventions]);
 
   const handleApproveIntervention = async (id: string) => {
+    if (!canEdit) return;
     setProcessingId(id);
     const intervention = interventions.find(i => i.id === id);
     
     try {
-      const response = await fetch('/api/interventions/approve', {
+      const response = await tenantFetch('/api/interventions/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interventionId: id, userId: 'current-user' })
@@ -432,8 +436,9 @@ export default function AgentCommandCenterPage() {
   };
 
   const handleDismissIntervention = async (id: string) => {
+    if (!canEdit) return;
     try {
-      const response = await fetch('/api/interventions/dismiss', {
+      const response = await tenantFetch('/api/interventions/dismiss', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interventionId: id, userId: 'current-user' })
@@ -840,7 +845,7 @@ export default function AgentCommandCenterPage() {
                           </div>
                         </div>
                         
-                        {intervention.status === 'pending' && (
+                        {intervention.status === 'pending' && canEdit && (
                           <div className="flex items-center gap-3 mt-4 justify-end">
                             <Button
                               variant="outline"

@@ -1,3 +1,4 @@
+import { tenantFetch } from '@/lib/queryClient';
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { isOnboardingSimulation } from '@shared/dataProvenance';
 import { formatMoney } from '../lib/formatters';
@@ -407,7 +408,7 @@ export default function ProjectDetailPage() {
     setSummaryLoading(true);
     setShowSummary(true);
     try {
-      const response = await fetch('/api/ai/executive-summary', {
+      const response = await tenantFetch('/api/ai/executive-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1507,7 +1508,7 @@ function DoraTelemetryStrip({ projectId }: { projectId: string }) {
   } | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch(`/api/observability/telemetry/${projectId}`)
+    tenantFetch(`/api/observability/telemetry/${projectId}`)
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (alive && d) setData(d); })
       .catch(() => {});
@@ -1574,7 +1575,7 @@ function OperationalHealthCard({ projectId }: { projectId: string }) {
   const { data, isLoading } = useQuery<{ impact: ProjectImpactDetail | null }>({
     queryKey: ['/api/predictive-risk/project-impact', projectId],
     queryFn: async (): Promise<{ impact: ProjectImpactDetail | null }> => {
-      const r = await fetch(`/api/predictive-risk/project-impact/${projectId}`);
+      const r = await tenantFetch(`/api/predictive-risk/project-impact/${projectId}`);
       if (!r.ok) return { impact: null };
       return r.json() as Promise<{ impact: ProjectImpactDetail | null }>;
     },

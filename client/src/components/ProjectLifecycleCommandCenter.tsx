@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
+import { tenantFetch } from "@/lib/queryClient";
 import { 
   AlertTriangle, 
   CheckCircle2, 
@@ -116,7 +117,7 @@ export function ProjectLifecycleCommandCenter({ onDrillDown }: Props) {
   const fetchAIInsight = async () => {
     setIsLoadingInsight(true);
     try {
-      const response = await fetch('/api/ai/lifecycle-insight', {
+      const response = await tenantFetch('/api/ai/lifecycle-insight', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

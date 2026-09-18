@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { tenantFetch } from '@/lib/queryClient';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Loader2, Moon, Sun } from 'lucide-react';
@@ -147,19 +148,19 @@ interface WhiteLabelConfigSummary {
 export function CompanySectionPolicy({
   section,
   configId,
-  userIdentity,
+  canAdmin,
 }: {
   section: DashboardSection;
   configId: string;
-  userIdentity: string | null;
+  canAdmin: boolean;
 }) {
   const queryClient = useQueryClient();
   const definitions = getSectionWidgets(section);
-  const queryKey = ['/api/layouts/sections', section, 'company-policy', configId, userIdentity ?? 'signed-out'] as const;
+  const queryKey = ['/api/layouts/sections', section, 'company-policy', configId] as const;
   const policyQuery = useQuery<SectionLayoutResponse>({
     queryKey,
     queryFn: async () => {
-      const response = await fetch(`/api/layouts/sections/${section}`, {
+      const response = await tenantFetch(`/api/layouts/sections/${section}`, {
         credentials: 'include',
         headers: { 'x-config-id': configId },
       });
@@ -169,7 +170,7 @@ export function CompanySectionPolicy({
       if (!response.ok) throw new Error(`Failed to load company policy (${response.status})`);
       return response.json();
     },
-    enabled: !!userIdentity,
+    enabled: canAdmin,
   });
   const [available, setAvailable] = useState<Set<string>>(new Set());
   const [defaultOrder, setDefaultOrder] = useState<string[]>([]);
@@ -186,7 +187,7 @@ export function CompanySectionPolicy({
         .map((widget) => widget.id)
         .filter((id) => available.has(id));
       const defaultWidgets = defaultOrder.filter((id) => available.has(id));
-      const response = await fetch(`/api/layouts/sections/${section}/company`, {
+      const response = await tenantFetch(`/api/layouts/sections/${section}/company`, {
         method: 'PUT',
         credentials: 'include',
         headers: {
@@ -234,7 +235,7 @@ export function CompanySectionPolicy({
     });
   };
   const unavailableDefaults = defaultOrder.filter((id) => !available.has(id));
-  const blocked = !userIdentity || policyQuery.isError || policyQuery.isLoading || saveMutation.isPending;
+  const blocked = !canAdmin || policyQuery.isError || policyQuery.isLoading || saveMutation.isPending;
   const displayedDefinitions = [
     ...defaultOrder
       .map((id) => definitions.find((widget) => widget.id === id))
@@ -257,7 +258,7 @@ export function CompanySectionPolicy({
         {policyQuery.isLoading && (
           <p className="text-sm text-gray-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Loading policy…</p>
         )}
-        {!userIdentity && (
+        {!canAdmin && (
           <p role="alert" className="text-sm text-red-600">
             Sign in as an admin to manage this company policy.
           </p>
@@ -339,6 +340,7 @@ function GalleryHeader({
   activeId,
   onSwitch,
   switching,
+  canSwitchTenant,
   darkSurface,
   onToggleDarkSurface,
 }: {
@@ -346,6 +348,7 @@ function GalleryHeader({
   activeId: string | undefined;
   onSwitch: (id: string) => void;
   switching: boolean;
+  canSwitchTenant: boolean;
   darkSurface: boolean;
   onToggleDarkSurface: (next: boolean) => void;
 }) {
@@ -390,7 +393,7 @@ function GalleryHeader({
             <select
               className="appearance-none border rounded-md pl-3 pr-8 py-1.5 text-sm bg-white hover:bg-gray-50 disabled:opacity-50"
               value={activeId ?? ''}
-              disabled={!configs || switching}
+              disabled={!canSwitchTenant || !configs || switching}
               onChange={(e) => e.target.value && onSwitch(e.target.value)}
               data-testid="select-tenant"
               aria-label="Switch active tenant"
@@ -592,15 +595,12 @@ export default function AdminWidgetGalleryPage() {
   const [forceDark, setForceDark] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
   const [accessChecked, setAccessChecked] = useState(false);
-  const { user } = useAuth();
-  const adminUserIdentity = user && user.id !== 'anonymous' && !user.id.startsWith('anon_')
-    ? user.id
-    : null;
+  const { canAdmin, canManagePlatform } = useAuth();
 
   const accessQuery = useQuery({
     queryKey: ['/api/admin/widget-gallery/access'],
     queryFn: async () => {
-      const res = await fetch('/api/admin/widget-gallery/access');
+      const res = await tenantFetch('/api/admin/widget-gallery/access');
       if (res.status === 401 || res.status === 403) {
         throw new Error('You must be signed in as an admin to view the widget gallery.');
       }
@@ -627,7 +627,7 @@ export default function AdminWidgetGalleryPage() {
   const configsQuery = useQuery<WhiteLabelConfigSummary[]>({
     queryKey: ['/api/white-label/configs'],
     queryFn: async () => {
-      const res = await fetch('/api/white-label/configs');
+      const res = await tenantFetch('/api/white-label/configs');
       if (!res.ok) throw new Error('Failed to load tenants');
       return res.json();
     },
@@ -637,7 +637,7 @@ export default function AdminWidgetGalleryPage() {
   const activeQuery = useQuery<{ id?: string } | null>({
     queryKey: ['/api/white-label/active'],
     queryFn: async () => {
-      const res = await fetch('/api/white-label/active');
+      const res = await tenantFetch('/api/white-label/active');
       if (!res.ok) return null;
       return res.json();
     },
@@ -646,7 +646,7 @@ export default function AdminWidgetGalleryPage() {
 
   const switchMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/white-label/switch/${id}`, { method: 'POST' });
+      const res = await tenantFetch(`/api/white-label/switch/${id}`, { method: 'POST' });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'Failed to switch tenant' }));
         throw new Error(err.error || 'Failed to switch tenant');
@@ -708,6 +708,7 @@ export default function AdminWidgetGalleryPage() {
         activeId={activeQuery.data?.id}
         onSwitch={(id) => switchMutation.mutate(id)}
         switching={switchMutation.isPending}
+        canSwitchTenant={canManagePlatform}
         darkSurface={forceDark}
         onToggleDarkSurface={setForceDark}
       />
@@ -761,8 +762,8 @@ export default function AdminWidgetGalleryPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <CompanySectionPolicy key={`${company.id}:${adminUserIdentity}:delivery`} section="delivery" configId={company.id} userIdentity={adminUserIdentity} />
-            <CompanySectionPolicy key={`${company.id}:${adminUserIdentity}:value-streams`} section="value-streams" configId={company.id} userIdentity={adminUserIdentity} />
+            <CompanySectionPolicy key={`${company.id}:${canAdmin}:delivery`} section="delivery" configId={company.id} canAdmin={canAdmin} />
+            <CompanySectionPolicy key={`${company.id}:${canAdmin}:value-streams`} section="value-streams" configId={company.id} canAdmin={canAdmin} />
           </div>
         </section>
 

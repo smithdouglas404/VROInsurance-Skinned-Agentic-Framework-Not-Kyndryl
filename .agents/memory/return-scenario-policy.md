@@ -11,6 +11,6 @@ Treat scenario exploration as an opt-in planning exercise, never an update to pr
 
 Allow local demo exploration, but fail closed for persistence unless an actual identity has explicit tenant edit permission. Do not enable authentication or grant global demo administrators tenant access as a side effect.
 
-**Why:** The existing application deliberately bypasses authentication for its demo. A global or anonymous demo role cannot establish permission to save a specific company's financial assumptions.
+**Why:** The application historically bypassed authentication for its demo; sign-in was subsequently restored as an explicit access-control change. A global or anonymous demo role still cannot establish permission to save a specific company's financial assumptions.
 
 **How to apply:** Authentication enablement and tenant-access administration require their own deliberate setup; an unavailable sign-in flow is not a reason to relax scenario write authorization.

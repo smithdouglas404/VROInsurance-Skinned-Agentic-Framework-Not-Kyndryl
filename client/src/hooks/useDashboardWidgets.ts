@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenantFetch } from "@/lib/queryClient";
 
 export interface DashboardWidget {
   id: string;
@@ -39,7 +40,7 @@ export function useUpdateDashboardWidget() {
   
   return useMutation({
     mutationFn: async ({ id, updates }: { id: string; updates: Partial<DashboardWidget> }) => {
-      const response = await fetch(`/api/dashboard/widgets/${id}`, {
+      const response = await tenantFetch(`/api/dashboard/widgets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
@@ -60,7 +61,7 @@ export function useReorderDashboardWidgets() {
   
   return useMutation({
     mutationFn: async (widgets: { id: string; sortOrder: number }[]) => {
-      const response = await fetch("/api/dashboard/widgets/reorder", {
+      const response = await tenantFetch("/api/dashboard/widgets/reorder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ widgets }),
@@ -81,7 +82,7 @@ export function useCreateDashboardWidget() {
   
   return useMutation({
     mutationFn: async (widget: Omit<DashboardWidget, 'id' | 'createdAt' | 'updatedAt'>) => {
-      const response = await fetch("/api/dashboard/widgets", {
+      const response = await tenantFetch("/api/dashboard/widgets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(widget),
@@ -102,7 +103,7 @@ export function useDeleteDashboardWidget() {
   
   return useMutation({
     mutationFn: async (id: string) => {
-      const response = await fetch(`/api/dashboard/widgets/${id}`, {
+      const response = await tenantFetch(`/api/dashboard/widgets/${id}`, {
         method: "DELETE",
       });
       if (!response.ok) {

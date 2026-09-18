@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllTutorials, getTutorial, type TourDefinition } from "@/lib/tutorials";
+import { tenantFetch } from "@/lib/queryClient";
 
 interface TutorialProgress {
   id: string;
@@ -28,7 +29,7 @@ export function useTutorials() {
 
   const startMutation = useMutation({
     mutationFn: async ({ tutorialId, totalSteps }: { tutorialId: string; totalSteps: number }) => {
-      const res = await fetch("/api/tutorials/start", {
+      const res = await tenantFetch("/api/tutorials/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tutorialId, totalSteps }),
@@ -43,7 +44,7 @@ export function useTutorials() {
 
   const completeMutation = useMutation({
     mutationFn: async (tutorialId: string) => {
-      const res = await fetch(`/api/tutorials/${tutorialId}/complete`, {
+      const res = await tenantFetch(`/api/tutorials/${tutorialId}/complete`, {
         method: "POST",
       });
       if (!res.ok) throw new Error("Failed to complete tutorial");
@@ -56,7 +57,7 @@ export function useTutorials() {
 
   const skipMutation = useMutation({
     mutationFn: async ({ tutorialId, totalSteps }: { tutorialId: string; totalSteps: number }) => {
-      const res = await fetch(`/api/tutorials/${tutorialId}/skip`, {
+      const res = await tenantFetch(`/api/tutorials/${tutorialId}/skip`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ totalSteps }),
@@ -71,7 +72,7 @@ export function useTutorials() {
 
   const resetMutation = useMutation({
     mutationFn: async (tutorialId: string) => {
-      const res = await fetch(`/api/tutorials/${tutorialId}/reset`, {
+      const res = await tenantFetch(`/api/tutorials/${tutorialId}/reset`, {
         method: "POST",
       });
       if (!res.ok) throw new Error("Failed to reset tutorial");
@@ -84,7 +85,7 @@ export function useTutorials() {
 
   const updateStepMutation = useMutation({
     mutationFn: async ({ tutorialId, currentStep }: { tutorialId: string; currentStep: number }) => {
-      const res = await fetch(`/api/tutorials/${tutorialId}/step`, {
+      const res = await tenantFetch(`/api/tutorials/${tutorialId}/step`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentStep }),

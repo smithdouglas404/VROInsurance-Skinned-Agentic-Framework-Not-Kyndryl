@@ -1,3 +1,4 @@
+import { tenantFetch } from "@/lib/queryClient";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -153,7 +154,7 @@ export default function WhiteLabelWizardPage() {
   useEffect(() => {
     if (!configId) return;
     let cancelled = false;
-    fetch(`/api/white-label/config/${configId}`).then(async res => {
+    tenantFetch(`/api/white-label/config/${configId}`).then(async res => {
       if (!res.ok || cancelled) return;
       const cfg = await res.json();
       if (cancelled) return;
@@ -169,7 +170,7 @@ export default function WhiteLabelWizardPage() {
   const { data: existingConfigs = [], isLoading: loadingConfigs } = useQuery<WhiteLabelConfig[]>({
     queryKey: ["/api/white-label/configs"],
     queryFn: async () => {
-      const res = await fetch("/api/white-label/configs");
+      const res = await tenantFetch("/api/white-label/configs");
       if (!res.ok) return [];
       return res.json();
     },
@@ -178,7 +179,7 @@ export default function WhiteLabelWizardPage() {
   const { data: activeJobs = [] } = useQuery<Array<{ id: string; companyName: string; status: string; progress: string; progressPercent: number; quotaRetryAt: string | null; quotaCheckCount: number; attempt: number; createdAt: string }>>({
     queryKey: ["/api/white-label/research-queue"],
     queryFn: async () => {
-      const res = await fetch("/api/white-label/research-queue");
+      const res = await tenantFetch("/api/white-label/research-queue");
       if (!res.ok) return [];
       const jobs = await res.json();
       return jobs.filter((j: any) => j.status === "pending" || j.status === "processing" || j.status === "quota-wait");
@@ -191,7 +192,7 @@ export default function WhiteLabelWizardPage() {
   const switchMutation = useMutation({
     mutationFn: async (id: string) => {
       setSwitchError(null);
-      const res = await fetch(`/api/white-label/switch/${id}`, { method: "POST" });
+      const res = await tenantFetch(`/api/white-label/switch/${id}`, { method: "POST" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: "Failed to activate this dashboard" }));
         throw new Error(err.error || "Failed to activate this dashboard");
@@ -239,7 +240,7 @@ export default function WhiteLabelWizardPage() {
     if (!researchJobId || !researchPolling) return;
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/white-label/research-jobs/${researchJobId}`);
+        const res = await tenantFetch(`/api/white-label/research-jobs/${researchJobId}`);
         if (!res.ok) return;
         const job = await res.json();
         setResearchProgress(job.progress || "Working...");
@@ -269,7 +270,7 @@ export default function WhiteLabelWizardPage() {
           }
           setConfigId(job.configId);
           if (job.configId) {
-            const cfgRes = await fetch(`/api/white-label/config/${job.configId}`);
+            const cfgRes = await tenantFetch(`/api/white-label/config/${job.configId}`);
             if (cfgRes.ok) {
               const cfg = await cfgRes.json();
               if (cfg.aiResearchData) {
@@ -301,7 +302,7 @@ export default function WhiteLabelWizardPage() {
     mutationFn: async (name: string) => {
       setExistingMatch(null);
       setJobFailureMessage(null);
-      const res = await fetch("/api/white-label/research-jobs", {
+      const res = await tenantFetch("/api/white-label/research-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: name }),
@@ -406,7 +407,7 @@ export default function WhiteLabelWizardPage() {
 
   const documentDraftMutation = useMutation({
     mutationFn: async (name: string) => {
-      const res = await fetch("/api/white-label/document-draft", {
+      const res = await tenantFetch("/api/white-label/document-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: name }),
@@ -432,7 +433,7 @@ export default function WhiteLabelWizardPage() {
       setApplyStatus("Saving configuration...");
 
       if (configId) {
-        const patchRes = await fetch(`/api/white-label/config/${configId}`, {
+        const patchRes = await tenantFetch(`/api/white-label/config/${configId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -463,7 +464,7 @@ export default function WhiteLabelWizardPage() {
       setApplyProgress(70);
       setApplyStatus("Generating projects with dependencies...");
 
-      const res = await fetch(`/api/white-label/apply/${configId}`, { method: "POST" });
+      const res = await tenantFetch(`/api/white-label/apply/${configId}`, { method: "POST" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || err.message || "Dashboard build failed — the configuration may be incomplete. Go back and verify the company details, then try again.");
@@ -485,7 +486,7 @@ export default function WhiteLabelWizardPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/white-label/configs/${id}`, { method: "DELETE" });
+      const res = await tenantFetch(`/api/white-label/configs/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to delete configuration");
@@ -512,7 +513,7 @@ export default function WhiteLabelWizardPage() {
     if (!window.confirm(`Re-research "${configName}"? This will delete the current data and run a fresh AI research pipeline. The process takes 3-5 minutes.`)) return;
     setReresearchingId(configId);
     try {
-      const res = await fetch("/api/white-label/rerun-research", {
+      const res = await tenantFetch("/api/white-label/rerun-research", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyName: configName }),
@@ -1251,7 +1252,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   const { data: persistedData, isLoading } = useQuery<{ files: Array<{ id: string; filename: string; fileSize: number; pageCount: number | null; uploadedAt: string }> }>({
     queryKey: ['/api/white-label/uploaded-files', configId],
     queryFn: async () => {
-      const r = await fetch(`/api/white-label/uploaded-files/${configId}`);
+      const r = await tenantFetch(`/api/white-label/uploaded-files/${configId}`);
       if (!r.ok) throw new Error('Failed to load files');
       return r.json();
     },
@@ -1287,7 +1288,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   const handleDelete = async (fileId: string) => {
     if (analyzing || !confirm("Delete this file? Grounding will be re-extracted from remaining files.")) return;
     setProgress("Deleting and re-extracting grounding…");
-    const r = await fetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: "DELETE" });
+    const r = await tenantFetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: "DELETE" });
     if (r.ok) {
       queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
       setProgress("File removed. Grounding refreshed from remaining documents.");
@@ -1465,7 +1466,7 @@ function Step1CompanyInput({
     setHasSearched(false);
     setCompanyName("");
     try {
-      const res = await fetch("/api/white-label/search-company", {
+      const res = await tenantFetch("/api/white-label/search-company", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: q }),
@@ -1794,7 +1795,7 @@ function Step2DocumentUpload({
   const { data: persistedData } = useQuery<{ files: Array<{ id: string; filename: string; fileSize: number; pageCount: number | null; uploadedAt: string }> }>({
     queryKey: ['/api/white-label/uploaded-files', configId],
     queryFn: async () => {
-      const r = await fetch(`/api/white-label/uploaded-files/${configId}`);
+      const r = await tenantFetch(`/api/white-label/uploaded-files/${configId}`);
       if (!r.ok) throw new Error('Failed to load files');
       return r.json();
     },
@@ -1805,7 +1806,7 @@ function Step2DocumentUpload({
   const deleteFile = async (fileId: string) => {
     if (!configId) return;
     if (!confirm('Delete this file? Grounding will be re-extracted from remaining files.')) return;
-    const r = await fetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: 'DELETE' });
+    const r = await tenantFetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: 'DELETE' });
     if (r.ok) {
       queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
     }
@@ -2831,7 +2832,7 @@ function Step5Apply({
     if (!configId) return;
     setAuditLoading(true);
     setResolvedIds(new Set());
-    fetch(`/api/white-label/audit/${configId}`)
+    tenantFetch(`/api/white-label/audit/${configId}`)
       .then(r => {
         if (!r.ok) throw new Error("Failed to load audit");
         return r.json();
@@ -2871,7 +2872,7 @@ function Step5Apply({
     if (!val?.trim()) return;
     setResolving(issue.id);
     try {
-      const res = await fetch(`/api/white-label/audit/${configId}/resolve`, {
+      const res = await tenantFetch(`/api/white-label/audit/${configId}/resolve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ issueId: issue.id, newValue: val.trim(), entityId: issue.entityId }),

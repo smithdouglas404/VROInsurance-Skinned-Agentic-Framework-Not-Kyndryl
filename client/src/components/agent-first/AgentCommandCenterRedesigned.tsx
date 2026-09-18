@@ -37,6 +37,9 @@ import { GenerativeWidget } from './GenerativeWidget';
 import { ToolCallIntervention, type ToolCallStatus } from './ToolCallIntervention';
 import { AgentSurface } from './AgentSurface';
 import { insightSpecSchema } from './insightSpec';
+import { useCapabilities } from '@/hooks/use-capabilities';
+import { tenantFetch } from '@/lib/queryClient';
+import { useCompanyConfig } from '@/lib/company-config-context';
 
 interface RawIntervention {
   id: string;
@@ -103,6 +106,8 @@ const AGENT_LOAD: AgentLoad[] = [
 ];
 
 export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateToProject }: AgentCommandCenterRedesignedProps) {
+  const { canEdit } = useCapabilities();
+  const company = useCompanyConfig();
   const [mode, setMode] = useState<CommandCenterMode>(initialMode);
   const [interventions, setInterventions] = useState<RawIntervention[]>([]);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -126,14 +131,16 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
   // Live interventions list (reuses /api/interventions, no backend changes).
   const fetchInterventions = useCallback(async () => {
     try {
-      const r = await fetch('/api/interventions?status=pending');
+      const r = await tenantFetch('/api/interventions?status=pending', {
+        headers: { 'x-config-id': company.id },
+      });
       if (!r.ok) return;
       const data = await r.json();
       setInterventions((data.interventions ?? []).slice(0, 6));
     } catch (e) {
       console.warn('[CommandCenter] failed to fetch interventions', e);
     }
-  }, []);
+  }, [company.id]);
 
   useEffect(() => {
     fetchInterventions();
@@ -155,11 +162,12 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
 
   // ── Intervention approve / dismiss handlers ──
   const handleApprove = useCallback(async (id: string) => {
+    if (!canEdit) return;
     setPendingId(id);
     try {
-      const r = await fetch('/api/interventions/approve', {
+      const r = await tenantFetch('/api/interventions/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-config-id': company.id },
         body: JSON.stringify({ interventionId: id }),
       });
       if (!r.ok) throw new Error(await r.text());
@@ -170,14 +178,15 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
     } finally {
       setPendingId(null);
     }
-  }, [fetchInterventions, toast]);
+  }, [canEdit, company.id, fetchInterventions, toast]);
 
   const handleDismiss = useCallback(async (id: string) => {
+    if (!canEdit) return;
     setPendingId(id);
     try {
-      const r = await fetch('/api/interventions/dismiss', {
+      const r = await tenantFetch('/api/interventions/dismiss', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-config-id': company.id },
         body: JSON.stringify({ interventionId: id }),
       });
       if (!r.ok) throw new Error(await r.text());
@@ -188,7 +197,7 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
     } finally {
       setPendingId(null);
     }
-  }, [fetchInterventions, toast]);
+  }, [canEdit, company.id, fetchInterventions, toast]);
 
   // ── Hero block ──
   const hero = (
@@ -304,8 +313,8 @@ export function AgentCommandCenterRedesigned({ initialMode = 'vro', onNavigateTo
                     : undefined
                 }
                 agentSource={iv.agentSource ?? undefined}
-                onApprove={() => handleApprove(iv.id)}
-                onDismiss={() => handleDismiss(iv.id)}
+                onApprove={canEdit ? () => handleApprove(iv.id) : undefined}
+                onDismiss={canEdit ? () => handleDismiss(iv.id) : undefined}
                 testId={`tool-intervention-${iv.id}`}
               />
             );

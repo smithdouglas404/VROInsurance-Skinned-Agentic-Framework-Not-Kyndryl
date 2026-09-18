@@ -29,3 +29,4 @@
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.
 - [Return scenario policy](return-scenario-policy.md) — preserve historical baseline comparisons; local demo exploration never grants tenant-scoped persistence permission.
 - [Business outcome traceability](business-outcome-traceability.md) — reconcile headlines to project operating inputs; no random variation, inferred realized money, or mixing customer units.
+- [Public demo access policy](auth-access-policy.md) — explicit sign-in restoration preserves demo reads; never auto-grant tenant or platform authority.

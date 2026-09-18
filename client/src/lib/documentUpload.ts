@@ -1,5 +1,6 @@
 import { DOCUMENT_SIZE_ERROR, validateDocumentUploads } from "@shared/documentUpload";
 import type { PublicDocumentAnalysisJob } from "@shared/documentAnalysis";
+import { tenantFetch } from "./queryClient";
 export type { PublicDocumentAnalysisJob } from "@shared/documentAnalysis";
 
 export interface DocumentAnalysisResponse {
@@ -24,7 +25,7 @@ export async function uploadWhiteLabelDocuments(
   const formData = new FormData();
   files.forEach(file => formData.append("documents", file));
   if (configId) formData.append("configId", configId);
-  const res = await fetch("/api/white-label/upload-documents", { method: "POST", body: formData });
+  const res = await tenantFetch("/api/white-label/upload-documents", { method: "POST", body: formData });
   if (!res.ok) {
     throw new Error(await readError(res, res.status === 413
       ? DOCUMENT_SIZE_ERROR
@@ -34,13 +35,13 @@ export async function uploadWhiteLabelDocuments(
 }
 
 export async function getWhiteLabelDocumentAnalysis(configId: string): Promise<DocumentAnalysisStatusResponse> {
-  const res = await fetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}`);
+  const res = await tenantFetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}`);
   if (!res.ok) throw new Error(await readError(res, "Could not check document analysis status."));
   return res.json();
 }
 
 export async function retryWhiteLabelDocumentAnalysis(configId: string): Promise<DocumentAnalysisResponse> {
-  const res = await fetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}/retry`, {
+  const res = await tenantFetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}/retry`, {
     method: "POST",
   });
   if (!res.ok) throw new Error(await readError(res, "Could not retry document analysis."));

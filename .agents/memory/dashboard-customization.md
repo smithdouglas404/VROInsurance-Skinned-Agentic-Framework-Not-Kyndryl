@@ -11,7 +11,7 @@ Company widget policies must not rearrange dashboards for people who have never 
 
 Personal preference and company-policy writes must fail closed when only demo identity is available; do not enable or replace authentication as a side effect of dashboard customization.
 
-**Why:** Demo access historically bypassed authentication and assigned anonymous admin access. Treating that as a real account would mix visitors' preferences and permit public changes to company policy. Changing the application's sign-in behavior was outside the post-demo customization request.
+**Why:** Demo access historically bypassed authentication and assigned anonymous admin access. Treating that as a real account would mix visitors' preferences and permit public changes to company policy. Sign-in restoration was subsequently authorized separately; see [public demo access policy](auth-access-policy.md).
 
 **How to apply:** Verify actual authenticated identity and stored admin authorization before persistence, while leaving the demo dashboard readable.
 

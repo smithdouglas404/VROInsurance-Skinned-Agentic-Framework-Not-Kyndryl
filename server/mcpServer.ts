@@ -1,6 +1,7 @@
 import { Express, Request, Response } from "express";
 import { OpenProjectClient, OpenProjectConfig, OpenProjectWorkPackage, CreateWorkPackageInput } from "./openProjectClient";
 import { storage } from "./storage";
+import { requirePlatformAdmin } from "./roleMiddleware";
 
 interface MCPToolDefinition {
   name: string;
@@ -361,7 +362,7 @@ export function registerMCPServer(app: Express): void {
     }
   }).catch(() => {});
 
-  app.post("/mcp", async (req: Request, res: Response) => {
+  app.post("/mcp", requirePlatformAdmin(), async (req: Request, res: Response) => {
     const request = req.body as MCPRequest;
 
     if (!request.jsonrpc || request.jsonrpc !== "2.0") {
@@ -446,7 +447,7 @@ export function registerMCPServer(app: Express): void {
     }
   });
 
-  app.get("/mcp", (_req: Request, res: Response) => {
+  app.get("/mcp", requirePlatformAdmin(), (_req: Request, res: Response) => {
     res.json({
       name: "enterprise-openproject-mcp",
       version: "1.0.0",
@@ -483,7 +484,7 @@ export function registerMCPServer(app: Express): void {
     });
   });
 
-  app.post("/api/mcp/connect", async (req: Request, res: Response) => {
+  app.post("/api/mcp/connect", requirePlatformAdmin(), async (req: Request, res: Response) => {
     const { openProjectUrl, apiKey } = req.body;
 
     if (!openProjectUrl || !apiKey) {

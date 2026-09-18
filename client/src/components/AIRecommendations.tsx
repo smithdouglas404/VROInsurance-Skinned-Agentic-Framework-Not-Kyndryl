@@ -18,6 +18,7 @@ import { routeToCommandCenter, AgentAction } from '@/lib/commandCenterBridge';
 import { useCompanyConfig } from '../lib/company-config-context';
 import { actionIdsAttr } from '@/lib/aiopsActionIds';
 import { Card as EmptyCard, CardContent as EmptyCardContent } from '@/components/ui/card';
+import { tenantFetch } from '@/lib/queryClient';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -523,7 +524,7 @@ export function AIRecommendations({ dataMode = 'VRO', agentType }: AIRecommendat
   const { data: tenantInterventionsData, isLoading: isLoadingTenantRecs } = useQuery<{ interventions: any[] }>({
     queryKey: ['/api/interventions', { agent: effectiveAgent, tenant: 'white-label' }],
     queryFn: async () => {
-      const r = await fetch('/api/interventions');
+      const r = await tenantFetch('/api/interventions');
       if (!r.ok) throw new Error('Failed to load interventions');
       return r.json();
     },

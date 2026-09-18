@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenantFetch } from "@/lib/queryClient";
 
 export interface ExportJob {
   id: string;
@@ -38,7 +39,7 @@ export function useCreateExportJob() {
       format?: 'csv' | 'excel' | 'json';
       filters?: string;
     }) => {
-      const response = await fetch("/api/export-jobs", {
+      const response = await tenantFetch("/api/export-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(job),

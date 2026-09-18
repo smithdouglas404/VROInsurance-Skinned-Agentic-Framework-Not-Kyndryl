@@ -51,6 +51,7 @@ import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
 import { legacyProjectRedirectPath } from "@/lib/projectNavigation";
+import { AuthAccessNotice, EditAccessGate } from "@/components/AuthAccessNotice";
 
 function Router() {
   return (
@@ -58,7 +59,7 @@ function Router() {
       <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
-      <Route path="/white-label/new" component={WhiteLabelWizardPage} />
+      <Route path="/white-label/new"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
       <Route path="/dashboard/pmo" component={Dashboard} />
       <Route path="/dashboard/tmo" component={TMODashboard} />
       <Route path="/dashboard/finops" component={FinOpsDashboard} />
@@ -83,7 +84,7 @@ function Router() {
       <Route path="/projects/:rest*"><Redirect to="/dashboard?tab=portfolios" /></Route>
       <Route path="/vro-framework" component={VROFramework} />
       <Route path="/project/:id" component={ProjectDetailPage} />
-      <Route path="/ingestion" component={ProjectIngestionPage} />
+      <Route path="/ingestion"><EditAccessGate title="Project editing"><ProjectIngestionPage /></EditAccessGate></Route>
       <Route path="/command-center" component={AgentCommandCenterPage} />
       <Route path="/operational-health" component={OperationalHealthPage} />
       <Route path="/aiops">
@@ -91,13 +92,13 @@ function Router() {
       </Route>
       <Route path="/aiops-observability" component={AiopsObservabilityPage} />
       <Route path="/delivery-executive" component={DeliveryExecutivePage} />
-      <Route path="/mcp-config" component={MCPConfigPage} />
+      <Route path="/mcp-config"><EditAccessGate platform title="Integration administration"><MCPConfigPage /></EditAccessGate></Route>
       <Route path="/settings" component={SettingsPage} />
-      <Route path="/admin/widget-gallery" component={AdminWidgetGalleryPage} />
-      <Route path="/admin/ai-cost-settings" component={AdminAICostSettingsPage} />
+      <Route path="/admin/widget-gallery"><EditAccessGate admin title="Widget administration"><AdminWidgetGalleryPage /></EditAccessGate></Route>
+      <Route path="/admin/ai-cost-settings"><EditAccessGate platform title="AI cost administration"><AdminAICostSettingsPage /></EditAccessGate></Route>
       <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
-      <Route path="/white-label" component={WhiteLabelWizardPage} />
-      <Route path="/select" component={WhiteLabelWizardPage} />
+      <Route path="/white-label"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
+      <Route path="/select"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -303,6 +304,7 @@ function App() {
                     <SidebarProvider>
                     <TooltipProvider>
                       <FloatingPanelProvider>
+                        <AuthAccessNotice />
                         <SideNotificationPanel />
                         <LiveEventDrawer />
                         <QuotaPausedBanner />

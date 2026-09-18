@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from '@/components/ui/separator';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface BusinessUnit {
   id: string;
@@ -89,7 +90,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
   const linkBusinessUnit = async () => {
     if (!selectedBU) return;
     try {
-      await fetch(`/api/policies/${policyId}/business-units`, {
+      await tenantFetch(`/api/policies/${policyId}/business-units`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ businessUnitId: selectedBU }),
@@ -103,7 +104,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
 
   const unlinkBusinessUnit = async (buId: string) => {
     try {
-      await fetch(`/api/policies/${policyId}/business-units/${buId}`, {
+      await tenantFetch(`/api/policies/${policyId}/business-units/${buId}`, {
         method: 'DELETE',
       });
       fetchData();
@@ -114,7 +115,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
 
   const linkProject = async (projectId: string, impactLevel: string = 'medium') => {
     try {
-      await fetch(`/api/policies/${policyId}/projects`, {
+      await tenantFetch(`/api/policies/${policyId}/projects`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projectId, impactLevel }),
@@ -127,7 +128,7 @@ export function PolicyImpactPanel({ policyId, policyName }: PolicyImpactPanelPro
 
   const unlinkProject = async (projectId: string) => {
     try {
-      await fetch(`/api/policies/${policyId}/projects/${projectId}`, {
+      await tenantFetch(`/api/policies/${policyId}/projects/${projectId}`, {
         method: 'DELETE',
       });
       fetchData();

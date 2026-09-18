@@ -1,3 +1,5 @@
+import { tenantFetch } from './queryClient';
+
 export interface AuditTrailEntry {
   id: string;
   confirmationCode: string;
@@ -29,7 +31,7 @@ export async function recordAuditTrail(entry: Omit<AuditTrailEntry, 'id' | 'conf
   const confirmationCode = generateConfirmationCode();
   
   try {
-    const response = await fetch('/api/audit-trail', {
+    const response = await tenantFetch('/api/audit-trail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -53,7 +55,7 @@ export async function recordAuditTrail(entry: Omit<AuditTrailEntry, 'id' | 'conf
 
 export async function getAuditTrailByCode(confirmationCode: string): Promise<AuditTrailEntry | null> {
   try {
-    const response = await fetch(`/api/audit-trail/${confirmationCode}`);
+    const response = await tenantFetch(`/api/audit-trail/${confirmationCode}`);
     if (!response.ok) return null;
     return response.json();
   } catch (error) {
@@ -64,7 +66,7 @@ export async function getAuditTrailByCode(confirmationCode: string): Promise<Aud
 
 export async function getRecentAuditTrail(limit: number = 20): Promise<AuditTrailEntry[]> {
   try {
-    const response = await fetch(`/api/audit-trail?limit=${limit}`);
+    const response = await tenantFetch(`/api/audit-trail?limit=${limit}`);
     if (!response.ok) return [];
     const data = await response.json();
     return data.entries || [];

@@ -58,11 +58,12 @@ function getStreamingAnthropic() {
 }
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { requireAdmin, requireRole } from "./roleMiddleware";
+import { requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, enforceApiWriteAccess, authenticatedUserId } from "./roleMiddleware";
 import { registerKpiRoutes } from "./kpiRoutes";
 import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
 import { registerWebhookRoutes } from "./webhookHandler";
+import { registerMCPServer } from "./mcpServer";
 import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
 import { z } from "zod";
@@ -319,6 +320,19 @@ export async function registerRoutes(
   // Setup authentication (must be before other routes)
   await setupAuth(app);
   registerAuthRoutes(app);
+
+  app.get("/api/auth/capabilities", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      res.json(await getTenantCapabilities(req));
+    } catch {
+      res.status(503).json({ error: "Unable to verify permissions" });
+    }
+  });
+  // Fail closed for every feature router, including routes without local guards.
+  app.use("/api", enforceApiWriteAccess);
+  // MCP includes non-/api JSON-RPC writes and must be registered after sessions.
+  registerMCPServer(app);
 
   // Register AI CoPilot routes
   registerCoPilotRoutes(app);
@@ -1067,9 +1081,15 @@ export async function registerRoutes(
   // becomes enforcing. The handler itself authenticates every write/proposal.
   app.post("/api/ai/chat", async (req, res) => {
     const { createPMChatHandler } = await import('./pmChatHandler');
+    let canPersist = false;
+    try {
+      canPersist = (await getTenantCapabilities(req)).canEdit;
+    } catch {
+      return res.status(503).json({ error: "Unable to verify permissions" });
+    }
     return createPMChatHandler({
       resolveTenant: getExplicitRequestConfigId,
-      identifyUser: request => getRealAuthenticatedUserId(request as unknown as AuthedRequest),
+      identifyUser: request => canPersist ? authenticatedUserId(request) : null,
       buildPrompt: buildAIChatSystemPrompt,
       buildTools: buildAgentTools,
       getModel: () => getStreamingAnthropic()('claude-sonnet-4-5'),
@@ -1418,8 +1438,8 @@ export async function registerRoutes(
     if (!userId) return res.status(401).json({ error: 'Authentication required' });
     try {
       const cfgId = await getExplicitRequestConfigId(req);
-      const role = await storage.getUserRole(userId);
-      if (role?.role !== 'admin') return res.status(403).json({ error: 'Administrator role required' });
+      const access = await getTenantCapabilities(req);
+      if (!access.canAdmin) return res.status(403).json({ error: 'Tenant administrator role required' });
       const availableError = validateUniqueKnownWidgets(sectionParsed.data, body.data.availableWidgets);
       if (availableError) return res.status(400).json({ error: availableError });
       const defaultError = validateUniqueKnownWidgets(sectionParsed.data, body.data.defaultWidgets, body.data.availableWidgets);
@@ -3725,7 +3745,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   // Await additive DDL before requests/seeds can select the new KPI fields.
   await ensureKpiEntrySchema();
-  registerKpiRoutes(app, { storage, getRequestConfigId, isAuthenticated });
+  registerKpiRoutes(app, { storage, getRequestConfigId, requireEditor: requireEditor() });
 
   // Seed OKRs and KPIs endpoint
   app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {
@@ -7498,7 +7518,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     permissions: z.string().optional(),
   });
 
-  app.put("/api/user-roles/:userId", requireAdmin(), async (req, res) => {
+  app.put("/api/user-roles/:userId", requirePlatformAdmin(), async (req, res) => {
     try {
       const parseResult = upsertUserRoleSchema.safeParse({ ...req.body, userId: req.params.userId });
       if (!parseResult.success) {
@@ -7512,7 +7532,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.delete("/api/user-roles/:userId", requireAdmin(), async (req, res) => {
+  app.delete("/api/user-roles/:userId", requirePlatformAdmin(), async (req, res) => {
     try {
       await storage.deleteUserRole(req.params.userId);
       res.json({ success: true });
@@ -8011,7 +8031,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/admin/ai-cost-settings", isAuthenticated, requireAdmin(), async (_req, res) => {
+  app.get("/api/admin/ai-cost-settings", isAuthenticated, requirePlatformAdmin(), async (_req, res) => {
     try {
       const { getAiCostSettings } = await import("./aiCostSettings");
       const settings = await getAiCostSettings();
@@ -8021,7 +8041,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.put("/api/admin/ai-cost-settings", isAuthenticated, requireAdmin(), async (req, res) => {
+  app.put("/api/admin/ai-cost-settings", isAuthenticated, requirePlatformAdmin(), async (req, res) => {
     try {
       const { updateAiCostSettingsSchema } = await import("@shared/schema");
       const parsed = updateAiCostSettingsSchema.safeParse(req.body);
@@ -8034,7 +8054,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/admin/ai-cost-settings/clear-cache", isAuthenticated, requireAdmin(), async (req, res) => {
+  app.post("/api/admin/ai-cost-settings/clear-cache", isAuthenticated, requirePlatformAdmin(), async (req, res) => {
     try {
       const prefix = (req.body?.prefix as string | undefined) ?? "";
       const { clearCacheByPrefix } = await import("./aiResponseCache");
@@ -8045,7 +8065,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/internal/test-research", isAuthenticated, requireAdmin(), async (req, res) => {
+  app.post("/api/internal/test-research", isAuthenticated, requirePlatformAdmin(), async (req, res) => {
     try {
       const { companyName } = req.body;
       if (!companyName) return res.status(400).json({ error: "companyName is required" });
@@ -8057,7 +8077,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/search-company", isAuthenticated, requireAdmin(), async (req, res) => {
+  app.post("/api/white-label/search-company", isAuthenticated, requirePlatformAdmin(), async (req, res) => {
     try {
       const { query } = req.body;
       if (!query || typeof query !== "string" || query.trim().length < 2) {

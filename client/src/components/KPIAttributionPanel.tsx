@@ -37,6 +37,7 @@ import { tenantFetch } from "@/lib/queryClient";
 import { isEditableProjectKpi } from "@/lib/projectKpiForm";
 import { ProjectKpiForm } from "@/components/ProjectKpiForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useCapabilities } from "@/hooks/use-capabilities";
 
 interface DbKpi {
   id: string;
@@ -120,6 +121,7 @@ function MetricLinks({
 
 export function KPIAttributionPanel() {
   const config = useCompanyConfig();
+  const capabilities = useCapabilities();
   const isConfigResolved = useCompanyConfigResolved();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -183,7 +185,9 @@ export function KPIAttributionPanel() {
 
   const kpis = query.data?.kpis ?? [];
   const coverage = query.data?.coverage;
-  const canEdit = query.data?.canEdit === true;
+  // Both responses are derived from the same server policy. Requiring both
+  // keeps controls closed during tenant switches or if either request is stale.
+  const canEdit = capabilities.canEdit && query.data?.canEdit === true;
   currentContext.current = { configId: config.id, resolved: isConfigResolved, canEdit };
   const openCreate = (projectId?: string) => setEditor({ configId: config.id, projectId });
   const canEditRecord = (record: DbKpi) => canEdit && isEditableProjectKpi(
@@ -408,6 +412,18 @@ export function KPIAttributionPanel() {
           </Button>
         </div>
       </div>
+
+      {!canEdit && !capabilities.isLoading && (
+        <Alert data-testid="kpi-read-only-notice">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>KPI records are read-only</AlertTitle>
+          <AlertDescription>
+            {capabilities.isAuthenticated
+              ? "Your tenant role can view KPI coverage but cannot create or edit project KPIs."
+              : "Sign in with tenant editor access to create or edit project KPIs."}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="kpi-summary-strip">
         {summaryCards.map(([label, value, border], index) => (

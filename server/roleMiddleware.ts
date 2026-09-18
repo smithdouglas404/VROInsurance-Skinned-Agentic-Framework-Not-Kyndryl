@@ -1,67 +1,55 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, RequestHandler } from "express";
+import { createAccessPolicy, authenticatedUserId, rolePermissions, PERMISSIONS, type Role } from "./accessPolicy";
 
-export type Role = 'admin' | 'editor' | 'viewer';
+export { authenticatedUserId, PERMISSIONS, type Role };
+export type AuthenticatedRequest = Request;
 
-export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    role?: Role;
-    permissions?: string[];
-  };
+function validRole(value: unknown): Role | null {
+  return value === "admin" || value === "editor" || value === "viewer" ? value : null;
 }
 
-export async function getUserRole(_userId: string): Promise<{ role: Role; permissions: string[] }> {
-  return { role: 'admin', permissions: Object.values(PERMISSIONS) };
+// Lazy imports keep the policy independently testable without opening a database.
+export const accessPolicy = createAccessPolicy({
+  resolveTenant: async req => (await import("./storage")).getExplicitRequestConfigId(req),
+  tenantRole: async (userId, configId) => {
+    const { db } = await import("./db");
+    const { tenantUserRoles } = await import("@shared/schema");
+    const { and, eq } = await import("drizzle-orm");
+    const [row] = await db.select({ role: tenantUserRoles.role }).from(tenantUserRoles)
+      .where(and(eq(tenantUserRoles.userId, userId), eq(tenantUserRoles.configId, configId))).limit(1);
+    return validRole(row?.role);
+  },
+  platformRole: async userId => (await getUserRole(userId)).role,
+});
+
+export async function getUserRole(userId: string): Promise<{ role: Role | null; permissions: string[] }> {
+  const { db } = await import("./db");
+  const { userRoles } = await import("@shared/schema");
+  const { eq } = await import("drizzle-orm");
+  const [row] = await db.select().from(userRoles).where(eq(userRoles.userId, userId)).limit(1);
+  const role = validRole(row?.role);
+  return { role, permissions: rolePermissions(role) };
 }
 
-export function requireRole(..._allowedRoles: Role[]) {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
-    (req as AuthenticatedRequest).user = {
-      id: "anonymous",
-      role: "admin",
-      permissions: Object.values(PERMISSIONS),
-    };
-    next();
-  };
-}
+export const requireRole = accessPolicy.requireRoles;
+export const requireAdmin = () => requireRole("admin");
+export const requireEditor = () => requireRole("admin", "editor");
+export const requirePlatformAdmin = () => accessPolicy.requirePlatformAdmin;
+export const getTenantCapabilities = accessPolicy.capabilities;
+export const enforceApiWriteAccess = accessPolicy.writeBoundary;
 
-export function requireAdmin() {
-  return requireRole('admin');
-}
+/** Session loading is handled centrally; optional auth must never invent a user. */
+export const optionalAuth = (): RequestHandler => (_req, _res, next) => next();
 
-export function requireEditor() {
-  return requireRole('admin', 'editor');
-}
-
-export function optionalAuth() {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
-    (req as AuthenticatedRequest).user = {
-      id: "anonymous",
-      role: "admin",
-      permissions: Object.values(PERMISSIONS),
-    };
-    next();
-  };
-}
-
-export const PERMISSIONS = {
-  MANAGE_USERS: 'manage_users',
-  MANAGE_SETTINGS: 'manage_settings',
-  MANAGE_INTEGRATIONS: 'manage_integrations',
-  SYNC_DATA: 'sync_data',
-  EXPORT_DATA: 'export_data',
-  VIEW_REPORTS: 'view_reports',
-  EDIT_PROJECTS: 'edit_projects',
-  DELETE_PROJECTS: 'delete_projects',
-} as const;
-
-export function requirePermission(_permission: string) {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
-    (req as AuthenticatedRequest).user = {
-      id: "anonymous",
-      role: "admin",
-      permissions: Object.values(PERMISSIONS),
-    };
-    next();
+export function requirePermission(permission: string): RequestHandler {
+  return async (req, res, next) => {
+    if (!authenticatedUserId(req)) return void res.status(401).json({ error: "Sign in required" });
+    try {
+      const access = await getTenantCapabilities(req);
+      if (!access.permissions.includes(permission)) return void res.status(403).json({ error: "Permission required" });
+      next();
+    } catch {
+      res.status(503).json({ error: "Unable to verify permissions" });
+    }
   };
 }

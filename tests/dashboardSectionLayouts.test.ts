@@ -18,7 +18,7 @@ import {
 import { db } from "../server/db";
 import { registerRoutes } from "../server/routes";
 import { invalidateConfigCache } from "../server/storage";
-import { dashboardLayouts, userRoles, whiteLabelConfigs } from "../shared/schema";
+import { dashboardLayouts, tenantUserRoles, userRoles, whiteLabelConfigs } from "../shared/schema";
 
 const company = (
   availableWidgets: string[],
@@ -71,7 +71,10 @@ test("legacy, reset, custom, empty, and policy-change resolution", () => {
   assert.deepEqual(unconfigured.availableWidgets, sectionWidgetIds("delivery"));
   assert.deepEqual(unconfigured.defaultWidgets, DEFAULT_SECTION_WIDGETS.delivery);
   assert.equal(unconfigured.effectiveWidgets, null);
-  const policy = company(["delivery-risk", "delivery-budget"], ["delivery-budget"]);
+  const policy = await request("PUT", "/api/layouts/sections/delivery/company", adminId, tenantA, {
+    availableWidgets: ["delivery-risk", "delivery-budget"],
+    defaultWidgets: ["delivery-budget"],
+  });
   assert.equal(resolveSectionLayout("delivery", policy, null).effectiveWidgets, null);
 
   const optedIn: ReservedSectionLayoutSpec = {
@@ -111,7 +114,11 @@ const tag = randomUUID().slice(0, 8);
 const tenantA = `section-a-${tag}`;
 const tenantB = `section-b-${tag}`;
 const adminId = `section-admin-${tag}`;
+
+const editorId = `section-editor-${tag}`;
 const viewerId = `section-viewer-${tag}`;
+
+const platformAdminId = `section-platform-admin-${tag}`;
 let server: HttpServer | undefined;
 let baseUrl = "";
 
@@ -122,34 +129,23 @@ before(async () => {
     { id: tenantB, companyName: `Section B ${tag}`, status: "draft" },
   ]);
   await db.insert(userRoles).values([
-    { userId: adminId, role: "admin" },
-    { userId: viewerId, role: "viewer" },
+    { userId: platformAdminId, role: "admin" },
+  ]);
+  await db.insert(tenantUserRoles).values([
+    { userId: adminId, configId: tenantA, role: "admin" },
+    { userId: editorId, configId: tenantA, role: "editor" },
+    { userId: viewerId, configId: tenantA, role: "viewer" },
+    { userId: viewerId, configId: tenantB, role: "viewer" },
   ]);
   invalidateConfigCache();
   const app = express();
   app.use(express.json());
-  // Test-only stand-in for an upstream verified auth integration. A missing
-  // header leaves the request genuinely anonymous.
+  // Test-only stand-in for Passport after it restores a valid signed session.
+  // Policy code still evaluates the real isAuthenticated + claims contract.
   app.use((req, _res, next) => {
     const id = req.header("x-test-auth-user");
-    if (id) (req as any).user = { claims: { sub: id } };
-    next();
-  });
-  server = createServer(app);
-  await registerRoutes(server, app);
-  await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-});
 
-after(async () => {
-  if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
-  if (!dbAvailable) return;
-  await db.delete(dashboardLayouts).where(inArray(dashboardLayouts.configId, [tenantA, tenantB]));
-  await db.delete(userRoles).where(inArray(userRoles.userId, [adminId, viewerId]));
-  await db.delete(whiteLabelConfigs).where(inArray(whiteLabelConfigs.id, [tenantA, tenantB]));
-  invalidateConfigCache();
-});
-
+      const expiresAt = Math.floor(Date.now() / 1000) + 3600;
 async function request(
   method: string,
   path: string,
@@ -172,6 +168,15 @@ async function request(
 test("HTTP auth, admin authorization, tenant isolation, reset, and generic CRUD protection", async (t) => {
   if (!dbAvailable) { t.skip("no DATABASE_URL"); return; }
 
+  // Both JSON-RPC and REST integration writes must be mounted after sessions
+  // and the shared policy; registration order must not recreate a public bypass.
+  assert.equal((await request("POST", "/mcp", undefined, undefined, {
+    jsonrpc: "2.0", id: 1, method: "tools/call",
+  })).status, 401);
+  assert.equal((await request("POST", "/api/mcp/connect", undefined, undefined, {})).status, 401);
+  assert.equal((await request("POST", "/mcp", viewerId, tenantA, {
+    jsonrpc: "2.0", id: 1, method: "tools/call",
+  })).status, 403);
   assert.equal((await request("GET", "/api/layouts/sections/delivery", undefined, tenantA)).status, 401);
   assert.equal((await request("PUT", "/api/layouts/sections/delivery", undefined, tenantA, { widgets: [] })).status, 401);
   assert.equal((await request("DELETE", "/api/layouts/sections/delivery", undefined, tenantA)).status, 401);
@@ -244,5 +249,23 @@ test("HTTP auth, admin authorization, tenant isolation, reset, and generic CRUD 
   const guest = await fetch(`${baseUrl}/api/layouts/sections/delivery`, {
     headers: { "x-config-id": tenantA, cookie: "chat_uid=guest-attacker" },
   });
-  assert.equal(guest.status, 401);
+
+  const expectedCapabilities = [
+    [undefined, null, false, false, false],
+    [viewerId, "viewer", false, false, false],
+    [editorId, "editor", true, false, false],
+    [adminId, "admin", true, true, false],
+    [platformAdminId, null, false, false, true],
+  ] as const;
+    assert.equal((await request("POST", "/api/white-label/search-company", user, tenantA, {
+      query: "",
+    })).status, expected, String(user));
+  }
+  assert.equal((await request("POST", "/api/white-label/search-company", platformAdminId, undefined, {
+    query: "",
+  })).status, 400, "platform admin should reach route validation without tenant membership");
 });
+
+    const expected = user ? 403 : 401;
+
+    const response = await request("GET", "/api/auth/capabilities", user, tenantA);

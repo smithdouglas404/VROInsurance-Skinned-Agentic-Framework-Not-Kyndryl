@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { tenantFetch } from '@/lib/queryClient';
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import { RouteBreadcrumb } from '@/components/RouteBreadcrumb';
@@ -174,7 +175,7 @@ export default function ProjectIngestionPage() {
   }, [setPageContext]);
 
   useEffect(() => {
-    fetch('/api/templates')
+    tenantFetch('/api/templates')
       .then(res => res.json())
       .then(data => {
         setAvailableTemplates(data.templates || []);
@@ -214,7 +215,7 @@ export default function ProjectIngestionPage() {
     setIsProcessing(true);
     
     try {
-      const res = await fetch(`/api/templates/${encodeURIComponent(templateName)}`);
+      const res = await tenantFetch(`/api/templates/${encodeURIComponent(templateName)}`);
       const data = await res.json();
       setProjectData(data);
       setTimeout(() => {
@@ -247,7 +248,7 @@ export default function ProjectIngestionPage() {
     setAgentCascadeIndex(0);
     
     try {
-      const response = await fetch('/api/projects/ingest', {
+      const response = await tenantFetch('/api/projects/ingest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(projectData)

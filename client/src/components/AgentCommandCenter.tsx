@@ -37,6 +37,8 @@ import { TraceabilityDrawer } from '@/components/TraceabilityDrawer';
 import { usePMOProjects } from '@/hooks/usePortfolioData';
 import { AIChat } from '@/components/AIChat';
 import type { AIChatPageContext, AgentCascadeIds } from '@/hooks/useAIChat';
+import { useCapabilities } from '@/hooks/use-capabilities';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface RiskIntervention {
   id: string;
@@ -153,6 +155,7 @@ interface AgentCommandCenterProps {
 }
 
 export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterProps) {
+  const { canEdit } = useCapabilities();
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [interventions, setInterventions] = useState<RiskIntervention[]>([]);
   const [selectedIntervention, setSelectedIntervention] = useState<RiskIntervention | null>(null);
@@ -177,7 +180,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   // Fetch interventions from database
   const fetchInterventions = useCallback(async () => {
     try {
-      const response = await fetch('/api/interventions');
+      const response = await tenantFetch('/api/interventions');
       if (response.ok) {
         const data = await response.json();
         const dbInterventions = data.interventions || [];
@@ -242,6 +245,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
   }, [isDiscussionPlaying, discussionIndex]);
 
   const handleApproveIntervention = useCallback(async (id: string) => {
+    if (!canEdit) return;
     setProcessingId(id);
     const intervention = interventions.find(i => i.id === id);
     
@@ -296,9 +300,10 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
       projectName: intervention.projectName,
       componentSource: 'AgentCommandCenter'
     });
-  }, [interventions, selectedIntervention, showConfirmation]);
+  }, [canEdit, interventions, selectedIntervention, showConfirmation]);
 
   const handleDismissIntervention = useCallback(async (id: string) => {
+    if (!canEdit) return;
     const intervention = interventions.find(i => i.id === id);
     
     if (intervention) {
@@ -340,7 +345,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
       projectName: intervention?.projectName,
       componentSource: 'AgentCommandCenter'
     });
-  }, [interventions, selectedIntervention, showConfirmation]);
+  }, [canEdit, interventions, selectedIntervention, showConfirmation]);
 
   const handleAgentCascadeChat = (_cascade: AgentCascadeIds, _convId: number | null) => {
     fetchInterventions();
@@ -641,7 +646,7 @@ export function AgentCommandCenter({ onNavigateToProject }: AgentCommandCenterPr
                       </div>
 
                       {/* Actions */}
-                      {selectedIntervention.status === 'pending' && (
+                      {selectedIntervention.status === 'pending' && canEdit && (
                         <div className="flex gap-2 pt-2">
                           <Button
                             variant="outline"

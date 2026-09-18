@@ -1901,8 +1901,8 @@ export type InsertUserRole = z.infer<typeof insertUserRoleSchema>;
 export type UserRole = typeof userRoles.$inferSelect;
 
 // Tenant membership is intentionally separate from the legacy global role.
-// Security-sensitive tenant writes must use this table, not the demo-oriented
-// role middleware which currently grants anonymous admin access.
+// Tenant writes use this membership table. Legacy global roles authorize only
+// platform administration and never imply membership in an arbitrary tenant.
 export const tenantUserRoles = pgTable("tenant_user_roles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   configId: text("config_id").notNull(),
@@ -2846,4 +2846,3 @@ export const aiResponseCache = pgTable("ai_response_cache", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 export type AiResponseCache = typeof aiResponseCache.$inferSelect;
-

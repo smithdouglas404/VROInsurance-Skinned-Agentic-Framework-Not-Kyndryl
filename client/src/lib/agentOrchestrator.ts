@@ -5,6 +5,7 @@ import { notifyAction } from './backgroundAgentMonitor';
 import { EXPANDED_PMO_PROJECTS } from './unifiedMetrics';
 import { emitAgentIntervention, NewIntervention } from './commandCenterBridge';
 import { initializeDefaultThresholds, simulateMetricChange } from './reactiveMetricMonitor';
+import { tenantFetch } from './queryClient';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -254,7 +255,7 @@ export function recordMemory(
     notifyAction(agentId, actionType, targetName);
   }
   
-  fetch('/api/agents/memory', {
+  tenantFetch('/api/agents/memory', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -292,7 +293,7 @@ export function learnPattern(
     existing.confidence = Math.min(0.95, existing.confidence + 0.05);
     existing.lastObserved = new Date();
     
-    fetch('/api/agents/patterns', {
+    tenantFetch('/api/agents/patterns', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -330,7 +331,7 @@ export function learnPattern(
   
   patternStore.push(pattern);
   
-  fetch('/api/agents/patterns', {
+  tenantFetch('/api/agents/patterns', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -548,8 +549,8 @@ async function loadPersistedData(): Promise<void> {
   
   try {
     const [memoryRes, patternsRes] = await Promise.all([
-      fetch('/api/agents/memory?limit=100'),
-      fetch('/api/agents/patterns')
+      tenantFetch('/api/agents/memory?limit=100'),
+      tenantFetch('/api/agents/patterns')
     ]);
     
     if (memoryRes.ok) {

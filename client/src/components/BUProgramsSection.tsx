@@ -23,6 +23,7 @@ import { LineChart, Line, ResponsiveContainer, Tooltip, AreaChart, Area, XAxis, 
 import { formatValueInMillions } from "@/lib/formatters";
 import { formatRecordedBudget, normalizeProjectBudget } from "@shared/projectBudget";
 import { getProjectStatus } from "@shared/projectStatus";
+import { tenantFetch } from "@/lib/queryClient";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -1091,7 +1092,7 @@ function AlertBannerWithNavigation({
   useEffect(() => {
     const findIntervention = async () => {
       try {
-        const response = await fetch('/api/interventions');
+        const response = await tenantFetch('/api/interventions');
         if (response.ok) {
           const interventions = await response.json();
           // Map alert agent name to agent ID for matching

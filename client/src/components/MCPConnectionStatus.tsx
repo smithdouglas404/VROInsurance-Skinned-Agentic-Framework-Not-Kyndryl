@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Network, CheckCircle2, XCircle, RefreshCw, Server, ArrowLeftRight, Clock, Loader2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tenantFetch } from "@/lib/queryClient";
 
 interface MCPStatus {
   configured: boolean;
@@ -41,7 +42,7 @@ export function MCPConnectionStatus() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/mcp/connect", {
+      const res = await tenantFetch("/api/mcp/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ openProjectUrl: opUrl, apiKey: opKey }),
@@ -64,7 +65,7 @@ export function MCPConnectionStatus() {
 
   const testToolMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/mcp", {
+      const res = await tenantFetch("/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

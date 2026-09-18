@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
+import { useCapabilities } from "./use-capabilities";
 
 async function fetchUser(): Promise<User | null> {
   const response = await fetch("/api/auth/user", {
@@ -23,6 +24,7 @@ async function logout(): Promise<void> {
 
 export function useAuth() {
   const queryClient = useQueryClient();
+  const capabilities = useCapabilities();
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     queryFn: fetchUser,
@@ -39,8 +41,14 @@ export function useAuth() {
 
   return {
     user,
-    isLoading,
-    isAuthenticated: !!user,
+    isLoading: isLoading || capabilities.isLoading,
+    isAuthenticated: capabilities.isAuthenticated,
+    role: capabilities.role,
+    canEdit: capabilities.canEdit,
+    canAdmin: capabilities.canAdmin,
+    canManagePlatform: capabilities.canManagePlatform,
+    permissions: capabilities.permissions,
+    login: () => { window.location.href = "/api/login"; },
     logout: logoutMutation.mutate,
     isLoggingOut: logoutMutation.isPending,
   };

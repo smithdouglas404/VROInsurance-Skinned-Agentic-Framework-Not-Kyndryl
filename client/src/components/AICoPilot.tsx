@@ -8,6 +8,7 @@ import { EntityDrilldown, AgentType } from '@/lib/dataHub';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { MessageParts } from '@/components/agent-first/MessageParts';
+import { tenantFetch } from '@/lib/queryClient';
 
 interface AICoPilotProps {
   drilldown: EntityDrilldown;
@@ -187,7 +188,7 @@ function AgentCard({
     async function fetchInsights() {
       setIsLoading(true);
       try {
-        const response = await fetch('/api/copilot/analyze', {
+        const response = await tenantFetch('/api/copilot/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

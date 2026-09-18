@@ -1,14 +1,16 @@
 import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap, Bot } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, ShieldCheck, Zap, Bot, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import defaultHeroImage from "@assets/generated_images/default_hero_background.png";
+import { useCapabilities } from "@/hooks/use-capabilities";
 
 export default function Home() {
   const [, navigate] = useLocation();
   const config = useCompanyConfig();
+  const capabilities = useCapabilities();
 
   const heroImage = config.heroImageUrl || defaultHeroImage;
   const tagline = config.tagline || "Enterprise Portfolio Agentic Framework";
@@ -23,6 +25,11 @@ export default function Home() {
             <CompanyLogo size="md" className="cursor-pointer" />
           </Link>
         </div>
+        {!capabilities.isLoading && !capabilities.isAuthenticated && (
+          <Button asChild size="sm" variant="outline">
+            <a href="/api/login" data-testid="home-sign-in"><LogIn className="mr-2 h-4 w-4" />Sign in</a>
+          </Button>
+        )}
       </header>
 
       <section className="relative min-h-screen flex items-center overflow-hidden pt-16">

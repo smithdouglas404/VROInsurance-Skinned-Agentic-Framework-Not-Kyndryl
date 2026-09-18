@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { tenantFetch } from "@/lib/queryClient";
 
 export interface Notification {
   id: string;
@@ -40,7 +41,7 @@ export function useMarkNotificationRead() {
   
   return useMutation({
     mutationFn: async (id: string) => {
-      const response = await fetch(`/api/notifications/${id}/read`, {
+      const response = await tenantFetch(`/api/notifications/${id}/read`, {
         method: "POST",
       });
       if (!response.ok) {
@@ -59,7 +60,7 @@ export function useMarkAllNotificationsRead() {
   
   return useMutation({
     mutationFn: async () => {
-      const response = await fetch("/api/notifications/read-all", {
+      const response = await tenantFetch("/api/notifications/read-all", {
         method: "POST",
       });
       if (!response.ok) {
@@ -78,7 +79,7 @@ export function useDismissNotification() {
   
   return useMutation({
     mutationFn: async (id: string) => {
-      const response = await fetch(`/api/notifications/${id}`, {
+      const response = await tenantFetch(`/api/notifications/${id}`, {
         method: "DELETE",
       });
       if (!response.ok) {
@@ -105,7 +106,7 @@ export function useCreateNotification() {
       sourceId?: string;
       actionUrl?: string;
     }) => {
-      const response = await fetch("/api/notifications", {
+      const response = await tenantFetch("/api/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(notification),
