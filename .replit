@@ -37,6 +37,7 @@ PORT = "5000"
 deploymentTarget = "vm"
 build = ["npm", "run", "build"]
 run = ["bash", "start-prod.sh"]
+ignorePorts = false
 
 [workflows]
 runButton = "Project"
