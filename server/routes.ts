@@ -17,6 +17,13 @@ import {
   OperationalSnapshotServiceNotFoundError,
 } from "./operationalSnapshot";
 import { invalidateConfigCache, excludeTestTenants } from "./storage";
+import { registerCoPilotRoutes } from "./copilot";
+import { registerAdminSeedRoutes } from "./adminSeedRoutes";
+import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
+import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
+import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
+import { layoutComposeRunner } from "./layoutCompose";
+import { createAnthropic } from "@ai-sdk/anthropic";
 
 const applyingConfigs = new Set<string>();
 let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;

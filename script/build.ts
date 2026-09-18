@@ -1,6 +1,7 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
+import { execFileSync } from "node:child_process";
 
 // server deps to bundle to reduce openat(2) syscalls
 // which helps cold start times
@@ -58,6 +59,11 @@ const browserOnlyPackages = [
 ];
 
 async function buildAll() {
+  // esbuild transpiles unresolved identifiers without reporting type errors.
+  // Fail before producing a publishable bundle if a merge removed an import.
+  console.log("checking TypeScript before production build...");
+  execFileSync("npm", ["run", "check"], { stdio: "inherit" });
+
   await rm("dist", { recursive: true, force: true });
 
   console.log("building client...");
