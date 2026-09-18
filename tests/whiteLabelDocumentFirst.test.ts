@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 
-test("document-first onboarding bypasses unmatched company search and keeps upload errors retryable", async () => {
+test("document-first onboarding reconnects to persisted analysis and advances only when completed", async () => {
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
     url: "http://localhost/white-label",
     pretendToBeVisual: true,
@@ -25,7 +25,9 @@ test("document-first onboarding bypasses unmatched company search and keeps uplo
   const { default: Wizard } = await import("../client/src/pages/WhiteLabelWizardPage");
   const calls: string[] = [];
   const originalFetch = globalThis.fetch;
-  let failUpload = true;
+  let statusChecks = 0;
+  let uploadCalls = 0;
+  let retried = false;
   const research = {
     companyName: "Pacific Life", industry: "Insurance", divisions: [], projects: [],
     questions: [], brandColors: {}, strategicPlan: {}, sources: [], employees: 0,
@@ -40,17 +42,44 @@ test("document-first onboarding bypasses unmatched company search and keeps uplo
       return Response.json({ candidates: [{ name: "Unrelated Public Company", source: "FMP" }] });
     }
     if (url.endsWith("/upload-documents")) {
+      uploadCalls++;
       const body = options!.body as FormData;
       assert.equal(body.get("configId"), "document-test-config");
       assert.equal(body.getAll("documents").length, 1);
-      return failUpload
-        ? Response.json({ error: "Could not read report. Please retry." }, { status: 422 })
-        : Response.json({ configId: "document-test-config", updatedResearch: research });
+      // Simulate a connection dropping after the server accepted and saved the
+      // upload. The client must query status, not submit the files again.
+      throw new TypeError("connection reset");
+    }
+    if (url.includes("/document-analysis/document-test-config")) {
+      if (options?.method === "POST") {
+        retried = true;
+        return Response.json({ job: {
+          id: "analysis-job-retry", configId: "document-test-config", status: "queued",
+          phase: "Retry queued", progressPercent: 0, errorMessage: null, retryable: false,
+        } });
+      }
+      if (uploadCalls === 0) return Response.json({ job: null });
+      statusChecks++;
+      const completed = retried;
+      const failed = !retried && statusChecks >= 2;
+      return Response.json({ job: {
+        id: completed ? "analysis-job-retry" : "analysis-job", configId: "document-test-config",
+        status: completed ? "completed" : failed ? "failed" : "running",
+        phase: completed ? "Complete" : failed ? "Analysis interrupted" : "Extracting annual report",
+        progressPercent: completed ? 100 : 45,
+        errorMessage: failed ? "AI provider disconnected" : null, retryable: failed,
+        ...(completed ? { result: { updatedResearch: research, newQuestions: [], uploadedFiles: ["annual.pdf"], totalFileCount: 1 } } : {}),
+      } });
     }
     if (url.includes("/uploaded-files/")) return Response.json({ files: [] });
     return Response.json([]);
   };
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
   const root = createRoot(dom.window.document.getElementById("root")!);
   const pause = () => new Promise(resolve => setTimeout(resolve, 80));
   const find = (id: string) => dom.window.document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
@@ -86,12 +115,23 @@ test("document-first onboarding bypasses unmatched company search and keeps uplo
       await pause();
     });
     assert.equal((find("button-step2-next") as HTMLButtonElement).disabled, false);
-    await click("button-step2-next");
-    assert.ok(dom.window.document.querySelector('[role="alert"]')?.textContent?.includes("Please retry"));
-    assert.ok(find("text-step2-title"), "Upload failure must not advance the wizard");
-    assert.ok(dom.window.document.body.textContent?.includes("annual.pdf"), "Selected report remains for retry");
-    failUpload = false;
-    await click("button-step2-next");
+    await act(async () => {
+      const submit = find("button-step2-next");
+      submit.click();
+      submit.click();
+      await pause();
+    });
+    await act(pause);
+    assert.ok(find("document-analysis-progress"), "Client reconnects to the accepted background job");
+    assert.equal(uploadCalls, 1, "Synchronous double submit and disconnect never re-upload files");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)); });
+    await act(pause);
+    assert.ok(find("button-retry-document-analysis"), "A retryable failed job exposes saved-document retry");
+    assert.ok(dom.window.document.body.textContent?.includes("AI provider disconnected"));
+    await click("button-retry-document-analysis");
+    assert.equal(uploadCalls, 1, "Retry starts analysis from saved documents without multipart upload");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)); });
+    await act(pause);
     assert.ok(find("text-step3-title"), "Successful analysis advances to review");
     assert.equal(find("button-upload-docs-prompt"), null, "Saved report is recognized in review");
   } finally {

@@ -1,6 +1,24 @@
 import { DOCUMENT_SIZE_ERROR, validateDocumentUploads } from "@shared/documentUpload";
+import type { PublicDocumentAnalysisJob } from "@shared/documentAnalysis";
+export type { PublicDocumentAnalysisJob } from "@shared/documentAnalysis";
 
-export async function uploadWhiteLabelDocuments(files: File[], configId?: string | null) {
+export interface DocumentAnalysisResponse {
+  job: PublicDocumentAnalysisJob;
+}
+
+export interface DocumentAnalysisStatusResponse {
+  job: PublicDocumentAnalysisJob | null;
+}
+
+async function readError(res: Response, fallback: string) {
+  const data = await res.json().catch(() => ({}));
+  return data.error || data.message || fallback;
+}
+
+export async function uploadWhiteLabelDocuments(
+  files: File[],
+  configId?: string | null,
+): Promise<DocumentAnalysisResponse> {
   const error = validateDocumentUploads(files);
   if (error) throw new Error(error);
   const formData = new FormData();
@@ -8,10 +26,23 @@ export async function uploadWhiteLabelDocuments(files: File[], configId?: string
   if (configId) formData.append("configId", configId);
   const res = await fetch("/api/white-label/upload-documents", { method: "POST", body: formData });
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || data.message || (res.status === 413
+    throw new Error(await readError(res, res.status === 413
       ? DOCUMENT_SIZE_ERROR
       : "Document upload failed. Please check that the files are readable PDFs or PPTX presentations and try again."));
   }
+  return res.json();
+}
+
+export async function getWhiteLabelDocumentAnalysis(configId: string): Promise<DocumentAnalysisStatusResponse> {
+  const res = await fetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}`);
+  if (!res.ok) throw new Error(await readError(res, "Could not check document analysis status."));
+  return res.json();
+}
+
+export async function retryWhiteLabelDocumentAnalysis(configId: string): Promise<DocumentAnalysisResponse> {
+  const res = await fetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}/retry`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(await readError(res, "Could not retry document analysis."));
   return res.json();
 }

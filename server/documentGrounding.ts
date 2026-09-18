@@ -432,7 +432,8 @@ const GroupSegmentSchema = z.object({
 
 export async function extractGroundedFacts(
   companyName: string,
-  documentTexts: Array<{ filename: string; text: string }>
+  documentTexts: Array<{ filename: string; text: string }>,
+  checkpoints?: import("./groundingCheckpoints").GroundingCheckpoints,
 ): Promise<GroundedFacts> {
   if (!documentTexts.length) {
     throw new Error("No documents provided for grounding extraction");
@@ -464,6 +465,8 @@ export async function extractGroundedFacts(
     }
   }
   const scanChunks = chunks.slice(0, MAX_TOTAL_CHUNKS);
+  const { checkpointGroundingWindow, settleGroundingGroups } = await import("./groundingCheckpoints");
+  let completedWindows = 0;
   console.log(`[grounding] scanning ${scanChunks.length} window(s) across ${documentTexts.length} document(s) for ${companyName}`);
 
   // Dedupe key for a row: lower-cased value of its first identifying string
@@ -545,6 +548,9 @@ Only extract facts EXPLICITLY stated in THIS window of the document. If this win
       }
     }
     console.error(`[grounding] group "${label}" window ${chunk.idx}/${chunk.total} gave up: ${lastErr?.message || "unknown error"}`);
+    if (checkpoints) {
+      throw new Error(`Report grounding failed for ${label}, ${chunk.filename} window ${chunk.idx}: ${lastErr?.message || "unknown error"}. Completed scans are saved; retry to continue.`);
+    }
     return empty;
   }
 
@@ -557,8 +563,15 @@ Only extract facts EXPLICITLY stated in THIS window of the document. If this win
     empty: z.infer<T>,
   ): Promise<z.infer<T>> {
     let acc: any = structuredClone(empty);
-    for (const chunk of scanChunks) {
-      const res = await runGroupOnChunk(label, schema, guidance, empty, chunk);
+    for (const [chunkIndex, chunk] of scanChunks.entries()) {
+      const res = await checkpointGroundingWindow(
+        checkpoints,
+        `${label}:${chunkIndex}`,
+        () => runGroupOnChunk(label, schema, guidance, empty, chunk),
+        value => schema.parse(value),
+      );
+      completedWindows += 1;
+      await checkpoints?.onProgress?.(completedWindows, scanChunks.length * 5);
       acc = mergeGroup(acc, res);
     }
     return acc;
@@ -568,7 +581,7 @@ Only extract facts EXPLICITLY stated in THIS window of the document. If this win
   // sequentially internally), so peak in-flight calls = 5 (one per group) — a
   // tiny memory footprint but ~5x less wall-clock than scanning groups one after
   // another. A 10-K's 30 windows-worth of calls otherwise runs ~1h sequentially.
-  const [profile, financial, strategy, risk, segments] = await Promise.all([
+  const [profile, financial, strategy, risk, segments] = await settleGroundingGroups([
     scanGroup("profile", GroupProfileSchema,
       `- executives: title (e.g. "CEO"), name, since (year), sourceQuote. Include the FULL leadership team — group officers AND business/segment leaders (e.g. "President, North America").\n- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic`,
       { executives: [], companyFacts: {}, executiveQuotes: [] }),

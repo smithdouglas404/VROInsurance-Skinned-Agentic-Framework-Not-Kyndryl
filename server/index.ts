@@ -9,6 +9,7 @@ import { storage, warmCurrencyCache, bootstrapStorage } from "./storage";
 import { setupWebSocket } from "./websocket";
 import { log } from "./log";
 import { seedAllData } from "./seedData";
+import { startDocumentAnalysisWorker } from "./documentAnalysisJobs";
 
 const app = express();
 const httpServer = createServer(app);
@@ -67,6 +68,9 @@ app.use((req, res, next) => {
 (async () => {
   registerMCPServer(app);
   await registerRoutes(httpServer, app);
+  startDocumentAnalysisWorker().catch((e: any) => {
+    log(`Document analysis worker failed to start: ${e.message}`);
+  });
 
   await warmCurrencyCache();
 

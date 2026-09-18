@@ -6,7 +6,7 @@ import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
 import { parsePolicyDocument, extractPolicyMetadata, generateLifecycleInsight } from "./anthropic";
 import { suggestCeoPriorityTags } from "./ceoPriorityTagSuggester";
-import { researchCompany, analyzeUploadedDocuments, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
+import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateImportPayload } from "./whiteLabelWizard";
 import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
@@ -19,35 +19,6 @@ import {
 import { invalidateConfigCache, excludeTestTenants } from "./storage";
 
 const applyingConfigs = new Set<string>();
-async function safeAutoReapply(configId: string): Promise<{ reapplied: boolean; error?: string }> {
-  if (applyingConfigs.has(configId)) {
-    console.log(`[WhiteLabel] Config ${configId} apply already in progress — skipping concurrent reapply`);
-    return { reapplied: false, error: "Apply already in progress" };
-  }
-  applyingConfigs.add(configId);
-  try {
-    console.log(`[WhiteLabel] Auto-reapplying config ${configId} with updated research data...`);
-    await applyWhiteLabel(configId);
-    console.log(`[WhiteLabel] Auto-reapply complete for ${configId}`);
-    return { reapplied: true };
-  } catch (err: any) {
-    console.error(`[WhiteLabel] Auto-reapply failed for ${configId}:`, err.message);
-    return { reapplied: false, error: err.message };
-  } finally {
-    applyingConfigs.delete(configId);
-  }
-}
-import { registerCoPilotRoutes } from "./copilot";
-import { registerAdminSeedRoutes } from "./adminSeedRoutes";
-import { buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol, askPM } from "./askPM";
-import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIMessage, type TextStreamPart, type ToolSet } from "ai";
-import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
-import { layoutComposeRunner } from "./layoutCompose";
-import { getAnthropic } from "./aiModels";
-import { createAnthropic } from "@ai-sdk/anthropic";
-
-// Direct Anthropic client for streaming widgets - bypasses CLI mode to use the API gateway
-// This ensures streaming endpoints always work with proper real-time streaming
 let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;
 function getStreamingAnthropic() {
   if (!_streamingAnthropic) {
@@ -68,6 +39,13 @@ import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
 import { uploadCompanyDocuments } from "./documentUpload";
+import {
+  acquireDocumentMutationGuard,
+  getDocumentAnalysisJob,
+  retryDocumentAnalysis,
+  safeAutoReapply,
+  submitDocumentAnalysis,
+} from "./documentAnalysisJobs";
 import { PDFParse } from "pdf-parse";
 import * as fs from "fs";
 import * as path from "path";
@@ -8665,108 +8643,38 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       }
 
       if (configId) {
-        const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
-        if (configs.length > 0) {
-          // Persist each newly uploaded file (append, do not replace)
-          for (const doc of newlyParsed) {
-            // A failed analysis can be retried without duplicating persisted sources.
-            const [saved] = await db.select({ id: uploadedDocumentFiles.id }).from(uploadedDocumentFiles)
-              .where(and(eq(uploadedDocumentFiles.configId, configId), eq(uploadedDocumentFiles.filename, doc.filename), eq(uploadedDocumentFiles.text, doc.text)));
-            if (saved) continue;
-            await db.insert(uploadedDocumentFiles).values({
-              configId,
-              filename: doc.filename,
-              text: doc.text,
-              fileSize: doc.fileSize,
-              pageCount: doc.pageCount,
-            });
-          }
-
-          // Re-load ALL accumulated files for this config (existing + new) for grounding
-          const allFiles = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
-          const allDocumentTexts = allFiles.map(f => ({ filename: f.filename, text: f.text }));
-
-          console.log(`[Upload] Config ${configId}: ${newlyParsed.length} new file(s), ${allDocumentTexts.length} total file(s) for grounding`);
-
-          const existingResearch = JSON.parse(configs[0].aiResearchData || "{}");
-          const result = await analyzeUploadedDocuments(configs[0].companyName, existingResearch, allDocumentTexts);
-          if (!result.updatedResearch || !Array.isArray(result.updatedResearch.divisions) || !Array.isArray(result.updatedResearch.projects)) {
-            return res.status(422).json({ error: "The report analysis did not return a complete company structure. Your documents are saved; please retry the analysis." });
-          }
-          result.updatedResearch.companyName = configs[0].companyName;
-
-          await db.update(whiteLabelConfigs)
-            .set({
-              aiResearchData: JSON.stringify(result.updatedResearch),
-              ...(configs[0].status === "document-draft" ? { status: "researched" } : {}),
-              uploadedDocuments: JSON.stringify(allDocumentTexts.map(d => d.filename)),
-              updatedAt: new Date(),
-            })
-            .where(eq(whiteLabelConfigs.id, configId));
-
-          // Document Grounding: extract authoritative facts from ALL uploaded PDFs
-          let groundedFacts;
-          let groundingError;
-          try {
-            const { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, carryOverDeckFacts } = await import("./documentGrounding");
-            const prevFacts = await getGroundedFacts(configId);
-            groundedFacts = await extractGroundedFacts(configs[0].companyName, allDocumentTexts);
-            // Re-grounding rebuilds the facts blob — carry the cached qbrDeck
-            // over so it isn't silently dropped (the refresh below decides
-            // whether it must actually be re-extracted).
-            carryOverDeckFacts(prevFacts, groundedFacts);
-            await saveGroundedFacts(configId, groundedFacts);
-            console.log(`[Grounding] Extracted from ${allDocumentTexts.length} doc(s): ${groundedFacts.executives.length} executives, ${groundedFacts.financialKpis.length} KPIs, ${groundedFacts.policies.length} policies, ${groundedFacts.climateMetrics.length} climate metrics, ${groundedFacts.enterpriseRisks.length} enterprise risks for ${configs[0].companyName}`);
-          } catch (groundErr: any) {
-            groundingError = groundErr.message;
-            console.error(`[Grounding] Failed to extract grounded facts: ${groundErr.message}`);
-          }
-
-          // QBR deck refresh: if a newly uploaded pptx looks like a QBR-style
-          // strategy deck, refresh grounded_facts.qbrDeck from it (no-op with
-          // zero AI spend when the deck content is unchanged; a failed
-          // extraction flags the cached facts stale instead of losing them).
-          // Runs AFTER saveGroundedFacts above so its write isn't clobbered.
-          let qbrRefresh;
-          for (const doc of newlyParsed) {
-            const slides = newPptxSlides.get(doc.filename);
-            if (!slides || slides.length === 0) continue;
-            const { isQbrStyleDeck, refreshQbrDeckFacts } = await import("./qbrDeckRefresh");
-            if (!isQbrStyleDeck(doc.filename, doc.text)) continue;
-            try {
-              qbrRefresh = await refreshQbrDeckFacts(configId, doc.filename, slides, configs[0].companyName);
-            } catch (qErr: any) {
-              console.error(`[QBR-refresh] failed for ${doc.filename}: ${qErr.message}`);
-              qbrRefresh = { refreshed: false, reason: qErr.message };
-            }
-          }
-
-          let reapplyResult;
-          if (configs[0].appliedAt && req.body?.triggerReapply === true) {
-            reapplyResult = await safeAutoReapply(configId);
-          } else if (configs[0].appliedAt) {
-            reapplyResult = { reapplied: false, skipped: "auto-reapply disabled — pass triggerReapply:true or use the admin Re-run Research button" } as any;
-          }
-
-          return res.json({
-            configId,
-            updatedResearch: result.updatedResearch,
-            newQuestions: result.newQuestions,
-            groundedFacts,
-            groundingError,
-            qbrRefresh,
-            reapplyResult,
-            uploadedFiles: allDocumentTexts.map(d => d.filename),
-            totalFileCount: allDocumentTexts.length,
-          });
-        }
-        return res.status(404).json({ error: "Company setup was not found. Please return to the Company step." });
+        const documents = newlyParsed.map(doc => ({
+          ...doc,
+          slides: newPptxSlides.get(doc.filename),
+        }));
+        const triggerReapply = req.body?.triggerReapply === true
+          || req.body?.triggerReapply === "true";
+        const job = await submitDocumentAnalysis(configId, documents, triggerReapply);
+        return res.status(job.status === "completed" ? 200 : 202).json({ job });
       }
 
       res.json({ documentTexts: newlyParsed.map(d => ({ filename: d.filename, length: d.text.length })) });
     } catch (error: any) {
       console.error("Document upload error:", error);
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/white-label/document-analysis/:configId", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const job = await getDocumentAnalysisJob(req.params.configId);
+      res.json({ job });
+    } catch (error: any) {
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/white-label/document-analysis/:configId/retry", requireRole('admin', 'editor'), async (req, res) => {
+    try {
+      const job = await retryDocumentAnalysis(req.params.configId);
+      res.status(202).json({ job });
+    } catch (error: any) {
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
     }
   });
 
@@ -8790,8 +8698,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   // Delete a single uploaded file (and re-run grounding from remaining files)
   app.delete("/api/white-label/uploaded-files/:configId/:fileId", requireRole('admin', 'editor'), async (req, res) => {
+    let releaseMutation: (() => Promise<void>) | undefined;
     try {
       const { configId, fileId } = req.params;
+      releaseMutation = await acquireDocumentMutationGuard(configId);
       await db.delete(uploadedDocumentFiles)
         .where(and(eq(uploadedDocumentFiles.id, fileId), eq(uploadedDocumentFiles.configId, configId)));
 
@@ -8826,13 +8736,17 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       res.json({ success: true, remainingFiles: filenames, groundedFacts });
     } catch (error: any) {
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    } finally {
+      await releaseMutation?.();
     }
   });
 
   app.patch("/api/white-label/config/:id", requireRole('admin', 'editor'), async (req, res) => {
+    let releaseMutation: (() => Promise<void>) | undefined;
     try {
       const { id } = req.params;
+      releaseMutation = await acquireDocumentMutationGuard(id);
       const updates: any = { updatedAt: new Date() };
       
       if (req.body.userAnswers) updates.userAnswers = req.body.userAnswers;
@@ -8875,7 +8789,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({ success: true, reapplyResult });
     } catch (error: any) {
       console.error("Config update error:", error);
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    } finally {
+      await releaseMutation?.();
     }
   });
 
@@ -8891,8 +8807,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   app.post("/api/white-label/extract-grounded/:id", requireRole('admin', 'editor'), async (req, res) => {
+    let releaseMutation: (() => Promise<void>) | undefined;
     try {
       const configId = req.params.id;
+      releaseMutation = await acquireDocumentMutationGuard(configId);
       const cfgRows = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
       if (!cfgRows.length) return res.status(404).json({ error: "Config not found" });
 
@@ -8916,7 +8834,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({ success: true, facts, overridden: overrideResult.overridden, inserted: insertResult.inserted });
     } catch (error: any) {
       console.error("Extract grounded error:", error);
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    } finally {
+      await releaseMutation?.();
     }
   });
 
@@ -9012,7 +8932,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   app.delete("/api/white-label/configs/:id", requireRole('admin', 'editor'), async (req, res) => {
+    let releaseMutation: (() => Promise<void>) | undefined;
     try {
+      releaseMutation = await acquireDocumentMutationGuard(req.params.id);
       const result = await deleteWhiteLabelConfig(req.params.id);
       res.json(result);
     } catch (error: any) {
@@ -9020,7 +8942,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (error.message === "Config not found") {
         return res.status(404).json({ error: "Config not found" });
       }
-      res.status(500).json({ error: error.message });
+      res.status(error.statusCode || error.status || 500).json({ error: error.message });
+    } finally {
+      await releaseMutation?.();
     }
   });
 

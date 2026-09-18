@@ -1,7 +1,12 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
-import { uploadWhiteLabelDocuments } from "@/lib/documentUpload";
+import {
+  getWhiteLabelDocumentAnalysis,
+  retryWhiteLabelDocumentAnalysis,
+  uploadWhiteLabelDocuments,
+  type PublicDocumentAnalysisJob,
+} from "@/lib/documentUpload";
 import { DOCUMENT_MAX_SIZE_MB, DOCUMENT_MAX_FILES } from "@shared/documentUpload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -117,6 +122,9 @@ const STEPS = [
   { id: 5, label: "Apply", icon: Rocket, description: "Build your dashboard" },
 ];
 
+const DOCUMENT_CONFIG_STORAGE_KEY = "white-label-wizard-document-config-id";
+const DOCUMENT_COMPLETION_STORAGE_PREFIX = "white-label-document-analysis-completed:";
+
 export default function WhiteLabelWizardPage() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -127,10 +135,36 @@ export default function WhiteLabelWizardPage() {
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [hasSavedDocuments, setHasSavedDocuments] = useState(false);
   const [research, setResearch] = useState<ResearchResult | null>(null);
-  const [configId, setConfigId] = useState<string | null>(null);
+  const [configId, setConfigId] = useState<string | null>(() => {
+    try { return window.localStorage.getItem(DOCUMENT_CONFIG_STORAGE_KEY); } catch { return null; }
+  });
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
   const [applyProgress, setApplyProgress] = useState(0);
   const [applyStatus, setApplyStatus] = useState("");
+  const uploadSubmissionRef = useRef(false);
+  const handledDocumentJobRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!configId) return;
+    handledDocumentJobRef.current = null;
+    try { window.localStorage.setItem(DOCUMENT_CONFIG_STORAGE_KEY, configId); } catch {}
+  }, [configId]);
+
+  useEffect(() => {
+    if (!configId) return;
+    let cancelled = false;
+    fetch(`/api/white-label/config/${configId}`).then(async res => {
+      if (!res.ok || cancelled) return;
+      const cfg = await res.json();
+      if (cancelled) return;
+      if (cfg.companyName) setCompanyName(current => current || cfg.companyName);
+      if (cfg.aiResearchData) {
+        try { setResearch(current => current || JSON.parse(cfg.aiResearchData)); } catch {}
+      }
+      setStep(current => current === 0 ? 2 : current);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [configId]);
 
   const { data: existingConfigs = [], isLoading: loadingConfigs } = useQuery<WhiteLabelConfig[]>({
     queryKey: ["/api/white-label/configs"],
@@ -297,14 +331,76 @@ export default function WhiteLabelWizardPage() {
     },
   });
 
+  const { data: documentAnalysisData } = useQuery({
+    queryKey: ["/api/white-label/document-analysis", configId],
+    queryFn: () => getWhiteLabelDocumentAnalysis(configId!),
+    enabled: !!configId,
+    refetchInterval: query => {
+      const status = query.state.data?.job?.status;
+      return status === "queued" || status === "running" ? 1500 : false;
+    },
+    retry: 1,
+  });
+  const documentAnalysisJob = documentAnalysisData?.job || null;
+  const documentAnalysisActive = documentAnalysisJob?.status === "queued" || documentAnalysisJob?.status === "running";
+
+  useEffect(() => {
+    const job = documentAnalysisJob;
+    if (!job || job.configId !== configId || job.status !== "completed" || !job.result) return;
+    if (handledDocumentJobRef.current === job.id) return;
+    let persistedCompletion: string | null = null;
+    try { persistedCompletion = window.localStorage.getItem(`${DOCUMENT_COMPLETION_STORAGE_PREFIX}${configId}`); } catch {}
+    handledDocumentJobRef.current = job.id;
+    const result = job.result;
+    setHasSavedDocuments((result.totalFileCount || result.uploadedFiles?.length || 0) > 0);
+    if (persistedCompletion === job.id) return;
+
+    if (result.updatedResearch) {
+      const nextResearch = result.newQuestions
+        ? { ...result.updatedResearch, questions: result.newQuestions }
+        : result.updatedResearch;
+      setResearch(nextResearch);
+    } else if (result.newQuestions) {
+      setResearch(current => current ? { ...current, questions: result.newQuestions! } : current);
+    }
+    setUploadedFiles([]);
+    setStep(current => current === 2 && !!result.updatedResearch ? 3 : current);
+    try { window.localStorage.setItem(`${DOCUMENT_COMPLETION_STORAGE_PREFIX}${configId}`, job.id); } catch {}
+    queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
+    queryClient.invalidateQueries({ queryKey: ['/api/white-label/configs'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/white-label/active'] });
+  }, [documentAnalysisJob, configId, queryClient]);
+
   const uploadMutation = useMutation({
-    mutationFn: (files: File[]) => uploadWhiteLabelDocuments(files, configId),
+    mutationFn: async (files: File[]) => {
+      try {
+        return await uploadWhiteLabelDocuments(files, configId);
+      } catch (uploadError) {
+        // The request can disconnect after the server has safely accepted the
+        // files. Reconnect to that job; never automatically upload them again.
+        if (configId) {
+          try {
+            const current = await getWhiteLabelDocumentAnalysis(configId);
+            if (current.job) return { job: current.job };
+          } catch {}
+        }
+        throw uploadError;
+      }
+    },
     onSuccess: (data) => {
-      if (data.updatedResearch) setResearch(data.updatedResearch);
-      if (data.configId) setConfigId(data.configId);
       setHasSavedDocuments(true);
       setUploadedFiles([]);
-      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files'] });
+      queryClient.setQueryData(["/api/white-label/document-analysis", data.job.configId], data);
+      queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', data.job.configId] });
+    },
+    onSettled: () => { uploadSubmissionRef.current = false; },
+  });
+
+  const retryDocumentMutation = useMutation({
+    mutationFn: () => retryWhiteLabelDocumentAnalysis(configId!),
+    onSuccess: data => {
+      handledDocumentJobRef.current = null;
+      queryClient.setQueryData(["/api/white-label/document-analysis", data.job.configId], data);
     },
   });
 
@@ -322,6 +418,7 @@ export default function WhiteLabelWizardPage() {
     onSuccess: (data) => {
       setCompanyName(data.companyName);
       setConfigId(data.configId);
+      try { window.localStorage.setItem(DOCUMENT_CONFIG_STORAGE_KEY, data.configId); } catch {}
       setResearch(null);
       setHasSavedDocuments(false);
       uploadMutation.reset();
@@ -468,15 +565,17 @@ export default function WhiteLabelWizardPage() {
   };
 
   const handleUploadAndContinue = async () => {
+    if (uploadSubmissionRef.current || documentAnalysisActive) return;
     if (uploadedFiles.length > 0) {
+      uploadSubmissionRef.current = true;
       try {
-        const result = await uploadMutation.mutateAsync(uploadedFiles);
-        if (result?.updatedResearch) setResearch(result.updatedResearch);
+        await uploadMutation.mutateAsync(uploadedFiles);
       } catch {
         return; // Keep the report and error visible; never proceed after a failed upload.
       }
+      return; // Analysis continues on the server and completion advances to review.
     }
-    if (uploadedFiles.length > 0 || research) setStep(3);
+    if (research) setStep(3);
   };
 
   const activeConfigId = useMemo(() => {
@@ -497,6 +596,8 @@ export default function WhiteLabelWizardPage() {
   };
 
   const handleCreateNew = () => {
+    setConfigId(null);
+    try { window.localStorage.removeItem(DOCUMENT_CONFIG_STORAGE_KEY); } catch {}
     setStep(1);
   };
 
@@ -615,6 +716,11 @@ export default function WhiteLabelWizardPage() {
               onBack={() => setStep(1)}
               isUploading={uploadMutation.isPending}
               error={uploadMutation.error?.message}
+              analysisJob={documentAnalysisJob}
+              analysisActive={documentAnalysisActive}
+              isRetrying={retryDocumentMutation.isPending}
+              retryError={retryDocumentMutation.error?.message}
+              onRetry={() => retryDocumentMutation.mutate()}
               hasResearch={!!research}
               researchPolling={researchPolling}
               researchProgress={researchProgress}
@@ -1123,6 +1229,24 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<string>("");
   const [result, setResult] = useState<{ totalFileCount?: number; groundedFacts?: any; reapplyResult?: any } | null>(null);
+  const { data: analysisData } = useQuery({
+    queryKey: ["/api/white-label/document-analysis", configId],
+    queryFn: () => getWhiteLabelDocumentAnalysis(configId),
+    refetchInterval: query => {
+      const status = query.state.data?.job?.status;
+      return status === "queued" || status === "running" ? 1500 : false;
+    },
+  });
+  const analysisJob = analysisData?.job || null;
+  const analyzing = analysisJob?.status === "queued" || analysisJob?.status === "running";
+
+  useEffect(() => {
+    if (analysisJob?.status !== "completed" || !analysisJob.result) return;
+    setResult(analysisJob.result);
+    setProgress(analysisJob.result.reapplyResult?.reapplied ? "Dashboard updated with new grounded data." : "Files saved and grounding refreshed.");
+    queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
+    queryClient.invalidateQueries({ queryKey: ['/api/white-label/configs'] });
+  }, [analysisJob?.id, analysisJob?.status]);
 
   const { data: persistedData, isLoading } = useQuery<{ files: Array<{ id: string; filename: string; fileSize: number; pageCount: number | null; uploadedAt: string }> }>({
     queryKey: ['/api/white-label/uploaded-files', configId],
@@ -1141,27 +1265,27 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   };
 
   const handleUpload = async () => {
-    if (staged.length === 0) return;
+    if (staged.length === 0 || analyzing || uploading) return;
     setUploading(true);
     setProgress(`Uploading ${staged.length} file(s)…`);
     setResult(null);
     try {
-      setProgress("Extracting grounded facts from all documents…");
+      setProgress("Saving documents…");
       const data = await uploadWhiteLabelDocuments(staged, configId);
-      setResult(data);
       setStaged([]);
-      setProgress(data.reapplyResult?.reapplied ? "Dashboard updated with new grounded data." : "Files saved and grounding refreshed.");
+      setProgress("Documents saved. Analysis is queued and can continue in the background.");
+      queryClient.setQueryData(["/api/white-label/document-analysis", configId], data);
       queryClient.invalidateQueries({ queryKey: ['/api/white-label/uploaded-files', configId] });
       queryClient.invalidateQueries({ queryKey: ['/api/white-label/configs'] });
     } catch (err: any) {
       setProgress(`Error: ${err.message}`);
     } finally {
-      setUploading(false);
+    setUploading(false);
     }
   };
 
   const handleDelete = async (fileId: string) => {
-    if (!confirm("Delete this file? Grounding will be re-extracted from remaining files.")) return;
+    if (analyzing || !confirm("Delete this file? Grounding will be re-extracted from remaining files.")) return;
     setProgress("Deleting and re-extracting grounding…");
     const r = await fetch(`/api/white-label/uploaded-files/${configId}/${fileId}`, { method: "DELETE" });
     if (r.ok) {
@@ -1201,7 +1325,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
             <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
             <p className="text-sm text-slate-700 font-medium">Drop PDFs or click to add more</p>
             <p className="text-xs text-slate-400 mt-0.5">Up to {DOCUMENT_MAX_FILES} PDFs, max {DOCUMENT_MAX_SIZE_MB} MB each</p>
-            <input type="file" accept=".pdf" multiple onChange={handleSelect} className="hidden" data-testid="input-add-documents" />
+            <input type="file" accept=".pdf" multiple disabled={uploading || analyzing} onChange={handleSelect} className="hidden" data-testid="input-add-documents" />
           </label>
 
           {staged.length > 0 && (
@@ -1221,7 +1345,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
               ))}
               <button
                 onClick={handleUpload}
-                disabled={uploading}
+                disabled={uploading || analyzing}
                 className="w-full mt-2 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
                 data-testid="button-upload-additional"
               >
@@ -1233,6 +1357,29 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
           {progress && (
             <div className={`text-sm rounded-lg px-3 py-2 ${progress.startsWith("Error") ? "bg-red-50 text-red-700" : "bg-slate-50 text-slate-700"}`} data-testid="text-docs-progress">
               {progress}
+            </div>
+          )}
+
+          {analysisJob && (
+            <div className={`text-sm rounded-lg px-3 py-3 ${analysisJob.status === "failed" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-800"}`} data-testid="text-document-analysis-modal">
+              <div>{analysisJob.phase} — {analysisJob.progressPercent}%</div>
+              {analysisJob.errorMessage && <div className="mt-1">{analysisJob.errorMessage}</div>}
+              {analysisJob.status === "failed" && analysisJob.retryable && (
+                <button
+                  className="mt-2 px-3 py-1.5 bg-red-600 text-white rounded"
+                  onClick={async () => {
+                    try {
+                      const data = await retryWhiteLabelDocumentAnalysis(configId);
+                      queryClient.setQueryData(["/api/white-label/document-analysis", configId], data);
+                    } catch (err: any) {
+                      setProgress(`Error: ${err.message}`);
+                    }
+                  }}
+                  data-testid="button-retry-document-analysis-modal"
+                >
+                  Retry analysis using saved documents
+                </button>
+              )}
             </div>
           )}
 
@@ -1266,7 +1413,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
                     <p className="text-xs text-slate-500">{(f.fileSize / 1024 / 1024).toFixed(1)} MB · {new Date(f.uploadedAt).toLocaleDateString()}</p>
                   </div>
                 </div>
-                <button onClick={() => handleDelete(f.id)} className="text-slate-400 hover:text-red-500 flex-shrink-0" data-testid={`button-delete-saved-${f.id}`}>
+                <button disabled={analyzing} onClick={() => handleDelete(f.id)} className="text-slate-400 hover:text-red-500 flex-shrink-0 disabled:opacity-40" data-testid={`button-delete-saved-${f.id}`}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -1619,6 +1766,7 @@ function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
   researchPolling, researchProgress, researchPercent, researchFindings,
   quotaRetryAt, quotaCountdown, quotaCheckCount, configId, error, hasResearch,
+  analysisJob, analysisActive, isRetrying, retryError, onRetry,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1627,6 +1775,11 @@ function Step2DocumentUpload({
   onBack: () => void;
   isUploading: boolean;
   error?: string;
+  analysisJob?: PublicDocumentAnalysisJob | null;
+  analysisActive: boolean;
+  isRetrying: boolean;
+  retryError?: string;
+  onRetry: () => void;
   hasResearch: boolean;
   researchPolling?: boolean;
   researchProgress?: string | null;
@@ -1683,7 +1836,7 @@ function Step2DocumentUpload({
               type="file"
               accept=".pdf"
               multiple
-              disabled={isUploading}
+              disabled={isUploading || analysisActive}
               onChange={onUpload}
               className="hidden"
               data-testid="input-document-upload"
@@ -1705,7 +1858,7 @@ function Step2DocumentUpload({
                       <p className="text-xs text-slate-500">{(f.fileSize / 1024 / 1024).toFixed(1)} MB · uploaded {new Date(f.uploadedAt).toLocaleDateString()}</p>
                     </div>
                   </div>
-                  <button onClick={() => deleteFile(f.id)} className="text-slate-400 hover:text-red-500" data-testid={`button-delete-persisted-${f.id}`}>
+                  <button disabled={analysisActive} onClick={() => deleteFile(f.id)} className="text-slate-400 hover:text-red-500 disabled:opacity-40" data-testid={`button-delete-persisted-${f.id}`}>
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -1725,7 +1878,7 @@ function Step2DocumentUpload({
                       <p className="text-xs text-slate-400">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
                     </div>
                   </div>
-                  <button onClick={() => onRemove(i)} className="text-slate-400 hover:text-red-500" data-testid={`button-remove-file-${i}`}>
+                  <button disabled={analysisActive} onClick={() => onRemove(i)} className="text-slate-400 hover:text-red-500 disabled:opacity-40" data-testid={`button-remove-file-${i}`}>
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -1828,6 +1981,37 @@ function Step2DocumentUpload({
           )}
 
           {error && <p role="alert" className="p-3 rounded-lg bg-red-50 text-red-700">{error}</p>}
+          {analysisJob && (
+            <div
+              className={`border rounded-xl p-4 ${analysisJob.status === "failed" ? "bg-red-50 border-red-200" : analysisJob.status === "completed" ? "bg-green-50 border-green-200" : "bg-blue-50 border-blue-200"}`}
+              data-testid="document-analysis-progress"
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {analysisActive && <Loader2 className="w-4 h-4 animate-spin text-blue-600" />}
+                {analysisJob.status === "completed" && <CheckCircle2 className="w-4 h-4 text-green-600" />}
+                {analysisJob.status === "failed" && <AlertCircle className="w-4 h-4 text-red-600" />}
+                <span data-testid="text-document-analysis-phase">{analysisJob.phase || "Document analysis"}</span>
+              </div>
+              <div className="w-full bg-white/70 rounded-full h-2 mt-3">
+                <div className="bg-blue-600 h-2 rounded-full transition-all" style={{ width: `${analysisJob.progressPercent}%` }} />
+              </div>
+              <p className="text-xs mt-1">{analysisJob.progressPercent}% complete</p>
+              {analysisJob.errorMessage && <p role="alert" className="text-sm text-red-700 mt-2">{analysisJob.errorMessage}</p>}
+              {analysisJob.status === "failed" && analysisJob.retryable && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={isRetrying}
+                  className="mt-3 px-3 py-2 rounded-lg bg-red-600 text-white disabled:opacity-50 flex items-center gap-2"
+                  data-testid="button-retry-document-analysis"
+                >
+                  {isRetrying && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Retry analysis using saved documents
+                </button>
+              )}
+              {retryError && <p role="alert" className="text-sm text-red-700 mt-2">{retryError}</p>}
+            </div>
+          )}
           {!hasResearch && !researchPolling && uploadedFiles.length === 0 && (
             <p className="text-sm text-slate-600">Choose a report above to build this company's research from its documents.</p>
           )}
@@ -1837,12 +2021,12 @@ function Step2DocumentUpload({
             </button>
             <button
               onClick={onNext}
-              disabled={isUploading || researchPolling || (!hasResearch && uploadedFiles.length === 0)}
+              disabled={isUploading || analysisActive || researchPolling || (!hasResearch && uploadedFiles.length === 0)}
               className="flex-1 py-3 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 rounded-xl font-medium flex items-center justify-center gap-2 text-white disabled:opacity-50"
               data-testid="button-step2-next"
             >
               {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {isUploading ? "Uploading & analysing report..." : researchPolling ? "Research running — files can be selected above" : (uploadedFiles.length > 0 ? "Upload & Analyse Report" : "Continue to Review")}
+              {isUploading ? "Saving report..." : analysisActive ? "Analysing saved documents..." : researchPolling ? "Research running — files can be selected above" : (uploadedFiles.length > 0 ? "Upload & Analyse Report" : "Continue to Review")}
               {!researchPolling && <ArrowRight className="w-4 h-4" />}
             </button>
           </div>
@@ -2609,6 +2793,7 @@ function Step5Apply({
   configId?: string;
   onGoToDashboard: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [audit, setAudit] = useState<any>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [resolving, setResolving] = useState<string | null>(null);
@@ -2617,6 +2802,30 @@ function Step5Apply({
   const [docUploading, setDocUploading] = useState(false);
   const [docUploadStatus, setDocUploadStatus] = useState<string | null>(null);
   const [auditRefreshKey, setAuditRefreshKey] = useState(0);
+  const { data: step5Analysis } = useQuery({
+    queryKey: ["/api/white-label/document-analysis", configId],
+    queryFn: () => getWhiteLabelDocumentAnalysis(configId!),
+    enabled: !!configId,
+    refetchInterval: query => {
+      const state = query.state.data?.job?.status;
+      return state === "queued" || state === "running" ? 1500 : false;
+    },
+  });
+  const step5Job = step5Analysis?.job;
+  const step5Analyzing = step5Job?.status === "queued" || step5Job?.status === "running";
+
+  useEffect(() => {
+    if (step5Job?.status === "completed") {
+      setDocUploading(false);
+      setDocUploadStatus(step5Job.result?.reapplyResult?.reapplied
+        ? "Documents analyzed and dashboard updated. Re-running quality check..."
+        : "Documents analyzed and research data updated. Re-running quality check...");
+      refreshAudit();
+    } else if (step5Job?.status === "failed") {
+      setDocUploading(false);
+      setDocUploadStatus(`Analysis failed: ${step5Job.errorMessage || "Unknown error"}`);
+    }
+  }, [step5Job?.id, step5Job?.status]);
 
   function refreshAudit() {
     if (!configId) return;
@@ -2639,28 +2848,21 @@ function Step5Apply({
   }, [isComplete, configId]);
 
   async function handleDocUpload(files: FileList) {
-    if (!configId || files.length === 0) return;
+    if (!configId || files.length === 0 || docUploading || step5Analyzing) return;
     setDocUploading(true);
+    let accepted = false;
     setDocUploadStatus(`Uploading ${files.length} document${files.length > 1 ? "s" : ""}...`);
     try {
-      setDocUploadStatus("Analyzing documents with AI — this may take a minute...");
+      setDocUploadStatus("Saving documents…");
       const data = await uploadWhiteLabelDocuments(Array.from(files), configId);
-      const reapplied = data.reapplyResult?.reapplied;
-      setDocUploadStatus(
-        reapplied
-          ? "Documents analyzed and dashboard updated. Re-running quality check..."
-          : "Documents analyzed and research data updated. Re-running quality check..."
-      );
-
-      setTimeout(() => {
-        refreshAudit();
-        setDocUploadStatus(null);
-      }, 2000);
+      accepted = true;
+      queryClient.setQueryData(["/api/white-label/document-analysis", configId], data);
+      setDocUploadStatus("Documents saved. Analysis continues in the background.");
     } catch (err: any) {
       setDocUploadStatus(`Upload failed: ${err.message}`);
       setTimeout(() => setDocUploadStatus(null), 5000);
     }
-    setDocUploading(false);
+    if (!accepted) setDocUploading(false);
   }
 
   async function handleResolve(issue: any) {
@@ -2870,6 +3072,31 @@ function Step5Apply({
                       <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
                     )}
                     {docUploadStatus}
+                  </div>
+                )}
+                {step5Job && (
+                  <div className="mt-2 text-xs text-slate-600" data-testid="document-analysis-step5-status">
+                    {step5Job.phase} — {step5Job.progressPercent}%
+                    {step5Job.status === "failed" && step5Job.retryable && (
+                      <button
+                        className="ml-3 px-2 py-1 rounded bg-red-600 text-white"
+                        onClick={async () => {
+                          if (!configId || docUploading) return;
+                          setDocUploading(true);
+                          try {
+                            const data = await retryWhiteLabelDocumentAnalysis(configId);
+                            queryClient.setQueryData(["/api/white-label/document-analysis", configId], data);
+                            setDocUploadStatus("Retry queued using the saved documents.");
+                          } catch (err: any) {
+                            setDocUploading(false);
+                            setDocUploadStatus(`Upload failed: ${err.message}`);
+                          }
+                        }}
+                        data-testid="button-retry-document-analysis-step5"
+                      >
+                        Retry analysis
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

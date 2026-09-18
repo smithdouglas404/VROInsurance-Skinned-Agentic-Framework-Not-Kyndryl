@@ -4,7 +4,11 @@ import express from "express";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { uploadCompanyDocuments } from "../server/documentUpload";
-import { uploadWhiteLabelDocuments } from "../client/src/lib/documentUpload";
+import {
+  getWhiteLabelDocumentAnalysis,
+  retryWhiteLabelDocumentAnalysis,
+  uploadWhiteLabelDocuments,
+} from "../client/src/lib/documentUpload";
 import {
   DOCUMENT_MAX_SIZE_BYTES, DOCUMENT_MAX_FILES, DOCUMENT_SIZE_ERROR, DOCUMENT_COUNT_ERROR,
   validateDocumentUploads,
@@ -90,4 +94,32 @@ test("browser surfaces server JSON errors and handles non-JSON proxy 413s", asyn
     t.mock.method(globalThis, "fetch", async () => response);
     await assert.rejects(uploadWhiteLabelDocuments([]), { message: DOCUMENT_SIZE_ERROR });
   }
+});
+
+test("browser upload accepts the persisted async job contract", async (t) => {
+  const job = {
+    id: "job-1", configId: "config-1", status: "queued", phase: "Queued",
+    progressPercent: 0, errorMessage: null, retryable: false,
+  };
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ job }, { status: 202 }));
+  const response = await uploadWhiteLabelDocuments([], "config-1");
+  assert.deepEqual(response, { job });
+  assert.equal((mock.mock.calls[0].arguments[1]?.body as FormData).get("configId"), "config-1");
+});
+
+test("status reconnect and retry use saved documents without another multipart upload", async (t) => {
+  const failed = {
+    id: "job-1", configId: "config-1", status: "failed", phase: "Failed",
+    progressPercent: 40, errorMessage: "Provider unavailable", retryable: true,
+  };
+  const queued = { ...failed, id: "job-2", status: "queued", phase: "Queued", errorMessage: null };
+  const mock = t.mock.method(globalThis, "fetch", async (input, init) => {
+    const path = String(input);
+    assert.equal(path, "/api/white-label/document-analysis/config-1" + (init?.method === "POST" ? "/retry" : ""));
+    return Response.json({ job: init?.method === "POST" ? queued : failed });
+  });
+  assert.deepEqual((await getWhiteLabelDocumentAnalysis("config-1")).job, failed);
+  assert.deepEqual((await retryWhiteLabelDocumentAnalysis("config-1")).job, queued);
+  assert.equal(mock.mock.callCount(), 2);
 });

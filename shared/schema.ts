@@ -2142,6 +2142,32 @@ export const insertUploadedDocumentFileSchema = createInsertSchema(uploadedDocum
 export type InsertUploadedDocumentFile = z.infer<typeof insertUploadedDocumentFileSchema>;
 export type UploadedDocumentFile = typeof uploadedDocumentFiles.$inferSelect;
 
+// Durable queue/checkpoint record for uploaded-document analysis.  The worker
+// also bootstraps this table because some deployments do not run migrations.
+export const documentAnalysisJobs = pgTable("document_analysis_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: varchar("config_id").notNull(),
+  inputFingerprint: text("input_fingerprint").notNull(),
+  status: text("status").notNull().default("queued"),
+  phase: text("phase").notNull().default("queued"),
+  progressPercent: integer("progress_percent").notNull().default(0),
+  errorMessage: text("error_message"),
+  retryable: boolean("retryable").notNull().default(false),
+  payload: jsonb("payload").notNull(),
+  checkpoints: jsonb("checkpoints").notNull().default(sql`'{}'::jsonb`),
+  result: jsonb("result"),
+  attempt: integer("attempt").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+}, (table) => ({
+  configFingerprintUnique: uniqueIndex("document_analysis_jobs_config_fingerprint_uq")
+    .on(table.configId, table.inputFingerprint),
+}));
+
+export type DocumentAnalysisJob = typeof documentAnalysisJobs.$inferSelect;
+
 export type InsertWhiteLabelConfig = z.infer<typeof insertWhiteLabelConfigSchema>;
 export type WhiteLabelConfig = typeof whiteLabelConfigs.$inferSelect;
 
