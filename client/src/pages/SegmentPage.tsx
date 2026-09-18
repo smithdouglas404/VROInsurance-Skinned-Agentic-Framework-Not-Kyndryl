@@ -29,6 +29,7 @@ import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
 import { SegmentStrategyOverview } from '@/components/segment/SegmentStrategyOverview';
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
+import { SegmentProjectIndex, SegmentProjectStatusTiles, projectCardId } from '@/components/segment/SegmentProjectIndex';
 import { getProjectStatus } from '@shared/projectStatus';
 import { averageExpectedRoi, formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
 
@@ -1133,29 +1134,16 @@ export default function SegmentPage() {
             </Card>
             
             {/* Projects Summary */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-              <Card className="p-4 bg-green-50 border-green-200" data-testid="kpi-on-track">
-                <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length}</div>
-                <div className="text-sm text-green-600">On Track</div>
-              </Card>
-              <Card className="p-4 bg-amber-50 border-amber-200" data-testid="kpi-at-risk">
-                <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'at-risk').length}</div>
-                <div className="text-sm text-amber-600">At Risk</div>
-              </Card>
-              <Card className="p-4 bg-orange-50 border-orange-200" data-testid="kpi-delayed">
-                <div className="text-2xl font-bold text-orange-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'delayed').length}</div>
-                <div className="text-sm text-orange-600">Delayed</div>
-              </Card>
-              <Card className="p-4 bg-red-50 border-red-200" data-testid="kpi-critical">
-                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'critical').length}</div>
-                <div className="text-sm text-red-600">Critical</div>
-              </Card>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <SegmentProjectStatusTiles projects={filteredProjects} />
               <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
                 <div className="text-2xl font-bold text-blue-700">{formatRoiPercent(expectedRoiSummary.value)}</div>
                 <div className="text-sm text-blue-600">Avg. Expected ROI</div>
                 <div className="mt-1 text-xs text-blue-500">Planning estimate · {expectedRoiSummary.count}/{segmentProjects.length} projects</div>
               </Card>
             </div>
+
+            <SegmentProjectIndex projects={filteredProjects} total={segmentProjects.length} />
 
             {filteredProjects.length === 0 ? (
               <Card className="p-8 text-center">
@@ -1166,7 +1154,9 @@ export default function SegmentPage() {
                 {filteredProjects.map((project, i) => (
                   <Card 
                     key={project.id} 
-                    className={`border-l-4 ${getProjectStatusStyles(project.status).border}`}
+                    id={projectCardId(project.id)}
+                    tabIndex={-1}
+                    className={`scroll-mt-24 border-l-4 ${getProjectStatusStyles(project.status).border}`}
                     data-testid={`project-card-${project.id}`}
                   >
                     <CardHeader className="pb-2">
