@@ -1,6 +1,8 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { uploadWhiteLabelDocuments } from "@/lib/documentUpload";
+import { DOCUMENT_MAX_SIZE_MB, DOCUMENT_MAX_FILES } from "@shared/documentUpload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -296,20 +298,7 @@ export default function WhiteLabelWizardPage() {
   });
 
   const uploadMutation = useMutation({
-    mutationFn: async (files: File[]) => {
-      const formData = new FormData();
-      files.forEach(f => formData.append("documents", f));
-      if (configId) formData.append("configId", configId);
-      const res = await fetch("/api/white-label/upload-documents", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || err.message || "Document upload failed — please check that the files are valid PDFs under 10MB and try again.");
-      }
-      return res.json();
-    },
+    mutationFn: (files: File[]) => uploadWhiteLabelDocuments(files, configId),
     onSuccess: (data) => {
       if (data.updatedResearch) setResearch(data.updatedResearch);
       if (data.configId) setConfigId(data.configId);
@@ -1157,13 +1146,8 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
     setProgress(`Uploading ${staged.length} file(s)…`);
     setResult(null);
     try {
-      const fd = new FormData();
-      staged.forEach(f => fd.append("documents", f));
-      fd.append("configId", configId);
       setProgress("Extracting grounded facts from all documents…");
-      const r = await fetch("/api/white-label/upload-documents", { method: "POST", body: fd });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Upload failed");
+      const data = await uploadWhiteLabelDocuments(staged, configId);
       setResult(data);
       setStaged([]);
       setProgress(data.reapplyResult?.reapplied ? "Dashboard updated with new grounded data." : "Files saved and grounding refreshed.");
@@ -1216,7 +1200,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
           <label className="block border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-blue-50/30">
             <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
             <p className="text-sm text-slate-700 font-medium">Drop PDFs or click to add more</p>
-            <p className="text-xs text-slate-400 mt-0.5">PDF files up to 10MB each</p>
+            <p className="text-xs text-slate-400 mt-0.5">Up to {DOCUMENT_MAX_FILES} PDFs, max {DOCUMENT_MAX_SIZE_MB} MB each</p>
             <input type="file" accept=".pdf" multiple onChange={handleSelect} className="hidden" data-testid="input-add-documents" />
           </label>
 
@@ -1694,7 +1678,7 @@ function Step2DocumentUpload({
           <label className="block border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-xl p-8 text-center cursor-pointer transition-colors bg-slate-50 hover:bg-blue-50/30">
             <FileText className="w-12 h-12 text-slate-400 mx-auto mb-3" />
             <p className="text-blue-700 font-semibold">Click to choose your annual report PDF</p>
-            <p className="text-sm text-slate-400 mt-1">PDF files up to 10MB each</p>
+            <p className="text-sm text-slate-400 mt-1">Up to {DOCUMENT_MAX_FILES} PDFs, max {DOCUMENT_MAX_SIZE_MB} MB each</p>
             <input
               type="file"
               accept=".pdf"
@@ -2659,22 +2643,8 @@ function Step5Apply({
     setDocUploading(true);
     setDocUploadStatus(`Uploading ${files.length} document${files.length > 1 ? "s" : ""}...`);
     try {
-      const formData = new FormData();
-      Array.from(files).forEach(f => formData.append("documents", f));
-      formData.append("configId", configId);
-
       setDocUploadStatus("Analyzing documents with AI — this may take a minute...");
-      const res = await fetch("/api/white-label/upload-documents", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Upload failed");
-      }
-
-      const data = await res.json();
+      const data = await uploadWhiteLabelDocuments(Array.from(files), configId);
       const reapplied = data.reapplyResult?.reapplied;
       setDocUploadStatus(
         reapplied
@@ -2887,7 +2857,7 @@ function Step5Apply({
                       data-testid="input-upload-docs-step5"
                     />
                   </label>
-                  <span className="text-xs text-slate-400">Up to 10 PDFs, max 10MB each</span>
+                  <span className="text-xs text-slate-400">Up to {DOCUMENT_MAX_FILES} PDFs, max {DOCUMENT_MAX_SIZE_MB} MB each</span>
                 </div>
                 {docUploadStatus && (
                   <div className={`mt-3 flex items-center gap-2 text-sm ${

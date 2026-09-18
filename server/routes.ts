@@ -67,6 +67,7 @@ import { broadcastCriticalAlert, broadcastNotification } from "./websocket";
 import { eq, sql, isNotNull, and, desc } from "drizzle-orm";
 import { z } from "zod";
 import multer from "multer";
+import { uploadCompanyDocuments } from "./documentUpload";
 import { PDFParse } from "pdf-parse";
 import * as fs from "fs";
 import * as path from "path";
@@ -8605,7 +8606,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/upload-documents", requireRole('admin', 'editor'), upload.array("documents", 10), async (req, res) => {
+  app.post("/api/white-label/upload-documents", requireRole('admin', 'editor'), uploadCompanyDocuments, async (req, res) => {
     try {
       const files = req.files as Express.Multer.File[];
       if (!files || files.length === 0) {
