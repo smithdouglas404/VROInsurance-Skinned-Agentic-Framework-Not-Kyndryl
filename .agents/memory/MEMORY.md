@@ -20,3 +20,4 @@
 - [Deck-to-dashboard mapping](deck-to-dashboard.md) — uploaded strategy decks map via hardcoded-in-code facts cached in grounded_facts (run-once-then-replay); per-tenant UI extras must be null-gated so other tenants render unchanged.
 - [Runtime provider authentication](provider-runtime-auth.md) — secret-store metadata can differ from a running workflow; diagnose from sanitized provider outcomes, not existence checks alone.
 - [Sustainability disclosures](sustainability-disclosures.md) — keep source periods and company scope; update summary and detail together without filling unreported emissions fields with estimates.
+- [Delivery budget scope](delivery-budget-scope.md) — mixed project budget units require per-project ratios until currency and scale are reconciled; label averages explicitly.

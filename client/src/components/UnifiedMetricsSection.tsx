@@ -3,6 +3,7 @@ import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TrendingUp, TrendingDown, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
+import { DeliveryQuickWidgets } from "@/components/DeliveryQuickWidgets";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -334,7 +335,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-purple-500" />
-            <span className="text-sm font-medium text-gray-600">PMO Metrics</span>
+            <span className="text-sm font-medium text-gray-600">Delivery Metrics</span>
           </div>
         </div>
         {isLive && (
@@ -359,11 +360,12 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
         <div className="space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-purple-200">
             <Clock className="h-4 w-4 text-purple-600" />
-            <h3 className="text-sm font-semibold text-purple-800">Delivery Execution (PMO)</h3>
+            <h3 className="text-sm font-semibold text-purple-800">Delivery Execution</h3>
             <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200">
               Flow Metrics
             </Badge>
           </div>
+          <DeliveryQuickWidgets />
           <div className="grid grid-cols-2 gap-3">
             {pmoMetrics.map((metric) => (
               <MetricCard
