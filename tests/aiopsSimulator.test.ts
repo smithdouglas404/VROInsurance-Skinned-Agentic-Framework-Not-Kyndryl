@@ -7,7 +7,7 @@
 //      outputs (the seed is keyed off configId, never global state).
 //   3. Each section of the payload validates against its Zod schema.
 
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
@@ -23,8 +23,9 @@ import {
   aiopsValueManagementSchema,
   aiopsGovernanceSchema,
   aiopsCrossPageSummarySchema,
+  type Service,
 } from '../shared/schema.ts';
-import { invalidateConfigCache } from '../server/storage.ts';
+import { invalidateConfigCache, storage } from '../server/storage.ts';
 import { aiopsSimulator } from '../server/aiopsSimulator.ts';
 
 const dbAvailable = Boolean(process.env.DATABASE_URL);
@@ -76,6 +77,110 @@ test('aiopsSimulator: resource-allocation is deterministic per tenant', async (t
   assert.deepEqual(r1, r2, 'two calls for the same tenant must return byte-identical payloads');
   // and validates against the shared schema.
   aiopsResourceAllocationSchema.parse(r1);
+  assert.equal(r1.provenance.kind, 'simulated');
+  assert.equal(r1.provenance.scope, 'production');
+  assert.equal(r1.provenance.currency, 'USD');
+  assert.equal(
+    r1.totals.netMonthlySavingsUsd,
+    r1.totals.estimatedMonthlySavingsUsd - r1.totals.additionalMonthlyCostUsd,
+  );
+});
+
+test('aiopsSimulator: production callouts fully reconcile gross savings, added cost, and net', async () => {
+  // A large tier-0/down fleet deterministically produces only scale-up or hold
+  // scenarios. It also ensures there are more than twelve recommendations,
+  // guarding against the former presentation cap silently excluding costs.
+  const services = Array.from({ length: 80 }, (_, index) => ({
+    id: `cost-only-service-${index}`,
+    configId: 'cost-only-tenant',
+    name: `Cost-only service ${index}`,
+    slug: `cost-only-service-${index}`,
+    tier: 'tier-0',
+    status: 'down',
+    projectId: `project-${index}`,
+    slo: {},
+  })) as Service[];
+  const getServices = mock.method(storage, 'getServices', async () => services);
+  const getIncidents = mock.method(storage, 'getIncidents', async () => []);
+  try {
+    const result = await aiopsSimulator.getResourceAllocation('cost-only-tenant');
+    aiopsResourceAllocationSchema.parse(result);
+
+    assert.ok(result.callouts.length > 12, 'all recommendations must be returned, not capped at twelve');
+    assert.ok(result.callouts.every(callout => callout.recommendation === 'scale-up'));
+    const gross = result.callouts.reduce((sum, callout) =>
+      sum + Math.max(0, callout.estimatedMonthlySavingsUsd), 0);
+    const addedCost = result.callouts.reduce((sum, callout) =>
+      sum + Math.max(0, -callout.estimatedMonthlySavingsUsd), 0);
+    assert.equal(result.totals.estimatedMonthlySavingsUsd, gross);
+    assert.equal(result.totals.additionalMonthlyCostUsd, addedCost);
+    assert.equal(result.totals.netMonthlySavingsUsd, gross - addedCost);
+    assert.equal(gross, 0, 'scale-up-only scenarios have no downsizing savings');
+    assert.ok(addedCost > 0, 'scale-up-only scenarios still disclose additional cost');
+
+    const modeledText = [
+      ...result.callouts.map(callout => callout.rationale),
+      result.teamEfficiency.summary,
+    ].join(' ');
+    assert.match(modeledText, /modeled/i);
+    assert.doesNotMatch(modeledText, /\bsustained\b|14-day|measured utilization/i);
+    assert.match(result.provenance.description, /not live or historical telemetry/i);
+    assert.match(result.provenance.description, /tier-0 \$4,200/i);
+    assert.match(result.provenance.description, /not real billing rates/i);
+  } finally {
+    getServices.mock.restore();
+    getIncidents.mock.restore();
+  }
+});
+
+test('aiopsSimulator: stubbed inputs remain deterministic and tenant-scoped', async () => {
+  const services = [{
+    id: 'shared-service',
+    configId: 'stubbed',
+    name: 'Shared service',
+    slug: 'shared-service',
+    tier: 'tier-1',
+    status: 'degraded',
+    projectId: 'shared-project',
+    slo: {},
+  }] as Service[];
+  const getServices = mock.method(storage, 'getServices', async () => services);
+  const getIncidents = mock.method(storage, 'getIncidents', async () => []);
+  try {
+    const first = await aiopsSimulator.getResourceAllocation('stub-tenant-a');
+    const repeat = await aiopsSimulator.getResourceAllocation('stub-tenant-a');
+    const otherTenant = await aiopsSimulator.getResourceAllocation('stub-tenant-b');
+    assert.deepEqual(first, repeat);
+    assert.notDeepEqual(first.utilization, otherTenant.utilization);
+  } finally {
+    getServices.mock.restore();
+    getIncidents.mock.restore();
+  }
+});
+
+test('aiopsSimulator: empty simulated response discloses provenance and zero costs', async () => {
+  const getServices = mock.method(storage, 'getServices', async () => []);
+  const getIncidents = mock.method(storage, 'getIncidents', async () => []);
+  try {
+    const result = await aiopsSimulator.getResourceAllocation('stub-empty-tenant');
+    aiopsResourceAllocationSchema.parse(result);
+    assert.equal(result.empty, true);
+    assert.equal(result.provenance.kind, 'simulated');
+    assert.equal(result.provenance.scope, 'production');
+    assert.equal(result.provenance.currency, 'USD');
+    assert.match(result.provenance.description, /explicitly empty/i);
+    assert.deepEqual(result.totals, {
+      underProvisioned: 0,
+      overProvisioned: 0,
+      optimal: 0,
+      estimatedMonthlySavingsUsd: 0,
+      additionalMonthlyCostUsd: 0,
+      netMonthlySavingsUsd: 0,
+    });
+  } finally {
+    getServices.mock.restore();
+    getIncidents.mock.restore();
+  }
 });
 
 test('aiopsSimulator: automation is deterministic per tenant', async (t) => {
@@ -127,6 +232,16 @@ test('aiopsSimulator: empty tenant returns empty:true and a non-throwing payload
     const ra = await aiopsSimulator.getResourceAllocation(ghostId);
     assert.equal(ra.empty, true);
     assert.equal(ra.utilization.length, 0);
+    assert.equal(ra.provenance.kind, 'simulated');
+    assert.match(ra.provenance.description, /explicitly empty/i);
+    assert.deepEqual(ra.totals, {
+      underProvisioned: 0,
+      overProvisioned: 0,
+      optimal: 0,
+      estimatedMonthlySavingsUsd: 0,
+      additionalMonthlyCostUsd: 0,
+      netMonthlySavingsUsd: 0,
+    });
     aiopsResourceAllocationSchema.parse(ra);
   } finally {
     await db.delete(whiteLabelConfigs).where(inArray(whiteLabelConfigs.id, [ghostId]));

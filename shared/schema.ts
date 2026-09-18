@@ -2579,7 +2579,16 @@ export const aiopsTeamEfficiencySchema = z.object({
 });
 export type AiopsTeamEfficiency = z.infer<typeof aiopsTeamEfficiencySchema>;
 
+export const aiopsResourceAllocationProvenanceSchema = z.object({
+  kind: z.literal('simulated'),
+  scope: z.literal('production'),
+  currency: z.literal('USD'),
+  description: z.string(),
+});
+export type AiopsResourceAllocationProvenance = z.infer<typeof aiopsResourceAllocationProvenanceSchema>;
+
 export const aiopsResourceAllocationSchema = z.object({
+  provenance: aiopsResourceAllocationProvenanceSchema,
   utilization: z.array(aiopsUtilizationCellSchema),
   callouts: z.array(aiopsScalingCalloutSchema),
   teamEfficiency: aiopsTeamEfficiencySchema,
@@ -2588,6 +2597,8 @@ export const aiopsResourceAllocationSchema = z.object({
     overProvisioned: z.number(),
     optimal: z.number(),
     estimatedMonthlySavingsUsd: z.number(),
+    additionalMonthlyCostUsd: z.number().min(0),
+    netMonthlySavingsUsd: z.number(),
   }),
   empty: z.boolean(),
 });

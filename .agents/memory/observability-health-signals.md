@@ -60,3 +60,16 @@ The blast-radius SVG graph put click handlers on the node `<g>` but the `<text>`
 labels of adjacent nodes overlapped and intercepted clicks on small/dimmed nodes.
 Fix: a transparent generous hit-circle inside each node `<g>` plus
 `pointerEvents:'none'` on the decorative circles and the label text.
+
+## Do not confuse catalog-backed scenarios with measured telemetry
+
+Real tenant service names and recorded status metadata do not make generated CPU,
+environment profiles, cost assumptions, or synthetic weekly trends measured data.
+Keep modeled capacity scenarios visibly labeled, disclose their assumptions,
+and show capacity-addition costs alongside gross savings and net impact.
+**Why:** zero simulated downsizing candidates previously appeared as a confirmed
+zero-dollar savings outcome while scale-up costs were omitted; unsupported
+historical-utilization language made the model appear to use actual monitoring.
+**How to apply:** preserve source disclosure in resource-allocation summaries,
+heatmaps, recommendations and page-level framing. Never force a positive savings
+number or a more varied status mix merely to make the demonstration look real.

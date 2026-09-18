@@ -39,6 +39,7 @@ import type {
   AiopsUtilizationCell, AiopsGovernanceTile,
 } from "@shared/schema";
 import { HandoffBadges } from "@/components/aiops/HandoffBadges";
+import { ResourceAllocationSummary, formatAllocationUsd } from "@/components/aiops/ResourceAllocationSummary";
 
 function fmtUsd(n: number): string {
   if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
@@ -156,18 +157,19 @@ function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
         <TooltipTrigger asChild>
           <Link
             href={`/operational-health?service=${encodeURIComponent(cell.serviceId)}`}
+            aria-label={`${cell.serviceName}, ${cell.environment}: simulated CPU ${cell.cpuPct}%, memory ${cell.memoryPct}%, ${cell.status}`}
             className={cn(
-              "block h-7 rounded-sm border border-white/20 transition-transform hover:scale-110",
+              "flex h-7 items-center justify-center text-[11px] font-medium text-slate-950 rounded-sm border border-white/20 transition-transform hover:scale-110",
               utilizationColor(cell.cpuPct),
             )}
             data-testid={`heatmap-cell-${cell.serviceId}-${cell.environment}`}
-          />
+          >{cell.cpuPct}%</Link>
         </TooltipTrigger>
         <TooltipContent side="top">
           <div className="text-xs space-y-0.5">
             <div className="font-semibold">{cell.serviceName}</div>
             <div className="text-muted-foreground">{cell.environment} · {cell.tier}</div>
-            <div>CPU {cell.cpuPct}% · Mem {cell.memoryPct}% · Net {cell.networkPct}%</div>
+            <div>Simulated CPU {cell.cpuPct}% · Mem {cell.memoryPct}% · Net {cell.networkPct}%</div>
             <div className="capitalize text-muted-foreground">{cell.status.replace("-", " ")}</div>
           </div>
         </TooltipContent>
@@ -177,7 +179,7 @@ function HeatmapCell({ cell }: { cell: AiopsUtilizationCell }) {
 }
 
 function ResourceAllocationSection() {
-  const { data, isLoading } = useAiops<AiopsResourceAllocation>("resource-allocation", "resource-allocation");
+  const { data, isLoading, isError, refetch } = useAiops<AiopsResourceAllocation>("resource-allocation", "resource-allocation");
 
   return (
     <Card id="section-resource-allocation" data-testid="section-resource-allocation">
@@ -187,39 +189,43 @@ function ResourceAllocationSection() {
           Optimized Resource Allocation
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Service-level utilization heatmap, scaling recommendations, and IT effort split.
+          Explore modeled capacity trade-offs for this company’s service catalog.
         </p>
         <AgentBadges agentIds={['finops', 'pmo', 'planning']} />
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading && <Skeleton className="h-48 w-full" />}
-        {data?.empty && <EmptyState message="No services registered for this tenant yet." />}
-        {data && !data.empty && (
+        {isError && (
+          <div role="alert" className="rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            Resource allocation could not be loaded. No current scenario is available.
+            <Button size="sm" variant="outline" className="ml-2" onClick={() => refetch()}>Retry</Button>
+          </div>
+        )}
+        {data && !isError && <ResourceAllocationSummary data={data} />}
+        {data?.empty && !isError && (
+          <p className="text-sm text-muted-foreground" data-testid="resource-allocation-empty">
+            No services are registered for this company, so capacity and cost estimates are unavailable.
+            {' '}<Link href="/operational-health" className="underline">View service catalog</Link>
+          </p>
+        )}
+        {data && !data.empty && !isError && (
           <>
-            {/* Totals strip */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <StatTile label="Optimal (prod)" value={`${data.totals.optimal}`} tone="green" />
-              <StatTile label="Under-provisioned" value={`${data.totals.underProvisioned}`} tone="red" />
-              <StatTile label="Over-provisioned" value={`${data.totals.overProvisioned}`} tone="amber" />
-              <StatTile label="Projected savings" value={fmtUsd(data.totals.estimatedMonthlySavingsUsd) + "/mo"} tone="green" />
-            </div>
-
             {/* Heatmap */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">CPU Utilization Heatmap</h3>
+              <div className="flex flex-wrap gap-2 items-center justify-between mb-2">
+                <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Simulated CPU utilization</h3>
                 <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-slate-300" /> idle</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500/80" /> healthy</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-amber-500/80" /> warm</span>
-                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-500/80" /> hot</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-slate-300" /> &lt;30%</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500/80" /> 30–59%</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-amber-500/80" /> 60–79%</span>
+                  <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-500/80" /> ≥80%</span>
                 </div>
               </div>
               <div className="space-y-1">
                 {Array.from(new Map(data.utilization.map(c => [c.serviceId, c.serviceName])).entries()).map(([sid, name]) => {
                   const row = data.utilization.filter(c => c.serviceId === sid);
                   return (
-                    <div key={sid} className="grid grid-cols-[180px_1fr] gap-2 items-center">
+                    <div key={sid} className="grid grid-cols-[minmax(90px,120px)_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] gap-2 items-center">
                       <Link
                         href={`/operational-health?service=${encodeURIComponent(sid)}`}
                         className="text-[11px] text-slate-700 truncate hover:text-[var(--color-brand-primary)] hover:underline"
@@ -233,7 +239,7 @@ function ResourceAllocationSection() {
                     </div>
                   );
                 })}
-                <div className="grid grid-cols-[180px_1fr] gap-2 mt-1 text-[9px] text-slate-400 uppercase tracking-wider">
+                <div className="grid grid-cols-[minmax(90px,120px)_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,1fr)] gap-2 mt-1 text-[9px] text-slate-400 uppercase tracking-wider">
                   <span></span>
                   <div className="grid grid-cols-3 gap-1 text-center">
                     <span>prod</span><span>staging</span><span>dev</span>
@@ -246,21 +252,22 @@ function ResourceAllocationSection() {
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-                  Scaling Recommendations
+                  Modeled scaling candidates
                 </h3>
                 <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   {data.callouts.length === 0 && (
-                    <p className="text-xs text-muted-foreground">All services optimally sized.</p>
+                    <p className="text-xs text-muted-foreground">No scaling candidates under the current scenario assumptions.</p>
                   )}
                   {data.callouts.map(c => (
-                    <Link
+                    <div
                       key={c.serviceId}
-                      href={`/operational-health?service=${encodeURIComponent(c.serviceId)}`}
                       className="block p-2 rounded border border-slate-200 hover:border-[var(--color-brand-primary)] text-xs"
                       data-testid={`row-callout-${c.serviceId}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium truncate">{c.serviceName}</span>
+                        <Link href={`/operational-health?service=${encodeURIComponent(c.serviceId)}`} className="font-medium truncate hover:underline">
+                          {c.serviceName}
+                        </Link>
                         <Badge variant="outline" className={cn(
                           "text-[9px] capitalize",
                           c.recommendation === "scale-down" && "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -272,24 +279,26 @@ function ResourceAllocationSection() {
                         "font-mono text-[11px] mt-1",
                         c.estimatedMonthlySavingsUsd >= 0 ? "text-emerald-700" : "text-amber-700"
                       )}>
-                        {c.estimatedMonthlySavingsUsd >= 0 ? "+" : ""}{fmtUsd(c.estimatedMonthlySavingsUsd)}/mo
+                        {formatAllocationUsd(Math.abs(c.estimatedMonthlySavingsUsd))}/mo USD
+                        {' '}{c.estimatedMonthlySavingsUsd < 0 ? 'additional cost' : 'potential savings'} · modeled
                       </div>
                       <HandoffBadges actions={c.triggeredAgentActions} />
-                    </Link>
+                    </div>
                   ))}
                 </div>
               </div>
 
               <div>
                 <h3 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">
-                  Team Efficiency
+                  Illustrative team effort scenario
                 </h3>
                 <div className="text-xs space-y-2" data-testid="panel-team-efficiency">
                   <div className="grid grid-cols-2 gap-2">
                     <StatTile label="Toil" value={fmtPct(data.teamEfficiency.toilPct)} tone={data.teamEfficiency.toilPct > 50 ? "amber" : "green"} />
                     <StatTile label="Project work" value={fmtPct(data.teamEfficiency.projectWorkPct)} tone="green" />
                   </div>
-                  <div className="h-32" aria-label="Toil percentage trend over last 12 weeks">
+                  <p className="text-[11px] text-muted-foreground">Synthetic weekly profile—not tracked team hours or measured history.</p>
+                  <div className="h-32" aria-label="Simulated toil percentage profile, not measured history">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={data.teamEfficiency.trend}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -726,8 +735,8 @@ export default function AiopsObservabilityPage() {
                   AIOps &amp; Observability
                 </h1>
                 <p className="text-sm text-muted-foreground mt-0.5 max-w-2xl">
-                  A single hub for resource allocation, automation, value management, and governance — all wired off
-                  live observability signals from the existing service catalog.
+                  Resource allocation, automation, value management, and governance using the service catalog,
+                  recorded events, and modeled scenarios.
                 </p>
               </div>
             </div>
@@ -745,10 +754,9 @@ export default function AiopsObservabilityPage() {
                 <Activity className="h-5 w-5 text-[var(--color-brand-primary)] mt-0.5 shrink-0" />
                 <div className="text-xs text-slate-700 leading-relaxed">
                   <span className="font-semibold text-slate-900">AIOps is the intelligence engine of the Agentic PPM Hub.</span>{" "}
-                  Telemetry from infrastructure, cloud, and applications is processed by AI/ML models, then surfaced here as
-                  predictive insights and automated recommendations that feed every specialized agent —
-                  PMO, TMO, FinOps, OKR, VRO, OCM, Governance, and Strategic Planning — so portfolio decisions
-                  always reflect live operational reality.
+                  This hub combines catalog-backed context with illustrative operational scenarios for specialized agents.
+                  Modeled utilization and financial estimates are planning examples, not verified live telemetry
+                  or measured savings. Validate recommendations against your monitoring and billing data before acting.
                 </div>
               </div>
             </CardContent>

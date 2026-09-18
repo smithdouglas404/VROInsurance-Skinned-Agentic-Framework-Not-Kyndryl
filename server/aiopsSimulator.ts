@@ -106,6 +106,12 @@ function rng(configId: string, key: string): () => number {
 
 const ENVIRONMENTS = ['prod', 'staging', 'dev'] as const;
 const TIER_BASE_CPU: Record<string, number> = { 'tier-0': 68, 'tier-1': 54, 'tier-2': 38, 'tier-3': 22 };
+const RESOURCE_ALLOCATION_PROVENANCE = {
+  kind: 'simulated',
+  scope: 'production',
+  currency: 'USD',
+  description: 'Modeled scenario only: utilization across production, staging, and development and team-efficiency trends are illustrative, not live or historical telemetry. Financial estimates cover production scaling recommendations only and use illustrative monthly baselines of tier-0 $4,200, tier-1 $2,400, tier-2 $1,200, and tier-3 $600, with modeled scale-down fractions of 40–100% and scale-up fractions of 60–110%. Amounts are USD estimates, not real billing rates.',
+} as const;
 
 // ── Resource Allocation ─────────────────────────────────────────────────────
 function buildUtilization(configId: string, services: Service[]): AiopsUtilizationCell[] {
@@ -168,7 +174,7 @@ function buildScalingCallouts(configId: string, services: Service[], cells: Aiop
         serviceId: svc.id,
         serviceName: svc.name,
         recommendation: 'scale-up',
-        rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% sustained — tightening SLO headroom.`,
+        rationale: `Modeled production scenario: CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% suggests tightening SLO headroom.`,
         // Negative savings = additional spend, expressed as negative value.
         estimatedMonthlySavingsUsd: -Math.round(tierMultiplier * (0.6 + r() * 0.5)),
         triggeredAgentActions: [
@@ -183,7 +189,7 @@ function buildScalingCallouts(configId: string, services: Service[], cells: Aiop
         serviceId: svc.id,
         serviceName: svc.name,
         recommendation: 'scale-down',
-        rationale: `Prod CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% — sustained over-provisioning across 14 days.`,
+        rationale: `Modeled production scenario: CPU ${prod.cpuPct}% / memory ${prod.memoryPct}% suggests over-provisioning and a scale-down opportunity.`,
         estimatedMonthlySavingsUsd: Math.round(tierMultiplier * (0.4 + r() * 0.6)),
         triggeredAgentActions: [
           handoff('finops',   `finops-reserve-shortfall-${svc.id}`, 'FinOps: reserve-shortfall intervention', 'resource-allocation', signal),
@@ -193,8 +199,20 @@ function buildScalingCallouts(configId: string, services: Service[], cells: Aiop
       });
     }
   }
-  // Sort: positive savings first (scale-down wins), then largest absolute spend.
-  return out.sort((a, b) => b.estimatedMonthlySavingsUsd - a.estimatedMonthlySavingsUsd).slice(0, 12);
+  // Surface capacity risks first, with the most critical service tiers leading
+  // each recommendation group. Return every production recommendation so the
+  // financial totals always reconcile to the visible callouts.
+  const tierRank = new Map(services.map(svc => {
+    const rank = Number(svc.tier.replace('tier-', ''));
+    return [svc.id, Number.isFinite(rank) ? rank : 4] as const;
+  }));
+  return out.sort((a, b) => {
+    const recommendationRank = (a.recommendation === 'scale-up' ? 0 : 1) - (b.recommendation === 'scale-up' ? 0 : 1);
+    if (recommendationRank !== 0) return recommendationRank;
+    const criticalityRank = (tierRank.get(a.serviceId) ?? 4) - (tierRank.get(b.serviceId) ?? 4);
+    if (criticalityRank !== 0) return criticalityRank;
+    return Math.abs(b.estimatedMonthlySavingsUsd) - Math.abs(a.estimatedMonthlySavingsUsd);
+  });
 }
 
 function buildTeamEfficiency(configId: string, incidents: Incident[]) {
@@ -216,8 +234,8 @@ function buildTeamEfficiency(configId: string, incidents: Incident[]) {
     trend.push({ week: `W-${i.toString().padStart(2, '0')}`, toilPct: Math.max(5, Math.min(88, wk)) });
   }
   const summary = toilPct > 50
-    ? `Toil load is elevated (${toilPct}%); recommend offloading routine ops to AIOps automation.`
-    : `Project work dominates (${projectWorkPct}%); automation is reclaiming engineering hours.`;
+    ? `Modeled team scenario: toil load is elevated (${toilPct}%); consider offloading routine ops to AIOps automation.`
+    : `Modeled team scenario: project work is ${projectWorkPct}%; automation could reclaim engineering hours.`;
   return { toilPct, projectWorkPct, trend, summary };
 }
 
@@ -228,10 +246,21 @@ async function getResourceAllocation(configId: string): Promise<AiopsResourceAll
   ]);
   if (services.length === 0) {
     return {
+      provenance: {
+        ...RESOURCE_ALLOCATION_PROVENANCE,
+        description: `${RESOURCE_ALLOCATION_PROVENANCE.description} No services are registered, so this response is explicitly empty and all financial totals are zero.`,
+      },
       utilization: [],
       callouts: [],
       teamEfficiency: { toilPct: 0, projectWorkPct: 100, trend: [], summary: 'No services registered yet — seed observability to populate utilization.' },
-      totals: { underProvisioned: 0, overProvisioned: 0, optimal: 0, estimatedMonthlySavingsUsd: 0 },
+      totals: {
+        underProvisioned: 0,
+        overProvisioned: 0,
+        optimal: 0,
+        estimatedMonthlySavingsUsd: 0,
+        additionalMonthlyCostUsd: 0,
+        netMonthlySavingsUsd: 0,
+      },
       empty: true,
     };
   }
@@ -239,13 +268,26 @@ async function getResourceAllocation(configId: string): Promise<AiopsResourceAll
   const callouts = buildScalingCallouts(configId, services, utilization);
   const teamEfficiency = buildTeamEfficiency(configId, incidents);
   const prodCells = utilization.filter(c => c.environment === 'prod');
+  const estimatedMonthlySavingsUsd = callouts.reduce((sum, callout) =>
+    sum + Math.max(0, callout.estimatedMonthlySavingsUsd), 0);
+  const additionalMonthlyCostUsd = callouts.reduce((sum, callout) =>
+    sum + Math.max(0, -callout.estimatedMonthlySavingsUsd), 0);
   const totals = {
     underProvisioned: prodCells.filter(c => c.status === 'under-provisioned').length,
     overProvisioned: prodCells.filter(c => c.status === 'over-provisioned').length,
     optimal: prodCells.filter(c => c.status === 'optimal').length,
-    estimatedMonthlySavingsUsd: callouts.reduce((s, c) => s + Math.max(0, c.estimatedMonthlySavingsUsd), 0),
+    estimatedMonthlySavingsUsd,
+    additionalMonthlyCostUsd,
+    netMonthlySavingsUsd: estimatedMonthlySavingsUsd - additionalMonthlyCostUsd,
   };
-  return { utilization, callouts, teamEfficiency, totals, empty: false };
+  return {
+    provenance: RESOURCE_ALLOCATION_PROVENANCE,
+    utilization,
+    callouts,
+    teamEfficiency,
+    totals,
+    empty: false,
+  };
 }
 
 // ── Automation & Real-time Insights ─────────────────────────────────────────
