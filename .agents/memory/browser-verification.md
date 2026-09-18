@@ -20,3 +20,13 @@ display values; matching raw model precision or source-label casing caused
 false failures even though the financial panel was correct.
 **How to apply:** normalize case for prose assertions and check rounded display
 values separately from the exact numerical calculations tested in unit tests.
+
+Select a CDP target whose type is `page`, not simply the first discovery result.
+
+**Why:** Chromium can list an extension background page before the actual app
+tab. Navigating that target leaves an empty document and falsely suggests the
+application failed to render.
+
+**How to apply:** choose the intended blank/app page explicitly and include the
+current URL/title in timeout diagnostics. Expand collapsed sections before
+asserting that their content is visible.

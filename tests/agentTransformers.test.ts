@@ -114,36 +114,26 @@ test('getMultipliers: VRO produces higher savings than PMO', () => {
 //    (showing AI improvement) is gone.
 // ---------------------------------------------------------------------------
 
-test('getCostCategoriesFromDivisions: VRO forecasts are below PMO forecasts', () => {
+test('getCostCategoriesFromDivisions: neither mode invents forecasts or savings', () => {
   const data = makeData();
   const vro = getCostCategoriesFromDivisions('VRO', data);
   const pmo = getCostCategoriesFromDivisions('PMO', data);
   assert.equal(vro.length, pmo.length);
   for (let i = 0; i < vro.length; i++) {
-    // forecast = budget * forecastEfficiency, so VRO (efficiency <1) MUST be
-    // <= PMO for the same input. Equality is allowed only when budget=0.
-    assert.ok(
-      vro[i].forecast <= pmo[i].forecast,
-      `division ${vro[i].name}: VRO forecast ${vro[i].forecast} > PMO ${pmo[i].forecast}`,
-    );
-    // Savings should be strictly higher under VRO when budget > 0.
-    if (vro[i].budget > 0) {
-      assert.ok(
-        vro[i].savings > pmo[i].savings,
-        `division ${vro[i].name}: VRO savings ${vro[i].savings} should beat PMO ${pmo[i].savings}`,
-      );
-    }
+    assert.equal(vro[i].forecast, null);
+    assert.equal(pmo[i].forecast, null);
+    assert.equal(vro[i].savings, null);
+    assert.equal(pmo[i].savings, null);
   }
 });
 
-test('getCostCategoriesFromDivisions: aiInsight phrasing differs by mode', () => {
+test('getCostCategoriesFromDivisions: modes report the same recorded financial evidence', () => {
   const data = makeData();
   const [vroFirst] = getCostCategoriesFromDivisions('VRO', data);
   const [pmoFirst] = getCostCategoriesFromDivisions('PMO', data);
-  // VRO mentions "AI", PMO mentions "Manual" — this is the demo storyline
-  // that has caused regressions when someone refactors the mapper.
-  assert.match(vroFirst.aiInsight, /AI/);
-  assert.match(pmoFirst.aiInsight, /Manual/);
+  assert.equal(vroFirst.aiInsight, pmoFirst.aiInsight);
+  assert.match(vroFirst.aiInsight, /Forecasts and validated savings are not recorded/);
+  assert.match(vroFirst.aiInsight, /excluded or incomplete/);
 });
 
 // ---------------------------------------------------------------------------

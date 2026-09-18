@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { getActiveCurrencySymbol } from './utils';
+import { aggregateProjectBudgets } from '@shared/projectBudget';
 import { PMOProject, VROProgram, SAFePortfolioStage, SAFeMetrics, AISignal, ProactiveAction, TrendPoint } from './buPrograms';
 import { Feature, Resource, Milestone, Dependency, Financials, safeProjects, SAFeProject } from './safeProjectData';
 
@@ -15,7 +16,7 @@ export interface ProjectDependency {
   projectId: string;
   projectName: string;
   type: "blocks" | "blocked-by" | "related";
-  health: "green" | "yellow" | "red";
+  health: "green" | "yellow" | "red" | "neutral";
   description: string;
   impactIfDelayed?: string;
   financialImpact?: number;
@@ -37,13 +38,13 @@ export interface EnrichedProject {
   // Rich descriptive fields
   description: string;
   expectedROI: string;
-  roiValue: number; // Numeric value in $m for calculations
+  roiValue: number | null; // Expected ROI percentage, never monetary value
   priority: ProjectPriority;
   aiRecommendation: string;
   
   // PMO tracking fields — actual values returned by /api/projects/enriched
-  status: "green" | "amber" | "red" | "active" | "at-risk" | "delayed" | "completed" | "critical";
-  budget: { spent: number; total: number; unit: string };
+  status: string;
+  budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
   risks: string[];
@@ -873,9 +874,8 @@ export const projectSummary = {
     medium: enrichedProjects.filter(p => p.priority === "medium").length,
     low: enrichedProjects.filter(p => p.priority === "low").length
   },
-  totalBudget: enrichedProjects.reduce((sum, p) => sum + p.budget.total, 0),
-  totalSpent: enrichedProjects.reduce((sum, p) => sum + p.budget.spent, 0),
-  totalExpectedROI: enrichedProjects.reduce((sum, p) => sum + p.roiValue, 0),
+  budgetSummary: aggregateProjectBudgets(enrichedProjects.map(p => ({ budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit }))),
+  totalExpectedROI: null,
   dependencyHealth: getDependencyHealthSummary()
 };
 

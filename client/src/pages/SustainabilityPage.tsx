@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { ReportedSustainabilityView } from "@/components/ReportedSustainabilityView";
+import { RecordedClimateView } from "@/components/RecordedClimateView";
 import { usePageContext } from "@/contexts/PageContext";
 import { ArrowLeft, Leaf, TrendingDown, Target, AlertTriangle, Thermometer, Factory, Home, Building2, Globe2, Shield, Briefcase, Car, Sparkles, TrendingUp, FileCheck, Trees, Lightbulb } from "lucide-react";
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
@@ -156,6 +157,10 @@ export default function SustainabilityPage() {
     );
   }
 
+  if (climateData.provenance?.kind === "recorded-metrics") {
+    return <RecordedClimateView data={climateData} companyName={companyName} />;
+  }
+
   // Safe formatters
   const fmtMoney = (v: any) => (v == null ? '—' : formatMoney(Number(v) || 0));
   const fmtNum = (v: any) => (v == null ? '—' : Number(v).toLocaleString());
@@ -290,7 +295,7 @@ export default function SustainabilityPage() {
             <Card data-testid="card-insights-header">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-purple-600" /> AI-Generated Insights & Recommendations</CardTitle>
-                <CardDescription>Derived from {companyName}'s 2024 Climate &amp; Biodiversity Report, URD 2025 enterprise risk taxonomy, and FY25 disclosures. Each insight is anchored to source documents.</CardDescription>
+                <CardDescription>Interpretations of recorded sustainability metrics. Verify source labels against original disclosures before use.</CardDescription>
               </CardHeader>
             </Card>
             {(['strength','concern','recommendation'] as const).map(group => {
@@ -336,7 +341,7 @@ export default function SustainabilityPage() {
             <Card data-testid="card-biodiversity-overview">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Trees className="h-5 w-5 text-green-700" /> Biodiversity Commitments &amp; Programs</CardTitle>
-                <CardDescription>Sourced from {companyName} 2024 Climate &amp; Biodiversity Report — biodiversity section</CardDescription>
+                <CardDescription>Recorded biodiversity entries; source labels are shown where available and are not independently verified.</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -615,8 +620,8 @@ export default function SustainabilityPage() {
                       <YAxis />
                       <Tooltip />
                       <Legend />
-                      <Area type="monotone" dataKey="emissions" stroke="var(--color-brand-accent)" fill="#C50B3020" name="Actual Emissions" />
-                      <Area type="monotone" dataKey="target" stroke="#10b981" fill="#10b98120" name="SBTi Target Pathway" strokeDasharray="5 5" />
+                      <Area type="monotone" dataKey="emissions" stroke="var(--color-brand-accent)" fill="#C50B3020" name="Illustrative linear interpolation — not actual emissions" />
+                      <Area type="monotone" dataKey="target" stroke="#10b981" fill="#10b98120" name="Illustrative target pathway — not SBTi validation" strokeDasharray="5 5" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </CardContent>

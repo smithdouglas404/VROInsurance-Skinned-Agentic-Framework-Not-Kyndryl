@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Zap, Target, Scale, ShieldCheck, Eye, Network, TrendingDown, ListFilter } from "lucide-react";
+import type { aggregateProjectBudgets } from "@shared/projectBudget";
+import type { summarizeProjectStatuses } from "@shared/projectStatus";
 
 export interface AISignal {
   type: string;
@@ -45,8 +47,8 @@ export interface PMOProject {
   id: string;
   name: string;
   bu: string;
-  status: "green" | "amber" | "red";
-  budget: { spent: number; total: number; unit: string };
+  status: string;
+  budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
   scope?: { delivered: number; total: number; unit: string };
@@ -66,8 +68,8 @@ export interface VROProgram {
   bu: string;
   valueStatus: "accelerating" | "on-track" | "at-risk" | "blocked";
   expectedROI: string;
-  roiValue: number;
-  valueRealized: number;
+  roiValue: number | null;
+  valueRealized: number | null;
   strategicAlignment: number;
   aiInsight: string;
   prediction: string;
@@ -101,11 +103,13 @@ export interface BUPortfolio {
   description: string;
   projectCount: number;
   programCount: number;
-  totalBudget: number;
-  budgetSpent: number;
-  valueRealized: number;
-  expectedValue: number;
-  healthScore: number;
+  totalBudget: number | null;
+  budgetSpent: number | null;
+  valueRealized: number | null;
+  expectedValue: number | null;
+  budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
+  statusSummary: ReturnType<typeof summarizeProjectStatuses>;
+  healthScore: number | null;
   strategicAlignment: number;
   activeEpics: number;
   completedEpics: number;
@@ -128,16 +132,20 @@ export interface PortfolioData {
     green: number;
     amber: number;
     red: number;
-    totalBudget: number;
-    totalSpent: number;
+    totalBudget: number | null;
+    totalSpent: number | null;
+    planning: number;
+    unknown: number;
+    other: number;
+    budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
   };
   vroSummary: {
     totalPrograms: number;
     accelerating: number;
     onTrack: number;
     atRisk: number;
-    totalExpectedROI: number;
-    totalRealized: number;
+    totalExpectedROI: number | null;
+    totalRealized: number | null;
     avgStrategicAlignment: number;
   };
   riskSummary: {
@@ -172,7 +180,7 @@ export function usePMOProjects() {
   const { data, isLoading, error } = usePortfolioData();
   return {
     pmoProjects: data?.pmoProjects ?? [],
-    pmoSummary: data?.pmoSummary ?? { totalProjects: 0, green: 0, amber: 0, red: 0, totalBudget: 0, totalSpent: 0 },
+    pmoSummary: data?.pmoSummary ?? { totalProjects: 0, green: 0, amber: 0, red: 0, planning: 0, unknown: 0, other: 0, totalBudget: null, totalSpent: null },
     isLoading,
     error,
   };
@@ -182,7 +190,7 @@ export function useVROPrograms() {
   const { data, isLoading, error } = usePortfolioData();
   return {
     vroPrograms: data?.vroPrograms ?? [],
-    vroSummary: data?.vroSummary ?? { totalPrograms: 0, accelerating: 0, onTrack: 0, atRisk: 0, totalExpectedROI: 0, totalRealized: 0, avgStrategicAlignment: 0 },
+    vroSummary: data?.vroSummary ?? { totalPrograms: 0, accelerating: 0, onTrack: 0, atRisk: 0, totalExpectedROI: null, totalRealized: null, avgStrategicAlignment: 0 },
     isLoading,
     error,
   };

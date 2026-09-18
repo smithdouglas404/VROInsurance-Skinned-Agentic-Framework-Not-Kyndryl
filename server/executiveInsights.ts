@@ -4,6 +4,11 @@ import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
+import type { SegmentStrategyBrief } from "@shared/segmentStrategyBrief";
+import { buildSegmentStrategyBrief } from "./pacificLifeSegmentStrategyBrief";
+import { groundNarrativeText } from "./narrativeGrounding";
+import { aggregateAtRiskEpicBudgets, aggregateProjectBudgets, formatBudgetAggregate, formatRecordedBudget } from "@shared/projectBudget";
+import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -14,14 +19,11 @@ import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 
 function cs() { return getServerCurrencySymbol(); }
 
-// "Budget at risk" — the concrete figure that stands in for any "value
-// leakage" narrative: total estimatedCost of epics currently at-risk/red.
-// Shared with the /api/portfolio/metrics dashboard card so the number the
-// AI narrative cites and the number shown on the dashboard are identical.
-export function computeAtRiskEpicBudget(epics: Array<{ status: string | null; estimatedCost: unknown }>): { amount: number; count: number } {
-  const atRiskEpics = epics.filter(e => e.status === 'at-risk' || e.status === 'red');
-  const amount = atRiskEpics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
-  return { amount, count: atRiskEpics.length };
+// Budget at risk is recorded estimated cost for amber/red epics, not realized
+// loss. Aggregate only explicit currency/scale metadata; expose exclusions and
+// currency groups. Shared with the REST/UI cards; never append an assumed M.
+export function computeAtRiskEpicBudget(epics: Array<{ id?: string; status: string | null; estimatedCost: unknown; budgetUnit?: unknown }>) {
+  return aggregateAtRiskEpicBudgets(epics);
 }
 
 const anthropic = getAnthropic();
@@ -37,26 +39,41 @@ const ExecutiveInsightSchema = z.object({
     severity: z.enum(['high', 'medium', 'low']),
     linkedEntity: z.string().optional(),
     linkedProjectId: z.string().optional()
-  })).min(1).max(5),
+  })).max(5),
   opportunities: z.array(z.object({
     title: z.string(),
     potentialValue: z.string(),
     action: z.string(),
     linkedEntity: z.string().optional(),
     linkedProjectId: z.string().optional()
-  })).min(1).max(4),
+  })).max(4),
   recommendations: z.array(z.object({
     action: z.string(),
     rationale: z.string(),
     priority: z.enum(['urgent', 'high', 'medium']),
     actionRef: z.string().optional()
-  })).min(1).max(4),
+  })).max(4),
   kpiHighlights: z.array(z.object({
     name: z.string(),
     status: z.enum(['on-track', 'at-risk', 'off-track']),
     delta: z.string()
-  })).min(1).max(6)
+  })).max(6)
 });
+
+export interface ExecutiveEvidenceSource {
+  label: string;
+  title: string;
+  url: string;
+  period: string;
+  freshness: string;
+  provenance: 'reviewed annual report';
+}
+
+interface EvidenceLinked {
+  evidenceId?: string;
+  classification?: 'proposed risk' | 'proposed opportunity';
+  sources?: ExecutiveEvidenceSource[];
+}
 
 export interface ExecutiveInsight {
   headline: string;
@@ -69,14 +86,14 @@ export interface ExecutiveInsight {
     severity: 'high' | 'medium' | 'low';
     linkedEntity?: string;
     linkedProjectId?: string;
-  }>;
+  } & EvidenceLinked>;
   opportunities: Array<{
     title: string;
     potentialValue: string;
     action: string;
     linkedEntity?: string;
     linkedProjectId?: string;
-  }>;
+  } & EvidenceLinked>;
   recommendations: Array<{
     action: string;
     rationale: string;
@@ -120,6 +137,140 @@ async function loadFromDatabase(configId: string): Promise<ExecutiveInsight | nu
   }
 }
 
+const evidenceSource = (source: ReStrategyBrief["priorities"][number]["sources"][number]): ExecutiveEvidenceSource => ({
+  label: `${source.title} · FY${source.period.replace(/^FY/i, '')}`,
+  title: source.title,
+  url: source.url,
+  period: source.period,
+  freshness: `Historical disclosure · reviewed FY${source.period.replace(/^FY/i, '')}`,
+  provenance: 'reviewed annual report',
+});
+
+const uniqueSources = (sources: ExecutiveEvidenceSource[]) =>
+  Array.from(new Map(sources.map(source => [`${source.url}|${source.title}|${source.period}`, source])).values());
+
+/**
+ * Promotes only reviewed segment evidence into deterministic executive
+ * discussion cards. These are proposals informed by disclosures, not claims of
+ * an incident, company commitment, or forecast.
+ */
+export function buildSourceBackedExecutiveCards(briefs: SegmentStrategyBrief[]): {
+  keyRisks: ExecutiveInsight["keyRisks"];
+  opportunities: ExecutiveInsight["opportunities"];
+} {
+  const workforce = briefs.find(brief => brief.segmentName === "Workforce Benefits");
+  const institutional = briefs.find(brief => brief.segmentName === "Institutional");
+  const growth = workforce?.priorities.find(priority => priority.id === "growth-quality");
+  const enrollment = workforce?.priorities.find(priority => priority.id === "digital-enrollment");
+  const prt = institutional?.priorities.find(priority => priority.id === "prt-execution");
+
+  const keyRisks: ExecutiveInsight["keyRisks"] = [];
+  if (growth && enrollment) {
+    keyRisks.push({
+      evidenceId: "reviewed-workforce-benefits-capacity",
+      classification: "proposed risk",
+      title: "Proposed risk: benefits growth and service capacity",
+      impact: `${growth.reportedFact} ${enrollment.reportedFact}`,
+      mitigation: "Test onboarding, enrollment reliability, data quality, and service capacity before proposing further acceleration; this is not an assertion of a known service incident.",
+      severity: "medium",
+      linkedEntity: workforce?.segmentName,
+      sources: uniqueSources([...growth.sources, ...enrollment.sources].map(evidenceSource)),
+    });
+  }
+
+  const opportunities: ExecutiveInsight["opportunities"] = [];
+  if (prt) {
+    opportunities.push({
+      evidenceId: "reviewed-repeatable-jumbo-prt",
+      classification: "proposed opportunity",
+      title: "Proposed opportunity: repeatable jumbo PRT execution",
+      potentialValue: prt.reportedFact,
+      action: "Assess origination, pricing, onboarding, and post-close capacity before pursuing another transaction; this is a discussion proposal, not a forecast or announced commitment.",
+      linkedEntity: institutional?.segmentName,
+      linkedProjectId: prt.linkedProjectId,
+      sources: prt.sources.map(evidenceSource),
+    });
+  }
+  return { keyRisks, opportunities };
+}
+
+function reviewedSegmentBriefs(
+  configId: string,
+  companyName: string,
+  divisions: Awaited<ReturnType<typeof storage.getDivisions>>,
+  projects: Awaited<ReturnType<typeof storage.getProjects>>,
+): SegmentStrategyBrief[] {
+  return divisions.flatMap(division => {
+    const brief = buildSegmentStrategyBrief(
+      configId,
+      companyName,
+      division,
+      projects.filter(project => project.configId === configId && project.divisionId === division.id),
+    );
+    return brief ? [brief] : [];
+  });
+}
+
+export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStrategyBrief[]): ExecutiveInsight {
+  const cards = buildSourceBackedExecutiveCards(briefs);
+  const merge = <T extends EvidenceLinked & { title: string }>(generated: T[], reviewed: T[]) => {
+    const reviewedIds = new Set(reviewed.map(card => card.evidenceId));
+    const reviewedTitles = new Set(reviewed.map(card => card.title.toLowerCase()));
+    const clean = generated.filter(card =>
+      (!card.evidenceId || !reviewedIds.has(card.evidenceId)) &&
+      !reviewedTitles.has(card.title.toLowerCase()));
+    return [...reviewed, ...clean];
+  };
+  const generatedRisks = cards.keyRisks.length
+    ? insight.keyRisks.filter(card => {
+        const text = `${card.title} ${card.impact}`.toLowerCase();
+        return !(/\b(workforce benefits|benefits)\b/.test(text) && /\b(growth|capacity|enrollment)\b/.test(text));
+      })
+    : insight.keyRisks;
+  const generatedOpportunities = cards.opportunities.length
+    ? insight.opportunities.filter(card => {
+        const text = `${card.title} ${card.potentialValue}`.toLowerCase();
+        return !(/\bprt\b|pension risk transfer|jumbo/.test(text));
+      })
+    : insight.opportunities;
+  return {
+    ...insight,
+    keyRisks: merge(generatedRisks, cards.keyRisks).slice(0, 5),
+    opportunities: merge(generatedOpportunities, cards.opportunities).slice(0, 4),
+  };
+}
+
+export function groundExecutiveInsight(insight: ExecutiveInsight, evidenceText: string): ExecutiveInsight {
+  const grounded = (text: string) => groundNarrativeText(text, evidenceText).text;
+  return {
+    ...insight,
+    headline: grounded(insight.headline),
+    healthSummary: grounded(insight.healthSummary),
+    keyRisks: insight.keyRisks.map(risk => ({
+      ...risk,
+      title: grounded(risk.title),
+      impact: grounded(risk.impact),
+      mitigation: grounded(risk.mitigation),
+    })),
+    opportunities: insight.opportunities.map(opportunity => ({
+      ...opportunity,
+      title: grounded(opportunity.title),
+      potentialValue: grounded(opportunity.potentialValue),
+      action: grounded(opportunity.action),
+    })),
+    recommendations: insight.recommendations.map(recommendation => ({
+      ...recommendation,
+      action: grounded(recommendation.action),
+      rationale: grounded(recommendation.rationale),
+    })),
+    kpiHighlights: insight.kpiHighlights.map(kpi => ({
+      ...kpi,
+      name: grounded(kpi.name),
+      delta: grounded(kpi.delta),
+    })),
+  };
+}
+
 async function saveToDatabase(insight: ExecutiveInsight, configId: string): Promise<void> {
   try {
     await storage.saveExecutiveInsight({
@@ -137,7 +288,7 @@ async function saveToDatabase(insight: ExecutiveInsight, configId: string): Prom
   }
 }
 
-async function buildExecutiveContext(configId: string): Promise<string> {
+export async function buildExecutiveContext(configId: string): Promise<string> {
   console.log('[ExecutiveInsights] Building context from database...');
   const ctxStart = Date.now();
   const [
@@ -173,35 +324,26 @@ async function buildExecutiveContext(configId: string): Promise<string> {
   const allDivisionKpis = divisionResults.map(d => ({ divisionName: d.divisionName, kpis: d.kpis }));
   const allDivisionRisks = divisionResults.map(d => ({ divisionName: d.divisionName, risks: d.risks }));
 
-  const atRiskEpics = epics.filter(e => e.status === 'at-risk' || e.status === 'red');
+  const atRiskEpics = epics.filter(e => ['amber', 'red'].includes(getProjectStatus(e.status).tone));
   const criticalRisks = allDivisionRisks.flatMap(d => 
     d.risks.filter(r => r.level === 'high' || r.level === 'critical')
   );
 
-  const totalBudget = epics.reduce((sum, e) => sum + (Number(e.estimatedCost) || 0), 0);
-  const greenProjects = projects.filter(p => p.status === 'green' || p.status === 'on-track').length;
-  const amberProjects = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
-  const redProjects = projects.filter(p => p.status === 'red' || p.status === 'off-track').length;
+  const projectStatuses = summarizeProjectStatuses(projects);
 
   // Real portfolio financials computed the same way as the /api/portfolio/metrics
   // endpoint and the dashboard cards — so any figure the model cites here is
   // traceable to a value shown elsewhere in the app. No invented percentages.
-  const num = (v: unknown) => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : 0; };
-  const totalProjectBudget = projects.reduce((sum, p) => sum + num(p.budgetTotal), 0);
-  const totalProjectSpent = projects.reduce((sum, p) => sum + num(p.budgetSpent), 0);
-  const budgetUtilization = totalProjectBudget > 0 ? Math.round((totalProjectSpent / totalProjectBudget) * 100) : null;
-  const totalRoiValue = projects.reduce((sum, p) => sum + num(p.roiValue), 0);
-  const expectedRoiVals = projects.map(p => num(p.expectedRoi)).filter(n => n > 0);
-  const avgExpectedRoi = expectedRoiVals.length ? Math.round(expectedRoiVals.reduce((a, b) => a + b, 0) / expectedRoiVals.length) : null;
-  // "Value at risk" — the concrete figure that stands in for any "leakage"
-  // narrative: total budget of epics currently at-risk/red. Never a made-up %.
-  const atRiskEpicBudget = computeAtRiskEpicBudget(epics).amount;
-  const budgetUnit = (projects[0]?.budgetUnit || `${cs()}m`).replace(/[$€£¥₹]/g, '').trim() || 'm';
+  const projectBudget = aggregateProjectBudgets(projects);
+  const epicBudget = aggregateProjectBudgets(epics.map(epic => ({
+    id: epic.id,
+    budgetTotal: epic.estimatedCost,
+    budgetUnit: epic.budgetUnit,
+  })), "total");
+  const atRiskEpicBudget = computeAtRiskEpicBudget(epics).budgetSummary;
 
   const companyName = companyData?.companyName || 'Insurance Group';
-  const profit = companyData?.adjustedOperatingProfitValue || 0;
-  const assets = companyData?.assetsUnderManagementValue || 0;
-  const equity = companyData?.proprietaryAssetsValue || 0;
+  const segmentBriefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
   const dataSource = companyData?.source || 'Latest Results';
 
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
@@ -213,24 +355,24 @@ ${companyName} — ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 Data Source: PostgreSQL Database (Real-time) | Financial Source: ${dataSource}
 
 GROUP FINANCIAL HIGHLIGHTS (from database):
-- Group Net Result: ${cs()}${profit}m
-- Total Investments: ${cs()}${assets}m
-- Shareholders' Equity: ${cs()}${equity}m
+- Adjusted operating result: ${formatRecordedBudget(companyData?.adjustedOperatingProfitValue, companyData?.adjustedOperatingProfitUnit)}
+- Assets under management / recorded asset measure: ${formatRecordedBudget(companyData?.assetsUnderManagementValue, companyData?.assetsUnderManagementUnit)}
+- Proprietary assets / recorded measure: ${formatRecordedBudget(companyData?.proprietaryAssetsValue, companyData?.proprietaryAssetsUnit)}
 - Employees: ${companyData?.employees || 'N/A'}
 - CEO: ${companyData?.ceo || 'N/A'}
 - ESG Ratings: Sustainalytics ${companyData?.sustainalyticsRating || 'N/A'} (${companyData?.sustainalyticsPercentile || 'N/A'}th percentile) | MSCI ${companyData?.msciRating || 'N/A'}
 
 PORTFOLIO OVERVIEW:
-- Total Portfolio Budget: ${cs()}${(totalBudget / 1000000).toFixed(1)}M across ${epics.length} epics
+- Recorded epic budgets: ${formatBudgetAggregate(epicBudget)} across ${epics.length} epics
 - Active Projects: ${projects.length} across ${divisions.length} divisions
-- Project Health: ${greenProjects} Green | ${amberProjects} Amber | ${redProjects} Red
+- Project Health: ${projectStatuses.green} Green | ${projectStatuses.amber} Amber | ${projectStatuses.red} Red | ${projectStatuses.neutral} Neutral/Unassessed
+- Health definition: ${projectStatuses.healthDefinition}
 
-PORTFOLIO FINANCIALS (from database — the ONLY money/ROI figures you may cite):
-- Project Budget (allocated): ${cs()}${totalProjectBudget.toFixed(1)}${budgetUnit}
-- Project Budget (spent): ${cs()}${totalProjectSpent.toFixed(1)}${budgetUnit}${budgetUtilization != null ? ` (${budgetUtilization}% utilized)` : ''}
-- Realized ROI value (sum of project roi_value): ${cs()}${totalRoiValue.toFixed(1)}${budgetUnit}
-- Average expected ROI across projects: ${avgExpectedRoi != null ? `${avgExpectedRoi}%` : 'N/A'}
-- Budget at risk (total budget of at-risk/red epics — use THIS for any "value at risk"/"leakage" statement, never a made-up %): ${cs()}${(atRiskEpicBudget / 1000000).toFixed(1)}M across ${atRiskEpics.length} epics
+PORTFOLIO FINANCIALS (recorded database values; unknown scales and mixed currencies are excluded, never guessed):
+- Project Budget (allocated): ${formatBudgetAggregate(projectBudget, "total")}
+- Project Budget (spent): ${formatBudgetAggregate(projectBudget, "spent")}
+- Comparable-record budget utilization: ${projectBudget.utilizationPct != null ? `${projectBudget.utilizationPct.toFixed(1)}%` : 'N/A — not all records have one explicit currency, scale, total, and spent amount'}
+- Budget at risk (recorded budgets of at-risk/red epics; do not infer missing units): ${formatBudgetAggregate(atRiskEpicBudget)} across ${atRiskEpics.length} epics
 
 VRO METRICS (Value Realization — business value delivery):
 ${vroOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
@@ -246,12 +388,12 @@ ${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | 
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
-${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: ${cs()}${(Number(e.estimatedCost) || 0).toFixed(1)}M | Status: ${e.status}`).join('\n')}
+${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: recorded budget ${e.estimatedCost || 'not recorded'} ${e.budgetUnit || '(unit not recorded)'} | Status: ${e.status}`).join('\n')}
 
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
 
-BUSINESS SEGMENTS (from database):
+BUSINESS SEGMENTS (unverified database fields; no reviewed profit evidence attached; historical estimates may be present — do not present as reported actuals):
 ${divisions.slice(0, 7).map(d => {
   const divProfit = d.profit2024 || 0;
   const formatted = divProfit >= 1000 ? `${cs()}${(divProfit/1000).toFixed(1)}B` : `${cs()}${divProfit}M`;
@@ -269,15 +411,61 @@ ${criticalRisks.slice(0, 5).map(r => `  🔴 ${r.type}: ${r.description || 'No d
 
 ACTIVE PROJECTS (use these exact IDs for linkedProjectId):
 ${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'}`).join('\n')}
+
+REVIEWED SEGMENT STRATEGY EVIDENCE:
+${segmentBriefs.length ? segmentBriefs.map(brief => [
+  `${brief.segmentName}: ${brief.disclosure}`,
+  ...brief.priorities.map(priority =>
+    `  • ${priority.title} | REPORTED FACT: ${priority.reportedFact} | PROPOSED ACTION: ${priority.proposedAction} | SOURCES: ${priority.sources.map(source => `${source.title} (${source.period}) ${source.url}`).join('; ')}`),
+].join('\n')).join('\n') : 'No reviewed segment strategy evidence is available for this tenant.'}
 `;
   console.log(`[ExecutiveInsights] Context built in ${Date.now() - ctxStart}ms (${context.length} chars)`);
   return context;
 }
 
-async function attachReStrategyBrief(insight: ExecutiveInsight, configId: string): Promise<ExecutiveInsight> {
-  const companyOverview = await storage.getCompanyOverview(configId);
-  const reStrategyBrief = buildReStrategyBrief(configId, companyOverview?.companyName || "the company");
-  return reStrategyBrief ? { ...insight, reStrategyBrief } : insight;
+async function attachGroundedEvidence(insight: ExecutiveInsight, configId: string): Promise<ExecutiveInsight> {
+  const [companyOverview, divisions, projects, evidenceText] = await Promise.all([
+    storage.getCompanyOverview(configId),
+    storage.getDivisions(configId),
+    storage.getProjects(configId),
+    buildExecutiveContext(configId),
+  ]);
+  const companyName = companyOverview?.companyName || "the company";
+  const reStrategyBrief = buildReStrategyBrief(configId, companyName);
+  const briefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
+  const guarded = groundExecutiveInsight(insight, evidenceText);
+  const merged = mergeEvidenceCards(guarded, briefs);
+  return reStrategyBrief ? { ...merged, reStrategyBrief } : merged;
+}
+
+async function buildReviewedEvidenceOnlyInsight(configId: string): Promise<ExecutiveInsight | null> {
+  const [companyOverview, divisions, projects] = await Promise.all([
+    storage.getCompanyOverview(configId),
+    storage.getDivisions(configId),
+    storage.getProjects(configId),
+  ]);
+  const briefs = reviewedSegmentBriefs(
+    configId,
+    companyOverview?.companyName || "the company",
+    divisions,
+    projects,
+  );
+  const cards = buildSourceBackedExecutiveCards(briefs);
+  if (!cards.keyRisks.length && !cards.opportunities.length) return null;
+
+  const statuses = summarizeProjectStatuses(projects);
+  const portfolioHealth: ExecutiveInsight["portfolioHealth"] =
+    statuses.red > 0 ? "red" : statuses.amber > 0 ? "amber" : "green";
+  return {
+    headline: "Reviewed strategy evidence is available for executive discussion",
+    portfolioHealth,
+    healthSummary: "Portfolio health reflects current recorded project statuses. Source-backed strategy proposals are shown independently and do not assert an incident, commitment, or forecast.",
+    keyRisks: cards.keyRisks,
+    opportunities: cards.opportunities,
+    recommendations: [],
+    kpiHighlights: [],
+    generatedAt: new Date().toISOString(),
+  };
 }
 
 export async function generateExecutiveInsights(forceRefresh = false, requestConfigId?: string): Promise<ExecutiveInsight> {
@@ -288,42 +476,29 @@ export async function generateExecutiveInsights(forceRefresh = false, requestCon
     // 1) Fresh in-memory cache → instant return.
     const cached = cachedInsights.get(configId);
     if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
-      return attachReStrategyBrief(cached.insight, configId);
+      return attachGroundedEvidence(cached.insight, configId);
     }
 
     // 2) Anything in the DB → return it immediately, even if it's stale.
-    //    If it IS stale, kick off a background regen so the next load is fresh.
-    //    Only the very first load (no DB record at all) ever blocks on Anthropic.
+    //    Regeneration is explicit: serving deterministic reviewed evidence must
+    //    never silently trigger a paid provider call.
     const dbInsight = await loadFromDatabase(configId);
     if (dbInsight) {
       const dbTimestamp = new Date(dbInsight.generatedAt).getTime();
-      const isFresh = (now - dbTimestamp) < CACHE_TTL_MS;
       cachedInsights.set(configId, { insight: dbInsight, timestamp: dbTimestamp });
-
-      if (!isFresh) {
-        const ageHours = ((now - dbTimestamp) / (60 * 60 * 1000)).toFixed(1);
-        console.log(`[ExecutiveInsights] Serving stale DB record (${ageHours}h old) for configId=${configId.substring(0, 8)} — refreshing in background`);
-        // Fire and forget; deduped by configId via inFlightRegens.
-        runRegenInBackground(configId);
-      }
-
-      return attachReStrategyBrief(dbInsight, configId);
+      return attachGroundedEvidence(dbInsight, configId);
     }
+
+    // Reviewed source cards can stand on their own when no generated record
+    // exists. This path does not call or write provider output.
+    const evidenceOnly = await buildReviewedEvidenceOnlyInsight(configId);
+    if (evidenceOnly) return attachGroundedEvidence(evidenceOnly, configId);
   }
 
-  // 3) Force refresh OR no DB record at all → block on a fresh regeneration,
+  // 3) Explicit force refresh OR no DB/reviewed evidence → regenerate,
   //    but dedupe so concurrent callers share the same in-flight call.
   const insight = await regenerateInsights(configId);
-  return attachReStrategyBrief(insight, configId);
-}
-
-// Triggers a background regeneration without awaiting it. Safe to call
-// concurrently — duplicate calls share the same in-flight promise.
-function runRegenInBackground(configId: string): void {
-  if (inFlightRegens.has(configId)) return;
-  // We deliberately don't await this Promise; errors are logged inside
-  // regenerateInsights and inFlightRegens is cleaned up there too.
-  void regenerateInsights(configId);
+  return attachGroundedEvidence(insight, configId);
 }
 
 async function regenerateInsights(configId: string): Promise<ExecutiveInsight> {
@@ -357,7 +532,7 @@ CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbo
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
-2. GROUNDED - Cite ONLY figures that literally appear in the context below (portfolio budget, spent, budget utilization, realized ROI value, average expected ROI, budget at risk, KPI values/targets, VRO/PMO metric values, division financials, epic costs). NEVER invent, extrapolate, or compute a new percentage or amount that is not printed in the context. If you want to reference a quantity that is not provided (e.g. a "value leakage %"), either express it using a real figure that IS provided (e.g. the "Budget at risk" amount) or describe it qualitatively with NO number. Omitting a number is always better than inventing one.
+2. GROUNDED - Cite ONLY figures that literally appear in the context below (recorded budgets and spending with explicit units, budget utilization when comparable, budget at risk, KPI values/targets, VRO/PMO metric values, division financials, epic costs). NEVER invent, extrapolate, aggregate mixed currencies/scales, or compute a new percentage or amount that is not printed in the context. If you want to reference a quantity that is not provided (e.g. a "value leakage %"), either express it using a real figure that IS provided (e.g. the "Budget at risk" amount) or describe it qualitatively with NO number. Omitting a number is always better than inventing one.
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
 5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
@@ -385,7 +560,7 @@ Generate a JSON response with this exact structure:
   "opportunities": [
     {
       "title": "Opportunity title",
-      "potentialValue": "Value stated using ONLY a figure printed in the context (e.g. realized ROI value, an epic cost, budget utilization headroom). If no relevant figure exists, describe the value qualitatively with NO invented number.",
+      "potentialValue": "Value stated using ONLY a figure printed in the context (e.g. a recorded epic cost or comparable-record budget utilization). If no relevant figure exists, describe the value qualitatively with NO invented number.",
       "action": "Specific action to capture value",
       "linkedEntity": "Related project display name",
       "linkedProjectId": "Exact project ID from the ACTIVE PROJECTS list"
@@ -408,7 +583,7 @@ Generate a JSON response with this exact structure:
   ]
 }
 
-Provide exactly 3 key risks, 2-3 opportunities, 3 recommendations, and 4 KPI highlights.
+Provide only risks, opportunities, recommendations, and KPI highlights supported by the supplied evidence, up to the schema maximums. Do not fill slots when evidence is absent.
 Focus on industry-relevant issues for ${companyName}: operational efficiency, regulatory compliance, customer retention, digital transformation, and strategic growth.
 REMINDER: Every number in your entire response must be copied or directly derived from the context above. If a figure is not in the context, describe it in words instead of inventing a value.`;
 
@@ -459,9 +634,10 @@ REMINDER: Every number in your entire response must be copied or directly derive
     }
 
     const projects = await storage.getProjects(configId);
-    const greenCount = projects.filter(p => p.status === 'green' || p.status === 'on-track').length;
-    const amberCount = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
-    const health: 'green' | 'amber' | 'red' = amberCount > greenCount ? 'amber' : 'green';
+    const statuses = summarizeProjectStatuses(projects);
+    const greenCount = statuses.green;
+    const amberCount = statuses.amber;
+    const health: 'green' | 'amber' | 'red' = statuses.red > 0 ? 'red' : amberCount > greenCount ? 'amber' : 'green';
 
     return {
       headline: `Portfolio has ${projects.length} active projects: ${greenCount} green, ${amberCount} amber — AI analysis temporarily unavailable`,

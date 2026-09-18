@@ -4,12 +4,15 @@ import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { commentaryColors, motionTokens } from '@/lib/designTokens';
 import { Badge } from '@/components/ui/badge';
+import { safeExternalHref } from '@/lib/externalLinks';
 
 export interface AgentCommentarySource {
   label: string;
   href?: string;
   /** Optional short caption (e.g. "Q3 board pack — pg. 4"). */
   caption?: string;
+  /** Availability caveat supplied by the publisher/source review. */
+  availabilityNote?: string;
 }
 
 export interface AgentCommentaryProps {
@@ -175,17 +178,20 @@ export function AgentCommentary({
                 className="overflow-hidden"
               >
                 <ul className="mt-2 space-y-1" data-testid={`${testId}-sources`}>
-                  {sources.map((s, i) => (
+                  {sources.map((s, i) => {
+                    const href = safeExternalHref(s.href);
+                    return (
                     <li key={`${s.label}-${i}`} className="text-[11px] text-gray-700 flex items-start gap-1.5">
-                      <ExternalLink className="h-3 w-3 mt-0.5 flex-shrink-0" style={{ color: commentaryColors.source }} />
+                      {href && <ExternalLink className="h-3 w-3 mt-0.5 flex-shrink-0" style={{ color: commentaryColors.source }} />}
                       <span className="min-w-0 flex-1">
-                        {s.href ? (
+                        {href ? (
                           <a
-                            href={s.href}
+                            href={href}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="font-medium hover:underline"
                             style={{ color: commentaryColors.source }}
+                            aria-label={`${s.label} (opens in a new tab)`}
                           >
                             {s.label}
                           </a>
@@ -193,9 +199,10 @@ export function AgentCommentary({
                           <span className="font-medium" style={{ color: commentaryColors.source }}>{s.label}</span>
                         )}
                         {s.caption && <span className="text-gray-500"> — {s.caption}</span>}
+                        {s.availabilityNote && <span className="block text-gray-500">{s.availabilityNote}</span>}
                       </span>
                     </li>
-                  ))}
+                  )})}
                 </ul>
               </motion.div>
             )}

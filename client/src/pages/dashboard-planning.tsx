@@ -98,9 +98,7 @@ function MilestoneCard({ milestone, mode }: { milestone: TransformedMilestone, m
     }
   };
 
-  const budgetVariance = milestone.budget.actual > 0 
-    ? ((milestone.budget.actual - milestone.budget.planned) / milestone.budget.planned) * 100 
-    : 0;
+  const budgetVariance = null;
 
   return (
     <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all">
@@ -155,17 +153,12 @@ function MilestoneCard({ milestone, mode }: { milestone: TransformedMilestone, m
               <div className="grid grid-cols-3 gap-4 mb-4">
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Planned Budget</p>
-                  <p className="font-bold text-blue-600">{formatMoney(Number(milestone.budget.planned) || 0)}</p>
+                  <p className="font-bold text-blue-600">Not recorded</p>
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Actual Spend</p>
-                  <p className={`font-bold ${budgetVariance > 10 ? 'text-red-600' : budgetVariance < 0 ? 'text-green-600' : 'text-blue-600'}`}>
-                    {formatMoney(Number(milestone.budget.actual) || 0)}
-                    {milestone.budget.actual > 0 && (
-                      <span className="text-xs ml-1">
-                        ({budgetVariance > 0 ? '+' : ''}{budgetVariance.toFixed(0)}%)
-                      </span>
-                    )}
+                  <p className="font-bold text-blue-600">
+                    Not recorded
                   </p>
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
@@ -283,8 +276,6 @@ export default function PlanningDashboard() {
   const completedPhases = milestones.filter(m => m.status === 'complete').length;
   const currentPhase = milestones.find(m => m.status === 'in-progress');
   const overallProgress = milestones.length > 0 ? Math.round(milestones.reduce((sum, m) => sum + m.progress, 0) / milestones.length) : 0;
-  const totalBudget = milestones.reduce((sum, m) => sum + m.budget.planned, 0);
-  const totalSpent = milestones.reduce((sum, m) => sum + m.budget.actual, 0);
   
   const onTrackDeadlines = deadlines.filter(d => d.status === 'on-track' || d.status === 'complete').length;
   const atRiskDeadlines = deadlines.filter(d => d.status === 'at-risk').length;
@@ -424,11 +415,11 @@ export default function PlanningDashboard() {
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="text-xs text-gray-500">Budget Status</p>
-                        <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue ?? totalSpent) || 0)}</FitText>
+                        <FitText className="font-bold text-blue-600" maxFontSize={24}>Not recorded</FitText>
                       </div>
                       <BarChart3 className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                     </div>
-                    <p className="text-xs text-gray-500 mt-2">of {formatMoney(Number(liveData.metrics.totalValue ?? totalBudget) || 0)} planned</p>
+                    <p className="text-xs text-gray-500 mt-2">Phase-level budget and spending not recorded</p>
                   </CardContent>
                 </Card>
                 <Card className="relative transition-shadow" data-testid="metric-deadlines">

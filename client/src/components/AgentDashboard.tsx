@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatRecordedBudget } from '@shared/projectBudget';
 import { motion } from 'framer-motion';
 import { 
   Brain, AlertTriangle, TrendingUp, CheckCircle2, Zap, 
@@ -41,6 +42,7 @@ export function AgentDashboard({ agentId, title, subtitle }: AgentDashboardProps
 
   return (
     <div className="space-y-6">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="agent-simulation-disclosure">Simulation / demo metrics — not live measurements or reported actuals for the selected company.</p>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card 
           className="cursor-pointer hover:shadow-md transition-shadow relative" 
@@ -89,7 +91,7 @@ export function AgentDashboard({ agentId, title, subtitle }: AgentDashboardProps
             <div className="flex items-center gap-1 mt-2">
               <span className="text-xs text-gray-500">Realized:</span>
               <span className="text-xs font-medium">{formatValueInMillions(data.metrics.realizedValue)}</span>
-              <Progress value={(data.metrics.realizedValue / data.metrics.totalValue) * 100} className="h-1 flex-1 ml-2" />
+              {data.metrics.realizedValue != null && data.metrics.totalValue != null && data.metrics.totalValue > 0 && <Progress value={(data.metrics.realizedValue / data.metrics.totalValue) * 100} className="h-1 flex-1 ml-2" />}
             </div>
           </CardContent>
         </Card>
@@ -176,7 +178,7 @@ export function AgentDashboard({ agentId, title, subtitle }: AgentDashboardProps
                   </div>
                   <div className="flex items-center gap-4 text-xs text-gray-500">
                     <span>{project.bu}</span>
-                    <span>Budget: ${project.budget.spent}m / ${project.budget.total}m</span>
+                    <span>Budget: {formatRecordedBudget(project.budget.spent, project.budget.unit)} / {formatRecordedBudget(project.budget.total, project.budget.unit)}</span>
                     <span>Velocity: {project.safe.velocity}</span>
                   </div>
                   {project.aiSignals.length > 0 && (
@@ -207,7 +209,7 @@ export function AgentDashboard({ agentId, title, subtitle }: AgentDashboardProps
                   </div>
                   <div className="flex items-center gap-4 text-xs text-gray-600">
                     <span>ROI: {program.expectedROI}</span>
-                    <span>Realized: ${program.valueRealized}m</span>
+                    <span>Realized benefits: {program.valueRealized == null ? "Not recorded" : program.valueRealized}</span>
                     <span>Alignment: {program.strategicAlignment}%</span>
                   </div>
                   <div className="mt-2 p-2 bg-green-50 rounded text-xs text-green-700">

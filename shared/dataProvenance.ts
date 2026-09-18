@@ -1,0 +1,54 @@
+/** Exact legacy generator signature: never infer fabrication from numeric coincidence alone. */
+export function isLegacyFallbackKpi(kpi: {
+  name?: string | null; source?: string | null; unit?: string | null;
+  value2023?: string | number | null; value2024?: string | number | null; target2025?: string | number | null;
+}): boolean {
+  if (!kpi.source?.startsWith("Industry-typical estimate for ") || kpi.unit !== "%") return false;
+  const signatures = [
+    [" Revenue Growth", "5", "8", "12"],
+    [" Operating Margin", "12", "14", "16"],
+    [" Customer Retention", "88", "91", "94"],
+  ];
+  return signatures.some(([suffix, previous, current, target]) =>
+    kpi.name?.endsWith(suffix) && String(kpi.value2023) === previous
+      && String(kpi.value2024) === current && String(kpi.target2025) === target);
+}
+
+export function discloseLegacyKpi<T extends { name?: string | null; source?: string | null; unit?: string | null; value2023?: string | number | null; value2024?: string | number | null; target2025?: string | number | null }>(kpi: T): T {
+  return isLegacyFallbackKpi(kpi)
+    ? { ...kpi, value2023: null, value2024: null, target2025: null, trend: null, status: "unreported", source: "Unreported — legacy onboarding estimates omitted" }
+    : kpi;
+}
+
+export const SIMULATION_DISCLOSURE = "Simulation / demo: modeled delivery, ROI, confidence and legacy drill-down metrics are illustrative, not live measurements or reported actuals for the selected company.";
+
+export interface UnverifiedRecordProvenance {
+  status: "unverified";
+  disclosure: string;
+}
+
+export const PROFIT_PROVENANCE: UnverifiedRecordProvenance = {
+  status: "unverified",
+  disclosure: "Unverified recorded profit fields: historical onboarding estimates and curated values cannot be distinguished from these records. No reviewed profit evidence is attached. Preserved values must not be represented as reported actuals.",
+};
+
+export const CLIMATE_PROVENANCE: UnverifiedRecordProvenance = {
+  status: "unverified",
+  disclosure: "Unverified recorded climate metrics: source labels alone are not verified evidence. Historical estimates may be present. Preserved values must not be represented as reported actuals.",
+};
+
+export function discloseRecordedProfits<T>(record: T): T & { profitProvenance: UnverifiedRecordProvenance } {
+  return { ...record, profitProvenance: { ...PROFIT_PROVENANCE } };
+}
+
+export function discloseRecordedClimate<T>(record: T): T & { provenance: UnverifiedRecordProvenance } {
+  return { ...record, provenance: { ...CLIMATE_PROVENANCE } };
+}
+
+/** Explicit writer markers, not fuzzy company-name or value-based guessing. */
+export function isOnboardingSimulation(project: { aiInsight?: string | null }): boolean {
+  return !!project.aiInsight && (
+    /^AI-generated project for .+ transformation$/.test(project.aiInsight) ||
+    project.aiInsight.startsWith("Modeled simulation — not reported actuals.")
+  );
+}

@@ -7,6 +7,12 @@ import { getActiveCurrencySymbol } from './utils';
 import type { PMOProject, VROProgram, RiskIssue, BUPortfolio } from './buPrograms';
 import { SimulationEvent } from './liveSimulation';
 import { formatValueInMillions, formatValueWithUnit } from './formatters';
+import { aggregateProjectBudgets, formatBudgetAggregate, normalizeProjectBudget } from '@shared/projectBudget';
+import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
+
+function projectBudgets(projects: PMOProject[]) {
+  return aggregateProjectBudgets(projects.map(p => ({ id: p.id, budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit })));
+}
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -34,6 +40,7 @@ function getProjectsByStage(stage: string): PMOProject[] {
 export type AgentType = 'integrated-management' | 'tmo' | 'finops' | 'okr' | 'governance' | 'planning' | 'ocm';
 
 export interface AgentDataSlice {
+  provenance?: { kind: "simulation"; disclosure: string };
   agentId: AgentType;
   agentName: string;
   category: string;
@@ -50,8 +57,8 @@ export interface AgentMetrics {
   totalProjects: number;
   healthyProjects: number;
   atRiskProjects: number;
-  totalValue: number;
-  realizedValue: number;
+  totalValue: number | null;
+  realizedValue: number | null;
   avgConfidence: number;
   activeAlerts: number;
   pendingActions: number;
@@ -236,10 +243,11 @@ function getRelatedAgents(agent: AgentType): AgentType[] {
 
 // Calculate metrics for an agent based on its data slice
 function calculateAgentMetrics(projects: PMOProject[], programs: VROProgram[], risks: RiskIssue[], events: SimulationEvent[]): AgentMetrics {
-  const healthyProjects = projects.filter(p => p.status === 'green').length;
-  const atRiskProjects = projects.filter(p => p.status === 'red' || p.status === 'amber').length;
-  const totalValue = programs.reduce((sum, p) => sum + p.roiValue, 0);
-  const realizedValue = programs.reduce((sum, p) => sum + p.valueRealized, 0);
+  const statuses = summarizeProjectStatuses(projects);
+  const healthyProjects = statuses.green;
+  const atRiskProjects = statuses.red + statuses.amber;
+  const totalValue = null; // ROI percentages are not monetary benefits.
+  const realizedValue = null; // No recorded realized-benefit source.
   const avgConfidence = programs.length > 0 
     ? programs.reduce((sum, p) => sum + p.strategicAlignment, 0) / programs.length 
     : 0;
@@ -263,8 +271,8 @@ function calculateSnapshotMetrics(projects: PMOProject[], programs: VROProgram[]
   // Snapshot shows historical aggregates - slightly different from real-time
   const healthyProjects = Math.floor(projects.filter(p => p.status === 'green').length * 0.9);
   const atRiskProjects = Math.floor(projects.filter(p => p.status === 'red' || p.status === 'amber').length * 1.1);
-  const totalValue = Math.round(programs.reduce((sum, p) => sum + p.roiValue, 0) * 0.95);
-  const realizedValue = Math.round(programs.reduce((sum, p) => sum + p.valueRealized, 0) * 0.85);
+  const totalValue = null;
+  const realizedValue = null;
   const avgConfidence = programs.length > 0 
     ? (programs.reduce((sum, p) => sum + p.strategicAlignment, 0) / programs.length) * 0.92
     : 0;
@@ -298,7 +306,7 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
       risks: [],
       portfolios: [],
       events: [],
-      metrics: { totalProjects: 0, healthyProjects: 0, atRiskProjects: 0, totalValue: 0, realizedValue: 0, avgConfidence: 0, activeAlerts: 0, pendingActions: 0 },
+      metrics: { totalProjects: 0, healthyProjects: 0, atRiskProjects: 0, totalValue: null, realizedValue: null, avgConfidence: 0, activeAlerts: 0, pendingActions: 0 },
       crossAgentMessages: []
     };
   }
@@ -351,6 +359,7 @@ export function getAgentDataSlice(agentId: AgentType, events: SimulationEvent[] 
   return {
     agentId,
     agentName: config.name,
+    provenance: { kind: "simulation", disclosure: "Simulation / demo metrics, not live reported results for the selected company." },
     category: config.category,
     projects: filteredProjects,
     programs: filteredPrograms,
@@ -543,8 +552,8 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         project: p.name,
         bu: p.bu,
         value: `${p.safe.velocity} velocity`,
-        contribution: `${Math.round((p.budget.spent / p.budget.total) * 100)}% budget used`,
-        status: p.status === 'green' ? 'On Track' : p.status === 'amber' ? 'At Risk' : 'Critical'
+        contribution: (() => { const pct = normalizeProjectBudget({ budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit }).utilizationPct; return pct == null ? 'Spending not recorded' : `${Math.round(pct)}% budget used`; })(),
+        status: getProjectStatus(p.status).label
       }));
       metrics = {
         'WIP Count': `${wipProjects.length} projects`,
@@ -570,14 +579,14 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         project: p.name,
         bu: p.bu,
         value: `${Math.round((p.deliverables.completed / p.deliverables.total) * 100)}% complete`,
-        contribution: `${formatValueInMillions(p.budget.spent)} / ${formatValueInMillions(p.budget.total)}`,
+        contribution: `${formatValueWithUnit(p.budget.spent, p.budget.unit)} / ${formatValueWithUnit(p.budget.total, p.budget.unit)}`,
         status: p.safeStage
       }));
       metrics = {
         'On Track': `${onTrackProjects.length} projects`,
         'Total Projects': `${allProjects.length} projects`,
         'Health Rate': `${Math.round((onTrackProjects.length / allProjects.length) * 100)}%`,
-        'Total Budget': formatValueInMillions(onTrackProjects.reduce((sum, p) => sum + p.budget.total, 0)),
+        'Total Budget': formatBudgetAggregate(projectBudgets(onTrackProjects)),
         'Avg Velocity': `${Math.round(onTrackProjects.reduce((sum, p) => sum + p.safe.velocity, 0) / Math.max(onTrackProjects.length, 1))}`
       };
       relatedEntities = onTrackProjects.map(p => ({ type: 'project', id: p.id, name: p.name }));
@@ -602,7 +611,7 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         'At Risk': `${atRiskProjects.length} projects`,
         'Total Projects': `${allProjects.length} projects`,
         'Risk Rate': `${Math.round((atRiskProjects.length / allProjects.length) * 100)}%`,
-        'Total Budget at Risk': formatValueInMillions(atRiskProjects.reduce((sum, p) => sum + p.budget.total, 0)),
+        'Total Budget at Risk': formatBudgetAggregate(projectBudgets(atRiskProjects)),
         'Avg Predictability': `${Math.round(atRiskProjects.reduce((sum, p) => sum + p.safe.predictability, 0) / Math.max(atRiskProjects.length, 1))}%`
       };
       relatedEntities = atRiskProjects.map(p => ({ type: 'project', id: p.id, name: p.name }));
@@ -626,7 +635,7 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         'Critical': `${criticalProjects.length} projects`,
         'Total Projects': `${allProjects.length} projects`,
         'Critical Rate': `${Math.round((criticalProjects.length / allProjects.length) * 100)}%`,
-        'Total Budget at Risk': formatValueInMillions(criticalProjects.reduce((sum, p) => sum + p.budget.total, 0))
+        'Total Budget at Risk': formatBudgetAggregate(projectBudgets(criticalProjects))
       };
       relatedEntities = criticalProjects.map(p => ({ type: 'project', id: p.id, name: p.name }));
       break;
@@ -642,15 +651,15 @@ function getTopLevelMetricDrilldown(metricId: string, events: SimulationEvent[])
         project: p.name,
         bu: p.bu,
         value: `${Math.round((p.deliverables.completed / p.deliverables.total) * 100)}% complete`,
-        contribution: `${formatValueInMillions(p.budget.spent)} / ${formatValueInMillions(p.budget.total)}`,
-        status: p.status === 'green' ? 'On Track' : p.status === 'amber' ? 'At Risk' : 'Critical'
+        contribution: `${formatValueWithUnit(p.budget.spent, p.budget.unit)} / ${formatValueWithUnit(p.budget.total, p.budget.unit)}`,
+        status: getProjectStatus(p.status).label
       }));
       metrics = {
         'Total Projects': allProjects.length,
         'On Track': allProjects.filter(p => p.status === 'green').length,
         'At Risk': allProjects.filter(p => p.status === 'amber').length,
         'Critical': allProjects.filter(p => p.status === 'red').length,
-        'Total Budget': formatValueInMillions(allProjects.reduce((sum, p) => sum + p.budget.total, 0)),
+        'Total Budget': formatBudgetAggregate(projectBudgets(allProjects)),
         'Implementing': allProjects.filter(p => p.safeStage === 'implementing').length
       };
       relatedEntities = allProjects.map(p => ({ type: 'project', id: p.id, name: p.name }));
@@ -737,7 +746,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       metrics = {
         'Total Value': formatValueInMillions(agentData.metrics.totalValue),
         'Realized Value': formatValueInMillions(agentData.metrics.realizedValue),
-        'Realization Rate': `${Math.round((agentData.metrics.realizedValue / Math.max(agentData.metrics.totalValue, 1)) * 100)}%`,
+        'Realization Rate': 'Not recorded',
         'Programs Tracked': agentData.programs.length
       };
       relatedEntities = agentData.programs.slice(0, 5).map(p => ({ type: 'program', id: p.id, name: p.name }));
@@ -776,13 +785,12 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       break;
     case 'budget':
       entityName = `${config.name} - Budget Status`;
-      const totalBudget = agentData.projects.reduce((sum, p) => sum + p.budget.total, 0);
-      const spentBudget = agentData.projects.reduce((sum, p) => sum + p.budget.spent, 0);
+      const budgetSummary = projectBudgets(agentData.projects);
       metrics = {
-        'Total Budget': formatValueInMillions(totalBudget),
-        'Spent': formatValueInMillions(spentBudget),
-        'Remaining': formatValueInMillions(totalBudget - spentBudget),
-        'Burn Rate': `${Math.round((spentBudget / Math.max(totalBudget, 1)) * 100)}%`
+        'Total Budget (by currency)': formatBudgetAggregate(budgetSummary),
+        'Spent (by currency)': formatBudgetAggregate(budgetSummary, 'spent'),
+        'Coverage': `${budgetSummary.totalRecords - budgetSummary.excluded.length}/${budgetSummary.totalRecords} complete records`,
+        'Utilization': budgetSummary.utilizationPct == null ? 'Not available' : `${Math.round(budgetSummary.utilizationPct)}%`
       };
       relatedEntities = agentData.projects.slice(0, 5).map(p => ({ type: 'project', id: p.id, name: p.name }));
       break;
@@ -883,7 +891,7 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       const aheadPrograms = agentData.programs.filter(p => p.valueStatus === 'accelerating');
       metrics = {
         'Programs Ahead': aheadPrograms.length,
-        'Value Accelerated': formatValueInMillions(aheadPrograms.reduce((sum, p) => sum + p.valueRealized, 0)),
+        'Value Accelerated': 'Not recorded',
         'Avg Strategic Alignment': `${Math.round(aheadPrograms.reduce((sum, p) => sum + p.strategicAlignment, 0) / Math.max(aheadPrograms.length, 1))}%`,
         'High Performers': aheadPrograms.filter(p => p.strategicAlignment > 90).length
       };
@@ -904,35 +912,29 @@ export function getMetricDrilldown(metricId: string, events: SimulationEvent[] =
       break;
     case 'spend':
       entityName = `${config.name} - YTD Spend Analysis`;
-      const totalSpent = agentData.projects.reduce((sum, p) => sum + p.budget.spent, 0);
-      const totalBudgetSpend = agentData.projects.reduce((sum, p) => sum + p.budget.total, 0);
+      const spendSummary = projectBudgets(agentData.projects);
       metrics = {
-        'YTD Spend': formatValueInMillions(totalSpent),
-        'Budget Allocation': formatValueInMillions(totalBudgetSpend),
-        'Utilization Rate': `${Math.round((totalSpent / Math.max(totalBudgetSpend, 1)) * 100)}%`,
+        'Recorded Spend (period unspecified)': formatBudgetAggregate(spendSummary, 'spent'),
+        'Budget Allocation': formatBudgetAggregate(spendSummary),
+        'Utilization Rate': spendSummary.utilizationPct == null ? 'Not available' : `${Math.round(spendSummary.utilizationPct)}%`,
         'Projects Tracked': agentData.projects.length
       };
       relatedEntities = agentData.projects.slice(0, 5).map(p => ({ type: 'project', id: p.id, name: p.name }));
       break;
     case 'forecast':
       entityName = `${config.name} - Forecast Analysis`;
-      const budgetTotal = agentData.projects.reduce((sum, p) => sum + p.budget.total, 0);
-      const spentToDate = agentData.projects.reduce((sum, p) => sum + p.budget.spent, 0);
-      const projectedSpend = Math.round(spentToDate * 1.15);
-      const variance = ((projectedSpend - budgetTotal) / Math.max(budgetTotal, 1)) * 100;
       metrics = {
-        'Forecast Total': formatValueInMillions(projectedSpend),
-        'Budget Total': formatValueInMillions(budgetTotal),
-        'Variance': `${variance > 0 ? '+' : ''}${variance.toFixed(1)}%`,
-        'Projects at Risk': agentData.projects.filter(p => p.status !== 'green').length
+        'Forecast Total': 'Not recorded',
+        'Budget Total': formatBudgetAggregate(projectBudgets(agentData.projects)),
+        'Variance': 'Not recorded',
+        'Projects at Risk': agentData.projects.filter(p => ['amber', 'red'].includes(getProjectStatus(p.status).tone)).length
       };
-      relatedEntities = agentData.projects.filter(p => p.status !== 'green').slice(0, 5).map(p => ({ type: 'project', id: p.id, name: p.name }));
+      relatedEntities = agentData.projects.filter(p => ['amber', 'red'].includes(getProjectStatus(p.status).tone)).slice(0, 5).map(p => ({ type: 'project', id: p.id, name: p.name }));
       break;
     case 'savings':
       entityName = `${config.name} - Savings Opportunities`;
-      const savingsIdentified = agentData.programs.reduce((sum, p) => sum + (p.valueRealized * 0.15), 0);
       metrics = {
-        'Savings Identified': formatValueInMillions(savingsIdentified),
+        'Savings Identified': 'Not recorded',
         'Opportunities': agentData.programs.length,
         'Avg Confidence': `${agentData.metrics.avgConfidence}%`,
         'Validated': agentData.programs.filter(p => p.valueStatus === 'on-track').length
@@ -1044,7 +1046,7 @@ export function getEntityDrilldown(entityType: string, entityId: string, events:
         metrics = {
           'Total Programs': portfolio.programCount,
           'Total Projects': portfolio.projectCount,
-          'Total Budget': formatValueInMillions(portfolio.totalBudget),
+          'Total Budget': formatBudgetAggregate(projectBudgets(_pmoProjects.filter(p => p.bu === portfolio.name))),
           'Realized Value': formatValueInMillions(portfolio.valueRealized)
         };
       }

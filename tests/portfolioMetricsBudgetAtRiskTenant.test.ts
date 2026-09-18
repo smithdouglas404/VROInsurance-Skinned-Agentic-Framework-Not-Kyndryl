@@ -47,8 +47,8 @@ before(async () => {
     { id: projectBId, name: `Metrics B ${tag}`, configId: cfgIdB },
   ]);
   await db.insert(epics).values([
-    { id: epicAId, name: `Epic A ${tag}`, status: 'red', estimatedCost: String(A_AT_RISK), configId: cfgIdA },
-    { id: epicBId, name: `Epic B ${tag}`, status: 'at-risk', estimatedCost: String(B_AT_RISK), configId: cfgIdB },
+    { id: epicAId, name: `Epic A ${tag}`, status: 'red', estimatedCost: String(A_AT_RISK), budgetUnit: 'USD units', configId: cfgIdA },
+    { id: epicBId, name: `Epic B ${tag}`, status: 'at-risk', estimatedCost: String(B_AT_RISK), budgetUnit: 'USD units', configId: cfgIdB },
   ]);
   invalidateConfigCache();
 

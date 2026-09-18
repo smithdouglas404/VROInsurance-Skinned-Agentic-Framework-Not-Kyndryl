@@ -89,7 +89,10 @@ function ToolPart({ part, testId }: { part: AnyPart; testId?: string }) {
   const state = typeof p.state === 'string' ? p.state : 'unknown';
   const input = p.input;
   const output = p.output ?? p.result;
-  const errorText = typeof p.errorText === 'string' ? p.errorText : undefined;
+  const resultError = isObject(output) && (output.error || output.ok === false)
+    ? (typeof output.error === 'string' ? output.error : 'This data lookup failed; its result was not used.')
+    : undefined;
+  const errorText = typeof p.errorText === 'string' ? p.errorText : resultError;
 
   const isError = state === 'output-error' || !!errorText;
   const isDone = state === 'output-available' || state === 'done';

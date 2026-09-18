@@ -1,3 +1,4 @@
+import { discloseLegacyKpi, discloseRecordedProfits, discloseRecordedClimate } from "../shared/dataProvenance";
 import { 
   type User, type UpsertUser, 
   type Policy, type InsertPolicy,
@@ -2425,12 +2426,13 @@ export class DatabaseStorage implements IStorage {
   // Division Methods
   async getDivisions(configId?: string): Promise<Division[]> {
     const cfgId = configId ?? await getActiveConfigId();
-    return await db.select().from(divisions).where(eq(divisions.configId, cfgId));
+    const rows = await db.select().from(divisions).where(eq(divisions.configId, cfgId));
+    return rows.map(discloseRecordedProfits);
   }
 
   async getDivision(id: string): Promise<Division | undefined> {
     const result = await db.select().from(divisions).where(eq(divisions.id, id)).limit(1);
-    return result[0];
+    return result[0] ? discloseRecordedProfits(result[0]) : undefined;
   }
 
   async createDivision(division: InsertDivision): Promise<Division> {
@@ -2439,11 +2441,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDivisionKpis(divisionId: string): Promise<DivisionKpi[]> {
-    return await db.select().from(divisionKpis).where(eq(divisionKpis.divisionId, divisionId));
+    const rows = await db.select().from(divisionKpis).where(eq(divisionKpis.divisionId, divisionId));
+    return rows.map(discloseLegacyKpi);
   }
 
   async getDivisionKpisByConfig(configId: string): Promise<DivisionKpi[]> {
-    return await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
+    const rows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
+    return rows.map(discloseLegacyKpi);
   }
 
   async createDivisionKpi(kpi: InsertDivisionKpi): Promise<DivisionKpi> {
@@ -2641,9 +2645,11 @@ export class DatabaseStorage implements IStorage {
   async getClimateMetrics(category?: string, configId?: string): Promise<ClimateMetric[]> {
     const cfgId = configId ?? await getActiveConfigId();
     if (category) {
-      return await db.select().from(climateMetrics).where(and(eq(climateMetrics.category, category), eq(climateMetrics.configId, cfgId)));
+      const rows = await db.select().from(climateMetrics).where(and(eq(climateMetrics.category, category), eq(climateMetrics.configId, cfgId)));
+      return rows.map(discloseRecordedClimate);
     }
-    return await db.select().from(climateMetrics).where(eq(climateMetrics.configId, cfgId));
+    const rows = await db.select().from(climateMetrics).where(eq(climateMetrics.configId, cfgId));
+    return rows.map(discloseRecordedClimate);
   }
 
   async createClimateMetric(metric: InsertClimateMetric): Promise<ClimateMetric> {

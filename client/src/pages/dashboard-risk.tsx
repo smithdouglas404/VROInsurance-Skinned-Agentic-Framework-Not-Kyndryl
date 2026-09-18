@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { projectDetailPath } from '@/lib/projectNavigation';
 import { usePageContext } from '@/contexts/PageContext';
 import {
   Shield, AlertTriangle, AlertCircle, RefreshCw, Brain,
@@ -213,12 +214,12 @@ export default function RiskDashboard() {
               sidecar={
                 <PendingInterventionsSidecar
                   agent="Risk"
-                  onNavigateToProject={(id) => navigate(`/projects/${id}`)}
+                  onNavigateToProject={(id) => navigate(projectDetailPath(id))}
                 />
               }
               testId="dashboard-risk"
             >
-              <HitlAccordion agent="Risk" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
+              <HitlAccordion agent="Risk" onNavigateToProject={(id) => navigate(projectDetailPath(id))} />
               <AiopsLinkedActionBanner />
               <ActionItemsPanel title="Risk Items Needing Attention" agentFilter="Risk" />
 

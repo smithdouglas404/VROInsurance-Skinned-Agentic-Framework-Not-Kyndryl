@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useSimulation } from "@/contexts/SimulationContext";
 import type { AgentDashboardData } from "@/lib/agentDataTransformers";
 import {
+  aggregateAgentBudgets,
   getCostCategoriesFromDivisions,
   getSavingsOpportunitiesFromProjects,
   getGovernanceItemsFromRiskData,
@@ -32,11 +33,12 @@ export function useFinOpsData() {
   const { dataMode } = useSimulation();
 
   return useMemo(() => {
-    if (!data) return { isLoading, error, costCategories: [], savingsOpportunities: [], companyMetrics: null };
+    if (!data) return { isLoading, error, costCategories: [], savingsOpportunities: [], companyMetrics: null, budgetSummary: aggregateAgentBudgets([]) };
     return {
       isLoading: false,
       error: null,
       costCategories: getCostCategoriesFromDivisions(dataMode, data),
+      budgetSummary: aggregateAgentBudgets(data.projects),
       savingsOpportunities: getSavingsOpportunitiesFromProjects(dataMode, data),
       companyMetrics: getCompanyMetrics(data),
     };

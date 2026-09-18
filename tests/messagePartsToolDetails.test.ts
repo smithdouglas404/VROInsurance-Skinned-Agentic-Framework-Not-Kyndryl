@@ -36,6 +36,12 @@ test('progress and errors stay visible without opening technical details', () =>
   assert.match(error, /role="alert"/);
   assert.match(error, /Data is unavailable/);
   assert.doesNotMatch(error, /<pre|portfolioBudget/);
+  const returnedError = renderToStaticMarkup(React.createElement(MessageParts, {
+    parts: [{ ...snapshot, state: 'output-available', output: { error: 'Project not found in this tenant' } } as typeof snapshot],
+  }));
+  assert.match(returnedError, /role="alert"/);
+  assert.match(returnedError, /Project not found in this tenant/);
+  assert.doesNotMatch(returnedError, /Show data used|<pre/);
 });
 
 test('data can be opened and closed; stream completion does not auto-expand it', async () => {

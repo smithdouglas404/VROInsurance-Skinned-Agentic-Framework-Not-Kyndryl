@@ -3866,8 +3866,9 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
         configId,
         name: div.name,
         ceo: div.head,
-        profit2024: parseRevenueToMillions(div.revenue ?? undefined) || Math.round((revenueInM || 1000) * (0.15 + Math.random() * 0.25)),
-        profit2023: parseRevenueToMillions(div.revenueLastYear) || Math.round((revenueInM || 900) * (0.12 + Math.random() * 0.22)),
+        // Revenue is not profit. No profit measurement is supplied by this schema.
+        profit2024: null,
+        profit2023: null,
         changePercent: parseChangePercent(div.yoyChange),
         description: div.description,
         color: div.color,
@@ -3891,28 +3892,6 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
             trend: kpi.trend || "stable",
             status: kpi.status || "on-track",
             source: kpi.source || `AI Research for ${research.companyName}`,
-          });
-          kpiCount++;
-        }
-      } else {
-        const revM = parseRevenueToMillions(div.revenue ?? undefined) || revenueInM || 1000;
-        const fallbackKpis = [
-          { name: `${div.name} Revenue Growth`, value2023: "5", value2024: "8", target2025: "12", unit: "%", trend: "up", status: "on-track" },
-          { name: `${div.name} Operating Margin`, value2023: "12", value2024: "14", target2025: "16", unit: "%", trend: "up", status: "on-track" },
-          { name: `${div.name} Customer Retention`, value2023: "88", value2024: "91", target2025: "94", unit: "%", trend: "up", status: "on-track" },
-        ];
-        for (const kpi of fallbackKpis) {
-          await tx.insert(divisionKpis).values({
-            configId,
-            divisionId: scopedDivId,
-            name: kpi.name,
-            value2023: kpi.value2023,
-            value2024: kpi.value2024,
-            target2025: kpi.target2025,
-            unit: kpi.unit,
-            trend: kpi.trend,
-            status: kpi.status,
-            source: `Industry-typical estimate for ${research.companyName}`,
           });
           kpiCount++;
         }
@@ -4054,7 +4033,7 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
         budgetSpent: budgetSpent,
         startDate: startD,
         endDate: endD,
-        aiInsight: `AI-generated project for ${research.companyName} transformation`,
+        aiInsight: `Modeled simulation — not reported actuals. Delivery, dates, budget spent, velocity, progress and ROI are deterministic onboarding assumptions for ${research.companyName}; validate before decisions.`,
         scopeDelivered,
         scopeTotal,
         scopeUnit: "features",
@@ -4274,10 +4253,10 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
           configId,
           category: "operational",
           metricName: metric.name,
-          value: parseFloat(metric.value) || 0,
+          value: Number.isFinite(parseFloat(metric.value)) ? parseFloat(metric.value) : null,
           unit: metric.unit,
           targetValue: metric.target ? parseFloat(metric.target) : null,
-          source: `${research.companyName} Sustainability Report`,
+          source: "AI research — unverified sustainability metric; source document not recorded",
         }).onConflictDoNothing();
       }
     }

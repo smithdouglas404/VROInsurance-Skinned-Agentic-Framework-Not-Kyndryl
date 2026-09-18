@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { EnrichedProject } from "@/lib/projects";
+import { parseBudgetNumber } from "@shared/projectBudget";
+import { getProjectStatus } from "@shared/projectStatus";
+import { parseRoiPercent } from "@shared/projectRoi";
 
 const MS_PER_MONTH = 1000 * 60 * 60 * 24 * 30.4375;
 
@@ -76,7 +79,7 @@ export interface APIProject {
   id: string;
   name: string;
   description: string;
-  status: "green" | "amber" | "red";
+  status: string;
   businessUnitId: string;
   startDate: string;
   endDate: string;
@@ -111,6 +114,7 @@ export interface APIProject {
   okrKeyResult?: string;
   okrProgress?: number;
   aiRecommendation?: string;
+  aiInsight?: string | null;
   timelineElapsed?: number | string;
   timelineTotal?: number | string;
   deliverablesDone?: number | string;
@@ -175,7 +179,7 @@ export interface APIProject {
   };
 }
 
-function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
+export function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
   // Map alerts to aiSignals format - matches AISignal interface
   const alertSignals = (p.alerts || []).map(alert => ({
     type: mapAlertCategory(alert.category),
@@ -218,14 +222,14 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     divisionId: p.divisionId || '',
     description: p.description,
     expectedROI: p.expectedRoi,
-    roiValue: parseFloat(p.roiValue) || 0,
+    roiValue: parseRoiPercent(p.expectedRoi),
     priority: p.priority,
     aiRecommendation: p.aiRecommendation || "",
-    status: p.status,
+    status: getProjectStatus(p.status).key,
     budget: {
-      spent: parseFloat(p.budgetSpent) || 0,
-      total: parseFloat(p.budgetTotal) || 0,
-      unit: p.budgetUnit || "M",
+      spent: parseBudgetNumber(p.budgetSpent),
+      total: parseBudgetNumber(p.budgetTotal),
+      unit: p.budgetUnit || "",
     },
     timeline: computeTimelineFromDates(p.startDate, p.endDate, p.status),
     deliverables: computeDeliverables(p),
@@ -294,10 +298,9 @@ function mapDependencyType(type: string): 'blocks' | 'blocked-by' | 'related' {
   return 'related';
 }
 
-function mapHealthStatus(status: string): 'green' | 'yellow' | 'red' {
-  if (status === 'green') return 'green';
-  if (status === 'red') return 'red';
-  return 'yellow'; // amber and yellow both map to yellow
+export function mapHealthStatus(status: unknown): 'green' | 'yellow' | 'red' | 'neutral' {
+  const tone = getProjectStatus(status).tone;
+  return tone === 'amber' ? 'yellow' : tone;
 }
 
 export function useEnrichedProjects() {

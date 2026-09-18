@@ -50,6 +50,7 @@ import AdminWidgetGalleryPage from "@/pages/AdminWidgetGalleryPage";
 import AdminAICostSettingsPage from "@/pages/AdminAICostSettingsPage";
 import ComposedDashboardPage from "@/pages/ComposedDashboardPage";
 import DeliveryExecutivePage from "@/pages/DeliveryExecutivePage";
+import { legacyProjectRedirectPath } from "@/lib/projectNavigation";
 
 function Router() {
   return (
@@ -74,6 +75,11 @@ function Router() {
       <Route path="/risk">{() => { window.location.replace('/dashboard/risk'); return null; }}</Route>
       {/* Back-compat: there is no standalone projects list page; portfolio browsing happens via the dashboard. */}
       <Route path="/projects"><Redirect to="/dashboard?tab=portfolios" /></Route>
+      <Route path="/projects/:id">
+        {(params) => (
+          <Redirect to={legacyProjectRedirectPath(params.id, window.location.search)} />
+        )}
+      </Route>
       <Route path="/projects/:rest*"><Redirect to="/dashboard?tab=portfolios" /></Route>
       <Route path="/vro-framework" component={VROFramework} />
       <Route path="/project/:id" component={ProjectDetailPage} />

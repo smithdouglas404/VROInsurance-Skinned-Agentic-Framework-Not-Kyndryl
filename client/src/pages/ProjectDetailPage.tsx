@@ -1,6 +1,8 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { isOnboardingSimulation } from '@shared/dataProvenance';
 import { formatMoney } from '../lib/formatters';
 import { buildProjectRoi, formatRoiPercent } from "@shared/projectRoi";
+import { formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
 import { formatProjectPi, parsePlannedPis } from "@shared/projectPi";
 import { getPacificLifeReturnModel } from "@shared/pacificLifeProjectReturns";
 import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
@@ -150,8 +152,9 @@ export default function ProjectDetailPage() {
       }))
     }));
     
-    const budgetSpent = parseFloat(p.budgetSpent) || 0;
-    const budgetTotal = parseFloat(p.budgetTotal) || 0;
+    const budgetSpent = parseBudgetNumber(p.budgetSpent);
+    const budgetTotal = parseBudgetNumber(p.budgetTotal);
+    const normalizedBudget = normalizeProjectBudget(p);
     
     return {
       id: p.id,
@@ -185,13 +188,16 @@ export default function ProjectDetailPage() {
         const bc: any = (fullProject as any).businessCase || (fullProject as any).bc || null;
         const bcSplit = bc?.cost_breakdown || bc?.costBreakdown || null;
         return {
-          budget: budgetTotal * 1000000,
-          spent: budgetSpent * 1000000,
-          currency: cSym,
-          laborCost: bcSplit?.labor != null ? Number(bcSplit.labor) * 1000000 : null,
-          vendorCost: bcSplit?.vendor != null ? Number(bcSplit.vendor) * 1000000 : null,
-          infrastructureCost: bcSplit?.infrastructure != null ? Number(bcSplit.infrastructure) * 1000000 : null,
-          contingency: bcSplit?.contingency != null ? Number(bcSplit.contingency) * 1000000 : null,
+          budget: budgetTotal,
+          spent: budgetSpent,
+          unit: p.budgetUnit || '',
+          utilizationPct: normalizedBudget.utilizationPct,
+          currency: normalizedBudget.currency,
+          // Shared business-case costs are not this project's recorded spending.
+          laborCost: null as number | null,
+          vendorCost: null as number | null,
+          infrastructureCost: null as number | null,
+          contingency: null as number | null,
           roi: buildProjectRoi(p, fullProject.financials),
         };
       })(),
@@ -228,7 +234,7 @@ export default function ProjectDetailPage() {
         `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
       ],
       vroInsights: [`Value aligned with ${p.portfolioTheme} strategic priorities`],
-      pmoDataFeeds: [`Budget utilization: ${Math.round((budgetSpent / budgetTotal) * 100)}%`]
+      pmoDataFeeds: [`Budget utilization: ${normalizedBudget.utilizationPct == null ? 'Not recorded' : `${Math.round(normalizedBudget.utilizationPct)}%`}`]
     };
   }, [fullProject, divisionData, returnModel]);
 
@@ -236,8 +242,8 @@ export default function ProjectDetailPage() {
   const aiInsights = useMemo(() => {
     if (!fullProject?.project) return null;
     const p = fullProject.project;
-    const budgetSpent = parseFloat(p.budgetSpent) || 0;
-    const budgetTotal = parseFloat(p.budgetTotal) || 0;
+    const budgetSpent = parseBudgetNumber(p.budgetSpent) ?? undefined;
+    const budgetTotal = parseBudgetNumber(p.budgetTotal) ?? undefined;
     return generateProjectInsights(
       {
         id: p.id,
@@ -374,8 +380,7 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const budgetUtilization = project.financials.budget > 0
-    ? Math.round((project.financials.spent / project.financials.budget) * 100) : 0;
+  const budgetUtilization = project.financials.utilizationPct;
   
   const totalStories = project.features.reduce((sum, f) => sum + f.stories.length, 0);
   const completedStories = project.features.reduce((sum, f) => 
@@ -401,7 +406,6 @@ export default function ProjectDetailPage() {
     setSummaryLoading(true);
     setShowSummary(true);
     try {
-      const budget = project.financials?.budget ?? 0;
       const response = await fetch('/api/ai/executive-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -412,7 +416,8 @@ export default function ProjectDetailPage() {
             status: project.status,
             priority: project.priority,
             bu: project.bu,
-            budget: (budget / 1000000).toFixed(1),
+            budget: formatRecordedBudget(project.financials.budget, project.financials.unit),
+            budgetUnit: project.financials.unit || null,
             budgetUtilization,
             expectedRoi: returnModel?.roiPercent ?? project.financials.roi.expectedPercent,
             returnModel: returnModel ? {
@@ -471,6 +476,12 @@ export default function ProjectDetailPage() {
     />
     <div className="min-h-screen bg-gray-50">
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
+      <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
+        {isOnboardingSimulation({ aiInsight: fullProject?.project?.aiInsight })
+          ? "Onboarding simulation: delivery, schedule, budget spent, progress and ROI were modeled, not reported actuals. Validate against source records before decisions."
+          : "Delivery, schedule and ROI may include onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
+        {" "}Scenario returns are not realized returns.
+      </p>
       <header className="bg-white shadow-sm border-b-4 border-purple-600">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
@@ -588,9 +599,9 @@ export default function ProjectDetailPage() {
                 </div>
                 
               </div>
-              <p className="text-2xl font-bold">{project.financials.budget > 0 ? formatMoney(project.financials.budget / 1000000) : "Not recorded"}</p>
-              <Progress value={budgetUtilization} className="h-2 mt-2" />
-              <p className="text-xs text-gray-500 mt-1">{project.financials.budget > 0 ? `${budgetUtilization}% utilized` : "Budget not recorded"}</p>
+              <p className="text-2xl font-bold">{formatRecordedBudget(project.financials.budget, project.financials.unit)}</p>
+              {budgetUtilization != null && <Progress value={budgetUtilization} className="h-2 mt-2" />}
+              <p className="text-xs text-gray-500 mt-1">{budgetUtilization == null ? "Budget/spending not recorded" : `${Math.round(budgetUtilization)}% utilized`}</p>
             </CardContent>
           </Card>
 
@@ -1214,11 +1225,11 @@ export default function ProjectDetailPage() {
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span>Total Budget</span>
-                    <span className="font-bold text-lg">{project.financials.budget > 0 ? formatMoney(project.financials.budget / 1000000) : "Not recorded"}</span>
+                    <span className="font-bold text-lg">{formatRecordedBudget(project.financials.budget, project.financials.unit)}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
                     <span>Spent to Date</span>
-                    <span className="font-bold text-blue-700">{formatMoney(project.financials.spent / 1000000)}</span>
+                    <span className="font-bold text-blue-700">{formatRecordedBudget(project.financials.spent, project.financials.unit)}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 rounded-lg bg-gray-50">
                     <span>Forecast at Completion</span>

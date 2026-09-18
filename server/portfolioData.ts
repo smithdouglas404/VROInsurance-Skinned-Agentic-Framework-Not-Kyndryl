@@ -1,6 +1,9 @@
 import { db } from "./db";
 import { projects as projectsTable, divisions as divisionsTable, divisionKpis, divisionOkrs, risks as risksTable, milestones as milestonesTable, projectFinancials, strategicThemes as stTable, valueStreams as vsTable, epics as epicsTable, features as featuresTable, stories as storiesTable, tasks as tasksTable, arts as artsTable, teams as teamsTable, enterpriseRisks as enterpriseRisksTable, enterpriseRiskCategories as enterpriseRiskCategoriesTable, whiteLabelConfigs } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { aggregateProjectBudgets, parseBudgetNumber } from "@shared/projectBudget";
+import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
+import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
 import { getActiveConfigId, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 
 // Tenant scoping (Task #121 + portfolio leak fix): when called from a request
@@ -36,7 +39,7 @@ interface SAFeMetrics {
 
 interface PMOProject {
   id: string; name: string; bu: string; status: string;
-  budget: { spent: number; total: number; unit: string };
+  budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number; unit: string };
   deliverables: { completed: number; total: number };
   scope?: { delivered: number; total: number; unit: string };
@@ -52,7 +55,7 @@ interface PMOProject {
 
 interface VROProgram {
   id: string; name: string; bu: string;
-  valueStatus: string; expectedROI: string; roiValue: number; valueRealized: number;
+  valueStatus: string; expectedROI: string; roiValue: number | null; valueRealized: number | null;
   strategicAlignment: number; aiInsight: string; prediction: string;
   keyOutcomes: { outcome: string; progress: number; target: number; unit: string }[];
   collaborators: string[];
@@ -72,8 +75,10 @@ interface RiskIssue {
 interface BUPortfolio {
   id: string; name: string; description: string;
   projectCount: number; programCount: number;
-  totalBudget: number; budgetSpent: number; valueRealized: number; expectedValue: number;
-  healthScore: number; strategicAlignment: number;
+  totalBudget: number | null; budgetSpent: number | null; valueRealized: number | null; expectedValue: number | null;
+  budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
+  statusSummary: ReturnType<typeof summarizeProjectStatuses>;
+  healthScore: number | null; strategicAlignment: number;
   activeEpics: number; completedEpics: number;
   currentPI: string; velocity: number; predictability: number; flowEfficiency: number;
   topAISignal: AISignal; topAction: ProactiveAction;
@@ -133,15 +138,8 @@ export async function getPortfolioData(configId?: string) {
       id: p.id,
       name: p.name,
       bu: div?.name ?? '',
-      status: (() => {
-        const s = p.status;
-        if (s === 'red' || s === 'amber' || s === 'green') return s;
-        if (s === 'active' || s === 'completed') return 'green';
-        if (s === 'at-risk') return 'amber';
-        if (s === 'delayed' || s === 'critical') return 'red';
-        return 'green';
-      })(),
-      budget: { spent: parseFloat(p.budgetSpent ?? '0'), total: parseFloat(p.budgetTotal ?? '0'), unit: p.budgetUnit ?? `${currencySymbol}m` },
+      status: getProjectStatus(p.status).tone === 'neutral' ? getProjectStatus(p.status).key : getProjectStatus(p.status).tone,
+      budget: { spent: parseBudgetNumber(p.budgetSpent), total: parseBudgetNumber(p.budgetTotal), unit: p.budgetUnit ?? '' },
       timeline: { elapsed: p.timelineElapsed ?? 0, total: p.timelineTotal ?? 0, unit: 'months' },
       deliverables: { completed: p.deliverablesDone ?? 0, total: p.deliverablesTotal ?? 0 },
       scope: p.scopeDelivered ? { delivered: p.scopeDelivered, total: p.scopeTotal ?? 0, unit: p.scopeUnit ?? 'features' } : undefined,
@@ -174,8 +172,8 @@ export async function getPortfolioData(configId?: string) {
       bu: div?.name ?? '',
       valueStatus: p.valueStatus ?? 'on-track',
       expectedROI: p.expectedRoi ?? '',
-      roiValue: parseFloat(p.roiValue ?? '0'),
-      valueRealized: Math.round(parseFloat(p.roiValue ?? '0') * (p.okrProgress ?? 50) / 100),
+      roiValue: parseRoiPercent(p.expectedRoi),
+      valueRealized: null,
       strategicAlignment: p.strategicAlignment ?? 85,
       aiInsight: p.aiInsight ?? '',
       prediction: p.prediction ?? '',
@@ -228,15 +226,16 @@ export async function getPortfolioData(configId?: string) {
       const divPmoProjects = pmoProjects.filter(p => p.bu === div.name);
       const divVroPrograms = vroPrograms.filter(p => p.bu === div.name);
 
-      const totalBudget = divPmoProjects.reduce((s, p) => s + p.budget.total, 0);
-      const budgetSpent = divPmoProjects.reduce((s, p) => s + p.budget.spent, 0);
-      const valueRealized = divVroPrograms.reduce((s, p) => s + p.valueRealized, 0);
-      const expectedValue = divVroPrograms.reduce((s, p) => s + p.roiValue, 0);
+      const budgetSummary = aggregateProjectBudgets(allProjects.filter(p => p.divisionId === div.id));
+      const totalBudget = budgetSummary.totalBudget;
+      const budgetSpent = budgetSummary.totalSpent;
+      const valueRealized = null;
+      const expectedValue = null;
       const avgVelocity = divPmoProjects.length > 0 ? Math.round(divPmoProjects.reduce((s, p) => s + p.safe.velocity, 0) / divPmoProjects.length) : 0;
       const avgPredictability = divPmoProjects.length > 0 ? Math.round(divPmoProjects.reduce((s, p) => s + p.safe.predictability, 0) / divPmoProjects.length) : 0;
       const avgFlowEfficiency = divPmoProjects.length > 0 ? Math.round(divPmoProjects.reduce((s, p) => s + p.safe.flowEfficiency, 0) / divPmoProjects.length) : 0;
-      const greenCount = divPmoProjects.filter(p => p.status === 'green').length;
-      const healthScore = divPmoProjects.length > 0 ? Math.round((greenCount / divPmoProjects.length) * 100) : 50;
+      const statusSummary = summarizeProjectStatuses(divPmoProjects);
+      const healthScore = statusSummary.healthScore;
       const avgAlignment = divVroPrograms.length > 0 ? Math.round(divVroPrograms.reduce((s, p) => s + p.strategicAlignment, 0) / divVroPrograms.length) : 85;
 
       const topSignal = divPmoProjects.flatMap(p => p.aiSignals)[0] ?? { type: 'insight', message: 'Operating within normal parameters', confidence: 70, dataSource: 'Portfolio analytics' };
@@ -250,6 +249,8 @@ export async function getPortfolioData(configId?: string) {
         programCount: divVroPrograms.length,
         totalBudget,
         budgetSpent,
+        budgetSummary,
+        statusSummary,
         valueRealized,
         expectedValue,
         healthScore,
@@ -272,11 +273,10 @@ export async function getPortfolioData(configId?: string) {
 
   const pmoSummary = {
     totalProjects: pmoProjects.length,
-    green: pmoProjects.filter(p => p.status === 'green').length,
-    amber: pmoProjects.filter(p => p.status === 'amber').length,
-    red: pmoProjects.filter(p => p.status === 'red').length,
-    totalBudget: pmoProjects.reduce((s, p) => s + p.budget.total, 0),
-    totalSpent: pmoProjects.reduce((s, p) => s + p.budget.spent, 0),
+    ...summarizeProjectStatuses(allProjects),
+    totalBudget: aggregateProjectBudgets(allProjects).totalBudget,
+    totalSpent: aggregateProjectBudgets(allProjects).totalSpent,
+    budgetSummary: aggregateProjectBudgets(allProjects),
   };
 
   const vroSummary = {
@@ -284,8 +284,9 @@ export async function getPortfolioData(configId?: string) {
     accelerating: vroPrograms.filter(p => p.valueStatus === 'accelerating').length,
     onTrack: vroPrograms.filter(p => p.valueStatus === 'on-track').length,
     atRisk: vroPrograms.filter(p => p.valueStatus === 'at-risk').length,
-    totalExpectedROI: vroPrograms.reduce((s, p) => s + p.roiValue, 0),
-    totalRealized: vroPrograms.reduce((s, p) => s + p.valueRealized, 0),
+    totalExpectedROI: null,
+    averageExpectedROI: averageExpectedRoi(allProjects.map(p => p.expectedRoi)),
+    totalRealized: null,
     avgStrategicAlignment: vroPrograms.length > 0 ? Math.round(vroPrograms.reduce((s, p) => s + p.strategicAlignment, 0) / vroPrograms.length) : 0,
   };
 

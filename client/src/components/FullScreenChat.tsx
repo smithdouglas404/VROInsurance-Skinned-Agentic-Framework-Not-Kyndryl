@@ -27,7 +27,8 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { MessageParts } from "@/components/agent-first/MessageParts";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import {
   getMessageText,
   useAIChat,
@@ -126,6 +127,9 @@ export function FullScreenChat(props: FullScreenChatProps) {
 
   const qc = useQueryClient();
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
+  const company = useCompanyConfig();
+  const companyResolved = useCompanyConfigResolved();
+  useEffect(() => setSelectedConvId(null), [company.id]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -144,6 +148,7 @@ export function FullScreenChat(props: FullScreenChatProps) {
     conversationId,
     reset,
     stop,
+    error,
   } = useAIChat({
     pageContext,
     loadConversationId: selectedConvId,
@@ -154,8 +159,13 @@ export function FullScreenChat(props: FullScreenChatProps) {
   // Conversation list — refetched whenever the chat opens or after a new
   // conversation is created so the sidebar stays in sync.
   const convsQuery = useQuery<{ conversations: ConversationRow[] }>({
-    queryKey: sidebarKey,
-    enabled: open,
+    queryKey: [...sidebarKey, company.id],
+    queryFn: async () => {
+      const response = await tenantFetch(sidebarKey[0], { headers: { 'x-config-id': company.id } });
+      if (!response.ok) throw new Error('Saved conversations could not be loaded.');
+      return response.json();
+    },
+    enabled: open && companyResolved,
     staleTime: 30_000,
   });
   const conversations = convsQuery.data?.conversations ?? [];
@@ -663,6 +673,15 @@ export function FullScreenChat(props: FullScreenChatProps) {
             {/* Composer */}
             <div className="border-t border-gray-200 bg-white">
               <div className="mx-auto w-full max-w-3xl px-4 md:px-6 py-3">
+                {error && (
+                  <div role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" data-testid="pm-chat-error">
+                    {error.message} You can edit your question and send it again.
+                  </div>
+                )}
+                <p className="mb-2 text-xs text-gray-500" data-testid="pm-chat-evidence-notice">
+                  Answers use saved company records, not live external research. Numeric claims are checked before display.
+                  Demo inquiries are read-only and are not saved. Proposals require sign-in and separate human approval.
+                </p>
                 <div className="flex items-end gap-2 rounded-2xl border border-gray-300 bg-white shadow-sm focus-within:border-purple-400 focus-within:ring-1 focus-within:ring-purple-200 p-2">
                   <textarea
                     ref={textareaRef}

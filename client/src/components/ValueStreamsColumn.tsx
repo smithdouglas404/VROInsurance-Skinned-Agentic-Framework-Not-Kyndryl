@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, User, FolderKanban, Coins, Activity, ChevronDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { formatMoney } from "@/lib/formatters";
+import { formatBudgetAggregate, type aggregateProjectBudgets } from "@shared/projectBudget";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
@@ -41,8 +41,9 @@ interface ValueStreamCard {
   health: "green" | "amber" | "red";
   stats: {
     projectCount: number;
-    totalBudgetMillions: number;
-    burnPct: number;
+    budgetSummary?: ReturnType<typeof aggregateProjectBudgets>;
+    themeBudgetSummary?: ReturnType<typeof aggregateProjectBudgets>;
+    burnPct: number | null;
     avgPredictability: number | null;
     avgFlow: number | null;
     atRiskCount: number;
@@ -81,10 +82,6 @@ const HEALTH_STYLES: Record<ValueStreamCard["health"], { dot: string; chip: stri
     icon: <XCircle className="h-3 w-3" />,
   },
 };
-
-function fmtBudget(m: number): string {
-  return formatMoney(Number(m) || 0);
-}
 
 function fmtMetric(m: ImpactedMetric): string {
   if (m.value === null) return "—";
@@ -175,6 +172,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
+  const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
 
   const summary = <div className="grid grid-cols-3 gap-1.5 text-center" key="stream-summary" data-testid={`vs-summary-${vs.id}`}>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
@@ -189,7 +187,9 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
             <Coins className="h-2.5 w-2.5" />
             Budget
           </div>
-          <p className="text-sm font-bold text-slate-800">{fmtBudget(vs.stats.totalBudgetMillions)}</p>
+          <p className="text-xs leading-snug break-words font-semibold text-slate-800" data-testid={`vs-budget-${vs.id}`}>
+            {budgetSummary ? formatBudgetAggregate(budgetSummary) : "Not recorded"}
+          </p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": ["tests/pmChatRuntime.test.ts", "tests/pmChatTools.test.ts", "tests/portfolioSnapshotPrecision.test.ts", "tests/narrativeGrounding.test.ts", "tests/messagePartsToolDetails.test.ts", "server/pmChatHandler.ts", "server/pmChatRuntime.ts", "server/narrativeGrounding.ts"],
+  "exclude": ["node_modules", "dist", "build"],
+  "compilerOptions": { "incremental": false }
+}

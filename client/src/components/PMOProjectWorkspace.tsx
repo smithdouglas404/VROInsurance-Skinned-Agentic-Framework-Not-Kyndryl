@@ -160,7 +160,8 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
   const stageGuidance = STAGE_GUIDANCE[project.safeStage];
   
   const deliverableProgress = (project.deliverables.completed / project.deliverables.total) * 100;
-  const budgetProgress = (project.budget.spent / project.budget.total) * 100;
+  const budgetProgress = project.budget.spent != null && project.budget.total != null && project.budget.total > 0
+    ? (project.budget.spent / project.budget.total) * 100 : null;
   const timelineProgress = (project.timeline.elapsed / project.timeline.total) * 100;
 
   const toggleActionComplete = (actionId: string) => {
@@ -259,7 +260,7 @@ export function PMOProjectWorkspace({ project, onClose }: PMOProjectWorkspacePro
               <span className="text-xl font-bold">{formatValueWithUnit(project.budget.spent, project.budget.unit)}</span>
               <span className="text-sm text-white/60">/ {formatValueWithUnit(project.budget.total, project.budget.unit)}</span>
             </div>
-            <Progress value={budgetProgress} className="h-1 mt-2" />
+            {budgetProgress != null && <Progress value={budgetProgress} className="h-1 mt-2" />}
           </div>
           <div className="bg-white/10 rounded-lg p-3">
             <div className="flex items-center gap-2 text-white/70 text-xs mb-1">

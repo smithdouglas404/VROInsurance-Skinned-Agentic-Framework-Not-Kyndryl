@@ -19,11 +19,12 @@ const STAGE_LABELS: Record<SAFePortfolioStage, { label: string; color: string }>
   'done': { label: 'Done', color: 'bg-emerald-100 text-emerald-700' },
 };
 
-function getStatusColor(status: 'green' | 'amber' | 'red') {
+function getStatusColor(status: string) {
   switch (status) {
     case 'green': return 'bg-green-500';
     case 'amber': return 'bg-amber-500';
     case 'red': return 'bg-red-500';
+    default: return 'bg-slate-400';
   }
 }
 

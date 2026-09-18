@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer, Tooltip, AreaChart, Area, XAxis, YAxis, BarChart, Bar } from "recharts";
 import { formatValueInMillions } from "@/lib/formatters";
+import { formatRecordedBudget, normalizeProjectBudget } from "@shared/projectBudget";
+import { getProjectStatus } from "@shared/projectStatus";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -226,11 +228,11 @@ function ProjectDetailModal({
                   </h4>
                   <div className="grid grid-cols-2 gap-4 mb-4">
                     <div className="text-center p-3 bg-teal-50 rounded-lg">
-                      <p className="text-2xl font-bold text-teal-700">{program?.expectedROI || "45%"}</p>
+                      <p className="text-2xl font-bold text-teal-700">{program?.expectedROI || "Not recorded"}</p>
                       <p className="text-xs text-teal-600">Expected ROI</p>
                     </div>
                     <div className="text-center p-3 bg-green-50 rounded-lg">
-                      <p className="text-2xl font-bold text-green-700">{formatValueInMillions(program?.valueRealized || 4.2)}</p>
+                      <p className="text-2xl font-bold text-green-700">{formatValueInMillions(program?.valueRealized)}</p>
                       <p className="text-xs text-green-600">Value Realized</p>
                     </div>
                   </div>
@@ -260,11 +262,11 @@ function ProjectDetailModal({
                     <div>
                       <div className="flex justify-between text-sm mb-1">
                         <span>Budget</span>
-                        <span className={project && project.budget.spent > project.budget.total ? "text-red-600 font-medium" : ""}>
-                          {project?.budget.spent.toFixed(1) || "3.2"} / {project?.budget.total || 4.5}{project?.budget.unit || "M"}
+                        <span className={project && project.budget.spent != null && project.budget.total != null && project.budget.spent > project.budget.total ? "text-red-600 font-medium" : ""}>
+                          {formatRecordedBudget(project?.budget.spent, project?.budget.unit)} / {formatRecordedBudget(project?.budget.total, project?.budget.unit)}
                         </span>
                       </div>
-                      <Progress value={project ? Math.min((project.budget.spent / project.budget.total) * 100, 100) : 71} className="h-2" />
+                      {project?.budget.spent != null && project?.budget.total != null && project.budget.total > 0 && <Progress value={Math.min((project.budget.spent / project.budget.total) * 100, 100)} className="h-2" />}
                     </div>
                     <div>
                       <div className="flex justify-between text-sm mb-1">
@@ -570,7 +572,7 @@ function ProjectDetailModal({
 // Exported for use in Overview section
 // ============================================================================
 export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfolio; onDrillDown: () => void; mode?: DataMode }) {
-  const healthColor = portfolio.healthScore >= 80 ? "var(--color-brand-secondary)" : portfolio.healthScore >= 60 ? "var(--color-semantic-warning-amber)" : "var(--color-brand-accent)";
+  const healthColor = portfolio.healthScore == null ? "var(--color-text-secondary)" : portfolio.healthScore >= 80 ? "var(--color-brand-secondary)" : portfolio.healthScore >= 60 ? "var(--color-semantic-warning-amber)" : "var(--color-brand-accent)";
   
   const BU_COLORS: Record<string, string> = {
     "Motor Insurance": "var(--color-brand-primary)",
@@ -626,7 +628,7 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className="text-[10px] text-teal-600">Value Score</span>
-                  <span className="text-sm font-bold" style={{ color: healthColor }}>{portfolio.healthScore}%</span>
+                  <span className="text-sm font-bold" style={{ color: healthColor }} title="Green / assessed delivery statuses; excludes planning and unassessed">{portfolio.healthScore == null ? "Not assessed" : `${portfolio.healthScore}%`}</span>
                 </div>
               </div>
             </div>
@@ -722,13 +724,14 @@ export function PortfolioCard({ portfolio, onDrillDown }: { portfolio: BUPortfol
 // PMO PROJECT CARD - AI insights visible on front, clickable for details
 // ============================================================================
 function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onViewDetails: () => void }) {
-  const statusColors = {
+  const statusColors: Record<string, string> = {
+    planning: "#64748b", unknown: "#64748b", "on-hold": "#64748b", cancelled: "#64748b",
     green: "var(--color-brand-secondary)",
     amber: "var(--color-semantic-warning-amber)",
     red: "var(--color-brand-accent)"
   };
   
-  const budgetPercent = (project.budget.spent / project.budget.total) * 100;
+  const budgetPercent = normalizeProjectBudget({ budgetSpent: project.budget.spent, budgetTotal: project.budget.total, budgetUnit: project.budget.unit }).utilizationPct;
   const timelinePercent = (project.timeline.elapsed / project.timeline.total) * 100;
   const topSignal = project.aiSignals[0];
   const topAction = project.proactiveActions[0];
@@ -774,8 +777,8 @@ function PMOProjectCard({ project, onViewDetails }: { project: PMOProject; onVie
           {/* Quick Stats */}
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="p-2 bg-gray-50 rounded">
-              <p className="text-lg font-bold" style={{ color: budgetPercent > 100 ? "var(--color-brand-accent)" : "var(--color-brand-primary)" }}>
-                {Math.round(budgetPercent)}%
+              <p className="text-lg font-bold" style={{ color: budgetPercent != null && budgetPercent > 100 ? "var(--color-brand-accent)" : "var(--color-brand-primary)" }}>
+                {budgetPercent == null ? "Not recorded" : `${Math.round(budgetPercent)}%`}
               </p>
               <p className="text-[10px] text-muted-foreground">Budget</p>
             </div>
@@ -890,9 +893,8 @@ function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onVie
     blocked: "var(--color-brand-accent)"
   };
   
-  const valuePercent = program.roiValue > 0 && program.roiValue < 10000 
-    ? (program.valueRealized / program.roiValue) * 100 
-    : 0;
+  // ROI is a percentage, not a monetary benefit denominator.
+  const valuePercent = null;
   const topSignal = program.aiSignals[0];
   const topAction = program.proactiveActions[0];
 
@@ -947,7 +949,7 @@ function VROProgramCard({ program, onViewDetails }: { program: VROProgram; onVie
           </div>
           
           {/* Value Progress */}
-          {valuePercent > 0 && (
+          {valuePercent !== null && valuePercent > 0 && (
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="flex items-center gap-1"><TrendingUp size={12} /> Value Realization</span>
@@ -1039,16 +1041,16 @@ interface UnifiedProject {
   id: string;
   name: string;
   bu: string;
-  status: 'green' | 'amber' | 'red';
+  status: string;
   valueStatus: 'accelerating' | 'on-track' | 'at-risk' | 'blocked';
   // PMO Delivery Metrics
-  budget: { spent: number; total: number };
+  budget: { spent: number | null; total: number | null; unit: string };
   timeline: { elapsed: number; total: number };
   deliverables: { completed: number; total: number };
   // VRO Value Metrics
   expectedROI: string;
-  valueRealized: number;
-  roiValue: number;
+  valueRealized: number | null;
+  roiValue: number | null;
   // SAFe
   safe: {
     currentPI: string;
@@ -1163,15 +1165,16 @@ function AlertBannerWithNavigation({
 }
 
 function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: UnifiedProject; onViewDetails: () => void; liveAlert?: LiveAgentAlert }) {
-  const statusColors = {
+  const statusColors: Record<string, string> = {
+    planning: "#64748b", unknown: "#64748b", "on-hold": "#64748b", cancelled: "#64748b",
     green: "var(--color-brand-secondary)",
     amber: "var(--color-semantic-warning-amber)", 
     red: "var(--color-brand-accent)"
   };
   
-  const budgetPercent = (project.budget.spent / project.budget.total) * 100;
+  const budgetPercent = normalizeProjectBudget({ budgetSpent: project.budget.spent, budgetTotal: project.budget.total, budgetUnit: project.budget.unit }).utilizationPct;
   const timelinePercent = (project.timeline.elapsed / project.timeline.total) * 100;
-  const valuePercent = project.roiValue > 0 ? (project.valueRealized / project.roiValue) * 100 : 0;
+  const valuePercent = null;
   
   const alertColors = {
     insight: { bg: 'bg-purple-500', border: 'border-purple-400', text: 'text-purple-700' },
@@ -1250,7 +1253,7 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
                   <span className="text-[10px] text-teal-600">Realized</span>
                   <span className="text-sm font-bold text-green-700">{formatValueInMillions(project.valueRealized)}</span>
                 </div>
-                {valuePercent > 0 && (
+                {valuePercent !== null && valuePercent > 0 && (
                   <Progress value={valuePercent} className="h-1 [&>div]:bg-teal-500" />
                 )}
               </div>
@@ -1265,8 +1268,8 @@ function UnifiedProjectCard({ project, onViewDetails, liveAlert }: { project: Un
               <div className="space-y-1">
                 <div className="flex justify-between items-baseline">
                   <span className="text-[10px] text-blue-600">Budget</span>
-                  <span className={`text-sm font-bold ${budgetPercent > 100 ? 'text-red-600' : 'text-blue-700'}`}>
-                    {Math.round(budgetPercent)}%
+                  <span className={`text-sm font-bold ${budgetPercent != null && budgetPercent > 100 ? 'text-red-600' : 'text-blue-700'}`}>
+                    {budgetPercent == null ? "Not recorded" : `${Math.round(budgetPercent)}%`}
                   </span>
                 </div>
                 <div className="flex justify-between items-baseline">
@@ -1547,6 +1550,7 @@ export function BUProgramsSection({ dataMode, onDrillDown }: BUProgramsSectionPr
               <Badge className="bg-green-600 text-white text-[10px]">{pmoSummary.green}</Badge>
               <Badge className="bg-amber-500 text-white text-[10px]">{pmoSummary.amber}</Badge>
               <Badge className="bg-red-600 text-white text-[10px]">{pmoSummary.red}</Badge>
+              <span className="text-[10px] text-slate-600">{pmoSummary.planning} planning · {pmoSummary.unknown} unassessed · {pmoSummary.other} other</span>
             </div>
           </div>
         </div>

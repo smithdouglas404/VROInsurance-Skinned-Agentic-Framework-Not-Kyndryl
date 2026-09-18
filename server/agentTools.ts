@@ -1,8 +1,12 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { storage, getServerCurrencySymbol } from './storage';
+import { storage } from './storage';
 import { broadcastCriticalAlert } from './websocket';
 import type { Project, Risk, Intervention } from '@shared/schema';
+import { aggregateProjectBudgets, normalizeProjectBudget, parseBudgetNumber, formatBudgetAggregate, formatRecordedBudget } from '@shared/projectBudget';
+import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
+import { getConfigCurrencySymbol } from './pmTenant';
+import { realChatIdentity } from './pmChatRuntime';
 
 /**
  * Agent tool definitions used by the dashboard's chat / Command Center.
@@ -10,8 +14,9 @@ import type { Project, Risk, Intervention } from '@shared/schema';
  * Every tool is tenant-scoped: `buildAgentTools(cfgId)` returns a closure
  * over the request's `configId` (resolved from the `x-config-id` header by
  * `getRequestConfigId(req)`), and every storage call inside the closure
- * passes `configId` explicitly. Currency is resolved from the global active
- * config via `getServerCurrencySymbol()`. Tools are small and composable so
+ * passes `configId` explicitly. Currency belongs to the request's configuration
+ * and financial records; no symbol substitution or FX conversion is allowed.
+ * Tools are small and composable so
  * a multi-step `streamText` loop can chain them (e.g.
  * fetchPortfolioSnapshot → proposeIntervention →
  * recommendInterventionDecision). No tool mutates intervention status —
@@ -23,18 +28,20 @@ import type { Project, Risk, Intervention } from '@shared/schema';
 // ---------------------------------------------------------------------------
 
 function pickProjectSummary(p: Project) {
-  const budgetSpent = parseFloat(p.budgetSpent ?? '0') || 0;
-  const budgetTotal = parseFloat(p.budgetTotal ?? '0') || 0;
-  const budgetUtil = budgetTotal > 0 ? Math.round((budgetSpent / budgetTotal) * 100) : 0;
+  const budgetSpent = parseBudgetNumber(p.budgetSpent);
+  const budgetTotal = parseBudgetNumber(p.budgetTotal);
+  const normalizedBudget = normalizeProjectBudget(p);
+  const budgetUtil = normalizedBudget.utilizationPct;
   return {
     id: p.id,
     name: p.name,
-    status: p.status ?? 'active',
+    status: getProjectStatus(p.status).key,
     priority: p.priority ?? 'medium',
     safeStage: p.safeStage ?? 'funnel',
     budgetSpent,
     budgetTotal,
-    budgetUnit: p.budgetUnit ?? 'm',
+    budgetUnit: p.budgetUnit ?? null,
+    normalizedBudget,
     budgetUtilizationPct: budgetUtil,
     progress: p.epicProgress ? parseFloat(p.epicProgress) : null,
     okrProgress: p.okrProgress ?? null,
@@ -67,10 +74,22 @@ function summarizeRisks(risks: Risk[]) {
 // singleton would silently fall back to the globally-active config and break
 // concurrent multi-tenant usage).
 
-export function buildAgentTools(configId: string) {
+export function buildAgentTools(
+  configId: string,
+  permissions: { authenticatedUserId?: string | null; allowProposal?: boolean } = {},
+  dependencies: {
+    storage?: Pick<typeof storage, 'getProjects' | 'getProject' | 'getRisks' | 'getProjectMetrics' | 'getInterventions' | 'scoped'>;
+    currencySymbol?: (configId: string) => Promise<string>;
+    broadcast?: typeof broadcastCriticalAlert;
+  } = {},
+) {
   if (!configId) {
     throw new Error('buildAgentTools requires a non-empty configId');
   }
+  const data = dependencies.storage ?? storage;
+  const authenticatedUserId = realChatIdentity(permissions.authenticatedUserId);
+  const currencyForTenant = dependencies.currencySymbol ?? getConfigCurrencySymbol;
+  const broadcast = dependencies.broadcast ?? broadcastCriticalAlert;
 
   const fetchPortfolioSnapshot = tool({
   description:
@@ -89,36 +108,33 @@ export function buildAgentTools(configId: string) {
       .describe('Optional filter to bias the snapshot toward a status.'),
   }),
   execute: async ({ limit, statusFilter }) => {
-    const currency = getServerCurrencySymbol();
-    const allProjects = await storage.getProjects(configId);
+    const currency = await currencyForTenant(configId);
+    const allProjects = await data.getProjects(configId);
     const projectsSummarized = allProjects.map(pickProjectSummary);
 
     const filtered = statusFilter === 'all'
       ? projectsSummarized
       : projectsSummarized.filter((p) => {
-          if (statusFilter === 'at_risk') return p.budgetUtilizationPct >= 80 || p.valueStatus === 'at-risk';
-          if (statusFilter === 'on_track') return p.budgetUtilizationPct < 70 && p.valueStatus !== 'at-risk';
+          if (statusFilter === 'at_risk') return ['amber', 'red'].includes(getProjectStatus(p.status).tone);
+          if (statusFilter === 'on_track') return getProjectStatus(p.status).tone === 'green';
           if (statusFilter === 'blocked') return p.status === 'blocked' || p.valueStatus === 'blocked';
           return true;
         });
 
-    const totalBudget = projectsSummarized.reduce((s, p) => s + p.budgetTotal, 0);
-    const totalSpent = projectsSummarized.reduce((s, p) => s + p.budgetSpent, 0);
-    const portfolioUtilization = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
-    const statusBreakdown = projectsSummarized.reduce<Record<string, number>>((acc, p) => {
-      const key = p.status ?? 'active';
-      acc[key] = (acc[key] ?? 0) + 1;
-      return acc;
-    }, {});
+    const budgetSummary = aggregateProjectBudgets(allProjects);
+    const statusSummary = summarizeProjectStatuses(allProjects);
 
     return {
       currencySymbol: currency,
       totalProjects: projectsSummarized.length,
       // Keep fractional units while removing binary summation noise.
-      portfolioBudget: Number(totalBudget.toPrecision(15)),
-      portfolioSpent: Number(totalSpent.toPrecision(15)),
-      portfolioUtilizationPct: portfolioUtilization,
-      statusBreakdown,
+      portfolioBudget: budgetSummary.totalBudget,
+      portfolioSpent: budgetSummary.totalSpent,
+      portfolioUtilizationPct: budgetSummary.utilizationPct,
+      budgetSummary,
+      budgetUnit: budgetSummary.currency ? `${budgetSummary.currency} base units` : null,
+      statusBreakdown: statusSummary.byStatus,
+      statusSummary,
       projects: filtered.slice(0, limit),
     };
   },
@@ -135,8 +151,8 @@ const fetchProjectDeepDive = tool({
     projectId: z.string().min(1),
   }),
   execute: async ({ projectId }) => {
-    const currency = getServerCurrencySymbol();
-    const project = await storage.getProject(projectId, configId);
+    const currency = await currencyForTenant(configId);
+    const project = await data.getProject(projectId, configId);
     // SECURITY: storage.getProject(_, configId) treats foreign-tenant ids
     // as not-found. We still belt-and-brace the configId match below in
     // case future storage refactors loosen that contract — leaking the
@@ -145,8 +161,8 @@ const fetchProjectDeepDive = tool({
       return { error: 'Project not found', projectId };
     }
     const [risks, metrics] = await Promise.all([
-      storage.getRisks(projectId),
-      storage.getProjectMetrics(projectId),
+      data.getRisks(projectId, configId),
+      data.getProjectMetrics(projectId),
     ]);
     return {
       currencySymbol: currency,
@@ -183,7 +199,7 @@ const listOpenInterventions = tool({
     limit: z.number().int().min(1).max(20).default(8),
   }),
   execute: async ({ severity, limit }) => {
-    const all = await storage.getInterventions('pending', configId);
+    const all = await data.getInterventions('pending', configId);
     const filtered = severity ? all.filter((i) => (i.severity ?? '').toLowerCase() === severity) : all;
     return {
       total: all.length,
@@ -225,15 +241,20 @@ const proposeIntervention = tool({
     agentSource: z.string().default('Command Center Agent'),
   }),
   execute: async (input) => {
+    if (!authenticatedUserId || !permissions.allowProposal) {
+      return { ok: false, error: 'An authenticated user must explicitly request a proposal. No changes were made.' };
+    }
     // Tenant-validate any supplied projectId so the model cannot attach a
     // proposed intervention to a project belonging to another tenant.
     let safeProjectId: string | null = null;
     let safeProjectName: string | null = input.projectName ?? null;
     if (input.projectId) {
-      const proj = await storage.getProject(input.projectId, configId);
+      const proj = await data.getProject(input.projectId, configId);
       if (proj && proj.configId === configId) {
         safeProjectId = proj.id;
-        safeProjectName = safeProjectName ?? proj.name;
+        safeProjectName = proj.name;
+      } else {
+        return { ok: false, error: 'Project not found in this tenant. No proposal was created.' };
       }
     }
 
@@ -241,7 +262,7 @@ const proposeIntervention = tool({
     // tenant-scoped view so the configId is bound at the type level and a
     // future refactor cannot silently drop it. The scoped binding is what
     // `tests/scopedStorageGuardrail.test.ts` enforces for this file.
-    const intervention: Intervention = await storage.scoped(configId).createIntervention({
+    const intervention: Intervention = await data.scoped(configId).createIntervention({
       type: input.type,
       severity: input.severity,
       title: input.title,
@@ -257,7 +278,7 @@ const proposeIntervention = tool({
 
     if (intervention.severity === 'critical' || intervention.severity === 'high') {
       try {
-        broadcastCriticalAlert({
+        broadcast({
           id: intervention.id,
           title: intervention.title,
           message: intervention.description,
@@ -312,7 +333,7 @@ const recommendInterventionDecision = tool({
     // We still verify the intervention exists in the active tenant so the
     // model cannot fabricate ids and mislead the operator. We read via
     // storage.getInterventions (tenant-scoped) and look the id up locally.
-    const all = await storage.getInterventions(undefined, configId);
+    const all = await data.getInterventions(undefined, configId);
     const target = all.find((i) => i.id === interventionId && i.configId === configId);
     if (!target) {
       return {
@@ -340,7 +361,7 @@ const recommendInterventionDecision = tool({
     fetchPortfolioSnapshot,
     fetchProjectDeepDive,
     listOpenInterventions,
-    proposeIntervention,
+    ...(authenticatedUserId && permissions.allowProposal ? { proposeIntervention } : {}),
     recommendInterventionDecision,
   } as const;
 }
@@ -697,21 +718,17 @@ export async function buildPortfolioContextString(
   configIdOrOpts?: string | { mode?: 'vro' | 'pmo' },
   maybeOpts?: { mode?: 'vro' | 'pmo' },
 ) {
-  // Backward-compatible signature: callers may pass either
-  //   buildPortfolioContextString({ mode })            (legacy, global)
-  //   buildPortfolioContextString(cfgId, { mode })     (per-request)
-  // Per-request callers MUST pass an explicit cfgId for tenant isolation.
   const configId = typeof configIdOrOpts === 'string' ? configIdOrOpts : undefined;
+  if (!configId) throw new Error('Portfolio context requires an explicit configId');
   const opts = typeof configIdOrOpts === 'object' ? configIdOrOpts : maybeOpts;
 
-  const currency = getServerCurrencySymbol();
+  const currency = await getConfigCurrencySymbol(configId);
   const projectsRaw = await storage.getProjects(configId);
   const projectsList = projectsRaw.map(pickProjectSummary);
   const interventions = await storage.getInterventions('pending', configId);
 
-  const totalBudget = projectsList.reduce((s, p) => s + p.budgetTotal, 0);
-  const totalSpent = projectsList.reduce((s, p) => s + p.budgetSpent, 0);
-  const utilization = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const budgets = aggregateProjectBudgets(projectsRaw);
+  const statuses = summarizeProjectStatuses(projectsRaw);
   const interventionCounts = interventions.reduce<Record<string, number>>((acc, i) => {
     const sev = (i.severity ?? 'medium').toLowerCase();
     acc[sev] = (acc[sev] ?? 0) + 1;
@@ -721,13 +738,15 @@ export async function buildPortfolioContextString(
 
   const lines = [
     `Mode: ${opts?.mode ?? 'vro'} (vro = Value Realization Office, pmo = Programme Management Office).`,
-    `Currency symbol: ${currency}. ALWAYS use this currency in any monetary value you emit.`,
-    `Portfolio: ${projectsList.length} projects, total budget ${currency}${totalBudget.toFixed(1)}m, spent ${currency}${totalSpent.toFixed(1)}m (${utilization}% utilization).`,
+    `Configured currency: ${currency}. Preserve recorded currencies; no FX conversion is available.`,
+    `Source: saved application records for tenant ${configId}; retrieved ${new Date().toISOString()}, not live external research.`,
+    `Portfolio: ${projectsList.length} projects, budget ${formatBudgetAggregate(budgets, 'total')}, spent ${formatBudgetAggregate(budgets, 'spent')}; utilization ${budgets.utilizationPct == null ? 'not established' : `${budgets.utilizationPct.toFixed(1)}%`}.`,
+    `Status counts (all recorded categories): ${JSON.stringify(statuses.byStatus)}.`,
     `Pending interventions: ${interventions.length} (by severity: ${JSON.stringify(interventionCounts)}).`,
     `Representative projects:`,
     ...top.map(
       (p) =>
-        `- ${p.name} | status=${p.status} | spend ${currency}${p.budgetSpent.toFixed(1)}m / ${currency}${p.budgetTotal.toFixed(1)}m (${p.budgetUtilizationPct}%) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
+        `- ${p.name} | status=${p.status} | spend ${formatRecordedBudget(p.budgetSpent, p.budgetUnit)} / ${formatRecordedBudget(p.budgetTotal, p.budgetUnit)} (${p.budgetUtilizationPct == null ? 'utilization not recorded' : `${p.budgetUtilizationPct.toFixed(1)}%`}) | progress ${p.progress ?? '—'}% | OKR ${p.okrProgress ?? '—'}%`,
     ),
   ];
   return lines.join('\n');

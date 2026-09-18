@@ -21,11 +21,10 @@ function fmtPrefix(sym: string, value: string): string {
   return needsSpace ? `${sym} ${value}` : `${sym}${value}`;
 }
 
-export function formatMoney(valueInMillions: number | null | undefined): string {
+function formatMoneyWithSymbol(valueInMillions: number | null | undefined, sym: string): string {
   if (valueInMillions === null || valueInMillions === undefined) {
     return "N/A";
   }
-  const sym = getSymbol();
   if (valueInMillions === 0) {
     return fmtPrefix(sym, "0");
   }
@@ -40,6 +39,10 @@ export function formatMoney(valueInMillions: number | null | undefined): string 
     return fmtPrefix(sym, `${(valueInMillions * 1000).toFixed(0)}K`);
   }
   return fmtPrefix(sym, "0");
+}
+
+export function formatMoney(valueInMillions: number | null | undefined): string {
+  return formatMoneyWithSymbol(valueInMillions, getSymbol());
 }
 
 export function formatFinancial(valueInMillions: number | null | undefined, pendingLabel: string = "—"): string {
@@ -60,7 +63,8 @@ export function hasFinancialData(value: number | null | undefined): boolean {
   return value !== null && value !== undefined && value !== 0;
 }
 
-export function formatValueInMillions(valueInMillions: number): string {
+export function formatValueInMillions(valueInMillions: number | null | undefined): string {
+  if (valueInMillions == null || !Number.isFinite(valueInMillions)) return "Not recorded";
   const sym = getSymbol();
   // Handle the rounding crossover: 999.5 would render as "1000M". Promote to B early.
   if (valueInMillions >= 999.5) {
@@ -138,7 +142,9 @@ export function formatRoi(roi: string | null | undefined, fallback: string = "�
   return roi && roi.trim() ? roi : fallback;
 }
 
-export function formatValueWithUnit(value: number, unit: string): string {
+export function formatValueWithUnit(value: number | null | undefined, unit: string): string {
+  if (value == null || !Number.isFinite(value)) return "Not recorded";
+  if (!unit) return `${value} (unit not recorded)`;
   // Reported-metric units commonly put an ISO currency code after the scale
   // ("B USD", "million GBP"). Unlike legacy symbol-only project budget units,
   // these are authoritative and must not inherit the active tenant currency.
@@ -153,14 +159,14 @@ export function formatValueWithUnit(value: number, unit: string): string {
   if (hasCurrencyPrefix || lcUnit === 'gbp m') {
     const prefixLen = currencyPrefixes.find(p => unit.startsWith(p))?.length || 1;
     const suffix = hasCurrencyPrefix ? unit.slice(prefixLen).toLowerCase().trim() : unit.slice(4).toLowerCase().trim();
-    // Currency-with-magnitude: route through formatMoney so values auto-promote
+    // Currency-with-magnitude: retain the recorded symbol while values auto-promote
     // (e.g. 1405.89999...M -> €1.41B, 10058M -> €10.06B) and floating point
     // precision artifacts never reach the UI.
-    if (suffix === 'm') return formatMoney(value);
-    if (suffix === 'bn' || suffix === 'b') return formatMoney(value * 1000);
-    if (suffix === 'k') return formatMoney(value / 1000);
-    if (suffix === '') return fmtPrefix(sym, `${value}`);
-    return fmtPrefix(sym, `${value}${suffix.toUpperCase()}`);
+    const recordedSymbol = hasCurrencyPrefix ? unit.slice(0, prefixLen) : "GBP";
+    if (suffix === 'm') return formatMoneyWithSymbol(value, recordedSymbol);
+    if (suffix === 'bn' || suffix === 'b') return formatMoneyWithSymbol(value * 1000, recordedSymbol);
+    if (suffix === 'k') return formatMoneyWithSymbol(value / 1000, recordedSymbol);
+    return fmtPrefix(recordedSymbol, `${Number(value.toFixed(2))}${suffix.toUpperCase()}`);
   }
   const needsSpace = unit && !unit.startsWith('%') && !unit.startsWith('x');
   return `${value}${needsSpace ? ' ' : ''}${unit}`;

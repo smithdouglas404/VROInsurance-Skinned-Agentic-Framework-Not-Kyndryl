@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { aggregateProjectBudgets } from "@shared/projectBudget";
 
 export interface PortfolioMetrics {
   summary: {
@@ -7,23 +8,31 @@ export interface PortfolioMetrics {
       green: number;
       amber: number;
       red: number;
+      planning: number;
+      unknown: number;
+      other: number;
     };
     criticalProjects: number;
     highProjects: number;
   };
   financial: {
-    totalBudget: number;
-    totalSpent: number;
-    budgetUtilization: number;
-    totalRoiValue: number;
-    budgetUnit: string;
-    budgetAtRisk: number;
+    totalBudget: number | null;
+    totalSpent: number | null;
+    budgetUtilization: number | null;
+    totalRoiValue: null;
+    expectedROI: { value: number | null; count: number };
+    budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
+    budgetUnit: string | null;
+    budgetAtRisk: number | null;
     budgetAtRiskEpicCount: number;
+    budgetAtRiskSummary: ReturnType<typeof aggregateProjectBudgets>;
   };
   performance: {
     avgPredictability: number;
     avgVelocity: number;
-    healthScore: number;
+    healthScore: number | null;
+    healthDenominator: number;
+    healthDefinition: string;
   };
   lastCalculated: string;
 }
@@ -37,10 +46,12 @@ export interface BusinessUnitMetrics {
     red: number;
   };
   financial: {
-    totalBudget: number;
-    totalSpent: number;
-    budgetUtilization: number;
-    totalRoiValue: number;
+    totalBudget: number | null;
+    totalSpent: number | null;
+    budgetUtilization: number | null;
+    totalRoiValue: null;
+    expectedROI: { value: number | null; count: number };
+    budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
   };
   lastCalculated: string;
 }

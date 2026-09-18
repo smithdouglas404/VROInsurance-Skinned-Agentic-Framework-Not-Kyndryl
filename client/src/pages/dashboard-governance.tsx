@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAIAlerts, useRiskData } from '@/hooks/useCompanyData';
 import { useCompanyConfig } from '@/lib/company-config-context';
+import { projectDetailPath } from '@/lib/projectNavigation';
 import { useToast } from '@/hooks/use-toast';
 import { agentColors } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
@@ -533,9 +534,12 @@ export default function GovernanceDashboard() {
                 fallbackTitle={`${companyName} — governance posture snapshot`}
               />
             }
-            sidecar={<GovernanceInterventionStream onNavigate={(id) => navigate(`/projects/${id}`)} />}
+            sidecar={<GovernanceInterventionStream onNavigate={(id) => navigate(projectDetailPath(id))} />}
             testId="dashboard-governance"
           >
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="governance-provenance">
+              Recorded register entries are not independently verified exposures. Governance examples, emerging risks and climate categories are modeled review topics with unknown probability and impact. Radar values are an illustrative weighted index, not a measured risk score.
+            </p>
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="Items Needing Attention" agentFilter="Governance" />
 

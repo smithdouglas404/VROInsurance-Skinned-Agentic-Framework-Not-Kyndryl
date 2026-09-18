@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatBudgetAggregate } from '@shared/projectBudget';
 import { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { useCompanyConfig } from '@/lib/company-config-context';
@@ -85,7 +86,7 @@ function ViewModeToggle({ viewMode, setViewMode }: { viewMode: string; setViewMo
 
 function CostCategoryCard({ category, mode }: { category: TransformedCostCategory, mode: DataMode }) {
   const [expanded, setExpanded] = useState(false);
-  const isOverBudget = category.variance > 0;
+  const isOverBudget = category.variance != null && category.variance > 0;
 
   return (
     <div className="border rounded-lg bg-white overflow-hidden hover:shadow-md transition-all">
@@ -100,24 +101,24 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
             <span className="font-semibold">{category.name}</span>
           </div>
           <Badge variant={isOverBudget ? 'destructive' : 'default'}>
-            {isOverBudget ? '+' : ''}{category.variance.toFixed(1)}%
+            {category.variance == null ? 'Forecast not recorded' : `${category.variance.toFixed(1)}%`}
           </Badge>
         </div>
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
             <p className="text-xs text-gray-500">Budget</p>
-            <p className="font-bold">{formatMoney(Number(category.budget) || 0)}</p>
+            <p className="font-bold">{formatBudgetAggregate(category.budgetSummary)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">YTD Spend</p>
-            <p className="font-bold">{formatMoney(Number(category.spent) || 0)}</p>
+            <p className="text-xs text-gray-500">Recorded spend (period unspecified)</p>
+            <p className="font-bold">{formatBudgetAggregate(category.budgetSummary, 'spent')}</p>
           </div>
           <div>
             <p className="text-xs text-gray-500">Forecast</p>
-            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>{formatMoney(Number(category.forecast) || 0)}</p>
+            <p className={`font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>Not recorded</p>
           </div>
         </div>
-        <Progress value={(category.spent / category.budget) * 100} className="h-1.5 mt-3" />
+        {category.budgetSummary.utilizationPct != null && <Progress value={category.budgetSummary.utilizationPct} className="h-1.5 mt-3" />}
       </div>
 
       <AnimatePresence>
@@ -137,7 +138,7 @@ function CostCategoryCard({ category, mode }: { category: TransformedCostCategor
                 </div>
                 <div className="bg-white p-3 rounded-lg border">
                   <p className="text-xs text-gray-500">Savings Identified</p>
-                  <p className="font-bold text-green-600">{cs()}{category.savings}M</p>
+                   <p className="font-bold text-green-600">Not recorded</p>
                 </div>
               </div>
               
@@ -263,14 +264,10 @@ export default function FinOpsDashboard() {
     setDrillDownOpen(true);
   };
   
-  const { costCategories, savingsOpportunities, companyMetrics, isLoading, error } = useFinOpsData();
-
-  const totalBudget = costCategories.reduce((sum, c) => sum + c.budget, 0);
-  const totalSpent = costCategories.reduce((sum, c) => sum + c.spent, 0);
-  const totalForecast = costCategories.reduce((sum, c) => sum + c.forecast, 0);
-  const totalSavings = savingsOpportunities.reduce((sum, s) => sum + s.potential, 0);
-  const utilizationRate = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
-  const forecastVariance = totalBudget > 0 ? ((totalForecast - totalBudget) / totalBudget) * 100 : 0;
+  const { costCategories, savingsOpportunities, companyMetrics, isLoading, error, budgetSummary } = useFinOpsData();
+  const totalSavings = null;
+  const utilizationRate = budgetSummary.utilizationPct;
+  const forecastVariance = 0; // No forecast source; not a measured variance.
 
   const titleSlot = (
     <>
@@ -359,23 +356,23 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Total Budget</p>
-                          <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.totalValue || totalBudget) || 0)}</FitText>
+                          <FitText className="font-bold text-blue-600" maxFontSize={24}>{formatBudgetAggregate(budgetSummary)}</FitText>
                         </div>
                         <DollarSign className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">FY 2025 allocation</p>
+                      <p className="text-xs text-gray-500 mt-2">By recorded currency; explicit scales only, no FX</p>
                     </CardContent>
                   </Card>
                   <Card className="transition-shadow" data-testid="metric-spend">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs text-gray-500">YTD Spend</p>
-                          <FitText className="font-bold text-green-600" maxFontSize={24}>{formatMoney(Number(liveData.metrics.realizedValue || totalSpent) || 0)}</FitText>
+                          <p className="text-xs text-gray-500">Recorded Spend</p>
+                          <FitText className="font-bold text-green-600" maxFontSize={24}>{formatBudgetAggregate(budgetSummary, 'spent')}</FitText>
                         </div>
                         <TrendingUp className="h-8 w-8 text-green-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">{utilizationRate}% utilized</p>
+                      <p className="text-xs text-gray-500 mt-2">{utilizationRate == null ? "Utilization unavailable across incomplete or mixed-currency records" : `${Math.round(utilizationRate)}% utilized`}</p>
                     </CardContent>
                   </Card>
                   <Card className="relative transition-shadow" data-testid="metric-forecast">
@@ -383,12 +380,12 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Forecast</p>
-                          <FitText className={`font-bold ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`} maxFontSize={24}>{formatMoney(Number(totalForecast) || 0)}</FitText>
+                          <FitText className="font-bold text-gray-600" maxFontSize={24}>Not recorded</FitText>
                         </div>
                         <BarChart3 className="h-8 w-8 text-amber-200 flex-shrink-0 ml-2" />
                       </div>
                       <p className={`text-xs mt-2 ${forecastVariance > 0 ? 'text-amber-600' : 'text-green-600'}`}>
-                        {forecastVariance > 0 ? '+' : ''}{forecastVariance.toFixed(1)}% vs budget
+                        No recorded forecast to compare with budget
                       </p>
                     </CardContent>
                   </Card>
@@ -397,11 +394,11 @@ export default function FinOpsDashboard() {
                       <div className="flex items-center justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-gray-500">Savings Identified</p>
-                          <FitText className="font-bold text-purple-600" maxFontSize={24}>{formatMoney(Number(totalSavings) || 0)}</FitText>
+                          <FitText className="font-bold text-purple-600" maxFontSize={24}>Not recorded</FitText>
                         </div>
                         <PieChart className="h-8 w-8 text-purple-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">{liveData.metrics.totalProjects || savingsOpportunities.length} opportunities</p>
+                      <p className="text-xs text-gray-500 mt-2">Validated monetary savings not recorded</p>
                     </CardContent>
                   </Card>
                   <Card className="relative transition-shadow" data-testid="metric-profit">
@@ -413,7 +410,7 @@ export default function FinOpsDashboard() {
                         </div>
                         <Building2 className="h-8 w-8 text-blue-200 flex-shrink-0 ml-2" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">2024 actual</p>
+                      <p className="text-xs text-amber-700 mt-2">Unverified aggregate of recorded profit fields — not reported actuals</p>
                     </CardContent>
                   </Card>
                 </div>
@@ -421,18 +418,11 @@ export default function FinOpsDashboard() {
 
               <AgentCommentary
                 agentName="FinOps Agent"
-                commentary={
-                  forecastVariance > 0
-                    ? `Forecast is trending ${forecastVariance.toFixed(1)}% above the FY budget — sustained drift typically precedes a re-baseline conversation. Recommend prioritising the highest-variance segments below and pulling forward the validated savings opportunities (currently ${formatMoney(totalSavings)} identified).`
-                    : `Forecast is ${Math.abs(forecastVariance).toFixed(1)}% under the FY budget envelope. Healthy headroom; the agent will continue tracking utilisation at ${utilizationRate}% YTD and surface savings as opportunities mature.`
-                }
-                reasoning="Computed from cost_categories (budget vs. forecast) joined to savings_opportunities (validated + in-progress). Currency-formatted via the active tenant configuration."
+                commentary="Project budgets are grouped by their recorded currency and explicit scale. Unknown-unit records are disclosed, not converted. Forecasts and validated monetary savings are not recorded."
+                reasoning="Only recorded project budget and spending amounts are used. No currency conversion or inferred realized benefits."
                 sources={[
-                  { label: 'cost_categories', caption: 'Tenant-scoped FY budget rows' },
-                  { label: 'savings_opportunities', caption: 'Validated + in-progress' },
-                  { label: 'live agent telemetry', caption: 'finops · last 5m' },
+                  { label: 'projects', caption: 'Tenant-scoped recorded budget amounts and units' },
                 ]}
-                confidence={forecastVariance > 5 ? 0.78 : 0.86}
                 compact
               />
 
@@ -482,6 +472,7 @@ export default function FinOpsDashboard() {
                         >
                           <p className="text-sm font-medium text-gray-500">{segment.name}</p>
                           <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(segment.profit2024)}</FitText>
+                          <p className="text-[10px] text-amber-700">Unverified recorded profit</p>
                           {hasFinancialData(segment.changePercent) ? (
                             <div className="flex items-center gap-1 mt-1">
                               {(segment.changePercent ?? 0) >= 0 ? (

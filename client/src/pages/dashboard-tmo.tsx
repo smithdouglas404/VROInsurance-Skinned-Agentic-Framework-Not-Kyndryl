@@ -51,6 +51,7 @@ import {
   normalizeCeoPriority,
   type PriorityForPillar,
 } from '@/lib/ceoPriorityLinks';
+import { projectDetailPath } from '@/lib/projectNavigation';
 
 // ---------- Strategic plan helpers ----------
 
@@ -575,10 +576,7 @@ export default function TMODashboard() {
   // a -€50M cost overrun is just as much "at stake" as a +€50M revenue upside.
   // Without abs(), negative impacts would mask exposure and undercount risk.
   const valueAtStakeM = useMemo(
-    () => initiatives.reduce(
-      (sum, i) => sum + Math.abs(i.valueImpact?.revenueImpact || 0) + Math.abs(i.valueImpact?.costSavings || 0),
-      0,
-    ),
+    () => null,
     [initiatives],
   );
 
@@ -806,7 +804,7 @@ export default function TMODashboard() {
             }
             testId="dashboard-tmo"
           >
-            <HitlAccordion agent="TMO" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
+            <HitlAccordion agent="TMO" onNavigateToProject={(id) => navigate(projectDetailPath(id))} />
             {Object.keys(planFinancialTargets).length > 0 && (
               <DashboardSurface compact testId="tmo-plan-targets">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -868,7 +866,7 @@ export default function TMODashboard() {
                   label="Budget Utilization"
                   value={scorecard.budget.utilizationPct !== null ? `${scorecard.budget.utilizationPct}%` : '—'}
                   caption={scorecard.budget.utilizationPct !== null
-                    ? `${formatMoney(scorecard.budget.totalSpent)} of ${formatMoney(scorecard.budget.totalBudget)} · ${scorecard.budget.disclosed}/${scorecard.budget.totalProjects} disclosed`
+                    ? `Unweighted average project spent/budget · ${scorecard.budget.disclosed}/${scorecard.budget.totalProjects} complete pairs`
                     : 'Budget not disclosed'}
                   tone={scorecard.budget.utilizationPct !== null && scorecard.budget.utilizationPct > 90 ? 'warning' : 'neutral'}
                   icon={<Wallet className="h-7 w-7" />}
@@ -1024,7 +1022,7 @@ export default function TMODashboard() {
                                   <button
                                     key={item.id}
                                     type="button"
-                                    onClick={() => navigate(`/projects/${item.id}`)}
+                                    onClick={() => navigate(projectDetailPath(item.id))}
                                     className="w-full flex items-center gap-1.5 text-left text-[11px] rounded px-1.5 py-1 hover:bg-slate-100 transition-colors"
                                     title={`Open "${item.name}" (${item.division})`}
                                     data-testid={`pillar-status-project-${idx}-${item.id}`}

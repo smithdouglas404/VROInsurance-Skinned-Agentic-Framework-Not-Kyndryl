@@ -111,13 +111,24 @@ test("budget stats: only counts disclosed budgets, null utilization when none", 
     proj({ budget: { spent: 0, total: 0 } }), // undisclosed -> excluded
   ]);
   assert.equal(withBudget.disclosed, 2);
-  assert.equal(withBudget.totalBudget, 20);
-  assert.equal(withBudget.totalSpent, 8);
+  assert.equal(withBudget.totalBudget, null, "unverified monetary units are never summed");
+  assert.equal(withBudget.totalSpent, null);
   assert.equal(withBudget.utilizationPct, 40);
 
   const none = computeBudgetStats([proj({ budget: { spent: 0, total: 0 } })]);
   assert.equal(none.disclosed, 0);
   assert.equal(none.utilizationPct, null);
+});
+
+test("budget utilization is an unweighted project average, missing spending excluded", () => {
+  const stats = computeBudgetStats([
+    proj({ budget: { spent: 5, total: 10, unit: "USD" } }),
+    proj({ budget: { spent: 100, total: 100, unit: "GBP m" } }),
+    proj({ budget: { spent: null, total: 30, unit: "$m" } }),
+  ]);
+  assert.equal(stats.disclosed, 2);
+  assert.equal(stats.totalProjects, 3);
+  assert.equal(stats.utilizationPct, 75);
 });
 
 test("roi stats: parses percentages, ignores TBD noise with stray numbers", () => {

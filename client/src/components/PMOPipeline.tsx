@@ -15,11 +15,12 @@ const SAFE_STAGES: { id: SAFePortfolioStage; label: string; icon: React.ElementT
   { id: 'done', label: 'Done', icon: CheckCircle2, color: 'text-emerald-600', bgColor: 'bg-emerald-50 border-emerald-200' },
 ];
 
-function getStatusColor(status: 'green' | 'amber' | 'red') {
+function getStatusColor(status: string) {
   switch (status) {
     case 'green': return 'bg-green-500';
     case 'amber': return 'bg-amber-500';
     case 'red': return 'bg-red-500';
+    default: return 'bg-slate-400';
   }
 }
 

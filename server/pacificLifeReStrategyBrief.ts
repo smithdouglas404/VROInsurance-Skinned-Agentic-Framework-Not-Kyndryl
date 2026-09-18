@@ -15,6 +15,7 @@ function source(id: string): ReStrategySource {
     title: `${record.title}${record.printedPage ? ` — p. ${record.printedPage}` : ""}`,
     url: record.url,
     period: record.publicationDate,
+    availabilityNote: record.availabilityNote,
   };
 }
 

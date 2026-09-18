@@ -42,6 +42,7 @@ import { AgentCommentary } from '@/components/agent-first/AgentCommentary';
 import { GenerativeWidget } from '@/components/agent-first/GenerativeWidget';
 import { PendingInterventionsSidecar } from '@/components/PendingInterventionsSidecar';
 import { HitlAccordion } from '@/components/HitlAccordion';
+import { projectDetailPath } from '@/lib/projectNavigation';
 
 function NavBar() {
   return (
@@ -90,7 +91,7 @@ function ObjectiveCard({ objective, mode }: { objective: TransformedObjective, m
                 <span>{objective.owner}</span>
                 <span className="flex items-center gap-1 text-green-600">
                   <DollarSign className="h-3 w-3" />
-                  {formatValueInMillions(objective.totalValueImpact.costSavings + objective.totalValueImpact.revenueImpact)} value
+                  Monetary benefits not recorded
                 </span>
               </div>
             </div>
@@ -433,7 +434,7 @@ export default function OKRDashboard() {
     ...objectives.map(o => o.progress)
   ];
   const avgProgress = allOkrCount > 0 ? Math.round(allProgressItems.reduce((a, b) => a + b, 0) / allOkrCount) : 0;
-  const totalValue = objectives.reduce((sum, o) => sum + o.totalValueImpact.costSavings + o.totalValueImpact.revenueImpact, 0);
+  const totalValue = null;
   const totalInitiatives = objectives.reduce((sum, o) => 
     sum + o.keyResults.reduce((s, kr) => s + kr.linkedInitiatives.length, 0), 0);
 
@@ -513,10 +514,10 @@ export default function OKRDashboard() {
                 testId="generative-widget-okr-hero"
               />
             }
-            sidecar={<PendingInterventionsSidecar agent="OKR" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />}
+            sidecar={<PendingInterventionsSidecar agent="OKR" onNavigateToProject={(id) => navigate(projectDetailPath(id))} />}
             testId="dashboard-okr"
           >
-            <HitlAccordion agent="OKR" onNavigateToProject={(id) => navigate(`/projects/${id}`)} />
+            <HitlAccordion agent="OKR" onNavigateToProject={(id) => navigate(projectDetailPath(id))} />
             <AiopsLinkedActionBanner />
             <ActionItemsPanel title="OKR Items Needing Attention" agentFilter="OKR" />
 

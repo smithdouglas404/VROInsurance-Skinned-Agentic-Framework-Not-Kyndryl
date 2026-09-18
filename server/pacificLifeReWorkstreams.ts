@@ -33,6 +33,7 @@ type Provenance = {
   url: string;
   printedPage?: number;
   exactQuote: string;
+  availabilityNote?: string;
 };
 
 export const PACIFIC_LIFE_RE_SOURCE_REGISTRY: readonly Provenance[] = [
@@ -94,6 +95,8 @@ export const PACIFIC_LIFE_RE_SOURCE_REGISTRY: readonly Provenance[] = [
     url: BLOCK_DEAL_URL,
     exactQuote:
       "this deal covers in-force whole of life policies and will help Anshin Life reduce its portfolio’s long-term interest rate risk, while continuing to support and protect policyholders. The deal will also contribute to the advancement of the insurance company’s asset-liability management capabilities.",
+    availabilityNote:
+      "Publisher page verified by a normal GET; its Imperva edge may reject some browser or network clients.",
   },
   {
     id: "PLRE-2026-08-19-FLOW",
@@ -102,6 +105,8 @@ export const PACIFIC_LIFE_RE_SOURCE_REGISTRY: readonly Provenance[] = [
     url: FLOW_DEAL_URL,
     exactQuote:
       "today announces the successful completion of its third asset-intensive flow reinsurance transaction in Japan",
+    availabilityNote:
+      "Publisher page verified by a normal GET; its Imperva edge may reject some browser or network clients.",
   },
 ] as const;
 

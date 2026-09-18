@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { formatBudgetAggregate } from '@shared/projectBudget';
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -468,19 +469,21 @@ function PortfolioStats() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Budget Utilization</CardDescription>
-            <CardTitle className="text-2xl">{metrics?.financial.budgetUtilization}%</CardTitle>
+            <CardTitle className="text-2xl">{metrics?.financial.budgetUtilization == null ? "Not available" : `${metrics.financial.budgetUtilization}%`}</CardTitle>
+            <CardDescription>{metrics?.financial.budgetSummary ? formatBudgetAggregate(metrics.financial.budgetSummary) : 'Budget units not recorded'}</CardDescription>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Total ROI Value</CardDescription>
-            <CardTitle className="text-2xl">{cs()}{metrics?.financial.totalRoiValue}M</CardTitle>
+            <CardDescription>Average expected ROI (unweighted planning estimates)</CardDescription>
+            <CardTitle className="text-2xl">{metrics?.financial.expectedROI?.value == null ? "Not recorded" : `${Number(metrics.financial.expectedROI.value.toFixed(2))}%`}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Health Score</CardDescription>
-            <CardTitle className="text-2xl">{metrics?.performance.healthScore}%</CardTitle>
+            <CardTitle className="text-2xl">{metrics?.performance.healthScore == null ? "Not assessed" : `${metrics.performance.healthScore}%`}</CardTitle>
+            <CardDescription>Green / {metrics?.performance.healthDenominator ?? 0} assessed; planning and unassessed excluded</CardDescription>
           </CardHeader>
         </Card>
       </div>
@@ -489,10 +492,10 @@ function PortfolioStats() {
         <CardHeader className="pb-2">
           <CardDescription>Budget at Risk</CardDescription>
           <CardTitle className="text-2xl" data-testid="text-budget-at-risk">
-            {cs()}{(metrics?.financial.budgetAtRisk ?? 0).toFixed(1)}M
+            {metrics?.financial.budgetAtRiskSummary ? formatBudgetAggregate(metrics.financial.budgetAtRiskSummary) : "Not recorded"}
           </CardTitle>
           <p className="text-xs text-gray-500" data-testid="text-budget-at-risk-detail">
-            Total budget of {metrics?.financial.budgetAtRiskEpicCount ?? 0} at-risk / red epics
+            Recorded estimated costs of {metrics?.financial.budgetAtRiskEpicCount ?? 0} amber/red epics. Explicit units only; no FX or inferred loss.
           </p>
         </CardHeader>
       </Card>
@@ -514,6 +517,7 @@ function PortfolioStats() {
           <CardHeader className="pb-2">
             <CardDescription>Red Projects</CardDescription>
             <CardTitle className="text-xl">{metrics?.summary.projectsByStatus.red}</CardTitle>
+            <CardDescription>{metrics?.summary.projectsByStatus.planning ?? 0} planning · {metrics?.summary.projectsByStatus.unknown ?? 0} unassessed · {metrics?.summary.projectsByStatus.other ?? 0} other neutral</CardDescription>
           </CardHeader>
         </Card>
       </div>

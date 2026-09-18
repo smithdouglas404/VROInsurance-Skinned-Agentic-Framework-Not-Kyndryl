@@ -156,12 +156,12 @@ test('findUnsupportedFigures flags fabricated percentages absent from context', 
   assert.equal(isNarrativeGrounded(narrative, context), false);
 });
 
-test('findUnsupportedFigures passes a grounded narrative (formatting differences ok)', () => {
+test('findUnsupportedFigures accepts equivalent formatting but rejects unsupported currency conversion', () => {
   const context = 'Budget at risk: $30.0M across 4 epics. Average expected ROI 8%.';
-  // Different currency symbol + suffix casing, same numbers → still grounded.
   const narrative = 'We flag €30.0m of budget at risk with an 8% expected ROI.';
-  assert.deepEqual(findUnsupportedFigures(narrative, context), []);
-  assert.equal(isNarrativeGrounded(narrative, context), true);
+  assert.equal(findUnsupportedFigures(narrative, context).length, 1);
+  assert.equal(isNarrativeGrounded(narrative, context), false);
+  assert.equal(isNarrativeGrounded('We flag $30,000,000 of budget at risk with 8% expected ROI.', context), true);
 });
 
 test('a figure whose value is nowhere in context is unsupported even with a supported one present', () => {

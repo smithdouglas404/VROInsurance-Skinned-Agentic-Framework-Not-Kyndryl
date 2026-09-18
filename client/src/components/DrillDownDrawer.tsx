@@ -1,4 +1,5 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
+import { SIMULATION_DISCLOSURE } from '@shared/dataProvenance';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Clock, AlertTriangle, CheckCircle2, TrendingUp, Users, Zap, Brain, ChevronRight, Sparkles, FileText, Link2, ExternalLink, History, Database, Activity, GitBranch, Bot, ArrowRight, ArrowLeft, MessageSquare } from 'lucide-react';
@@ -1868,6 +1869,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
             className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[60] overflow-y-auto"
           >
+            {!insightRegistryContent && <p className="border-b border-amber-200 bg-amber-50 p-3 text-sm" data-testid="drilldown-provenance">{SIMULATION_DISCLOSURE} Recorded entries, where available, are identified separately.</p>}
             <div className="sticky top-0 bg-white border-b z-10 pt-2">
               <div className="flex items-center justify-between px-4 pb-3 pt-2">
                 <div className="flex items-center gap-2">
@@ -1947,7 +1949,7 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-blue-600">Budget</span>
-                                <span className="text-sm font-bold text-blue-700">{Math.round((enrichedProject.budget.spent / enrichedProject.budget.total) * 100)}%</span>
+                                <span className="text-sm font-bold text-blue-700">{enrichedProject.budget.spent != null && enrichedProject.budget.total != null && enrichedProject.budget.total > 0 ? `${Math.round((enrichedProject.budget.spent / enrichedProject.budget.total) * 100)}%` : 'Not recorded'}</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-blue-600">Timeline</span>
@@ -2003,15 +2005,15 @@ export function DrillDownDrawer({ isOpen, onClose, entityType: propEntityType, e
                             <div className="space-y-2">
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Realized</span>
-                                <span className="text-sm font-bold text-teal-700">{cs()}{portfolioData.valueRealized}m</span>
+                                <span className="text-sm font-bold text-teal-700">Not recorded</span>
                               </div>
                               <div className="flex justify-between items-baseline">
                                 <span className="text-xs text-teal-600">Programs</span>
                                 <span className="text-sm font-bold text-teal-700">{portfolioData.programCount}</span>
                               </div>
                               <div className="flex justify-between items-baseline">
-                                <span className="text-xs text-teal-600">Value Score</span>
-                                <span className="text-sm font-bold text-teal-700">{portfolioData.healthScore}%</span>
+                                <span className="text-xs text-teal-600">Assessed delivery health</span>
+                                <span className="text-sm font-bold text-teal-700">{portfolioData.healthScore == null ? 'Not assessed' : `${portfolioData.healthScore}%`}</span>
                               </div>
                             </div>
                           </div>
@@ -3244,6 +3246,7 @@ function RiskGovernanceDrilldown({
         <>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black z-[55]" onClick={onClose} />
           <motion.div initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 25, stiffness: 300 }} className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[60] overflow-y-auto" data-testid={`drilldown-${entityType}`}>
+            <p className="border-b border-amber-200 bg-amber-50 p-3 text-sm" data-testid="registry-provenance">Legacy drill-down / illustrative scenario. Static metrics and examples are simulation content, not live reported results for the selected company; verify separately against cited records.</p>
             <div className="sticky top-0 bg-white border-b z-10 px-4 py-3 flex items-start justify-between gap-2">
               <div className="flex items-start gap-2 flex-1 min-w-0">
                 {onBack && (

@@ -89,6 +89,7 @@ export const AIChat = forwardRef<AIChatHandle, AIChatProps>(function AIChat(prop
     setMessages,
     isLoading,
     reset,
+    error,
   } = useAIChat({ pageContext, loadHistory, onAgentCascade });
 
   const [input, setInput] = useState("");
@@ -216,6 +217,7 @@ export const AIChat = forwardRef<AIChatHandle, AIChatProps>(function AIChat(prop
           </div>
         )}
       </ScrollArea>
+      {error && <div role="alert" className="px-3 py-2 text-sm text-red-700" data-testid={`${testIdPrefix}-error`}>{error.message}</div>}
       <div className={inputClassName ?? "p-3 border-t bg-white flex gap-2"}>
         <Input
           ref={inputRef}

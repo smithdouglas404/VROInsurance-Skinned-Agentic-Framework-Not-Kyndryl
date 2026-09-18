@@ -2,6 +2,7 @@ export interface ReStrategySource {
   title: string;
   url: string;
   period: string;
+  availabilityNote?: string;
 }
 
 export interface ReStrategyBrief {

@@ -30,7 +30,7 @@ import { SegmentStrategyOverview } from '@/components/segment/SegmentStrategyOve
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { SegmentProjectIndex, SegmentProjectStatusTiles, projectCardId } from '@/components/segment/SegmentProjectIndex';
-import { getProjectStatus } from '@shared/projectStatus';
+import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
 import { averageExpectedRoi, formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
 
 function cs() { return getActiveCurrencySymbol(); }
@@ -430,10 +430,7 @@ export default function SegmentPage() {
   const currentPI = currentPIProject?.safe?.currentPI || 'PI not recorded';
   
   const expectedRoiSummary = averageExpectedRoi(segmentProjects.map(project => project.expectedROI));
-  const healthyProjects = segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length;
-  const healthScore = segmentProjects.length > 0 
-    ? Math.round((healthyProjects / segmentProjects.length) * 100)
-    : staticPortfolioData?.healthScore || 0;
+  const healthScore = summarizeProjectStatuses(segmentProjects).healthScore;
     
   // Create calculated portfolioData that prefers real data
   const portfolioData = staticPortfolioData ? {
@@ -451,11 +448,10 @@ export default function SegmentPage() {
     "Target": reportedMetricNumericValue(kpi.target2025, kpi.unit)
   }));
 
-  const hasFinancials = !!(division.profit2024 || division.profit2023);
+  const hasFinancials = division.profit2024 != null || division.profit2023 != null;
   const profitTrend = hasFinancials ? [
-    { year: priorPeriodLabel, profit: division.profit2023 ?? 0 },
-    { year: currentPeriodLabel, profit: division.profit2024 ?? 0 },
-    { year: currentFiscalYear ? `FY${currentFiscalYear + 1} (Proj)` : "Projected", profit: Math.round((division.profit2024 ?? 0) * (1 + ((division.changePercent ?? 0) > 0 ? 0.08 : 0.05))) }
+    { year: priorPeriodLabel, profit: division.profit2023 },
+    { year: currentPeriodLabel, profit: division.profit2024 },
   ] : [];
 
   return (
@@ -491,7 +487,7 @@ export default function SegmentPage() {
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-gray-500">Operating Profit {currentPeriodLabel}</p>
+              <p className="text-sm text-gray-500">Operating Profit {currentPeriodLabel} — unverified record</p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
                 {formatFinancial(division.profit2024)}
               </p>
@@ -501,6 +497,7 @@ export default function SegmentPage() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
+        <p className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="division-profit-provenance">Profit figures and changes are unverified records, not substantiated reported actuals. Historical estimates and curated values cannot be distinguished without source evidence. Missing periods remain unreported.</p>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
@@ -609,8 +606,8 @@ export default function SegmentPage() {
                           <span className="text-xl font-bold text-teal-700">{segmentProjects.length}</span>
                         </div>
                         <div className="flex justify-between items-baseline">
-                          <span className="text-sm text-teal-600">Value Score</span>
-                          <span className="text-xl font-bold text-teal-700">{portfolioData.healthScore}%</span>
+                          <span className="text-sm text-teal-600">Assessed delivery health</span>
+                          <span className="text-xl font-bold text-teal-700" title="Green / assessed; planning and unassessed excluded">{portfolioData.healthScore == null ? 'Not assessed' : `${portfolioData.healthScore}%`}</span>
                         </div>
                       </div>
                     </CardContent>
@@ -757,7 +754,7 @@ export default function SegmentPage() {
                     ...(divisionKpis.length > 0 ? [{ source: `${division.name} KPI Tracking`, reference: `${divisionKpis.length} KPIs monitored — performance metrics, targets, and trend analysis` }] : []),
                     ...(divisionOkrs.length > 0 ? [{ source: `${division.name} OKR Framework`, reference: `${divisionOkrs.length} strategic objectives with key results tracking` }] : []),
                     ...(segmentProjects.length > 0 ? [{ source: `${division.name} Project Portfolio`, reference: `${segmentProjects.length} active projects — status, milestones, and resource data` }] : []),
-                    ...(division.description ? [{ source: `${companyName} ${strategicPlanPeriod} Strategic Plan`, reference: division.description }] : []),
+                    ...(division.description ? [{ source: "Recorded division description — source document unverified", reference: division.description }] : []),
                   ];
               return dynamicSources.length > 0 ? (
               <Card className="bg-slate-50 border-slate-200">
@@ -780,7 +777,7 @@ export default function SegmentPage() {
                         ))}
                       </div>
                       <p className="text-[10px] text-slate-400 mt-2 italic">
-                        KPIs, OKRs, and financial figures sourced from official {companyName} publications. Project progress metrics are VRO/PMO simulation data (flagged in red where applicable).
+                        These are recorded source labels, not verification of official publications. Profit fields are unverified; historical estimates may remain. Project progress metrics may include VRO/PMO simulation assumptions.
                       </p>
                     </div>
                   </div>
@@ -1275,7 +1272,7 @@ export default function SegmentPage() {
                             <span className="text-gray-600">Budget</span>
                             <span className="font-medium">{formatValueWithUnit(project.budget.spent, project.budget.unit)} / {formatValueWithUnit(project.budget.total, project.budget.unit)}</span>
                           </div>
-                          <Progress value={(project.budget.spent / project.budget.total) * 100} className="h-2" />
+                          {project.budget.spent != null && project.budget.total != null && project.budget.total > 0 && <Progress value={(project.budget.spent / project.budget.total) * 100} className="h-2" />}
                         </div>
                         <div className="p-3 bg-gray-50 rounded-lg">
                           <div className="flex justify-between text-sm mb-1">
@@ -1391,7 +1388,7 @@ export default function SegmentPage() {
                                 <div className={`w-3 h-3 rounded-full flex-shrink-0 ${
                                   dep.health === 'green' ? 'bg-green-500' : 
                                   dep.health === 'yellow' ? 'bg-yellow-500' : 
-                                  'bg-red-500'
+                                  dep.health === 'red' ? 'bg-red-500' : 'bg-slate-400'
                                 }`} />
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-1">
@@ -1407,10 +1404,10 @@ export default function SegmentPage() {
                                   className={`text-[10px] flex-shrink-0 ${
                                     dep.health === 'green' ? 'border-green-500 text-green-700 bg-green-50' :
                                     dep.health === 'yellow' ? 'border-yellow-500 text-yellow-700 bg-yellow-50' :
-                                    'border-red-500 text-red-700 bg-red-50'
+                                    dep.health === 'red' ? 'border-red-500 text-red-700 bg-red-50' : 'border-slate-300 text-slate-600 bg-slate-50'
                                   }`}
                                 >
-                                  {dep.health === 'green' ? 'Healthy' : dep.health === 'yellow' ? 'At Risk' : 'Blocked'}
+                                  {dep.health === 'green' ? 'Healthy' : dep.health === 'yellow' ? 'At Risk' : dep.health === 'red' ? 'Blocked' : 'Not assessed'}
                                 </Badge>
                               </div>
                             ))}
@@ -1663,7 +1660,8 @@ export default function SegmentPage() {
 
                     {relatedCategories.length === 0 && riskData.emergingRisks?.keyEmergingRisks?.length > 0 && (
                       <div className="p-3 bg-red-50 rounded-lg border border-red-100" data-testid="section-segment-emerging-risks">
-                        <p className="text-xs font-semibold text-red-700 uppercase tracking-wide mb-2">Key Emerging Risks</p>
+                        <p className="text-xs font-semibold text-red-700 uppercase tracking-wide mb-2">Modeled Review Topics — Not Assessed Risks</p>
+                        <p className="mb-2 text-xs text-gray-600">Applicability, probability and impact are unknown; these are not reported company exposures.</p>
                         <div className="space-y-1">
                           {riskData.emergingRisks.keyEmergingRisks.slice(0, 3).map((er: { name: string; impact: string; probability: string; horizon: string }, i: number) => (
                             <div key={i} className="flex items-center gap-2 text-xs">

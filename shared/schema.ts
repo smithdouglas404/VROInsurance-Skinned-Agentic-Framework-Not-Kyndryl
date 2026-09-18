@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import type { UnverifiedRecordProvenance } from "./dataProvenance";
 
 export * from "./models/auth";
 
@@ -75,7 +76,7 @@ export const insertDivisionSchema = createInsertSchema(divisions).omit({
 });
 
 export type InsertDivision = z.infer<typeof insertDivisionSchema>;
-export type Division = typeof divisions.$inferSelect;
+export type Division = typeof divisions.$inferSelect & { profitProvenance?: UnverifiedRecordProvenance };
 
 // Division KPIs - Key Performance Indicators by division
 export const divisionKpis = pgTable("division_kpis", {
@@ -207,7 +208,7 @@ export const insertClimateMetricSchema = createInsertSchema(climateMetrics).omit
 });
 
 export type InsertClimateMetric = z.infer<typeof insertClimateMetricSchema>;
-export type ClimateMetric = typeof climateMetrics.$inferSelect;
+export type ClimateMetric = typeof climateMetrics.$inferSelect & { provenance?: UnverifiedRecordProvenance };
 
 // ============================================================================
 // ENTERPRISE RISKS - Corporate Risk Registry (from official filings)

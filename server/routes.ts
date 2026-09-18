@@ -1,5 +1,8 @@
 import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
+import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
+import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
+import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
 import { createServer, type Server } from "http";
 import { db } from "./db";
 import { divisions as divisionsTable, divisionKpis, divisionOkrs, divisionRisks, projects as projectsTable, milestones as milestonesTable, risks as risksTable, projectFinancials, companyOverview as companyOverviewTable, projectMetrics as projectMetricsTable, okrs as okrsTable, keyResults as keyResultsTable, challenges as challengesTable, policies as policiesTable, policyProjectLinks } from "@shared/schema";
@@ -967,10 +970,9 @@ export async function registerRoutes(
   });
 
   // Streaming AI Chat endpoint powered by Vercel AI SDK (`ai` package).
-  // Accepts UIMessage[] from `useChat` on the client, persists each turn into
-  // the `conversations` + `messages` tables (scoped to the requester), runs
-  // the action-keyword cascade scan against the latest user turn, and pipes
-  // a UIMessageStream back so the client renders incremental tokens.
+  // Authenticated histories are scoped to the requester and tenant; public demo
+  // inquiries are stateless. The handler checks evidence before emitting text,
+  // and only explicit authenticated proposal requests enable proposal tools.
 
   // Concrete shape for an incoming UIMessage. `parts` is intentionally loose
   // (any `type`, optional `text`) so the schema accepts every part variant the
@@ -1047,173 +1049,21 @@ export async function registerRoutes(
       .join('');
   }
 
-  app.post("/api/ai/chat", isAuthenticated, async (req, res) => {
-    const parsed = aiChatBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0].message });
-    }
-
-    const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-    // Per-request tenant id (Task #121). Falls back to the global active
-    // config when the client doesn't send `x-config-id`.
-    const requestCfgId = await getRequestConfigId(req);
-
-    const { messages, pageContext } = parsed.data;
-    const uiMessages = messages as UIMessage[];
-
-    const lastMsg = uiMessages[uiMessages.length - 1];
-    const userText = extractUIMessageText(lastMsg);
-
-    // Ensure a conversations row exists for this chat, scoped to this user
-    // *and* this tenant. Existing conversations must belong to the requester
-    // and to the active tenant; otherwise we fall through to create a fresh
-    // one to prevent cross-user / cross-tenant history leaks.
-    let conversationId = parsed.data.conversationId;
-    if (conversationId) {
-      const existing = await storage.getConversation(conversationId, userId, requestCfgId);
-      if (!existing) conversationId = undefined; // fall through to create
-    }
-    if (!conversationId) {
-      const titleSeed = (userText || 'AI Chat').trim().slice(0, 80) || 'AI Chat';
-      const created = await storage.scoped(requestCfgId).createConversation({ userId, title: titleSeed });
-      conversationId = created.id;
-    }
-
-    // Persist the latest user turn (the one that triggered this request).
-    if (lastMsg?.role === 'user' && userText) {
-      try {
-        await storage.scoped(requestCfgId).addMessage({
-          conversationId,
-          role: 'user',
-          content: userText,
-        });
-      } catch (persistErr) {
-        console.error('[AI Chat] Failed to persist user message:', persistErr);
-      }
-    }
-
-    // Action-keyword cascade scan on the latest user turn. If matched and we
-    // have an entity in context, create an intervention + discussion now and
-    // ship the IDs back to the client via UIMessage metadata so the chat UI
-    // can deep-link to them and refresh the relevant queries.
-    let agentCascade: { interventionId: string; discussionId: string } | null = null;
-    const actionKeywords = ['increase budget', 'extend deadline', 'reallocate', 'add resources', 'change priority', 'escalate', 'approve', 'delay', 'accelerate'];
-    const questionLower = userText.toLowerCase();
-    const triggersAction = actionKeywords.some(keyword => questionLower.includes(keyword));
-    if (triggersAction && pageContext?.entityId && pageContext?.entityName) {
-      const interventionType = questionLower.includes('budget') ? 'budget'
-        : questionLower.includes('deadline') || questionLower.includes('delay') ? 'timeline'
-        : questionLower.includes('resource') ? 'resource' : 'quality';
-      try {
-        const tenant = storage.scoped(requestCfgId);
-        const intervention = await tenant.createIntervention({
-          type: interventionType,
-          severity: 'medium',
-          title: `PM Chat Action: ${pageContext.entityName}`,
-          description: `Action requested via PM Chat: "${userText.substring(0, 100)}..."`,
-          projectId: pageContext.entityId,
-          projectName: pageContext.entityName,
-          confidence: '0.85',
-          suggestedAction: `Review and approve the requested change for ${pageContext.entityName}.`,
-          impact: 'Impact analysis pending - review recommended.',
-          status: 'pending',
-          agentSource: 'PM Chat Assistant',
-        });
-        const discussion = await tenant.createDiscussion({
-          topic: `PM Chat Request: ${pageContext.entityName}`,
-          status: 'active',
-          projectId: pageContext.entityId,
-          projectName: pageContext.entityName,
-          priority: 'medium',
-        });
-        await storage.addDiscussionMessage({
-          discussionId: discussion.id,
-          agentId: 'pm-chat',
-          agentName: 'PM Chat Assistant',
-          content: `User requested: "${userText}". AI analysis provided. Recommending agent review.`,
-          messageType: 'analysis',
-        });
-        await storage.addDiscussionMessage({
-          discussionId: discussion.id,
-          agentId: 'integrated-management',
-          agentName: 'Integrated Management Agent',
-          content: `Acknowledged. Evaluating impact on portfolio and dependent projects.`,
-          messageType: 'agreement',
-        });
-        agentCascade = { interventionId: intervention.id, discussionId: discussion.id };
-        console.log(`PM Chat triggered agent cascade for ${pageContext.entityName}`);
-      } catch (cascadeError) {
-        console.error('Failed to create agent cascade:', cascadeError);
-      }
-    }
-
-    try {
-      const systemPrompt = await buildAIChatSystemPrompt(pageContext, requestCfgId);
-      const currencySymbol = getCurrentCurrencySymbol();
-
-      const anthropic = getStreamingAnthropic();
-
-      const modelMessages = await convertToModelMessages(uiMessages);
-
-      // In-stream currency normalization: rewrite any non-tenant currency
-      // symbols ($/€/£) on every text-delta as it streams to the client, so
-      // the live UI never briefly shows the wrong symbol before reload.
-      // Mirrors what `applyCurrencyToText` does to the persisted message.
-      const currencyTransform = <T extends ToolSet>() =>
-        new TransformStream<TextStreamPart<T>, TextStreamPart<T>>({
-          transform(chunk, controller) {
-            if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
-              controller.enqueue({ ...chunk, text: applyCurrencyToText(chunk.text, currencySymbol) });
-            } else {
-              controller.enqueue(chunk);
-            }
-          },
-        });
-
-      const result = streamText({
-        model: anthropic('claude-sonnet-4-5'),
-        system: systemPrompt,
-        messages: modelMessages,
-        tools: buildAgentTools(requestCfgId),
-        // Multi-step tool loop: model can call a tool, see the result, then
-        // either call another tool or produce its final user-facing message.
-        // 5 steps is enough for: snapshot -> deep-dive -> propose -> respond.
-        stopWhen: stepCountIs(5),
-        experimental_transform: currencyTransform,
-        onFinish: async ({ text }) => {
-          try {
-            // Defensive: text passed to onFinish is the post-transform text,
-            // but we re-apply normalization in case any non-text chunk slipped
-            // raw symbols through.
-            const corrected = applyCurrencyToText(text, currencySymbol);
-            await storage.scoped(requestCfgId).addMessage({
-              conversationId: conversationId!,
-              role: 'assistant',
-              content: corrected,
-            });
-          } catch (persistErr) {
-            console.error('[AI Chat] Failed to persist assistant message:', persistErr);
-          }
-        },
-      });
-
-      result.pipeUIMessageStreamToResponse(res, {
-        messageMetadata: ({ part }) => {
-          if (part.type === 'finish') {
-            return { conversationId, agentCascade };
-          }
-        },
-        onError: (err) => {
-          console.error('[AI Chat] stream error:', err);
-          return err instanceof Error ? err.message : String(err);
-        },
-      });
-    } catch (error: any) {
-      console.error('[AI Chat] error:', error);
-      if (!res.headersSent) {
-        res.status(500).json({ error: error.message || 'Failed to start AI chat stream' });
-      }
-    }
+  // Public-demo reads stay available even if authentication middleware later
+  // becomes enforcing. The handler itself authenticates every write/proposal.
+  app.post("/api/ai/chat", async (req, res) => {
+    const { createPMChatHandler } = await import('./pmChatHandler');
+    return createPMChatHandler({
+      resolveTenant: getExplicitRequestConfigId,
+      identifyUser: request => getRealAuthenticatedUserId(request as unknown as AuthedRequest),
+      buildPrompt: buildAIChatSystemPrompt,
+      buildTools: buildAgentTools,
+      getModel: () => getStreamingAnthropic()('claude-sonnet-4-5'),
+      getConversation: (id, userId, configId) => storage.getConversation(id, userId, configId),
+      getMessages: (id, limit, configId) => storage.getMessages(id, limit, configId),
+      createConversation: (userId, title, configId) => storage.scoped(configId).createConversation({ userId, title }),
+      addMessage: (conversationId, role, content, configId) => storage.scoped(configId).addMessage({ conversationId, role, content }),
+    })(req, res, () => {});
   });
 
   // Shared body shape for the three agent streamObject endpoints below.
@@ -1663,82 +1513,22 @@ export async function registerRoutes(
     }
   });
 
-  // List the current user's recent conversations for the full-screen chat
-  // sidebar. Each row carries id/title/createdAt — enough for the sidebar
-  // to render without an extra round trip per thread.
-  app.get("/api/ai/chat/conversations", isAuthenticated, async (req, res) => {
-    try {
-      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const cfgId = await getRequestConfigId(req);
-      const limitRaw = parseInt((req.query.limit as string) || '50', 10);
-      const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, limitRaw)) : 50;
-      const list = await storage.listConversations(userId, limit, cfgId);
-      res.json({ conversations: list });
-    } catch (error: any) {
-      console.error('[AI Chat] list conversations error:', error);
-      res.status(500).json({ error: error.message || 'Failed to list conversations' });
-    }
-  });
-
-  // Delete a conversation (and all its messages). Ownership is enforced
-  // inside storage.deleteConversation; a non-owner sees a 404.
-  app.delete("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
-    try {
-      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const cfgId = await getRequestConfigId(req);
-      const cid = parseInt(req.params.id, 10);
-      if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
-      const ok = await storage.deleteConversation(cid, userId, cfgId);
-      if (!ok) return res.status(404).json({ error: 'conversation not found' });
-      res.json({ success: true });
-    } catch (error: any) {
-      console.error('[AI Chat] delete conversation error:', error);
-      res.status(500).json({ error: error.message || 'Failed to delete conversation' });
-    }
-  });
-
-  // Rename a conversation. Used by the sidebar's inline edit affordance.
-  app.patch("/api/ai/chat/conversations/:id", isAuthenticated, async (req, res) => {
-    try {
-      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const cfgId = await getRequestConfigId(req);
-      const cid = parseInt(req.params.id, 10);
-      if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversation id' });
-      const title = typeof req.body?.title === 'string' ? req.body.title : '';
-      const updated = await storage.renameConversation(cid, userId, title, cfgId);
-      if (!updated) return res.status(400).json({ error: 'rename failed (invalid title or not owner)' });
-      res.json({ conversation: updated });
-    } catch (error: any) {
-      console.error('[AI Chat] rename conversation error:', error);
-      res.status(500).json({ error: error.message || 'Failed to rename conversation' });
-    }
-  });
-
-  // Hydrate the most recent conversation (or a specific one) so the client
-  // can restore prior turns when the chat panel opens.
-  app.get("/api/ai/chat/history", isAuthenticated, async (req, res) => {
-    try {
-      const userId = getRequestUserId(req as unknown as AuthedRequest, res);
-      const cfgId = await getRequestConfigId(req);
-
-      const idParam = req.query.conversationId as string | undefined;
-      let conversation = undefined as Awaited<ReturnType<typeof storage.getConversation>>;
-      if (idParam) {
-        const cid = parseInt(idParam, 10);
-        if (!Number.isFinite(cid)) return res.status(400).json({ error: 'invalid conversationId' });
-        conversation = await storage.getConversation(cid, userId, cfgId);
-      } else {
-        const recent = await storage.listConversations(userId, 1, cfgId);
-        conversation = recent[0];
-      }
-      if (!conversation) return res.json({ conversation: null, messages: [] });
-      const msgs = await storage.getMessages(conversation.id, 200, cfgId);
-      res.json({ conversation, messages: msgs });
-    } catch (error: any) {
-      console.error('[AI Chat] history error:', error);
-      res.status(500).json({ error: error.message || 'Failed to load chat history' });
-    }
-  });
+  // Demo inquiries are stateless. Saved histories and writes require a real
+  // identity, explicit tenant, and conversation ownership on every operation.
+  const { createPMHistoryHandler } = await import('./pmChatHandler');
+  const pmHistoryDeps = {
+    resolveTenant: getExplicitRequestConfigId,
+    identifyUser: (request: import('express').Request) => getRealAuthenticatedUserId(request as unknown as AuthedRequest),
+    listConversations: (userId: string, limit: number, configId: string) => storage.listConversations(userId, limit, configId),
+    getConversation: (id: number, userId: string, configId: string) => storage.getConversation(id, userId, configId),
+    getMessages: (id: number, limit: number, configId: string) => storage.getMessages(id, limit, configId),
+    deleteConversation: (id: number, userId: string, configId: string) => storage.deleteConversation(id, userId, configId),
+    renameConversation: (id: number, userId: string, title: string, configId: string) => storage.renameConversation(id, userId, title, configId),
+  };
+  app.get("/api/ai/chat/conversations", createPMHistoryHandler('list', pmHistoryDeps));
+  app.get("/api/ai/chat/history", createPMHistoryHandler('history', pmHistoryDeps));
+  app.delete("/api/ai/chat/conversations/:id", isAuthenticated, createPMHistoryHandler('delete', pmHistoryDeps));
+  app.patch("/api/ai/chat/conversations/:id", isAuthenticated, createPMHistoryHandler('rename', pmHistoryDeps));
 
   app.post("/api/ai/executive-summary", isAuthenticated, async (req, res) => {
     try {
@@ -1755,6 +1545,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Project not found" });
       }
       const returnModel = getPacificLifeReturnModel(storedProject);
+      const summaryBudget = normalizeProjectBudget(storedProject);
       const prompt = `Generate a concise executive summary (150-200 words) for this project for a C-level audience. Focus on strategic value, key risks, and recommended actions.
 
 Project: ${projectName || projectId}
@@ -1762,7 +1553,7 @@ ${projectData ? `
 Status: ${projectData.status}
 Priority: ${projectData.priority}
 Business Unit: ${projectData.bu}
-Budget: $${projectData.budget}M (${projectData.budgetUtilization}% utilized)
+Budget (as recorded): ${formatRecordedBudget(storedProject.budgetTotal, storedProject.budgetUnit)}. Spent (as recorded): ${formatRecordedBudget(storedProject.budgetSpent, storedProject.budgetUnit)}. Utilization: ${summaryBudget.utilizationPct == null ? 'Not recorded' : `${summaryBudget.utilizationPct.toFixed(1)}%`}. Do not infer a missing currency or scale.
 Expected ROI: ${formatRoiPercent(returnModel?.roiPercent ?? parseRoiPercent(projectData.expectedRoi))} (planning estimate, not a monetary benefit or realized return)
 Timeline: ${formatProjectPi(projectData.currentPI, projectData.totalPIs)} (PI identifier, not a completed PI count)
 Key Risks: ${projectData.risks || 'None identified'}
@@ -2436,7 +2227,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         allProjectMetrics,
         allOkrsWithKr,
       ] = await Promise.all([
-        storage.getDivisions(),
+        storage.getDivisions(cfgId),
         storage.getProjects(cfgId),
         storage.getProjects(cfgId).then(async ps => {
           const fins = [];
@@ -2446,17 +2237,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           }
           return fins;
         }),
-        storage.getCompanyOverview(),
-        storage.getAllProjectMetrics(),
-        storage.getOkrsWithKeyResults(),
+        storage.getCompanyOverview(cfgId),
+        storage.getAllProjectMetrics().then(rows => rows.filter(row => row.configId === cfgId)),
+        storage.getOkrsWithKeyResults(cfgId),
       ]);
 
       const divisionMap = new Map(allDivisions.map(d => [d.id, d]));
+      const { discloseLegacyKpi } = await import("../shared/dataProvenance");
 
       const divisionsWithDetails = await Promise.all(
         allDivisions.map(async (div) => {
           const [kpis, okrsList, risksList] = await Promise.all([
-            storage.getDivisionKpis(div.id),
+            storage.getDivisionKpis(div.id).then(rows => rows.map(discloseLegacyKpi)),
             storage.getDivisionOkrs(div.id),
             storage.getDivisionRisks(div.id),
           ]);
@@ -2466,7 +2258,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             name: div.name,
             level: div.level ?? 'division',
             parentId: div.parentId ?? null,
-            profit2024: div.profit2024 ?? 0,
+            profit2024: div.profit2024 ?? null,
+            profitProvenance: div.profitProvenance,
             color: div.color ?? '',
             ceo: div.ceo ?? '',
             kpis: kpis.map(k => ({
@@ -2499,13 +2292,14 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return {
           id: p.id,
           name: p.name,
-          status: p.status ?? 'active',
+          status: getProjectStatus(p.status).key,
           priority: p.priority ?? 'medium',
           description: p.description ?? '',
           division: div?.name ?? '',
           budget: {
-            spent: parseFloat(p.budgetSpent ?? '0'),
-            total: parseFloat(p.budgetTotal ?? '0'),
+            spent: parseBudgetNumber(p.budgetSpent),
+            total: parseBudgetNumber(p.budgetTotal),
+            unit: p.budgetUnit ?? null,
           },
           expectedROI: p.expectedRoi ?? '',
           progress: p.timelineElapsed && p.timelineTotal
@@ -2554,11 +2348,16 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
       const financialsFormatted = allFinancials.map(f => ({
         projectId: f.projectId,
-        totalBudget: parseFloat(f.capitalex ?? '0') + parseFloat(f.opex ?? '0'),
-        spent: parseFloat(f.capitalex ?? '0'),
-        npv: parseFloat(f.npv ?? '0'),
-        irr: parseFloat(f.irr ?? '0'),
-        paybackMonths: parseFloat(f.paybackMonths ?? '0'),
+        capitalExpenditure: parseBudgetNumber(f.capitalex),
+        operatingExpenditure: parseBudgetNumber(f.opex),
+        totalBudget: null,
+        spent: null,
+        monetaryUnit: null,
+        financialNote: 'Cost estimates are not spending. Currency/scale not established for these financial fields.',
+        npv: null,
+        recordedNpv: f.npv,
+        irr: parseRoiPercent(f.irr),
+        paybackMonths: parseBudgetNumber(f.paybackMonths),
       }));
 
       const companyOverviewFormatted = companyOverviewRow ? {
@@ -2620,6 +2419,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         milestones: milestonesFormatted,
         risks: risksFormatted,
         financials: financialsFormatted,
+        budgetSummary: aggregateProjectBudgets(allProjects),
+        statusSummary: summarizeProjectStatuses(allProjects),
         companyOverview: companyOverviewFormatted,
         projectMetrics: projectMetricsFormatted,
         okrs: okrsFormatted,
@@ -4944,6 +4745,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             ceo: div.ceo,
             profit2023: div.profit2023,
             profit2024: div.profit2024,
+            profitProvenance: div.profitProvenance,
             changePercent: div.changePercent,
             description: div.description,
             color: div.color,
@@ -4992,6 +4794,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         ceo: div.ceo,
         profit2023: div.profit2023,
         profit2024: div.profit2024,
+        profitProvenance: div.profitProvenance,
         changePercent: div.changePercent,
         description: div.description,
         color: div.color,
@@ -5628,8 +5431,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgId = await getRequestConfigId(req);
       const profile = await storage.getFullEnterpriseRiskProfile(cfgId);
       const companyOverview = await storage.getCompanyOverview(cfgId);
-      const companyName = companyOverview?.companyName || "Insurance Group";
-      const cro = companyOverview?.cro || "Chief Risk Officer";
+      const companyName = companyOverview?.companyName || "Selected company";
+      const cro = companyOverview?.cro || null;
       const categories = profile.categories.map(cat => ({
         id: cat.id,
         name: cat.name,
@@ -5644,12 +5447,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         })),
       }));
       res.json({
+        provenance: {
+          categories: "recorded-register",
+          reviewTopics: "modeled",
+          disclosure: "Categories are recorded risk-register entries, not independently verified exposures. Governance examples, emerging topics and climate categories are modeled review prompts, not company disclosures. Impact, probability and time horizon have not been assessed.",
+        },
         overview: {
-          largestExposures: categories.slice(0, 3).map(c => c.name),
-          measurementBasis: "Solvency II Own Funds and SCR",
+          largestExposures: [],
+          recordedCategories: categories.map(c => c.name),
+          measurementBasis: null,
           cro,
-          philosophy: `Our risk management approach balances underwriting discipline with growth ambitions while maintaining robust solvency ratios and protecting policyholder interests`,
-          source: `${companyName} Risk Management Framework 2024`,
+          philosophy: null,
+          source: "Recorded risk register (source documents not verified)",
         },
         threeLines: (() => {
           const n = (companyName || "").toLowerCase();
@@ -5678,7 +5487,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         categories,
         emergingRisks: {
           dashboard: true,
-          description: `Captures views and inputs from across ${companyName} to monitor likelihood of emerging risks on enterprise strategy`,
+          description: "Modeled review topics only — not assessed company risks. Probability, impact and horizon are unknown.",
           keyEmergingRisks: (() => {
             const n = (companyName || "").toLowerCase();
             if (/burns|mcdonnell|engineer|construct|aecom|jacobs|bechtel/.test(n)) {
@@ -5706,8 +5515,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               { name: "Healthcare System Pressure", impact: "high", probability: "medium", horizon: "2-5 years" },
               { name: "Insurtech Disruption", impact: "medium", probability: "medium", horizon: "2-5 years" },
             ];
-          })(),
-          source: `${companyName} Risk Management Report 2024`,
+          })().map(topic => ({ ...topic, impact: "unknown", probability: "unknown", horizon: "Not assessed", provenance: "modeled-review-topic" })),
+          source: null,
         },
         climateRiskCategories: (() => {
           const n = (companyName || "").toLowerCase();
@@ -5731,7 +5540,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             { type: "Liability Risk", description: "Exposure to regulatory censure, litigation risks, or adverse customer/stakeholder perception on ESG commitments", examples: ["Greenwashing claims", "ESG disclosure failures", "Conduct of business risks"] },
           ];
         })(),
-        source: `${companyName} Risk Management Report 2024`,
+        source: null,
       });
     } catch (error: any) {
       console.error("Get risk data error:", error);
@@ -5756,7 +5565,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         if (report) return res.json(reportedClimateResponse(report));
       }
       const metrics = await storage.getClimateMetrics(undefined, cfgId);
-      const employees = companyOverview?.employees || 16000;
+      const employees = companyOverview?.employees ?? null;
       const currency = (companyOverview as any)?.currency || "USD";
       const currSym = cs();
       const lookup: Record<string, any> = {};
@@ -5787,61 +5596,62 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cTemp = m("context", "temperatureBreached");
       const cWorst = m("context", "worstCaseWarming");
 
-      const scope12TargetVal = tCarbon?.targetValue || hFoot?.targetValue || 46.2;
-      const scope12By = tCarbon?.targetYear || hFoot?.targetYear || 2030;
-      const scope12BaseYear = tCarbon?.baseYear || hFoot?.baseYear || 2019;
-      const scope12Progress = oScope?.value ?? hFoot?.value ?? 42;
-
-      const employeeScale = Math.max(1, employees / 16000);
-      const footprintEstimate = Math.round(20700 * employeeScale);
-      const trainingEstimate = Math.round(170000 * employeeScale);
+      const scope12TargetVal = tCarbon?.targetValue ?? hFoot?.targetValue ?? null;
+      const scope12By = tCarbon?.targetYear ?? hFoot?.targetYear ?? null;
+      const scope12BaseYear = tCarbon?.baseYear ?? hFoot?.baseYear ?? null;
+      const scope12Progress = oScope?.value ?? hFoot?.value ?? null;
 
       res.json({
+        provenance: {
+          kind: "recorded-metrics",
+          status: "unverified",
+          disclosure: "Unverified recorded metrics only; missing disclosures are unreported, not zero. Historical estimates and curated values cannot be distinguished from these records. Source labels alone are not verified evidence; do not treat these values as reported actuals. No company targets or validation status are inferred.",
+        },
         currency,
         currencySymbol: currSym,
         headline: {
-          operationalFootprintReduction: { value: hFoot?.value ?? 42, unit: "%", baseYear: hFoot?.baseYear || 2019, description: hFoot?.description || "Scope 1&2 emissions reduction progress" },
+          operationalFootprintReduction: { value: hFoot?.value ?? null, unit: "%", baseYear: hFoot?.baseYear ?? null, description: hFoot?.description || "Scope 1&2 emissions reduction progress" },
           scope12Target: { value: scope12TargetVal, unit: "%", by: scope12By, baseYear: scope12BaseYear },
-          customersServed: { value: hCust?.value ?? Math.round(employees / 1000 * 2 * 10) / 10, unit: hCust?.unit || "m customers" },
-          esgPremiumsTarget: { value: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28 },
-          sdgInvestments: { value: tSdg?.targetValue || hSdg?.value || 1800, unit: `${cs()}m`, current: hSdg?.value || tSdg?.value || 1500 },
-          financedEmissionsReduction: { value: hFinanced?.value ?? 50, baseYear: hFinanced?.baseYear || 2022 },
-          transitionFinance: { value: 1.5 },
-          netZeroTargetYear: 2050,
-          sbtiValidated: true,
-          source: hFoot?.source || `${companyName} Climate & Sustainability Strategy 2025`
+          customersServed: { value: hCust?.value ?? null, unit: hCust?.unit ?? null },
+          esgPremiumsTarget: { value: tEsg?.targetValue ?? null, unit: "%", current: tEsg?.value ?? null },
+          sdgInvestments: { value: tSdg?.targetValue ?? hSdg?.value ?? null, unit: tSdg?.unit ?? hSdg?.unit ?? null, current: hSdg?.value ?? tSdg?.value ?? null },
+          financedEmissionsReduction: { value: hFinanced?.value ?? null, baseYear: hFinanced?.baseYear ?? null },
+          transitionFinance: { value: null },
+          netZeroTargetYear: null,
+          sbtiValidated: null,
+          source: hFoot?.source ?? null
         },
         operational: {
-          totalFootprint2024: { value: oFoot?.value ?? footprintEstimate, unit: oFoot?.unit || "tCO2e" },
-          largestContributor: "Building energy consumption and corporate fleet",
+          totalFootprint2024: { value: oFoot?.value ?? null, unit: oFoot?.unit || "tCO2e" },
+          largestContributor: null,
           scope1And2Reduction: { value: scope12Progress, unit: "%", vsYear: oScope?.baseYear || scope12BaseYear },
-          renewableEnergy: { value: oRenew?.value ?? 72, unit: "%" },
-          fleetElectrification: { value: oFleet?.value ?? 35, unit: "%" },
-          buildingEfficiency: { value: oBuild?.value ?? 55, unit: "%" },
-          source: oFoot?.source || `${companyName} Climate & Sustainability Strategy 2025`
+          renewableEnergy: { value: oRenew?.value ?? null, unit: "%" },
+          fleetElectrification: { value: oFleet?.value ?? null, unit: "%" },
+          buildingEfficiency: { value: oBuild?.value ?? null, unit: "%" },
+          source: oFoot?.source ?? null
         },
         targets: {
           carbonIntensityReduction: { target: scope12TargetVal, unit: "%", by: scope12By, baseYear: scope12BaseYear, progress: tCarbon?.progress ?? scope12Progress },
-          netZeroOperations: { by: 2050, description: "Net zero Scope 1&2 emissions by 2050" },
-          portfolioTemperature: { current: tTemp?.value ?? 2.1, target: tTemp?.targetValue || 1.5, unit: "°C" },
-          nzaoaCarbonIntensity: { target: tNzaoa?.targetValue || 50, unit: "%", by: tNzaoa?.targetYear || 2030, baseYear: tNzaoa?.baseYear || 2022, progress: tNzaoa?.progress ?? tNzaoa?.value ?? 36 },
-          esgPremiums: { target: tEsg?.targetValue || 40, unit: "%", current: tEsg?.value || 28, by: tEsg?.targetYear || 2027 },
-          sdgInvestments: { target: tSdg?.targetValue || 1800, unit: `${cs()}m`, current: tSdg?.value || hSdg?.value || 1500, by: tSdg?.targetYear || 2027 },
-          coalExclusion: { value: tCoal?.value ?? 100, unit: "%", description: tCoal?.description || "Coal and unconventional mining excluded from underwriting" },
-          source: tCarbon?.source || `${companyName} Climate & Sustainability Strategy 2025`
+          netZeroOperations: { by: null, description: null },
+          portfolioTemperature: { current: tTemp?.value ?? null, target: tTemp?.targetValue ?? null, unit: "°C" },
+          nzaoaCarbonIntensity: { target: tNzaoa?.targetValue ?? null, unit: "%", by: tNzaoa?.targetYear ?? null, baseYear: tNzaoa?.baseYear ?? null, progress: tNzaoa?.progress ?? tNzaoa?.value ?? null },
+          esgPremiums: { target: tEsg?.targetValue ?? null, unit: "%", current: tEsg?.value ?? null, by: tEsg?.targetYear ?? null },
+          sdgInvestments: { target: tSdg?.targetValue ?? null, unit: tSdg?.unit ?? hSdg?.unit ?? null, current: tSdg?.value ?? hSdg?.value ?? null, by: tSdg?.targetYear ?? null },
+          coalExclusion: { value: tCoal?.value ?? null, unit: "%", description: tCoal?.description ?? null },
+          source: tCarbon?.source ?? null
         },
         workforce: {
           totalEmployees: { value: wEmp?.value ?? employees },
-          womenPercentage: { value: wWomen?.value ?? 48, unit: "%" },
-          trainingHours: { value: wTrain?.value ?? trainingEstimate, unit: wTrain?.unit || "hours total in tech/digital/AI" },
-          source: wEmp?.source || `${companyName} Climate & Sustainability Strategy 2025`
+          womenPercentage: { value: wWomen?.value ?? null, unit: "%" },
+          trainingHours: { value: wTrain?.value ?? null, unit: wTrain?.unit ?? null },
+          source: wEmp?.source ?? null
         },
         context: {
-          warmestYearOnRecord: 2024,
-          temperatureBreached: { value: cTemp?.value ?? 1.5, unit: "°C" },
-          probabilityOf1_5Breach: { timeframe: "2030s", likelihood: "highly likely" },
-          worstCaseWarming: { value: cWorst?.value ?? 3.1, unit: "°C" },
-          source: "IPCC AR6 Climate Report"
+          warmestYearOnRecord: null,
+          temperatureBreached: { value: cTemp?.value ?? null, unit: "°C" },
+          probabilityOf1_5Breach: { timeframe: null, likelihood: null },
+          worstCaseWarming: { value: cWorst?.value ?? null, unit: "°C" },
+          source: cTemp?.source ?? cWorst?.source ?? null
         },
         detail: {
           biodiversity: metrics.filter(x => x.category === "Biodiversity").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
@@ -5851,7 +5661,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           climateRisk: metrics.filter(x => x.category === "Climate Risk").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
           disclosure: metrics.filter(x => x.category === "Disclosure").map(x => ({ name: x.metricName, value: x.value, unit: x.unit, target: x.targetValue, targetYear: x.targetYear, baseYear: x.baseYear, progress: x.progress, description: x.description, source: x.source })),
         },
-        insights: buildClimateInsights(metrics, companyName)
+        // Legacy insight templates introduce unrecorded targets and dates.
+        insights: []
       });
     } catch (error: any) {
       console.error("Get climate data error:", error);
@@ -7109,9 +6920,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const enriched = streams.map(vs => {
         const streamProjects = projects.filter(p => p.valueStreamId === vs.id);
         const projectCount = streamProjects.length;
-        const totalBudget = streamProjects.reduce((s, p) => s + (num(p.budgetTotal) || 0), 0);
-        const spentBudget = streamProjects.reduce((s, p) => s + (num(p.budgetSpent) || 0), 0);
-        const burnPct = totalBudget > 0 ? Math.round((spentBudget / totalBudget) * 100) : 0;
+        const budgetSummary = aggregateProjectBudgets(streamProjects, "total");
+        const themeProjects = themeMap ? (themeMap.get(vs.id) || []) : streamProjects;
+        const themeBudgetSummary = aggregateProjectBudgets(themeProjects, "total");
+        const burnPct = budgetSummary.utilizationPct;
 
         const predictabilityVals = streamProjects.map(p => num(p.predictability)).filter((x): x is number => x !== null);
         const flowVals = streamProjects.map(p => num(p.flowEfficiency)).filter((x): x is number => x !== null);
@@ -7162,7 +6974,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           health,
           stats: {
             projectCount,
-            totalBudgetMillions: Math.round(totalBudget),
+            budgetSummary,
+            themeBudgetSummary,
             burnPct,
             avgPredictability,
             avgFlow,
@@ -7360,26 +7173,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const epics = await storage.getEpics(undefined, undefined, cfgId);
       
       const totalProjects = projects.length;
-      const projectsByStatus = {
-        green: projects.filter(p => p.status === 'green').length,
-        amber: projects.filter(p => p.status === 'amber').length,
-        red: projects.filter(p => p.status === 'red').length,
-      };
-      
-      const totalBudget = projects.reduce((sum, p) => {
-        const budget = parseFloat(p.budgetTotal || '0');
-        return sum + (isNaN(budget) ? 0 : budget);
-      }, 0);
-      
-      const totalSpent = projects.reduce((sum, p) => {
-        const spent = parseFloat(p.budgetSpent || '0');
-        return sum + (isNaN(spent) ? 0 : spent);
-      }, 0);
-      
-      const totalRoiValue = projects.reduce((sum, p) => {
-        const roi = parseFloat(p.roiValue || '0');
-        return sum + (isNaN(roi) ? 0 : roi);
-      }, 0);
+      const projectsByStatus = summarizeProjectStatuses(projects);
+      const budgetSummary = aggregateProjectBudgets(projects);
+      const { totalBudget, totalSpent } = budgetSummary;
+      const expectedROI = averageExpectedRoi(projects.map(p => p.expectedRoi));
       
       const projectsWithPredictability = projects.filter(p => p.predictability);
       const avgPredictability = projectsWithPredictability.length > 0
@@ -7391,7 +7188,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         ? projectsWithVelocity.reduce((sum, p) => sum + parseFloat(p.velocity || '0'), 0) / projectsWithVelocity.length
         : 0;
       
-      const budgetUtilization = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
+      const budgetUtilization = budgetSummary.utilizationPct;
       
       const criticalProjects = projects.filter(p => p.priority === 'critical').length;
       const highProjects = projects.filter(p => p.priority === 'high').length;
@@ -7399,7 +7196,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Budget at risk — total estimatedCost of at-risk/red epics. Same
       // computation the AI executive-insight narrative cites so the dashboard
       // card and the narrative always show the identical figure.
-      const { amount: budgetAtRisk, count: budgetAtRiskEpicCount } = computeAtRiskEpicBudget(epics);
+      const { amount: budgetAtRisk, count: budgetAtRiskEpicCount, budgetSummary: budgetAtRiskSummary } = computeAtRiskEpicBudget(epics);
       
       res.json({
         summary: {
@@ -7411,18 +7208,22 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         financial: {
           totalBudget,
           totalSpent,
-          budgetUtilization: Math.round(budgetUtilization),
-          totalRoiValue,
-          budgetUnit: projects[0]?.budgetUnit || `${cs()}m`,
+          budgetUtilization: budgetUtilization === null ? null : Math.round(budgetUtilization),
+          totalRoiValue: null,
+          expectedROI,
+          realizedValue: null,
+          budgetSummary,
+          budgetUnit: budgetSummary.currency ? `${budgetSummary.currency} base units` : null,
           budgetAtRisk,
           budgetAtRiskEpicCount,
+          budgetAtRiskSummary,
         },
         performance: {
           avgPredictability: Math.round(avgPredictability),
           avgVelocity: Math.round(avgVelocity),
-          healthScore: Math.round(
-            (projectsByStatus.green / Math.max(totalProjects, 1)) * 100
-          ),
+          healthScore: projectsByStatus.healthScore,
+          healthDenominator: projectsByStatus.assessed,
+          healthDefinition: projectsByStatus.healthDefinition,
         },
         lastCalculated: new Date().toISOString(),
       });
@@ -7554,34 +7355,22 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const projects = await storage.getProjectsByBusinessUnit(req.params.businessUnitId, cfgId);
       
       const totalProjects = projects.length;
-      const totalBudget = projects.reduce((sum, p) => {
-        const budget = parseFloat(p.budgetTotal || '0');
-        return sum + (isNaN(budget) ? 0 : budget);
-      }, 0);
-      
-      const totalSpent = projects.reduce((sum, p) => {
-        const spent = parseFloat(p.budgetSpent || '0');
-        return sum + (isNaN(spent) ? 0 : spent);
-      }, 0);
-      
-      const totalRoiValue = projects.reduce((sum, p) => {
-        const roi = parseFloat(p.roiValue || '0');
-        return sum + (isNaN(roi) ? 0 : roi);
-      }, 0);
+      const budgetSummary = aggregateProjectBudgets(projects);
+      const expectedROI = averageExpectedRoi(projects.map(p => p.expectedRoi));
       
       res.json({
         businessUnitId: req.params.businessUnitId,
         totalProjects,
-        projectsByStatus: {
-          green: projects.filter(p => p.status === 'green').length,
-          amber: projects.filter(p => p.status === 'amber').length,
-          red: projects.filter(p => p.status === 'red').length,
-        },
+        projectsByStatus: summarizeProjectStatuses(projects),
         financial: {
-          totalBudget,
-          totalSpent,
-          budgetUtilization: totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0,
-          totalRoiValue,
+          totalBudget: budgetSummary.totalBudget,
+          totalSpent: budgetSummary.totalSpent,
+          budgetUtilization: budgetSummary.utilizationPct,
+          budgetSummary,
+          budgetUnit: budgetSummary.currency ? `${budgetSummary.currency} base units` : null,
+          totalRoiValue: null,
+          expectedROI,
+          realizedValue: null,
         },
         lastCalculated: new Date().toISOString(),
       });

@@ -92,13 +92,6 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
     fullMark: 100
   }));
 
-  const emergingRisksData = (riskData.emergingRisks.keyEmergingRisks as any[]).map((risk: any) => ({
-    name: risk.name,
-    impact: risk.impact === "high" ? 90 : risk.impact === "medium" ? 60 : 30,
-    probability: risk.probability === "high" ? 90 : risk.probability === "medium" ? 60 : 30,
-    horizon: risk.horizon
-  }));
-
   const headerSection = embedded ? null : (
     <>
       <RouteBreadcrumb />
@@ -122,11 +115,12 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
                 <Shield className="h-8 w-8" />
                 <h1 className="text-2xl font-bold" data-testid="text-page-title">Risk Command Center</h1>
               </div>
-              <p className="text-slate-300 mt-1">{companyName} Risk Management Supplement | CRO: {riskData.overview.cro}</p>
+              <p className="text-slate-300 mt-1">{companyName} Recorded Risk Register | CRO: {riskData.overview.cro || "Unreported"}</p>
             </div>
             <div className="text-right">
               <p className="text-slate-300 text-sm">Largest Exposures</p>
               <div className="flex gap-2 mt-1">
+                {riskData.overview.largestExposures.length === 0 && <span className="text-sm text-slate-300">Unreported — no exposure ranking available</span>}
                 {riskData.overview.largestExposures.map((exp: any, i: number) => (
                   <Badge key={i} className="bg-red-500">{exp}</Badge>
                 ))}
@@ -142,8 +136,8 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
       <Card className="lg:col-span-2 cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('governance', 'risk-governance-framework')} data-testid="card-risk-governance-framework">
             <CardHeader>
-              <CardTitle>Enterprise Risk Governance Framework</CardTitle>
-              <CardDescription>Risk governance model</CardDescription>
+              <CardTitle>Illustrative Governance Review Model</CardTitle>
+              <CardDescription>Modeled examples, not verified company roles or regulatory obligations</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-3 gap-4">
@@ -171,6 +165,7 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('risk-profile', 'radar-overview')} data-testid="card-risk-profile-radar">
             <CardHeader>
               <CardTitle>Risk Profile Radar</CardTitle>
+              <CardDescription>Illustrative register index: high / medium / low entries weighted 30 / 20 / 10. Not probability, exposure or a validated risk score.</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={200}>
@@ -188,6 +183,9 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
 
   const tabsSection = (
     <Tabs defaultValue={new URLSearchParams(searchString).get('tab') || 'emerging'} className="space-y-6">
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="risk-provenance">
+            {riskData.provenance?.disclosure || "Recorded risk register; modeled review topics are not reported company exposures."}
+          </p>
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="emerging" data-testid="tab-emerging">Emerging Risks</TabsTrigger>
             <TabsTrigger value="climate" data-testid="tab-climate-risk">Climate Risk</TabsTrigger>
@@ -199,43 +197,18 @@ export default function RiskCenter({ embedded = false }: RiskCenterProps = {}) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('emerging-risk', 'radar-analysis')} data-testid="card-emerging-risk-radar">
                 <CardHeader>
-                  <CardTitle>Emerging Risk Radar</CardTitle>
-                  <CardDescription>Impact vs Probability Analysis</CardDescription>
+                  <CardTitle>Modeled Review Topics</CardTitle>
+                  <CardDescription>No quantified probability or impact assessment is available.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <ResponsiveContainer width="100%" height={300}>
-                    <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 20 }}>
-                      <CartesianGrid />
-                      <XAxis type="number" dataKey="probability" name="Probability" domain={[0, 100]} label={{ value: 'Probability', position: 'bottom' }} />
-                      <YAxis type="number" dataKey="impact" name="Impact" domain={[0, 100]} label={{ value: 'Impact', angle: -90, position: 'left' }} />
-                      <ZAxis range={[100, 400]} />
-                      <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ payload }) => {
-                        if (payload && payload.length) {
-                          const data = payload[0].payload;
-                          return (
-                            <div className="bg-white p-2 border rounded shadow">
-                              <p className="font-medium">{data.name}</p>
-                              <p className="text-sm">Impact: {data.impact}%</p>
-                              <p className="text-sm">Probability: {data.probability}%</p>
-                              <p className="text-sm text-gray-500">Horizon: {data.horizon}</p>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }} />
-                      <Scatter name="Emerging Risks" data={emergingRisksData} fill="var(--color-brand-accent)">
-                        {emergingRisksData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.impact > 70 && entry.probability > 70 ? "#ef4444" : entry.impact > 50 || entry.probability > 50 ? "var(--color-semantic-warning-amber)" : "#22c55e"} />
-                        ))}
-                      </Scatter>
-                    </ScatterChart>
-                  </ResponsiveContainer>
+                  <p className="text-sm text-muted-foreground">{riskData.emergingRisks.description}</p>
+                  <p className="mt-3 text-sm">Validate applicability with the risk owner before assessing likelihood, impact or time horizon. Qualitative topics are not converted into percentages.</p>
                 </CardContent>
               </Card>
 
               <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleDrillDown('emerging-risk', 'key-risks-list')} data-testid="card-key-emerging-risks">
                 <CardHeader>
-                  <CardTitle>Key Emerging Risks</CardTitle>
+                  <CardTitle>Topics for Review — Not Assessed Risks</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">

@@ -8,6 +8,8 @@ import { CompanyConfigProvider } from "../client/src/lib/company-config-context"
 import { UnifiedMetricsSection } from "../client/src/components/UnifiedMetricsSection";
 import { StreamCard } from "../client/src/components/ValueStreamsColumn";
 import { SECTION_WIDGETS, type SectionLayoutResponse } from "../shared/dashboardSectionLayouts";
+import { aggregateProjectBudgets } from "../shared/projectBudget";
+import { readFileSync } from "node:fs";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
 const g = globalThis as unknown as Record<string, unknown>;
@@ -125,6 +127,36 @@ test("value-stream default is unchanged; summary/driver reorder and hide retain 
   assert.match(theme, /data-testid="vs-project-count-stream-a">1<\/p>/);
   assert.ok(!theme.includes("vs-drivers-stream-a"));
   assert.ok(renderCard([]).includes("value-stream-stream-a"));
+  client.clear();
+});
+
+test("value-stream budgets exclude unknown scales, disclose coverage, and respect grouping and currencies", () => {
+  const client = cache();
+  const budgetSummary = aggregateProjectBudgets([
+    { id: "unknown-scale", budgetTotal: 553, budgetUnit: "USD" },
+    { id: "usd", budgetTotal: 2, budgetUnit: "$M" },
+    { id: "eur", budgetTotal: 300, budgetUnit: "EUR K" },
+  ], "total");
+  const themeBudgetSummary = aggregateProjectBudgets([
+    { id: "unknown-scale", budgetTotal: 553, budgetUnit: "USD" },
+  ], "total");
+  const vs = { ...stream, stats: { ...stream.stats, budgetSummary, themeBudgetSummary } };
+  const division = render(client, React.createElement(StreamCard, { vs, grouping: "division" }));
+  assert.match(division, /USD 2,000,000 \(1\/3 records\)/);
+  assert.match(division, /EUR 300,000 \(1\/3 records\)/);
+  assert.match(division, /1 records excluded or incomplete \(unknown units or amounts\)/);
+  assert.doesNotMatch(division, /\$553|553\.0M/);
+  const theme = render(client, React.createElement(StreamCard, { vs, grouping: "theme" }));
+  assert.match(theme, /Not recorded; 1 records excluded/);
+  assert.doesNotMatch(theme, /USD 2,000,000/);
+  const legacy = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
+  assert.match(legacy, /Not recorded/);
+  assert.doesNotMatch(legacy, /\$4\.0M/);
+  const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
+  const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));
+  assert.match(endpoint, /aggregateProjectBudgets\(streamProjects, "total"\)/);
+  assert.match(endpoint, /aggregateProjectBudgets\(themeProjects, "total"\)/);
+  assert.doesNotMatch(endpoint, /totalBudgetMillions|num\(p\.budgetTotal\)|num\(p\.budgetSpent\)/);
   client.clear();
 });
 

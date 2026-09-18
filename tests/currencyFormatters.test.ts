@@ -186,31 +186,31 @@ test('formatRoiCompact: blank input falls back to placeholder', () => {
 // formatValueWithUnit — currency-with-magnitude. THIS is the helper that has
 // historically caused the "wrong currency units on every tenant's company
 // overview row" regression: '€ M', '€ Bn', '€ K' must all promote/demote
-// through formatMoney so floating-point artifacts never reach the UI and
-// suffixes are picked at the right magnitude.
+// through the same scale formatter, preserving the recorded currency (no FX),
+// so floating-point artifacts never reach the UI and suffixes remain correct.
 // ---------------------------------------------------------------------------
 
 test('formatValueWithUnit: currency M unit routes through formatMoney', () => {
-  assert.equal(formatValueWithUnit(42.7, '€M'), '$42.7M');
-  assert.equal(formatValueWithUnit(1405.89999999, '€M'), '$1.41B');
-  assert.equal(formatValueWithUnit(10058, '€M'), '$10.06B');
+  assert.equal(formatValueWithUnit(42.7, '€M'), '€42.7M');
+  assert.equal(formatValueWithUnit(1405.89999999, '€M'), '€1.41B');
+  assert.equal(formatValueWithUnit(10058, '€M'), '€10.06B');
 });
 
 test('formatValueWithUnit: currency Bn unit converts to millions then formats', () => {
-  // 14.6 €Bn is 14_600 €M — must render as ~$14.60B, NOT $14.6M (the bug
+  // 14.6 €Bn is 14_600 €M — must render as €14.60B, NOT €14.6M (the bug
   // would silently divide by 1000x and report tiny values for European
   // tenants whose KPIs are quoted in billions).
-  assert.equal(formatValueWithUnit(14.6, '€Bn'), '$14.60B');
-  assert.equal(formatValueWithUnit(2.5, '€B'), '$2.50B');
+  assert.equal(formatValueWithUnit(14.6, '€Bn'), '€14.60B');
+  assert.equal(formatValueWithUnit(2.5, '€B'), '€2.50B');
 });
 
 test('formatValueWithUnit: currency K unit converts down to millions', () => {
-  // 5000 €K is 5 €M, should render as $5.0M
-  assert.equal(formatValueWithUnit(5000, '€K'), '$5.0M');
+  // 5000 €K is 5 €M, should render as €5.0M without changing currency.
+  assert.equal(formatValueWithUnit(5000, '€K'), '€5.0M');
 });
 
 test('formatValueWithUnit: bare currency unit (no magnitude) prefixes value', () => {
-  assert.equal(formatValueWithUnit(123, '€'), '$123');
+  assert.equal(formatValueWithUnit(123, '€'), '€123');
 });
 
 test('formatValueWithUnit: percentage units format inline (no extra space)', () => {

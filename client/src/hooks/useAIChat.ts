@@ -1,6 +1,8 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { tenantFetch } from '@/lib/queryClient';
+import { useCompanyConfig, useCompanyConfigResolved } from '@/lib/company-config-context';
 
 export interface AIChatPageContext {
   pageType?: 'dashboard' | 'division' | 'project' | 'portfolio' | 'segment' | 'other';
@@ -19,6 +21,15 @@ export interface AgentCascadeIds {
 export interface AssistantMetadata {
   conversationId?: number;
   agentCascade?: AgentCascadeIds | null;
+  stateless?: boolean;
+  evidence?: {
+    configId: string;
+    asOf: string;
+    sources: string[];
+    currentness: string;
+    numericClaimsRemoved: boolean;
+    toolFailures: string[];
+  };
 }
 
 export type AIChatMessage = UIMessage<AssistantMetadata>;
@@ -79,11 +90,14 @@ function rememberClearedConversationId(id: number): void {
 }
 
 export function useAIChat(opts: UseAIChatOptions = {}) {
+  const config = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
   // null = no conversation yet (will be created on first send by the server).
   const [conversationId, setConversationId] = useState<number | null>(null);
   // Always start unloaded so consumers that mount with loadHistory=false and
   // later flip it to true (e.g. a popover opening) still trigger hydration.
   const [historyLoaded, setHistoryLoaded] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<Error | undefined>();
 
   // Refs so the stable transport / chat callbacks always see the latest values.
   const conversationIdRef = useRef(conversationId);
@@ -92,10 +106,14 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
   pageContextRef.current = opts.pageContext;
   const onCascadeRef = useRef(opts.onAgentCascade);
   onCascadeRef.current = opts.onAgentCascade;
+  const configIdRef = useRef(config.id);
+  configIdRef.current = config.id;
 
   const [transport] = useState(() => new DefaultChatTransport<AIChatMessage>({
     api: '/api/ai/chat',
+    fetch: tenantFetch,
     prepareSendMessagesRequest: ({ messages, body }) => ({
+      headers: { 'x-config-id': configIdRef.current },
       body: {
         messages,
         conversationId: conversationIdRef.current ?? undefined,
@@ -126,6 +144,7 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
   // implicit "most recent" lookup.
   const requestedConvId = opts.loadConversationId;
   useEffect(() => {
+    if (!configResolved) return;
     const wantsSpecific = typeof requestedConvId === 'number';
     const wantsRecent = !wantsSpecific && opts.loadHistory && !historyLoaded;
     if (!wantsSpecific && !wantsRecent) return;
@@ -136,8 +155,9 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
         const url = wantsSpecific
           ? `/api/ai/chat/history?conversationId=${requestedConvId}`
           : '/api/ai/chat/history';
-        const r = await fetch(url);
-        if (!r.ok || cancelled) return;
+        const r = await tenantFetch(url, { headers: { 'x-config-id': config.id } });
+        if (cancelled) return;
+        if (!r.ok) throw new Error('Saved conversation history could not be loaded.');
         const data = (await r.json()) as HistoryResponse;
         if (cancelled) return;
         if (!data.conversation || !Array.isArray(data.messages)) return;
@@ -152,17 +172,35 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
         setConversationId(data.conversation.id);
         setMessages(restored);
       } catch (err) {
-        console.warn('[useAIChat] Failed to load chat history:', err);
+        if (!cancelled) setHistoryError(err instanceof Error ? err : new Error('History unavailable.'));
       } finally {
         if (!cancelled) setHistoryLoaded(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [opts.loadHistory, requestedConvId, historyLoaded, setMessages]);
+  }, [opts.loadHistory, requestedConvId, historyLoaded, setMessages, configResolved, config.id]);
+
+  // Never send a previous tenant's in-memory conversation to a new tenant.
+  const tenantRef = useRef(config.id);
+  useEffect(() => {
+    if (tenantRef.current === config.id) return;
+    tenantRef.current = config.id;
+    void stop();
+    setMessages([]);
+    setConversationId(null);
+    setHistoryLoaded(false);
+    setHistoryError(undefined);
+    clearError();
+  }, [config.id, stop, setMessages, clearError]);
 
   const sendText = useCallback((text: string) => {
+    setHistoryError(undefined);
+    if (!configResolved) {
+      setHistoryError(new Error('Company context is still loading. Please try again shortly.'));
+      return Promise.resolve();
+    }
     return sendMessage({ text });
-  }, [sendMessage]);
+  }, [sendMessage, configResolved]);
 
   /**
    * Reset the local chat state. By default we ALSO record the current
@@ -185,6 +223,7 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
     setConversationId(null);
     // Also short-circuit hydration in the *currently mounted* hook instance.
     setHistoryLoaded(true);
+    setHistoryError(undefined);
     clearError?.();
   }, [setMessages, clearError]);
 
@@ -200,7 +239,7 @@ export function useAIChat(opts: UseAIChatOptions = {}) {
     isLoading,
     conversationId,
     historyLoaded,
-    error,
+    error: error ?? historyError,
     setMessages,
   };
 }

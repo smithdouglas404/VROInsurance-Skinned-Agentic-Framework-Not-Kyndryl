@@ -12,6 +12,7 @@
 // Programme health (RAG of initiatives) intentionally lives in the page via the
 // tested `countInitiativesByStatus` invariant, so it is not duplicated here.
 import type { AgentProject, AgentMilestone, AgentRisk } from "./agentDataTransformers";
+import { normalizeProjectBudget } from "@shared/projectBudget";
 
 export interface TmoMilestoneStats {
   total: number;
@@ -31,8 +32,8 @@ export interface TmoRiskStats {
 }
 
 export interface TmoBudgetStats {
-  totalBudget: number;
-  totalSpent: number;
+  totalBudget: number | null;
+  totalSpent: number | null;
   utilizationPct: number | null; // null when no project discloses a budget
   disclosed: number; // # of projects with a disclosed (> 0) budget
   totalProjects: number;
@@ -122,23 +123,14 @@ export function computeRiskStats(risks: AgentRisk[]): TmoRiskStats {
 }
 
 export function computeBudgetStats(projects: AgentProject[]): TmoBudgetStats {
-  let totalBudget = 0;
-  let totalSpent = 0;
-  let disclosed = 0;
-  for (const p of projects) {
-    const total = p.budget?.total || 0;
-    const spent = p.budget?.spent || 0;
-    if (total > 0) {
-      disclosed++;
-      totalBudget += total;
-      totalSpent += spent;
-    }
-  }
+  const ratios = projects.map(p => normalizeProjectBudget({
+    budgetTotal: p.budget?.total, budgetSpent: p.budget?.spent, budgetUnit: p.budget?.unit,
+  }).utilizationPct).filter((value): value is number => value !== null);
   return {
-    totalBudget,
-    totalSpent,
-    utilizationPct: totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : null,
-    disclosed,
+    totalBudget: null,
+    totalSpent: null,
+    utilizationPct: ratios.length ? Math.round(ratios.reduce((sum, value) => sum + value, 0) / ratios.length) : null,
+    disclosed: ratios.length,
     totalProjects: projects.length,
   };
 }

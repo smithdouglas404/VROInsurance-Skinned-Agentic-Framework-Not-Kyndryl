@@ -1,6 +1,11 @@
 import { getActiveCurrencySymbol } from './utils';
 import { DataMode, SimulationMultipliers } from '../contexts/SimulationContext';
 import { formatValueInMillions } from './formatters';
+import { aggregateProjectBudgets, formatBudgetAggregate } from '@shared/projectBudget';
+
+export function aggregateAgentBudgets(projects: AgentProject[]) {
+  return aggregateProjectBudgets(projects.map(p => ({ id: p.id, budgetTotal: p.budget.total, budgetSpent: p.budget.spent, budgetUnit: p.budget.unit })));
+}
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -35,7 +40,8 @@ export interface AgentDivision {
   name: string;
   level?: string;
   parentId?: string | null;
-  profit2024: number;
+  profit2024: number | null;
+  profitProvenance?: { status: "unverified"; disclosure: string };
   color: string;
   ceo: string;
   kpis: { id: string; name: string; value: string; unit: string; target: string; trend: string; category: string }[];
@@ -51,7 +57,7 @@ export interface AgentProject {
   priority: string;
   description: string;
   division: string;
-  budget: { spent: number; total: number };
+  budget: { spent: number | null; total: number | null; unit?: string | null };
   expectedROI: string;
   progress: number;
 }
@@ -77,11 +83,11 @@ export interface AgentRisk {
 
 export interface AgentFinancial {
   projectId: string;
-  totalBudget: number;
-  spent: number;
-  npv: number;
-  irr: number;
-  paybackMonths: number;
+  totalBudget: number | null;
+  spent: number | null;
+  npv: number | null;
+  irr: number | null;
+  paybackMonths: number | null;
 }
 
 export interface AgentCompanyOverview {
@@ -137,12 +143,13 @@ export function getMultipliers(mode: DataMode): SimulationMultipliers {
 
 export interface TransformedCostCategory {
   name: string;
-  budget: number;
-  spent: number;
-  forecast: number;
-  variance: number;
+  budget: number | null;
+  spent: number | null;
+  budgetSummary: ReturnType<typeof aggregateProjectBudgets>;
+  forecast: number | null;
+  variance: number | null;
   division: string;
-  savings: number;
+  savings: number | null;
   aiInsight: string;
 }
 
@@ -151,13 +158,12 @@ export function getCostCategoriesFromDivisions(mode: DataMode, data: AgentDashbo
 
   return data.divisions.map((div, i) => {
     const divProjects = data.projects.filter(p => p.division === div.name);
-    const totalBudget = divProjects.reduce((sum, p) => sum + p.budget.total, 0);
-    const totalSpent = divProjects.reduce((sum, p) => sum + p.budget.spent, 0);
-    const budget = totalBudget > 0 ? Math.round(totalBudget) : Math.round((div.profit2024 || 500) * 0.12);
-    const spent = totalSpent > 0 ? Math.round(totalSpent) : Math.round(budget * (0.75 + (i * 0.03)));
-    const forecast = Math.round(budget * mult.forecastEfficiency);
-    const variance = budget > 0 ? Math.round(((forecast - budget) / budget) * 100 * 10) / 10 : 0;
-    const savings = Math.round(budget * mult.savingsRate);
+    const budgetSummary = aggregateAgentBudgets(divProjects);
+    const budget = budgetSummary.totalBudget;
+    const spent = budgetSummary.totalSpent;
+    const forecast = null;
+    const variance = null;
+    const savings = null;
 
     const kpiCount = div.kpis.length;
     const projectCount = divProjects.length;
@@ -166,13 +172,12 @@ export function getCostCategoriesFromDivisions(mode: DataMode, data: AgentDashbo
       name: div.name,
       budget,
       spent,
+      budgetSummary,
       forecast,
       variance,
       division: div.ceo,
       savings,
-      aiInsight: mode === 'VRO'
-        ? `AI analysis of ${kpiCount} KPIs identified ${formatValueInMillions(savings)} optimization across ${projectCount} projects`
-        : `Manual review of ${kpiCount} KPIs pending. ${projectCount} projects require assessment.`
+      aiInsight: `${projectCount} projects. Budget: ${formatBudgetAggregate(budgetSummary)}. Forecasts and validated savings are not recorded.`
     };
   });
 }
@@ -189,35 +194,8 @@ export interface TransformedSavingsOpportunity {
 }
 
 export function getSavingsOpportunitiesFromProjects(mode: DataMode, data: AgentDashboardData): TransformedSavingsOpportunity[] {
-  const financialMap = new Map(data.financials.map(f => [f.projectId, f]));
-
-  return data.projects.slice(0, 6).map((project, i) => {
-    const fin = financialMap.get(project.id);
-    const roiMatch = project.expectedROI.match(/[\d.]+/);
-    const baseRoi = roiMatch ? parseFloat(roiMatch[0]) : 5 + i * 2;
-
-    const baseConfidence = 50 + (project.status === 'green' ? 40 : project.status === 'amber' ? 20 : 0);
-    const confidence = Math.min(100, baseConfidence + (mode === 'VRO' ? VRO_MULTIPLIERS.confidenceBoost : 0));
-
-    const statusMap: Record<string, 'validated' | 'in-progress' | 'pending'> = {
-      'green': 'validated',
-      'amber': 'in-progress',
-      'red': 'pending'
-    };
-
-    return {
-      area: project.name,
-      potential: mode === 'VRO' ? baseRoi : Math.round(baseRoi * 0.4 * 10) / 10,
-      confidence: Math.round(confidence),
-      status: mode === 'VRO'
-        ? statusMap[project.status] || 'pending'
-        : 'pending',
-      aiInsight: project.description.slice(0, 80),
-      division: project.division,
-      roi: fin ? fin.irr : (mode === 'VRO' ? 3.5 + (i * 0.3) : 1.2 + (i * 0.1)),
-      paybackMonths: fin ? fin.paybackMonths : (mode === 'VRO' ? 6 + i * 2 : 18 + i * 3)
-    };
-  });
+  // Expected ROI percentages and IRR are not validated monetary savings.
+  return [];
 }
 
 export interface TransformedGovernanceItem {
@@ -600,7 +578,7 @@ export interface TransformedMilestone {
   progress: number;
   deliverables: string[];
   aiInsight: string;
-  budget: { planned: number; actual: number };
+  budget: { planned: number | null; actual: number | null };
   division: string;
 }
 
@@ -618,9 +596,6 @@ export function getMilestonesFromProjects(mode: DataMode, data: AgentDashboardDa
     const rawProgress = Math.round((completedCount / totalCount) * 100);
     const progress = Math.min(100, Math.max(0, rawProgress + mult.progressBoost));
 
-    const totalBudget = relatedProjects.reduce((sum, p) => sum + p.budget.total, 0);
-    const totalSpent = relatedProjects.reduce((sum, p) => sum + p.budget.spent, 0);
-    const actualMultiplier = mode === 'VRO' ? 0.92 : (i === 1 ? 1.18 : 1);
 
     const phaseStatus: 'complete' | 'in-progress' | 'upcoming' | 'at-risk' | 'planned' = mode === 'VRO'
       ? (progress >= 90 ? 'complete' : progress > 0 ? 'in-progress' : 'upcoming')
@@ -637,8 +612,8 @@ export function getMilestonesFromProjects(mode: DataMode, data: AgentDashboardDa
         ? `AI analysis: ${90 + i * 2}% on-time probability with ${relatedProjects.length} deliverables`
         : `Manual tracking: ${relatedProjects.length} deliverables ${i > 0 ? 'at risk' : 'on track'}`,
       budget: {
-        planned: totalBudget > 0 ? Math.round(totalBudget) : 15 + i * 12,
-        actual: totalSpent > 0 ? Math.round(totalSpent) : Math.round((15 + i * 12) * actualMultiplier * 10) / 10
+        planned: null,
+        actual: null
       },
       division: relatedProjects[0]?.division || 'Group'
     };
@@ -770,7 +745,7 @@ export interface TransformedInitiative {
   owner: string;
   startDate: string;
   targetDate: string;
-  valueImpact: { costSavings: number; revenueImpact: number; efficiencyGain: number };
+  valueImpact: { costSavings: number | null; revenueImpact: number | null; efficiencyGain: number };
   okrMappings: {
     objectiveId: string;
     objectiveName: string;
@@ -852,8 +827,8 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
       startDate: 'Oct 2024',
       targetDate: mode === 'VRO' ? 'Jun 2025' : 'Dec 2025',
       valueImpact: {
-        costSavings: fin ? Math.round(fin.npv * 0.4) : (mode === 'VRO' ? Math.round(roiValue * 0.4) : Math.round(roiValue * 0.15)),
-        revenueImpact: fin ? Math.round(fin.npv * 0.8) : (mode === 'VRO' ? Math.round(roiValue * 0.8) : Math.round(roiValue * 0.25)),
+        costSavings: null,
+        revenueImpact: null,
         efficiencyGain: mode === 'VRO' ? 35 + i * 5 : 10 + i * 3
       },
       okrMappings: divOkrs.slice(0, 2).map((okr, j) => ({
@@ -863,7 +838,7 @@ export function getInitiativesFromDivisions(mode: DataMode, data: AgentDashboard
           name: kr.result,
           contribution: mode === 'VRO' ? 20 + j * 10 + k * 5 : 5 + j * 2 + k
         })),
-        valueImpact: mode === 'VRO' ? `+${formatValueInMillions(Math.round(roiValue * 0.3))} value` : '—'
+        valueImpact: 'Monetary benefits not recorded'
       })),
       collaboratingAgents: mode === 'VRO'
         ? agents.slice(0, 3 + (i % 3)).map((a, j) => ({
@@ -927,7 +902,7 @@ export interface TransformedObjective {
     contribution: string;
     lastSync: string;
   }[];
-  totalValueImpact: { costSavings: number; revenueImpact: number };
+  totalValueImpact: { costSavings: number | null; revenueImpact: number | null };
 }
 
 // QBR deck themes (slide 5 strategic goals + slide 8 North Star). Only owners
@@ -1005,6 +980,7 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
       division: d.name,
       ceo: d.ceo,
       profit: d.profit2024 || 0,
+      profitProvenance: { status: "unverified", disclosure: "Recorded profit fields, potentially including historical estimates; not substantiated reported actuals." },
       projects: data.projects.filter(p => p.division === d.name)
     }))
   );
@@ -1069,8 +1045,8 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
           }))
         : [{ ...agents[0], lastSync: '1 week ago' }],
       totalValueImpact: {
-        costSavings: mode === 'VRO' ? Math.round(okr.profit * 0.05) : Math.round(okr.profit * 0.015),
-        revenueImpact: mode === 'VRO' ? Math.round(okr.profit * 0.12) : Math.round(okr.profit * 0.03)
+        costSavings: null,
+        revenueImpact: null
       }
     };
   });
@@ -1079,6 +1055,7 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
 export function getCompanyMetrics(data: AgentDashboardData) {
   return {
     totalProfit: data.divisions.reduce((sum, d) => sum + (d.profit2024 || 0), 0),
+    profitProvenance: { status: "unverified", disclosure: "Aggregate of unverified recorded profit fields, potentially including historical estimates; not substantiated reported actuals." },
     totalEmployees: data.companyOverview.employees,
     aum: data.companyOverview.assetsUnderManagement,
     divisions: data.divisions.length,

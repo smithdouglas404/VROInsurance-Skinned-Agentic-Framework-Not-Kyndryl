@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { discloseLegacyKpi } from "@shared/dataProvenance";
 
 export interface Division {
   id: string;
@@ -137,7 +138,8 @@ export function useFullDivision(id: string) {
     queryKey: ["/api/divisions", id, "full"],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/divisions/${id}/full`);
-      return response.json();
+      const data: FullDivision = await response.json();
+      return { ...data, kpis: data.kpis.map(discloseLegacyKpi) };
     },
     enabled: !!id
   });

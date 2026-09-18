@@ -1,6 +1,40 @@
 import { ArrowUpRight, Building2, ExternalLink, MessageCircleQuestion } from "lucide-react";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 import { Badge } from "@/components/ui/badge";
+import { safeExternalHref } from "@/lib/externalLinks";
+
+function SourceLink({
+  source,
+  className,
+}: {
+  source: ReStrategyBrief["priorities"][number]["sources"][number];
+  className: string;
+}) {
+  const href = safeExternalHref(source.url);
+  const label = `${source.title} (${source.period})`;
+  return (
+    <span className="inline-flex min-w-0 flex-col">
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={className}
+          title={`${source.title} (opens in a new tab)`}
+        >
+          <span className="truncate">{label}</span>
+          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ) : (
+        <span className="text-xs text-slate-600">{label} — source link unavailable</span>
+      )}
+      {source.availabilityNote && (
+        <span className="mt-0.5 text-[10px] leading-4 text-slate-500">{source.availabilityNote}</span>
+      )}
+    </span>
+  );
+}
 
 interface ReStrategyBriefPanelProps {
   brief: ReStrategyBrief;
@@ -38,18 +72,10 @@ export function ReStrategyBriefPanel({
           >
             <p className="text-lg font-bold leading-tight text-slate-950">{proofPoint.value}</p>
             <p className="mt-1 text-xs font-medium text-slate-700">{proofPoint.name}</p>
-            <a
-              href={proofPoint.source.url}
-              target="_blank"
-              rel="noreferrer"
+            <SourceLink
+              source={proofPoint.source}
               className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] text-indigo-700 hover:underline"
-              title={proofPoint.source.title}
-            >
-              <span className="truncate">
-                {proofPoint.source.title} · {proofPoint.source.period}
-              </span>
-              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-            </a>
+            />
           </div>
         ))}
       </div>
@@ -88,17 +114,11 @@ export function ReStrategyBriefPanel({
             <div className="mt-auto border-t border-slate-100 pt-3">
               <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {priority.sources.map((source, sourceIndex) => (
-                  <a
+                  <SourceLink
                     key={`${priority.id}-${source.title}-${source.url}-${source.period}-${sourceIndex}`}
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
+                    source={source}
                     className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"
-                    title={source.title}
-                  >
-                    {source.title} ({source.period})
-                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  </a>
+                  />
                 ))}
               </div>
               {priority.linkedProjectId && (

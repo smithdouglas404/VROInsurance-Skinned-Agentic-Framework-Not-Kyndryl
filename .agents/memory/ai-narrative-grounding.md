@@ -5,6 +5,29 @@ description: How to keep AI-generated portfolio narrative (exec insights, Ask-PM
 
 # Grounding AI narrative in real figures
 
+## Runtime and conversation evidence
+
+Match quantitative claims using currency, magnitude, and measurement units, not
+bare numeric equality. Only trusted scoped context and successful data-reading
+tool results are evidence; cached answers, client-supplied history, and model-
+authored proposals cannot validate themselves.
+
+**Why:** a matching number can otherwise validate the wrong currency or scale,
+and a prior generated assertion can perpetuate itself through caches or history.
+
+**How to apply:** check text before streaming it to users, use trusted stored
+history for authenticated conversations, and treat stateless client history as
+untrusted context. Persist the same guarded answer the user sees.
+
+Surface persistence failure inside the streaming pipeline, before success.
+
+**Why:** AI SDK completion callbacks can fail without producing a visible stream
+error; an error followed by a success/finish event also misrepresents whether the
+answer was saved.
+
+**How to apply:** make successful completion contingent on required persistence;
+after save failure, emit the error without a subsequent success footer/metadata.
+
 **Rule:** every number in AI-generated executive/portfolio narrative must be a value that is
 literally printed in the prompt context (which itself derives from real DB rows). Prompts must
 NOT ask for "specific numbers/percentages" in the abstract, and must NOT hand the model a

@@ -20,7 +20,7 @@ const statuses: Record<string, ProjectStatusPresentation> = {
 
 const aliases: Record<string, string> = {
   active: "on-track", green: "on-track", "in-progress": "on-track",
-  amber: "at-risk", red: "critical", done: "completed", complete: "completed",
+  amber: "at-risk", yellow: "at-risk", red: "critical", done: "completed", complete: "completed",
   planned: "planning", "not-started": "planning", pending: "planning",
   paused: "on-hold", canceled: "cancelled",
 };
@@ -30,4 +30,23 @@ export function getProjectStatus(status: unknown): ProjectStatusPresentation {
   const normalized = typeof status === "string" ? status.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
   return statuses[aliases[normalized] ?? normalized]
     ?? { key: "unknown", label: "Not Assessed", tone: "neutral" };
+}
+
+/** Health is green / assessed (green + amber + red), not a delivery forecast. */
+export function summarizeProjectStatuses(projects: { status?: unknown }[]) {
+  const counts = { total: projects.length, green: 0, amber: 0, red: 0, neutral: 0, planning: 0, unknown: 0, other: 0, assessed: 0 };
+  const byStatus: Record<string, number> = {};
+  for (const project of projects) {
+    const status = getProjectStatus(project.status);
+    counts[status.tone]++;
+    byStatus[status.key] = (byStatus[status.key] ?? 0) + 1;
+    if (status.key === "planning") counts.planning++;
+    else if (status.key === "unknown") counts.unknown++;
+    else if (status.tone === "neutral") counts.other++;
+  }
+  counts.assessed = counts.green + counts.amber + counts.red;
+  return { ...counts, byStatus, healthDenominator: counts.assessed,
+    healthScore: counts.assessed ? Math.round(counts.green / counts.assessed * 100) : null,
+    healthDefinition: "Green / assessed delivery statuses (green + amber + red); planning and other neutral/unassessed statuses excluded.",
+  };
 }
