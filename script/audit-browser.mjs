@@ -49,7 +49,7 @@ async function waitUntil(expression, timeout = 20000) {
     if (await evaluate(expression)) return;
     await sleep(250);
   } while (Date.now() < deadline);
-  const diagnostic = await evaluate("({url:location.href,title:document.title,text:document.body?.innerText?.slice(0,600),state:document.readyState})");
+  const diagnostic = await evaluate("({url:location.href,title:document.title,text:document.body?.innerText?.slice(0,600),dialog:document.querySelector('[role=dialog]')?.innerText?.slice(0,1200),state:document.readyState})");
   throw new Error(`Browser condition not met on ${currentPath}: ${expression}\n${JSON.stringify({diagnostic,consoleErrors,badResponses})}`);
 }
 async function navigate(route) {
@@ -59,11 +59,14 @@ async function navigate(route) {
   await sleep(1000);
 }
 async function clickText(selector, text) {
-  const rect = await evaluate(`(() => {
+  const rect = await evaluate(`(async () => {
     const e = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
       .find(e => e.textContent.includes(${JSON.stringify(text)}));
     if (!e) return null;
-    e.scrollIntoView({block:'center'});
+    for (let p = e; p; p = p.parentElement) {
+      await Promise.all(p.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+    }
+    e.scrollIntoView({block:'center',behavior:'instant'});
     const r=e.getBoundingClientRect();
     return {x:r.x+r.width/2,y:r.y+r.height/2};
   })()`);
@@ -168,11 +171,21 @@ try {
         await clickText(`[data-testid="button-${id}-details"]`, "");
         await waitUntil(`!!document.querySelector('[role=dialog]')?.innerText.includes(${JSON.stringify(title)})`);
         assert.ok(await evaluate("!!document.querySelector('[data-testid=business-outcome-detail-list]')"), `Working detail drawer for ${title}`);
+        await waitUntil("!!document.querySelector('[data-testid=business-outcome-calculation]')");
+        assert.ok(await evaluate("document.querySelector('[data-testid=business-outcome-calculation] dl')?.children.length > 0"), `${title} exposes calculation inputs.`);
+        await clickText('[data-testid^="button-expand-business-outcome-row-"][aria-expanded="false"]', "");
+        await waitUntil("document.querySelectorAll('[data-testid=business-outcome-calculation]').length >= 2");
+        await clickText('[data-testid^="button-expand-business-outcome-row-"][aria-expanded="false"]', "");
+        await waitUntil("document.querySelectorAll('[data-testid=business-outcome-calculation]').length >= 3");
+        assert.ok(await evaluate("!!document.querySelector('[data-testid=business-outcome-detail-list] a[href]')"), `${title} links to its supporting records.`);
+        await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        assert.ok(await evaluate("(() => { const el = document.querySelector('[data-testid=business-outcome-detail-sheet]'); return el.scrollWidth <= el.clientWidth + 1; })()"), `${title} calculation details fit mobile.`);
+        await call("Emulation.clearDeviceMetricsOverride");
         await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await waitUntil("!document.querySelector('[role=dialog]')");
       }
-      checks.push("Four business outcome cards replace operational cards; original risk/budget remain and all four detail drawers open and close.");
+      checks.push("All four business drawers expose headline calculations, expandable project/objective inputs and driver/key-result math, with source links and mobile fit; risk/budget remain unchanged.");
       await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
       assert.ok(await evaluate("Array.from(document.querySelectorAll('[data-testid^=\"business-outcome-business-\"]')).every(e=>e.getBoundingClientRect().width <= 390)"), "Business cards fit the mobile viewport.");
       await call("Emulation.clearDeviceMetricsOverride");

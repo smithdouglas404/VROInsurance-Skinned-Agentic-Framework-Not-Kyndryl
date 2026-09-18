@@ -3,6 +3,9 @@ import type {
   BusinessOutcomeRow,
   BusinessOutcomesResponse,
 } from "../shared/businessOutcomes";
+import type { Project } from "../shared/schema";
+import { getFinancialOutcomeCards } from "./businessOutcomeFinance";
+import { getGoalEvidenceCard, getCustomerDriverCard } from "./businessOutcomeEvidence";
 
 type MetricRecord = {
   id: string;
@@ -22,15 +25,19 @@ type BusinessCaseRecord = {
 
 type KeyResultRecord = {
   id: string;
+  configId?: string | null;
+  metricName?: string | null;
   description?: string | null;
   progress?: string | null;
   currentValue?: string | null;
   targetValue?: string | null;
+  baselineValue?: string | null;
   unit?: string | null;
 };
 
 type OkrRecord = {
   id: string;
+  configId?: string | null;
   objective?: string | null;
   overallProgress?: string | null;
   status?: string | null;
@@ -56,6 +63,7 @@ export interface BusinessOutcomeInputs {
   businessCases: BusinessCaseRecord[];
   okrs: OkrRecord[];
   kpis: KpiRecord[];
+  projects?: Pick<Project, "id" | "name" | "configId" | "budgetTotal">[];
   asOf?: string;
 }
 
@@ -203,44 +211,6 @@ function returnCard(cases: BusinessCaseRecord[]): BusinessOutcomeCard {
   };
 }
 
-function goalsCard(okrs: OkrRecord[]): BusinessOutcomeCard {
-  const objectiveProgress = okrs.flatMap((okr) => {
-    const krProgress = (okr.keyResults || []).map((kr) => numeric(kr.progress)).filter((v): v is number => v !== null);
-    const direct = numeric(okr.overallProgress);
-    // KR progress is the more specific saved result. In particular, many
-    // imported objectives retain the schema default "0" even after their KRs
-    // have been measured.
-    const progress = krProgress.length
-      ? krProgress.reduce((a, b) => a + b, 0) / krProgress.length
-      : direct;
-    return progress === null ? [] : [{ okr, progress }];
-  });
-  const average = objectiveProgress.length
-    ? objectiveProgress.reduce((sum, item) => sum + item.progress, 0) / objectiveProgress.length
-    : null;
-  const rows: BusinessOutcomeRow[] = objectiveProgress.map(({ okr, progress }) => ({
-    id: okr.id,
-    title: okr.objective || "Strategic objective",
-    value: `${compact(progress)}%`,
-    target: "100%",
-    status: okr.status === "at-risk" || progress < 70 ? "at-risk" : "on-track",
-  }));
-  const keyResultCount = okrs.reduce((sum, okr) => sum + (okr.keyResults?.length || 0), 0);
-  return {
-    id: "business-goals", title: "Strategic Goal Progress",
-    value: average === null ? "Not recorded" : `${compact(average)}%`,
-    valueLabel: "average objective progress",
-    breakdown: [
-      { label: "Objectives measured", value: String(objectiveProgress.length), tone: "neutral" },
-      { label: "Key results", value: String(keyResultCount), tone: "neutral" },
-    ],
-    detail: average === null
-      ? "No objective or key-result progress is saved."
-      : "Average saved objective progress; key-result progress is used when an objective has no progress.",
-    actionLabel: "View goal details", rows,
-  };
-}
-
 const customerPattern = /customer|client|retention|churn|nps|csat|satisfaction|loyalty|complaint|service level|service outcome/i;
 const serviceTimingPattern = /(?:customer|client|service).*(?:response time|resolution time|cycle time|turnaround)|(?:response time|resolution time|cycle time|turnaround).*(?:customer|client|service)/i;
 const nonOutcomePattern = /liabilit|assets?|revenue|premium|sales|market share|capital/i;
@@ -380,13 +350,14 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
 }
 
 export function aggregateBusinessOutcomes(input: BusinessOutcomeInputs): BusinessOutcomesResponse {
+  const financialCards = getFinancialOutcomeCards(input.projects ?? [], input.configId);
   return {
     configId: input.configId,
     cards: [
-      benefitsCard(input.metrics),
-      returnCard(input.businessCases),
-      goalsCard(input.okrs),
-      customerCard(input.kpis, input.metrics),
+      financialCards?.find(card => card.id === "business-benefits") ?? benefitsCard(input.metrics),
+      financialCards?.find(card => card.id === "business-return") ?? returnCard(input.businessCases),
+      getGoalEvidenceCard(input.okrs, input.configId),
+      getCustomerDriverCard(input.projects ?? [], input.configId) ?? customerCard(input.kpis, input.metrics),
     ],
     asOf: input.asOf || new Date().toISOString(),
   };

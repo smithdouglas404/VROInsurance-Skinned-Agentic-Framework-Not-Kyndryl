@@ -30,3 +30,14 @@ application failed to render.
 **How to apply:** choose the intended blank/app page explicitly and include the
 current URL/title in timeout diagnostics. Expand collapsed sections before
 asserting that their content is visible.
+
+Wait for finite ancestor animations to finish before reading pointer coordinates,
+and use instant scrolling for automated clicks.
+
+**Why:** a sheet can have fully mounted text while it is still sliding into view.
+Coordinates captured during that animation can miss its expand button and create
+a false drill-down failure.
+
+**How to apply:** await finite ancestor animations, scroll the target into view,
+then measure and dispatch real pointer events. Do not replace this with a blind
+delay or a synthetic click that bypasses the visible interaction.

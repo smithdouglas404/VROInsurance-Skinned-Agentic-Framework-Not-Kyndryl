@@ -194,6 +194,7 @@ test("business outcomes request resolves and passes one tenant scope to every re
     async getBusinessCases(...args: unknown[]) { calls.push(["cases", ...args]); return []; },
     async getOkrsWithKeyResults(...args: unknown[]) { calls.push(["okrs", ...args]); return []; },
     async getKpis(...args: unknown[]) { calls.push(["kpis", ...args]); return []; },
+    async getProjects(...args: unknown[]) { calls.push(["projects", ...args]); return []; },
   };
   registerBusinessOutcomesRoutes(app as any, {
     storage: storage as any,
@@ -214,6 +215,7 @@ test("business outcomes request resolves and passes one tenant scope to every re
     ["cases", "tenant-b"],
     ["okrs", "tenant-b"],
     ["kpis", undefined, undefined, "tenant-b"],
+    ["projects", "tenant-b"],
   ]);
 });
 
@@ -226,6 +228,7 @@ test("business outcomes rejects missing or invalid tenant scope before all data 
     async getBusinessCases() { reads++; return []; },
     async getOkrsWithKeyResults() { reads++; return []; },
     async getKpis() { reads++; return []; },
+    async getProjects() { reads++; return []; },
   };
   registerBusinessOutcomesRoutes(app as any, {
     storage: storage as any,

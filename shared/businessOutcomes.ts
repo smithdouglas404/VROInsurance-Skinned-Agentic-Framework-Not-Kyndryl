@@ -4,6 +4,12 @@ export type BusinessOutcomeId =
   | "business-goals"
   | "business-customer-impact";
 
+export interface BusinessOutcomeCalculation {
+  formula: string;
+  substitution?: string;
+  inputs: Array<{ label: string; value: string }>;
+}
+
 export interface BusinessOutcomeRow {
   id: string;
   title: string;
@@ -11,6 +17,9 @@ export interface BusinessOutcomeRow {
   target?: string;
   status?: "on-track" | "at-risk" | "not-set";
   href?: string;
+  calculation?: BusinessOutcomeCalculation;
+  children?: BusinessOutcomeRow[];
+  source?: { label: string; href?: string };
 }
 
 export interface BusinessOutcomeCard {
@@ -26,6 +35,7 @@ export interface BusinessOutcomeCard {
   detail: string;
   actionLabel: string;
   rows: BusinessOutcomeRow[];
+  calculation?: BusinessOutcomeCalculation;
 }
 
 export interface BusinessOutcomesResponse {
