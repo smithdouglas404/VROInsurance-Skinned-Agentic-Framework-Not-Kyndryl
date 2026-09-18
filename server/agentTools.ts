@@ -114,8 +114,9 @@ export function buildAgentTools(configId: string) {
     return {
       currencySymbol: currency,
       totalProjects: projectsSummarized.length,
-      portfolioBudget: totalBudget,
-      portfolioSpent: totalSpent,
+      // Keep fractional units while removing binary summation noise.
+      portfolioBudget: Number(totalBudget.toPrecision(15)),
+      portfolioSpent: Number(totalSpent.toPrecision(15)),
       portfolioUtilizationPct: portfolioUtilization,
       statusBreakdown,
       projects: filtered.slice(0, limit),

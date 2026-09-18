@@ -24,8 +24,6 @@ import { streamText, streamObject, convertToModelMessages, stepCountIs, type UIM
 import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSchema, layoutSpecSchema, buildPortfolioContextString, buildUserLayoutPreferencesContext, summarizeLayoutSpecForPrompt } from "./agentTools";
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { convertToModelMessages, streamText, streamObject, stepCountIs, type UIMessage, type ToolSet, type TextStreamPart } from "ai";
-import { askPM, buildAIChatSystemPrompt, applyCurrencyToText, getCurrentCurrencySymbol } from "./askPM";
 
 const applyingConfigs = new Set<string>();
 let _streamingAnthropic: ReturnType<typeof createAnthropic> | null = null;

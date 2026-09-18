@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Wrench, Brain, Link as LinkIcon, AlertCircle, Loader2, CheckCircle2, Database } from 'lucide-react';
 import type { UIMessage } from 'ai';
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
@@ -37,6 +37,16 @@ function partKey(part: AnyPart, index: number) {
   return `${t}-${index}`;
 }
 
+/** Remove binary floating-point noise in displayed data, without changing it. */
+export function formatToolData(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value, (_key, item) =>
+    typeof item === 'number' && Number.isFinite(item) && !Number.isInteger(item)
+      ? Number(item.toPrecision(15))
+      : item,
+  2);
+}
+
 function CollapsibleBlock({
   icon,
   label,
@@ -51,10 +61,13 @@ function CollapsibleBlock({
   testId?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50 text-xs" data-testid={testId}>
       <button
         type="button"
+        aria-expanded={open}
+        aria-controls={contentId}
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center gap-2 px-2.5 py-1.5 hover:bg-slate-100 rounded-t-md text-slate-700"
       >
@@ -62,7 +75,7 @@ function CollapsibleBlock({
         {icon}
         <span className="font-medium">{label}</span>
       </button>
-      {open && <div className="px-3 pb-2 pt-1">{children}</div>}
+      {open && <div id={contentId} className="px-3 pb-2 pt-1">{children}</div>}
     </div>
   );
 }
@@ -83,10 +96,27 @@ function ToolPart({ part, testId }: { part: AnyPart; testId?: string }) {
   const isStreaming = state === 'input-streaming' || state === 'input-available';
 
   return (
+    <div className="space-y-1" data-testid={testId}>
+      {isStreaming && !isError && (
+        <div role="status" className="flex items-center gap-2 text-xs text-slate-500">
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Checking data…
+        </div>
+      )}
+      {isError && (
+        <div role="alert" className="flex items-center gap-2 text-xs text-rose-700">
+          <AlertCircle className="h-3 w-3" />
+          {errorText || 'Unable to complete this step. Please try again.'}
+        </div>
+      )}
+      <CollapsibleBlock
+        icon={<Database className="h-3 w-3" />}
+        label={isDone && !isError ? 'Show data used' : 'Show tool details'}
+        defaultOpen={false}
+      >
     <div
       className="rounded-md border bg-white text-xs overflow-hidden"
       style={{ borderColor: agentFirstTokens.intervention.pending.border }}
-      data-testid={testId}
     >
       <header
         className="flex items-center gap-2 px-3 py-2"
@@ -121,23 +151,20 @@ function ToolPart({ part, testId }: { part: AnyPart; testId?: string }) {
         {input !== undefined && (
           <CollapsibleBlock icon={<ChevronRight className="h-3 w-3" />} label="Input" defaultOpen={false}>
             <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-700">
-              {typeof input === 'string' ? input : JSON.stringify(input, null, 2)}
+              {formatToolData(input)}
             </pre>
           </CollapsibleBlock>
         )}
         {output !== undefined && !isError && (
           <CollapsibleBlock icon={<ChevronRight className="h-3 w-3" />} label="Result" defaultOpen={isDone}>
             <pre className="whitespace-pre-wrap break-words text-[11px] text-slate-700 max-h-48 overflow-auto">
-              {typeof output === 'string' ? output : JSON.stringify(output, null, 2)}
+              {formatToolData(output)}
             </pre>
           </CollapsibleBlock>
         )}
-        {isError && errorText && (
-          <div className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-1">
-            {errorText}
-          </div>
-        )}
       </div>
+    </div>
+      </CollapsibleBlock>
     </div>
   );
 }
