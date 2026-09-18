@@ -3,6 +3,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRight, Activity, ShieldCheck, DollarSign, Cog, MessageSquare, type LucideIcon } from "lucide-react";
 import type { AgentMessage } from "@shared/schema";
+import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 
 interface AgentMeta { label: string; bg: string; text: string; ring: string; Icon: LucideIcon }
 
@@ -30,10 +32,15 @@ function meta(agent: string): AgentMeta {
 }
 
 export function AgentDialoguePanel({ channel, emptyHint }: { channel: string; emptyHint?: string }) {
+  const config = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
   const { data, isLoading } = useQuery<{ messages: AgentMessage[] }>({
-    queryKey: ["/api/observability/agent-messages", channel],
+    queryKey: ["/api/observability/agent-messages", config.id, channel],
+    enabled: configResolved,
     queryFn: async () => {
-      const r = await fetch(`/api/observability/agent-messages?channel=${encodeURIComponent(channel)}`);
+      const r = await tenantFetch(`/api/observability/agent-messages?channel=${encodeURIComponent(channel)}`, {
+        headers: { "x-config-id": config.id },
+      });
       if (!r.ok) return { messages: [] };
       return r.json();
     },

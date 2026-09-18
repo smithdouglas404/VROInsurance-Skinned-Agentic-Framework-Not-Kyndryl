@@ -232,10 +232,18 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
           candidate.teamId)
         .sort((a, b) => a.id.localeCompare(b.id))[0];
       const division = divisionRows.find((row) => row.id === project.divisionId);
-      const portfolioId = division?.portfolioId ?? project.portfolioId ?? sibling?.portfolioId ?? null;
       const scopedDivisionKey = project.divisionId?.replace(`${configId}-`, "");
+      // The canonical division stream is authoritative for its portfolio. This
+      // prevents a stale divisions.portfolio_id from dragging a whole division
+      // onto an unrelated fallback chain during a later completeness replay.
       const divisionStream = valueStreamRows.find(row =>
-        row.id === `${configId}-vs-${scopedDivisionKey}` && row.portfolioId === portfolioId);
+        row.id === `${configId}-vs-${scopedDivisionKey}` && Boolean(row.portfolioId));
+      const portfolioId =
+        divisionStream?.portfolioId ??
+        project.portfolioId ??
+        division?.portfolioId ??
+        sibling?.portfolioId ??
+        null;
       const valueStreamId =
         divisionStream?.id ??
         (valueStreamById.get(project.valueStreamId ?? "")?.portfolioId === portfolioId ? project.valueStreamId : null) ??

@@ -96,7 +96,7 @@ import {
   whiteLabelConfigs
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, ne, desc, and, or, inArray, gte, isNotNull, sql } from "drizzle-orm";
+import { eq, ne, desc, and, or, inArray, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import pkg from "pg";
 const { Pool } = pkg;
 
@@ -337,6 +337,7 @@ export interface TenantScopedStorage {
   createServiceDependency(input: Omit<InsertServiceDependency, 'configId'>): Promise<ServiceDependency>;
   createIncident(input: Omit<InsertIncident, 'configId'>): Promise<Incident>;
   updateIncident(id: string, patch: Partial<InsertIncident>): Promise<Incident | undefined>;
+  resolveIncidentAtomic(id: string, rootCause: string): Promise<{ incident: Incident; service: Service | undefined } | undefined>;
   createDeployGate(input: Omit<InsertDeployGate, 'configId'>): Promise<DeployGate>;
   createAgentMessage(input: Omit<InsertAgentMessage, 'configId'>): Promise<AgentMessage>;
   createSop(input: Omit<InsertSop, 'configId'>): Promise<Sop>;
@@ -427,24 +428,24 @@ export interface IStorage {
   clearDivisions(): Promise<void>;
   forceSeedDivisions(): Promise<void>;
   
-  getFeatures(projectId: string): Promise<Feature[]>;
+  getFeatures(projectId: string, configId?: string): Promise<Feature[]>;
   createFeature(feature: InsertFeature): Promise<Feature>;
   getStories(featureId: string): Promise<Story[]>;
-  getStoriesByProject(projectId: string): Promise<Story[]>;
+  getStoriesByProject(projectId: string, configId?: string): Promise<Story[]>;
   createStory(story: InsertStory): Promise<Story>;
   getTasks(storyId: string): Promise<Task[]>;
-  getTasksByProject(projectId: string): Promise<Task[]>;
+  getTasksByProject(projectId: string, configId?: string): Promise<Task[]>;
   createTask(task: InsertTask): Promise<Task>;
-  getResources(projectId: string): Promise<Resource[]>;
+  getResources(projectId: string, configId?: string): Promise<Resource[]>;
   createResource(resource: InsertResource): Promise<Resource>;
-  getMilestones(projectId: string): Promise<Milestone[]>;
+  getMilestones(projectId: string, configId?: string): Promise<Milestone[]>;
   createMilestone(milestone: InsertMilestone): Promise<Milestone>;
   getDependencies(projectId: string): Promise<Dependency[]>;
   getAllDependencies(): Promise<Dependency[]>;
   createDependency(dependency: InsertDependency): Promise<Dependency>;
   getProjectFinancials(projectId: string): Promise<ProjectFinancials | undefined>;
   upsertProjectFinancials(financials: InsertProjectFinancials): Promise<ProjectFinancials>;
-  getRisks(projectId: string): Promise<Risk[]>;
+  getRisks(projectId: string, configId?: string): Promise<Risk[]>;
   createRisk(risk: InsertRisk): Promise<Risk>;
   getFullProject(projectId: string, configId?: string): Promise<{
     project: Project;
@@ -459,19 +460,19 @@ export interface IStorage {
   } | undefined>;
   
   // SAFe Ontology Methods
-  getStrategicThemes(portfolioId?: string): Promise<StrategicTheme[]>;
+  getStrategicThemes(portfolioId?: string, configId?: string): Promise<StrategicTheme[]>;
   createStrategicTheme(theme: InsertStrategicTheme): Promise<StrategicTheme>;
   backfillStrategicThemesPortfolioId(): Promise<number>;
-  getPortfolios(): Promise<Portfolio[]>;
+  getPortfolios(configId?: string): Promise<Portfolio[]>;
   getPortfolio(id: string): Promise<Portfolio | undefined>;
   createPortfolio(portfolio: InsertPortfolio): Promise<Portfolio>;
   getValueStreams(portfolioId?: string, configId?: string): Promise<ValueStream[]>;
   createValueStream(vs: InsertValueStream): Promise<ValueStream>;
-  getArts(valueStreamId?: string): Promise<Art[]>;
+  getArts(valueStreamId?: string, configId?: string): Promise<Art[]>;
   createArt(art: InsertArt): Promise<Art>;
-  getTeams(artId?: string): Promise<Team[]>;
+  getTeams(artId?: string, configId?: string): Promise<Team[]>;
   createTeam(team: InsertTeam): Promise<Team>;
-  getProgramIncrements(artId?: string): Promise<ProgramIncrement[]>;
+  getProgramIncrements(artId?: string, configId?: string): Promise<ProgramIncrement[]>;
   createProgramIncrement(pi: InsertProgramIncrement): Promise<ProgramIncrement>;
   getEpics(portfolioId?: string, valueStreamId?: string, configId?: string): Promise<Epic[]>;
   createEpic(epic: InsertEpic): Promise<Epic>;
@@ -505,7 +506,7 @@ export interface IStorage {
   } | undefined>;
   
   // Division Methods (Business Segments)
-  getDivisions(): Promise<Division[]>;
+  getDivisions(configId?: string): Promise<Division[]>;
   getDivision(id: string): Promise<Division | undefined>;
   createDivision(division: InsertDivision): Promise<Division>;
   getDivisionKpis(divisionId: string): Promise<DivisionKpi[]>;
@@ -528,7 +529,7 @@ export interface IStorage {
   createCompanyOverview(overview: InsertCompanyOverview): Promise<CompanyOverview>;
   
   // Climate Metrics Methods (Sustainability Data)
-  getClimateMetrics(category?: string): Promise<ClimateMetric[]>;
+  getClimateMetrics(category?: string, configId?: string): Promise<ClimateMetric[]>;
   createClimateMetric(metric: InsertClimateMetric): Promise<ClimateMetric>;
   
   // Enterprise Risk Methods (Corporate Risk Registry)
@@ -592,7 +593,7 @@ export interface IStorage {
   answerClarifyingQuestion(id: string, answer: string, answeredBy: string): Promise<ClarifyingQuestion | undefined>;
   
   // VRO Metrics Methods
-  getVroMetrics(category?: string): Promise<VroMetric[]>;
+  getVroMetrics(category?: string, configId?: string): Promise<VroMetric[]>;
   getVroMetric(id: string): Promise<VroMetric | undefined>;
   createVroMetric(metric: InsertVroMetric): Promise<VroMetric>;
   updateVroMetric(id: string, updates: Partial<VroMetric>): Promise<VroMetric | undefined>;
@@ -688,6 +689,7 @@ export interface IStorage {
   getIncident(id: string, configId?: string): Promise<Incident | undefined>;
   createIncident(input: InsertIncident, configId?: string): Promise<Incident>;
   updateIncident(id: string, patch: Partial<InsertIncident>, configId?: string): Promise<Incident | undefined>;
+  resolveIncidentAtomic(id: string, rootCause: string, configId?: string): Promise<{ incident: Incident; service: Service | undefined } | undefined>;
   getDeployGates(configId?: string): Promise<DeployGate[]>;
   getLatestDeployGateForProject(projectId: string, configId?: string): Promise<DeployGate | undefined>;
   createDeployGate(input: InsertDeployGate, configId?: string): Promise<DeployGate>;
@@ -749,6 +751,7 @@ export class DatabaseStorage implements IStorage {
       createServiceDependency: (input) => this.createServiceDependency({ ...(input as InsertServiceDependency), configId }, configId),
       createIncident: (input) => this.createIncident({ ...(input as InsertIncident), configId }, configId),
       updateIncident: (id, patch) => this.updateIncident(id, patch, configId),
+      resolveIncidentAtomic: (id, rootCause) => this.resolveIncidentAtomic(id, rootCause, configId),
       createDeployGate: (input) => this.createDeployGate({ ...(input as InsertDeployGate), configId }, configId),
       createAgentMessage: (input) => this.createAgentMessage({ ...(input as InsertAgentMessage), configId }, configId),
       createSop: (input) => this.createSop({ ...(input as InsertSop), configId }, configId),
@@ -1900,8 +1903,9 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getFeatures(projectId: string): Promise<Feature[]> {
-    return await db.select().from(features).where(eq(features.projectId, projectId));
+  async getFeatures(projectId: string, configId?: string): Promise<Feature[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(features).where(and(eq(features.projectId, projectId), eq(features.configId, cfgId)));
   }
 
   async createFeature(feature: InsertFeature): Promise<Feature> {
@@ -1913,8 +1917,9 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(stories).where(eq(stories.featureId, featureId));
   }
 
-  async getStoriesByProject(projectId: string): Promise<Story[]> {
-    return await db.select().from(stories).where(eq(stories.projectId, projectId));
+  async getStoriesByProject(projectId: string, configId?: string): Promise<Story[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(stories).where(and(eq(stories.projectId, projectId), eq(stories.configId, cfgId)));
   }
 
   async createStory(story: InsertStory): Promise<Story> {
@@ -1926,8 +1931,9 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(tasks).where(eq(tasks.storyId, storyId));
   }
 
-  async getTasksByProject(projectId: string): Promise<Task[]> {
-    return await db.select().from(tasks).where(eq(tasks.projectId, projectId));
+  async getTasksByProject(projectId: string, configId?: string): Promise<Task[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(tasks).where(and(eq(tasks.projectId, projectId), eq(tasks.configId, cfgId)));
   }
 
   async createTask(task: InsertTask): Promise<Task> {
@@ -1935,8 +1941,9 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getResources(projectId: string): Promise<Resource[]> {
-    return await db.select().from(resources).where(eq(resources.projectId, projectId));
+  async getResources(projectId: string, configId?: string): Promise<Resource[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(resources).where(and(eq(resources.projectId, projectId), eq(resources.configId, cfgId)));
   }
 
   async createResource(resource: InsertResource): Promise<Resource> {
@@ -1944,8 +1951,9 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getMilestones(projectId: string): Promise<Milestone[]> {
-    return await db.select().from(milestones).where(eq(milestones.projectId, projectId));
+  async getMilestones(projectId: string, configId?: string): Promise<Milestone[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(milestones).where(and(eq(milestones.projectId, projectId), eq(milestones.configId, cfgId)));
   }
 
   async createMilestone(milestone: InsertMilestone): Promise<Milestone> {
@@ -1995,8 +2003,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getRisks(projectId: string): Promise<Risk[]> {
-    const cfgId = await getActiveConfigId();
+  async getRisks(projectId: string, configId?: string): Promise<Risk[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(risks).where(and(eq(risks.projectId, projectId), eq(risks.configId, cfgId)));
   }
 
@@ -2021,15 +2029,15 @@ export class DatabaseStorage implements IStorage {
     if (!project) return undefined;
 
     const [projectFeatures, projectStories, projectTasks, projectResources, projectMilestones, projectDependencies, projectFinancialsData, projectRisks, allBcs] = await Promise.all([
-      this.getFeatures(projectId),
-      this.getStoriesByProject(projectId),
-      this.getTasksByProject(projectId),
-      this.getResources(projectId),
-      this.getMilestones(projectId),
+      this.getFeatures(projectId, configId),
+      this.getStoriesByProject(projectId, configId),
+      this.getTasksByProject(projectId, configId),
+      this.getResources(projectId, configId),
+      this.getMilestones(projectId, configId),
       this.getDependencies(projectId),
       this.getProjectFinancials(projectId),
-      this.getRisks(projectId),
-      this.getBusinessCases(),
+      this.getRisks(projectId, configId),
+      this.getBusinessCases(configId),
     ]);
 
     // Find the BC linked to this project (linked_projects is text[] of project ids or names)
@@ -2123,8 +2131,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // SAFe Ontology Methods
-  async getStrategicThemes(portfolioId?: string): Promise<StrategicTheme[]> {
-    const cfgId = await getActiveConfigId();
+  async getStrategicThemes(portfolioId?: string, configId?: string): Promise<StrategicTheme[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (portfolioId) {
       return await db.select().from(strategicThemes).where(and(eq(strategicThemes.portfolioId, portfolioId), eq(strategicThemes.configId, cfgId)));
     }
@@ -2151,8 +2159,8 @@ export class DatabaseStorage implements IStorage {
     return orphanThemes.length;
   }
 
-  async getPortfolios(): Promise<Portfolio[]> {
-    const cfgId = await getActiveConfigId();
+  async getPortfolios(configId?: string): Promise<Portfolio[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(portfolios).where(eq(portfolios.configId, cfgId));
   }
 
@@ -2179,8 +2187,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getArts(valueStreamId?: string): Promise<Art[]> {
-    const cfgId = await getActiveConfigId();
+  async getArts(valueStreamId?: string, configId?: string): Promise<Art[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (valueStreamId) {
       return await db.select().from(arts).where(and(eq(arts.valueStreamId, valueStreamId), eq(arts.configId, cfgId)));
     }
@@ -2192,8 +2200,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getTeams(artId?: string): Promise<Team[]> {
-    const cfgId = await getActiveConfigId();
+  async getTeams(artId?: string, configId?: string): Promise<Team[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (artId) {
       return await db.select().from(teams).where(and(eq(teams.artId, artId), eq(teams.configId, cfgId)));
     }
@@ -2205,8 +2213,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getProgramIncrements(artId?: string): Promise<ProgramIncrement[]> {
-    const cfgId = await getActiveConfigId();
+  async getProgramIncrements(artId?: string, configId?: string): Promise<ProgramIncrement[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (artId) {
       return await db.select().from(programIncrements).where(and(eq(programIncrements.artId, artId), eq(programIncrements.configId, cfgId)));
     }
@@ -2395,8 +2403,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Division Methods
-  async getDivisions(): Promise<Division[]> {
-    const cfgId = await getActiveConfigId();
+  async getDivisions(configId?: string): Promise<Division[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     return await db.select().from(divisions).where(eq(divisions.configId, cfgId));
   }
 
@@ -2610,8 +2618,8 @@ export class DatabaseStorage implements IStorage {
   // Climate Metrics Methods
   // ============================================================================
   
-  async getClimateMetrics(category?: string): Promise<ClimateMetric[]> {
-    const cfgId = await getActiveConfigId();
+  async getClimateMetrics(category?: string, configId?: string): Promise<ClimateMetric[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     if (category) {
       return await db.select().from(climateMetrics).where(and(eq(climateMetrics.category, category), eq(climateMetrics.configId, cfgId)));
     }
@@ -3001,8 +3009,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getVroMetrics(category?: string): Promise<VroMetric[]> {
-    const cfgId = await getActiveConfigId();
+  async getVroMetrics(category?: string, configId?: string): Promise<VroMetric[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     const configFilter = or(eq(vroMetrics.configId, cfgId), sql`${vroMetrics.configId} IS NULL`);
     if (category) {
       return await db.select().from(vroMetrics)
@@ -3892,6 +3900,57 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(incidents.id, id), eq(incidents.configId, cfgId))).returning();
     return r[0];
   }
+  async resolveIncidentAtomic(id: string, rootCause: string, configId?: string): Promise<{ incident: Incident; service: Service | undefined } | undefined> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(incidents)
+        .where(and(eq(incidents.id, id), eq(incidents.configId, cfgId)))
+        .for('update').limit(1);
+      if (!existing) return undefined;
+
+      const [incident] = await tx.update(incidents)
+        .set({ status: 'resolved', rootCause, resolvedAt: new Date() })
+        .where(and(eq(incidents.id, id), eq(incidents.configId, cfgId)))
+        .returning();
+
+      let service: Service | undefined;
+      if (existing.serviceId) {
+        // Incident rows are independently lockable, so serialize health
+        // recalculation on their shared service to prevent two concurrent
+        // resolutions from each observing the other incident as still open.
+        await tx.select({ id: services.id }).from(services)
+          .where(and(eq(services.id, existing.serviceId), eq(services.configId, cfgId)))
+          .for('update').limit(1);
+        const remaining = await tx.select({ severity: incidents.severity }).from(incidents)
+          .where(and(
+            eq(incidents.configId, cfgId),
+            eq(incidents.serviceId, existing.serviceId),
+            or(isNull(incidents.status), ne(incidents.status, 'resolved')),
+            isNull(incidents.resolvedAt),
+            ne(incidents.id, id),
+          ));
+        const status = remaining.some(row => row.severity === 'sev1')
+          ? 'down'
+          : remaining.length > 0 ? 'degraded' : 'healthy';
+        [service] = await tx.update(services).set({ status })
+          .where(and(eq(services.id, existing.serviceId), eq(services.configId, cfgId)))
+          .returning();
+      }
+
+      // Only interventions explicitly stamped with this incident's id are
+      // closed. Project delivery status and unrelated interventions are never
+      // changed by incident resolution.
+      await tx.update(interventions)
+        .set({ status: 'dismissed', dismissedBy: 'incident-resolved', dismissedAt: new Date() })
+        .where(and(
+          eq(interventions.configId, cfgId),
+          eq(interventions.agentSource, 'observability'),
+          eq(interventions.escalatedFromAgentId, id),
+          ne(interventions.status, 'dismissed'),
+        ));
+      return { incident, service };
+    });
+  }
   async getDeployGates(configId?: string): Promise<DeployGate[]> {
     const cfgId = configId ?? await getActiveConfigId();
     return db.select().from(deployGates).where(eq(deployGates.configId, cfgId)).orderBy(desc(deployGates.createdAt));
@@ -3957,7 +4016,14 @@ export class DatabaseStorage implements IStorage {
       }
       const ivs: Intervention[] = [];
       for (const iv of interventionPayloads) {
-        const [row] = await tx.insert(interventions).values({ ...iv, configId: cfgId }).returning();
+        const [row] = await tx.insert(interventions).values({
+          ...iv,
+          // Existing provenance column is used to tie generated cards to the
+          // precise incident. Resolution relies on this marker and never title
+          // matching or project-wide status changes.
+          escalatedFromAgentId: created.id,
+          configId: cfgId,
+        }).returning();
         ivs.push(row);
       }
       await tx.insert(auditTrail).values({ ...audit, entityId: created.id, configId: cfgId });

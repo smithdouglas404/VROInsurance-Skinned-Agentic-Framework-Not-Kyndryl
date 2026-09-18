@@ -173,6 +173,11 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
             THEN 'missing/invalid mandatory project text, budget, source or dates' END,
           CASE WHEN d.id IS NULL THEN 'division missing or cross-tenant' END,
           CASE WHEN e.id IS NULL THEN 'epic missing or cross-tenant' END,
+           CASE WHEN vs.id IS NULL OR a.id IS NULL OR t.id IS NULL OR pf.id IS NULL
+             OR vs.portfolio_id<>p.portfolio_id OR a.value_stream_id<>p.value_stream_id
+             OR a.portfolio_id<>p.portfolio_id OR t.art_id<>p.art_id
+             OR e.portfolio_id<>p.portfolio_id OR e.value_stream_id<>p.value_stream_id
+             THEN 'project/epic not on one same-division hierarchy chain' END,
           CASE WHEN (SELECT count(*) FROM features f WHERE f.config_id=${configId} AND f.project_id=p.id) < 3 THEN 'features <3' END,
           CASE WHEN (SELECT count(*) FROM resources r WHERE r.config_id=${configId} AND r.project_id=p.id
             AND btrim(coalesce(r.name,''))<>'' AND btrim(coalesce(r.role,''))<>'' AND btrim(coalesce(r.allocation,''))<>'' AND btrim(coalesce(r.team,''))<>'') < 6 THEN 'complete resources <6' END,
@@ -204,6 +209,11 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
       FROM projects p
       LEFT JOIN divisions d ON d.id=p.division_id AND d.config_id=${configId}
       LEFT JOIN epics e ON e.id=p.epic_id AND e.config_id=${configId}
+       LEFT JOIN portfolios pf ON pf.id=p.portfolio_id AND pf.config_id=${configId}
+       LEFT JOIN value_streams vs ON vs.id=p.value_stream_id AND vs.config_id=${configId}
+         AND vs.id=${configId} || '-vs-' || replace(p.division_id, ${configId} || '-', '')
+       LEFT JOIN arts a ON a.id=p.art_id AND a.config_id=${configId}
+       LEFT JOIN teams t ON t.id=p.team_id AND t.config_id=${configId}
       WHERE p.config_id=${configId}
     `),
     db.execute(sql`
@@ -267,6 +277,15 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
       UNION ALL
       SELECT 'PI', pi.id, concat_ws('; ', CASE WHEN btrim(coalesce(pi.name,''))='' OR pi.start_date IS NULL OR pi.end_date IS NULL OR pi.end_date<=pi.start_date OR a.id IS NULL THEN 'missing/invalid fields or ART cross-tenant' END)
       FROM program_increments pi LEFT JOIN arts a ON a.id=pi.art_id AND a.config_id=${configId} WHERE pi.config_id=${configId}
+       UNION ALL
+       SELECT 'intervention', i.id, concat_ws('; ', CASE
+         WHEN p.id IS NULL AND coalesce(i.description,'') NOT LIKE '[scope:company]%'
+           AND coalesce(i.description,'') NOT LIKE '[scope:portfolio]%'
+           AND coalesce(i.description,'') NOT LIKE '[scope:unassigned; reason:insufficient-context]%'
+         THEN 'project missing/cross-tenant without explicit company or portfolio scope' END)
+       FROM interventions i
+       LEFT JOIN projects p ON p.id=i.project_id AND p.config_id=${configId}
+       WHERE i.config_id=${configId}
     `),
     db.execute(sql`
       SELECT

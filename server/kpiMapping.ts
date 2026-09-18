@@ -20,6 +20,10 @@ export interface DbKpiShape {
   dataSourceDate: string | null;
   measurementFrequency: string | null;
   lastMeasuredDate: string | null;
+  projectId: string | null;
+  businessUnitId: string | null;
+  divisionId: string | null;
+  sourcePeriod: string | null;
 }
 
 /**
@@ -44,6 +48,7 @@ export function categorizeKpi(name: string | null | undefined): string {
  * the panel surface the real, sourced division KPIs.
  */
 export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
+  const sourcePeriod = d.source?.match(/\breported current year (\d{4})\b/i)?.[1] ?? null;
   return {
     id: d.id,
     name: d.name,
@@ -60,5 +65,9 @@ export function mapDivisionKpiToDbKpi(d: DivisionKpi): DbKpiShape {
     dataSourceDate: null,
     measurementFrequency: null,
     lastMeasuredDate: null,
+    projectId: null,
+    businessUnitId: d.divisionId,
+    divisionId: d.divisionId,
+    sourcePeriod,
   };
 }

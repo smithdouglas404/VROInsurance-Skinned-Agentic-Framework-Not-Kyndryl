@@ -1,25 +1,37 @@
-import { getActiveCurrencySymbol } from '../lib/utils';
-import { formatMoney } from '../lib/formatters';
-import { useState, useEffect, useMemo } from 'react';
-import { useLocation } from 'wouter';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "wouter";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  Target, TrendingUp, TrendingDown, BarChart3, PieChart, CheckCircle2,
-  AlertCircle, Sparkles, ChevronDown, ChevronUp,
-  DollarSign, Users, FileText, BookOpen,
-  AlertOctagon, RefreshCw, Leaf, UserCog, Activity, ShieldCheck, Minus,
-  Wand2, Shield, Truck, Eye, Database, Scale
-} from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useCompanyConfig } from '@/lib/company-config-context';
-
-function cs() { return getActiveCurrencySymbol(); }
+  AlertCircle,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  FolderKanban,
+  Link2,
+  RefreshCw,
+  Target,
+  Unlink,
+} from "lucide-react";
+import type {
+  KpiCoverage,
+  KpiMetricCoverage,
+  KpiProjectCoverage,
+  KpiMeasurementStatus,
+} from "@shared/kpiCoverage";
+import { formatReportedMetricValue } from "@shared/reportedMetricValue";
+import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
+import { tenantFetch } from "@/lib/queryClient";
 
 interface DbKpi {
   id: string;
@@ -38,561 +50,442 @@ interface DbKpi {
   lastMeasuredDate: string | null;
 }
 
-const FINANCIAL    = { color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' };
-const OPERATIONAL  = { color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200' };
-const CUSTOMER     = { color: 'text-violet-700',  bg: 'bg-violet-50',  border: 'border-violet-200' };
-const STRATEGIC    = { color: 'text-amber-700',   bg: 'bg-amber-50',   border: 'border-amber-200' };
-const ESG          = { color: 'text-green-700',   bg: 'bg-green-50',   border: 'border-green-200' };
-const PEOPLE       = { color: 'text-pink-700',    bg: 'bg-pink-50',    border: 'border-pink-200' };
-const RISK         = { color: 'text-rose-700',    bg: 'bg-rose-50',    border: 'border-rose-200' };
-const QUALITY      = { color: 'text-cyan-700',    bg: 'bg-cyan-50',    border: 'border-cyan-200' };
-const SECURITY     = { color: 'text-indigo-700',  bg: 'bg-indigo-50',  border: 'border-indigo-200' };
-const DELIVERY     = { color: 'text-sky-700',     bg: 'bg-sky-50',     border: 'border-sky-200' };
-const DATA_AI      = { color: 'text-fuchsia-700', bg: 'bg-fuchsia-50', border: 'border-fuchsia-200' };
-const OBSERVABILITY= { color: 'text-teal-700',    bg: 'bg-teal-50',    border: 'border-teal-200' };
-const GOVERNANCE   = { color: 'text-slate-700',   bg: 'bg-slate-100',  border: 'border-slate-300' };
-const OCM          = { color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200' };
-const BUSINESS     = { color: 'text-yellow-800',  bg: 'bg-yellow-50',  border: 'border-yellow-200' };
+interface KpiResponse {
+  kpis: DbKpi[];
+  coverage: KpiCoverage;
+}
 
-const CATEGORY_META: Record<string, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
-  financial:                   { label: 'Financial',                  icon: <DollarSign size={13} />, ...FINANCIAL },
-  'financial / finops':        { label: 'Financial / FinOps',         icon: <DollarSign size={13} />, ...FINANCIAL },
-  operational:                 { label: 'Operational',                icon: <Activity size={13} />,   ...OPERATIONAL },
-  customer:                    { label: 'Customer',                   icon: <Users size={13} />,      ...CUSTOMER },
-  strategic:                   { label: 'Strategic',                  icon: <Target size={13} />,     ...STRATEGIC },
-  esg:                         { label: 'ESG',                        icon: <Leaf size={13} />,       ...ESG },
-  people:                      { label: 'People',                     icon: <UserCog size={13} />,    ...PEOPLE },
-  risk:                        { label: 'Risk',                       icon: <AlertCircle size={13} />, ...RISK },
-  quality:                     { label: 'Quality',                    icon: <CheckCircle2 size={13} />, ...QUALITY },
-  security:                    { label: 'Security',                   icon: <Shield size={13} />,     ...SECURITY },
-  delivery:                    { label: 'Delivery',                   icon: <Truck size={13} />,      ...DELIVERY },
-  'data / ai quality':         { label: 'Data / AI Quality',          icon: <Database size={13} />,   ...DATA_AI },
-  'observability / reliability':{ label: 'Observability / Reliability', icon: <Eye size={13} />,      ...OBSERVABILITY },
-  'governance / compliance':   { label: 'Governance / Compliance',    icon: <Scale size={13} />,      ...GOVERNANCE },
-  'ocm / adoption':            { label: 'OCM / Adoption',             icon: <UserCog size={13} />,    ...OCM },
-  'business outcome':          { label: 'Business Outcome',           icon: <TrendingUp size={13} />, ...BUSINESS },
+const KPI_COVERAGE_CACHE_REVISION = "project-mapping-v2";
+
+const statusPresentation: Record<KpiMeasurementStatus, { label: string; color: string; border: string }> = {
+  "on-track": { label: "On Track", color: "text-emerald-700 bg-emerald-50 border-emerald-200", border: "border-l-emerald-500" },
+  "at-risk": { label: "At Risk", color: "text-amber-700 bg-amber-50 border-amber-200", border: "border-l-amber-500" },
+  "off-track": { label: "Off Track", color: "text-rose-700 bg-rose-50 border-rose-200", border: "border-l-rose-500" },
+  "not-measured": { label: "Not Measured", color: "text-slate-700 bg-slate-50 border-slate-200", border: "border-l-slate-400" },
 };
 
-function categoryMeta(cat: string | null) {
-  const key = (cat || 'strategic').trim().toLowerCase();
-  if (CATEGORY_META[key]) return CATEGORY_META[key];
-  // Fall back: use the raw category string as the label so we never silently mislabel.
-  return { label: cat || 'Strategic', icon: <Target size={13} />, ...STRATEGIC };
+function csvCell(value: unknown) {
+  const text = value == null ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function MetricLinks({
+  coverage,
+  onNavigate,
+}: {
+  coverage: KpiMetricCoverage;
+  onNavigate: (id: string) => void;
+}) {
+  if (coverage.projectLinks.length === 0) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Unlink size={13} />
+        No project link — reported business context
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {coverage.projectLinks.map((link) => (
+        <button
+          type="button"
+          key={`${link.projectId}-${link.basis}`}
+          className="w-full rounded-md border bg-white p-2 text-left hover:border-[var(--color-brand-primary)]"
+          onClick={(event) => {
+            event.stopPropagation();
+            onNavigate(link.projectId);
+          }}
+        >
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--color-brand-primary)]">{link.projectName}</span>
+            <Badge variant="outline" className="text-[10px] capitalize">{link.basis}</Badge>
+          </span>
+          <span className="mt-1 block text-[11px] text-muted-foreground">{link.reason}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function KPIAttributionPanel() {
-  const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState('tracking');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [, navigate] = useLocation();
   const config = useCompanyConfig();
-
-  const { data: dbKpis = [], isLoading, isError: isKpiError, error: kpiError, refetch: refetchKpis } = useQuery<DbKpi[]>({
-    queryKey: ['kpis'],
-    queryFn: async () => {
-      const res = await fetch('/api/kpis');
-      if (!res.ok) throw new Error('Failed to fetch KPIs');
-      const data = await res.json();
-      return data.kpis || [];
-    },
-    staleTime: 15000,
-    refetchInterval: 30000,
+  const isConfigResolved = useCompanyConfigResolved();
+  const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window === "undefined") return "metrics";
+    const requested = new URLSearchParams(window.location.search).get("kpiView");
+    return requested === "projects" || requested === "gaps" ? requested : "metrics";
   });
-
-  // Direction-aware progress ratio. Returns >0 only when current moves *toward* target.
-  // Negative when current moves the wrong direction (worse than baseline).
-  const getDirectionalRatio = (kpi: DbKpi): number => {
-    const current = parseFloat(kpi.currentValue || '0');
-    const target = parseFloat(kpi.targetValue || '0');
-    const baseline = parseFloat(kpi.baselineValue || '0');
-    const span = target - baseline;
-    if (span === 0) return 1;
-    return (current - baseline) / span;
-  };
-
-  const getStatusFromValues = (kpi: DbKpi): string => {
-    const ratio = getDirectionalRatio(kpi);
-    if (ratio >= 0.7) return 'on-track';
-    if (ratio >= 0.4) return 'at-risk';
-    return 'off-track';
-  };
-
-  const STATUS_STYLE: Record<string, { dot: string; chip: string; label: string }> = {
-    'on-track':  { dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200', label: 'On Track' },
-    'at-risk':   { dot: 'bg-amber-500',   chip: 'bg-amber-50 text-amber-700 border-amber-200',       label: 'At Risk' },
-    'off-track': { dot: 'bg-rose-500',    chip: 'bg-rose-50 text-rose-700 border-rose-200',          label: 'Off Track' },
-  };
-
-  const getProgressPercentage = (kpi: DbKpi) => {
-    const ratio = getDirectionalRatio(kpi);
-    return Math.max(0, Math.min(100, ratio * 100));
-  };
-
-  const formatValueWithUnit = (value: string | null, unit: string | null): string => {
-    if (!value) return '—';
-    const u = unit || '';
-    const numeric = Number(value);
-    const isNum = !isNaN(numeric) && isFinite(numeric);
-    if (isNum && (u === '€m' || u === '€M' || u === `${cs()}m` || u === `${cs()}M`)) {
-      return formatMoney(numeric);
-    }
-    if (isNum && (u === '€bn' || u === '€B' || u === `${cs()}B`)) {
-      return formatMoney(numeric * 1000);
-    }
-    if (u === '%') return `${value}%`;
-    if (u === '€') return `€${value}`;
-    if (u === '$') return `$${value}`;
-    if (u === 'pts') return `${value} pts`;
-    // Add a thin space between number and any non-symbol unit (NPS, Index, K/day, etc.)
-    if (u && !/^[%€$£¥]/.test(u)) return `${value} ${u}`;
-    return `${value}${u}`;
-  };
-
-  // Period-over-period delta vs the captured baseline. Returns the signed
-  // numeric delta, the direction (improving / worsening / flat) so the UI can
-  // color it correctly even when the KPI is "lower-is-better" (target < baseline),
-  // and a formatted display string ("+7 NPS", "+13pp", etc.).
-  const formatPoP = (kpi: DbKpi): { delta: number | null; direction: 'improving' | 'worsening' | 'flat' | 'unknown'; text: string } => {
-    const cur = parseFloat(kpi.currentValue || '');
-    const base = parseFloat(kpi.baselineValue || '');
-    if (!isFinite(cur) || !isFinite(base)) return { delta: null, direction: 'unknown', text: '' };
-    const delta = cur - base;
-    if (delta === 0) return { delta: 0, direction: 'flat', text: 'no change vs baseline' };
-    const sign = delta > 0 ? '+' : '−';
-    const mag = Math.abs(delta);
-    const u = (kpi.unit || '').trim();
-    const pretty = Number.isInteger(mag) ? String(mag) : mag.toFixed(1);
-    let suffix = '';
-    if (u === '%') suffix = 'pp';
-    else if (u && !/^[%€$£¥]/.test(u)) suffix = ` ${u}`;
-    else suffix = u;
-
-    // Direction-aware: an "improving" KPI moves toward its target, regardless
-    // of whether the metric is up-good (CSAT) or down-good (Cycle Time).
-    const target = parseFloat(kpi.targetValue || '');
-    let direction: 'improving' | 'worsening' = delta > 0 ? 'improving' : 'worsening';
-    if (isFinite(target)) {
-      const span = target - base;
-      if (span !== 0) {
-        // delta and span same sign → moving toward target → improving.
-        direction = (delta > 0) === (span > 0) ? 'improving' : 'worsening';
-      }
-    } else if (kpi.trend === 'down') {
-      // No target reference but the KPI is declared "lower-is-better" → invert.
-      direction = delta < 0 ? 'improving' : 'worsening';
-    }
-
-    return { delta, direction, text: `${sign}${pretty}${suffix} vs baseline` };
-  };
-
-  const summary = useMemo(() => {
-    const counts = { total: dbKpis.length, onTrack: 0, atRisk: 0, offTrack: 0 };
-    dbKpis.forEach(k => {
-      const s = getStatusFromValues(k);
-      if (s === 'on-track') counts.onTrack++;
-      else if (s === 'at-risk') counts.atRisk++;
-      else counts.offTrack++;
-    });
-    return counts;
-  }, [dbKpis]);
-
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>();
-    dbKpis.forEach(k => set.add(k.category || 'strategic'));
-    return Array.from(set);
-  }, [dbKpis]);
+  const [configWaitExpired, setConfigWaitExpired] = useState(false);
+  const [expandedKpi, setExpandedKpi] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
+  const [divisionFilter, setDivisionFilter] = useState("all");
 
   useEffect(() => {
-    if (categoryFilter !== 'all' && !availableCategories.includes(categoryFilter)) {
-      setCategoryFilter('all');
+    if (isConfigResolved) {
+      setConfigWaitExpired(false);
+      return;
     }
-  }, [availableCategories, categoryFilter]);
+    const timer = window.setTimeout(() => setConfigWaitExpired(true), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [isConfigResolved]);
 
-  // Dedupe at render so we never show the same KPI twice when multiple ARTs / teams
-  // contribute the same canonical metric (e.g. "PI Predictability" seeded per ART).
-  // Key is name + unit + normalized category to avoid collapsing semantically
-  // different KPIs that just happen to share a label across domains.
-  // Keep the first seen record; surface a count badge so the user knows how many sources rolled up.
-  const dedupedKpis = useMemo(() => {
-    const seen = new Map<string, DbKpi & { _sourceCount: number }>();
-    for (const k of dbKpis) {
-      const key = [
-        (k.name || '').trim().toLowerCase(),
-        (k.unit || '').trim().toLowerCase(),
-        (k.category || '').trim().toLowerCase(),
-      ].join('|');
-      const existing = seen.get(key);
-      if (!existing) {
-        seen.set(key, { ...k, _sourceCount: 1 });
-      } else {
-        existing._sourceCount += 1;
+  useEffect(() => {
+    setExpandedKpi(null);
+    setCategoryFilter("all");
+    setProjectFilter("all");
+    setDivisionFilter("all");
+  }, [config.id]);
+
+  const changeTab = (value: string) => {
+    setActiveTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "kpi-tracking");
+    if (value === "metrics") url.searchParams.delete("kpiView");
+    else url.searchParams.set("kpiView", value);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+
+  const query = useQuery<KpiResponse>({
+    queryKey: ["kpis", config.id, KPI_COVERAGE_CACHE_REVISION],
+    enabled: isConfigResolved,
+    queryFn: async () => {
+      const response = await tenantFetch("/api/kpis", {
+        headers: { "x-config-id": config.id },
+      });
+      if (!response.ok) throw new Error(`Failed to load KPI coverage (${response.status})`);
+      const body = await response.json();
+      if (!Array.isArray(body.kpis) || !body.coverage?.summary || !Array.isArray(body.coverage.metrics) || !Array.isArray(body.coverage.projects)) {
+        throw new Error("The KPI coverage response is incomplete. Refresh after the project mapping service is available.");
+      }
+      return body as KpiResponse;
+    },
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const kpis = query.data?.kpis ?? [];
+  const coverage = query.data?.coverage;
+  const metricCoverage = useMemo(
+    () => new Map((coverage?.metrics ?? []).map((metric) => [metric.metricId, metric])),
+    [coverage],
+  );
+  const kpiById = useMemo(() => new Map(kpis.map((kpi) => [kpi.id, kpi])), [kpis]);
+
+  const divisions = useMemo(() => {
+    const values = new Map<string, string>();
+    for (const project of coverage?.projects ?? []) {
+      values.set(project.divisionId || project.divisionName, project.divisionName);
+    }
+    for (const metric of coverage?.metrics ?? []) {
+      if (metric.scope.type === "division" && metric.scope.id) {
+        values.set(metric.scope.id, metric.scope.name);
       }
     }
-    return Array.from(seen.values());
-  }, [dbKpis]);
+    return Array.from(values, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [coverage]);
 
-  const filteredKpis = useMemo(
-    () => categoryFilter === 'all' ? dedupedKpis : dedupedKpis.filter(k => (k.category || 'strategic') === categoryFilter),
-    [dedupedKpis, categoryFilter]
+  const projectPassesDivision = (project: KpiProjectCoverage) =>
+    divisionFilter === "all" || (project.divisionId || project.divisionName) === divisionFilter;
+
+  const visibleProjects = useMemo(
+    () => (coverage?.projects ?? []).filter((project) =>
+      projectPassesDivision(project) && (projectFilter === "all" || project.projectId === projectFilter)
+    ),
+    [coverage, divisionFilter, projectFilter],
   );
 
-  const handleExport = () => {
-    const rows = [
-      ['ID', 'Name', 'Category', 'Baseline', 'Current', 'Target', 'Unit', 'Status', '% to Target', 'Source', 'Source Date'],
-      ...filteredKpis.map(k => [
-        k.id, k.name, k.category || '', k.baselineValue || '', k.currentValue || '',
-        k.targetValue || '', k.unit || '', getStatusFromValues(k),
-        Math.round(getProgressPercentage(k)).toString(),
-        k.dataSource || '', k.dataSourceDate || ''
-      ]),
+  const scopedKpis = useMemo(() => {
+    const divisionProjectIds = divisionFilter === "all"
+      ? null
+      : new Set((coverage?.projects ?? [])
+          .filter((project) => (project.divisionId || project.divisionName) === divisionFilter)
+          .map((project) => project.projectId));
+
+    return kpis.filter((kpi) => {
+      const annotation = metricCoverage.get(kpi.id);
+      if (!annotation) return false;
+      // A project selection is deliberately stricter than a division selection:
+      // only an explicit API-provided project link qualifies.
+      if (projectFilter !== "all" && !annotation.projectLinks.some((link) => link.projectId === projectFilter)) return false;
+      if (divisionFilter !== "all") {
+        const hasDivisionScope = annotation.scope.type === "division" && annotation.scope.id === divisionFilter;
+        const hasProjectInDivision = annotation.projectLinks.some((link) => divisionProjectIds?.has(link.projectId));
+        if (!hasDivisionScope && !hasProjectInDivision) return false;
+      }
+      return true;
+    });
+  }, [kpis, metricCoverage, projectFilter, divisionFilter, coverage]);
+
+  const categories = useMemo(
+    () => Array.from(new Set(scopedKpis.map((kpi) => kpi.category || "Uncategorized"))).sort(),
+    [scopedKpis],
+  );
+
+  useEffect(() => {
+    if (categoryFilter !== "all" && !categories.includes(categoryFilter)) {
+      setCategoryFilter("all");
+    }
+  }, [categories, categoryFilter]);
+
+  const filteredKpis = useMemo(() => scopedKpis.filter((kpi) => {
+    const annotation = metricCoverage.get(kpi.id);
+    if (!annotation) return false;
+    if (categoryFilter !== "all" && (kpi.category || "Uncategorized") !== categoryFilter) return false;
+    return true;
+  }), [scopedKpis, metricCoverage, categoryFilter]);
+  const visibleMetricIds = useMemo(() => new Set(filteredKpis.map((kpi) => kpi.id)), [filteredKpis]);
+  const measurementGapMetrics = useMemo(
+    () => (coverage?.metrics ?? []).filter((metric) =>
+      visibleMetricIds.has(metric.metricId) &&
+      (metric.status === "not-measured" || metric.warnings.length > 0)
+    ),
+    [coverage, visibleMetricIds],
+  );
+
+  const exportCsv = () => {
+    const header = [
+      "Metric ID", "Name", "Category", "Current", "Baseline", "Target", "Unit",
+      "Measured status", "Status reason", "Scope type", "Scope ID", "Scope name",
+      "Project IDs", "Project names", "Link basis", "Link reason", "Sources", "Source period",
+      "Measurement frequency", "Last measured",
     ];
-    const csv = rows.map(r =>
-      r.map(cell => /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell).join(',')
-    ).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const rows = filteredKpis.map((kpi) => {
+      const annotation = metricCoverage.get(kpi.id)!;
+      return [
+        kpi.id, kpi.name, kpi.category, kpi.currentValue, kpi.baselineValue, kpi.targetValue, kpi.unit,
+        annotation.status, annotation.statusReason, annotation.scope.type, annotation.scope.id, annotation.scope.name,
+        annotation.projectLinks.map((link) => link.projectId).join("; "),
+        annotation.projectLinks.map((link) => link.projectName).join("; "),
+        annotation.projectLinks.map((link) => link.basis).join("; "),
+        annotation.projectLinks.map((link) => link.reason).join("; "),
+        kpi.dataSource, kpi.dataSourceDate, kpi.measurementFrequency, kpi.lastMeasuredDate,
+      ];
+    });
+    const blob = new Blob([[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `kpis-${(config.companySlug || 'export')}-${new Date().toISOString().slice(0,10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `kpi-project-mapping-${config.companySlug || "export"}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
     URL.revokeObjectURL(url);
   };
 
-  // Reusable empty-state pointing to the white-label wizard so absence is actionable.
-  const EmptyStateNoKpis = ({ context }: { context: 'tracking' | 'attribution' | 'suggestions' }) => {
-    const messages = {
-      tracking:    `No KPIs yet for ${config.companyName}. Run the white-label wizard to populate company-grounded KPIs from the latest annual report.`,
-      attribution: `Attribution analysis links initiative milestones to KPI movements. Once ${config.companyName}'s KPIs and projects are populated via the wizard, the agent will compute contribution and confidence here.`,
-      suggestions: `AI-suggested KPIs are generated from ${config.companyName}'s strategic plan after the white-label wizard runs. None to show yet.`,
-    };
+  if (!isConfigResolved && configWaitExpired) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-16 px-4 border-2 border-dashed border-gray-200 rounded-lg bg-gray-50/50" data-testid={`empty-kpis-${context}`}>
-        <div className="rounded-full bg-[var(--color-brand-primary-light,#EEF2FF)] p-3 mb-4">
-          <Wand2 className="h-6 w-6 text-[var(--color-brand-primary)]" />
-        </div>
-        <h3 className="text-base font-semibold text-gray-900 mb-1.5">No KPIs configured</h3>
-        <p className="text-sm text-muted-foreground max-w-md leading-relaxed mb-4">
-          {messages[context]}
-        </p>
-        <Button
-          onClick={() => navigate('/white-label/new')}
-          className="bg-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary-hover,#0f2a3f)] text-white gap-2"
-          data-testid="btn-open-wizard-from-empty"
-        >
-          <Wand2 size={14} />
-          Open white-label wizard
-        </Button>
-      </div>
-    );
-  };
-
-  return (
-    <div className="space-y-6" data-testid="kpi-section">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Target className="text-[var(--color-brand-primary)]" />
-            KPI Tracking & Attribution
-          </h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            Focused enterprise KPI set tied to {config.companyName}'s strategic plan, with automated value attribution.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => refetchKpis()} data-testid="btn-refresh-kpis">
-            <RefreshCw size={14} />
-            Refresh
-          </Button>
+      <Alert variant="destructive" data-testid="error-company-config-kpis">
+        <AlertCircle className="h-4 w-4" />
+        <AlertTitle>Company configuration could not be resolved</AlertTitle>
+        <AlertDescription className="space-y-3">
+          <p>KPI coverage was not requested because the active company context is unavailable.</p>
           <Button
             variant="outline"
             size="sm"
-            className="gap-2"
-            onClick={handleExport}
-            disabled={dbKpis.length === 0}
-            data-testid="btn-export-kpis"
+            onClick={async () => {
+              setConfigWaitExpired(false);
+              await queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
+            }}
           >
-            <FileText size={14} />
-            Export CSV
+            <RefreshCw size={14} className="mr-2" />Retry company context
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (!isConfigResolved || query.isLoading) {
+    return (
+      <div className="space-y-5" data-testid="loading-kpi-coverage">
+        <Skeleton className="h-9 w-96 max-w-full" />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[1, 2, 3, 4].map((value) => <Skeleton key={value} className="h-24" />)}
+        </div>
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
+  }
+
+  if (query.isError) {
+    return (
+      <Alert variant="destructive" data-testid="error-kpi-coverage">
+        <AlertCircle className="h-4 w-4" />
+        <AlertTitle>KPI and project mapping could not be loaded</AlertTitle>
+        <AlertDescription className="space-y-3">
+          <p>{(query.error as Error).message}</p>
+          <Button variant="outline" size="sm" onClick={() => query.refetch()}><RefreshCw size={14} className="mr-2" />Retry</Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (!coverage) return null;
+  const summary = coverage.summary;
+  const hasMeasuredTargets = summary.measurable > 0;
+  const summaryCards = hasMeasuredTargets
+    ? [
+        ["On Track", summary.onTrack, "border-l-emerald-500"],
+        ["At Risk", summary.atRisk, "border-l-amber-500"],
+        ["Off Track", summary.offTrack, "border-l-rose-500"],
+        ["Not Measured", summary.notMeasured, "border-l-slate-400"],
+      ]
+    : [
+        ["Reported / business metrics", summary.totalMetrics, "border-l-blue-500"],
+        ["Projects with context", `${summary.relatedProjects} of ${summary.totalProjects}`, "border-l-violet-500"],
+        ["Project-owned KPIs", summary.directProjectMetrics, "border-l-emerald-500"],
+        ["Without target / measurement", summary.notMeasured, "border-l-slate-400"],
+      ];
+
+  return (
+    <div className="space-y-6" data-testid="kpi-section">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
+            <Target className="text-[var(--color-brand-primary)]" />
+            KPI Tracking &amp; Project Mapping
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+            Reported company and segment metrics are business context, not project outcomes. Direct ownership and related context are shown separately.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}>
+            <RefreshCw size={14} className={`mr-2 ${query.isFetching ? "animate-spin" : ""}`} />Refresh
+          </Button>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={filteredKpis.length === 0}>
+            <FileText size={14} className="mr-2" />Export CSV
           </Button>
         </div>
       </div>
 
-      {/* Summary Strip */}
-      {dbKpis.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-testid="kpi-summary-strip">
-          <Card className="border-l-4 border-l-[var(--color-brand-primary)]">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Tracked KPIs</div>
-                <div className="text-2xl font-bold mt-1">{summary.total}</div>
-              </div>
-              <ShieldCheck className="text-[var(--color-brand-primary)]" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="kpi-summary-strip">
+        {summaryCards.map(([label, value, border], index) => (
+          <Card key={String(label)} className={`border-l-4 ${border}`} data-testid={`kpi-summary-${index}`}>
+            <CardContent className="p-4">
+              <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Portfolio total</div>
+              <div className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+              <div className="mt-1 text-2xl font-bold" data-testid={`kpi-summary-value-${index}`}>{value}</div>
             </CardContent>
           </Card>
-          <Card className="border-l-4 border-l-emerald-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">On Track</div>
-                <div className="text-2xl font-bold mt-1 text-emerald-600">{summary.onTrack}</div>
-              </div>
-              <CheckCircle2 className="text-emerald-500" />
-            </CardContent>
-          </Card>
-          <Card className="border-l-4 border-l-amber-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">At Risk</div>
-                <div className="text-2xl font-bold mt-1 text-amber-600">{summary.atRisk}</div>
-              </div>
-              <AlertCircle className="text-amber-500" />
-            </CardContent>
-          </Card>
-          <Card className="border-l-4 border-l-rose-500">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Off Track</div>
-                <div className="text-2xl font-bold mt-1 text-rose-600">{summary.offTrack}</div>
-              </div>
-              <AlertOctagon className="text-rose-500" />
-            </CardContent>
-          </Card>
-        </div>
+        ))}
+      </div>
+
+      {!hasMeasuredTargets && summary.totalMetrics > 0 && (
+        <Alert>
+          <BookOpen className="h-4 w-4" />
+          <AlertTitle>These are reported facts, not delivery results</AlertTitle>
+          <AlertDescription>
+            No metric currently has enough target and measurement data for delivery classification. No green status has been inferred.
+          </AlertDescription>
+        </Alert>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <div className="flex flex-wrap gap-2 rounded-lg border bg-slate-50 p-3" data-testid="kpi-project-filters">
+        <label className="text-xs font-medium">
+          <span className="mr-2 text-muted-foreground">Division</span>
+          <select
+            className="rounded border bg-white px-2 py-1.5"
+            value={divisionFilter}
+            onChange={(event) => {
+              setDivisionFilter(event.target.value);
+              setProjectFilter("all");
+            }}
+          >
+            <option value="all">All divisions</option>
+            {divisions.map((division) => <option key={division.id} value={division.id}>{division.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-medium">
+          <span className="mr-2 text-muted-foreground">Project</span>
+          <select className="max-w-72 rounded border bg-white px-2 py-1.5" value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
+            <option value="all">All projects ({(coverage.projects ?? []).filter(projectPassesDivision).length})</option>
+            {(coverage.projects ?? []).filter(projectPassesDivision).map((project) => (
+              <option key={project.projectId} value={project.projectId}>{project.projectName}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={changeTab}>
         <TabsList>
-          <TabsTrigger value="tracking" className="gap-2" data-testid="tab-kpi-tracking">
-            <BarChart3 size={16} />
-            KPI Tracking
-            {dbKpis.length > 0 && (
-              <Badge variant="secondary" className="ml-1 text-xs">{dbKpis.length}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="attribution" className="gap-2" data-testid="tab-kpi-attribution">
-            <PieChart size={16} />
-            Attribution Analysis
-          </TabsTrigger>
-          <TabsTrigger value="suggestions" className="gap-2" data-testid="tab-kpi-suggestions">
-            <Sparkles size={16} />
-            AI Suggestions
-          </TabsTrigger>
+          <TabsTrigger value="metrics"><BarChart3 size={15} className="mr-2" />KPI Tracking <Badge variant="secondary" className="ml-2">{filteredKpis.length}</Badge></TabsTrigger>
+          <TabsTrigger value="projects"><FolderKanban size={15} className="mr-2" />Project Mapping <Badge variant="secondary" className="ml-2">{visibleProjects.length}</Badge></TabsTrigger>
+          <TabsTrigger value="gaps"><AlertCircle size={15} className="mr-2" />Measurement Gaps</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="tracking" className="mt-4 space-y-4">
-          {/* Category filter pills */}
-          {dbKpis.length > 0 && (
-            <div className="flex flex-wrap gap-2" data-testid="kpi-category-filter">
-              <button
-                onClick={() => setCategoryFilter('all')}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                  categoryFilter === 'all'
-                    ? 'bg-[var(--color-brand-primary)] text-white border-transparent'
-                    : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
-                }`}
-                data-testid="filter-all"
-              >
-                All ({dbKpis.length})
-              </button>
-              {availableCategories.map(cat => {
-                const meta = categoryMeta(cat);
-                const count = dbKpis.filter(k => (k.category || 'strategic') === cat).length;
-                return (
-                  <button
-                    key={cat}
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 ${
-                      categoryFilter === cat
-                        ? `${meta.bg} ${meta.color} ${meta.border} ring-1 ring-current/20`
-                        : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
-                    }`}
-                    data-testid={`filter-${cat}`}
-                  >
-                    {meta.icon}
-                    {meta.label} ({count})
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {isKpiError ? (
-            <Alert variant="destructive" data-testid="error-kpis">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Failed to load KPIs</AlertTitle>
-              <AlertDescription className="mt-2">
-                {(kpiError as Error)?.message || "An unexpected error occurred."}
-                <Button variant="outline" size="sm" className="mt-3 flex items-center gap-2" onClick={() => refetchKpis()}>
-                  <RefreshCw className="h-4 w-4" /> Retry
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="loading-kpis">
-              {[1,2,3,4,5,6].map(i => (
-                <div key={i} className="rounded-lg border p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-5 w-32" />
-                    <Skeleton className="h-5 w-16 rounded-full" />
-                  </div>
-                  <Skeleton className="h-8 w-24" />
-                  <Skeleton className="h-2 w-full rounded-full" />
-                  <Skeleton className="h-3 w-40" />
-                </div>
-              ))}
-            </div>
-          ) : dbKpis.length === 0 ? (
-            <EmptyStateNoKpis context="tracking" />
-          ) : filteredKpis.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-8 text-center" data-testid="empty-kpis-filtered">
-              <p className="text-sm text-muted-foreground">
-                No KPIs match the <span className="font-medium">{categoryFilter}</span> category.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => setCategoryFilter('all')}
-                data-testid="button-clear-kpi-filter"
-              >
-                Clear filter
+        <TabsContent value="metrics" className="mt-4 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant={categoryFilter === "all" ? "default" : "outline"} onClick={() => setCategoryFilter("all")}>All ({scopedKpis.length})</Button>
+            {categories.map((category) => (
+              <Button key={category} size="sm" variant={categoryFilter === category ? "default" : "outline"} onClick={() => setCategoryFilter(category)}>
+                {category} ({scopedKpis.filter((kpi) => (kpi.category || "Uncategorized") === category).length})
               </Button>
+            ))}
+          </div>
+
+          {kpis.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-12 text-center">
+              <h3 className="font-semibold">No reported KPI records</h3>
+              <p className="mt-1 text-sm text-muted-foreground">No KPI data is configured for {config.companyName}.</p>
+            </div>
+          ) : filteredKpis.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
+              No metrics match the selected project, division, and category filters.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredKpis.map((kpi) => {
-                const status = getStatusFromValues(kpi);
-                const meta = categoryMeta(kpi.category);
-                const isExpanded = expandedKpi === kpi.id;
-                const stStyle = STATUS_STYLE[status];
-                const progress = getProgressPercentage(kpi);
-                const trendIcon = kpi.trend === 'up'
-                  ? <TrendingUp size={14} className="text-emerald-600" />
-                  : kpi.trend === 'down'
-                    ? <TrendingDown size={14} className="text-rose-600" />
-                    : <Minus size={14} className="text-gray-400" />;
-
+                const annotation = metricCoverage.get(kpi.id)!;
+                const presentation = statusPresentation[annotation.status];
+                const expanded = expandedKpi === kpi.id;
                 return (
                   <motion.div key={kpi.id} layout>
-                    <Card
-                      className={`cursor-pointer transition-all hover:shadow-md focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:outline-none ${
-                        isExpanded ? 'ring-2 ring-[var(--color-brand-primary)] shadow-md' : ''
-                      }`}
-                      onClick={() => setExpandedKpi(isExpanded ? null : kpi.id)}
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isExpanded}
-                      aria-label={`${kpi.name}, ${stStyle.label}, ${formatValueWithUnit(kpi.currentValue, kpi.unit)} of target ${formatValueWithUnit(kpi.targetValue, kpi.unit)}. Press Enter to ${isExpanded ? 'collapse' : 'expand'} details.`}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setExpandedKpi(isExpanded ? null : kpi.id);
-                        }
-                      }}
-                      data-testid={`kpi-card-${kpi.id}`}
-                    >
+                    <Card className={`border-l-4 ${presentation.border}`}>
                       <CardContent className="p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <div className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${meta.bg} ${meta.color} ${meta.border}`}>
-                            {meta.icon}
-                            {meta.label}
-                          </div>
-                          <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border ${stStyle.chip}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${stStyle.dot}`} />
-                            {stStyle.label}
-                          </span>
+                        <div className="flex items-start justify-between gap-2">
+                          <Badge variant="outline">{kpi.category || "Uncategorized"}</Badge>
+                          <Badge
+                            variant="outline"
+                            className={presentation.color}
+                            data-testid={annotation.status === "not-measured" ? `kpi-status-unknown-${kpi.id}` : `kpi-status-${kpi.id}`}
+                          >
+                            {presentation.label}
+                          </Badge>
                         </div>
-
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="font-semibold text-[15px] leading-tight">{kpi.name}</h3>
-                          {(kpi as any)._sourceCount > 1 && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] shrink-0 whitespace-nowrap"
-                              title={`Rolled up from ${(kpi as any)._sourceCount} sources (ARTs / teams) reporting the same KPI`}
-                              data-testid={`kpi-rollup-${kpi.id}`}
-                            >
-                              ×{(kpi as any)._sourceCount} sources
-                            </Badge>
-                          )}
+                        <h3 className="mt-3 font-semibold">{kpi.name}</h3>
+                        <div className="mt-2 flex items-baseline gap-2">
+                          <span className="text-2xl font-bold">{formatReportedMetricValue(kpi.currentValue, kpi.unit)}</span>
+                          {kpi.targetValue != null && <span className="text-xs text-muted-foreground">target {formatReportedMetricValue(kpi.targetValue, kpi.unit)}</span>}
                         </div>
-
-                        <div className="flex items-baseline gap-2 mb-1">
-                          <span className="text-2xl font-bold text-gray-900" data-testid={`kpi-current-${kpi.id}`}>
-                            {formatValueWithUnit(kpi.currentValue, kpi.unit)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            / target {formatValueWithUnit(kpi.targetValue, kpi.unit)}
-                          </span>
-                          <span className="ml-auto">{trendIcon}</span>
+                        <p className="mt-2 text-xs text-muted-foreground">{annotation.statusReason}</p>
+                        <div className="mt-3 rounded-md bg-slate-50 p-2 text-xs">
+                          <span className="font-medium capitalize">{annotation.scope.type} scope:</span> {annotation.scope.name}
                         </div>
-                        {(() => {
-                          const pop = formatPoP(kpi);
-                          if (!pop.text) return null;
-                          const tone =
-                            pop.direction === 'improving' ? 'text-emerald-600' :
-                            pop.direction === 'worsening' ? 'text-rose-600' :
-                            'text-gray-500';
-                          return (
-                            <div className={`text-[11px] font-medium mb-3 ${tone}`} data-testid={`kpi-pop-${kpi.id}`}>
-                              {pop.text}
-                            </div>
-                          );
-                        })()}
-
-                        <div className="space-y-1.5">
-                          <div className="relative h-2 rounded-full bg-gray-100 overflow-hidden">
-                            <div
-                              className={`absolute inset-y-0 left-0 rounded-full ${stStyle.dot}`}
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                          <div className="flex justify-between text-[11px] text-muted-foreground">
-                            <span>Baseline {formatValueWithUnit(kpi.baselineValue, kpi.unit)}</span>
-                            <span className="font-medium">{Math.round(progress)}% to target</span>
-                          </div>
+                        <div className="mt-3 text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">Period/source:</span>{" "}
+                          {[kpi.dataSourceDate || kpi.lastMeasuredDate || "Period not recorded", kpi.dataSource || "Source not recorded"].join(" · ")}
                         </div>
-
+                        <div className="mt-3"><MetricLinks coverage={annotation} onNavigate={(id) => navigate(`/project/${id}`)} /></div>
+                        <button type="button" className="mt-3 flex w-full justify-center text-muted-foreground" onClick={() => setExpandedKpi(expanded ? null : kpi.id)} aria-expanded={expanded}>
+                          {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                        </button>
                         <AnimatePresence>
-                          {isExpanded && (
-                            <motion.div
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: 'auto' }}
-                              exit={{ opacity: 0, height: 0 }}
-                              className="mt-4 pt-4 border-t space-y-3 overflow-hidden"
-                            >
-                              {kpi.description && (
-                                <p className="text-sm text-muted-foreground leading-relaxed">{kpi.description}</p>
-                              )}
-
-                              {kpi.dataSource && (
-                                <div className="flex items-start gap-2 p-2 bg-blue-50 rounded-lg border border-blue-100">
-                                  <BookOpen size={14} className="text-blue-600 mt-0.5 shrink-0" />
-                                  <div className="text-xs">
-                                    <span className="font-medium text-blue-800">Source: </span>
-                                    <span className="text-blue-700">{kpi.dataSource}</span>
-                                    {kpi.dataSourceDate && (
-                                      <span className="text-blue-500"> ({kpi.dataSourceDate})</span>
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-
-                              {kpi.measurementFrequency && (
-                                <div className="text-xs text-muted-foreground">
-                                  Measured: {kpi.measurementFrequency}
-                                  {kpi.lastMeasuredDate && ` | Last: ${kpi.lastMeasuredDate}`}
-                                </div>
-                              )}
+                          {expanded && (
+                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                              <div className="mt-2 space-y-2 border-t pt-3 text-xs text-muted-foreground">
+                                {kpi.description && <p>{kpi.description}</p>}
+                                <p>Measurement frequency: {kpi.measurementFrequency || "Not recorded"}</p>
+                                <p>Last measured: {kpi.lastMeasuredDate || "Not recorded"}</p>
+                                {annotation.warnings.map((warning) => <p key={warning} className="text-amber-700">Warning: {warning}</p>)}
+                              </div>
                             </motion.div>
                           )}
                         </AnimatePresence>
-
-                        <div className="flex justify-center mt-3 -mb-1 text-gray-300">
-                          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </div>
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -602,12 +495,73 @@ export function KPIAttributionPanel() {
           )}
         </TabsContent>
 
-        <TabsContent value="attribution" className="mt-4">
-          <EmptyStateNoKpis context="attribution" />
+        <TabsContent value="projects" className="mt-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">Showing {visibleProjects.length} of {summary.totalProjects} projects. Related context does not imply project ownership or value attribution.</p>
+          </div>
+          {visibleProjects.map((project) => {
+            const direct = project.directMetricIds.map((id) => kpiById.get(id)).filter(Boolean) as DbKpi[];
+            const related = project.relatedMetricIds.map((id) => kpiById.get(id)).filter(Boolean) as DbKpi[];
+            return (
+              <Card key={project.projectId} className="border-l-4 border-l-slate-300" data-testid={`project-mapping-row-${project.projectId}`}>
+                <CardContent className="p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <button type="button" className="text-left" onClick={() => navigate(`/project/${project.projectId}`)}>
+                      <h3 className="font-semibold text-[var(--color-brand-primary)] hover:underline">{project.projectName}</h3>
+                      <p className="text-xs text-muted-foreground">{project.divisionName}</p>
+                    </button>
+                    <ProjectStatusBadge status={project.deliveryStatus} />
+                  </div>
+                  <div className="mt-4 grid gap-4 md:grid-cols-2">
+                    <div>
+                      <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Direct KPIs ({direct.length})</div>
+                      {direct.length ? direct.map((metric) => <div key={metric.id} className="mb-1 text-sm"><Link2 size={12} className="mr-1 inline" />{metric.name}</div>) : <p className="text-sm text-muted-foreground">No project-owned KPI</p>}
+                    </div>
+                    <div>
+                      <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Related context ({related.length})</div>
+                      {related.length ? related.map((metric) => {
+                        const link = metricCoverage.get(metric.id)?.projectLinks.find((item) => item.projectId === project.projectId && item.basis === "related");
+                        return <div key={metric.id} className="mb-2 text-sm"><div>{metric.name}</div><div className="text-xs text-muted-foreground">{link?.reason}</div></div>;
+                      }) : <p className="text-sm text-muted-foreground">No related business metric context</p>}
+                    </div>
+                  </div>
+                  {project.gaps.length > 0 && <div className="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-800">{project.gaps.join(" · ")}</div>}
+                </CardContent>
+              </Card>
+            );
+          })}
+          {visibleProjects.length === 0 && <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">No projects match the selected filters.</div>}
         </TabsContent>
 
-        <TabsContent value="suggestions" className="mt-4">
-          <EmptyStateNoKpis context="suggestions" />
+        <TabsContent value="gaps" className="mt-4 space-y-4">
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Measurement gaps from recorded coverage</AlertTitle>
+            <AlertDescription>Missing targets, measurements, project ownership, and invalid links are listed without generated suggestions.</AlertDescription>
+          </Alert>
+          {measurementGapMetrics.map((metric) => {
+            const kpi = kpiById.get(metric.metricId);
+            return (
+              <Card key={metric.metricId}>
+                <CardContent className="p-4">
+                  <div className="font-medium">{kpi?.name || metric.metricId}</div>
+                  <div className="mt-1 text-sm text-muted-foreground">{metric.statusReason}</div>
+                  {metric.warnings.map((warning) => <div key={warning} className="mt-1 text-xs text-amber-700">{warning}</div>)}
+                </CardContent>
+              </Card>
+            );
+          })}
+          {visibleProjects.filter((project) => project.gaps.length > 0).map((project) => (
+            <Card key={project.projectId}>
+              <CardContent className="p-4">
+                <button className="font-medium text-[var(--color-brand-primary)] hover:underline" onClick={() => navigate(`/project/${project.projectId}`)}>{project.projectName}</button>
+                {project.gaps.map((gap) => <div key={gap} className="mt-1 text-sm text-muted-foreground">{gap}</div>)}
+              </CardContent>
+            </Card>
+          ))}
+          {measurementGapMetrics.length === 0 && visibleProjects.every((project) => project.gaps.length === 0) && (
+            <div className="rounded-lg border border-dashed p-10 text-center"><CheckCircle2 className="mx-auto mb-2 text-emerald-600" /><p className="text-sm">No recorded measurement or mapping gaps.</p></div>
+          )}
         </TabsContent>
       </Tabs>
     </div>

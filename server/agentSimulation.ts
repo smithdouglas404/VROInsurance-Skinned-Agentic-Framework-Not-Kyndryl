@@ -2,7 +2,17 @@ import { storage, getActiveConfigId } from "./storage";
 import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
 import { db } from "./db";
 import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+
+export function simulationProjectReference(project: { id: string; name: string }) {
+  // Display names are not identifiers. Slugging them creates orphan links and
+  // cannot survive project renames or tenant switches.
+  return { projectId: project.id, projectName: project.name };
+}
+
+export function isModeledSimulationSource(source: string | null | undefined): boolean {
+  return /\b(modeled|simulation|synthetic|demo)\b/i.test(source || "");
+}
 
 // Tenant scoping (Task #121): this module runs as a background simulator
 // driven by `setInterval`, with no Express request context. All
@@ -35,7 +45,7 @@ async function getProjectNames(): Promise<string[]> {
     return cached.names;
   }
   try {
-    const projects = await storage.getProjects();
+    const projects = await storage.getProjects(cfgId);
     if (projects.length > 0) {
       const names = projects.map(p => p.name);
       projectCache.set(cfgId, { names, time: now });
@@ -230,9 +240,10 @@ const DASHBOARD_METRICS = {
 };
 
 async function seedDashboardMetrics(): Promise<void> {
+  const cfgId = await getActiveConfigId();
   const allMetrics = [...DASHBOARD_METRICS.vro, ...DASHBOARD_METRICS.pmo];
   for (const m of allMetrics) {
-    const existing = await db.select().from(vroMetrics).where(eq(vroMetrics.metricKey, m.metricKey)).limit(1);
+    const existing = await db.select().from(vroMetrics).where(and(eq(vroMetrics.configId, cfgId), eq(vroMetrics.metricKey, m.metricKey))).limit(1);
     if (existing.length === 0) {
       await db.insert(vroMetrics).values({
         metricKey: m.metricKey,
@@ -240,7 +251,8 @@ async function seedDashboardMetrics(): Promise<void> {
         value: m.value,
         unit: m.unit,
         color: m.target,
-        source: m.source,
+        source: `Modeled simulation: ${m.source}`,
+        configId: cfgId,
         category: m.category,
         sortOrder: m.sortOrder,
         isActive: true,
@@ -256,10 +268,12 @@ async function updateDashboardMetrics(): Promise<void> {
   if (metricsUpdateCounter % 3 !== 0) return;
 
   const allDefs = [...DASHBOARD_METRICS.vro, ...DASHBOARD_METRICS.pmo];
+  const cfgId = await getActiveConfigId();
   const dbMetrics = await db.select().from(vroMetrics)
-    .where(eq(vroMetrics.isActive, true));
+    .where(and(eq(vroMetrics.configId, cfgId), eq(vroMetrics.isActive, true)));
 
-  const dashMetrics = dbMetrics.filter(m => m.category === 'dashboard-vro' || m.category === 'dashboard-pmo');
+  const dashMetrics = dbMetrics.filter(m => isModeledSimulationSource(m.source) &&
+    (m.category === 'dashboard-vro' || m.category === 'dashboard-pmo'));
 
   for (const metric of dashMetrics) {
     const def = allDefs.find(d => d.metricKey === metric.metricKey);
@@ -275,7 +289,7 @@ async function updateDashboardMetrics(): Promise<void> {
       if (newVal !== currentVal) {
         await db.update(vroMetrics)
           .set({ value: String(newVal), updatedAt: new Date() })
-          .where(eq(vroMetrics.id, metric.id));
+          .where(and(eq(vroMetrics.id, metric.id), eq(vroMetrics.configId, cfgId)));
       }
     }
   }
@@ -361,18 +375,19 @@ async function maybeCreatePendingAlert(): Promise<void> {
   if (pendingAlertCounter % 8 !== 0) return; // Create pending alert every ~96 seconds
   
   const agent = pickRandom(AGENTS);
-  const projectNames = await getProjectNames();
-  const project = pickRandom(projectNames);
-  const alertTemplate = pickRandom(PENDING_ALERTS);
   const cfgId = await getActiveConfigId();
+  const ownedProjects = await storage.getProjects(cfgId);
+  if (!ownedProjects.length) return;
+  const projectRow = pickRandom(ownedProjects);
+  const project = projectRow.name;
+  const alertTemplate = pickRandom(PENDING_ALERTS);
   
   const intervention: InsertIntervention = {
     type: alertTemplate.type,
     severity: alertTemplate.severity as 'critical' | 'high' | 'medium' | 'low',
-    title: `${alertTemplate.title} — ${project}`,
-    description: `${alertTemplate.description} Detected in ${project}.`,
-    projectId: `proj-${project.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-    projectName: project,
+    title: `[Simulation] ${alertTemplate.title} — ${project}`,
+    description: `Modeled planning scenario, not a reported incident: ${alertTemplate.description} Project: ${project}.`,
+    ...simulationProjectReference(projectRow),
     confidence: String((0.75 + Math.random() * 0.2).toFixed(2)),
     suggestedAction: `Review "${alertTemplate.title}" on ${project} and assign an owner to resolve the ${alertTemplate.type} signal`,
     impact: `Potential impact to ${project} delivery`,
@@ -385,7 +400,7 @@ async function maybeCreatePendingAlert(): Promise<void> {
   };
   
   try {
-    await storage.createIntervention(intervention);
+    await storage.scoped(cfgId).createIntervention(intervention);
   } catch (error) {
     console.error('[AgentSimulation] Error creating pending alert:', error);
   }
@@ -397,19 +412,20 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   
   const fullAutonomyAgents = AGENTS.filter(a => a.autonomy === 'full');
   const agent = pickRandom(fullAutonomyAgents);
-  const projectNames = await getProjectNames();
-  const project = pickRandom(projectNames);
+  const cfgId2 = await getActiveConfigId();
+  const ownedProjects = await storage.getProjects(cfgId2);
+  if (!ownedProjects.length) return;
+  const projectRow = pickRandom(ownedProjects);
+  const project = projectRow.name;
   const actionTemplate = pickRandom(SELF_APPROVED_ACTIONS);
   const interventionType = pickRandom(INTERVENTION_TYPES);
   
-  const cfgId2 = await getActiveConfigId();
   const intervention: InsertIntervention = {
     type: interventionType,
     severity: 'low',
-    title: `[Agent Self Approved] ${actionTemplate.action} — ${project}`,
-    description: `${agent.name} autonomously executed this action on ${project} based on continuous monitoring.`,
-    projectId: `proj-${project.toLowerCase().replace(/\s+/g, '-')}`,
-    projectName: project,
+    title: `[Simulation — Agent Self Approved] ${actionTemplate.action} — ${project}`,
+    description: `Modeled planning scenario, not an action performed at the company: ${agent.name} simulated this action on ${project}.`,
+    ...simulationProjectReference(projectRow),
     confidence: String((0.88 + Math.random() * 0.1).toFixed(2)),
     suggestedAction: `${actionTemplate.action} on ${project}`,
     impact: `${actionTemplate.impact} — ${project}`,
@@ -423,7 +439,7 @@ async function maybeCreateSelfApprovedIntervention(): Promise<void> {
   };
   
   try {
-    await storage.createIntervention(intervention);
+    await storage.scoped(cfgId2).createIntervention(intervention);
   } catch (error) {
     console.error('[AgentSimulation] Error creating self-approved intervention:', error);
   }
@@ -445,6 +461,7 @@ async function driftClimateMetrics(): Promise<void> {
     const rows = await db.select().from(climateMetrics).where(eq(climateMetrics.configId, cfgId));
 
     const candidates = rows.filter(r =>
+      isModeledSimulationSource(r.source) &&
       r.value != null &&
       ['headline', 'targets', 'operational'].includes(r.category) &&
       DRIFTABLE_UNITS.test(r.unit || '') &&

@@ -60,3 +60,24 @@ test("mapDivisionKpiToDbKpi tolerates null optional fields", () => {
   assert.equal(m.currentValue, null);
   assert.equal(m.category, "Operational");
 });
+
+test("mapDivisionKpiToDbKpi preserves source period without inventing measurement dates", () => {
+  const d = {
+    id: "k3",
+    divisionId: "d1",
+    name: "Applications",
+    value2023: null,
+    value2024: "4.2M",
+    target2025: "Not disclosed",
+    unit: "applications",
+    trend: "stable",
+    status: null,
+    source: "Annual report; reported current year 2025; target not disclosed.",
+    configId: "cfg",
+    createdAt: new Date(),
+  } as DivisionKpi;
+  const m = mapDivisionKpiToDbKpi(d);
+  assert.equal(m.sourcePeriod, "2025");
+  assert.equal(m.dataSourceDate, null);
+  assert.equal(m.lastMeasuredDate, null);
+});

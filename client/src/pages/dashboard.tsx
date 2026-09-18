@@ -186,6 +186,11 @@ function DashboardContent() {
   const emissionsLabel = emissionsReduction !== null
     ? `${emissionsReduction > 0 ? '-' : ''}${Math.abs(emissionsReduction)}%`
     : '—';
+  const reportedSustainabilityMetrics = climateData?.reportedSustainability?.metrics
+    ? (["giving", "ocean", "responsible-assets"] as const)
+        .map(id => climateData.reportedSustainability.metrics.find((metric: any) => metric.id === id))
+        .filter(Boolean)
+    : [];
 
   // Update page context for Ask PM
   useEffect(() => {
@@ -210,8 +215,8 @@ function DashboardContent() {
         'business-case': 'business-cases',
       };
       setActiveTab(TAB_ALIASES[tabParam] ?? tabParam);
-      // Clean up the URL
-      window.history.replaceState({}, '', '/dashboard');
+      // Keep nested views (such as KPI project mapping) available while their
+      // components mount, and preserve shareable dashboard links.
     }
   }, []);
 
@@ -309,7 +314,13 @@ function DashboardContent() {
 
 
         {/* Tab Content - Navigation handled by sidebar */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-8">
+        <Tabs value={activeTab} onValueChange={(tab) => {
+          setActiveTab(tab);
+          const url = new URL(window.location.href);
+          url.searchParams.set("tab", tab);
+          if (tab !== "kpi-tracking") url.searchParams.delete("kpiView");
+          window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+        }} className="mt-8">
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
             <CollapsibleSection
@@ -618,16 +629,30 @@ function DashboardContent() {
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("sustainability", "sustainability-overview"); } }}
               >
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <Leaf className="h-4 w-4 text-green-600" />
                       <p className="text-xs text-green-700 font-medium">Sustainability</p>
                     </div>
-                    <p className="text-lg font-bold text-green-600">{emissionsLabel}</p>
-                    <p className="text-xs text-green-600">emissions</p>
+                    {reportedSustainabilityMetrics.length > 0 ? (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-3" data-testid="reported-sustainability-summary">
+                        {reportedSustainabilityMetrics.map((metric: any) => (
+                          <div key={metric.id} className="min-w-0 rounded-md border border-green-200 bg-white/70 px-2 py-1.5">
+                            <p className="break-words text-sm font-bold leading-tight text-green-700">{metric.displayValue}</p>
+                            <p className="mt-0.5 text-[11px] font-medium leading-tight text-green-800">{metric.name}</p>
+                            <p className="mt-1 text-[10px] leading-tight text-green-600">{metric.period}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-lg font-bold text-green-600">{emissionsLabel}</p>
+                        <p className="text-xs text-green-600">emissions</p>
+                      </>
+                    )}
                   </div>
-                  <ChevronRight className="h-4 w-4 text-green-400 group-hover:text-green-600 transition-colors" />
+                  <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-green-400 transition-colors group-hover:text-green-600" />
                 </div>
               </div>
               

@@ -26,6 +26,8 @@ import {
   QuotaExhaustedError,
   isQuotaExhausted,
   resetQuotaFlag,
+  askPerplexityDirect,
+  PerplexityAuthenticationError,
 } from '../server/perplexityClient.ts';
 
 // ---------------------------------------------------------------------------
@@ -36,6 +38,20 @@ const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.PERPLEXITY_API_KEY;
 const originalConsoleLog = console.log;
 const originalConsoleError = console.error;
+
+test('interactive scan exposes authentication failure without retries or quota confusion', async () => {
+  let calls = 0;
+  setFetch(async () => {
+    calls++;
+    return jsonResponse({ error: { message: "Invalid API key provided", type: "invalid_api_key", code: 401 } }, { status: 401 });
+  });
+  await assert.rejects(
+    askPerplexityDirect("Test scan", "Return source-backed research", { timeoutMs: 12000, maxRetries: 0, reportAuthErrors: true }),
+    PerplexityAuthenticationError,
+  );
+  assert.equal(calls, 1);
+  assert.equal(isQuotaExhausted(), false);
+});
 
 type FetchImpl = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 

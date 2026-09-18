@@ -49,3 +49,18 @@ dedupe by upstream->downstream pair (and reverse), write through
 `storage.scoped(configId)`, and wire it into the observability apply/reconcile
 paths so new + replayed tenants self-heal. Curated/well-connected seeds are a
 natural no-op.
+
+# Operational selections must retain related data
+
+Do not fix broad highlighting by reducing operational scope to directly owned
+services. Preserve recorded transitive dependencies and shared services across
+projects; selection must follow those relationships without rewriting them.
+
+**Why:** densification combined with endpoint-based highlighting made cyclic
+graphs appear universally affected. A direct-only redesign would hide legitimate
+cross-project incident relationships rather than repair the selection.
+
+**How to apply:** distinguish traversal highlights from recorded incident severity.
+Use the same related-service scope for severity counts and their incident details,
+and retain a direct/dependency breakdown. A dense graph alone is not evidence that
+every connection represents a separate active incident.

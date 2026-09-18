@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/formatters";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
+import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 
 interface ImpactedMetric {
   id: string;
@@ -126,15 +127,6 @@ function MetricChip({ m }: { m: ImpactedMetric }) {
   );
 }
 
-const PROJECT_STATUS_DOT: Record<string, string> = {
-  "on-track": "bg-emerald-500",
-  active: "bg-emerald-500",
-  completed: "bg-blue-500",
-  planning: "bg-slate-400",
-  "at-risk": "bg-amber-500",
-  critical: "bg-red-500",
-};
-
 function StreamProjectList({ streamId, projects }: { streamId: string; projects: StreamProject[] }) {
   if (projects.length === 0) {
     return (
@@ -154,11 +146,15 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
           data-testid={`vs-project-link-${p.id}`}
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", PROJECT_STATUS_DOT[p.status] || "bg-slate-400")} />
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[9px] uppercase tracking-wide text-slate-400">{p.status}</span>
+            <ProjectStatusBadge
+              status={p.status}
+              showLabel={false}
+              className="px-1.5 py-0 text-[9px]"
+              data-testid={`vs-project-status-${p.id}`}
+            />
             <ExternalLink className="h-2.5 w-2.5 text-slate-300 group-hover:text-slate-500" />
           </div>
         </Link>

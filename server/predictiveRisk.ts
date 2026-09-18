@@ -31,12 +31,16 @@ export interface ProjectImpact {
   exposureLevel: "critical" | "high" | "medium" | "low";
   upstreamServices: Array<{ id: string; name: string; tier: string; status: string | null }>;
   openIncidentCount: number;
+  directIncidentCount: number;
+  dependencyIncidentCount: number;
   failingGateCount: number;
   rationale: string;
   recommendedActions: string[];
   // Detailed evidence so the project-detail page can SHOW the SEV / deploy-gate
   // signals that AIOps surfaced — not just counts.
   openIncidents: Array<{ id: string; serviceId: string | null; serviceName: string | null; severity: string | null; title: string; status: string | null; startedAt: string | null }>;
+  directIncidents: Array<{ id: string; serviceId: string | null; serviceName: string | null; severity: string | null; title: string; status: string | null; startedAt: string | null }>;
+  dependencyIncidents: Array<{ id: string; serviceId: string | null; serviceName: string | null; severity: string | null; title: string; status: string | null; startedAt: string | null }>;
   blockedGates: Array<{ id: string; serviceId: string | null; serviceName: string | null; changeRef: string | null; decision: string | null; riskScore: number | null; createdAt: string | null }>;
 }
 
@@ -59,45 +63,46 @@ async function loadSnapshot(configId: string): Promise<TenantSnapshot> {
   return { services, deps, incidents, gates, projects };
 }
 
-// Walk dependency graph downstream from a root service. Returns the set of
-// downstream service ids reachable in `maxHops` hops.
-function downstreamOf(rootId: string, deps: ServiceDependency[], maxHops = 4): Set<string> {
+// Cycle-safe, unbounded dependency closure. A fixed hop cap silently drops
+// real transitive relationships in larger service graphs.
+function downstreamOf(rootId: string, deps: ServiceDependency[]): Set<string> {
   const out = new Set<string>();
-  let frontier = new Set<string>([rootId]);
-  for (let h = 0; h < maxHops; h++) {
-    const next = new Set<string>();
-    for (const id of frontier) {
-      for (const d of deps) {
-        if (d.upstreamId === id && !out.has(d.downstreamId) && d.downstreamId !== rootId) {
-          out.add(d.downstreamId);
-          next.add(d.downstreamId);
-        }
+  const visited = new Set<string>([rootId]);
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const d of deps) {
+      if (d.upstreamId === id && !visited.has(d.downstreamId)) {
+        visited.add(d.downstreamId);
+        out.add(d.downstreamId);
+        queue.push(d.downstreamId);
       }
     }
-    if (next.size === 0) break;
-    frontier = next;
   }
   return out;
 }
 
 // Walk dependency graph upstream from a service to find all services it depends on.
-function upstreamOf(rootId: string, deps: ServiceDependency[], maxHops = 4): Set<string> {
+function upstreamOf(rootId: string, deps: ServiceDependency[]): Set<string> {
   const out = new Set<string>();
-  let frontier = new Set<string>([rootId]);
-  for (let h = 0; h < maxHops; h++) {
-    const next = new Set<string>();
-    for (const id of frontier) {
-      for (const d of deps) {
-        if (d.downstreamId === id && !out.has(d.upstreamId) && d.upstreamId !== rootId) {
-          out.add(d.upstreamId);
-          next.add(d.upstreamId);
-        }
+  const visited = new Set<string>([rootId]);
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const d of deps) {
+      if (d.downstreamId === id && !visited.has(d.upstreamId)) {
+        visited.add(d.upstreamId);
+        out.add(d.upstreamId);
+        queue.push(d.upstreamId);
       }
     }
-    if (next.size === 0) break;
-    frontier = next;
   }
   return out;
+}
+
+function isActiveIncident(incident: Incident): boolean {
+  return incident.resolvedAt == null
+    && (incident.status ?? "").trim().toLowerCase() !== "resolved";
 }
 
 export async function computeEarlyWarnings(configId: string): Promise<EarlyWarning[]> {
@@ -171,7 +176,7 @@ export async function computeEarlyWarnings(configId: string): Promise<EarlyWarni
       const t = i.startedAt ? new Date(i.startedAt).getTime() : 0;
       return now - t <= windowHours * HOUR;
     });
-    const openOnSvc = recent.filter(i => i.status !== "resolved");
+    const openOnSvc = recent.filter(isActiveIncident);
     if (recent.length >= 2 || openOnSvc.length >= 1) {
       const sev1or2 = recent.some(i => i.severity === "sev1" || i.severity === "sev2");
       warnings.push({
@@ -212,7 +217,7 @@ export async function computeEarlyWarnings(configId: string): Promise<EarlyWarni
     }
 
     // Signal 4: critical upstream of this service is degraded/down
-    const upstream = upstreamOf(s.id, deps, 2);
+    const upstream = upstreamOf(s.id, deps);
     for (const upId of upstream) {
       const up = svcById.get(upId);
       if (!up || (up.status !== "down" && up.status !== "degraded")) continue;
@@ -262,6 +267,7 @@ export async function computeProjectImpact(configId: string, projectId?: string)
     // their full upstream dependency cone — these are all the moving parts
     // whose health affects this project.
     const directSvcs = services.filter(s => s.projectId === p.id);
+    const directSvcIds = new Set(directSvcs.map(s => s.id));
     const allSvcIds = new Set<string>();
     for (const s of directSvcs) {
       allSvcIds.add(s.id);
@@ -274,7 +280,13 @@ export async function computeProjectImpact(configId: string, projectId?: string)
 
     const upstreamServices = Array.from(allSvcIds).map(id => svcById.get(id)).filter(Boolean) as Service[];
 
-    const openIncidents = incidents.filter(i => i.serviceId && allSvcIds.has(i.serviceId) && i.status !== "resolved");
+    const openIncidents = incidents.filter(i =>
+      i.serviceId && allSvcIds.has(i.serviceId) && isActiveIncident(i)
+    );
+    const directIncidents = openIncidents.filter(i => i.serviceId && directSvcIds.has(i.serviceId));
+    const dependencyIncidents = openIncidents.filter(i =>
+      i.serviceId && !directSvcIds.has(i.serviceId)
+    );
     const failingGates = gates.filter(g => g.serviceId && allSvcIds.has(g.serviceId) && (g.decision === "block" || g.decision === "hold"));
     const degraded = upstreamServices.filter(s => s.status === "degraded" || s.status === "down");
 
@@ -311,10 +323,13 @@ export async function computeProjectImpact(configId: string, projectId?: string)
 
     const rationale = score === 0
       ? `${upstreamServices.length} upstream service(s) all healthy.`
-      : `${degraded.length} degraded service(s), ${openIncidents.length} open incident(s), ${failingGates.length} blocked gate(s) across ${upstreamServices.length} upstream services.`;
+      : `${degraded.length} degraded service(s), ${openIncidents.length} related open incident(s) (${directIncidents.length} direct, ${dependencyIncidents.length} dependency), ${failingGates.length} blocked gate(s) across ${upstreamServices.length} services.`;
 
     const sevRank: Record<string, number> = { sev1: 3, sev2: 2, sev3: 1 };
     const sortedIncidents = [...openIncidents].sort((a, b) =>
+      (sevRank[b.severity ?? ''] ?? 0) - (sevRank[a.severity ?? ''] ?? 0)
+    );
+    const sortedDependencyIncidents = [...dependencyIncidents].sort((a, b) =>
       (sevRank[b.severity ?? ''] ?? 0) - (sevRank[a.severity ?? ''] ?? 0)
     );
     const sortedGates = [...failingGates].sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0));
@@ -327,10 +342,12 @@ export async function computeProjectImpact(configId: string, projectId?: string)
       exposureLevel: exposure,
       upstreamServices: upstreamServices.map(s => ({ id: s.id, name: s.name, tier: s.tier, status: s.status })),
       openIncidentCount: openIncidents.length,
+      directIncidentCount: directIncidents.length,
+      dependencyIncidentCount: dependencyIncidents.length,
       failingGateCount: failingGates.length,
       rationale,
       recommendedActions: recommended,
-      openIncidents: sortedIncidents.slice(0, 10).map(i => ({
+      openIncidents: sortedIncidents.map(i => ({
         id: i.id,
         serviceId: i.serviceId ?? null,
         serviceName: i.serviceId ? (svcById.get(i.serviceId)?.name ?? null) : null,
@@ -339,7 +356,25 @@ export async function computeProjectImpact(configId: string, projectId?: string)
         status: i.status ?? null,
         startedAt: i.startedAt ? new Date(i.startedAt).toISOString() : null,
       })),
-      blockedGates: sortedGates.slice(0, 10).map(g => ({
+      directIncidents: sortedIncidents.filter(i => i.serviceId && directSvcIds.has(i.serviceId)).map(i => ({
+        id: i.id,
+        serviceId: i.serviceId ?? null,
+        serviceName: i.serviceId ? (svcById.get(i.serviceId)?.name ?? null) : null,
+        severity: i.severity ?? null,
+        title: i.title,
+        status: i.status ?? null,
+        startedAt: i.startedAt ? new Date(i.startedAt).toISOString() : null,
+      })),
+      dependencyIncidents: sortedDependencyIncidents.map(i => ({
+        id: i.id,
+        serviceId: i.serviceId ?? null,
+        serviceName: i.serviceId ? (svcById.get(i.serviceId)?.name ?? null) : null,
+        severity: i.severity ?? null,
+        title: i.title,
+        status: i.status ?? null,
+        startedAt: i.startedAt ? new Date(i.startedAt).toISOString() : null,
+      })),
+      blockedGates: sortedGates.map(g => ({
         id: g.id,
         serviceId: g.serviceId ?? null,
         serviceName: g.serviceId ? (svcById.get(g.serviceId)?.name ?? null) : null,

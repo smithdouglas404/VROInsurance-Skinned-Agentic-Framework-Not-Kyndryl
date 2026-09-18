@@ -92,6 +92,8 @@ export interface BlastRadius {
   rootServiceId: string;
   rootServiceName: string;
   affected: BlastRadiusNode[];
+  /** BFS first-reach edges used to explain propagation; not every induced graph edge. */
+  propagationEdges?: Array<{ upstreamId: string; downstreamId: string }>;
   totals: { services: number; users: number; revenuePerHour: number; criticalCount: number };
 }
 
@@ -124,19 +126,30 @@ export function computeBlastRadius(
   }
   // BFS: who depends (transitively) on root? edge: upstream -> downstream
   // i.e. when `root` (upstream) breaks, every `downstream` is affected.
-  const visited = new Map<string, { hops: number; edgeCrit: number }>();
+  // Seed with the root so a cycle can never report the initiating service as
+  // affected. Edges with endpoints outside servicesIn are intentionally ignored.
+  const visited = new Map<string, { hops: number; edgeCrit: number }>([
+    [root.id, { hops: 0, edgeCrit: 1.0 }],
+  ]);
+  const propagationEdges: Array<{ upstreamId: string; downstreamId: string }> = [];
   const queue: Array<{ id: string; hops: number; carriedCrit: number }> = [{ id: root.id, hops: 0, carriedCrit: 1.0 }];
   while (queue.length) {
     const cur = queue.shift()!;
-    const out = deps.filter(d => d.upstreamId === cur.id);
+    const out = deps
+      .filter(d => d.upstreamId === cur.id && byId.has(d.downstreamId))
+      .sort((a, b) =>
+        a.downstreamId.localeCompare(b.downstreamId)
+        || a.id.localeCompare(b.id));
     for (const e of out) {
       if (visited.has(e.downstreamId)) continue;
       const crit = CRIT_WEIGHT[(e.criticality as string) || 'medium'] ?? 0.4;
       const carried = cur.carriedCrit * crit;
       visited.set(e.downstreamId, { hops: cur.hops + 1, edgeCrit: carried });
+      propagationEdges.push({ upstreamId: e.upstreamId, downstreamId: e.downstreamId });
       queue.push({ id: e.downstreamId, hops: cur.hops + 1, carriedCrit: carried });
     }
   }
+  visited.delete(root.id);
   const affected: BlastRadiusNode[] = [];
   for (const [id, meta] of visited) {
     const s = byId.get(id);
@@ -158,7 +171,7 @@ export function computeBlastRadius(
     }),
     { services: 0, users: 0, revenuePerHour: 0, criticalCount: 0 },
   );
-  return { rootServiceId: root.id, rootServiceName: root.name, affected, totals };
+  return { rootServiceId: root.id, rootServiceName: root.name, affected, propagationEdges, totals };
 }
 
 // ── Pre-deployment gate ────────────────────────────────────────────────────

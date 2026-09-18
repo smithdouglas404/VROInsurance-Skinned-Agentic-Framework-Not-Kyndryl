@@ -28,3 +28,10 @@ it self-corrected once the realism pass projected realistic health.
   stored value) rather than inventing a band. `rejected` cases stay high by policy.
 - A correct portfolio shows a SPREAD of risk bands (low/medium/high), not all-high.
   Validated on Chubb: 6/6 high → 2 high / 2 medium / 2 low.
+
+## Status and priority in project navigation
+Show delivery status and priority as separately labeled measures on project lists and details. Preserve lifecycle labels such as Planning and Completed rather than forcing every project into a risk label; unknown status is not evidence of either good or poor health.
+
+**Why:** an at-risk project displayed a prominent, unlabeled Medium priority badge on its detail page, making the status appear to change after clicking through. Planning projects also fell into a catch-all Critical display.
+
+**How to apply:** use the stored delivery status consistently across navigation surfaces, without changing that record just to match priority or card styling. Status colors should not be taken from priority.

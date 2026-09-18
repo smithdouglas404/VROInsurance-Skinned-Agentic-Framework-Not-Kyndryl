@@ -298,14 +298,15 @@ function parseConfig(raw: any): CompanyConfig {
 }
 
 const CompanyConfigContext = createContext<CompanyConfig>(DEFAULT_COMPANY_CONFIG);
+const CompanyConfigResolvedContext = createContext(false);
 
 export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const { data: activeConfig } = useQuery({
+  const { data: activeConfig, isSuccess: isConfigResolved } = useQuery({
     queryKey: ["/api/white-label/active"],
     queryFn: async () => {
       const res = await fetch("/api/white-label/active");
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error("Failed to resolve active company configuration");
       return res.json();
     },
     staleTime: 30000,
@@ -321,6 +322,7 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   // resolves the per-request tenant instead of falling back to global state.
   const prevTenantId = useRef<string | null>(null);
   useEffect(() => {
+    if (!isConfigResolved) return;
     setActiveConfigIdHeader(config.id || null);
     if (prevTenantId.current !== null && prevTenantId.current !== config.id) {
       queryClient.invalidateQueries({
@@ -331,7 +333,7 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
       });
     }
     prevTenantId.current = config.id;
-  }, [config.id, queryClient]);
+  }, [config.id, isConfigResolved, queryClient]);
 
   useEffect(() => {
     setCompanySlugForStorage(config.companySlug);
@@ -366,9 +368,11 @@ export function CompanyConfigProvider({ children }: { children: ReactNode }) {
   }, [config.companyName, config.faviconUrl, config.isDefault]);
 
   return (
-    <CompanyConfigContext.Provider value={config}>
-      {children}
-    </CompanyConfigContext.Provider>
+    <CompanyConfigResolvedContext.Provider value={isConfigResolved}>
+      <CompanyConfigContext.Provider value={config}>
+        {children}
+      </CompanyConfigContext.Provider>
+    </CompanyConfigResolvedContext.Provider>
   );
 }
 
@@ -384,6 +388,11 @@ export function getCurrencySymbol(currency: string): string {
 export function useCompanyConfig(): CompanyConfig & { currencySymbol: string } {
   const config = useContext(CompanyConfigContext);
   return { ...config, currencySymbol: getCurrencySymbol(config.currency) };
+}
+
+/** True only after the active tenant (including a real default tenant) has resolved. */
+export function useCompanyConfigResolved(): boolean {
+  return useContext(CompanyConfigResolvedContext);
 }
 
 export { DEFAULT_COMPANY_CONFIG };

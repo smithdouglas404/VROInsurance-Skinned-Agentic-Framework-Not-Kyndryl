@@ -45,6 +45,7 @@ import { RealWorldForcesPanel } from "@/components/RealWorldForcesPanel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -63,12 +64,6 @@ interface Task { id: string; name: string; description?: string; status?: string
 interface Milestone { id: string; name: string; targetDate?: string; status?: string; [key: string]: any; }
 interface Resource { id: string; name: string; role?: string; allocation?: number; [key: string]: any; }
 interface Dependency { id: string; name?: string; type?: string; status?: string; targetProjectName?: string; [key: string]: any; }
-
-const statusColors: Record<string, string> = {
-  green: 'bg-green-500',
-  amber: 'bg-amber-500',
-  red: 'bg-red-500'
-};
 
 const priorityColors: Record<string, string> = {
   critical: 'bg-red-600 text-white',
@@ -488,14 +483,13 @@ export default function ProjectDetailPage() {
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div className="flex-1">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-2xl font-bold text-gray-900" data-testid="text-project-name">
                   {project.name}
                 </h1>
-                <div className={`w-3 h-3 rounded-full ${statusColors[project.status]}`} aria-hidden="true" />
-                <span className="sr-only">Status: {project.status}</span>
-                <Badge className={priorityColors[project.priority]}>
-                  {project.priority.toUpperCase()}
+                <ProjectStatusBadge status={project.status} data-testid="badge-project-status" />
+                <Badge className={priorityColors[project.priority] ?? "bg-slate-100 text-slate-700"} data-testid="badge-project-priority">
+                  Priority: {project.priority ? project.priority.charAt(0).toUpperCase() + project.priority.slice(1) : "Not Set"}
                 </Badge>
                 <Badge variant="outline" className="border-purple-500 text-purple-700">
                   {stageLabels[project.safeStage]}

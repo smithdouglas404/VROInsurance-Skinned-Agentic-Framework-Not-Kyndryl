@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback, type JSX } from "react";
+import { useEffect, useState, useCallback, useRef, type JSX } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { tenantFetch } from "@/lib/queryClient";
 import {
   Globe2,
   Loader2,
@@ -42,6 +43,10 @@ interface ExternalForcesPayload {
   summary: string;
   forces: ExternalForce[];
   citations: string[];
+  mode: "live" | "saved-research" | "unavailable";
+  liveStatus: "ready" | "not-configured" | "temporarily-unavailable" | "quota-exhausted";
+  notice?: string;
+  stale?: boolean;
   error?: string;
 }
 
@@ -115,26 +120,60 @@ function timeAgo(iso: string): string {
 export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
   const [data, setData] = useState<ExternalForcesPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const activeController = useRef<AbortController | null>(null);
 
   const load = useCallback(async (refresh = false) => {
+    const sequence = ++requestSequence.current;
+    activeController.current?.abort();
+    const controller = new AbortController();
+    activeController.current = controller;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 35_000);
+
     setLoading(true);
+    setRefreshing(refresh);
     setError(null);
+    if (!refresh) setData(null);
     try {
       const url = `/api/projects/${encodeURIComponent(projectId)}/external-forces${refresh ? "?refresh=1" : ""}`;
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const r = await tenantFetch(url, { signal: controller.signal });
+      if (!r.ok) {
+        const detail = await r.text();
+        throw new Error(detail || `Request failed (${r.status})`);
+      }
       const json: ExternalForcesPayload = await r.json();
+      if (sequence !== requestSequence.current) return;
       setData(json);
       if (json.error) setError(json.error);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load");
+    } catch (e: unknown) {
+      if (sequence !== requestSequence.current || (controller.signal.aborted && !timedOut)) return;
+      setError(timedOut
+        ? "The live scan did not respond within 35 seconds. Previously loaded source context is still shown."
+        : e instanceof Error ? e.message : "The external-forces request failed.");
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeout);
+      if (sequence === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+        if (activeController.current === controller) activeController.current = null;
+      }
     }
   }, [projectId]);
 
-  useEffect(() => { load(false); }, [load]);
+  useEffect(() => {
+    load(false);
+    return () => {
+      requestSequence.current += 1;
+      activeController.current?.abort();
+      activeController.current = null;
+    };
+  }, [load]);
 
   // Group by category, severity-ordered
   const groups: Record<string, ExternalForce[]> = {};
@@ -153,6 +192,24 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
     return acc;
   }, { critical: 0, high: 0, medium: 0, low: 0, positive: 0 }) || { critical: 0, high: 0, medium: 0, low: 0, positive: 0 };
 
+  const mode = data?.mode;
+  const isSavedResearch = mode === "saved-research";
+  const isUnavailable = mode === "unavailable";
+  const liveNotConfigured = data?.liveStatus === "not-configured";
+  const statusWarning = error || data?.notice || (
+    data?.liveStatus === "not-configured"
+      ? "A live news provider has not been configured. Saved source context may still be available."
+      : data?.liveStatus === "quota-exhausted"
+      ? "Live news scanning is unavailable because the provider quota is exhausted."
+      : data?.liveStatus === "temporarily-unavailable"
+        ? "Live news scanning is temporarily unavailable."
+        : isUnavailable
+          ? "Live external-forces coverage is unavailable. This does not mean that no external forces exist."
+        : data?.stale
+          ? "The source context shown may be out of date."
+          : null
+  );
+
   return (
     <Card className="border-purple-200 bg-gradient-to-br from-purple-50/50 to-white" data-testid="real-world-forces-panel">
       <CardHeader className="pb-3">
@@ -165,11 +222,17 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
               Real-World Forces
               <Badge variant="outline" className="text-xs bg-white">
                 <Sparkles className="h-3 w-3 mr-1 text-purple-600" />
-                Live AI scan
+                {!mode ? "External forces context" : isSavedResearch ? "Saved source context" : isUnavailable ? "Live scan unavailable" : "Live external forces scan"}
               </Badge>
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              Current events from the last 90 days that could impact this programme — sourced from web research across regulators, news, and industry analysts.
+              {!mode
+                ? "Loading the available external-forces context for this programme."
+                : isSavedResearch
+                ? "Reported initiative context with proposed planning implications. This is not a live external-forces scan and does not indicate current-events coverage or a known incident."
+                : isUnavailable
+                  ? "Live external-forces coverage is currently unavailable; no conclusion about current external forces can be drawn."
+                  : "Current events that could impact this programme, sourced from live web research across regulators, news, and industry analysts."}
             </p>
             {data && (
               <div className="flex items-center gap-2 mt-2 flex-wrap text-xs">
@@ -184,11 +247,11 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
               variant="outline"
               size="sm"
               onClick={() => load(true)}
-              disabled={loading}
+              disabled={loading || liveNotConfigured}
               data-testid="button-refresh-forces"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-              Refresh
+              {liveNotConfigured ? "Live scan not configured" : "Refresh live scan"}
             </Button>
             {data && (
               <p className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -204,18 +267,28 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
         {loading && !data && (
           <div className="py-12 text-center">
             <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin text-purple-600" />
-            <p className="text-sm text-muted-foreground">Scanning current events impacting this programme…</p>
-            <p className="text-xs text-muted-foreground mt-1">This usually takes 15–30 seconds.</p>
+            <p className="text-sm text-muted-foreground">
+              {refreshing ? "Checking live news sources…" : "Retrieving saved source context…"}
+            </p>
           </div>
         )}
 
-        {error && !loading && (!data || data.forces.length === 0) && (
+        {loading && data && (
+          <div className="flex items-center gap-2 rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs text-purple-800">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {refreshing ? "Checking live news sources…" : "Retrieving saved source context…"}
+          </div>
+        )}
+
+        {statusWarning && !loading && (
           <div className="p-4 rounded-lg border border-amber-200 bg-amber-50">
             <div className="flex items-start gap-2">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-sm font-medium text-amber-900">External-force scan unavailable</p>
-                <p className="text-xs text-amber-800 mt-1">{error}. Try refreshing — the AI research service may be temporarily rate-limited.</p>
+                <p className="text-sm font-medium text-amber-900">
+                  {liveNotConfigured ? "Live scan not configured" : "Live external-forces coverage notice"}
+                </p>
+                <p className="text-xs text-amber-800 mt-1">{statusWarning}</p>
               </div>
             </div>
           </div>
@@ -225,12 +298,14 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
           <>
             {data.summary && (
               <div className="p-3 rounded-lg bg-white border border-purple-200">
-                <p className="text-xs font-semibold text-purple-900 uppercase tracking-wide mb-1">Executive briefing</p>
+                <p className="text-xs font-semibold text-purple-900 uppercase tracking-wide mb-1">
+                  {isSavedResearch ? "Saved initiative context" : "Executive briefing"}
+                </p>
                 <p className="text-sm text-slate-700 leading-relaxed">{data.summary}</p>
               </div>
             )}
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+            {!isSavedResearch && <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
               {(["critical", "high", "medium", "low", "positive"] as Severity[]).map(sev => {
                 const s = SEV_STYLES[sev];
                 return (
@@ -244,7 +319,7 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
                   </div>
                 );
               })}
-            </div>
+            </div>}
 
             <div className="space-y-4">
               {Object.entries(groups).map(([cat, forces]) => (
@@ -266,7 +341,9 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
                           <div className="flex items-start justify-between gap-2 mb-1.5">
                             <h5 className="text-sm font-semibold flex-1 leading-snug">{f.headline}</h5>
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <Badge className={`text-[10px] ${s.badge}`} variant="outline">{s.label}</Badge>
+                              <Badge className={`text-[10px] ${s.badge}`} variant="outline">
+                                {isSavedResearch ? "Planning assessment" : s.label}
+                              </Badge>
                             </div>
                           </div>
                           {f.summary && (
@@ -274,7 +351,9 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
                           )}
                           {f.impact && (
                             <div className="p-2 rounded bg-white/70 border border-slate-200 mb-2">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">Programme impact</p>
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-0.5">
+                                {isSavedResearch ? "Proposed programme implication" : "Programme impact"}
+                              </p>
                               <p className="text-xs text-slate-800 leading-relaxed">{f.impact}</p>
                             </div>
                           )}
@@ -329,7 +408,7 @@ export function RealWorldForcesPanel({ projectId }: { projectId: string }) {
           </>
         )}
 
-        {data && data.forces.length === 0 && !loading && !error && (
+        {data && data.forces.length === 0 && !loading && !statusWarning && !isUnavailable && (
           <div className="py-8 text-center">
             <Globe2 className="h-12 w-12 mx-auto mb-3 text-slate-300" />
             <p className="text-sm text-muted-foreground">No material external forces detected for this programme right now.</p>

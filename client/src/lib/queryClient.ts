@@ -54,7 +54,9 @@ function tenantHeaders(base?: Record<string, string>): Record<string, string> {
 export function tenantFetch(url: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const existing = new Headers(init.headers);
   const id = resolveOutboundTenantId();
-  if (id) existing.set("x-config-id", id);
+  // An explicitly scoped request must keep the tenant represented by its
+  // query key, even while the provider is publishing a newly selected tenant.
+  if (id && !existing.has("x-config-id")) existing.set("x-config-id", id);
   return fetch(url, { ...init, headers: existing, credentials: init.credentials ?? "include" });
 }
 

@@ -7,6 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ShieldCheck, ShieldAlert, ShieldX, Loader2, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import { useState } from "react";
 import { AgentDialoguePanel } from "@/components/AgentDialoguePanel";
+import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 
 interface DeployGate {
   id: string;
@@ -28,16 +30,33 @@ const SIGNAL_ICON = {
   warn: <AlertTriangle className="h-4 w-4 text-amber-600" />,
   fail: <XCircle className="h-4 w-4 text-rose-600" />,
 };
-export function PreDeployGateCard({ projectId, projectName }: { projectId: string; projectName?: string }) {
+export function PreDeployGateCard({
+  projectId,
+  projectName,
+  configId,
+  configResolved = true,
+}: {
+  projectId: string;
+  projectName?: string;
+  configId?: string;
+  configResolved?: boolean;
+}) {
   const qc = useQueryClient();
+  const companyConfig = useCompanyConfig();
+  const companyConfigResolved = useCompanyConfigResolved();
+  const effectiveConfigId = configId || companyConfig.id;
+  const effectiveConfigResolved = configId ? configResolved : companyConfigResolved;
   const [changeRef, setChangeRef] = useState<string>(`PR-${Math.floor(Math.random() * 9000 + 1000)}`);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
 
   const { data, isLoading } = useQuery<{ gate: DeployGate | null }>({
-    queryKey: ["/api/observability/deploy-gates/project", projectId, "latest"],
+    queryKey: ["/api/observability/deploy-gates/project", effectiveConfigId, projectId, "latest"],
+    enabled: effectiveConfigResolved && !!effectiveConfigId,
     queryFn: async () => {
-      const r = await fetch(`/api/observability/deploy-gates/project/${projectId}/latest`);
+      const r = await tenantFetch(`/api/observability/deploy-gates/project/${projectId}/latest`, {
+        headers: { "x-config-id": effectiveConfigId },
+      });
       if (!r.ok) return { gate: null };
       return r.json();
     },
@@ -49,22 +68,22 @@ export function PreDeployGateCard({ projectId, projectName }: { projectId: strin
     mutationFn: async () => {
       const ref = `PR-${Math.floor(Math.random() * 9000 + 1000)}`;
       setChangeRef(ref);
-      const r = await fetch("/api/observability/simulate-deploy", {
-        method: "POST", headers: { "content-type": "application/json" },
+      const r = await tenantFetch("/api/observability/simulate-deploy", {
+        method: "POST", headers: { "content-type": "application/json", "x-config-id": effectiveConfigId },
         body: JSON.stringify({ projectId, changeRef: ref }),
       });
       if (!r.ok) throw new Error("Failed to evaluate gate");
       return r.json();
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/observability/deploy-gates/project", projectId, "latest"] });
+      qc.invalidateQueries({ queryKey: ["/api/observability/deploy-gates/project", effectiveConfigId, projectId, "latest"] });
     },
   });
 
   const override = useMutation({
     mutationFn: async () => {
-      const r = await fetch(`/api/observability/deploy-gates/${gate!.id}/override`, {
-        method: "POST", headers: { "content-type": "application/json" },
+      const r = await tenantFetch(`/api/observability/deploy-gates/${gate!.id}/override`, {
+        method: "POST", headers: { "content-type": "application/json", "x-config-id": effectiveConfigId },
         body: JSON.stringify({ reason: overrideReason, decision: 'proceed' }),
       });
       if (!r.ok) throw new Error("Failed to record override");
@@ -73,7 +92,7 @@ export function PreDeployGateCard({ projectId, projectName }: { projectId: strin
     onSuccess: () => {
       setOverrideOpen(false);
       setOverrideReason("");
-      qc.invalidateQueries({ queryKey: ["/api/observability/agent-messages", `gate:${gate?.id}`] });
+      qc.invalidateQueries({ queryKey: ["/api/observability/agent-messages", effectiveConfigId, `gate:${gate?.id}`] });
     },
   });
 

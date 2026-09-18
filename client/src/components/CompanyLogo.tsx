@@ -54,7 +54,7 @@ export function CompanyLogo({ size = "md", className = "" }: CompanyLogoProps) {
         <img
           src={logoUrl}
           alt={`${companyName} logo`}
-          style={{ height: imgHeights[size] }}
+          style={{ height: imgHeights[size] * (companyName.trim().toLowerCase() === "pacific life" ? 0.75 : 1) }}
           className="w-auto object-contain"
           data-testid="img-corporate-logo"
         />

@@ -2,6 +2,8 @@ import { generateObject } from "ai";
 import { getAnthropic } from "./aiModels";
 import { z } from "zod";
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
+import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -56,7 +58,7 @@ const ExecutiveInsightSchema = z.object({
   })).min(1).max(6)
 });
 
-interface ExecutiveInsight {
+export interface ExecutiveInsight {
   headline: string;
   portfolioHealth: 'green' | 'amber' | 'red';
   healthSummary: string;
@@ -87,6 +89,7 @@ interface ExecutiveInsight {
     delta: string;
   }>;
   generatedAt: string;
+  reStrategyBrief?: ReStrategyBrief;
 }
 
 const cachedInsights: Map<string, { insight: ExecutiveInsight; timestamp: number }> = new Map();
@@ -134,7 +137,7 @@ async function saveToDatabase(insight: ExecutiveInsight, configId: string): Prom
   }
 }
 
-async function buildExecutiveContext(): Promise<string> {
+async function buildExecutiveContext(configId: string): Promise<string> {
   console.log('[ExecutiveInsights] Building context from database...');
   const ctxStart = Date.now();
   const [
@@ -147,14 +150,14 @@ async function buildExecutiveContext(): Promise<string> {
     vroMetrics,
     companyData
   ] = await Promise.all([
-    storage.getStrategicThemes(),
-    storage.getValueStreams(),
-    storage.getEpics(),
-    storage.getArts(),
-    storage.getDivisions(),
-    storage.getProjects(),
-    storage.getVroMetrics(),
-    storage.getCompanyOverview()
+    storage.getStrategicThemes(undefined, configId),
+    storage.getValueStreams(undefined, configId),
+    storage.getEpics(undefined, undefined, configId),
+    storage.getArts(undefined, configId),
+    storage.getDivisions(configId),
+    storage.getProjects(configId),
+    storage.getVroMetrics(undefined, configId),
+    storage.getCompanyOverview(configId)
   ]);
 
   const divisionResults = await Promise.all(
@@ -271,15 +274,21 @@ ${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionI
   return context;
 }
 
-export async function generateExecutiveInsights(forceRefresh = false): Promise<ExecutiveInsight> {
-  const configId = await getActiveConfigId();
+async function attachReStrategyBrief(insight: ExecutiveInsight, configId: string): Promise<ExecutiveInsight> {
+  const companyOverview = await storage.getCompanyOverview(configId);
+  const reStrategyBrief = buildReStrategyBrief(configId, companyOverview?.companyName || "the company");
+  return reStrategyBrief ? { ...insight, reStrategyBrief } : insight;
+}
+
+export async function generateExecutiveInsights(forceRefresh = false, requestConfigId?: string): Promise<ExecutiveInsight> {
+  const configId = requestConfigId ?? await getActiveConfigId();
   const now = Date.now();
 
   if (!forceRefresh) {
     // 1) Fresh in-memory cache → instant return.
     const cached = cachedInsights.get(configId);
     if (cached && (now - cached.timestamp) < CACHE_TTL_MS) {
-      return cached.insight;
+      return attachReStrategyBrief(cached.insight, configId);
     }
 
     // 2) Anything in the DB → return it immediately, even if it's stale.
@@ -298,13 +307,14 @@ export async function generateExecutiveInsights(forceRefresh = false): Promise<E
         runRegenInBackground(configId);
       }
 
-      return dbInsight;
+      return attachReStrategyBrief(dbInsight, configId);
     }
   }
 
   // 3) Force refresh OR no DB record at all → block on a fresh regeneration,
   //    but dedupe so concurrent callers share the same in-flight call.
-  return regenerateInsights(configId);
+  const insight = await regenerateInsights(configId);
+  return attachReStrategyBrief(insight, configId);
 }
 
 // Triggers a background regeneration without awaiting it. Safe to call
@@ -333,9 +343,9 @@ async function regenerateInsights(configId: string): Promise<ExecutiveInsight> {
 }
 
 async function doGenerateInsights(configId: string): Promise<ExecutiveInsight> {
-  const context = await buildExecutiveContext();
+  const context = await buildExecutiveContext(configId);
   
-  const companyOverview = await storage.getCompanyOverview();
+  const companyOverview = await storage.getCompanyOverview(configId);
   const companyName = companyOverview?.companyName || "the company";
 
   const currencySymbol = cs();
@@ -448,7 +458,7 @@ REMINDER: Every number in your entire response must be copied or directly derive
       return dbFallback;
     }
 
-    const projects = await storage.getProjects();
+    const projects = await storage.getProjects(configId);
     const greenCount = projects.filter(p => p.status === 'green' || p.status === 'on-track').length;
     const amberCount = projects.filter(p => p.status === 'amber' || p.status === 'at-risk').length;
     const health: 'green' | 'amber' | 'red' = amberCount > greenCount ? 'amber' : 'green';
@@ -490,11 +500,16 @@ REMINDER: Every number in your entire response must be copied or directly derive
   }
 }
 
-export function clearInsightsCache(): void {
+export function clearInsightsCache(configId?: string): void {
+  if (configId) {
+    cachedInsights.delete(configId);
+    return;
+  }
   cachedInsights.clear();
 }
 
-export async function refreshInsights(): Promise<ExecutiveInsight> {
-  clearInsightsCache();
-  return generateExecutiveInsights(true);
+export async function refreshInsights(requestConfigId?: string): Promise<ExecutiveInsight> {
+  const configId = requestConfigId ?? await getActiveConfigId();
+  clearInsightsCache(configId);
+  return generateExecutiveInsights(true, configId);
 }

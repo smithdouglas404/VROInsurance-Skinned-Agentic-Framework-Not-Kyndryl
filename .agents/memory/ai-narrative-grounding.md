@@ -26,3 +26,13 @@ sounding percentages computed nowhere in the app. Root cause was prompt wording 
 - Impact-analysis costs are heuristic (delayDays × per-day rate) — keep them but label "(est.)"
   and use the tenant currency symbol `cs()`, never a hardcoded `$`.
 - There is NO real value-leakage engine; do not invent one — express leakage as budget-at-risk.
+
+## Saved source context versus live external intelligence
+When live research is unavailable, retained official-source context may still be useful, but must not be presented as a completed current-events scan. Preserve its review date and distinguish reported observations from proposed project implications.
+**Why:** a corporate initiative or historical industry survey is not proof of a current external threat. An unconfigured provider also cannot be fixed by repeatedly refreshing.
+**How to apply:** expose configuration and freshness explicitly, retain useful prior results during provider failures, and never show “no risks detected” merely because live research did not run.
+
+## Subsidiary strategy versus group portfolio analysis
+Keep source-backed subsidiary strategy discussion separate from generated group-wide portfolio health; distinguish reported evidence from proposed commercial actions.
+**Why:** the Pacific Life Re business-strategy brief sits beside Pacific Life-wide intelligence. Group delivery health is not Re business health, and UnderwriteMe platform-wide application volumes are not AI Engine volumes.
+**How to apply:** retain source periods and entity scope, label strategy questions/actions as proposals, and do not turn related modeled delivery workstreams into proof of actual company investment or results.

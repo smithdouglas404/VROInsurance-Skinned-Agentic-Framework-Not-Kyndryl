@@ -1,4 +1,5 @@
 import { getActiveCurrencyConfig } from "./utils";
+import { formatReportedMetricValue } from "@shared/reportedMetricValue";
 
 function getSymbol(): string {
   const { currency } = getActiveCurrencyConfig();
@@ -138,6 +139,12 @@ export function formatRoi(roi: string | null | undefined, fallback: string = "â€
 }
 
 export function formatValueWithUnit(value: number, unit: string): string {
+  // Reported-metric units commonly put an ISO currency code after the scale
+  // ("B USD", "million GBP"). Unlike legacy symbol-only project budget units,
+  // these are authoritative and must not inherit the active tenant currency.
+  if (/\b(?:USD|EUR|GBP|JPY|CNY|CHF|CAD|AUD|INR|KRW|BRL|MXN|SGD|HKD|PEN)\b/i.test(unit)) {
+    return formatReportedMetricValue(value, unit);
+  }
   const sym = getSymbol();
   const lcUnit = unit.toLowerCase();
 

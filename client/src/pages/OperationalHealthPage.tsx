@@ -4,8 +4,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Info } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +16,9 @@ import { MobileMenuButton } from "@/components/AgentSidebar";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { toast } from "sonner";
 import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
 import type { Service, ServiceDependency, Incident, AgentMessage } from "@shared/schema";
+import type { OperationalSnapshot, OperationalProject } from "@shared/operationalSnapshot";
 import type { ReactNode } from "react";
 import type { BlastRadius } from "../../../server/observabilityAgent";
 
@@ -39,6 +39,11 @@ function fmtUsers(n: number) {
   return String(n);
 }
 
+function normalizedSeverity(severity: string | null | undefined): "sev1" | "sev2" | "sev3" | null {
+  const value = (severity ?? "").trim().toLowerCase();
+  return value === "sev1" || value === "sev2" || value === "sev3" ? value : null;
+}
+
 function NavBar() {
   return (
     <header className="h-16 border-b border-border bg-white flex items-center px-4 md:px-8 justify-between sticky top-0 z-50">
@@ -57,46 +62,143 @@ function NavBar() {
   );
 }
 
+function ProjectSelector({
+  projects, value, onChange,
+}: {
+  projects: OperationalProject[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-56" data-testid="select-operational-project">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All projects</SelectItem>
+        <SelectItem value="unmapped">Unmapped services</SelectItem>
+        {projects.map(project => (
+          <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const OPERATIONAL_QUERY_PREFIXES = [
+  "/api/observability/snapshot",
+  "/api/observability/services",
+  "/api/observability/incidents",
+  "/api/observability/blast-radius",
+  "/api/predictive-risk/early-warnings",
+  "/api/predictive-risk/project-impact",
+  "/api/observability/telemetry",
+];
+
+function invalidateOperationalQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const prefix of OPERATIONAL_QUERY_PREFIXES) {
+    queryClient.invalidateQueries({ queryKey: [prefix] });
+  }
+}
+
 export default function OperationalHealthPage() {
   const qc = useQueryClient();
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const config = useCompanyConfig();
+  const configResolved = useCompanyConfigResolved();
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialProjectId = initialParams.get("projectId") || "all";
+  const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
+    initialParams.get("serviceId") || initialParams.get("service"),
+  );
+  const [severityFilter, setSeverityFilter] = useState<"all" | "sev1" | "sev2" | "sev3">("all");
   const [composerOpen, setComposerOpen] = useState(false);
   const [openIncidentId, setOpenIncidentId] = useState<string | null>(null);
 
-  const { data: topology, isLoading } = useQuery<{ services: Service[]; dependencies: ServiceDependency[] }>({
-    queryKey: ["/api/observability/services"],
+  const { data: snapshot, isLoading, isError: snapshotFailed, error: snapshotError, refetch: retrySnapshot } = useQuery<OperationalSnapshot>({
+    queryKey: ["/api/observability/snapshot", config.id, selectedProjectId, selectedServiceId],
+    enabled: configResolved,
     queryFn: async () => {
-      const r = await tenantFetch("/api/observability/services");
-      if (!r.ok) return { services: [], dependencies: [] };
+      const params = new URLSearchParams();
+      if (selectedProjectId !== "all") params.set("projectId", selectedProjectId);
+      if (selectedServiceId) params.set("serviceId", selectedServiceId);
+      const scopeQuery = params.size > 0 ? `?${params.toString()}` : "";
+      const r = await tenantFetch(`/api/observability/snapshot${scopeQuery}`, {
+        headers: { "x-config-id": config.id },
+      });
+      if (!r.ok) throw new Error("Unable to load operational snapshot");
       return r.json();
     },
+    staleTime: 2_000,
+    refetchInterval: 8_000,
   });
 
-  const services = topology?.services ?? [];
-  const dependencies = topology?.dependencies ?? [];
+  const services = snapshot?.services ?? [];
+  const dependencies = snapshot?.dependencies ?? [];
   const selectedService = services.find(s => s.id === selectedServiceId) || null;
 
-  const { data: blastData } = useQuery<BlastRadius>({
-    queryKey: ["/api/observability/blast-radius", selectedServiceId],
-    enabled: !!selectedServiceId,
+  const { data: blastData, isFetching: isBlastLoading } = useQuery<BlastRadius>({
+    queryKey: ["/api/observability/blast-radius", config.id, selectedProjectId, selectedServiceId],
+    enabled: configResolved && !!selectedServiceId && !!selectedService,
     queryFn: async () => {
-      const r = await tenantFetch(`/api/observability/blast-radius/${selectedServiceId}`);
+      const r = await tenantFetch(`/api/observability/blast-radius/${selectedServiceId}`, {
+        headers: { "x-config-id": config.id },
+      });
       if (!r.ok) throw new Error();
       return r.json();
     },
   });
 
-  const { data: incidentsData } = useQuery<{ incidents: Incident[] }>({
-    queryKey: ["/api/observability/incidents"],
-    queryFn: async () => {
-      const r = await tenantFetch("/api/observability/incidents");
-      if (!r.ok) return { incidents: [] };
-      return r.json();
-    },
-    refetchInterval: 8000,
-  });
-  const incidents = incidentsData?.incidents ?? [];
+  const incidents = snapshot?.incidents ?? [];
+  const selectedBlast = !isBlastLoading && blastData?.rootServiceId === selectedServiceId ? blastData : null;
+  const selectedRelatedServiceIds = new Set([
+    ...(selectedServiceId ? [selectedServiceId] : []),
+    ...(selectedBlast?.affected.map(service => service.id) ?? []),
+  ]);
+  const relatedProjectIds = new Set<string>();
+  const canonicalProjectIds = new Set((snapshot?.projects ?? []).map(project => project.id));
+  for (const service of services) {
+    if (
+      selectedRelatedServiceIds.has(service.id)
+      && service.projectId
+      && canonicalProjectIds.has(service.projectId)
+    ) {
+      relatedProjectIds.add(service.projectId);
+    }
+  }
+  const nodeScopedIncidents = incidents;
   const openIncidents = incidents.filter(i => i.status !== 'resolved');
+  const visibleIncidents = severityFilter === "all"
+    ? nodeScopedIncidents
+    : openIncidents.filter(i => normalizedSeverity(i.severity) === severityFilter);
+  const relatedProjects = (snapshot?.projects ?? []).filter(project => relatedProjectIds.has(project.id));
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("projectId", selectedProjectId);
+    if (selectedServiceId) params.set("serviceId", selectedServiceId);
+    else params.delete("serviceId");
+    params.delete("service");
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+  }, [selectedProjectId, selectedServiceId]);
+
+  const changeProject = (projectId: string) => {
+    setSelectedProjectId(projectId);
+    setSelectedServiceId(null);
+    setOpenIncidentId(null);
+    setSeverityFilter("all");
+  };
+  const selectService = (id: string) => {
+    const service = services.find(s => s.id === id);
+    if (!service) return;
+    setSelectedServiceId(id);
+  };
+  const clearSelection = () => {
+    setSelectedProjectId("all");
+    setSelectedServiceId(null);
+    setOpenIncidentId(null);
+    setSeverityFilter("all");
+  };
 
   const seedMutation = useMutation({
     mutationFn: async () => {
@@ -110,7 +212,9 @@ export default function OperationalHealthPage() {
     },
   });
 
-  const tierCounts = services.reduce<Record<string, number>>((acc, s) => {
+  const directServiceIds = new Set(snapshot?.directServiceIds ?? []);
+  const contextServiceIds = new Set(snapshot?.contextServiceIds ?? []);
+  const tierCounts = services.filter(service => directServiceIds.has(service.id)).reduce<Record<string, number>>((acc, s) => {
     acc[s.tier] = (acc[s.tier] || 0) + 1;
     return acc;
   }, {});
@@ -133,29 +237,75 @@ export default function OperationalHealthPage() {
                 Operational Health
               </h1>
               <p className="text-sm text-slate-500 mt-1">
-                Service topology, blast-radius simulation, and the AIOps war room. Demo data, deterministic per service.
+                Recorded service health and incidents with modelled blast-radius exposure.
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setComposerOpen(true)} disabled={services.length === 0} data-testid="button-declare-incident">
-              <ServerCrash className="h-4 w-4 mr-1.5" /> Declare incident
-            </Button>
-            {services.length === 0 && (
-              <Button size="sm" onClick={() => seedMutation.mutate()} disabled={seedMutation.isPending} data-testid="button-seed">
-                {seedMutation.isPending ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-1.5" />}
-                Seed demo topology
+          {configResolved && snapshot && !snapshotFailed && (
+            <div className="flex gap-2">
+              <ProjectSelector projects={snapshot.projects} value={selectedProjectId} onChange={changeProject} />
+              <Button variant="outline" size="sm" onClick={() => setComposerOpen(true)} disabled={services.length === 0} data-testid="button-declare-incident">
+                <ServerCrash className="h-4 w-4 mr-1.5" /> Declare incident
               </Button>
-            )}
-          </div>
+              {services.length === 0 && (
+                <Button size="sm" onClick={() => seedMutation.mutate()} disabled={seedMutation.isPending} data-testid="button-seed">
+                  {seedMutation.isPending ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-1.5" />}
+                  Seed demo topology
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
+        {!configResolved ? (
+          <Card data-testid="operational-config-loading">
+            <CardContent className="h-40 flex items-center justify-center text-slate-500">
+              <Loader2 className="h-5 w-5 mr-2 animate-spin" /> Loading company configuration…
+            </CardContent>
+          </Card>
+        ) : snapshotFailed ? (
+          <Card className="border-rose-200" data-testid="operational-snapshot-error">
+            <CardContent className="h-40 flex flex-col items-center justify-center gap-3 text-sm text-rose-700">
+              <span>{snapshotError instanceof Error ? snapshotError.message : "Unable to load operational data."}</span>
+              <Button variant="outline" size="sm" onClick={() => retrySnapshot()} data-testid="button-retry-operational-snapshot">
+                <RefreshCw className="h-4 w-4 mr-1.5" /> Retry
+              </Button>
+            </CardContent>
+          </Card>
+        ) : !snapshot ? (
+          <Card data-testid="operational-snapshot-loading">
+            <CardContent className="h-40 flex items-center justify-center text-slate-500">
+              <Loader2 className="h-5 w-5 mr-2 animate-spin" /> Loading operational snapshot…
+            </CardContent>
+          </Card>
+        ) : (
+        <>
+        {snapshot?.sourceNotice && (
+          <div className="text-xs text-slate-500" data-testid="operational-source-notice">
+            {snapshot.sourceNotice}
+          </div>
+        )}
+        {(snapshot?.mappingIssues.length || snapshot?.topologyWarnings.length) ? (
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" data-testid="operational-data-warnings">
+            {snapshot.mappingIssues.length} mapping issue(s) · {snapshot.topologyWarnings.length} topology warning(s).
+            Cycles are preserved; simulation shows potential impact rather than asserting a live incident.
+          </div>
+        ) : null}
+
         {/* KPI strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Stat label="Services tracked"   value={services.length}              tone="default" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <Stat label="Services tracked"   value={snapshot?.counts.services ?? 0} tone="default" />
           <Stat label="Tier-0 / Tier-1"    value={(tierCounts['tier-0'] ?? 0) + (tierCounts['tier-1'] ?? 0)} tone="default" />
-          <Stat label="Open incidents"     value={openIncidents.length}         tone={openIncidents.length ? 'rose' : 'default'} />
-          <Stat label="Resolved (all-time)" value={incidents.length - openIncidents.length} tone="default" />
+          <button className="text-left" onClick={() => setSeverityFilter("sev1")} data-testid="stat-sev1">
+            <SeverityStat severity="SEV1" incidents={openIncidents.filter(i => normalizedSeverity(i.severity) === "sev1")} directServiceIds={directServiceIds} contextServiceIds={contextServiceIds} />
+          </button>
+          <button className="text-left" onClick={() => setSeverityFilter("sev2")} data-testid="stat-sev2">
+            <SeverityStat severity="SEV2" incidents={openIncidents.filter(i => normalizedSeverity(i.severity) === "sev2")} directServiceIds={directServiceIds} contextServiceIds={contextServiceIds} />
+          </button>
+          <button className="text-left" onClick={() => setSeverityFilter("sev3")} data-testid="stat-sev3">
+            <SeverityStat severity="SEV3" incidents={openIncidents.filter(i => normalizedSeverity(i.severity) === "sev3")} directServiceIds={directServiceIds} contextServiceIds={contextServiceIds} />
+          </button>
+          <Stat label="Resolved" value={nodeScopedIncidents.length - openIncidents.length} tone="default" />
         </div>
 
         {/* Topology */}
@@ -166,10 +316,10 @@ export default function OperationalHealthPage() {
                 <Zap className="h-4 w-4 text-cyan-600" />
                 Service topology — blast radius simulator
               </CardTitle>
-              <CardDescription>Click any service to scope its downstream impact.</CardDescription>
+              <CardDescription>Click any service to highlight potential downstream propagation.</CardDescription>
             </div>
-            {selectedServiceId && (
-              <Button variant="ghost" size="sm" onClick={() => setSelectedServiceId(null)} data-testid="button-clear-selection">
+            {(selectedServiceId || selectedProjectId !== "all" || severityFilter !== "all") && (
+              <Button variant="ghost" size="sm" onClick={clearSelection} data-testid="button-clear-selection">
                 Clear selection
               </Button>
             )}
@@ -192,8 +342,8 @@ export default function OperationalHealthPage() {
                 services={services}
                 dependencies={dependencies}
                 rootServiceId={selectedServiceId}
-                blast={blastData ?? null}
-                onSelectService={setSelectedServiceId}
+                blast={selectedBlast}
+                onSelectService={selectService}
               />
             )}
           </CardContent>
@@ -208,16 +358,21 @@ export default function OperationalHealthPage() {
             </CardHeader>
             <CardContent>
               {!selectedService && <div className="text-sm text-slate-400 italic">Click a node to begin.</div>}
-              {selectedService && blastData && (
+              {selectedService && isBlastLoading && (
+                <div className="h-24 flex items-center justify-center text-slate-400" data-testid="blast-readout-loading">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                </div>
+              )}
+              {selectedService && selectedBlast && (
                 <div className="space-y-3" data-testid="blast-readout">
                   <div className="grid grid-cols-3 gap-2 text-center">
-                    <Mini icon={<ServerCrash className="h-3.5 w-3.5" />} label="Services" value={String(blastData.totals.services)} />
-                    <Mini icon={<Users className="h-3.5 w-3.5" />} label="Users" value={fmtUsers(blastData.totals.users)} />
-                    <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(blastData.totals.revenuePerHour)} />
+                    <Mini icon={<ServerCrash className="h-3.5 w-3.5" />} label="Services" value={String(selectedBlast.totals.services)} />
+                    <Mini icon={<Users className="h-3.5 w-3.5" />} label="Users" value={fmtUsers(selectedBlast.totals.users)} />
+                    <Mini icon={<DollarSign className="h-3.5 w-3.5" />} label="$/hr" value={fmtMoney(selectedBlast.totals.revenuePerHour)} />
                   </div>
                   <div className="text-xs text-slate-500 uppercase tracking-wide font-medium pt-1">Top exposure</div>
                   <ul className="space-y-1.5" data-testid="blast-affected-list">
-                    {blastData.affected.slice(0, 6).map(a => (
+                    {selectedBlast.affected.slice(0, 6).map(a => (
                       <li key={a.id} className="flex items-center justify-between text-sm">
                         <span className="truncate">{a.name}</span>
                         <span className="text-xs text-slate-500">
@@ -225,8 +380,23 @@ export default function OperationalHealthPage() {
                         </span>
                       </li>
                     ))}
-                    {blastData.affected.length === 0 && <li className="text-xs text-slate-400 italic">No downstream exposure.</li>}
+                    {selectedBlast.affected.length === 0 && <li className="text-xs text-slate-400 italic">No downstream exposure.</li>}
                   </ul>
+                  <div className="border-t pt-3 space-y-1.5" data-testid="related-project-links">
+                    <div className="text-xs font-medium text-slate-600">Related projects</div>
+                    {relatedProjects.length > 0 ? relatedProjects.map(project => (
+                      <Link
+                        key={project.id}
+                        href={`/project/${project.id}`}
+                        className="block text-sm text-cyan-700 hover:underline"
+                        data-testid={`related-project-${project.id}`}
+                      >
+                        {project.name}
+                      </Link>
+                    )) : (
+                      <div className="text-xs text-slate-400 italic">No recorded project links.</div>
+                    )}
+                  </div>
                   <Button size="sm" className="w-full mt-2" variant="default" onClick={() => setComposerOpen(true)} data-testid="button-declare-from-readout">
                     <ServerCrash className="h-3.5 w-3.5 mr-1" /> Declare incident on {selectedService.name}
                   </Button>
@@ -248,26 +418,37 @@ export default function OperationalHealthPage() {
                   <AlertTriangle className="h-4 w-4 text-rose-600" />
                   Incidents
                 </CardTitle>
-                <CardDescription>{openIncidents.length} open · {incidents.length} total</CardDescription>
+                <CardDescription>
+                  {openIncidents.length} open · {incidents.length} total
+                  {snapshot?.scope.label ? ` · ${snapshot.scope.label}` : ""}
+                  {severityFilter !== "all" && <Button variant="link" size="sm" onClick={() => setSeverityFilter("all")} data-testid="button-clear-severity-filter">Clear {severityFilter.toUpperCase()} filter</Button>}
+                </CardDescription>
               </div>
             </CardHeader>
             <CardContent>
-              {incidents.length === 0 ? (
-                <div className="text-sm text-slate-400 italic">No incidents declared yet. Use “Declare incident” to script a war room.</div>
+              {visibleIncidents.length === 0 ? (
+                <div className="text-sm text-slate-400 italic">
+                  {nodeScopedIncidents.length === 0 ? "No related incidents in this scope." : `No active ${severityFilter.toUpperCase()} incidents in this scope.`}
+                </div>
               ) : (
                 <ul className="space-y-2" data-testid="incidents-list">
-                  {incidents.slice(0, 8).map(i => (
+                  {visibleIncidents.slice(0, 8).map(i => (
                     <li key={i.id}>
                       <button
                         className="w-full flex items-start gap-2 p-3 border rounded-lg hover:bg-slate-50 text-left"
                         onClick={() => setOpenIncidentId(i.id)}
                         data-testid={`incident-row-${i.id}`}
                       >
-                        <Badge className={SEV_BADGE[i.severity] || SEV_BADGE.sev3}>{(i.severity || '').toUpperCase()}</Badge>
+                        <Badge className={SEV_BADGE[normalizedSeverity(i.severity) ?? "sev3"]}>{(i.severity || '').toUpperCase()}</Badge>
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium text-slate-800 truncate">{i.title}</div>
                           <div className="text-xs text-slate-500">
                             {i.serviceName || 'Unknown service'} · {i.status}
+                            {i.serviceId != null && directServiceIds.has(i.serviceId)
+                              ? " · direct scope incident"
+                              : i.serviceId != null && contextServiceIds.has(i.serviceId)
+                                ? " · dependency exposure"
+                                : " · unmapped incident"}
                             {i.startedAt && ` · ${new Date(i.startedAt).toLocaleTimeString()}`}
                           </div>
                         </div>
@@ -282,10 +463,12 @@ export default function OperationalHealthPage() {
         </div>
 
         {/* Predictive Risk Management — Early Warning + Project Impact */}
-        <PredictiveRiskSection />
+        <PredictiveRiskSection selectedProjectId={selectedProjectId} configId={config.id} configResolved={configResolved} />
 
         {/* DORA + Pre-Deploy Gate (per project) */}
-        <DoraAndGateSection />
+        <DoraAndGateSection selectedProjectId={selectedProjectId} projects={snapshot?.projects ?? []} configId={config.id} configResolved={configResolved} />
+        </>
+        )}
       </div>
 
       <IncidentComposerSheet
@@ -298,6 +481,8 @@ export default function OperationalHealthPage() {
       <IncidentDetailSheet
         incidentId={openIncidentId}
         onClose={() => setOpenIncidentId(null)}
+        configId={config.id}
+        configResolved={configResolved}
       />
     </div>
   );
@@ -349,50 +534,59 @@ const SIGNAL_LABEL: Record<EarlyWarning['signal'], string> = {
   'slo-budget-burn': 'SLO budget burn',
 };
 
-function PredictiveRiskSection() {
+function PredictiveRiskSection({
+  selectedProjectId,
+  configId,
+  configResolved,
+}: {
+  selectedProjectId: string;
+  configId: string;
+  configResolved: boolean;
+}) {
   const qc = useQueryClient();
   const { data: warningsData, isLoading: loadingW } = useQuery<{ warnings: EarlyWarning[] }>({
-    queryKey: ['/api/predictive-risk/early-warnings'],
+    queryKey: ['/api/predictive-risk/early-warnings', configId, selectedProjectId],
+    enabled: configResolved,
     queryFn: async () => {
-      const r = await tenantFetch('/api/predictive-risk/early-warnings');
+      const r = await tenantFetch('/api/predictive-risk/early-warnings', {
+        headers: { "x-config-id": configId },
+      });
       if (!r.ok) return { warnings: [] };
       return r.json();
     },
     refetchInterval: 15000,
   });
   const { data: impactsData, isLoading: loadingI } = useQuery<{ impacts: ProjectImpact[] }>({
-    queryKey: ['/api/predictive-risk/project-impact'],
+    queryKey: ['/api/predictive-risk/project-impact', configId, selectedProjectId],
+    enabled: configResolved,
     queryFn: async () => {
-      const r = await tenantFetch('/api/predictive-risk/project-impact');
+      const r = await tenantFetch('/api/predictive-risk/project-impact', {
+        headers: { "x-config-id": configId },
+      });
       if (!r.ok) return { impacts: [] };
       return r.json();
     },
     refetchInterval: 15000,
   });
-  const warnings = warningsData?.warnings ?? [];
-  const impacts = impactsData?.impacts ?? [];
+  const warnings = (warningsData?.warnings ?? []).filter(w =>
+    selectedProjectId === "all"
+      ? true
+      : selectedProjectId === "unmapped"
+        ? w.affectedProjectIds.length === 0
+        : w.affectedProjectIds.includes(selectedProjectId),
+  );
+  const impacts = (impactsData?.impacts ?? []).filter(p =>
+    selectedProjectId === "all" ? true : p.projectId === selectedProjectId,
+  );
   const highWarnings = warnings.filter(w => w.severity === 'high');
   const exposedProjects = impacts.filter(p => p.exposureLevel === 'critical' || p.exposureLevel === 'high');
 
-  // Total project count (untracked = no linked services). Used in tooltip on the
-  // "Total tracked projects" stat so users can see why some projects are missing
-  // and where to fix it.
-  const { data: projectsListData } = useQuery<{ projects: Array<{ id: string }> }>({
-    queryKey: ['/api/projects-lite-for-tracked-count'],
-    queryFn: async () => {
-      const r = await tenantFetch('/api/projects');
-      if (!r.ok) return { projects: [] };
-      const j = await r.json();
-      return { projects: Array.isArray(j) ? j : (j.projects ?? []) };
-    },
-    staleTime: 60_000,
-  });
-  const totalProjects = projectsListData?.projects?.length ?? 0;
-  const untrackedCount = Math.max(0, totalProjects - impacts.length);
-
   const promote = useMutation({
     mutationFn: async () => {
-      const r = await tenantFetch('/api/predictive-risk/promote-to-interventions', { method: 'POST' });
+      const r = await tenantFetch('/api/predictive-risk/promote-to-interventions', {
+        method: 'POST',
+        headers: { "x-config-id": configId },
+      });
       if (!r.ok) throw new Error('Failed to promote');
       return r.json() as Promise<{ created: number; scannedWarnings: number }>;
     },
@@ -434,41 +628,9 @@ function PredictiveRiskSection() {
           <Stat label="Early warnings" value={warnings.length} tone={warnings.length ? 'rose' : 'default'} />
           <Stat label="High severity" value={highWarnings.length} tone={highWarnings.length ? 'rose' : 'default'} />
           <Stat label="Projects at risk" value={exposedProjects.length} tone={exposedProjects.length ? 'rose' : 'default'} />
-          <TooltipProvider delayDuration={200}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div data-testid="stat-tracked-projects" className="cursor-help">
-                  <Stat
-                    label={
-                      <span className="inline-flex items-center gap-1">
-                        Total tracked projects
-                        <Info className="h-3 w-3 text-slate-400" />
-                      </span>
-                    }
-                    value={impacts.length}
-                    tone="default"
-                  />
-                </div>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-xs text-xs">
-                <div className="font-semibold mb-1">How tracked projects are selected</div>
-                <p className="mb-2">
-                  A project is automatically tracked here once it has at least one
-                  linked service in the AIOps observability layer.
-                </p>
-                <p>
-                  <span className="font-medium">{impacts.length}</span> tracked
-                  {totalProjects > 0 && (
-                    <> · <span className="font-medium">{untrackedCount}</span> untracked
-                      {untrackedCount > 0 && (
-                        <> (no service linked yet — add one in <Link href="/aiops-observability" className="text-violet-700 underline">Service Catalog</Link>)</>
-                      )}
-                    </>
-                  )}
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <div data-testid="stat-tracked-projects">
+            <Stat label="Projects in scope" value={impacts.length} tone="default" />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -631,26 +793,23 @@ const DORA_BAND: Record<DoraData['band'], string> = {
   low: 'bg-rose-100 text-rose-800',
 };
 
-function DoraAndGateSection() {
-  const { data: projects = [] } = useQuery<Array<{ id: string; name: string }>>({
-    queryKey: ['/api/projects'],
-    queryFn: async () => {
-      const r = await tenantFetch('/api/projects');
-      if (!r.ok) return [];
-      const arr = await r.json();
-      return Array.isArray(arr) ? arr : [];
-    },
-  });
-  const [projectId, setProjectId] = useState<string>('');
-  useEffect(() => {
-    if (!projectId && projects.length) setProjectId(projects[0].id);
-  }, [projectId, projects]);
+function DoraAndGateSection({
+  selectedProjectId, projects, configId, configResolved,
+}: {
+  selectedProjectId: string;
+  projects: OperationalProject[];
+  configId: string;
+  configResolved: boolean;
+}) {
+  const projectId = selectedProjectId !== "all" && selectedProjectId !== "unmapped" ? selectedProjectId : "";
   const project = projects.find(p => p.id === projectId);
   const { data: dora } = useQuery<DoraData | null>({
-    queryKey: ['/api/observability/telemetry', projectId],
-    enabled: !!projectId,
+    queryKey: ['/api/observability/telemetry', configId, projectId],
+    enabled: configResolved && !!projectId,
     queryFn: async () => {
-      const r = await tenantFetch(`/api/observability/telemetry/${projectId}`);
+      const r = await tenantFetch(`/api/observability/telemetry/${projectId}`, {
+        headers: { "x-config-id": configId },
+      });
       if (!r.ok) return null;
       return await r.json();
     },
@@ -668,18 +827,11 @@ function DoraAndGateSection() {
             <span className="ml-2 text-[10px] text-slate-400 italic" data-testid="dora-data-source">data source: simulated</span>
           </CardDescription>
         </div>
-        <div className="w-64">
-          <Select value={projectId} onValueChange={setProjectId}>
-            <SelectTrigger data-testid="select-dora-project"><SelectValue placeholder={projects.length ? "Pick a project" : "No projects"} /></SelectTrigger>
-            <SelectContent>
-              {projects.slice(0, 50).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+        {project && <Link href={`/project/${project.id}`} className="text-sm text-cyan-700 hover:underline" data-testid="link-dora-project">Open project</Link>}
       </CardHeader>
       <CardContent>
         {!projectId ? (
-          <div className="text-sm text-slate-400 italic">Pick a project to view DORA + pre-deploy gate.</div>
+          <div className="text-sm text-slate-400 italic">Select one project above to view DORA + pre-deploy gate.</div>
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2" data-testid="dora-tiles">
@@ -694,7 +846,7 @@ function DoraAndGateSection() {
                 </Badge>
               </div>
             </div>
-            <PreDeployGateCard projectId={projectId} projectName={project?.name} />
+            <PreDeployGateCard projectId={projectId} projectName={project?.name} configId={configId} configResolved={configResolved} />
           </div>
         )}
       </CardContent>
@@ -715,6 +867,36 @@ function Stat({ label, value, tone }: { label: ReactNode; value: number | string
     <div className={`rounded-lg border p-3 ${tone === 'rose' ? 'bg-rose-50 border-rose-200' : 'bg-white'}`}>
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`text-2xl font-semibold ${tone === 'rose' ? 'text-rose-700' : 'text-slate-900'}`}>{value}</div>
+    </div>
+  );
+}
+
+function SeverityStat({
+  severity,
+  incidents,
+  directServiceIds,
+  contextServiceIds,
+}: {
+  severity: "SEV1" | "SEV2" | "SEV3";
+  incidents: Incident[];
+  directServiceIds: Set<string>;
+  contextServiceIds: Set<string>;
+}) {
+  const directCount = incidents.filter(incident =>
+    incident.serviceId != null && directServiceIds.has(incident.serviceId)).length;
+  const dependencyCount = incidents.filter(incident =>
+    incident.serviceId != null
+    && !directServiceIds.has(incident.serviceId)
+    && contextServiceIds.has(incident.serviceId)).length;
+  const otherCount = incidents.length - directCount - dependencyCount;
+  return (
+    <div className={`rounded-lg border p-3 ${incidents.length ? 'bg-rose-50 border-rose-200' : 'bg-white'}`}>
+      <div className="text-xs text-slate-500">Active {severity}</div>
+      <div className={`text-2xl font-semibold ${incidents.length ? 'text-rose-700' : 'text-slate-900'}`}>{incidents.length}</div>
+      <div className="text-[10px] text-slate-500" data-testid={`hint-${severity.toLowerCase()}`}>
+        {directCount} direct · {dependencyCount} dependency
+        {otherCount > 0 ? ` · ${otherCount} unmapped` : ""}
+      </div>
     </div>
   );
 }
@@ -756,7 +938,7 @@ function IncidentComposerSheet({
       return r.json();
     },
     onSuccess: (d: { incident: Incident }) => {
-      qc.invalidateQueries({ queryKey: ["/api/observability/incidents"] });
+      invalidateOperationalQueries(qc);
       onCreated(d.incident.id);
     },
     onError: (e: Error) => toast.error(e?.message || "Failed"),
@@ -819,13 +1001,25 @@ function IncidentComposerSheet({
 }
 
 // ───── Incident detail (with agent dialogue + resolve) ─────────────────────
-function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | null; onClose: () => void }) {
+function IncidentDetailSheet({
+  incidentId,
+  onClose,
+  configId,
+  configResolved,
+}: {
+  incidentId: string | null;
+  onClose: () => void;
+  configId: string;
+  configResolved: boolean;
+}) {
   const qc = useQueryClient();
   const { data } = useQuery<{ incident: Incident; messages: AgentMessage[]; evidence?: IncidentEvidence }>({
-    queryKey: ["/api/observability/incidents", incidentId],
-    enabled: !!incidentId,
+    queryKey: ["/api/observability/incidents", configId, incidentId],
+    enabled: configResolved && !!incidentId,
     queryFn: async () => {
-      const r = await tenantFetch(`/api/observability/incidents/${incidentId}`);
+      const r = await tenantFetch(`/api/observability/incidents/${incidentId}`, {
+        headers: { "x-config-id": configId },
+      });
       if (!r.ok) throw new Error();
       return r.json();
     },
@@ -837,13 +1031,17 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
 
   const resolve = useMutation({
     mutationFn: async () => {
-      const r = await tenantFetch(`/api/observability/incidents/${incidentId}/resolve`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const r = await tenantFetch(`/api/observability/incidents/${incidentId}/resolve`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-config-id": configId },
+        body: "{}",
+      });
       if (!r.ok) throw new Error();
       return r.json();
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/observability/incidents"] });
-      qc.invalidateQueries({ queryKey: ["/api/observability/incidents", incidentId] });
+      invalidateOperationalQueries(qc);
+      qc.invalidateQueries({ queryKey: ["/api/observability/incidents", configId, incidentId] });
       toast.success("Incident resolved.");
     },
   });
@@ -857,7 +1055,9 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
           <>
             <SheetHeader className="px-6 pt-6">
               <SheetTitle className="flex items-center gap-2">
-                <Badge className={SEV_BADGE[incident.severity] || SEV_BADGE.sev3}>{incident.severity?.toUpperCase()}</Badge>
+                <Badge className={SEV_BADGE[normalizedSeverity(incident.severity) ?? "sev3"]}>
+                  {(normalizedSeverity(incident.severity) ?? incident.severity)?.toUpperCase()}
+                </Badge>
                 <span className="truncate">{incident.title}</span>
               </SheetTitle>
               <SheetDescription>
@@ -896,12 +1096,13 @@ function IncidentDetailSheet({ incidentId, onClose }: { incidentId: string | nul
 // ───── Regulatory clocks (DORA Art. 19, GDPR 72h, CSRD) ───────────────────
 function RegulatoryClocks({ startedAt, severity }: { startedAt: string | Date | number | null | undefined; severity: string }) {
   const [now, setNow] = useState(() => Date.now());
+  const isSev1 = normalizedSeverity(severity) === "sev1";
   useEffect(() => {
-    if (severity !== 'sev1') return;
+    if (!isSev1) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [severity]);
-  if (severity !== 'sev1') return null;
+  }, [isSev1]);
+  if (!isSev1) return null;
   const start = startedAt ? new Date(startedAt as string | number | Date).getTime() : now;
   const elapsed = now - start;
   const fmt = (deadlineMs: number) => {
@@ -947,7 +1148,7 @@ function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: 
     },
     onSuccess: () => {
       setBridgeOpen(true);
-      queryClient.invalidateQueries({ queryKey: ['/api/observability/incidents'] });
+      invalidateOperationalQueries(queryClient);
       onBridgeStarted?.();
     },
   });

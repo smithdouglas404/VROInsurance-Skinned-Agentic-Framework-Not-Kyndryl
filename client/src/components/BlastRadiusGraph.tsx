@@ -11,6 +11,10 @@ interface Props {
   height?: number;
 }
 
+type BlastWithPropagation = BlastRadius & {
+  propagationEdges?: Array<{ upstreamId: string; downstreamId: string }>;
+};
+
 const TIERS = ['tier-0', 'tier-1', 'tier-2', 'tier-3'] as const;
 const TIER_LABEL: Record<string, string> = {
   'tier-0': 'Tier-0 — Revenue / Customer-facing',
@@ -62,8 +66,10 @@ export function BlastRadiusGraph({
     return m;
   }, [blast]);
 
-  const isAffected = (id: string) => affectedMap.has(id) || id === rootServiceId;
-  const dim = rootServiceId ? !isAffected : (_: string) => false;
+  const propagationEdgeKeys = useMemo(() => new Set(
+    ((blast as BlastWithPropagation | null | undefined)?.propagationEdges ?? [])
+      .map(e => `${e.upstreamId}:${e.downstreamId}`),
+  ), [blast]);
 
   return (
     <div className="w-full overflow-x-auto" data-testid="blast-radius-graph">
@@ -87,8 +93,8 @@ export function BlastRadiusGraph({
           const a = layout.positions.get(d.upstreamId);
           const b = layout.positions.get(d.downstreamId);
           if (!a || !b) return null;
-          const aff = isAffected(d.upstreamId) && isAffected(d.downstreamId);
-          const stroke = aff ? '#dc2626' : '#94a3b8';
+          const aff = propagationEdgeKeys.has(`${d.upstreamId}:${d.downstreamId}`);
+          const stroke = aff ? '#2563eb' : '#94a3b8';
           const opacity = rootServiceId ? (aff ? 0.9 : 0.3) : 0.6;
           const w = aff ? (d.criticality === 'critical' ? 2.4 : 1.8) : 1.2;
           return (
@@ -106,14 +112,23 @@ export function BlastRadiusGraph({
           const fill = STATUS_COLOR[s.status || 'healthy'];
           const r = isRoot ? 13 : aff ? 9 + aff.impact * 6 : 7;
           return (
-            <g key={s.id}
-               style={{ cursor: onSelectService ? 'pointer' : 'default', opacity: dimmed ? 0.25 : 1 }}
+             <g key={s.id}
+                role={onSelectService ? "button" : undefined}
+                tabIndex={onSelectService ? 0 : undefined}
+                aria-label={`Select ${s.name} service`}
+               style={{ cursor: onSelectService ? 'pointer' : 'default', opacity: dimmed ? 0.55 : 1 }}
                onClick={() => onSelectService?.(s.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelectService?.(s.id);
+                  }
+                }}
                data-testid={`graph-node-${s.slug}`}>
               {/* invisible, generous hit target so the whole node + its label
                   area is clickable even when labels of adjacent nodes overlap */}
               <circle cx={p.x} cy={p.y} r={Math.max(18, r + 8)} fill="transparent" />
-              <circle cx={p.x} cy={p.y} r={r + 3} fill="white" stroke={isRoot ? '#dc2626' : aff ? '#fb7185' : '#94a3b8'} strokeWidth={isRoot ? 3 : 1.5} style={{ pointerEvents: 'none' }} />
+               <circle cx={p.x} cy={p.y} r={r + 3} fill="white" stroke={isRoot ? '#2563eb' : aff ? '#60a5fa' : '#94a3b8'} strokeWidth={isRoot ? 3 : 1.5} style={{ pointerEvents: 'none' }} />
               <circle cx={p.x} cy={p.y} r={r} fill={fill} style={{ pointerEvents: 'none' }} />
               <text
                 x={p.x} y={p.y + r + 11}
@@ -131,7 +146,8 @@ export function BlastRadiusGraph({
         <Legend color={STATUS_COLOR.healthy} label="Healthy" />
         <Legend color={STATUS_COLOR.degraded} label="Degraded" />
         <Legend color={STATUS_COLOR.down} label="Down" />
-        <span className="ml-2 italic">Click any node to scope blast radius.</span>
+        <Legend color="#2563eb" label="Selected / potential impact" />
+        <span className="ml-2 italic">Status fill is actual health; blue outlines model potential impact.</span>
       </div>
     </div>
   );

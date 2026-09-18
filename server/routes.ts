@@ -11,6 +11,11 @@ import { searchFmpCompanies } from "./fmpClient";
 import { lookupSecTicker } from "./edgarClient";
 import { whiteLabelConfigs, uploadedDocumentFiles, normalizeSafeStage, researchJobs } from "@shared/schema";
 import type { InsertIncident, InsertAgentMessage, InsertIntervention, InsertAuditTrail, Incident, Service, AgentMessage } from "@shared/schema";
+import {
+  buildOperationalSnapshot,
+  OperationalSnapshotNotFoundError,
+  OperationalSnapshotServiceNotFoundError,
+} from "./operationalSnapshot";
 import { invalidateConfigCache, excludeTestTenants } from "./storage";
 
 const applyingConfigs = new Set<string>();
@@ -313,10 +318,24 @@ export async function registerRoutes(
   // Admin: long-running WTW LLM seed jobs (guarded by ADMIN_SEED_TOKEN).
   registerAdminSeedRoutes(app);
 
-  // Executive AI Insights endpoint
-  app.get("/api/insights/executive", async (_req, res) => {
+  // Existing source-backed brief, read independently without generating AI insights.
+  app.get("/api/insights/reinsurance-strategy", async (req, res) => {
     try {
-      const insights = await generateExecutiveInsights();
+      const cfgId = await getRequestConfigId(req);
+      const overview = await storage.getCompanyOverview(cfgId);
+      const { buildReStrategyBrief } = await import("./pacificLifeReStrategyBrief");
+      res.json({ brief: buildReStrategyBrief(cfgId, overview?.companyName ?? "") });
+    } catch (error) {
+      console.error("Reinsurance strategy error:", error);
+      res.status(500).json({ error: "Failed to load Re business strategy" });
+    }
+  });
+
+  // Executive AI Insights endpoint
+  app.get("/api/insights/executive", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const insights = await generateExecutiveInsights(false, cfgId);
       res.json(insights);
     } catch (error: any) {
       console.error("Executive insights error:", error);
@@ -324,9 +343,10 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/insights/executive/refresh", isAuthenticated, async (_req, res) => {
+  app.post("/api/insights/executive/refresh", isAuthenticated, async (req, res) => {
     try {
-      const insights = await refreshInsights();
+      const cfgId = await getRequestConfigId(req);
+      const insights = await refreshInsights(cfgId);
       res.json(insights);
     } catch (error: any) {
       console.error("Executive insights refresh error:", error);
@@ -2472,7 +2492,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Features endpoints
   app.get("/api/projects/:id/features", async (req, res) => {
     try {
-      const projectFeatures = await storage.getFeatures(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectFeatures = await storage.getFeatures(req.params.id, cfgId);
       res.json(projectFeatures);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch features" });
@@ -2482,7 +2503,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Stories endpoints
   app.get("/api/projects/:id/stories", async (req, res) => {
     try {
-      const projectStories = await storage.getStoriesByProject(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectStories = await storage.getStoriesByProject(req.params.id, cfgId);
       res.json(projectStories);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch stories" });
@@ -2492,7 +2514,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Tasks endpoints
   app.get("/api/projects/:id/tasks", async (req, res) => {
     try {
-      const projectTasks = await storage.getTasksByProject(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectTasks = await storage.getTasksByProject(req.params.id, cfgId);
       res.json(projectTasks);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch tasks" });
@@ -2502,7 +2525,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Resources endpoints
   app.get("/api/projects/:id/resources", async (req, res) => {
     try {
-      const projectResources = await storage.getResources(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectResources = await storage.getResources(req.params.id, cfgId);
       res.json(projectResources);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch resources" });
@@ -2512,7 +2536,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Milestones endpoints
   app.get("/api/projects/:id/milestones", async (req, res) => {
     try {
-      const projectMilestones = await storage.getMilestones(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectMilestones = await storage.getMilestones(req.params.id, cfgId);
       res.json(projectMilestones);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch milestones" });
@@ -2522,7 +2547,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // Risks endpoints
   app.get("/api/projects/:id/risks", async (req, res) => {
     try {
-      const projectRisks = await storage.getRisks(req.params.id);
+      const cfgId = await getRequestConfigId(req);
+      const projectRisks = await storage.getRisks(req.params.id, cfgId);
       res.json(projectRisks);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch risks" });
@@ -2539,11 +2565,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       // Fetch SAFe hierarchy data for enrichment
       const [allPortfolios, allValueStreams, allArts, allTeams, allPIs] = await Promise.all([
-        storage.getPortfolios(),
-        storage.getValueStreams(),
-        storage.getArts(),
-        storage.getTeams(),
-        storage.getProgramIncrements()
+        storage.getPortfolios(cfgId),
+        storage.getValueStreams(undefined, cfgId),
+        storage.getArts(undefined, cfgId),
+        storage.getTeams(undefined, cfgId),
+        storage.getProgramIncrements(undefined, cfgId)
       ]);
       
       // Create lookup maps for SAFe entities
@@ -2558,13 +2584,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       
       const enrichedList = await Promise.all(allProjects.map(async (p) => {
         const [feats, strs, tsks, ress, deps, mils, risks] = await Promise.all([
-          storage.getFeatures(p.id),
-          storage.getStoriesByProject(p.id),
-          storage.getTasksByProject(p.id),
-          storage.getResources(p.id),
+          storage.getFeatures(p.id, cfgId),
+          storage.getStoriesByProject(p.id, cfgId),
+          storage.getTasksByProject(p.id, cfgId),
+          storage.getResources(p.id, cfgId),
           storage.getDependencies(p.id),
-          storage.getMilestones(p.id),
-          storage.getRisks(p.id)
+          storage.getMilestones(p.id, cfgId),
+          storage.getRisks(p.id, cfgId)
         ]);
         
         const projectAlerts = allAlerts.filter(a => a.sourceEntityId === p.id);
@@ -2921,6 +2947,22 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         return res.status(400).json({ error: "Invalid request body", details: parsed.error.errors });
       }
       const postCfgId = await getRequestConfigId(req);
+      if (parsed.data.projectId) {
+        const ownedProjects = await storage.getProjects(postCfgId);
+        const owned = ownedProjects.find(p => p.id === parsed.data.projectId);
+        if (owned) {
+          parsed.data.projectName = owned.name;
+        } else if (parsed.data.isAutonomous === "true" ||
+            ["metric_breach", "agent_detection", "agent_escalation"].includes(parsed.data.triggerSource ?? "")) {
+          // Legacy automated portfolio templates can have demo-only project
+          // identifiers. Preserve their context explicitly, without a bad link.
+          parsed.data.description = `[scope:unassigned; reason:insufficient-context] [Simulation] Unresolved project reference: ${parsed.data.projectId} (${parsed.data.projectName ?? "unnamed"}). ${parsed.data.description}`;
+          parsed.data.projectId = null;
+          parsed.data.projectName = null;
+        } else {
+          return res.status(422).json({ error: "The project does not belong to the selected company." });
+        }
+      }
       const intervention = await storage.scoped(postCfgId).createIntervention(parsed.data);
       
       if (intervention.severity === 'critical' || intervention.severity === 'high') {
@@ -3729,7 +3771,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     try {
       const cfgId = await getRequestConfigId(req);
       const { projectId, businessUnitId } = req.query;
-      const allKpis = await storage.getKpis(
+      let allKpis: any[] = await storage.getKpis(
         projectId as string | undefined, 
         businessUnitId as string | undefined,
         cfgId,
@@ -3741,10 +3783,29 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const divKpis = await storage.getDivisionKpisByConfig(cfgId);
         if (divKpis.length) {
           const { mapDivisionKpiToDbKpi } = await import("./kpiMapping");
-          return res.json({ kpis: divKpis.map(mapDivisionKpiToDbKpi) });
+           allKpis = divKpis.map(mapDivisionKpiToDbKpi);
         }
       }
-      res.json({ kpis: allKpis });
+       const [overview, allProjects, divisions] = await Promise.all([
+         storage.getCompanyOverview(cfgId),
+         storage.getProjects(cfgId),
+         storage.getDivisions(cfgId),
+       ]);
+       const projects = projectId
+         ? allProjects.filter((project) => project.id === projectId)
+         : businessUnitId
+           ? allProjects.filter((project) =>
+               (project.divisionId ?? project.businessUnitId) === businessUnitId)
+           : allProjects;
+       const { buildKpiCoverage } = await import("./kpiCoverage");
+       const coverage = buildKpiCoverage({
+         configId: cfgId,
+         companyName: overview?.companyName,
+         kpis: allKpis,
+         projects,
+         divisions,
+       });
+       res.json({ kpis: allKpis, coverage });
     } catch (error: any) {
       console.error("Get KPIs error:", error);
       res.status(500).json({ error: "Failed to get KPIs" });
@@ -5613,11 +5674,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // CLIMATE DATA API - Full climate/sustainability data matching lgData.climateData shape (DB-backed)
   // ============================================================================
 
-  app.get("/api/climate-data", async (_req, res) => {
+  app.get("/api/climate-data", async (req, res) => {
     try {
-      const metrics = await storage.getClimateMetrics();
-      const companyOverview = await storage.getCompanyOverview();
+      const cfgId = await getRequestConfigId(req);
+      const companyOverview = await storage.getCompanyOverview(cfgId);
       const companyName = companyOverview?.companyName || "Insurance Group";
+      const { buildReportedSustainability, reportedClimateResponse, isPacificLifeReportTarget } = await import("./reportedSustainability");
+      if (isPacificLifeReportTarget(cfgId, companyName)) {
+        const { getGroundedFacts } = await import("./documentGrounding");
+        const facts = await getGroundedFacts(cfgId);
+        const report = buildReportedSustainability(cfgId, companyName, (facts as any)?.supplementalSourceCache);
+        if (report) return res.json(reportedClimateResponse(report));
+      }
+      const metrics = await storage.getClimateMetrics(undefined, cfgId);
       const employees = companyOverview?.employees || 16000;
       const currency = (companyOverview as any)?.currency || "USD";
       const currSym = cs();
@@ -5868,9 +5937,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // ENTERPRISE RISKS API - Corporate Risk Registry (DB-backed)
   // ============================================================================
   
-  app.get("/api/enterprise-risks/categories", async (_req, res) => {
+  app.get("/api/enterprise-risks/categories", async (req, res) => {
     try {
-      const categories = await storage.getEnterpriseRiskCategories();
+      const cfgId = await getRequestConfigId(req);
+      const categories = await storage.getEnterpriseRiskCategories(cfgId);
       res.json(categories);
     } catch (error: any) {
       console.error("Get enterprise risk categories error:", error);
@@ -5880,8 +5950,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.get("/api/enterprise-risks", async (req, res) => {
     try {
+      const cfgId = await getRequestConfigId(req);
       const categoryId = req.query.categoryId as string | undefined;
-      const risks = await storage.getEnterpriseRisks(categoryId);
+      const risks = await storage.getEnterpriseRisks(categoryId, cfgId);
       res.json(risks);
     } catch (error: any) {
       console.error("Get enterprise risks error:", error);
@@ -5889,9 +5960,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/enterprise-risks/profile", async (_req, res) => {
+  app.get("/api/enterprise-risks/profile", async (req, res) => {
     try {
-      const profile = await storage.getFullEnterpriseRiskProfile();
+      const cfgId = await getRequestConfigId(req);
+      const profile = await storage.getFullEnterpriseRiskProfile(cfgId);
       res.json(profile);
     } catch (error: any) {
       console.error("Get enterprise risk profile error:", error);
@@ -6957,7 +7029,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Tenants without a stored mapping fall back to the division grouping.
       const storedThemeMap = facts?.valueStreamThemeMap;
       const themeMap = storedThemeMap ? applyThemeMap(streams, projects, storedThemeMap) : null;
-      const projectSummary = (p: any) => ({ id: p.id, name: p.name, status: p.status || 'active' });
+      const projectSummary = (p: any) => ({ id: p.id, name: p.name, status: p.status || 'unknown' });
 
       const num = (v: any): number | null => {
         if (v === null || v === undefined || v === '') return null;
@@ -9155,8 +9227,15 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     forces: ExternalForce[];
     citations: string[];
     error?: string;
+    mode?: "live" | "saved-research" | "unavailable";
+    liveStatus?: "ready" | "not-configured" | "temporarily-unavailable" | "quota-exhausted";
+    notice?: string;
+    stale?: boolean;
   };
   const externalForcesCache = new Map<string, { ts: number; data: ExternalForcesPayload }>();
+  const externalForcesInFlight = new Map<string, Promise<ExternalForcesPayload>>();
+  const externalForcesFailures = new Map<string, { until: number; data: ExternalForcesPayload }>();
+  let externalForcesAuthFailureUntil = 0;
   const FORCES_CACHE_MAX = 500;
   async function getForcesTtlMs(): Promise<number> {
     try {
@@ -9294,19 +9373,63 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const project = await storage.getProject(projectId, cfgId);
       if (!project) return res.status(404).json({ error: "Project not found" });
 
-      const cacheKey = projectId;
-      const cached = externalForcesCache.get(cacheKey);
+       const { externalForcesCacheKey, getSavedExternalContext } = await import("./externalForcesContext");
+       const { getCached, setCached } = await import("./aiResponseCache");
+       const cacheKey = externalForcesCacheKey(cfgId, projectId);
+       let cached = externalForcesCache.get(cacheKey);
       const ttl = await getForcesTtlMs();
+       if (!cached) {
+         const persisted = await getCached<ExternalForcesPayload>(cacheKey);
+         if (persisted && persisted.projectId === projectId && Array.isArray(persisted.forces) &&
+             Number.isFinite(Date.parse(persisted.generatedAt))) {
+           cached = { ts: Date.parse(persisted.generatedAt), data: persisted };
+           externalForcesCache.set(cacheKey, cached);
+           pruneForcesCache();
+         }
+       }
       if (!refresh && cached && Date.now() - cached.ts < ttl) {
-        return res.json({ ...cached.data, cached: true });
+         const ready = Boolean(process.env.PERPLEXITY_API_KEY) && Date.now() >= externalForcesAuthFailureUntil;
+         return res.json({ ...cached.data, cached: true, liveStatus: ready ? "ready" : "not-configured",
+           ...(!ready ? { notice: "Showing the last successful scan. The live research connection needs attention." } : {}) });
       }
 
-      const bu = project.businessUnitId ? await storage.getBusinessUnit(project.businessUnitId) : null;
-      const company = await storage.getCompanyOverview();
+       const { divisions: scopedDivisions } = await import("@shared/schema");
+       const bu = project.divisionId
+         ? (await db.select().from(scopedDivisions).where(and(eq(scopedDivisions.id, project.divisionId), eq(scopedDivisions.configId, cfgId))).limit(1))[0]
+         : null;
+       const company = await storage.getCompanyOverview(cfgId);
       const companyName = company?.companyName || "the company";
       const industry = (company as any)?.industry || (bu as any)?.industry || "insurance / financial services";
       const technology = inferTechnologyFromProject(project);
-      const region = inferRegion(bu, company);
+       const region = project.divisionId === `${cfgId}-DIV-RE` ? "Global reinsurance: Europe, Asia-Pacific and North America" : inferRegion(bu, company);
+       const saved = getSavedExternalContext(cfgId, projectId, project.name, companyName);
+       const baseFallback = (msg: string, liveStatus: ExternalForcesPayload["liveStatus"] = "temporarily-unavailable"): ExternalForcesPayload => {
+         const prior = cached?.data ?? (saved ? { ...saved, industry, technology, region } : null);
+         return prior ? {
+           ...prior, cached: true, liveStatus, stale: Boolean(cached), notice: msg,
+         } : {
+           projectId, generatedAt: "", cached: false, industry, technology, region,
+           mode: "unavailable", liveStatus, summary: msg, forces: [], citations: [], error: msg, notice: msg,
+         };
+       };
+       if (!process.env.PERPLEXITY_API_KEY) {
+         return res.json(baseFallback("Live research is not configured. A research provider connection is required; retrying will not enable it.", "not-configured"));
+       }
+       if (Date.now() < externalForcesAuthFailureUntil) {
+         return res.json(baseFallback("The live provider rejected its credential. The research connection must be updated; refreshing will not fix authentication. Saved source context is still available.", "not-configured"));
+       }
+       // Opening a project must not block on paid live research when reviewed
+       // context or the last scan is already available. Refresh is explicit.
+       if (!refresh && (cached || saved)) {
+         return res.json(cached
+           ? { ...cached.data, cached: true, stale: true, liveStatus: "ready", notice: "Showing the previous scan. Refresh to check current events." }
+           : { ...saved, industry, technology, region, liveStatus: "ready", notice: "Showing saved source context. Refresh to request a live current-events scan." });
+       }
+       const cooldown = externalForcesFailures.get(cacheKey);
+       if (cooldown && cooldown.until > Date.now()) return res.json(cooldown.data);
+       if (cooldown) externalForcesFailures.delete(cacheKey);
+       const pendingScan = externalForcesInFlight.get(cacheKey);
+       if (pendingScan) return res.json(await pendingScan);
 
       const today = new Date().toISOString().slice(0, 10);
       const sysPrompt = `You are a senior risk-intelligence analyst monitoring real-world current events that affect enterprise transformation programmes. You return ONLY valid JSON. Always cite specific organizations, dates, locations, and named events. Never invent — if you don't have a verifiable event, omit it.`;
@@ -9350,50 +9473,46 @@ Return a single JSON object with this exact shape:
   ]
 }
 
-Aim for 6-10 forces. Prioritise events with the strongest, most specific link to this exact programme's industry, technology, and region. No generic platitudes.`;
+Return only supported forces; fewer than six or zero is acceptable. Prioritise events with the strongest, most specific link to this exact programme's industry, technology, and region. Distinguish proposed programme implications from reported company incidents. No generic platitudes.`;
 
-      const { askPerplexityDirect, isQuotaExhausted, QuotaExhaustedError } = await import("./perplexityClient");
-
-      const baseFallback = (msg: string): ExternalForcesPayload => ({
-        projectId,
-        generatedAt: new Date().toISOString(),
-        cached: false,
-        industry,
-        technology,
-        region,
-        summary: msg,
-        forces: [],
-        citations: [],
-        error: msg,
-      });
+       const { askPerplexityDirect, isQuotaExhausted, QuotaExhaustedError, PerplexityAuthenticationError } = await import("./perplexityClient");
 
       if (isQuotaExhausted()) {
-        return res.json(baseFallback("AI research quota temporarily exhausted. Please try again later."));
+         return res.json(baseFallback("The live research provider has exhausted its quota. Saved context remains available.", "quota-exhausted"));
       }
 
+       const scan = (async (): Promise<ExternalForcesPayload> => {
+       const unavailable = (message: string, status: ExternalForcesPayload["liveStatus"] = "temporarily-unavailable") => {
+         const payload = baseFallback(message, status);
+         externalForcesFailures.set(cacheKey, { until: Date.now() + 60000, data: payload });
+         if (externalForcesFailures.size > FORCES_CACHE_MAX) externalForcesFailures.delete(externalForcesFailures.keys().next().value!);
+         return payload;
+       };
       let result: { content: string; citations: string[] } | null = null;
       try {
-        result = await askPerplexityDirect(userQuery, sysPrompt);
+         result = await askPerplexityDirect(userQuery, sysPrompt, { timeoutMs: 12000, maxRetries: 0, reportAuthErrors: true });
       } catch (e: any) {
+         if (e instanceof PerplexityAuthenticationError) {
+           externalForcesAuthFailureUntil = Date.now() + 10 * 60_000;
+           console.error(`[ExternalForces] Provider authentication rejected: HTTP ${e.statusCode}`);
+           return unavailable("The live provider rejected its credential. The research connection must be updated; refreshing will not fix authentication. Saved source context is still available.", "not-configured");
+         }
         if (e instanceof QuotaExhaustedError) {
-          return res.json(baseFallback("AI research quota exhausted. Please try again later."));
+           return unavailable("The live research provider has exhausted its quota. Saved context remains available.", "quota-exhausted");
         }
         console.error("[ExternalForces] Perplexity call failed", e?.message);
-        return res.json(baseFallback(`Live AI research unavailable: ${e?.message || "unknown error"}`));
+         return unavailable("The live research provider could not complete the scan. Saved context remains available; please try again later.");
       }
 
       if (!result?.content) {
-        return res.json(baseFallback("Live external-force intelligence is temporarily unavailable. Please retry in a few minutes."));
+         return unavailable("The live provider did not return a result within this scan's time limit, or rejected the request. No new scan was completed.");
       }
 
       const { forces, summary, parseError } = parseForcesFromText(result.content);
       const safeCitations = (result.citations || []).filter(isSafeUrl).slice(0, 20);
 
       if (parseError && forces.length === 0) {
-        return res.json({
-          ...baseFallback(`AI response could not be parsed: ${parseError}. Try refreshing.`),
-          citations: safeCitations,
-        });
+         return unavailable("The research provider returned an invalid response. The previous source context has been retained.");
       }
 
       const payload: ExternalForcesPayload = {
@@ -9406,11 +9525,19 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         summary: summary || "External-force scan completed.",
         forces,
         citations: safeCitations,
+         mode: "live",
+         liveStatus: "ready",
       };
 
       externalForcesCache.set(cacheKey, { ts: Date.now(), data: payload });
       pruneForcesCache();
-      res.json(payload);
+       await setCached(cacheKey, payload, Math.max(ttl / 3600_000, 30 * 24));
+       externalForcesFailures.delete(cacheKey);
+       return payload;
+       })();
+       externalForcesInFlight.set(cacheKey, scan);
+       try { return res.json(await scan); }
+       finally { externalForcesInFlight.delete(cacheKey); }
     } catch (err: any) {
       console.error("[ExternalForces] Error", err);
       res.status(500).json({ error: err?.message || "Failed to fetch external forces" });
@@ -9436,6 +9563,48 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
   // ────────────────────────────────────────────────────────────────────────
   // Observability / AIOps demo (Task #20). Pure simulation; no real connectors.
   // ────────────────────────────────────────────────────────────────────────
+  const loadOperationalSnapshot = async (
+    configId: string,
+    projectId?: string,
+    serviceId?: string,
+  ) => {
+    const [services, dependencies, incidents, projects, deployGates] = await Promise.all([
+      storage.getServices(configId),
+      storage.getServiceDependencies(configId),
+      storage.getIncidents(undefined, configId),
+      storage.getProjects(configId),
+      storage.getDeployGates(configId),
+    ]);
+    return buildOperationalSnapshot({
+      configId,
+      projectId,
+      serviceId,
+      services,
+      dependencies,
+      incidents,
+      projects,
+      deployGates,
+    });
+  };
+
+  app.get("/api/observability/snapshot", async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
+      const serviceId = typeof req.query.serviceId === 'string' ? req.query.serviceId : undefined;
+      res.json(await loadOperationalSnapshot(cfgId, projectId, serviceId));
+    } catch (e: unknown) {
+      if (
+        e instanceof OperationalSnapshotNotFoundError
+        || e instanceof OperationalSnapshotServiceNotFoundError
+      ) {
+        return res.status(404).json({ error: e.message });
+      }
+      console.error("Get operational snapshot error:", e);
+      res.status(500).json({ error: "Failed to load operational snapshot" });
+    }
+  });
+
   app.get("/api/observability/services", async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
@@ -9652,11 +9821,13 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
   app.post("/api/observability/incidents/:id/resolve", isAuthenticated, async (req, res) => {
     try {
       const cfgId = await getRequestConfigId(req);
-      const updated = await storage.scoped(cfgId).updateIncident(req.params.id, {
-        status: 'resolved',
-        rootCause: (req.body?.rootCause as string) || 'Mitigated via automated playbook (failover / rollback).',
-      });
-      res.json({ incident: updated });
+      const resolved = await storage.scoped(cfgId).resolveIncidentAtomic(
+        req.params.id,
+        (req.body?.rootCause as string) || 'Mitigated via automated playbook (failover / rollback).',
+      );
+      if (!resolved) return res.status(404).json({ error: "Incident not found" });
+      const snapshot = await loadOperationalSnapshot(cfgId);
+      res.json({ incident: resolved.incident, service: resolved.service, snapshot });
     } catch (e: any) {
       console.error("Resolve incident error:", e);
       res.status(500).json({ error: "Failed to resolve incident" });
@@ -9766,24 +9937,18 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
       const { computeBlastRadius, composeWarRoom } = await import("./observabilityAgent");
       const attack = attackType || 'service-outage';
       const blast = computeBlastRadius(serviceId, allSvcs, allDeps, attack);
-      // Adjacent-project intervention fanout. Prefer service.projectId where
-      // present; if no service-to-project mapping exists in the seed (the
-      // demo seed groups services by domain rather than project), fall back
-      // to a deterministic hash-based selection of up to 5 active projects so
-      // the fanout still demos visibly. Selection is stable per service+attack
-      // (so re-running the same simulation produces the same fanout).
-      const affectedSvcIds = new Set(blast.affected.map(a => a.id));
-      const linkedProjects = allProjects.filter(p => {
-        if (projectId && p.id === projectId) return false;
-        const svcsForP = allSvcs.filter(s => (s as Service & { projectId?: string }).projectId === p.id);
-        return svcsForP.some(s => affectedSvcIds.has(s.id));
-      });
-      let affectedProjects = linkedProjects.slice(0, 5);
-      if (affectedProjects.length === 0 && allProjects.length > 0) {
-        const seedNum = Array.from(`${svc.id}:${attack}`).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0);
-        const sorted = [...allProjects].filter(p => !projectId || p.id !== projectId)
-          .sort((a, b) => ((seedNum + a.id.charCodeAt(0)) % 7) - ((seedNum + b.id.charCodeAt(0)) % 7));
-        affectedProjects = sorted.slice(0, Math.min(5, sorted.length));
+      // Fanout is grounded exclusively in explicit service ownership. Include
+      // the root and all downstream affected services, dedupe their projects,
+      // and never substitute unrelated projects just to make a demo visible.
+      const affectedSvcIds = new Set([svc.id, ...blast.affected.map(a => a.id)]);
+      const affectedProjectIds = new Set(
+        allSvcs
+          .filter(s => affectedSvcIds.has(s.id) && s.projectId)
+          .map(s => s.projectId as string),
+      );
+      const affectedProjects = allProjects.filter(p => affectedProjectIds.has(p.id));
+      if (projectId && !affectedProjectIds.has(projectId)) {
+        return res.status(400).json({ error: "projectId does not own a service affected by this simulation" });
       }
       // Build the full payload, then hand to one transactional storage call.
       const incidentPayload: Omit<InsertIncident, 'configId'> = {
@@ -9848,7 +10013,8 @@ Aim for 6-10 forces. Prioritise events with the strongest, most specific link to
         interventions: interventionPayloads,
         auditTrail: auditPayload,
       });
-      res.json({ incident: result.incident, messages: result.messages, blast, fanout: result.interventions, attack, confirmationCode: code });
+      const snapshot = await loadOperationalSnapshot(cfgId);
+      res.json({ incident: result.incident, messages: result.messages, blast, fanout: result.interventions, attack, confirmationCode: code, snapshot });
     } catch (e: any) {
       console.error("simulate-incident error:", e);
       res.status(500).json({ error: e?.message || "Failed to simulate incident" });

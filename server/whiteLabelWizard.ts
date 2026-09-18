@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { reportedKpiValue } from "@shared/reportedKpiPolicy";
 import { 
   whiteLabelConfigs, companyOverview, divisions, divisionKpis, divisionOkrs, divisionRisks,
   projects as projectsTable, features, stories, tasks, dependencies, milestones, resources,
@@ -3856,43 +3857,6 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
         return match ? parseFloat(match[1]) : null;
       };
 
-      const KPI_GARBAGE = /^\s*(not found|not available|tbd|t\.?b\.?d\.?|n\.?\/?a\.?|na|unknown|pending|null|none|placeholder|undisclosed|tbc|to be (determined|confirmed)|prior year value|current(\s+year)?\s+value|target value|xxx|[-—–]+|\.+|0\.?0*\s*%?)\s*$/i;
-      const sanitizeKpiValue = (raw: string | undefined | null, _kpiName: string, _div: any, _kind: "current" | "prior" | "target"): string | null => {
-        if (raw === undefined || raw === null) return null;
-        const s = String(raw).trim();
-        if (!s) return null;
-        const canonical = s.toLowerCase().replace(/\s+/g, ' ').trim();
-        if (KPI_GARBAGE.test(canonical)) return null;
-        return s;
-      };
-      const extractFirstNumber = (s: string): { num: number; raw: string } | null => {
-        const cleaned = s.replace(/[,_]/g, '');
-        const m = cleaned.match(/[+-]?\d+(?:\.\d+)?/);
-        if (!m) return null;
-        const num = parseFloat(m[0]);
-        if (isNaN(num)) return null;
-        const origMatch = s.match(/[+-]?[\d,_]+(?:\.\d+)?/);
-        return { num, raw: origMatch ? origMatch[0] : m[0] };
-      };
-      const formatScaled = (num: number): string => {
-        if (Number.isInteger(num)) return String(num);
-        return String(Math.round(num * 100) / 100);
-      };
-      const estimatePriorYear = (current: string | null): string | null => {
-        if (!current) return null;
-        const ext = extractFirstNumber(current);
-        if (!ext) return null;
-        const prior = ext.num * 0.92;
-        return current.replace(ext.raw, formatScaled(prior));
-      };
-      const estimateTarget = (current: string | null): string | null => {
-        if (!current) return null;
-        const ext = extractFirstNumber(current);
-        if (!ext) return null;
-        const target = ext.num * 1.10;
-        return current.replace(ext.raw, formatScaled(target));
-      };
-
       // Must use the FULL configId prefix — child division ids are `${configId}-${slug}`,
       // so an 8-char prefix creates dangling parent links and every division looks like a leaf.
       const parentSlug = div.parentId ? `${configId}-${div.parentId}` : null;
@@ -3912,9 +3876,9 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
 
       if (div.kpis && div.kpis.length > 0) {
         for (const kpi of div.kpis) {
-          const cleanedV2024 = sanitizeKpiValue(kpi.value2024, kpi.name, div, "current");
-          const cleanedV2023 = sanitizeKpiValue(kpi.value2023, kpi.name, div, "prior") ?? estimatePriorYear(cleanedV2024);
-          const cleanedTarget = sanitizeKpiValue(kpi.target2025, kpi.name, div, "target") ?? estimateTarget(cleanedV2024);
+          const cleanedV2024 = reportedKpiValue(kpi.value2024);
+          const cleanedV2023 = reportedKpiValue(kpi.value2023);
+          const cleanedTarget = reportedKpiValue(kpi.target2025);
           await tx.insert(divisionKpis).values({
             configId,
             divisionId: scopedDivId,

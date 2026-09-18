@@ -861,6 +861,13 @@ export async function enrichWhiteLabelData(
     await ensureStrategyFacts(configId);
   }
   const grounded = await applyGroundedFactsToDashboard(configId);
+  let reWorkstreamCompletion: Record<string, number> = {};
+  if (configId === "915234c6-c6d5-475c-99b1-59d117a28e42") {
+    const { ensurePacificLifeReWorkstreams } = await import("./pacificLifeReWorkstreams");
+    // Add source-backed Re context before density so every proposed workstream
+    // receives the same complete delivery hierarchy as the existing projects.
+    reWorkstreamCompletion = await ensurePacificLifeReWorkstreams(configId);
+  }
 
   // 1b) Date currency — re-anchor any OPEN project whose finish date has fallen
   //     into the past (or was seeded by a curated path that bypassed
@@ -1058,10 +1065,21 @@ export async function enrichWhiteLabelData(
   if (configId === "915234c6-c6d5-475c-99b1-59d117a28e42") {
     const { ensurePacificLifeReportedFields } = await import("./pacificLifeReportedFields");
     const { ensureTenantStrategyCompleteness } = await import("./tenantStrategyCompleteness");
+    const { reconcilePacificLifeReport } = await import("./pacificLifeReportReconciliation");
+    const { reconcilePacificLifeGraph } = await import("./pacificLifeGraphReconciliation");
+    const { reconcilePacificLifeSupplementalSources } = await import("./pacificLifeSupplementalSources");
     fieldCompletion = {
       ...fieldCompletion,
+      ...reWorkstreamCompletion,
       ...await ensurePacificLifeReportedFields(configId),
       ...await ensureTenantStrategyCompleteness(configId),
+      // Source-verified observations win over generic enrichment and modeled
+      // planning defaults, on the initial apply and on every later replay.
+      ...await reconcilePacificLifeReport(configId),
+      ...await reconcilePacificLifeSupplementalSources(configId),
+      // Graph repair is deliberately last: generic hierarchy, strategy, report,
+      // supplemental-source, and Re workstream passes must not restore stale links.
+      ...await reconcilePacificLifeGraph(configId),
     };
   }
 

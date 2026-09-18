@@ -14,6 +14,13 @@ export class QuotaExhaustedError extends Error {
   }
 }
 
+export class PerplexityAuthenticationError extends Error {
+  constructor(public statusCode: number) {
+    super(`Live research authentication failed (HTTP ${statusCode}). The provider connection needs a valid credential.`);
+    this.name = "PerplexityAuthenticationError";
+  }
+}
+
 let quotaExhausted = false;
 let quotaExhaustedAt: number | null = null;
 
@@ -87,7 +94,9 @@ async function callPerplexity(
   systemPrompt: string,
   userQuery: string,
   maxTokens = 4096,
-  timeoutMs = 60000
+  timeoutMs = 60000,
+  maxRetries = 2,
+  reportAuthErrors = false,
 ): Promise<{ content: string; citations: string[]; relatedQuestions: string[] } | null> {
   const apiKey = process.env.PERPLEXITY_API_KEY;
   if (!apiKey) return null;
@@ -102,6 +111,7 @@ async function callPerplexity(
       prompt: userQuery,
       temperature: 0.1,
       maxOutputTokens: maxTokens,
+      maxRetries,
       abortSignal: AbortSignal.timeout(timeoutMs),
       providerOptions: {
         perplexity: {
@@ -131,6 +141,9 @@ async function callPerplexity(
         quotaExhaustedAt = Date.now();
         console.error(`[Perplexity] API quota exhausted: ${detail}`);
         throw new QuotaExhaustedError();
+      }
+      if (reportAuthErrors && (err.statusCode === 401 || err.statusCode === 403)) {
+        throw new PerplexityAuthenticationError(err.statusCode);
       }
       console.error(`[Perplexity] API error ${err.statusCode ?? ""}: ${detail}`.trim());
       return null;
@@ -707,11 +720,12 @@ function buildRound2Query(companyName: string, websiteUrl?: string, industry?: s
 // ============================================================
 export async function askPerplexityDirect(
   question: string,
-  context?: string
+  context?: string,
+  options?: { timeoutMs?: number; maxRetries?: number; reportAuthErrors?: boolean },
 ): Promise<{ content: string; citations: string[] } | null> {
   if (!process.env.PERPLEXITY_API_KEY) return null;
   const sys = context || "You are a financial research analyst. Answer with specific numbers, names, and facts. If exact data isn't available, provide the closest available figure and state the source.";
-  const result = await callPerplexity(sys, question, 4096, 30000);
+  const result = await callPerplexity(sys, question, 4096, options?.timeoutMs ?? 30000, options?.maxRetries ?? 2, options?.reportAuthErrors ?? false);
   if (!result?.content) return null;
   return { content: result.content, citations: result.citations };
 }

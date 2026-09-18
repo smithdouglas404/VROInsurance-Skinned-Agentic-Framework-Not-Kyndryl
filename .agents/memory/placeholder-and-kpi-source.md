@@ -23,12 +23,31 @@ placeholder/blank slots (no fabrication).
 
 # KPI panel reads the wrong table by default
 
-White-label tenants leave the flat `kpis` table EMPTY by design; real KPIs live
-in `division_kpis`. The KPI panel / `/api/kpis` historically read only the flat
-table, so a fully-seeded tenant looked empty ("run wizard").
+Generated white-label tenants may leave the flat KPI collection empty while
+populating division metrics. Curated report reconciliation may populate the flat
+collection instead. Do not assume either collection is always empty.
 
-**Why:** dashboards read `division_kpis`; the flat table is never seeded.
+**Why:** the panel originally looked empty despite populated division dashboards;
+later curated disclosures made blanket division fallbacks risk duplication.
 
 **How to apply:** fall back to `division_kpis` (mapped to the panel's DbKpi
 shape) ONLY when the flat table returns zero rows AND no project/businessUnit
 filter is set — otherwise tenants that DO have flat rows (e.g. Chubb) break.
+
+# Reported business context is not project KPI attribution
+
+Keep explicit project ownership, related business context, and unlinked company
+disclosures distinct. Missing targets require an unmeasured category, not fabricated
+green/red scores. A relevant project link does not establish that the project
+delivered the reported figure.
+
+**Why:** curated annual-report facts appeared as dozens of “tracked KPIs” with
+zero health counts, while no project-level measurements or targets had been
+reported. Division-wide volumes can also be mistaken for a particular project's
+output.
+
+**How to apply:** validate links against the selected tenant and explicit division
+scope; use a documented reason for each contextual relationship, not blanket
+same-division assignment. Retain every project's coverage gaps. Count the same
+records in summaries, filters, cards, and exports, and never infer an exact
+measurement date from a reporting year alone.

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Brain, 
@@ -25,6 +25,9 @@ import { useLocation } from "wouter";
 import { DrillDownDrawer, type InsightDrilldownData } from "@/components/DrillDownDrawer";
 import { usePortfolioMetrics } from "@/hooks/usePortfolioMetrics";
 import { getActiveCurrencySymbol } from "@/lib/utils";
+import { tenantFetch } from "@/lib/queryClient";
+import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
+import type { ReStrategyBrief } from "@shared/reStrategyBrief";
 
 interface ExecutiveInsight {
   headline: string;
@@ -57,18 +60,21 @@ interface ExecutiveInsight {
     delta: string;
   }>;
   generatedAt: string;
+  reStrategyBrief?: ReStrategyBrief | null;
 }
 
-async function fetchExecutiveInsights(): Promise<ExecutiveInsight> {
-  const res = await fetch('/api/insights/executive', { credentials: 'include' });
+async function fetchExecutiveInsights(configId: string): Promise<ExecutiveInsight> {
+  const res = await tenantFetch('/api/insights/executive', {
+    headers: { 'x-config-id': configId },
+  });
   if (!res.ok) throw new Error('Failed to fetch insights');
   return res.json();
 }
 
-async function refreshExecutiveInsights(): Promise<ExecutiveInsight> {
-  const res = await fetch('/api/insights/executive/refresh', { 
+async function refreshExecutiveInsights(configId: string): Promise<ExecutiveInsight> {
+  const res = await tenantFetch('/api/insights/executive/refresh', {
     method: 'POST',
-    credentials: 'include' 
+    headers: { 'x-config-id': configId },
   });
   if (!res.ok) throw new Error('Failed to refresh insights');
   return res.json();
@@ -98,15 +104,24 @@ const kpiStatusColors = {
   'off-track': 'text-red-600 bg-red-50'
 };
 
+const EXECUTIVE_INSIGHTS_CACHE_REVISION = "re-strategy-brief-v1";
+
 export function AIExecutiveInsights() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const companyConfig = useCompanyConfig();
+  const isCompanyConfigResolved = useCompanyConfigResolved();
   
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerEntity, setDrawerEntity] = useState<{ type: string; id: string } | null>(null);
   const [drawerInsightData, setDrawerInsightData] = useState<InsightDrilldownData | undefined>(undefined);
   const [isExpanded, setIsExpanded] = useState(false);
+  const executiveInsightsQueryKey = [
+    'executive-insights',
+    companyConfig.id,
+    EXECUTIVE_INSIGHTS_CACHE_REVISION,
+  ] as const;
 
   const openDrilldown = (type: string, id: string, insightData?: InsightDrilldownData) => {
     setDrawerEntity({ type, id });
@@ -115,8 +130,9 @@ export function AIExecutiveInsights() {
   };
 
   const { data: insights, isLoading, error } = useQuery<ExecutiveInsight>({
-    queryKey: ['executive-insights'],
-    queryFn: fetchExecutiveInsights,
+    queryKey: executiveInsightsQueryKey,
+    queryFn: () => fetchExecutiveInsights(companyConfig.id),
+    enabled: isCompanyConfigResolved,
     staleTime: 24 * 60 * 60 * 1000,
     refetchOnWindowFocus: false
   });
@@ -126,11 +142,15 @@ export function AIExecutiveInsights() {
   const budgetAtRiskEpicCount = portfolioMetrics?.financial.budgetAtRiskEpicCount ?? 0;
 
   const refreshMutation = useMutation({
-    mutationFn: refreshExecutiveInsights,
+    mutationFn: () => refreshExecutiveInsights(companyConfig.id),
     onSuccess: (data) => {
-      queryClient.setQueryData(['executive-insights'], data);
+      queryClient.setQueryData(executiveInsightsQueryKey, data);
     }
   });
+
+  const toggleExpanded = () => {
+    setIsExpanded((expanded) => !expanded);
+  };
 
   const handleRiskClick = (risk: { title: string; impact: string; mitigation: string; severity: string; linkedEntity?: string; linkedProjectId?: string }) => {
     const riskId = risk.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
@@ -244,7 +264,7 @@ export function AIExecutiveInsights() {
   const recommendations = insights?.recommendations || [];
   const kpiHighlights = insights?.kpiHighlights || [];
 
-  if (isLoading) {
+  if (!isCompanyConfigResolved || isLoading) {
     return (
       <Card className="mb-6 border border-blue-100 bg-gradient-to-r from-blue-50/30 to-white">
         <CardContent className="py-4">
@@ -313,7 +333,7 @@ export function AIExecutiveInsights() {
       <Card className={`border-2 ${health.border} bg-gradient-to-br from-slate-50 to-white shadow-lg`}>
         <CardHeader 
           className="pb-3 cursor-pointer hover:bg-gray-50/50 transition-colors"
-          onClick={() => setIsExpanded(!isExpanded)}
+          onClick={toggleExpanded}
           data-testid="accordion-ai-insights-header"
         >
           <div className="flex items-center justify-between">
@@ -322,10 +342,16 @@ export function AIExecutiveInsights() {
                 <Brain className={`h-6 w-6 ${health.text}`} />
               </div>
               <div>
-                <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                <CardTitle className="text-lg font-semibold text-gray-900 flex flex-wrap items-center gap-2">
                   AI Executive Intelligence
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">Anthropic LLM</span>
-                  <Badge variant="outline" className={`text-xs ${health.light} ${health.text} border-0`}>
+                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-[10px] font-bold text-blue-700">
+                     Anthropic LLM
+                   </span>
+                   <Badge
+                     variant="outline"
+                     className={`text-xs ${health.light} ${health.text} border-0`}
+                     title="Company portfolio health"
+                   >
                     <span className={`w-2 h-2 rounded-full ${health.bg} mr-1`} />
                     {insights.portfolioHealth.toUpperCase()}
                   </Badge>

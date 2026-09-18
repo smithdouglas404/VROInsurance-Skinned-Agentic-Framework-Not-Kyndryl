@@ -26,6 +26,10 @@ import { Brain, DollarSign, Percent, BarChart3, PieChart, Wallet } from "lucide-
 import { FitText, FitTextGroup } from '@/components/FitText';
 import { DashboardSurface } from '@/components/agent-first/DashboardShell';
 import { ServiceHealthPanel } from '@/components/segment/ServiceHealthPanel';
+import { ReinsuranceStrategyBrief } from '@/components/segment/ReinsuranceStrategyBrief';
+import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
+import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
+import { getProjectStatus } from '@shared/projectStatus';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -38,53 +42,7 @@ function hasKpiValue(value: string | number | null | undefined): boolean {
 }
 
 function formatKpiValue(value: string | number | null, unit: string | null): string {
-  const sym = cs();
-  let numValue: number;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed || trimmed.toLowerCase() === 'not found') return '—';
-    const cleaned = trimmed.replace(new RegExp(`[${sym.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')}\\$S\\/,]`, 'g'), '').trim();
-    numValue = parseFloat(cleaned);
-    if (isNaN(numValue)) {
-      const unitStr = unit || '';
-      return unitStr && !trimmed.toLowerCase().includes(unitStr.toLowerCase()) ? `${trimmed} ${unitStr}`.trim() : trimmed;
-    }
-  } else if (value === null || value === undefined) {
-    return '—';
-  } else {
-    numValue = value;
-  }
-  if (isNaN(numValue)) numValue = 0;
-  
-  const unitStr = unit || '';
-  const unitLower = unitStr.toLowerCase();
-  const isMoney = unitLower.endsWith('m') && (unitStr.startsWith(sym) || unitStr.startsWith('$') || unitStr.startsWith('S/'));
-  const isBillion = (unitLower.endsWith('bn') || unitLower.endsWith('b')) && (unitStr.startsWith(sym) || unitStr.startsWith('$') || unitStr.startsWith('S/'));
-  
-  if (isMoney) {
-    return formatMoney(numValue);
-  }
-  
-  if (isBillion) {
-    return formatMoney(numValue * 1000);
-  }
-  
-  if (unitStr === '%' || unitStr === '% reduction') {
-    return `${numValue}%`;
-  }
-  
-  if (numValue >= 1000000000) {
-    return `${(numValue / 1000000000).toFixed(2)}B ${unitStr}`.trim();
-  }
-  if (numValue >= 1000000) {
-    return `${(numValue / 1000000).toFixed(1)}M ${unitStr}`.trim();
-  }
-  if (numValue >= 1000) {
-    return `${(numValue / 1000).toFixed(1)}K ${unitStr}`.trim();
-  }
-  
-  const needsSpace = unitStr && !unitStr.startsWith('%') && !unitStr.startsWith(sym) && !unitStr.startsWith('$') && !unitStr.startsWith('x');
-  return `${numValue}${needsSpace ? ' ' : ''}${unitStr}`;
+  return formatReportedMetricValue(value, unit);
 }
 
 const legacySlugs: Record<string, string> = {
@@ -295,8 +253,14 @@ export default function SegmentPage() {
   })();
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const { buPortfolios } = useBUPortfolios();
-  const { companyName, strategicPlanPeriod, currencySymbol } = useCompanyConfig();
+  const { companyName, strategicPlanPeriod, currencySymbol, fiscalYear } = useCompanyConfig();
   const segmentDataSources = getSegmentDataSources(companyName, strategicPlanPeriod);
+  const configuredFiscalYears = (fiscalYear || '').match(/\b(?:19|20)\d{2}\b/g) || [];
+  const currentFiscalYear = configuredFiscalYears.length
+    ? Number(configuredFiscalYears[configuredFiscalYears.length - 1])
+    : null;
+  const currentPeriodLabel = currentFiscalYear ? `FY${currentFiscalYear}` : 'Current';
+  const priorPeriodLabel = currentFiscalYear ? `FY${currentFiscalYear - 1}` : 'Prior';
   
   // Get the fromTab query parameter to know where to navigate back
   const searchParams = new URLSearchParams(window.location.search);
@@ -464,7 +428,7 @@ export default function SegmentPage() {
   const currentPI = currentPIProject?.safe?.currentPI || staticPortfolioData?.currentPI || 'PI 25.1';
   
   const totalValueRealized = segmentProjects.reduce((sum, p) => sum + (p.roiValue || 0), 0);
-  const healthyProjects = segmentProjects.filter(p => { const s = p.status as string; return s === 'green' || s === 'active' || s === 'completed'; }).length;
+  const healthyProjects = segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length;
   const healthScore = segmentProjects.length > 0 
     ? Math.round((healthyProjects / segmentProjects.length) * 100)
     : staticPortfolioData?.healthScore || 0;
@@ -481,16 +445,16 @@ export default function SegmentPage() {
   
   const kpiChartData = divisionKpis.slice(0, 4).map(kpi => ({
     name: kpi.name.length > 15 ? kpi.name.slice(0, 15) + "..." : kpi.name,
-    "2023": parseFloat(kpi.value2023 || '0') || 0,
-    "2024": parseFloat(kpi.value2024 || '0') || 0,
-    "Target": parseFloat(kpi.target2025 || '0') || 0
+    [priorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
+    [currentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
+    "Target": reportedMetricNumericValue(kpi.target2025, kpi.unit)
   }));
 
   const hasFinancials = !!(division.profit2024 || division.profit2023);
   const profitTrend = hasFinancials ? [
-    { year: "2023", profit: division.profit2023 ?? 0 },
-    { year: "2024", profit: division.profit2024 ?? 0 },
-    { year: "2025 (Proj)", profit: Math.round((division.profit2024 ?? 0) * (1 + ((division.changePercent ?? 0) > 0 ? 0.08 : 0.05))) }
+    { year: priorPeriodLabel, profit: division.profit2023 ?? 0 },
+    { year: currentPeriodLabel, profit: division.profit2024 ?? 0 },
+    { year: currentFiscalYear ? `FY${currentFiscalYear + 1} (Proj)` : "Projected", profit: Math.round((division.profit2024 ?? 0) * (1 + ((division.changePercent ?? 0) > 0 ? 0.08 : 0.05))) }
   ] : [];
 
   return (
@@ -526,7 +490,7 @@ export default function SegmentPage() {
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-gray-500">Operating Profit 2024</p>
+              <p className="text-sm text-gray-500">Operating Profit {currentPeriodLabel}</p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
                 {formatFinancial(division.profit2024)}
               </p>
@@ -556,11 +520,13 @@ export default function SegmentPage() {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {divisionKpis.map((kpi, i) => {
                       const disclosed = hasKpiValue(kpi.value2024);
-                      const rawStatus = (kpi.status || 'on-track').toLowerCase();
-                      const isGood = disclosed && (rawStatus === 'on-track' || rawStatus === 'green');
-                      const isWarn = disclosed && (rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow');
-                      const toneColor = !disclosed ? 'text-gray-400' : isGood ? 'text-emerald-600' : isWarn ? 'text-amber-600' : 'text-rose-600';
-                      const iconBg = !disclosed ? 'bg-gray-50' : isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
+                      const hasTarget = hasKpiValue(kpi.target2025);
+                      const rawStatus = (kpi.status || '').toLowerCase();
+                      const isReportedOnly = disclosed && !hasTarget;
+                      const isGood = disclosed && hasTarget && (rawStatus === 'on-track' || rawStatus === 'green');
+                      const isWarn = disclosed && hasTarget && (rawStatus === 'at-risk' || rawStatus === 'amber' || rawStatus === 'yellow');
+                      const toneColor = !disclosed || isReportedOnly ? 'text-gray-500' : isGood ? 'text-emerald-600' : isWarn ? 'text-amber-600' : 'text-rose-600';
+                      const iconBg = !disclosed || isReportedOnly ? 'bg-gray-50' : isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
 
                       // Pick icon based on KPI name keywords
                       const nameLower = kpi.name.toLowerCase();
@@ -595,7 +561,7 @@ export default function SegmentPage() {
                                   <TrendingDown className={`h-3.5 w-3.5 ${toneColor}`} />
                                 ) : null}
                                 <span className={`text-xs font-medium ${toneColor}`}>
-                                  {!disclosed ? 'Not disclosed' : isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
+                                  {!disclosed ? 'Not disclosed' : isReportedOnly ? 'Reported' : isGood ? 'On track' : isWarn ? 'At risk' : 'Off track'}
                                 </span>
                               </div>
                             </div>
@@ -612,6 +578,10 @@ export default function SegmentPage() {
                   </div>
                 </FitTextGroup>
               </div>
+
+              {companyName === "Pacific Life" && division.name === "Reinsurance" && (
+                <ReinsuranceStrategyBrief />
+              )}
 
               <ServiceHealthPanel
                 divisionColor={division.color}
@@ -980,7 +950,7 @@ export default function SegmentPage() {
                       Key Performance Indicators (KPIs)
                     </CardTitle>
                     <CardDescription className="text-emerald-700">
-                      {divisionKpis.length} metrics measuring progress against 2025 targets
+                      {divisionKpis.filter(kpi => hasKpiValue(kpi.target2025)).length} of {divisionKpis.length} metrics have targets
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -991,8 +961,8 @@ export default function SegmentPage() {
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Bar dataKey="2023" fill="var(--color-neutral-grey500)" name="2023" />
-                        <Bar dataKey="2024" fill="#059669" name="2024" />
+                        <Bar dataKey={priorPeriodLabel} fill="var(--color-neutral-grey500)" name={priorPeriodLabel} />
+                        <Bar dataKey={currentPeriodLabel} fill="#059669" name={currentPeriodLabel} />
                         <Bar dataKey="Target" fill="#10b981" name="Target" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -1008,15 +978,17 @@ export default function SegmentPage() {
                     const okrColor = okrColors[linkedOkrIndex % okrColors.length];
                     
                     const disclosed = hasKpiValue(kpi.value2024);
-                    const value2024 = parseFloat(kpi.value2024 || '0') || 0;
-                    const value2023 = parseFloat(kpi.value2023 || '0') || 0;
-                    const target2025 = parseFloat(kpi.target2025 || '0') || 0;
-                    const progressPercent = target2025 > 0
+                    const value2024 = reportedMetricNumericValue(kpi.value2024, kpi.unit);
+                    const value2023 = reportedMetricNumericValue(kpi.value2023, kpi.unit);
+                    const target2025 = reportedMetricNumericValue(kpi.target2025, kpi.unit);
+                    const hasTarget = hasKpiValue(kpi.target2025) && target2025 !== null;
+                    const hasPrior = hasKpiValue(kpi.value2023) && value2023 !== null;
+                    const progressPercent = value2024 !== null && target2025 !== null && target2025 > 0
                       ? Math.round((value2024 / target2025) * 100)
-                      : 0;
-                    const variance = value2023 > 0
+                      : null;
+                    const variance = value2024 !== null && value2023 !== null && value2023 > 0
                       ? Math.round(((value2024 - value2023) / value2023) * 100)
-                      : 0;
+                      : null;
                     
                     return (
                       <Card 
@@ -1031,10 +1003,10 @@ export default function SegmentPage() {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-medium text-sm">{kpi.name}</span>
                                 <Badge 
-                                  variant={!disclosed ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
+                                  variant={!disclosed || !hasTarget ? "outline" : kpi.status === "on-track" ? "default" : kpi.status === "at-risk" ? "secondary" : "destructive"}
                                   className="text-[10px]"
                                 >
-                                  {!disclosed ? 'Not disclosed' : kpi.status}
+                                  {!disclosed ? 'Not disclosed' : !hasTarget ? 'Reported' : (kpi.status || 'Status unavailable')}
                                 </Badge>
                               </div>
                               {linkedOkr && (
@@ -1060,7 +1032,7 @@ export default function SegmentPage() {
                               <div className="text-xl font-bold" style={{ color: okrColor }}>
                                 {formatKpiValue(kpi.value2024, kpi.unit)}
                               </div>
-                              {disclosed && (
+                              {disclosed && hasPrior && variance !== null && (
                               <div className="flex items-center gap-1 justify-end">
                                 {variance >= 0 ? (
                                   <TrendingUp className="h-3 w-3 text-green-600" />
@@ -1078,15 +1050,15 @@ export default function SegmentPage() {
                           {/* Progress gauge */}
                           <div className="space-y-1">
                             <div className="flex justify-between text-xs text-gray-500">
-                              <span>Progress to 2025 Target</span>
-                              <span>{disclosed ? `${progressPercent}%` : '—'}</span>
+                              <span>{hasTarget ? 'Progress to Target' : 'Reported / no target'}</span>
+                              <span>{disclosed && hasTarget && progressPercent !== null ? `${progressPercent}%` : '—'}</span>
                             </div>
                             <div className="relative">
-                              <Progress value={disclosed ? Math.min(100, progressPercent) : 0} className="h-2" />
+                              <Progress value={disclosed && hasTarget && progressPercent !== null ? Math.min(100, progressPercent) : 0} className="h-2" />
                             </div>
                             <div className="flex justify-between text-[10px] text-gray-400">
-                              <span>Current: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
-                              <span>Target: {formatKpiValue(kpi.target2025, kpi.unit)}</span>
+                              <span>{currentPeriodLabel}: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
+                              <span>Target: {hasTarget ? formatKpiValue(kpi.target2025, kpi.unit) : 'No target'}</span>
                             </div>
                           </div>
                           {kpi.source && (
@@ -1113,12 +1085,12 @@ export default function SegmentPage() {
                   <div>
                     <h4 className="font-semibold text-purple-900">AI-Generated Alignment Summary</h4>
                     <p className="text-sm text-purple-800 mt-1">
-                      {divisionOkrs.length} strategic objectives are driving {divisionKpis.filter(k => k.status === 'on-track').length} of {divisionKpis.length} KPIs on track. 
-                      {divisionKpis.filter(k => k.status === 'at-risk').length > 0 && (
-                        <span className="text-amber-700"> {divisionKpis.filter(k => k.status === 'at-risk').length} KPIs require attention to meet 2025 targets.</span>
+                      {divisionOkrs.length} strategic objectives are driving {divisionKpis.filter(k => hasKpiValue(k.value2024) && hasKpiValue(k.target2025) && k.status === 'on-track').length} of {divisionKpis.length} KPIs on track.
+                      {divisionKpis.filter(k => hasKpiValue(k.value2024) && hasKpiValue(k.target2025) && k.status === 'at-risk').length > 0 && (
+                        <span className="text-amber-700"> {divisionKpis.filter(k => hasKpiValue(k.value2024) && hasKpiValue(k.target2025) && k.status === 'at-risk').length} KPIs require attention to meet their targets.</span>
                       )}
-                      {divisionKpis.filter(k => k.status === 'off-track').length > 0 && (
-                        <span className="text-red-700"> {divisionKpis.filter(k => k.status === 'off-track').length} KPIs are off-track and may impact objective completion.</span>
+                      {divisionKpis.filter(k => hasKpiValue(k.value2024) && hasKpiValue(k.target2025) && k.status === 'off-track').length > 0 && (
+                        <span className="text-red-700"> {divisionKpis.filter(k => hasKpiValue(k.value2024) && hasKpiValue(k.target2025) && k.status === 'off-track').length} KPIs are off-track and may impact objective completion.</span>
                       )}
                     </p>
                   </div>
@@ -1166,19 +1138,19 @@ export default function SegmentPage() {
             {/* Projects Summary */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <Card className="p-4 bg-green-50 border-green-200" data-testid="kpi-on-track">
-                <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'green' || s === 'active' || s === 'completed'; }).length}</div>
+                <div className="text-2xl font-bold text-green-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length}</div>
                 <div className="text-sm text-green-600">On Track</div>
               </Card>
               <Card className="p-4 bg-amber-50 border-amber-200" data-testid="kpi-at-risk">
-                <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'amber' || s === 'at-risk'; }).length}</div>
+                <div className="text-2xl font-bold text-amber-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'at-risk').length}</div>
                 <div className="text-sm text-amber-600">At Risk</div>
               </Card>
               <Card className="p-4 bg-orange-50 border-orange-200" data-testid="kpi-delayed">
-                <div className="text-2xl font-bold text-orange-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'delayed'; }).length}</div>
+                <div className="text-2xl font-bold text-orange-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'delayed').length}</div>
                 <div className="text-sm text-orange-600">Delayed</div>
               </Card>
               <Card className="p-4 bg-red-50 border-red-200" data-testid="kpi-critical">
-                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => { const s = p.status as string; return s === 'red' || s === 'critical'; }).length}</div>
+                <div className="text-2xl font-bold text-red-700">{segmentProjects.filter(p => getProjectStatus(p.status).key === 'critical').length}</div>
                 <div className="text-sm text-red-600">Critical</div>
               </Card>
               <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
@@ -1196,12 +1168,7 @@ export default function SegmentPage() {
                 {filteredProjects.map((project, i) => (
                   <Card 
                     key={project.id} 
-                    className={`border-l-4 ${
-                      project.priority === "critical" ? "border-l-red-600" :
-                      project.priority === "high" ? "border-l-red-500" : 
-                      project.priority === "medium" ? "border-l-amber-500" : 
-                      "border-l-gray-300"
-                    }`}
+                    className={`border-l-4 ${getProjectStatusStyles(project.status).border}`}
                     data-testid={`project-card-${project.id}`}
                   >
                     <CardHeader className="pb-2">
@@ -1218,26 +1185,14 @@ export default function SegmentPage() {
                                 'border-slate-300 text-slate-600 bg-slate-50';
                               return (
                                 <Badge variant="outline" className={cls} data-testid={`badge-priority-${project.id}`}>
-                                  {p} priority
+                                  Priority: {p ? p.charAt(0).toUpperCase() + p.slice(1) : 'Not Set'}
                                 </Badge>
                               );
                             })()}
-                            {(() => {
-                              const s = project.status as string;
-                              const isGreen = s === 'green' || s === 'active' || s === 'completed';
-                              const isAmber = s === 'amber' || s === 'at-risk';
-                              const isDelayed = s === 'delayed';
-                              const cls = isGreen ? 'border-green-500 text-green-700 bg-green-50' :
-                                isAmber ? 'border-amber-500 text-amber-700 bg-amber-50' :
-                                isDelayed ? 'border-orange-500 text-orange-700 bg-orange-50' :
-                                'border-red-500 text-red-700 bg-red-50';
-                              const label = isGreen ? 'On Track' : isAmber ? 'At Risk' : isDelayed ? 'Delayed' : 'Critical';
-                              return (
-                                <Badge variant="outline" className={cls} data-testid={`badge-status-${project.id}`}>
-                                  {label}
-                                </Badge>
-                              );
-                            })()}
+                            <ProjectStatusBadge
+                              status={project.status}
+                              data-testid={`badge-status-${project.id}`}
+                            />
                             <Badge variant="outline" className="border-blue-500 text-blue-700">
                               <GitBranch className="h-3 w-3 mr-1" />
                               {getStageLabel(project.safeStage)}

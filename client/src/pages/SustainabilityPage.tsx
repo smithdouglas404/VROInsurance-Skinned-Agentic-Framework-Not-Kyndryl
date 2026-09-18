@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
+import { ReportedSustainabilityView } from "@/components/ReportedSustainabilityView";
 import { usePageContext } from "@/contexts/PageContext";
 import { ArrowLeft, Leaf, TrendingDown, Target, AlertTriangle, Thermometer, Factory, Home, Building2, Globe2, Shield, Briefcase, Car, Sparkles, TrendingUp, FileCheck, Trees, Lightbulb } from "lucide-react";
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
@@ -13,13 +14,14 @@ import { useCompanyOverview, useClimateData } from "@/hooks/useCompanyData";
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { formatMoney } from "@/lib/formatters";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend, LineChart, Line, RadialBarChart, RadialBar } from "recharts";
+import type { ReportedSustainability } from "@shared/sustainabilityReport";
 
 export default function SustainabilityPage() {
   const [, navigate] = useLocation();
   const { setPageContext } = usePageContext();
   const { data: _companyOverview } = useCompanyOverview();
   const { companyName, strategicPlanPeriod, currencySymbol, isDefault } = useCompanyConfig();
-  const { data: climateData } = useClimateData();
+  const { data: climateData, isLoading, isError, error, refetch } = useClimateData();
   const cs = climateData?.currencySymbol || currencySymbol;
   const dash = (v: any) => (v === null || v === undefined || (typeof v === 'number' && isNaN(v)) ? '—' : v);
   const sdgTotal = climateData?.headline?.sdgInvestments?.value ?? null;
@@ -102,12 +104,55 @@ export default function SustainabilityPage() {
   const divisionOkrs: any[] = [];
   const divisionRisks: any[] = [];
 
-  // Render guard: avoid crashes during initial async load
-  if (!climateData) {
+  if (isError) {
+    const errorMessage = error instanceof Error ? error.message : "Sustainability data could not be loaded.";
     return (
-      <div className="min-h-screen bg-[#F6F6F6] flex items-center justify-center">
-        <div className="text-gray-500 text-sm" data-testid="sustainability-loading">Loading sustainability data…</div>
+      <div className="min-h-screen bg-[#F6F6F6]">
+        <RouteBreadcrumb />
+        <header className="bg-gradient-to-r from-green-800 to-green-600 text-white shadow-lg">
+          <div className="container mx-auto flex items-center gap-4 px-4 py-6">
+            <Button variant="ghost" size="icon" className="text-white hover:bg-green-700 hover:text-white" onClick={() => window.history.back()} aria-label="Go back">
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <Leaf className="h-8 w-8" />
+            <h1 className="text-2xl font-bold">Sustainability &amp; ESG</h1>
+          </div>
+        </header>
+        <main className="container mx-auto px-4 py-12">
+          <Card className="mx-auto max-w-xl border-red-200">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-red-700">
+                <AlertTriangle className="h-5 w-5" />
+                Unable to load sustainability data
+              </CardTitle>
+              <CardDescription>{errorMessage}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={() => void refetch()} data-testid="button-retry-sustainability">Retry</Button>
+            </CardContent>
+          </Card>
+        </main>
       </div>
+    );
+  }
+
+  // Render guard: avoid crashes during initial async load
+  if (isLoading || !climateData) {
+    return (
+      <div className="min-h-screen bg-[#F6F6F6]">
+        <RouteBreadcrumb />
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <div className="text-sm text-gray-500" data-testid="sustainability-loading">Loading sustainability data…</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (climateData.reportedSustainability) {
+    return (
+      <ReportedSustainabilityView
+        report={climateData.reportedSustainability as ReportedSustainability}
+      />
     );
   }
 

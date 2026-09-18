@@ -61,6 +61,10 @@ Keep document-first AI extraction compact, then run the existing deterministic r
 **How to apply:** Reuse the same generation functions for both intake paths, cache their output before apply, and audit actual final table counts rather than relying on the apply success flag or its initial-generation summary.
 
 ## Completion is a field-and-relationship contract, not a successful job or row count
+Reported prior values and targets must never be estimated from current observations while retaining an annual-report citation. Missing observations mean “Not disclosed”; explicitly modeled delivery measures are a separate category. Preserve currency magnitude and qualifiers (for example “more than”, “nearly”, and “Top 10”) through display and comparison.
+**Why:** The Pacific Life source review exposed fabricated 92%/110% comparatives, fractional state/rank counts, and a genuine $967B observation displayed without its billion scale. Filled fields alone do not establish accuracy.
+**How to apply:** Validate source facts separately from completeness, including years, metric scope, and units. Reconcile both cached research and materialized rows so refresh/reapply cannot restore rejected values.
+
 Do not report onboarding complete until required per-entity depth, numeric fields, governance/OCM content, and tenant-owned relationships pass the completion check. Enrichment failures must not be swallowed into a successful apply; mark applied only after validation. Explicit source non-disclosure is different from an unfilled field.
 **Why:** A document job reported success while company OKRs lacked values, stories lacked tasks, and generated projects lacked delivery links. Aggregate data-quality scores and nonempty tables concealed these gaps, and the user rejected repeated completion claims.
 **How to apply:** Check all mandatory rules, including existing rows rather than only newly inserted rows. Reconcile incorrect same-tenant hierarchy chains, not just null links. Never manufacture corporate figures or a ticker for a mutual company to satisfy completeness.
@@ -125,6 +129,15 @@ When a company has no EDGAR filings, ground from uploaded report PDFs: parse PDF
 ## Long-running ops: detached shell processes get killed
 `nohup`/`setsid` background processes die silently after the shell call returns (empty logs). Drive long work through the RUNNING dev server instead: async job endpoints where they exist, or fire curl with --max-time and let the server finish after the client timeout, then poll the DB for completion markers (applied_at, job status).
 **Why:** two detached onboarding attempts died silently before this was understood; server-side execution survives because the workflow process persists.
+
+## Official website counters and mixed-period fact sheets
+Do not treat a text-extracted zero on an animated corporate website as a reported observation. Check the raw counter's final value or an equivalent static statement. Preserve each fact's own reporting period; a year-end fact sheet may carry later-dated ratings and rankings.
+**Why:** Pacific Life's CSR text extraction returned zero for nonzero animated counters. Its year-end financial fact sheet also includes ratings and rankings with separate subsequent-year footnotes.
+**How to apply:** verify the rendered counter or its end-value attribute, retain annual versus cumulative versus commitment qualifiers, and keep dated ratings/rankings separate from fiscal-year results.
+
+Source-backed observations must never be inputs to random demo drift. Simulation records must be labeled as modeled and must link to actual tenant-owned identifiers, not identifiers derived from display names.
+**Why:** periodic simulation can silently undo a fact correction or recreate broken links after an otherwise successful reconciliation.
+**How to apply:** permit drift only for explicitly modeled sources and capture the tenant and real project ID together when creating a simulated event.
 
 ## Hierarchy + grounded KPI attach traps (found in density audit)
 - Wizard once wrote division parent_id with an 8-char configId prefix while ids use the full configId — every parent link dangled, so ALL divisions looked like leaves (segments got floor projects, KPI root pick was arbitrary). Fixed in wizard; older tenants may still carry dangling parent_ids — repair with `UPDATE ... parent_id = config_id || substring(parent_id from 9)`.
