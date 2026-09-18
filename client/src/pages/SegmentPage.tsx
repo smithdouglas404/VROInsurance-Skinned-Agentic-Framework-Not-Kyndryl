@@ -497,7 +497,6 @@ export default function SegmentPage() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
-        <p className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="division-profit-provenance">Profit figures and changes are unverified records, not substantiated reported actuals. Historical estimates and curated values cannot be distinguished without source evidence. Missing periods remain unreported.</p>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="bg-white shadow-sm">
             <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
