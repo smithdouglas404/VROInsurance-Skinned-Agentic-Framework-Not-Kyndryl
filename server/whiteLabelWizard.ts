@@ -15,7 +15,7 @@ import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResu
 import { z } from "zod";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import type { XaiProvider } from "@ai-sdk/xai";
-import { generateObject } from "ai";
+import { generateObject, streamObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
 import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
@@ -3160,13 +3160,35 @@ Based on risks, dependencies, and strategic gaps identified in the documents:
 - Each intervention should reference specific findings from the documents
 - Mix severities: 20% critical, 40% high, 40% medium`;
 
+export function completeDocumentResearch(research: ResearchResult): ResearchResult {
+  // Document-first intake must run the SAME deterministic population rules as
+  // researched-company intake, rather than asking one LLM response to repeat
+  // their large generated collections.
+  if (!research.portfolios?.length) research.portfolios = generatePortfolios(research.divisions, research.ceo);
+  if (!research.safeHierarchy?.valueStreams?.length) {
+    research.safeHierarchy = generateSafeHierarchy(research.divisions, research.portfolios, research.projects);
+  }
+  for (const project of research.projects) {
+    for (const [index, feature] of (project.features || []).entries()) {
+      if (!feature.stories?.some(story => story.tasks?.length)) {
+        feature.stories = generateStoriesWithTasks(feature.name, project.name, index, project.type);
+      }
+    }
+  }
+  if (!research.projectFinancials?.length) research.projectFinancials = generateProjectFinancials(research.projects, research.currency);
+  if (!research.projectResources?.length) research.projectResources = generateProjectResources(research.projects);
+  if (!research.projectMilestones?.length) research.projectMilestones = generateProjectMilestones(research.projects);
+  if (!research.interventions?.length) research.interventions = generateInterventions(research.divisions, research.industry);
+  return research;
+}
+
 export async function analyzeUploadedDocuments(
   companyName: string,
   existingResearch: ResearchResult,
   documentTexts: Array<{ filename: string; text: string }>
 ): Promise<{ updatedResearch: ResearchResult; newQuestions: Array<{ id: string; question: string; context: string; category: string }> }> {
   const docSummaries = documentTexts.map(d => 
-    `--- Document: ${d.filename} ---\n${d.text.substring(0, 12000)}\n`
+    `--- Document: ${d.filename} ---\n${d.text.substring(0, 80000)}\n`
   ).join("\n");
 
   const existingDivisions = existingResearch.divisions?.map(d => 
@@ -3179,6 +3201,12 @@ export async function analyzeUploadedDocuments(
 
 Company: "${companyName}". Existing divisions: ${existingDivisions}.
 If there is no existing research, this is document-first onboarding: build the complete research object from the supplied reports. A stock ticker or web-search match is not required. Leave undisclosed facts unknown rather than inventing them, and clearly label inferred planning data.
+For document-first onboarding, use this required structure (types, not literal values):
+- companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear: strings; employees: number (0 if undisclosed).
+- brandColors: {primary, secondary, accent}; strategicPlan: {name, period, pillars:[{name,description,targets:string[]}], financialTargets:{}}; sustainabilityData: {}; questions: []; dataSources: report filenames; confidence: number.
+- divisions: [{id, name, head, revenue, description, color, kpis:[{name,value2024,unit,trend,status,source}], okrs:[{objective,keyResults:string[],owner,sourceQuote}], risks:[{type,level,description,mitigation}]}].
+- projects: [{id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:string[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}].
+Use distinct division IDs and reference them exactly from projects. Only use this company's report; never reuse another customer's data. Undisclosed projects or delivery metrics must be labelled proposed / modeled planning assumptions, not company-reported facts. Keep the initial project structure concise; the apply pipeline adds delivery detail.
 
 EXISTING RESEARCH (abbreviated):
 - Company: ${existingResearch.companyName}
@@ -3230,7 +3258,8 @@ Return a JSON object with:
 
 Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and risks arrays populated.`;
 
-  // Document analysis can take longer due to 32k max tokens - use 120s timeout
+  // Full-report generation can exceed ordinary HTTP header timeouts. Stream
+  // the provider response and validate the completed object before saving it.
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 600000);
 
@@ -3251,8 +3280,22 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
     })).optional(),
   });
 
+  const documentFirst = !existingResearch.divisions?.length;
+  const requestPrompt = documentFirst ? `Extract a compact onboarding research object for "${companyName}" from ONLY the report below.
+Return updatedResearch and newQuestions. Keep the entire response under 6000 tokens.
+The existing apply/enrichment pipeline creates full delivery depth, financial rows, resources, milestones, interventions and operational data AFTER this extraction. Do not generate those large collections here.
+Required updatedResearch keys:
+companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number, 0 if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
+strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:{}} and sustainabilityData {}.
+divisions: each actual report business segment as {id,name,head,revenue,description,color,kpis:[{name,value2024,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,sourceQuote}],risks:[{type,level,description,mitigation}]}.
+projects: at most 12 concise projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}.
+Include only ONE feature with ONE story per project here; downstream population expands them. Use exact division IDs. Omit safeHierarchy, portfolios, interventions, projectResources, projectMilestones and projectFinancials; the existing fallback rules build them. Use planning status and future dates for proposed projects.
+Never invent company-reported executives, financial figures or claims. Any inferred project and planning budget must explicitly say "Proposed planning assumption, not a company-reported initiative". Copy disclosed facts accurately; undisclosed text fields may be empty. Keep name "${companyName}".
+REPORT:
+${docSummaries}` : prompt;
+
   try {
-    const docResult = await generateObject({
+    const docResult = streamObject({
       model: (await getAnthropic())("claude-sonnet-4-5"),
       schema: docAnalysisSchema,
       // The complete research object has open-ended keys. Anthropic's native
@@ -3262,12 +3305,24 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
       maxOutputTokens: 32000,
       maxRetries: 0,
       abortSignal: docAbort.signal,
-      prompt,
+      prompt: requestPrompt,
     });
+    // streamObject's object promise resolves only after its stream is drained.
+    // Consume it here even though this server-side recovery has no UI stream.
+    const completedObject = docResult.object;
+    void completedObject.catch(() => {}); // handle rejection while draining
+    let lastProgress = 0;
+    for await (const partial of docResult.partialObjectStream) {
+      if (Date.now() - lastProgress > 15000) {
+        lastProgress = Date.now();
+        console.log(`[DocumentAnalysis] ${companyName}: receiving research response`);
+      }
+    }
+    const object = await completedObject;
     clearTimeout(docTimer);
     return {
-      updatedResearch: docResult.object.updatedResearch as ResearchResult,
-      newQuestions: (docResult.object.newQuestions ?? []) as Array<{
+      updatedResearch: completeDocumentResearch(object.updatedResearch as ResearchResult),
+      newQuestions: (object.newQuestions ?? []) as Array<{
         id: string; question: string; context: string; category: string;
       }>,
     };
@@ -3724,21 +3779,9 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
   let riskCount = 0;
   let taskCount = 0;
 
-  const companyPrefix = config.companyName!.substring(0, Math.min(config.companyName!.length, 15)).toLowerCase();
-  const staleConfigs = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
-    .from(whiteLabelConfigs)
-    .where(sql`${whiteLabelConfigs.id} != ${configId} AND LOWER(${whiteLabelConfigs.companyName}) LIKE ${companyPrefix + '%'}`);
-
   await db.transaction(async (tx) => {
-    for (const stale of staleConfigs) {
-      console.log(`[ApplyWhiteLabel] Removing stale config: ${stale.id} (${stale.companyName})`);
-      await purgeConfigData(tx, stale.id);
-      await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, stale.id));
-    }
-    if (staleConfigs.length > 0) {
-      console.log(`[ApplyWhiteLabel] Cleaned up ${staleConfigs.length} stale config(s)`);
-    }
-
+    // Similar names do not establish shared ownership. Only rebuild the
+    // explicitly selected config; other customers must never be deleted here.
     console.log(`[ApplyWhiteLabel] Purging ALL config-scoped data for "${research.companyName}" (${configId})...`);
     await purgeConfigData(tx, configId);
     console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);

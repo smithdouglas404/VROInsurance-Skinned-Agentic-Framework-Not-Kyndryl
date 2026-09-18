@@ -43,3 +43,11 @@ Open-ended records are not compatible with Anthropic's native output-format sche
 **Why:** Authentication can succeed while the document request fails on `additionalProperties: object`; a text-only connection test does not exercise this constraint.
 
 **How to apply:** Verify the actual schema and provider options against the selected live model with a short prompt. Do not treat a successful text request as verification of structured document analysis.
+
+## Long document output needs an actively consumed stream
+
+Large non-streaming document responses can hit the HTTP client's five-minute headers timeout even when the application deadline is longer. Stream long responses rather than only increasing the abort timer.
+
+**Why:** Full annual-report generation exceeded both the original two-minute application timer and the client's headers timeout. With this AI SDK version, awaiting `streamObject().object` alone does not drain the stream and can leave completion unresolved.
+
+**How to apply:** Actively consume `partialObjectStream`, handle the object promise rejection while consuming, then await the validated complete object. Verify receipt of actual partial responses, not just an open connection.

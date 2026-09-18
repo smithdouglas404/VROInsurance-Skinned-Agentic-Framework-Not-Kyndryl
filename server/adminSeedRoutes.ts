@@ -9,6 +9,7 @@ import { runTokioLlmSeed, getTokioSeedJobState } from './tokioLlmSeeder.js';
 import { runProjectRegen, getRegenJobState } from './projectRegenerator.js';
 import { runObservabilityBackfill, getObservabilityBackfillState } from './observabilityBackfillRunner.js';
 import { runGroundingRescan, getGroundingRescanState } from './groundingRescanRunner.js';
+import { runSavedDocumentOnboarding, getSavedDocumentOnboardingState } from './savedDocumentOnboardingRunner.js';
 
 function authed(req: Request): boolean {
   // Dev-only by design: this endpoint runs multi-minute Anthropic chains for
@@ -23,6 +24,20 @@ function authed(req: Request): boolean {
 }
 
 export function registerAdminSeedRoutes(app: Express): void {
+  app.post('/api/admin/onboarding/saved-report', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    if (getSavedDocumentOnboardingState().status === 'running') return res.status(409).json({ error: 'already running' });
+    const { configId, expectedCompany } = req.body || {};
+    if (typeof configId !== 'string' || typeof expectedCompany !== 'string' || !expectedCompany.trim()) {
+      return res.status(400).json({ error: 'configId and expectedCompany required' });
+    }
+    void runSavedDocumentOnboarding(configId, expectedCompany, req.body.repairPopulation === true);
+    res.status(202).json(getSavedDocumentOnboardingState());
+  });
+  app.get('/api/admin/onboarding/saved-report/status', (req: Request, res: Response) => {
+    if (!authed(req)) return res.status(403).json({ error: 'forbidden' });
+    res.json(getSavedDocumentOnboardingState());
+  });
   // Backfill value-stream rollups + observability catalogs for existing tenants.
   app.post('/api/admin/observability/backfill', (req: Request, res: Response) => {
     if (!authed(req)) return res.status(403).json({ error: 'forbidden' });

@@ -55,6 +55,11 @@ A run-once-then-replay AI pass (project realism, observability catalog) needs mo
 ## Trap: a single large LLM structured call can blow the ~2-min request timeout
 Generating a whole catalog (services + dependencies + SOPs) in ONE Anthropic call reliably hit the ~2-minute timeout. Split into SEPARATE smaller calls (services+deps first, then SOPs) with their own time caps and `maxRetries: 1`, haiku→sonnet fallback. Same family of failure as the oversized grounding schema — break big AI work into smaller independent calls.
 
+## Document-first intake must reuse the research population generators
+Keep document-first AI extraction compact, then run the existing deterministic research generators before apply. Do not assume apply/enrichment alone creates every missing hierarchy or delivery collection.
+**Why:** A complete report response exceeded the output budget, but simply omitting the large collections left portfolios, value streams, ARTs, teams and delivery tasks empty: their generators originally ran during web research, not apply.
+**How to apply:** Reuse the same generation functions for both intake paths, cache their output before apply, and audit actual final table counts rather than relying on the apply success flag or its initial-generation summary.
+
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.
 

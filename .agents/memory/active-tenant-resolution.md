@@ -29,3 +29,8 @@ AI credits were spent on the wrong company.
 - Adding a new customer via the wizard sets `applied_at=now`, so it correctly
   becomes the active tenant — that path is safe. The risk is manual/admin ops that
   pin a stale id.
+
+## Similar names are not authorization to delete another tenant
+Onboarding may rebuild only its explicit target config; do not deduplicate other customers by a name prefix.
+**Why:** Prefix-based cleanup in apply could delete a distinct customer's data even though the new run was intended to be isolated.
+**How to apply:** Keep deletion an explicit, separately authorized operation. Compare other tenants' project/division identifiers before and after sensitive onboarding operations.
