@@ -3393,7 +3393,8 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(risks).where(cfgFilter(risks));
   await tx.delete(capabilities).where(cfgFilter(capabilities));
   await tx.delete(researchJobs).where(cfgFilter(researchJobs));
-  await tx.delete(uploadedDocumentFiles).where(cfgFilter(uploadedDocumentFiles));
+  // Uploaded source documents are inputs, not derived dashboard data. Keep
+  // them across apply/re-apply so grounded extraction can be run again.
   await tx.delete(businessCases).where(cfgFilter(businessCases));
 }
 
@@ -5568,6 +5569,7 @@ export async function deleteWhiteLabelConfig(configId: string): Promise<{ succes
 
   await db.transaction(async (tx) => {
     await purgeConfigData(tx, configId);
+    await tx.delete(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
     await tx.delete(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   });
 

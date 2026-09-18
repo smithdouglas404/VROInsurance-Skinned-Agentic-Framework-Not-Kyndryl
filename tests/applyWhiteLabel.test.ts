@@ -75,6 +75,7 @@ import {
   sprints,
   programIncrements,
   epics,
+  uploadedDocumentFiles,
 } from '../shared/schema.ts';
 import {
   applyWhiteLabel,
@@ -323,6 +324,59 @@ after(async () => {
   try {
     await pool.end();
   } catch { /* ignore */ }
+});
+
+test('applyWhiteLabel: preserves uploaded sources through rebuilds and final validation failures until company deletion', async () => {
+  const research = makeResearch('source-documents');
+  // Supply explicit project epics so this source-lifecycle test does not rely
+  // on the legacy fallback's positional epic IDs.
+  research.epicsData = research.projects.map(project => ({
+    id: `epic-${project.id}`, portfolioId: 'port1', valueStreamId: `vs-${project.divisionId}`,
+    name: project.name, description: project.description, type: 'business', status: 'implementing',
+    owner: 'CIO', hypothesis: 'Improve delivery', expectedOutcome: 'Reliable delivery',
+    acceptanceCriteria: 'Project delivered', estimatedSize: 'L', wsjfScore: '25',
+    mvp: 'Initial release', estimatedCost: '5', estimatedBenefit: '10', budgetUnit: '€M',
+    targetPi: '', actualPi: '', progress: '20',
+  }));
+  const { configId } = await createConfig('source-documents', research);
+  const { configId: otherConfigId } = await createConfig('other-source-documents');
+  const sources = [
+    { filename: 'annual-report.pdf', text: 'Annual report: revenue EUR 2.5 billion.', fileSize: 12000, pageCount: 20 },
+    { filename: 'strategy.pdf', text: 'Strategic priority: customer retention.', fileSize: 6000, pageCount: 8 },
+  ];
+  await db.insert(uploadedDocumentFiles).values(sources.map(source => ({ ...source, configId })));
+  await db.insert(uploadedDocumentFiles).values({ ...sources[0], configId: otherConfigId });
+
+  const loadSources = (id: string) => db.select().from(uploadedDocumentFiles)
+    .where(eq(uploadedDocumentFiles.configId, id)).orderBy(uploadedDocumentFiles.id);
+  const original = await loadSources(configId);
+  const otherOriginal = await loadSources(otherConfigId);
+
+  for (const phase of ['first apply', 're-apply']) {
+    // This deliberately small fixture commits the real purge/rebuild but fails
+    // the final density gate. Sources must survive even that failure path.
+    await assert.rejects(
+      () => applyWhiteLabel(configId, { skipAi: true }),
+      new RegExp(`Onboarding completeness failed for config ${configId}:`),
+    );
+    assert.equal(await countRows(companyOverview as ConfigScopedTable, configId), 1,
+      `${phase} must have committed the dashboard rebuild before checking source retention`);
+    const persistedFiles = await loadSources(configId);
+    assert.deepEqual(persistedFiles, original, `${phase} must retain source text, IDs and metadata`);
+    // This is the input loaded by POST /api/white-label/extract-grounded/:id.
+    // Exercise source availability without a paid AI call or another upload.
+    assert.deepEqual(
+      persistedFiles.map(({ filename, text }) => ({ filename, text })),
+      original.map(({ filename, text }) => ({ filename, text })),
+      `${phase} must leave the original documents available for grounded extraction`,
+    );
+    assert.deepEqual(await loadSources(otherConfigId), otherOriginal, `${phase} must not alter another company's sources`);
+  }
+
+  await deleteWhiteLabelConfig(configId);
+  createdConfigIds.splice(createdConfigIds.indexOf(configId), 1);
+  assert.deepEqual(await loadSources(configId), [], 'company deletion must still remove its sources');
+  assert.deepEqual(await loadSources(otherConfigId), otherOriginal, 'company deletion must not remove another company’s sources');
 });
 
 test('applyWhiteLabel: repairs missing, empty and stale SAFe hierarchies from current leaf divisions', async (t) => {
