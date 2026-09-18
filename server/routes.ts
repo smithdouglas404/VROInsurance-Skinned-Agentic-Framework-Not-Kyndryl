@@ -1630,6 +1630,7 @@ export async function registerRoutes(
       if (!projectId) {
         return res.status(400).json({ error: "Project ID is required" });
       }
+      const { formatRoiPercent, parseRoiPercent } = await import("@shared/projectRoi");
       const prompt = `Generate a concise executive summary (150-200 words) for this project for a C-level audience. Focus on strategic value, key risks, and recommended actions.
 
 Project: ${projectName || projectId}
@@ -1638,7 +1639,7 @@ Status: ${projectData.status}
 Priority: ${projectData.priority}
 Business Unit: ${projectData.bu}
 Budget: $${projectData.budget}M (${projectData.budgetUtilization}% utilized)
-ROI: $${projectData.roi}M projected
+Expected ROI: ${formatRoiPercent(parseRoiPercent(projectData.expectedRoi))} (planning estimate, not a monetary benefit or realized return)
 Timeline: PI ${projectData.currentPI} of ${projectData.totalPIs}
 Key Risks: ${projectData.risks || 'None identified'}
 Dependencies: ${projectData.dependencies || 'None'}

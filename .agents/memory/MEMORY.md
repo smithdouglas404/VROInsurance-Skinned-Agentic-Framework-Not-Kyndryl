@@ -21,3 +21,4 @@
 - [Runtime provider authentication](provider-runtime-auth.md) — secret-store metadata can differ from a running workflow; diagnose from sanitized provider outcomes, not existence checks alone.
 - [Sustainability disclosures](sustainability-disclosures.md) — keep source periods and company scope; update summary and detail together without filling unreported emissions fields with estimates.
 - [Delivery budget scope](delivery-budget-scope.md) — mixed project budget units require per-project ratios until currency and scale are reconciled; label averages explicitly.
+- [Browser verification](browser-verification.md) — activate tabs with real pointer events and wait for query-backed content, not just mounted containers.

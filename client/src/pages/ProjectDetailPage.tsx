@@ -1,5 +1,7 @@
 import { getActiveCurrencySymbol } from '../lib/utils';
 import { formatMoney } from '../lib/formatters';
+import { buildProjectRoi, formatRoiPercent } from "@shared/projectRoi";
+import { ProjectRoiAnalysis } from "@/components/ProjectRoiAnalysis";
 import { useParams, useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
 import { useState, useMemo, useEffect } from "react";
@@ -142,8 +144,8 @@ export default function ProjectDetailPage() {
       }))
     }));
     
-    const budgetSpent = parseInt(p.budgetSpent) || 0;
-    const budgetTotal = parseInt(p.budgetTotal) || 1;
+    const budgetSpent = parseFloat(p.budgetSpent) || 0;
+    const budgetTotal = parseFloat(p.budgetTotal) || 0;
     
     return {
       id: p.id,
@@ -176,21 +178,15 @@ export default function ProjectDetailPage() {
       financials: (() => {
         const bc: any = (fullProject as any).businessCase || (fullProject as any).bc || null;
         const bcSplit = bc?.cost_breakdown || bc?.costBreakdown || null;
-        const bcRoi = bc?.roi || {};
         return {
           budget: budgetTotal * 1000000,
           spent: budgetSpent * 1000000,
-          forecast: budgetTotal * 1100000,
           currency: cSym,
           laborCost: bcSplit?.labor != null ? Number(bcSplit.labor) * 1000000 : null,
           vendorCost: bcSplit?.vendor != null ? Number(bcSplit.vendor) * 1000000 : null,
           infrastructureCost: bcSplit?.infrastructure != null ? Number(bcSplit.infrastructure) * 1000000 : null,
           contingency: bcSplit?.contingency != null ? Number(bcSplit.contingency) * 1000000 : null,
-          roi: {
-            projected: (parseInt(p.roiValue) || Number(bcRoi?.projected) || 0) * 1000000,
-            confidence: bcRoi?.confidence != null ? Number(bcRoi.confidence) : null,
-            paybackMonths: bcRoi?.paybackMonths != null ? Number(bcRoi.paybackMonths) : null,
-          }
+          roi: buildProjectRoi(p, fullProject.financials),
         };
       })(),
       features: mappedFeatures,
@@ -371,8 +367,8 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const budgetUtilization = Math.round((project.financials.spent / project.financials.budget) * 100) || 0;
-  const forecastVariance = Math.round(((project.financials.forecast - project.financials.budget) / project.financials.budget) * 100) || 0;
+  const budgetUtilization = project.financials.budget > 0
+    ? Math.round((project.financials.spent / project.financials.budget) * 100) : 0;
   
   const totalStories = project.features.reduce((sum, f) => sum + f.stories.length, 0);
   const completedStories = project.features.reduce((sum, f) => 
@@ -399,7 +395,6 @@ export default function ProjectDetailPage() {
     setShowSummary(true);
     try {
       const budget = project.financials?.budget ?? 0;
-      const roiProjected = project.financials?.roi?.projected ?? 0;
       const response = await fetch('/api/ai/executive-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -412,7 +407,7 @@ export default function ProjectDetailPage() {
             bu: project.bu,
             budget: (budget / 1000000).toFixed(1),
             budgetUtilization,
-            roi: (roiProjected / 1000000).toFixed(1),
+            expectedRoi: project.financials.roi.expectedPercent,
             currentPI: project.currentPI,
             totalPIs: project.totalPIs,
             risks: project.aiRecommendations?.join(', ') || 'None identified',
@@ -500,8 +495,9 @@ export default function ProjectDetailPage() {
             <div className="text-right">
               <p className="text-sm text-gray-500">PI {project.currentPI} of {project.totalPIs}</p>
               <p className="text-2xl font-bold text-purple-600">
-                {formatMoney(project.financials.roi.projected / 1000000)} ROI
+                {formatRoiPercent(project.financials.roi.expectedPercent)}
               </p>
+              <p className="text-xs text-gray-500">Expected ROI · planning estimate</p>
             </div>
             <Button 
               onClick={generateExecutiveSummary}
@@ -564,9 +560,9 @@ export default function ProjectDetailPage() {
                 </div>
                 
               </div>
-              <p className="text-2xl font-bold">{formatMoney(project.financials.budget / 1000000)}</p>
+              <p className="text-2xl font-bold">{project.financials.budget > 0 ? formatMoney(project.financials.budget / 1000000) : "Not recorded"}</p>
               <Progress value={budgetUtilization} className="h-2 mt-2" />
-              <p className="text-xs text-gray-500 mt-1">{budgetUtilization}% utilized</p>
+              <p className="text-xs text-gray-500 mt-1">{project.financials.budget > 0 ? `${budgetUtilization}% utilized` : "Budget not recorded"}</p>
             </CardContent>
           </Card>
 
@@ -1190,22 +1186,15 @@ export default function ProjectDetailPage() {
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span>Total Budget</span>
-                    <span className="font-bold text-lg">{formatMoney(project.financials.budget / 1000000)}</span>
+                    <span className="font-bold text-lg">{project.financials.budget > 0 ? formatMoney(project.financials.budget / 1000000) : "Not recorded"}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
                     <span>Spent to Date</span>
                     <span className="font-bold text-blue-700">{formatMoney(project.financials.spent / 1000000)}</span>
                   </div>
-                  <div className={`flex justify-between items-center p-3 rounded-lg ${forecastVariance > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
+                  <div className="flex justify-between items-center p-3 rounded-lg bg-gray-50">
                     <span>Forecast at Completion</span>
-                    <div className="text-right">
-                      <span className={`font-bold ${forecastVariance > 0 ? 'text-red-700' : 'text-green-700'}`}>
-                        {formatMoney(project.financials.forecast / 1000000)}
-                      </span>
-                      <p className="text-xs text-gray-500">
-                        {forecastVariance > 0 ? '+' : ''}{forecastVariance}% variance
-                      </p>
-                    </div>
+                    <span className="text-sm text-gray-500">Not recorded</span>
                   </div>
                   
                   {(project.financials.laborCost != null || project.financials.vendorCost != null || project.financials.infrastructureCost != null || project.financials.contingency != null) ? (
@@ -1243,55 +1232,7 @@ export default function ProjectDetailPage() {
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5 text-purple-600" />
-                    ROI Analysis
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="p-4 bg-purple-50 rounded-lg text-center">
-                    <p className="text-sm text-gray-600">Projected ROI</p>
-                    <p className="text-2xl font-bold text-purple-700">
-                      {formatMoney(project.financials.roi.projected / 1000000)}
-                    </p>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-3 bg-gray-50 rounded-lg text-center">
-                      <p className="text-xs text-gray-500">Confidence</p>
-                      {project.financials.roi.confidence != null ? (
-                        <>
-                          <p className="text-xl font-bold">{project.financials.roi.confidence}%</p>
-                          <Progress value={project.financials.roi.confidence} className="h-1 mt-2" />
-                        </>
-                      ) : (
-                        <p className="text-xl font-bold text-gray-400">—</p>
-                      )}
-                    </div>
-                    <div className="p-3 bg-gray-50 rounded-lg text-center">
-                      <p className="text-xs text-gray-500">Payback Period</p>
-                      {project.financials.roi.paybackMonths != null ? (
-                        <>
-                          <p className="text-xl font-bold">{project.financials.roi.paybackMonths}</p>
-                          <p className="text-xs text-gray-500">months</p>
-                        </>
-                      ) : (
-                        <p className="text-xl font-bold text-gray-400">—</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-green-50 rounded-lg">
-                    <p className="text-sm font-medium text-green-800">ROI Multiple</p>
-                    <p className="text-2xl font-bold text-green-700">
-                      {(project.financials.roi.projected / project.financials.budget).toFixed(1)}x
-                    </p>
-                    <p className="text-xs text-green-600">Return on investment</p>
-                  </div>
-                </CardContent>
-              </Card>
+              <ProjectRoiAnalysis roi={project.financials.roi} />
             </div>
           </TabsContent>
 

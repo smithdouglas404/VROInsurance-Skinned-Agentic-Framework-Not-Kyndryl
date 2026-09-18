@@ -17,10 +17,10 @@ sounding percentages computed nowhere in the app. Root cause was prompt wording 
 **How to apply:**
 - The generators are `server/executiveInsights.ts` (buildExecutiveContext + system/user prompt),
   `server/askPM.ts` (buildAIChatSystemPrompt + buildProjectContext), `server/impactAnalysis.ts`.
-- Feed the model REAL figures so it has something honest to cite: portfolio budget/spent/util%,
-  realized ROI value (sum of project `roi_value`), avg expected ROI, and "budget at risk" (total
-  cost of at-risk/red epics) — the last is the concrete stand-in for any "leakage" concept. These
-  match `/api/portfolio/metrics` math so the narrative agrees with the dashboard cards.
+- Feed the model figures with verified units and clearly stated scope: budget utilization,
+  expected ROI percentages, and explicitly defined budget-at-risk measures. Never treat
+  a sum of project ROI fields as realized monetary value; agreement with an existing
+  dashboard calculation is not proof that its units or financial interpretation are valid.
 - Prompt instruction pattern: "cite ONLY figures printed in the context; if a figure isn't
   provided, describe it qualitatively with NO number; omitting a number beats inventing one."
 - Impact-analysis costs are heuristic (delayDays × per-day rate) — keep them but label "(est.)"
@@ -36,3 +36,19 @@ When live research is unavailable, retained official-source context may still be
 Keep source-backed subsidiary strategy discussion separate from generated group-wide portfolio health; distinguish reported evidence from proposed commercial actions.
 **Why:** the Pacific Life Re business-strategy brief sits beside Pacific Life-wide intelligence. Group delivery health is not Re business health, and UnderwriteMe platform-wide application volumes are not AI Engine volumes.
 **How to apply:** retain source periods and entity scope, label strategy questions/actions as proposals, and do not turn related modeled delivery workstreams into proof of actual company investment or results.
+
+## Project return measures
+Do not convert an ROI percentage into currency, add percentages into a monetary
+total, or derive a return multiple without defined investment and benefit cash flows.
+IRR, expected ROI, and payback are distinct measures. A business case related to
+several projects is not evidence that each shares its financial model.
+
+**Why:** project ROI fields contain percentage strings despite legacy displays
+treating them as monetary millions. This produced plausible-looking but invalid
+cash returns and multiples. Project-specific financial records also differ from
+the shared business case linked to them.
+
+**How to apply:** retain explicit units and decimals, use each project's own
+financial estimates, and label forecasts separately from realized returns.
+Disclose missing valuation horizons and supporting assumptions rather than
+inventing confidence or a constant budget-overrun forecast.

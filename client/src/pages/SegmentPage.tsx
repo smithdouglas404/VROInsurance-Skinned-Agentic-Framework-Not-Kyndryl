@@ -30,6 +30,7 @@ import { ReinsuranceStrategyBrief } from '@/components/segment/ReinsuranceStrate
 import { formatReportedMetricValue, reportedMetricNumericValue } from '@shared/reportedMetricValue';
 import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/ProjectStatusBadge';
 import { getProjectStatus } from '@shared/projectStatus';
+import { averageExpectedRoi, formatRoiPercent } from '@shared/projectRoi';
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -427,7 +428,7 @@ export default function SegmentPage() {
   const currentPIProject = segmentProjects.find(p => p.safe?.currentPI);
   const currentPI = currentPIProject?.safe?.currentPI || staticPortfolioData?.currentPI || 'PI 25.1';
   
-  const totalValueRealized = segmentProjects.reduce((sum, p) => sum + (p.roiValue || 0), 0);
+  const expectedRoiSummary = averageExpectedRoi(segmentProjects.map(project => project.expectedROI));
   const healthyProjects = segmentProjects.filter(p => getProjectStatus(p.status).key === 'on-track').length;
   const healthScore = segmentProjects.length > 0 
     ? Math.round((healthyProjects / segmentProjects.length) * 100)
@@ -439,7 +440,6 @@ export default function SegmentPage() {
     velocity: avgVelocity,
     predictability: avgPredictability,
     currentPI: currentPI,
-    valueRealized: totalValueRealized,
     healthScore: healthScore
   } : undefined;
   
@@ -603,9 +603,10 @@ export default function SegmentPage() {
                       </div>
                       <div className="space-y-3">
                         <div className="flex justify-between items-baseline">
-                          <span className="text-sm text-teal-600">Realized</span>
-                          <span className="text-xl font-bold text-teal-700">{formatMoney(portfolioData.valueRealized)}</span>
+                          <span className="text-sm text-teal-600">Avg. Expected ROI</span>
+                          <span className="text-xl font-bold text-teal-700">{formatRoiPercent(expectedRoiSummary.value)}</span>
                         </div>
+                        <p className="text-[11px] text-teal-600">Planning estimates · {expectedRoiSummary.count} of {segmentProjects.length} projects report an ROI percentage</p>
                         <div className="flex justify-between items-baseline">
                           <span className="text-sm text-teal-600">Programs</span>
                           <span className="text-xl font-bold text-teal-700">{segmentProjects.length}</span>
@@ -1154,8 +1155,9 @@ export default function SegmentPage() {
                 <div className="text-sm text-red-600">Critical</div>
               </Card>
               <Card className="p-4 bg-blue-50 border-blue-200" data-testid="kpi-roi">
-                <div className="text-2xl font-bold text-blue-700">{formatMoney(segmentProjects.reduce((sum, p) => sum + p.roiValue, 0))}</div>
-                <div className="text-sm text-blue-600">Total Expected ROI</div>
+                <div className="text-2xl font-bold text-blue-700">{formatRoiPercent(expectedRoiSummary.value)}</div>
+                <div className="text-sm text-blue-600">Avg. Expected ROI</div>
+                <div className="mt-1 text-xs text-blue-500">Planning estimate · {expectedRoiSummary.count}/{segmentProjects.length} projects</div>
               </Card>
             </div>
 
@@ -1225,7 +1227,7 @@ export default function SegmentPage() {
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
-                              <span className="text-[10px] text-teal-600 block">Expected</span>
+                              <span className="text-[10px] text-teal-600 block">Expected ROI · estimate</span>
                               <span
                                 className="text-sm font-bold text-teal-700 truncate block"
                                 title={formatRoi(project.expectedROI)}
