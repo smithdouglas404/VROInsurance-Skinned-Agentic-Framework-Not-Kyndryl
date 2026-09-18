@@ -27,3 +27,29 @@ and company-wide insurance payouts are not transformation-attributed impact.
 as such. Customer-service interactions are not unique customers; only sum
 compatible measures. Goal progress must expose baseline/current/target inputs,
 retaining genuinely equal results instead of forcing every percentage to differ.
+
+Separate a comparison reference from a period-specific performance target.
+Annual full-run-rate potential is not a Year 1 actuals target, and 0% ROI is
+break-even, not the company's required investment return. Preserve signed goal
+movement so deterioration is not hidden by a zero floor.
+
+**Why:** the user challenged positive headlines without a baseline and asked
+for negative performance to be visible. A calculable projection is not evidence
+of actual target attainment.
+
+**How to apply:** display period, reference, plan, current/forecast, and signed
+variance together. Missing actuals or dated targets remain explicitly missing;
+never subtract a Year 1 rollout plan from full-run-rate potential and label the
+difference underperformance. Use normal metric labels rather than warning banners.
+
+Dated outcome comparisons must share one exact reporting window across cards;
+an outcome missing in that window stays missing rather than borrowing another
+period's actuals or the original forecast.
+
+**Why:** the user asked to finish all outcome comparisons, not merely show
+calculations. Mixing independently selected latest dates would create apparently
+comparable headlines that describe different periods.
+
+**How to apply:** preserve original assumptions as a separate reference view.
+Aggregate only matched actual/target pairs in compatible units and disclose
+coverage; never average project ROI percentages to manufacture portfolio ROI.

@@ -61,13 +61,38 @@ test("uses the exact weighted first-year capture equation instead of averaging r
   const benefit = getFinancialOutcomeCards(projects, PACIFIC_RETURN_CONFIG_ID)![0];
   // RE-001: $12.15m × 25%; CM-002: $6.15m × 40%.
   assert.equal(benefit.value, "30.04%");
-  assert.equal(benefit.valueLabel, "first-year benefit capture");
+  assert.equal(benefit.valueLabel, "planned first-year benefit capture");
   assert.equal(benefit.calculation?.substitution,
     "$5,497,500 ÷ $18,300,000 × 100 = 30.04%");
   assert.deepEqual(benefit.calculation?.inputs, [
     { label: "Total first-year gross benefit", value: "$5,497,500" },
     { label: "Total annual full-run-rate benefit", value: "$18,300,000" },
   ]);
+});
+
+test("benefit comparisons distinguish a Year 1 plan from missing actuals", () => {
+  const card = getFinancialOutcomeCards([project("PROJ-RE-001", 18.5)], PACIFIC_RETURN_CONFIG_ID)![0];
+  for (const item of [card, ...card.rows]) {
+    assert.equal(item.comparison?.target, "$3,037,500 Year 1 planned gross benefits");
+    assert.equal(item.comparison?.baseline, "$12,150,000 annual full-run-rate reference");
+    assert.equal(item.comparison?.current, "Actual benefits not recorded");
+    assert.equal(item.comparison?.varianceTone, "neutral");
+    assert.match(item.comparison!.variance, /Not calculable/);
+  }
+});
+
+test("negative projected returns are exposed against break-even without inventing a hurdle", () => {
+  const card = getFinancialOutcomeCards([project("re-ai-governance", 112.5)], PACIFIC_RETURN_CONFIG_ID)![1];
+  assert.ok(card.value.startsWith("-"));
+  assert.equal(card.rows[0].valueTone, "negative");
+  assert.equal(card.breakdown.find((item) => item.label === "Projects below break-even")?.value, "1");
+  for (const item of [card, ...card.rows]) {
+    assert.equal(item.comparison?.varianceTone, "negative");
+    assert.match(item.comparison!.baseline, /0% ROI/);
+    assert.match(item.comparison!.target, /required return not recorded/);
+    assert.match(item.comparison!.variance, /^-.* pp vs break-even/);
+    assert.match(item.comparison!.period, /5-year cumulative projection/);
+  }
 });
 
 test("calculates portfolio ROI from summed benefits and costs, not average project ROI", () => {

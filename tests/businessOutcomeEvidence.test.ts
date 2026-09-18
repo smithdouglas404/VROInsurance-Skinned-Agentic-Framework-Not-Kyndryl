@@ -12,6 +12,7 @@ test("goal evidence reconciles key results, objectives, and the equal-weight hea
       id: "objective-a",
       objective: "Improve service",
       configId: "tenant-a",
+      dueDate: "2027-12-31",
       dataSource: "Service scorecard",
       dataSourceUrl: "https://evidence.example/service",
       keyResults: [
@@ -24,6 +25,7 @@ test("goal evidence reconciles key results, objectives, and the equal-weight hea
       id: "objective-b",
       objective: "Complete migration",
       configId: "tenant-a",
+      dueDate: "2027-12-31",
       keyResults: [
         { id: "b1", baselineValue: "25", currentValue: "50", targetValue: "50", unit: "systems" },
       ],
@@ -33,10 +35,18 @@ test("goal evidence reconciles key results, objectives, and the equal-weight hea
   assert.equal(card.rows[0].value, "65%");
   assert.equal(card.rows[1].value, "100%");
   assert.equal(card.value, "82.5%");
+  assert.equal(card.valueLabel, "evidence-based objective progress scale");
   assert.equal(card.calculation?.substitution, "(65% + 100%) ÷ 2 = 82.5%");
   assert.match(card.rows[0].children?.[1].calculation?.formula || "", /Recorded key-result progress/);
   assert.equal(card.rows[0].children?.[2].value, "Excluded — missing evidence");
   assert.equal(card.breakdown.find((item) => item.label === "Objectives included")?.value, "2");
+  assert.equal(card.comparison?.current, "82.5% progress scale");
+  assert.equal(card.comparison?.period, "2027-12-31");
+  assert.equal(card.rows[0].comparison?.period, "2027-12-31");
+  assert.equal(card.rows[0].children?.[0].comparison?.period, "2027-12-31");
+  assert.match(card.comparison?.variance || "", /-17.5 pp adverse vs progress-scale target/);
+  assert.equal(card.rows[0].children?.[0].status, undefined);
+  assert.equal(card.rows[0].children?.[2].comparison?.varianceTone, "neutral");
 });
 
 test("normalization handles zero targets, lower-is-better, and equal endpoints without division by zero", () => {
@@ -44,7 +54,7 @@ test("normalization handles zero targets, lower-is-better, and equal endpoints w
     id: "objective",
     configId: "tenant-zero",
     keyResults: [
-      { id: "lower", description: "Lower is better", baselineValue: "10", currentValue: "5", targetValue: "0" },
+      { id: "lower", description: "Lower is better", baselineValue: "10", currentValue: "5", targetValue: "0", improvementDirection: "lower" },
       { id: "at-zero", description: "At zero target", baselineValue: "0", currentValue: "0", targetValue: "0" },
       { id: "off-zero", description: "Off zero target", baselineValue: "0", currentValue: "1", targetValue: "0" },
     ],
@@ -54,6 +64,41 @@ test("normalization handles zero targets, lower-is-better, and equal endpoints w
   assert.match(card.rows[0].children?.[0].calculation?.substitution || "", /10 − 10|5 − 10/);
   assert.match(card.rows[0].children?.[1].calculation?.formula || "", /Baseline = target/);
   assert.equal(card.rows[0].children?.[2].calculation?.inputs.at(-1)?.value, "0%");
+  assert.match(card.rows[0].children?.[0].comparison?.variance || "", /-5 adverse vs target; \+5 favorable vs baseline/);
+});
+
+test("goal progress remains signed for declines and overachievement instead of being clamped", () => {
+  const card = getGoalEvidenceCard([{
+    id: "signed",
+    configId: "tenant-signed",
+    keyResults: [
+      { id: "decline", baselineValue: "100", currentValue: "90", targetValue: "120", unit: "points" },
+      { id: "over", baselineValue: "100", currentValue: "130", targetValue: "120", unit: "points" },
+    ],
+  }], "tenant-signed");
+
+  assert.deepEqual(card.rows[0].children?.map((row) => row.value), ["-50%", "150%"]);
+  assert.equal(card.rows[0].value, "50%");
+  assert.match(card.rows[0].children?.[0].calculation?.formula || "", /signed; not clamped/);
+  assert.match(card.rows[0].children?.[0].comparison?.variance || "", /-30 points adverse vs target; -10 points adverse vs baseline/);
+  assert.match(card.rows[0].children?.[1].comparison?.variance || "", /\+10 points favorable vs target; \+30 points favorable vs baseline/);
+});
+
+test("missing goal inputs stay missing even when recorded progress supplies a progress-scale result", () => {
+  const card = getGoalEvidenceCard([{
+    id: "missing",
+    configId: "tenant-missing",
+    keyResults: [{ id: "partial", baselineValue: null, currentValue: "4", targetValue: "8", progress: "-25" }],
+  }], "tenant-missing");
+  const row = card.rows[0].children?.[0];
+
+  assert.equal(row?.value, "-25%");
+  assert.equal(row?.comparison?.baseline, "Not recorded");
+  assert.equal(row?.comparison?.current, "4");
+  assert.equal(row?.comparison?.target, "8");
+  assert.match(row?.comparison?.variance || "", /Unavailable/);
+  assert.match(row?.comparison?.note || "", /progress-scale/);
+  assert.equal(row?.comparison?.period, "Target period not recorded");
 });
 
 test("identical progress is retained only when the recorded inputs genuinely produce it and sources stay scoped", () => {
@@ -111,15 +156,22 @@ test("Pacific customer card sums only compatible customer-service volumes with Y
 
   assert.ok(card);
   assert.equal(card.value, "397,500");
-  assert.equal(card.valueLabel, "annual Year 1 service interactions improved");
+  assert.equal(card.valueLabel, "projected Year 1 service interactions");
   assert.deepEqual(card.rows.map((row) => row.value), [
-    "37,500 service interactions",
-    "360,000 service interactions",
+    "37,500 projected Year 1 service interactions",
+    "360,000 projected Year 1 service interactions",
   ]);
-  assert.equal(card.breakdown.find((item) => item.label === "Full run-rate annual volume")?.value, "1,050,000");
-  assert.equal(card.calculation?.substitution, "37,500 + 360,000 = 397,500 service interactions");
+  assert.equal(card.breakdown.find((item) => item.label === "Modeled full run-rate annual volume")?.value, "1,050,000");
+  assert.equal(card.calculation?.substitution, "37,500 + 360,000 = 397,500 projected Year 1 service interactions");
+  assert.equal(card.comparison?.baseline, "1,050,000 modeled annual interactions (full-run-rate reference)");
+  assert.equal(card.comparison?.target, "397,500 planned Year 1 interactions");
+  assert.equal(card.comparison?.current, "Not recorded");
+  assert.match(card.comparison?.variance || "", /Unavailable/);
+  assert.match(card.comparison?.note || "", /not a measured before value/);
+  assert.equal(card.rows[0].comparison?.current, "Not recorded");
+  assert.equal(card.rows[0].children?.[0].comparison?.current, "Not recorded");
   const text = JSON.stringify(card);
-  assert.doesNotMatch(text, /underwriting hours|annual contract bundle|USD|policies|customers/i);
+  assert.doesNotMatch(text, /underwriting hours|annual contract bundle|USD|policies|customers|interactions improved/i);
   assert.equal(card.rows[0].href, `/project/${encodeURIComponent(`${prefix}DIV-RE-segproj-2`)}`);
   assert.equal(getCustomerDriverCard([], "not-pacific"), null);
   assert.equal(getCustomerDriverCard([{

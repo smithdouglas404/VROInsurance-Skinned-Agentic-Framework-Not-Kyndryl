@@ -10,6 +10,16 @@ export interface BusinessOutcomeCalculation {
   inputs: Array<{ label: string; value: string }>;
 }
 
+export interface BusinessOutcomeComparison {
+  period: string;
+  baseline: string;
+  target: string;
+  current: string;
+  variance: string;
+  varianceTone?: "positive" | "negative" | "neutral";
+  note?: string;
+}
+
 export interface BusinessOutcomeRow {
   id: string;
   title: string;
@@ -20,6 +30,8 @@ export interface BusinessOutcomeRow {
   calculation?: BusinessOutcomeCalculation;
   children?: BusinessOutcomeRow[];
   source?: { label: string; href?: string };
+  comparison?: BusinessOutcomeComparison;
+  valueTone?: "positive" | "negative" | "neutral";
 }
 
 export interface BusinessOutcomeCard {
@@ -36,6 +48,7 @@ export interface BusinessOutcomeCard {
   actionLabel: string;
   rows: BusinessOutcomeRow[];
   calculation?: BusinessOutcomeCalculation;
+  comparison?: BusinessOutcomeComparison;
 }
 
 export interface BusinessOutcomesResponse {

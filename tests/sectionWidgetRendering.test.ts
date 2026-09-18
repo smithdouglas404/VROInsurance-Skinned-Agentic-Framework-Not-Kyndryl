@@ -4,20 +4,21 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
-import { CompanyConfigProvider } from "../client/src/lib/company-config-context";
-import { UnifiedMetricsSection } from "../client/src/components/UnifiedMetricsSection";
-import { StreamCard } from "../client/src/components/ValueStreamsColumn";
 import { SECTION_WIDGETS, type SectionLayoutResponse } from "../shared/dashboardSectionLayouts";
 import { aggregateProjectBudgets } from "../shared/projectBudget";
 import { readFileSync } from "node:fs";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
 const g = globalThis as unknown as Record<string, unknown>;
+g.React = React;
 for (const key of ["window", "document", "navigator", "HTMLElement", "Node", "Element", "location", "history"]) {
   g[key] = (dom.window as unknown as Record<string, unknown>)[key];
 }
 g.addEventListener = dom.window.addEventListener.bind(dom.window);
 g.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+const { CompanyConfigProvider } = await import("../client/src/lib/company-config-context");
+const { UnifiedMetricsSection } = await import("../client/src/components/UnifiedMetricsSection");
+const { StreamCard } = await import("../client/src/components/ValueStreamsColumn");
 
 const tenant = "render-tenant";
 const user = "render-user";
@@ -58,6 +59,12 @@ function cache() {
       { id: "business-goals", title: "Strategic Goal Progress", value: "14", valueLabel: "goals", breakdown: [], detail: "Goal detail", actionLabel: "View goals", rows: [] },
       { id: "business-customer-impact", title: "Customer Impact", value: "8.4", valueLabel: "score", breakdown: [], detail: "Impact detail", actionLabel: "View impact", rows: [] },
     ],
+  });
+  client.setQueryData(["business-outcome-records", tenant], {
+    configId: tenant,
+    canEdit: false,
+    subjects: [],
+    records: [],
   });
   return client;
 }

@@ -1917,6 +1917,26 @@ export const tenantUserRoles = pgTable("tenant_user_roles", {
 
 export type TenantUserRole = typeof tenantUserRoles.$inferSelect;
 
+// Period-specific, user-recorded business outcome evidence. The JSON payload is
+// validated at the HTTP/service boundary against shared/businessOutcomeRecords.
+export const businessOutcomeRecords = pgTable("business_outcome_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  configId: text("config_id").notNull(),
+  kind: text("kind").notNull(),
+  subjectId: text("subject_id").notNull(),
+  periodStart: text("period_start").notNull(),
+  periodEnd: text("period_end").notNull(),
+  payload: jsonb("payload").notNull(),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  scopePeriod: uniqueIndex("business_outcome_records_scope_period_idx")
+    .on(table.configId, table.kind, table.subjectId, table.periodStart, table.periodEnd),
+}));
+
+export type BusinessOutcomeRecordRow = typeof businessOutcomeRecords.$inferSelect;
+
 // ============================================================================
 // SCHEDULED REPORTS - Report scheduling and distribution
 // ============================================================================

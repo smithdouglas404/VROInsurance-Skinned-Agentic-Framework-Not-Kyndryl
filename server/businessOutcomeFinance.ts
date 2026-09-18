@@ -1,5 +1,6 @@
 import type {
   BusinessOutcomeCalculation,
+  BusinessOutcomeComparison,
   BusinessOutcomeCard,
   BusinessOutcomeRow,
 } from "../shared/businessOutcomes";
@@ -54,6 +55,28 @@ const calculation = (
 
 const projectTitle = (project: FinancialOutcomeProject): string =>
   project.name?.trim() || project.id.slice(`${PACIFIC_RETURN_CONFIG_ID}-`.length);
+
+const benefitsComparison = (annual: number, yearOne: number): BusinessOutcomeComparison => ({
+  period: "Year 1 — modeled benefit plan",
+  baseline: `${usd(annual)} annual full-run-rate reference`,
+  target: `${usd(yearOne)} Year 1 planned gross benefits`,
+  current: "Actual benefits not recorded",
+  variance: "Not calculable without Year 1 actuals",
+  varianceTone: "neutral",
+  note: "Capture compares the Year 1 plan with full rollout; it is not actual attainment or a shortfall.",
+});
+
+const returnComparison = (roi: number, net: number, years: number): BusinessOutcomeComparison => ({
+  period: `${years}-year cumulative projection — not annualized`,
+  baseline: "0% ROI / $0 net benefit — break-even",
+  target: "Break-even minimum; required return not recorded",
+  current: `${percent(roi)} projected ROI; actual return not recorded`,
+  variance: Number.isFinite(roi)
+    ? `${roi > 0 ? "+" : ""}${percent(roi).replace("%", " pp")} vs break-even; ${usd(net)} net benefit`
+    : "Not calculable without a nonzero cost base",
+  varianceTone: !Number.isFinite(roi) || roi === 0 ? "neutral" : roi < 0 ? "negative" : "positive",
+  note: "A positive projection exceeds break-even, not necessarily the company's required return.",
+});
 
 function eligibleProjects(
   projects: FinancialOutcomeProject[],
@@ -124,6 +147,7 @@ function benefitsCard(items: EligibleProject[]): BusinessOutcomeCard {
       id: item.project.id,
       title: projectTitle(item.project),
       value: usd(firstYearBenefit),
+      comparison: benefitsComparison(item.annualBenefitUsd, firstYearBenefit),
       href: item.href,
       calculation: calculation(
         "Annual full-run-rate benefit × first-year ramp = first-year gross benefit",
@@ -143,7 +167,8 @@ function benefitsCard(items: EligibleProject[]): BusinessOutcomeCard {
     id: "business-benefits",
     title: "Benefits Realization",
     value: percent(capturePercent),
-    valueLabel: "first-year benefit capture",
+    valueLabel: "planned first-year benefit capture",
+    comparison: benefitsComparison(annualBenefitUsd, firstYearBenefitUsd),
     breakdown: [
       { label: "First-year gross benefit", value: usd(firstYearBenefitUsd), tone: "neutral" },
       { label: "Annual full-run-rate benefit", value: usd(annualBenefitUsd), tone: "neutral" },
@@ -217,6 +242,8 @@ function investmentReturnCard(items: EligibleProject[]): BusinessOutcomeCard {
     id: item.project.id,
     title: projectTitle(item.project),
     value: percent(item.model.roiPercent),
+    valueTone: item.model.roiPercent < 0 ? "negative" : item.model.roiPercent > 0 ? "positive" : "neutral",
+    comparison: returnComparison(item.model.roiPercent, item.totalBenefitsUsd - item.totalCostUsd, horizonYears),
     href: item.href,
     calculation: calculation(
       "(Total gross benefits − total cost) ÷ total cost × 100",
@@ -236,10 +263,13 @@ function investmentReturnCard(items: EligibleProject[]): BusinessOutcomeCard {
     id: "business-return",
     title: "Investment Return",
     value: percent(roiPercent),
-    valueLabel: `${horizonYears}-year portfolio ROI`,
+    valueLabel: `${horizonYears}-year projected portfolio ROI`,
+    comparison: returnComparison(roiPercent, totalBenefitsUsd - totalCostUsd, horizonYears),
     breakdown: [
       { label: `${horizonYears}-year gross benefits`, value: usd(totalBenefitsUsd), tone: "neutral" },
       { label: `${horizonYears}-year total cost`, value: usd(totalCostUsd), tone: "neutral" },
+      { label: "Projects below break-even", value: String(items.filter((item) => item.model.roiPercent < 0).length), tone: "warning" },
+      { label: "Projects at / above break-even", value: String(items.filter((item) => item.model.roiPercent >= 0).length), tone: "neutral" },
     ],
     detail: "Portfolio return from project benefits, initial budgets, annual operating costs, and five-year ramps.",
     actionLabel: "View return details",
