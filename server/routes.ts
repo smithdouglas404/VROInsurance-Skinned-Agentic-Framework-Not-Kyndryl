@@ -2,6 +2,7 @@ import type { Express, Response } from "express";
 import { randomUUID } from "crypto";
 import { aggregateProjectBudgets, formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
+import { averageProjectPredictability } from "@shared/projectPredictability";
 import { averageExpectedRoi, parseRoiPercent } from "@shared/projectRoi";
 import { createServer, type Server } from "http";
 import { db } from "./db";
@@ -6925,11 +6926,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         const themeBudgetSummary = aggregateProjectBudgets(themeProjects, "total");
         const burnPct = budgetSummary.utilizationPct;
 
-        const predictabilityVals = streamProjects.map(p => num(p.predictability)).filter((x): x is number => x !== null);
+        const avgPredictability = averageProjectPredictability(streamProjects);
+        const themeAvgPredictability = averageProjectPredictability(themeProjects);
         const flowVals = streamProjects.map(p => num(p.flowEfficiency)).filter((x): x is number => x !== null);
-        const avgPredictability = predictabilityVals.length > 0
-          ? Math.round(predictabilityVals.reduce((a, b) => a + b, 0) / predictabilityVals.length)
-          : null;
         const avgFlow = flowVals.length > 0
           ? Math.round(flowVals.reduce((a, b) => a + b, 0) / flowVals.length)
           : null;
@@ -6978,6 +6977,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             themeBudgetSummary,
             burnPct,
             avgPredictability,
+            themeAvgPredictability,
             avgFlow,
             atRiskCount,
             onTrackCount,

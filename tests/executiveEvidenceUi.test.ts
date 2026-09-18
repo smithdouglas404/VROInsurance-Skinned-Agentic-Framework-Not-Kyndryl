@@ -29,9 +29,10 @@ test("executive evidence cards retain source links without qualification clutter
   assert.doesNotMatch(ui, /Proposal ·/);
 });
 
-test("executive presentation removes the unavailable-figure marker", () => {
-  assert.match(ui, /presentExecutiveCopy\(insights\.headline\)/);
-  assert.match(ui, /presentExecutiveCopy\(insights\.healthSummary\)/);
+test("executive presentation keeps the complete server narrative without shortening it", () => {
+  assert.match(ui, /\{insights\.headline\}/);
+  assert.match(ui, /\{insights\.healthSummary\}/);
+  assert.doesNotMatch(ui, /presentExecutiveCopy/);
   assert.doesNotMatch(ui, /figure unavailable in supplied evidence/);
 });
 
@@ -44,5 +45,5 @@ test("global navigation and drilldowns omit legacy simulation warnings", () => {
 test("executive evidence cards use stable evidence keys rather than refresh indexes", () => {
   assert.match(ui, /risk\.evidenceId \|\|/);
   assert.match(ui, /opp\.evidenceId \|\|/);
-  assert.match(ui, /concise-executive-v3/);
+  assert.match(ui, /complete-executive-copy-v3/);
 });

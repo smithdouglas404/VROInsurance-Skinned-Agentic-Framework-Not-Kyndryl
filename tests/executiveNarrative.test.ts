@@ -2,15 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanExecutiveText, summarizeExecutivePortfolio } from "../server/executiveNarrative";
 
-test("executive copy omits damaged sentences instead of exposing placeholders", () => {
+test("executive copy replaces damaged prose without exposing placeholders or fragments", () => {
   const text = "Execution is progressing. Realized ROI is $99M. Prioritize delivery risks.";
   assert.equal(cleanExecutiveText(text, "Budget at risk is $5M.", "Review priorities."),
-    "Execution is progressing. Prioritize delivery risks.");
+    "Review priorities.");
   assert.equal(cleanExecutiveText("Growth is [figure unavailable in supplied evidence]USD.", "", "Review priorities."), "Review priorities.");
   assert.equal(cleanExecutiveText("[figure unavailable in supplied evidence][figure unavailable in supplied evidence] below target.", "", "Review priorities."), "Review priorities.");
 });
 
-test("Pacific Life opening is concise, current, and free of stale financial claims", () => {
+test("Pacific Life replacement keeps a full executive narrative without stale financial claims", () => {
   const projects = [
     ...Array.from({ length: 12 }, () => ({ status: "active" })),
     ...Array.from({ length: 7 }, () => ({ status: "planning" })),
@@ -18,8 +18,12 @@ test("Pacific Life opening is concise, current, and free of stale financial clai
     { status: "at-risk", name: "Investments Fraud & Claims Leakage Reduction" },
   ];
   const summary = summarizeExecutivePortfolio("Pacific Life", projects);
-  assert.equal(summary.headline, "Pacific Life: maintain delivery momentum and address at-risk projects.");
-  assert.equal(summary.healthSummary, "21 projects: 12 on track, 2 at risk, 7 in planning. Prioritize Institutional Core Platform Resilience and Investments Fraud & Claims Leakage Reduction to protect delivery and strategic outcomes.");
+  assert.match(summary.headline, /Pacific Life's transformation portfolio/);
+  assert.match(summary.healthSummary, /21 projects: 12 on track, 2 at risk, 7 in planning/);
+  assert.match(summary.healthSummary, /Institutional Core Platform Resilience and Investments Fraud & Claims Leakage Reduction/);
+  assert.match(summary.headline, /investment priorities, benefit realization and long-term growth/);
+  assert.match(summary.healthSummary, /Delivery predictability, flow efficiency and benefit realization/);
+  assert.match(summary.healthSummary, /segment KPIs against strategic targets/);
   assert.equal(summary.portfolioHealth, "amber");
   assert.doesNotMatch(JSON.stringify(summary), /figure unavailable|16\.2%|95%|realized ROI|evidence|disclosure|synthetic/i);
 });
@@ -31,7 +35,7 @@ test("status copy distinguishes completed, planning, and critical projects", () 
   ]);
   assert.equal(summary.portfolioHealth, "red");
   assert.match(summary.healthSummary, /1 completed, 1 critical or blocked, 1 in planning, 1 on hold, 1 cancelled, 1 awaiting assessment/);
-  assert.match(summary.healthSummary, /Prioritize Payments/);
+  assert.match(summary.healthSummary, /center on Payments/);
   assert.doesNotMatch(summary.healthSummary, /on track/);
 });
 

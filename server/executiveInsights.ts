@@ -240,12 +240,12 @@ export function mergeEvidenceCards(insight: ExecutiveInsight, briefs: SegmentStr
   };
 }
 
-export function groundExecutiveInsight(insight: ExecutiveInsight, evidenceText: string): ExecutiveInsight {
+export function groundExecutiveInsight(insight: ExecutiveInsight, evidenceText: string, openingFallback?: Pick<ExecutiveInsight, "headline" | "healthSummary">): ExecutiveInsight {
   const grounded = (text: string, fallback: string) => cleanExecutiveText(text, evidenceText, fallback);
   return {
     ...insight,
-    headline: grounded(insight.headline, "Focus on delivery priorities and strategic outcomes."),
-    healthSummary: grounded(insight.healthSummary, "Prioritize delivery risks, review milestones, and align project owners on the next actions."),
+    headline: grounded(insight.headline, openingFallback?.headline ?? "Focus on delivery priorities and strategic outcomes."),
+    healthSummary: grounded(insight.healthSummary, openingFallback?.healthSummary ?? "Prioritize delivery risks, review milestones, and align project owners on the next actions."),
     keyRisks: insight.keyRisks.map(risk => ({
       ...risk,
       title: grounded(risk.title, "Delivery execution risk"),
@@ -433,11 +433,8 @@ async function attachGroundedEvidence(insight: ExecutiveInsight, configId: strin
   const companyName = companyOverview?.companyName || "the company";
   const reStrategyBrief = buildReStrategyBrief(configId, companyName);
   const briefs = reviewedSegmentBriefs(configId, companyName, divisions, projects);
-  const guarded = groundExecutiveInsight(insight, evidenceText);
-  const merged = {
-    ...mergeEvidenceCards(guarded, briefs),
-    ...summarizeExecutivePortfolio(companyName, projects),
-  };
+  const guarded = groundExecutiveInsight(insight, evidenceText, summarizeExecutivePortfolio(companyName, projects));
+  const merged = mergeEvidenceCards(guarded, briefs);
   return reStrategyBrief ? { ...merged, reStrategyBrief } : merged;
 }
 
@@ -542,9 +539,9 @@ ${context}
 
 Generate a JSON response with this exact structure:
 {
-  "headline": "One short, direct sentence of at most 16 words",
+  "headline": "One impactful sentence summarizing the portfolio state",
   "portfolioHealth": "green" | "amber" | "red",
-  "healthSummary": "At most two short sentences: portfolio status and the most important leadership action. No repeated headline, disclaimers, provenance commentary, or placeholder text.",
+  "healthSummary": "2-3 sentence explanation of overall portfolio health",
   "keyRisks": [
     {
       "title": "Risk title",

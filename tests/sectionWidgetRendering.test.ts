@@ -46,7 +46,7 @@ function cache() {
     })),
     timestamp: "2026-01-01",
   });
-  client.setQueryData(["value-streams-dashboard", tenant], { valueStreams: [stream], timestamp: "2026-01-01", source: "Recorded source" });
+  client.setQueryData(["value-streams-dashboard", tenant, "group-predictability-v2"], { valueStreams: [stream], timestamp: "2026-01-01", source: "Recorded source" });
   client.setQueryData(["delivery-quick-projects", tenant], [
     { id: "project-a", configId: tenant, name: "Project A", status: "active", budgetTotal: "100", budgetSpent: "25" },
   ]);
@@ -157,6 +157,25 @@ test("value-stream budgets exclude unknown scales, disclose coverage, and respec
   assert.match(endpoint, /aggregateProjectBudgets\(streamProjects, "total"\)/);
   assert.match(endpoint, /aggregateProjectBudgets\(themeProjects, "total"\)/);
   assert.doesNotMatch(endpoint, /totalBudgetMillions|num\(p\.budgetTotal\)|num\(p\.budgetSpent\)/);
+  client.clear();
+});
+
+test("stream predictability preserves decimals and follows the selected project grouping", () => {
+  const client = cache();
+  const vs = { ...stream, stats: { ...stream.stats, avgPredictability: 71.3, themeAvgPredictability: 65 as number | null } };
+  const percentage = (grouping: "division" | "theme", value = vs) => {
+    const html = render(client, React.createElement(StreamCard, { vs: value, grouping }));
+    return new JSDOM(html).window.document.querySelector('[data-testid="vs-predictability-stream-a"]')?.textContent;
+  };
+  assert.equal(percentage("division"), "71.3%");
+  assert.equal(percentage("theme"), "65.0%");
+  assert.equal(percentage("theme", { ...vs, stats: { ...vs.stats, themeAvgPredictability: null } }), "—");
+  const legacy = render(client, React.createElement(StreamCard, { vs: stream, grouping: "theme" }));
+  assert.equal(new JSDOM(legacy).window.document.querySelector('[data-testid="vs-predictability-stream-a"]')?.textContent, "—");
+  const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
+  const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));
+  assert.match(endpoint, /averageProjectPredictability\(streamProjects\)/);
+  assert.match(endpoint, /averageProjectPredictability\(themeProjects\)/);
   client.clear();
 });
 

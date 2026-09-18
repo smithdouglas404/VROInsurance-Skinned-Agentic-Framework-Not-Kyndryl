@@ -1,27 +1,23 @@
 import { getProjectStatus, summarizeProjectStatuses } from "../shared/projectStatus";
 import { groundNarrativeText } from "./narrativeGrounding";
 
-/** Omit unusable sentences, rather than exposing redaction tokens to readers. */
+/** Replace unusable copy as a whole; never leave broken redactions or fragments. */
 export function cleanExecutiveText(text: string, evidence: string, fallback: string): string {
   const guarded = groundNarrativeText(text, evidence).text;
-  const sentences = guarded.split(/(?<=[.!?])\s+|\n+/);
-  return sentences
-    .filter(sentence => !/\[figure unavailable in supplied evidence\]/i.test(sentence))
-    .join(" ").trim() || fallback;
+  return /\[figure unavailable in supplied evidence\]/i.test(guarded) ? fallback : guarded;
 }
 
-/** A brief, current opening replaces long narratives retained in old caches. */
+/** Full-length replacement only for damaged opening copy, not a summary limit. */
 export function summarizeExecutivePortfolio(companyName: string, projects: Array<{ name?: string; status?: unknown }>) {
   const counts = summarizeProjectStatuses(projects);
   const company = companyName.trim() || "Portfolio";
   const portfolioHealth = counts.red ? "red" : counts.amber ? "amber" : "green";
-  const headline = counts.red
-    ? `${company}: resolve critical delivery blockers.`
-    : counts.amber
-      ? `${company}: maintain delivery momentum and address at-risk projects.`
-      : counts.green
-        ? `${company}: sustain delivery momentum.`
-        : `${company}: prepare the next phase of delivery.`;
+  const headline = `${company}'s transformation portfolio brings together delivery execution and strategic investment, ${
+    counts.red ? "with critical delivery blockers requiring immediate leadership attention"
+      : counts.amber ? "with at-risk projects requiring focused leadership attention"
+        : counts.green ? "with continued focus on execution momentum and benefit realization"
+          : "with the next phase centered on preparing initiatives for execution"
+  } to protect strategic outcomes across the business while sustaining delivery predictability, improving operating efficiency and strengthening the connection between investment priorities, benefit realization and long-term growth.`;
   const parts = [
     [counts.byStatus["on-track"], "on track"],
     [counts.byStatus.completed, "completed"],
@@ -39,9 +35,10 @@ export function summarizeExecutivePortfolio(companyName: string, projects: Array
     .sort((a, b) => Number(getProjectStatus(b.status).tone === "red") - Number(getProjectStatus(a.status).tone === "red"))
     .slice(0, 2).map(project => project.name?.trim()).filter(Boolean);
   const action = priorities.length
-    ? `Prioritize ${priorities.join(" and ")} to protect delivery and strategic outcomes.`
+    ? `Leadership attention should center on ${priorities.join(" and ")}, coordinating project owners, dependencies and corrective actions while maintaining momentum across the broader portfolio.`
     : counts.planning
-      ? "Keep delivery on track and prepare planned initiatives for execution."
-      : "Focus leadership attention on delivery milestones and strategic outcomes.";
-  return { headline, healthSummary: `${statusLine} ${action}`, portfolioHealth: portfolioHealth as "green" | "amber" | "red" };
+      ? "Leadership attention should center on delivery milestones, execution readiness and the transition of planned initiatives into active delivery."
+      : "Leadership attention should center on delivery milestones, project dependencies and the actions needed to sustain progress across the portfolio.";
+  const performance = "Delivery predictability, flow efficiency and benefit realization remain central to the transformation agenda; review segment KPIs against strategic targets, address performance gaps and align investment priorities with the outcomes each initiative is expected to deliver.";
+  return { headline, healthSummary: `${statusLine} ${action} ${performance}`, portfolioHealth: portfolioHealth as "green" | "amber" | "red" };
 }

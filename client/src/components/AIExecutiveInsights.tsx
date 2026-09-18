@@ -147,15 +147,7 @@ const kpiStatusColors = {
   'off-track': 'text-red-600 bg-red-50'
 };
 
-const EXECUTIVE_INSIGHTS_CACHE_REVISION = "concise-executive-v3";
-
-function presentExecutiveCopy(value: string): string {
-  return value
-    .split(/(?<=[.!?])\s+|\n+/)
-    .filter(sentence => !/\[[^\]]*unavailable[^\]]*supplied evidence[^\]]*\]/i.test(sentence))
-    .join(" ")
-    .trim();
-}
+const EXECUTIVE_INSIGHTS_CACHE_REVISION = "complete-executive-copy-v3";
 
 export function AIExecutiveInsights() {
   const [, setLocation] = useLocation();
@@ -469,9 +461,9 @@ export function AIExecutiveInsights() {
             className={`p-4 rounded-lg ${health.light} border ${health.border}`}
           >
             <h3 className={`text-lg font-semibold ${health.text} mb-2`}>
-              {presentExecutiveCopy(insights.headline)}
+              {insights.headline}
             </h3>
-            <p className="text-sm text-gray-700">{presentExecutiveCopy(insights.healthSummary)}</p>
+            <p className="text-sm text-gray-700">{insights.healthSummary}</p>
           </motion.div>
 
           <div className="flex gap-2 overflow-x-auto pb-2">

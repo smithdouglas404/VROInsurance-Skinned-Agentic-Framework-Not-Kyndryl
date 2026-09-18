@@ -23,3 +23,10 @@ rollups elsewhere), sanity-check the thresholds against the real distribution of
 underlying values first — if a single dimension pushes everything into one band, the
 band is miscalibrated, not the data. Predictability values are real stored project
 fields; never fabricate to hit a band.
+
+Do not alter source percentages merely to make streams look different.
+**Why:** two distinct saved-project averages can round to the same integer; this
+was mistaken for a duplicated prediction in the demo.
+**How to apply:** inspect the contributing projects and display enough precision
+to retain meaningful differences. Calculate the percentage from the selected
+group's projects, not from a different grouping. Genuine ties should remain ties.

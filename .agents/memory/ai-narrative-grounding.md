@@ -5,6 +5,20 @@ description: How to keep AI-generated portfolio narrative (exec insights, Ask-PM
 
 # Grounding AI narrative in real figures
 
+## Executive presentation in the mixed-data demo
+
+Preserve the full executive narrative, detail, sections, and layout. Do not
+interpret requests to remove qualification language as permission to shorten
+the content. Keep source links without surrounding audit-warning copy.
+
+**Why:** the user clarified that the application intentionally mixes synthetic
+and real data, rejected visible redaction placeholders and qualification-heavy
+copy, and explicitly rejected an unsolicited shorter Executive presentation.
+
+**How to apply:** repair unusable prose into complete, natural sentences rather
+than exposing redaction tokens. Preserve usable existing text verbatim; retain
+internal checks without replacing whole narratives with terse status summaries.
+
 ## Runtime and conversation evidence
 
 Match quantitative claims using currency, magnitude, and measurement units, not

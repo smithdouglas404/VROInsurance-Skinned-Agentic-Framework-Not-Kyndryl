@@ -129,6 +129,16 @@ test("runtime guard removes unsupported numbers from cached free-text fields", (
   assert.match(guarded.healthSummary, /Prioritize delivery risks/);
 });
 
+test("complete executive narratives are preserved when their figures are usable", () => {
+  const insight = legacyInsight();
+  insight.headline = "The transformation portfolio is progressing, with focused leadership action needed to protect delivery and strategic outcomes.";
+  insight.healthSummary = "Delivery predictability is 95% across the portfolio. Project owners are addressing execution dependencies and reviewing benefit realization. Division leaders are aligning KPI reviews with investment priorities and preparing planned initiatives for delivery.";
+  const fallback = { headline: "Must not replace the headline", healthSummary: "Must not shorten the narrative" };
+  const result = groundExecutiveInsight(insight, "Delivery predictability: 95%.", fallback);
+  assert.equal(result.headline, insight.headline);
+  assert.equal(result.healthSummary, insight.healthSummary);
+});
+
 test("reviewed source cards do not require automatic provider regeneration", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(path.resolve(here, "../server/executiveInsights.ts"), "utf8");

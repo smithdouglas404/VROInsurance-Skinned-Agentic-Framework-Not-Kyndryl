@@ -45,6 +45,7 @@ interface ValueStreamCard {
     themeBudgetSummary?: ReturnType<typeof aggregateProjectBudgets>;
     burnPct: number | null;
     avgPredictability: number | null;
+    themeAvgPredictability?: number | null;
     avgFlow: number | null;
     atRiskCount: number;
     onTrackCount: number;
@@ -173,6 +174,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
   const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
+  const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
 
   const summary = <div className="grid grid-cols-3 gap-1.5 text-center" key="stream-summary" data-testid={`vs-summary-${vs.id}`}>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
@@ -196,8 +198,8 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
             <Activity className="h-2.5 w-2.5" />
             Pred.
           </div>
-          <p className="text-sm font-bold text-slate-800">
-            {vs.stats.avgPredictability !== null ? `${vs.stats.avgPredictability}%` : "—"}
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-predictability-${vs.id}`}>
+            {typeof predictability === "number" && Number.isFinite(predictability) ? `${predictability.toFixed(1)}%` : "—"}
           </p>
         </div>
       </div>;
@@ -277,7 +279,7 @@ export function ValueStreamsColumn() {
   const { widgets } = useSectionLayout("value-streams");
   const [grouping, setGrouping] = useState<Grouping>("division");
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
-    queryKey: ["value-streams-dashboard", config.id],
+    queryKey: ["value-streams-dashboard", config.id, "group-predictability-v2"],
     enabled: resolved,
     queryFn: async () => {
       const r = await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": config.id } });

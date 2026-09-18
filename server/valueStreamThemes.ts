@@ -135,12 +135,12 @@ export function buildThemeMapRecord(assignment: Map<string, ThemeProject[]>): Re
  * and projects added since the map was computed are left out of the theme view
  * (they still appear in the division view).
  */
-export function applyThemeMap(
+export function applyThemeMap<T extends ThemeProject>(
   streams: ThemeStream[],
-  projects: ThemeProject[],
+  projects: T[],
   themeMap: Record<string, string>,
-): Map<string, ThemeProject[]> {
-  const result = new Map<string, ThemeProject[]>();
+): Map<string, T[]> {
+  const result = new Map<string, T[]>();
   for (const vs of streams) result.set(vs.id, []);
   for (const p of projects) {
     const streamId = themeMap[p.id];
