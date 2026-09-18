@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { TrendingUp, TrendingDown, Clock, Activity, Database, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { ValueStreamsColumn } from "@/components/ValueStreamsColumn";
 import { DeliveryQuickWidgets } from "@/components/DeliveryQuickWidgets";
+import { BusinessOutcomeWidgets, type BusinessOutcomeId } from "@/components/BusinessOutcomeWidgets";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -371,22 +372,13 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
             <Clock className="h-4 w-4 text-purple-600" />
             <h3 className="text-sm font-semibold text-purple-800">Delivery Execution</h3>
             <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200">
-              Flow Metrics
+              Business Outcomes
             </Badge>
             <div className="ml-auto"><SectionLayoutControls section="delivery" /></div>
           </div>
           {widgets === null ? <>
-            <DeliveryQuickWidgets key={config.id} />
-            <div className="grid grid-cols-2 gap-3">
-            {pmoMetrics.map((metric) => (
-              <MetricCard
-                key={metric.id}
-                metric={metric}
-                prevValue={prevValues[metric.id]}
-                domain="PMO"
-              />
-            ))}
-            </div>
+            <DeliveryQuickWidgets key={`delivery-overview:${config.id}`} />
+            <BusinessOutcomeWidgets key={`business-outcomes:${config.id}`} />
           </> : widgets.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4">No widgets in your view. Choose Customize to add widgets or reset to the company default.</p>
           ) : (
@@ -394,6 +386,9 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
               {widgets.map(id => {
                 if (id === "delivery-risk" || id === "delivery-budget") {
                   return <DeliveryQuickWidgets key={`${config.id}:${id}`} widget={id} />;
+                }
+                if (id === "business-benefits" || id === "business-return" || id === "business-goals" || id === "business-customer-impact") {
+                  return <BusinessOutcomeWidgets key={`${config.id}:${id}`} widget={id as BusinessOutcomeId} />;
                 }
                 const metric = metricById.get(id);
                 return metric ? <MetricCard key={id} metric={metric} prevValue={prevValues[id]} domain="PMO" /> : (

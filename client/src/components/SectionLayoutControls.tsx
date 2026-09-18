@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2, Settings2 } from 'lucide-react';
-import type { DashboardSection } from '@shared/dashboardSectionLayouts';
+import { DEFAULT_SECTION_WIDGETS, type DashboardSection } from '@shared/dashboardSectionLayouts';
 import { useSectionLayout } from '@/hooks/useSectionLayout';
 import { getSectionWidgetById, getSectionWidgets } from '@/lib/widgetRegistry';
 import { Button } from '@/components/ui/button';
@@ -32,14 +32,18 @@ function SectionLayoutDialog({
   const [open, setOpen] = useState(false);
   const [draftOrder, setDraftOrder] = useState<string[]>([]);
   const [draftVisible, setDraftVisible] = useState<Set<string>>(new Set());
-  const initialVisible = layout.widgets !== null ? layout.widgets : layout.defaultWidgets;
+  const initialVisible = layout.widgets !== null
+    ? layout.widgets
+    : layout.defaultWidgets.length > 0
+      ? layout.defaultWidgets
+      : DEFAULT_SECTION_WIDGETS[section];
   const choices = layout.data
     ? layout.availableWidgets
     : getSectionWidgets(section).map((widget) => widget.id);
 
   useEffect(() => {
     if (!open) return;
-    const visible = layout.data ? initialVisible : choices;
+    const visible = layout.data ? initialVisible : DEFAULT_SECTION_WIDGETS[section];
     setDraftOrder(orderedChoices(visible, choices));
     setDraftVisible(new Set(visible));
   }, [open, layout.scopeKey, layout.data]);

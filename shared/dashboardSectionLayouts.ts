@@ -13,6 +13,10 @@ export const SECTION_WIDGETS: Record<DashboardSection, SectionWidgetDefinition[]
   delivery: [
     { id: "delivery-risk", name: "Delivery Risk", description: "Open delivery risks across the portfolio." },
     { id: "delivery-budget", name: "Delivery Budget", description: "Budget health for active delivery work." },
+    { id: "business-benefits", name: "Benefits Realization", description: "Benefits being realized across the portfolio." },
+    { id: "business-return", name: "Investment Return", description: "Return on strategic investment." },
+    { id: "business-goals", name: "Strategic Goal Progress", description: "Progress against strategic goals." },
+    { id: "business-customer-impact", name: "Customer Impact", description: "Customer outcomes from delivery work." },
     { id: "dash-cycle-time", name: "Cycle Time", description: "Average time for work to move through delivery." },
     { id: "dash-flow-efficiency", name: "Flow Efficiency", description: "Active time as a share of total elapsed time." },
     { id: "dash-throughput", name: "Throughput", description: "Completed work over the reporting period." },
@@ -22,6 +26,11 @@ export const SECTION_WIDGETS: Record<DashboardSection, SectionWidgetDefinition[]
     { id: "stream-summary", name: "Value Stream Summary", description: "Headline value-stream health and performance." },
     { id: "stream-drivers", name: "Value Stream Drivers", description: "Key drivers influencing value-stream outcomes." },
   ],
+};
+
+export const DEFAULT_SECTION_WIDGETS: Record<DashboardSection, string[]> = {
+  delivery: ["delivery-risk", "delivery-budget", "business-benefits", "business-return", "business-goals", "business-customer-impact"],
+  "value-streams": ["stream-summary", "stream-drivers"],
 };
 
 export const dashboardSectionSchema = z.enum(DASHBOARD_SECTIONS);
@@ -93,7 +102,7 @@ export function resolveSectionLayout(
     : null;
   const availableWidgets = company?.availableWidgets ?? all;
   const allowed = new Set(availableWidgets);
-  const defaultWidgets = (company?.defaultWidgets ?? all).filter((id) => allowed.has(id));
+  const defaultWidgets = (company?.defaultWidgets ?? DEFAULT_SECTION_WIDGETS[section]).filter((id) => allowed.has(id));
   const user = userSpec?.scope === "user" && userSpec.section === section ? userSpec : null;
   if (!user) {
     return { section, availableWidgets, defaultWidgets, effectiveWidgets: null, customized: false };

@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   SECTION_WIDGETS,
+  DEFAULT_SECTION_WIDGETS,
   companySectionLayoutBodySchema,
   personalSectionLayoutBodySchema,
   resolveSectionLayout,
@@ -31,11 +32,18 @@ const company = (
   defaultWidgets,
 });
 
-test("registry uses real widget identifiers", () => {
+test("registry exposes ten delivery choices with six business-outcome defaults", () => {
   assert.deepEqual(sectionWidgetIds("delivery"), [
-    "delivery-risk", "delivery-budget", "dash-cycle-time",
+    "delivery-risk", "delivery-budget", "business-benefits", "business-return",
+    "business-goals", "business-customer-impact", "dash-cycle-time",
     "dash-flow-efficiency", "dash-throughput", "dash-wip-items",
   ]);
+  assert.deepEqual(DEFAULT_SECTION_WIDGETS.delivery, [
+    "delivery-risk", "delivery-budget", "business-benefits", "business-return",
+    "business-goals", "business-customer-impact",
+  ]);
+  assert.equal(sectionWidgetIds("delivery").length, 10);
+  assert.equal(DEFAULT_SECTION_WIDGETS.delivery.length, 6);
   assert.equal(sectionWidgetIds("delivery").includes("dash-predictability"), false);
   assert.deepEqual(sectionWidgetIds("value-streams"), ["stream-summary", "stream-drivers"]);
   for (const widgets of Object.values(SECTION_WIDGETS)) {
@@ -59,6 +67,10 @@ test("validation rejects unknown, duplicate, and stale-policy ids", () => {
 });
 
 test("legacy, reset, custom, empty, and policy-change resolution", () => {
+  const unconfigured = resolveSectionLayout("delivery", null, null);
+  assert.deepEqual(unconfigured.availableWidgets, sectionWidgetIds("delivery"));
+  assert.deepEqual(unconfigured.defaultWidgets, DEFAULT_SECTION_WIDGETS.delivery);
+  assert.equal(unconfigured.effectiveWidgets, null);
   const policy = company(["delivery-risk", "delivery-budget"], ["delivery-budget"]);
   assert.equal(resolveSectionLayout("delivery", policy, null).effectiveWidgets, null);
 

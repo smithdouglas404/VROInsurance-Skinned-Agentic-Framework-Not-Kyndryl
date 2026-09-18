@@ -50,6 +50,15 @@ function cache() {
   client.setQueryData(["delivery-quick-projects", tenant], [
     { id: "project-a", configId: tenant, name: "Project A", status: "active", budgetTotal: "100", budgetSpent: "25" },
   ]);
+  client.setQueryData(["business-outcomes", tenant], {
+    configId: tenant, asOf: "2026-01-01",
+    cards: [
+      { id: "business-benefits", title: "Benefits Realization", value: "72%", valueLabel: "realized", breakdown: [], detail: "Benefits detail", actionLabel: "View benefits", rows: [] },
+      { id: "business-return", title: "Investment Return", value: "1.8x", valueLabel: "return", breakdown: [], detail: "Return detail", actionLabel: "View return", rows: [] },
+      { id: "business-goals", title: "Strategic Goal Progress", value: "14", valueLabel: "goals", breakdown: [], detail: "Goal detail", actionLabel: "View goals", rows: [] },
+      { id: "business-customer-impact", title: "Customer Impact", value: "8.4", valueLabel: "score", breakdown: [], detail: "Impact detail", actionLabel: "View impact", rows: [] },
+    ],
+  });
   return client;
 }
 
@@ -65,11 +74,11 @@ function setLayout(client: QueryClient, section: "delivery" | "value-streams", e
   } satisfies SectionLayoutResponse);
 }
 
-test("untouched dashboard keeps legacy grids, all cards, their order and metric values", () => {
+test("untouched dashboard keeps risk and budget unchanged, followed by business outcomes in order", () => {
   const client = cache();
   const html = render(client);
   assert.ok(!html.includes('data-testid="custom-delivery-widgets"'));
-  const ids = ["delivery-risk-widget", "delivery-budget-widget", ...SECTION_WIDGETS.delivery.slice(2).map(w => `metric-card-${w.id}`)];
+  const ids = ["delivery-risk-widget", "delivery-budget-widget", "business-outcome-business-benefits", "business-outcome-business-return", "business-outcome-business-goals", "business-outcome-business-customer-impact"];
   let previous = -1;
   for (const id of ids) {
     const position = html.indexOf(`data-testid="${id}"`);
@@ -79,6 +88,7 @@ test("untouched dashboard keeps legacy grids, all cards, their order and metric 
   assert.ok(html.includes("25%"));
   assert.ok(html.includes("View projects"));
   assert.ok(html.includes("View spend by project"));
+  assert.ok(html.includes("Business Outcomes"));
   assert.ok(html.includes("vs-summary-stream-a"));
   assert.ok(html.includes("vs-drivers-stream-a"));
   setLayout(client, "delivery", null);
@@ -100,6 +110,16 @@ test("delivery view hides and reorders only requested cards without changing the
   setLayout(client, "delivery", []);
   assert.ok(render(client).includes("No widgets in your view."));
   assert.ok(!render(client).includes("delivery-risk-widget"));
+  client.clear();
+});
+
+test("delivery customization supports business outcome cards while legacy operational cards remain available", () => {
+  const client = cache();
+  setLayout(client, "delivery", ["business-customer-impact", "dash-throughput", "business-benefits"]);
+  const html = render(client);
+  assert.ok(html.indexOf("business-outcome-business-customer-impact") < html.indexOf("metric-card-dash-throughput"));
+  assert.ok(html.indexOf("metric-card-dash-throughput") < html.indexOf("business-outcome-business-benefits"));
+  assert.ok(!html.includes("delivery-risk-widget"));
   client.clear();
 });
 

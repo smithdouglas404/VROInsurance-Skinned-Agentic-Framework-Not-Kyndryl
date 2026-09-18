@@ -424,7 +424,7 @@ export interface IStorage {
   getOkrs(businessUnitId?: string, configId?: string): Promise<Okr[]>;
   getOkr(id: string): Promise<Okr | undefined>;
   createOkr(okr: InsertOkr, configId?: string): Promise<Okr>;
-  getKeyResults(okrId: string): Promise<KeyResult[]>;
+  getKeyResults(okrId: string, configId?: string): Promise<KeyResult[]>;
   createKeyResult(kr: InsertKeyResult, configId?: string): Promise<KeyResult>;
   getOkrsWithKeyResults(configId?: string): Promise<(Okr & { keyResults: KeyResult[] })[]>;
   
@@ -2104,8 +2104,10 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getKeyResults(okrId: string): Promise<KeyResult[]> {
-    return await db.select().from(keyResults).where(eq(keyResults.okrId, okrId));
+  async getKeyResults(okrId: string, configId?: string): Promise<KeyResult[]> {
+    const cfgId = configId ?? await getActiveConfigId();
+    return await db.select().from(keyResults)
+      .where(and(eq(keyResults.okrId, okrId), eq(keyResults.configId, cfgId)));
   }
 
   async createKeyResult(kr: InsertKeyResult, configId?: string): Promise<KeyResult> {
@@ -2119,7 +2121,7 @@ export class DatabaseStorage implements IStorage {
     const result = await Promise.all(
       allOkrs.map(async (okr) => ({
         ...okr,
-        keyResults: await this.getKeyResults(okr.id)
+        keyResults: await this.getKeyResults(okr.id, configId)
       }))
     );
     return result;

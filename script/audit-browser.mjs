@@ -154,6 +154,29 @@ try {
   await call("Emulation.clearDeviceMetricsOverride");
   for (const route of ["/dashboard", "/dashboard/tmo", "/dashboard/okr", "/dashboard/risk", "/dashboard/governance", "/dashboard/finops", "/sustainability", "/operational-health"]) {
     await navigate(route);
+    if (route === "/dashboard") {
+      const outcomes = [
+        ["business-benefits", "Benefits Realization"],
+        ["business-return", "Investment Return"],
+        ["business-goals", "Strategic Goal Progress"],
+        ["business-customer-impact", "Customer Impact"],
+      ];
+      await waitUntil("document.querySelectorAll('[data-testid^=\"business-outcome-business-\"]').length === 4");
+      assert.ok(await evaluate("!!document.querySelector('[data-testid=delivery-risk-widget]') && !!document.querySelector('[data-testid=delivery-budget-widget]')"), "Original risk and budget cards remain.");
+      assert.equal(await evaluate("document.querySelectorAll('[data-testid^=\"metric-card-dash-\"]').length"), 0, "Default business view replaces operational cards.");
+      for (const [id, title] of outcomes) {
+        await clickText(`[data-testid="button-${id}-details"]`, "");
+        await waitUntil(`!!document.querySelector('[role=dialog]')?.innerText.includes(${JSON.stringify(title)})`);
+        assert.ok(await evaluate("!!document.querySelector('[data-testid=business-outcome-detail-list]')"), `Working detail drawer for ${title}`);
+        await call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await waitUntil("!document.querySelector('[role=dialog]')");
+      }
+      checks.push("Four business outcome cards replace operational cards; original risk/budget remain and all four detail drawers open and close.");
+      await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      assert.ok(await evaluate("Array.from(document.querySelectorAll('[data-testid^=\"business-outcome-business-\"]')).every(e=>e.getBoundingClientRect().width <= 390)"), "Business cards fit the mobile viewport.");
+      await call("Emulation.clearDeviceMetricsOverride");
+    }
     if (route === "/dashboard" && allowReviewedInsights) {
       await waitUntil("!!document.querySelector('[data-testid=accordion-ai-insights-header]')");
       await clickText("[data-testid=accordion-ai-insights-header]", "AI Executive");

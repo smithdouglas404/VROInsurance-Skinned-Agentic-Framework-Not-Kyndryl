@@ -23,3 +23,15 @@ and keyword-triggered mutations would mix visitors' data and change the demo.
 
 **How to apply:** keep read-only demo chat distinct from authenticated history and
 proposal capabilities; do not mistake a permissive demo middleware for identity.
+
+The delivery section's default presentation should prioritize business outcomes
+over operational flow metrics. Preserve Delivery Risk and Budget Consumption
+when changing the surrounding cards unless the user explicitly asks otherwise.
+
+**Why:** the user selected those two cards as the reference format and requested
+benefits, investment returns, strategic goals, and customer outcomes rather than
+cycle time or throughput on the executive view.
+
+**How to apply:** use the same compact summary-and-drilldown format for new
+business cards. Keep operational metrics accessible in detail/customization,
+and preserve explicitly saved personal layouts rather than silently resetting them.
