@@ -31,7 +31,7 @@ export function registerAdminSeedRoutes(app: Express): void {
     if (typeof configId !== 'string' || typeof expectedCompany !== 'string' || !expectedCompany.trim()) {
       return res.status(400).json({ error: 'configId and expectedCompany required' });
     }
-    void runSavedDocumentOnboarding(configId, expectedCompany, req.body.repairPopulation === true);
+    void runSavedDocumentOnboarding(configId, expectedCompany, req.body.repairPopulation === true, req.body.completeFieldsOnly === true);
     res.status(202).json(getSavedDocumentOnboardingState());
   });
   app.get('/api/admin/onboarding/saved-report/status', (req: Request, res: Response) => {

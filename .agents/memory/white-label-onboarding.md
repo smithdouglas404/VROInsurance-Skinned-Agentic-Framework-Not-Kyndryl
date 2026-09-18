@@ -60,6 +60,11 @@ Keep document-first AI extraction compact, then run the existing deterministic r
 **Why:** A complete report response exceeded the output budget, but simply omitting the large collections left portfolios, value streams, ARTs, teams and delivery tasks empty: their generators originally ran during web research, not apply.
 **How to apply:** Reuse the same generation functions for both intake paths, cache their output before apply, and audit actual final table counts rather than relying on the apply success flag or its initial-generation summary.
 
+## Completion is a field-and-relationship contract, not a successful job or row count
+Do not report onboarding complete until required per-entity depth, numeric fields, governance/OCM content, and tenant-owned relationships pass the completion check. Enrichment failures must not be swallowed into a successful apply; mark applied only after validation. Explicit source non-disclosure is different from an unfilled field.
+**Why:** A document job reported success while company OKRs lacked values, stories lacked tasks, and generated projects lacked delivery links. Aggregate data-quality scores and nonempty tables concealed these gaps, and the user rejected repeated completion claims.
+**How to apply:** Check all mandatory rules, including existing rows rather than only newly inserted rows. Reconcile incorrect same-tenant hierarchy chains, not just null links. Never manufacture corporate figures or a ticker for a mutual company to satisfy completeness.
+
 ## Trap: tsx dev server has no hot-reload
 Editing server code does NOT affect the running server. Restart the "Start application" workflow before exercising apply/reapply endpoints, or you'll test stale in-memory code.
 

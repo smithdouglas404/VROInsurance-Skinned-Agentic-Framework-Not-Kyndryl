@@ -1049,7 +1049,23 @@ export async function enrichWhiteLabelData(
     console.error(`[Executives] backfill skipped (non-blocking): ${e.message}`);
   }
 
+  // Curated, source-verified completion for the document-onboarded customer.
+  // Keep it in the existing enrichment entry point so reapply cannot erase it,
+  // and never opt another customer into these corrections implicitly.
+  let fieldCompletion: Record<string, number> = {};
+  const { ensureTenantDeliveryCompleteness } = await import("./tenantDeliveryCompleteness");
+  fieldCompletion = await ensureTenantDeliveryCompleteness(configId);
+  if (configId === "915234c6-c6d5-475c-99b1-59d117a28e42") {
+    const { ensurePacificLifeReportedFields } = await import("./pacificLifeReportedFields");
+    const { ensureTenantStrategyCompleteness } = await import("./tenantStrategyCompleteness");
+    fieldCompletion = {
+      ...fieldCompletion,
+      ...await ensurePacificLifeReportedFields(configId),
+      ...await ensureTenantStrategyCompleteness(configId),
+    };
+  }
+
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion },
   };
 }

@@ -5455,8 +5455,8 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
 
     await tx.update(whiteLabelConfigs)
       .set({ 
-        status: "applied", 
-        appliedAt: new Date(),
+        status: "enriching",
+        appliedAt: null,
         updatedAt: new Date(),
       })
       .where(eq(whiteLabelConfigs.id, configId));
@@ -5490,8 +5490,23 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
       console.log(`[ApplyWhiteLabel] Grounded data inserted: ${JSON.stringify(groundingInserted)}`);
     }
   } catch (groundErr: any) {
-    console.error(`[ApplyWhiteLabel] Grounded data insert failed (non-blocking): ${groundErr.message}`);
+    await db.update(whiteLabelConfigs).set({ status: "incomplete", updatedAt: new Date() })
+      .where(eq(whiteLabelConfigs.id, configId));
+    throw new Error(`Onboarding is incomplete; required enrichment failed: ${groundErr.message}`);
   }
+
+  try {
+    const { assertTenantOnboardingComplete } = await import("./onboardingCompleteness");
+    await assertTenantOnboardingComplete(configId);
+  } catch (error: any) {
+    await db.update(whiteLabelConfigs).set({ status: "incomplete", updatedAt: new Date() })
+      .where(eq(whiteLabelConfigs.id, configId));
+    throw error;
+  }
+  await db.update(whiteLabelConfigs).set({
+    status: "applied", appliedAt: new Date(), updatedAt: new Date(),
+  }).where(eq(whiteLabelConfigs.id, configId));
+  invalidateConfigCache();
 
   const groundingSummary = Object.entries(groundingInserted)
     .filter(([, n]) => n > 0)

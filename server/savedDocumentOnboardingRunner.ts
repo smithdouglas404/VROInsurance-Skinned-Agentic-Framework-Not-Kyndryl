@@ -14,7 +14,7 @@ let state: {
 } = { status: "idle" };
 export function getSavedDocumentOnboardingState() { return { ...state }; }
 
-export async function runSavedDocumentOnboarding(configId: string, expectedCompany: string, repairPopulation = false) {
+export async function runSavedDocumentOnboarding(configId: string, expectedCompany: string, repairPopulation = false, completeFieldsOnly = false) {
   if (state.status === "running") throw new Error("An onboarding run is already in progress");
   state = { status: "running", configId, company: expectedCompany, stage: "checking-saved-report", startedAt: new Date().toISOString() };
   const stage = (value: string) => {
@@ -25,6 +25,18 @@ export async function runSavedDocumentOnboarding(configId: string, expectedCompa
     const [config] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
     if (!config || config.companyName.trim().toLowerCase() !== expectedCompany.trim().toLowerCase()) {
       throw new Error("Company identity mismatch; refusing to onboard another tenant");
+    }
+    if (completeFieldsOnly) {
+      if (!config.appliedAt) throw new Error("Field completion requires an already applied customer");
+      stage("completing-saved-customer-fields");
+      const { enrichWhiteLabelData } = await import("./whiteLabelEnrichment");
+      const result = await enrichWhiteLabelData(configId, { skipAi: true });
+      const { assertTenantOnboardingComplete } = await import("./onboardingCompleteness");
+      await assertTenantOnboardingComplete(configId);
+      state.summary = JSON.stringify(result.inserted);
+      stage("completed");
+      state.status = "completed";
+      return;
     }
     if (config.appliedAt && !repairPopulation) throw new Error("This customer is already applied; refusing to rebuild its data");
     const files = await db.select().from(uploadedDocumentFiles).where(eq(uploadedDocumentFiles.configId, configId));
