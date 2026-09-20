@@ -28,15 +28,3 @@ unintended dual grants despite individually passing role checks.
 **How to apply:** Any future access-policy change needs a real UI request test
 with its tenant header plus registered-route tests for each intended role.
 Platform management reads must use the same authority as platform writes.
-
-Stateless AI dashboard composition is demo exploration, not a persistent write,
-even though streaming uses POST. Keep explicit tenant validation without
-requiring editing authority; private saved-layout preferences remain protected.
-
-**Why:** Applying the generic mutation gate to display-only AI widgets broke
-public demos after authentication was restored. AI SDK hooks also bypassed the
-usual tenant-aware request transport.
-
-**How to apply:** Scope every streaming hook to the resolved company, wait for
-company resolution, and separate composing a response from saving it. Do not
-restore demo access by granting anonymous users roles or weakening save guards.
