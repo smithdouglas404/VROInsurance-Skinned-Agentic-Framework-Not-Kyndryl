@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { storage } from './storage';
 import { broadcastCriticalAlert } from './websocket';
 import type { Project, Risk, Intervention } from '@shared/schema';
-import { aggregateProjectBudgets, normalizeProjectBudget, parseBudgetNumber, formatBudgetAggregate, formatRecordedBudget } from '@shared/projectBudget';
+import { aggregateProjectBudgets, normalizeProjectBudget, parseBudgetNumber, formatBudgetAggregate, formatRecordedBudget, formatProjectUtilization } from '@shared/projectBudget';
 import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
 import { getConfigCurrencySymbol } from './pmTenant';
 import { realChatIdentity } from './pmChatRuntime';
@@ -127,11 +127,13 @@ export function buildAgentTools(
     return {
       currencySymbol: currency,
       totalProjects: projectsSummarized.length,
-      // Keep fractional units while removing binary summation noise.
+      // Combined amounts exist only for complete, single-currency evidence.
       portfolioBudget: budgetSummary.totalBudget,
       portfolioSpent: budgetSummary.totalSpent,
       portfolioUtilizationPct: budgetSummary.utilizationPct,
       budgetSummary,
+      budgetBasis: 'Amounts in currency groups are normalized base units. Never combine currencies or infer legacy scales from the configured currency.',
+      utilizationSummary: formatProjectUtilization(budgetSummary),
       budgetUnit: budgetSummary.currency ? `${budgetSummary.currency} base units` : null,
       statusBreakdown: statusSummary.byStatus,
       statusSummary,
@@ -717,15 +719,20 @@ export async function buildUserLayoutPreferencesContext(
 export async function buildPortfolioContextString(
   configIdOrOpts?: string | { mode?: 'vro' | 'pmo' },
   maybeOpts?: { mode?: 'vro' | 'pmo' },
+  dependencies: {
+    storage?: Pick<typeof storage, 'getProjects' | 'getInterventions'>;
+    currencySymbol?: (configId: string) => Promise<string>;
+  } = {},
 ) {
   const configId = typeof configIdOrOpts === 'string' ? configIdOrOpts : undefined;
   if (!configId) throw new Error('Portfolio context requires an explicit configId');
   const opts = typeof configIdOrOpts === 'object' ? configIdOrOpts : maybeOpts;
 
-  const currency = await getConfigCurrencySymbol(configId);
-  const projectsRaw = await storage.getProjects(configId);
+  const data = dependencies.storage ?? storage;
+  const currency = await (dependencies.currencySymbol ?? getConfigCurrencySymbol)(configId);
+  const projectsRaw = await data.getProjects(configId);
   const projectsList = projectsRaw.map(pickProjectSummary);
-  const interventions = await storage.getInterventions('pending', configId);
+  const interventions = await data.getInterventions('pending', configId);
 
   const budgets = aggregateProjectBudgets(projectsRaw);
   const statuses = summarizeProjectStatuses(projectsRaw);
@@ -739,7 +746,9 @@ export async function buildPortfolioContextString(
     `Mode: ${opts?.mode ?? 'vro'} (vro = Value Realization Office, pmo = Programme Management Office).`,
     `Configured currency: ${currency}. Preserve recorded currencies; no FX conversion is available.`,
     `Source: saved application records for tenant ${configId}; retrieved ${new Date().toISOString()}, not live external research.`,
-    `Portfolio: ${projectsList.length} projects, budget ${formatBudgetAggregate(budgets, 'total')}, spent ${formatBudgetAggregate(budgets, 'spent')}; utilization ${budgets.utilizationPct == null ? 'not established' : `${budgets.utilizationPct.toFixed(1)}%`}.`,
+    `Portfolio: ${projectsList.length} projects. Monetary groups below are normalized base units, not millions; never sum different currencies. Budget ${formatBudgetAggregate(budgets, 'total')}; spent ${formatBudgetAggregate(budgets, 'spent')}.`,
+    `${formatProjectUtilization(budgets)}.`,
+    `Portfolio-weighted utilization: ${budgets.utilizationPct == null ? 'not established for the full portfolio' : `${budgets.utilizationPct.toFixed(1)}%`}.`,
     `Status counts (all recorded categories): ${JSON.stringify(statuses.byStatus)}.`,
     `Pending interventions: ${interventions.length} (by severity: ${JSON.stringify(interventionCounts)}).`,
     `All recorded projects (complete tenant coverage):`,

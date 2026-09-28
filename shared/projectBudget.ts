@@ -20,7 +20,7 @@ export function normalizeProjectBudget(project: ProjectBudgetInput) {
   const rawSpent = parseBudgetNumber(project.budgetSpent);
   const unit = typeof project.budgetUnit === "string" ? project.budgetUnit.trim() : "";
   // Currency alone does not establish whether legacy records are base units or millions.
-  const canonicalUnit = unit.replace(/^(units?|k|thousands?|m|mn|millions?|b|bn|billions?)\s+([A-Z]{3})$/i, "$2 $1");
+  const canonicalUnit = unit.replace(/\bbase\s+units?\b/i, "units").replace(/^(units?|k|thousands?|m|mn|millions?|b|bn|billions?)\s+([A-Z]{3})$/i, "$2 $1");
   const match = /^(USD|EUR|GBP|JPY|INR|CAD|AUD|CHF|CNY|SGD|HKD|NZD|ZAR|BRL|AED|SAR|\$|€|£|¥|₹)\s*(units?|k|thousands?|m|mn|millions?|b|bn|billions?)$/i.exec(canonicalUnit);
   const symbols: Record<string, string> = { "$": "USD", "€": "EUR", "£": "GBP", "₹": "INR" };
   const token = match?.[1].toUpperCase();
@@ -75,12 +75,24 @@ export function aggregateProjectBudgets(projects: ProjectBudgetInput[], required
   const currencies = Object.keys(byCurrency);
   const currency = currencies.length === 1 ? currencies[0] : null;
   const complete = currency !== null && excluded.length === 0;
+  const utilizations = projects.map(project => normalizeProjectBudget(project).utilizationPct)
+    .filter((value): value is number => value !== null);
+  // Divide before summing to avoid overflow; this is unweighted, not monetary.
+  const averageProjectUtilizationPct = utilizations.length
+    ? utilizations.reduce((sum, value) => sum + value / utilizations.length, 0) : null;
   return {
     byCurrency, excluded, totalRecords: projects.length, currency,
+    averageProjectUtilizationPct, utilizationProjectCount: utilizations.length,
     totalBudget: complete ? byCurrency[currency].total : null,
     totalSpent: complete && byCurrency[currency].spentCount === projects.length ? byCurrency[currency].spent : null,
     utilizationPct: complete && byCurrency[currency].spentCount === projects.length ? byCurrency[currency].utilizationPct : null,
   };
+}
+
+export function formatProjectUtilization(aggregate: ReturnType<typeof aggregateProjectBudgets>): string {
+  return `Average project utilization (unweighted, not portfolio consumption): ${
+    aggregate.averageProjectUtilizationPct === null ? "not recorded" : `${aggregate.averageProjectUtilizationPct.toFixed(1)}%`
+  } (${aggregate.utilizationProjectCount}/${aggregate.totalRecords} projects with a positive budget and recorded spending)`;
 }
 
 /** Estimated epic cost is a budget-at-risk measure, not realized loss/spending. */
