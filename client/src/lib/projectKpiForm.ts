@@ -99,21 +99,25 @@ export function buildProjectKpiPayload(draft: ProjectKpiDraft, projects: KpiProj
 }
 
 export async function saveProjectKpi({
-  configId, isActive, draft, projects, recordId, signal,
+  configId, isActive, draft, projects, recordId, changeReason, signal,
 }: {
   configId: string;
   isActive: () => boolean;
   draft: ProjectKpiDraft;
   projects: KpiProjectCoverage[];
   recordId?: string;
+  changeReason?: string;
   signal?: AbortSignal;
 }) {
   if (!configId || !isActive() || signal?.aborted) throw new Error("Company context changed. Reopen the KPI form for the active company.");
   const payload = buildProjectKpiPayload(draft, projects);
+  const normalizedChangeReason = changeReason?.trim() ?? "";
+  if (recordId && !normalizedChangeReason) throw new Error("Enter a reason for this KPI change.");
+  if (recordId && normalizedChangeReason.length > 2000) throw new Error("Change reason must be 2,000 characters or fewer.");
   const response = await tenantFetch(recordId ? `/api/kpis/${encodeURIComponent(recordId)}` : "/api/kpis", {
     method: recordId ? "PATCH" : "POST",
     headers: { "Content-Type": "application/json", "x-config-id": configId },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(recordId ? { ...payload, changeReason: normalizedChangeReason } : payload),
     signal,
   });
   if (!response.ok) {

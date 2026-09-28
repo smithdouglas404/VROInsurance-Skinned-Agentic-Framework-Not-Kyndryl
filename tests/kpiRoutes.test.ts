@@ -34,6 +34,7 @@ async function fixture(t: TestContext) {
     { id: "reported-b", configId: "b", divisionId: "division-b", name: "Private revenue",
       value2024: "7 billion", source: "Other annual report" },
   ];
+  const history: any[] = [];
   const storage = {
     async getKpis(projectId: string | undefined, businessUnitId: string | undefined, configId: string) {
       return rows.filter(row => row.configId === configId &&
@@ -48,17 +49,27 @@ async function fixture(t: TestContext) {
     async getCompanyOverview(configId: string) { return { companyName: `Tenant ${configId}` }; },
     scoped(configId: string) {
       return {
-        async createKpi(data: any) {
+        async createKpiWithHistory(data: any, actor: any) {
           if (rows.some(row => row.id === data.id)) throw Object.assign(new Error("Duplicate"), { code: "23505" });
           const row = { ...data, configId };
           rows.push(row);
+          history.push({ id: `history-${history.length}`, configId, kpiId: row.id, changeKind: "created",
+            before: null, after: { ...row }, ...actor });
           return row;
         },
-        async updateKpi(id: string, data: any) {
+        async updateKpiWithHistory(id: string, data: any, actor: any) {
           const row = rows.find(row => row.id === id && row.configId === configId);
           if (!row) return null;
+          const before = { ...row };
           Object.assign(row, data);
+          if (Object.keys(data).some(key => before[key] !== row[key])) {
+            history.push({ id: `history-${history.length}`, configId, kpiId: row.id, changeKind: "details_update",
+              before, after: { ...row }, ...actor });
+          }
           return row;
+        },
+        async getKpiHistory(id: string) {
+          return history.filter(item => item.configId === configId && item.kpiId === id).reverse();
         },
       };
     },
@@ -87,6 +98,7 @@ async function fixture(t: TestContext) {
     admin: { a: "admin" },
     viewer: { a: "viewer" },
     "tenant-b-editor": { b: "editor" },
+    "tenant-b-viewer": { b: "viewer" },
     "platform-admin": {},
   };
   const policy = createAccessPolicy({
@@ -94,8 +106,11 @@ async function fixture(t: TestContext) {
     tenantRole: async (userId, configId) => tenantRoles[userId]?.[configId] ?? null,
     platformRole: async userId => userId === "platform-admin" ? "admin" : null,
   });
+  app.use("/api", policy.writeBoundary);
   registerKpiRoutes(app, {
-    storage, requireEditor: policy.requireRoles("admin", "editor"),
+    storage,
+    requireEditor: policy.requireRoles("admin", "editor"),
+    requireHistoryReader: policy.requireRoles("admin", "editor", "viewer"),
     getRequestConfigId: resolveTenant,
   });
   const server = createServer(app);
@@ -103,15 +118,18 @@ async function fixture(t: TestContext) {
   t.after(() => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   async function request(method = "GET", path = "/api/kpis", data?: unknown, tenant = "a", identity = "editor") {
+    const body = method === "PATCH" && data && typeof data === "object" &&
+      !Object.prototype.hasOwnProperty.call(data, "changeReason")
+      ? { ...data, changeReason: "Test correction" } : data;
     const response = await fetch(`${base}${path}`, {
       method, headers: {
         "content-type": "application/json", "x-config-id": tenant, "x-test-identity": identity,
       },
-      body: data === undefined ? undefined : JSON.stringify(data),
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() as any };
   }
-  return { request, rows, facts, projects };
+  return { request, rows, facts, projects, history };
 }
 
 test("production auth contract, UUID creation, zero values and persisted direction/period", async t => {
@@ -126,6 +144,7 @@ test("production auth contract, UUID creation, zero values and persisted directi
   assert.equal(created.body.kpi.reportingPeriod, "Q2 2026");
   const read = await request();
   assert.equal(read.body.canEdit, true);
+  assert.equal(read.body.canViewHistory, true);
   const metric = read.body.coverage.metrics.find((item: any) => item.metricId === created.body.kpi.id);
   assert.equal(metric.scope.type, "project");
   assert.equal(metric.status, "on-track");
@@ -149,6 +168,43 @@ test("partial edit persists negative decimals and unavailable current as null, n
   assert.equal((await request("PATCH", `/api/kpis/${id}`, { currentValue: null })).status, 200);
   read = await request();
   assert.equal(read.body.kpis.find((item: any) => item.id === id).currentValue, null);
+});
+
+test("PATCH requires a bounded nonblank reason, records trusted actor, and exposes scoped history", async t => {
+  const { request } = await fixture(t);
+  const created = await request("POST", "/api/kpis", valid);
+  const id = created.body.kpi.id;
+  for (const changeReason of ["", " \n ", "x".repeat(2001)]) {
+    assert.equal((await request("PATCH", `/api/kpis/${id}`, {
+      currentValue: "1", changeReason,
+    })).status, 400);
+  }
+  assert.equal((await request("PATCH", `/api/kpis/${id}`, {
+    currentValue: "1", changeReason: "Corrected source transcription",
+  })).status, 200);
+  assert.equal((await request("PATCH", `/api/kpis/${id}`, {
+    currentValue: "2", changeReason: "Correction", actorId: "spoofed",
+  })).status, 400);
+  for (const identity of ["viewer", "editor", "admin"]) {
+    const allowed = await request("GET", `/api/kpis/${id}/history`, undefined, "a", identity);
+    assert.equal(allowed.status, 200, identity);
+    assert.equal(allowed.body.history.length, 2, identity);
+  }
+  const history = await request("GET", `/api/kpis/${id}/history`, undefined, "a", "viewer");
+  assert.equal(history.status, 200);
+  assert.equal(history.body.history.length, 2);
+  assert.equal(history.body.history[0].actorId, "editor");
+  assert.equal(history.body.history[0].changeReason, "Corrected source transcription");
+  assert.equal(history.body.history[0].before.currentValue, "0");
+  assert.equal(history.body.history[0].after.currentValue, "1");
+  for (const identity of ["anonymous", "expired"]) {
+    assert.equal((await request("GET", `/api/kpis/${id}/history`, undefined, "a", identity)).status, 401, identity);
+  }
+  for (const identity of ["no-membership", "tenant-b-viewer"]) {
+    assert.equal((await request("GET", `/api/kpis/${id}/history`, undefined, "a", identity)).status, 403, identity);
+  }
+  assert.equal((await request("GET", `/api/kpis/${id}/history`, undefined, "b", "tenant-b-viewer")).status, 404,
+    "a tenant B member must only search for the KPI within tenant B");
 });
 
 test("interactive decimal strings preserve accepted signed and fractional notation", async t => {
@@ -277,14 +333,18 @@ test("GET canEdit and POST/PATCH align exactly with tenant editor policy", async
     ["tenant-b-editor", "a", 403],
     ["platform-admin", "a", 403],
   ] as const) {
-    assert.equal((await request("GET", "/api/kpis", undefined, tenant, identity)).body.canEdit, false, identity);
+    const read = await request("GET", "/api/kpis", undefined, tenant, identity);
+    assert.equal(read.body.canEdit, false, identity);
+    assert.equal(read.body.canViewHistory, identity === "viewer", identity);
     assert.equal((await request("POST", "/api/kpis", valid, tenant, identity)).status, denial, identity);
     assert.equal((await request("PATCH", "/api/kpis/nope", { name: "Denied" }, tenant, identity)).status, denial, identity);
   }
   assert.equal(rows.length, 0);
 
   for (const identity of ["editor", "admin"]) {
-    assert.equal((await request("GET", "/api/kpis", undefined, "a", identity)).body.canEdit, true, identity);
+    const read = await request("GET", "/api/kpis", undefined, "a", identity);
+    assert.equal(read.body.canEdit, true, identity);
+    assert.equal(read.body.canViewHistory, true, identity);
     const created = await request("POST", "/api/kpis", { ...valid, name: `${identity} KPI` }, "a", identity);
     assert.equal(created.status, 201, identity);
     assert.equal((await request("PATCH", `/api/kpis/${created.body.kpi.id}`, { name: `${identity} edit` }, "a", identity)).status, 200);

@@ -1,4 +1,6 @@
 import { discloseLegacyKpi, discloseRecordedProfits, discloseRecordedClimate } from "../shared/dataProvenance";
+import { createKpiWithHistory, updateKpiWithHistory, getKpiHistory } from "./kpiHistory";
+import type { KpiChangeActor, KpiChangeHistory } from "@shared/schema";
 import { 
   type User, type UpsertUser, 
   type Policy, type InsertPolicy,
@@ -334,6 +336,9 @@ export interface TenantScopedStorage {
   createBusinessUnit(bu: InsertBusinessUnit): Promise<BusinessUnit>;
   createKpi(kpi: InsertKpi): Promise<Kpi>;
   updateKpi(id: string, updates: Partial<InsertKpi>): Promise<Kpi | null>;
+  createKpiWithHistory(kpi: InsertKpi, actor: KpiChangeActor): Promise<Kpi>;
+  updateKpiWithHistory(id: string, updates: Partial<InsertKpi>, actor: KpiChangeActor): Promise<Kpi | null>;
+  getKpiHistory(id: string): Promise<KpiChangeHistory[]>;
   createOkr(okr: InsertOkr): Promise<Okr>;
   createKeyResult(kr: InsertKeyResult): Promise<KeyResult>;
   upsertProjectMetric(metric: InsertProjectMetric): Promise<ProjectMetric>;
@@ -755,6 +760,9 @@ export class DatabaseStorage implements IStorage {
       createBusinessUnit: (bu) => this.createBusinessUnit(bu, configId),
       createKpi: (kpi) => this.createKpi(kpi, configId),
       updateKpi: (id, updates) => this.updateKpi(id, updates, configId),
+      createKpiWithHistory: (kpi, actor) => createKpiWithHistory(configId, kpi, actor),
+      updateKpiWithHistory: (id, updates, actor) => updateKpiWithHistory(configId, id, updates, actor),
+      getKpiHistory: (id) => getKpiHistory(configId, id),
       createOkr: (okr) => this.createOkr(okr, configId),
       createKeyResult: (kr) => this.createKeyResult(kr, configId),
       upsertProjectMetric: (metric) => this.upsertProjectMetric(metric, configId),

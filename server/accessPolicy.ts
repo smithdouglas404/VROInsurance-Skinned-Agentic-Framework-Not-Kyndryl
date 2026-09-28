@@ -55,6 +55,9 @@ export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | 
     }
     return "platform-admin";
   }
+  // Prior evidence, correction reasons and actor identities are internal audit
+  // content, unlike the latest KPI facts intentionally visible in public demos.
+  if (/^\/api\/kpis\/[^/]+\/history$/.test(path)) return "tenant-member";
   if (safe) return "public";
   if (req.method === "POST" && path === "/api/ai/chat") return "public";
   // These compose a response only; they do not save layouts or mutate data.

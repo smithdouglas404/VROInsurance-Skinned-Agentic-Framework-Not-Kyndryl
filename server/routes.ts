@@ -3746,7 +3746,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   // Await additive DDL before requests/seeds can select the new KPI fields.
   await ensureKpiEntrySchema();
-  registerKpiRoutes(app, { storage, getRequestConfigId, requireEditor: requireEditor() });
+  registerKpiRoutes(app, {
+    storage, getRequestConfigId, requireEditor: requireEditor(),
+    requireHistoryReader: requireRole("admin", "editor", "viewer"),
+  });
 
   // Seed OKRs and KPIs endpoint
   app.post("/api/okrs-kpis/seed", requireAdmin(), async (req, res) => {

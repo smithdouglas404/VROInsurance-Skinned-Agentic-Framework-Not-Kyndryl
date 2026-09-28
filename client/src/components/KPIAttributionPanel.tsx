@@ -11,6 +11,7 @@ import {
   ChevronUp,
   FileText,
   FolderKanban,
+  History,
   Link2,
   Plus,
   Pencil,
@@ -24,6 +25,7 @@ import type {
   KpiProjectCoverage,
   KpiMeasurementStatus,
 } from "@shared/kpiCoverage";
+import type { Kpi, KpiChangeHistory } from "@shared/schema";
 import { formatReportedMetricValue } from "@shared/reportedMetricValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -64,6 +66,7 @@ interface KpiResponse {
   kpis: DbKpi[];
   coverage: KpiCoverage;
   canEdit: boolean;
+  canViewHistory: boolean;
 }
 
 const KPI_COVERAGE_CACHE_REVISION = "project-entry-v3";
@@ -115,6 +118,112 @@ function MetricLinks({
           <span className="mt-1 block text-[11px] text-muted-foreground">{link.reason}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+const historyKindLabels: Record<string, string> = {
+  created: "Created",
+  result_correction: "Result correction",
+  approved_target_change: "Approved target change",
+  target_and_result_change: "Target & result change",
+  evidence_update: "Evidence update",
+  details_update: "Details update",
+};
+
+const snapshotFields: Array<{
+  label: string;
+  value: (snapshot: Kpi) => string | null | undefined;
+  link?: boolean;
+}> = [
+  { label: "Actual", value: (snapshot) => snapshot.currentValue },
+  { label: "Approved target", value: (snapshot) => snapshot.targetValue },
+  { label: "Direction", value: (snapshot) => snapshot.improvementDirection },
+  { label: "Period", value: (snapshot) => snapshot.reportingPeriod },
+  { label: "Unit", value: (snapshot) => snapshot.unit },
+  { label: "Evidence source", value: (snapshot) => snapshot.dataSource },
+  { label: "Evidence URL", value: (snapshot) => snapshot.dataSourceUrl, link: true },
+  { label: "Evidence date", value: (snapshot) => snapshot.dataSourceDate },
+];
+
+function KpiSnapshot({ title, snapshot }: { title: string; snapshot: Kpi | null }) {
+  return (
+    <div className="rounded-md border bg-white p-3">
+      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
+      {!snapshot ? (
+        <p className="text-xs text-muted-foreground">Unavailable — this is the initial recorded version.</p>
+      ) : (
+        <dl className="space-y-1.5 text-xs">
+          {snapshotFields.map((field) => {
+            const value = field.value(snapshot);
+            const safeUrl = field.link && value && /^https?:\/\//i.test(value);
+            return (
+              <div key={field.label} className="grid grid-cols-[7rem_1fr] gap-2">
+                <dt className="text-muted-foreground">{field.label}</dt>
+                <dd className="min-w-0 break-words font-medium">
+                  {safeUrl ? <a href={value!} target="_blank" rel="noopener noreferrer" className="text-[var(--color-brand-primary)] underline">{value}</a> : value || "Not recorded"}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function KpiHistory({ configId, kpiId }: { configId: string; kpiId: string }) {
+  const historyQuery = useQuery<{ history: KpiChangeHistory[] }>({
+    queryKey: ["kpi-history", configId, kpiId],
+    queryFn: async () => {
+      const response = await tenantFetch(`/api/kpis/${encodeURIComponent(kpiId)}/history`, {
+        headers: { "x-config-id": configId },
+      });
+      if (!response.ok) throw new Error(`KPI history could not be loaded (${response.status}).`);
+      const body = await response.json();
+      if (!Array.isArray(body.history)) throw new Error("The KPI history response is incomplete.");
+      return body;
+    },
+    staleTime: 15_000,
+    refetchOnWindowFocus: false,
+  });
+
+  return (
+    <div className="mt-4 border-t pt-4" data-testid={`kpi-history-${kpiId}`}>
+      <h4 className="flex items-center gap-2 text-sm font-semibold"><History size={15} />Immutable change history</h4>
+      {historyQuery.isLoading ? (
+        <div className="mt-3 space-y-2" data-testid="loading-kpi-history"><Skeleton className="h-5 w-48" /><Skeleton className="h-28 w-full" /></div>
+      ) : historyQuery.isError ? (
+        <Alert variant="destructive" className="mt-3">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Change history unavailable</AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>{(historyQuery.error as Error).message}</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => historyQuery.refetch()}><RefreshCw size={13} className="mr-2" />Retry</Button>
+          </AlertDescription>
+        </Alert>
+      ) : historyQuery.data!.history.length === 0 ? (
+        <p className="mt-3 rounded-md border border-dashed p-3 text-xs text-muted-foreground">No audit history is recorded for this KPI.</p>
+      ) : (
+        <div className="mt-3 space-y-4">
+          {historyQuery.data!.history.map((entry) => (
+            <div key={entry.id} className="rounded-lg border bg-slate-50 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{historyKindLabels[entry.changeKind] || entry.changeKind}</Badge>
+                {(entry.changeKind === "approved_target_change" || entry.changeKind === "target_and_result_change") && <Badge variant="secondary">Target</Badge>}
+                {(entry.changeKind === "result_correction" || entry.changeKind === "target_and_result_change") && <Badge variant="secondary">Result</Badge>}
+                <span className="text-xs text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</span>
+              </div>
+              <p className="mt-2 text-xs"><span className="font-medium">Actor:</span> {entry.actorId || "Authenticated actor ID unavailable"}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm"><span className="font-medium">Reason:</span> {entry.changeReason}</p>
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                <KpiSnapshot title="Previous" snapshot={entry.before} />
+                <KpiSnapshot title="New" snapshot={entry.after} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -188,6 +297,8 @@ export function KPIAttributionPanel() {
   // Both responses are derived from the same server policy. Requiring both
   // keeps controls closed during tenant switches or if either request is stale.
   const canEdit = capabilities.canEdit && query.data?.canEdit === true;
+  const canViewHistory = capabilities.isAuthenticated && capabilities.role !== null
+    && capabilities.configId === config.id && !query.isError && query.data?.canViewHistory === true;
   currentContext.current = { configId: config.id, resolved: isConfigResolved, canEdit };
   const openCreate = (projectId?: string) => setEditor({ configId: config.id, projectId });
   const canEditRecord = (record: DbKpi) => canEdit && isEditableProjectKpi(
@@ -386,6 +497,7 @@ export function KPIAttributionPanel() {
               onCancel={() => setEditor(null)}
               onSaved={async () => {
                 await queryClient.invalidateQueries({ queryKey: ["kpis", editor.configId] });
+                if (editor.record) await queryClient.invalidateQueries({ queryKey: ["kpi-history", editor.configId, editor.record.id] });
                 if (currentContext.current.configId === editor.configId) setEditor((current) => current === editor ? null : current);
               }}
             />
@@ -548,6 +660,7 @@ export function KPIAttributionPanel() {
                                 <p>Measurement frequency: {kpi.measurementFrequency || "Not recorded"}</p>
                                 <p>Last measured: {kpi.lastMeasuredDate || "Not recorded"}</p>
                                 {annotation.warnings.map((warning) => <p key={warning} className="text-amber-700">Warning: {warning}</p>)}
+                                {canViewHistory && isEditableProjectKpi(kpi, annotation, coverage.projects) && <KpiHistory configId={config.id} kpiId={kpi.id} />}
                               </div>
                             </motion.div>
                           )}

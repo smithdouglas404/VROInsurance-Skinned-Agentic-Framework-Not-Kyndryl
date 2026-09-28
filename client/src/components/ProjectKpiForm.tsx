@@ -23,6 +23,7 @@ interface Props {
 
 export function ProjectKpiForm({ configId, projects, record, initialProjectId, isActive, onSaved, onCancel }: Props) {
   const [draft, setDraft] = useState(() => createProjectKpiDraft(record, initialProjectId));
+  const [changeReason, setChangeReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -39,7 +40,7 @@ export function ProjectKpiForm({ configId, projects, record, initialProjectId, i
     setSaving(true);
     setError("");
     try {
-      await saveProjectKpi({ configId, isActive, draft, projects, recordId: record?.id, signal: controller.signal });
+      await saveProjectKpi({ configId, isActive, draft, projects, recordId: record?.id, changeReason, signal: controller.signal });
       await onSaved();
     } catch (cause) {
       if (!controller.signal.aborted && isActive()) setError(cause instanceof Error ? cause.message : "KPI could not be saved.");
@@ -109,9 +110,28 @@ export function ProjectKpiForm({ configId, projects, record, initialProjectId, i
           <Label htmlFor="kpi-evidence-url">Evidence URL (optional)</Label>
           <Input id="kpi-evidence-url" type="url" value={draft.dataSourceUrl} onChange={(event) => update("dataSourceUrl", event.target.value)} />
         </div>
+        {record && (
+          <div className="space-y-1">
+            <Label htmlFor="kpi-change-reason">Reason for change</Label>
+            <textarea
+              id="kpi-change-reason"
+              required
+              maxLength={2000}
+              rows={3}
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              value={changeReason}
+              onChange={(event) => setChangeReason(event.target.value)}
+              placeholder="Explain why this KPI record is being updated"
+              data-testid="kpi-change-reason"
+            />
+            <p className="text-xs text-muted-foreground">
+              Required for the immutable audit history · {changeReason.length.toLocaleString()} / 2,000
+            </p>
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button type="submit" disabled={saving || !projects.length}>{saving ? "Saving…" : record ? "Save changes" : "Create project KPI"}</Button>
+          <Button type="submit" disabled={saving || !projects.length || (!!record && !changeReason.trim())}>{saving ? "Saving…" : record ? "Save changes" : "Create project KPI"}</Button>
         </div>
       </fieldset>
     </form>

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import type { UnverifiedRecordProvenance } from "./dataProvenance";
@@ -931,6 +931,29 @@ export const insertKpiSchema = createInsertSchema(kpis).omit({
 export type InsertKpi = z.infer<typeof insertKpiSchema>;
 export type Kpi = typeof kpis.$inferSelect;
 
+// Full snapshots preserve evidence even when the latest record is corrected.
+// No cascading foreign keys: history must survive removal of its live record.
+export const kpiChangeHistory = pgTable("kpi_change_history", {
+  id: varchar("id").primaryKey(),
+  configId: text("config_id").notNull(),
+  kpiId: text("kpi_id").notNull(),
+  changeKind: text("change_kind").notNull(),
+  changeReason: text("change_reason").notNull(),
+  actorId: text("actor_id"),
+  before: jsonb("before_snapshot").$type<Kpi>(),
+  after: jsonb("after_snapshot").$type<Kpi>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("kpi_change_history_tenant_kpi_time").on(
+    table.configId, table.kpiId, table.createdAt.desc(), table.id.desc(),
+  ),
+]);
+export type KpiChangeHistory = typeof kpiChangeHistory.$inferSelect;
+export interface KpiChangeActor {
+  actorId: string | null;
+  changeReason: string;
+}
+
 // Interactive project entry is deliberately stricter than reported/imported
 // facts. Do not apply these constraints retroactively to sourced business KPIs.
 const kpiEntryText = z.string().trim().min(1, "Must not be blank");
@@ -959,8 +982,10 @@ export const projectKpiFieldsSchema = z.object({
 export const createProjectKpiSchema = projectKpiFieldsSchema.extend({
   id: kpiEntryText.max(200).optional(),
 });
-export const updateProjectKpiSchema = projectKpiFieldsSchema.partial().refine(
-  (value) => Object.keys(value).length > 0, "At least one KPI field is required",
+export const updateProjectKpiSchema = projectKpiFieldsSchema.partial().extend({
+  changeReason: kpiEntryText.max(2000),
+}).refine(
+  (value) => Object.keys(value).some((key) => key !== "changeReason"), "At least one KPI field is required",
 );
 
 // ============================================================================

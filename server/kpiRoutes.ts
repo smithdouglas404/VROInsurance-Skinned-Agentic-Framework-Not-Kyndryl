@@ -4,12 +4,14 @@ import { createProjectKpiSchema, projectKpiFieldsSchema, updateProjectKpiSchema 
 import type { IStorage } from "./storage";
 import { buildKpiCoverage } from "./kpiCoverage";
 import { mapDivisionKpiToDbKpi } from "./kpiMapping";
+import { authenticatedUserId } from "./accessPolicy";
 
 interface KpiRouteDependencies {
   storage: Pick<IStorage, "getKpis" | "getDivisionKpisByConfig" | "getCompanyOverview" |
     "getProjects" | "getProject" | "getDivisions" | "scoped">;
   getRequestConfigId: (req: Request) => Promise<string>;
   requireEditor: RequestHandler;
+  requireHistoryReader: RequestHandler;
 }
 
 // Evaluate the shared tenant editor policy without sending a denial to the
@@ -33,7 +35,7 @@ export async function kpiEditCapability(req: Request, authenticate: RequestHandl
 }
 
 export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): void {
-  const { storage, getRequestConfigId, requireEditor } = deps;
+  const { storage, getRequestConfigId, requireEditor, requireHistoryReader } = deps;
 
   app.get("/api/kpis", async (req, res) => {
     try {
@@ -43,13 +45,14 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         return res.status(400).json({ error: "KPI filters must be strings" });
       }
       const cfgId = await getRequestConfigId(req);
-      const [flatKpis, divisionKpis, overview, allProjects, divisions, canEdit] = await Promise.all([
+      const [flatKpis, divisionKpis, overview, allProjects, divisions, canEdit, canViewHistory] = await Promise.all([
         storage.getKpis(undefined, undefined, cfgId),
         storage.getDivisionKpisByConfig(cfgId),
         storage.getCompanyOverview(cfgId),
         storage.getProjects(cfgId),
         storage.getDivisions(cfgId),
         kpiEditCapability(req, requireEditor),
+        kpiEditCapability(req, requireHistoryReader),
       ]);
       // Preserve the curated flat business dataset when present: division
       // facts may be alternate representations of that same reported context.
@@ -67,7 +70,7 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
       const coverage = buildKpiCoverage({
         configId: cfgId, companyName: overview?.companyName, kpis: allKpis, projects, divisions,
       });
-      res.json({ kpis: allKpis, coverage, canEdit });
+      res.json({ kpis: allKpis, coverage, canEdit, canViewHistory });
     } catch (error) {
       console.error("Get KPIs error:", error);
       res.status(500).json({ error: "Failed to get KPIs" });
@@ -104,9 +107,9 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         .some((kpi) => kpi.id === parsed.data.id)) {
         return res.status(409).json({ error: "KPI id is already used by a reported business metric" });
       }
-      const created = await storage.scoped(cfgId).createKpi({
+      const created = await storage.scoped(cfgId).createKpiWithHistory({
         ...parsed.data, id: parsed.data.id ?? randomUUID(),
-      });
+      }, { actorId: authenticatedUserId(req), changeReason: "Initial project KPI recorded" });
       res.status(201).json({ success: true, kpi: created });
     } catch (error: any) {
       if (error?.code === "23505") return res.status(409).json({ error: "KPI id already exists" });
@@ -139,12 +142,29 @@ export function registerKpiRoutes(app: Express, deps: KpiRouteDependencies): voi
         return res.status(400).json({ error: "Invalid project KPI", details: merged.error.flatten() });
       }
       if (!await validateOwnership(cfgId, merged.data.projectId, merged.data.businessUnitId, res)) return;
-      const updated = await storage.scoped(cfgId).updateKpi(req.params.id, parsed.data);
+      const { changeReason, ...updates } = parsed.data;
+      const updated = await storage.scoped(cfgId).updateKpiWithHistory(req.params.id, updates, {
+        actorId: authenticatedUserId(req), changeReason,
+      });
       if (!updated) return res.status(404).json({ error: "KPI not found" });
       res.json({ success: true, kpi: updated });
     } catch (error) {
       console.error("Update KPI error:", error);
       res.status(500).json({ error: "Failed to update KPI" });
+    }
+  });
+
+  app.get("/api/kpis/:id/history", requireHistoryReader, async (req, res) => {
+    try {
+      const cfgId = await getRequestConfigId(req);
+      const existing = (await storage.getKpis(undefined, undefined, cfgId))
+        .find(kpi => kpi.id === req.params.id && kpi.projectId);
+      if (!existing) return res.status(404).json({ error: "KPI not found" });
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json({ history: await storage.scoped(cfgId).getKpiHistory(req.params.id) });
+    } catch (error) {
+      console.error("Get KPI history error:", error);
+      res.status(500).json({ error: "Failed to get KPI history" });
     }
   });
 }

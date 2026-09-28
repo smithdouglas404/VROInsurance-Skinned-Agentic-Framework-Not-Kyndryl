@@ -183,7 +183,19 @@ test("route classifier is case-insensitive and ignores query strings, not caller
   assert.equal(classify("GET", "/api/white-label/configs?role=admin"), "public");
   assert.equal(classify("POST", "/api/white-label/configs"), "platform-admin");
   assert.equal(classify("POST", "/api/ordinary?role=platform-admin"), "tenant-editor");
+  assert.equal(classify("GET", "/API/KPIS/some-id/HISTORY?role=admin"), "tenant-member");
   assert.equal(classify("POST", "/mcp?role=platform-admin"), "platform-admin");
+});
+
+test("KPI history safe reads require membership in the selected tenant", async t => {
+  const { request } = await fixture(t);
+  for (const identity of ["viewer-a", "editor-a", "admin-a"]) {
+    assert.equal((await request("GET", "/api/kpis/kpi-a/history", { identity })).status, 200, identity);
+  }
+  assert.equal((await request("GET", "/api/kpis/kpi-a/history", { identity: "anonymous" })).status, 401);
+  assert.equal((await request("GET", "/api/kpis/kpi-a/history", { identity: "expired" })).status, 401);
+  assert.equal((await request("GET", "/api/kpis/kpi-a/history", { identity: "no-membership" })).status, 403);
+  assert.equal((await request("GET", "/api/kpis/kpi-a/history", { identity: "editor-b", tenant: "a" })).status, 403);
 });
 
 test("safe reads and the one stateless chat POST exception stay public", async t => {

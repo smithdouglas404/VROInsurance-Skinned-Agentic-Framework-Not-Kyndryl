@@ -83,7 +83,7 @@ test("blank is never zero; unavailable actual requires explicit choice and verif
   assert.throws(() => buildProjectKpiPayload({ ...draft, dataSourceUrl: "javascript:alert(1)" }, projects), /HTTP or HTTPS/);
 });
 
-test("save pins tenant on create/edit, blocks stale submit and surfaces server errors", async () => {
+test("save pins tenant, validates edit reason, sends it only on PATCH, and blocks stale submit", async () => {
   const originalFetch = globalThis.fetch;
   const requests: { url: string; init: RequestInit }[] = [];
   globalThis.fetch = async (url, init) => {
@@ -93,13 +93,24 @@ test("save pins tenant on create/edit, blocks stale submit and surfaces server e
   try {
     const args = { configId: "tenant-a", isActive: () => true, draft: createProjectKpiDraft(record), projects };
     await saveProjectKpi(args);
-    await saveProjectKpi({ ...args, recordId: "kpi-a" });
+    await assert.rejects(saveProjectKpi({ ...args, recordId: "kpi-a" }), /reason for this KPI change/);
+    await assert.rejects(saveProjectKpi({
+      ...args, recordId: "kpi-a", changeReason: "x".repeat(2001),
+    }), /2,000 characters or fewer/);
+    assert.equal(requests.length, 1, "invalid edit reasons fail before making a request");
+    await saveProjectKpi({
+      ...args, recordId: "kpi-a", changeReason: "  Corrected against signed register  ",
+    });
     assert.equal(requests[0].url, "/api/kpis");
     assert.equal(requests[0].init.method, "POST");
     assert.equal(new Headers(requests[0].init.headers).get("x-config-id"), "tenant-a");
     assert.equal(requests[1].url, "/api/kpis/kpi-a");
     assert.equal(requests[1].init.method, "PATCH");
-    assert.deepEqual(JSON.parse(String(requests[1].init.body)), buildProjectKpiPayload(args.draft, projects));
+    assert.deepEqual(JSON.parse(String(requests[0].init.body)), buildProjectKpiPayload(args.draft, projects));
+    assert.deepEqual(JSON.parse(String(requests[1].init.body)), {
+      ...buildProjectKpiPayload(args.draft, projects),
+      changeReason: "Corrected against signed register",
+    });
     await assert.rejects(saveProjectKpi({ ...args, isActive: () => false }), /context changed/);
     assert.equal(requests.length, 2);
     globalThis.fetch = async () => new Response(JSON.stringify({ message: "Project is no longer available" }), { status: 400 });
@@ -139,6 +150,16 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
     assert.equal(input("kpi-evidence").value, record.dataSource);
     assert.equal(input("kpi-project").disabled, true, "existing KPI ownership cannot be reassigned");
     assert.match(dom.window.document.body.textContent!, /Project ownership is fixed/);
+    const enterReason = async (value: string) => {
+      await React.act(async () => {
+        const reason = input("kpi-change-reason");
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, "value")!
+          .set!.call(reason, value);
+        reason.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+      });
+    };
+    assert.equal((dom.window.document.querySelector("button[type=submit]") as HTMLButtonElement).disabled, true);
+    await enterReason("Actual withdrawn while evidence is reviewed");
     await React.act(async () => {
       (dom.window.document.querySelector("input[type=checkbox]") as HTMLInputElement).click();
     });
@@ -152,6 +173,7 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
     assert.equal(sent?.businessUnitId, "division-a");
     assert.equal(sent?.currentValue, null);
     assert.equal(sent?.targetValue, "0");
+    assert.equal(sent?.changeReason, "Actual withdrawn while evidence is reviewed");
     await React.act(async () => (Array.from(dom.window.document.querySelectorAll("button")).find((button) => button.textContent === "Cancel")!).click());
     assert.equal(cancelled, 1);
 
@@ -174,6 +196,7 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
 
     globalThis.fetch = async () => new Response(JSON.stringify({ message: "Editing permission was revoked" }), { status: 403 });
     await React.act(async () => root.render(React.createElement(ProjectKpiForm, { ...props, key: "server-error" })));
+    await enterReason("Attempt after review");
     await React.act(async () => {
       dom.window.document.querySelector("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });
@@ -184,6 +207,7 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
     let staleRequests = 0;
     globalThis.fetch = async () => { staleRequests++; return new Response("{}"); };
     await React.act(async () => root.render(React.createElement(ProjectKpiForm, { ...props, key: "stale", isActive: () => false })));
+    await enterReason("Stale tenant attempt");
     await React.act(async () => {
       dom.window.document.querySelector("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });
@@ -195,6 +219,7 @@ test("form interaction: fixed edit ownership, new project selection, unavailable
       return new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new Error("Aborted"))));
     };
     await React.act(async () => root.render(React.createElement(ProjectKpiForm, { ...props, key: "pending" })));
+    await enterReason("Pending correction");
     await React.act(async () => {
       dom.window.document.querySelector("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });

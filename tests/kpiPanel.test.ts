@@ -56,9 +56,9 @@ const activeCompany = {
   autonomyMode: "hitl",
 };
 
-function capabilities(role: "editor" | "viewer" | null) {
+function capabilities(role: "editor" | "viewer" | null, isAuthenticated = role !== null) {
   return {
-    isAuthenticated: role !== null,
+    isAuthenticated,
     role,
     canEdit: role === "editor",
     canAdmin: false,
@@ -121,7 +121,7 @@ const businessContext: DbKpi = {
   unit: "USDm",
 };
 
-function response(kpis: DbKpi[], canEdit: boolean, refreshed = false) {
+function response(kpis: DbKpi[], canEdit: boolean, refreshed = false, canViewHistory = false) {
   const coverage: KpiCoverage = {
     summary: {
       totalMetrics: kpis.length,
@@ -163,7 +163,7 @@ function response(kpis: DbKpi[], canEdit: boolean, refreshed = false) {
       warnings: [],
     }),
   };
-  return { kpis, coverage, canEdit };
+  return { kpis, coverage, canEdit, canViewHistory };
 }
 
 async function waitFor(React: typeof import("react"), predicate: () => boolean, message: string) {
@@ -195,6 +195,7 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
     dataSourceUrl: "https://example.org/qa-latest",
   };
   let kpiGets = 0;
+  let historyGets = 0;
   let patchBody: Record<string, unknown> | undefined;
   const originalFetch = globalThis.fetch;
   let exportedBlob: Blob | undefined;
@@ -214,12 +215,26 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
     if (String(url) === "/api/kpis" && (!init?.method || init.method === "GET")) {
       kpiGets++;
       return Response.json(kpiGets === 1
-        ? response([ownedInitial, businessContext], true)
-        : response([refreshed, businessContext], true, true));
+        ? response([ownedInitial, businessContext], true, false, true)
+        : response([refreshed, businessContext], true, true, true));
     }
     if (String(url) === "/api/kpis/owned-kpi" && init?.method === "PATCH") {
       patchBody = JSON.parse(String(init.body));
       return Response.json({}, { status: 200 });
+    }
+    if (String(url) === "/api/kpis/owned-kpi/history") {
+      historyGets++;
+      return Response.json({ history: [{
+        id: "history-edit",
+        configId: "tenant-a",
+        kpiId: "owned-kpi",
+        changeKind: "target_and_result_change",
+        before: ownedInitial,
+        after: refreshed,
+        actorId: "editor-user",
+        changeReason: "Validated against the FY2026 QA register",
+        createdAt: "2026-01-15T12:00:00.000Z",
+      }] });
     }
     throw new Error(`Unexpected fetch: ${init?.method ?? "GET"} ${String(url)}`);
   };
@@ -254,6 +269,7 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
       setField("kpi-direction", "lower");
       setField("kpi-evidence", "Verified QA register");
       setField("kpi-evidence-url", "https://example.org/qa-latest");
+      setField("kpi-change-reason", "Validated against the FY2026 QA register");
     });
     await React.act(async () => {
       document.querySelector("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
@@ -264,9 +280,21 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
     assert.equal(patchBody?.reportingPeriod, "FY2026 Q1");
     assert.equal(patchBody?.improvementDirection, "lower");
     assert.equal(patchBody?.dataSourceUrl, "https://example.org/qa-latest");
+    assert.equal(patchBody?.changeReason, "Validated against the FY2026 QA register");
     assert.match(document.body.textContent!, /FY2026 Q1/);
     assert.match(document.body.textContent!, /lower is better/);
     assert.equal(document.querySelector('a[href="https://example.org/qa-latest"]')?.textContent, "View evidence source");
+
+    const ownedCard = document.querySelector('[data-testid="kpi-status-owned-kpi"]')!.closest(".border-l-4")!;
+    const expandButton = ownedCard.querySelector('button[aria-expanded="false"]') as HTMLButtonElement;
+    await React.act(async () => expandButton.click());
+    await waitFor(React, () => document.body.textContent?.includes("Validated against the FY2026 QA register") === true,
+      "saved KPI audit history did not render");
+    assert.equal(historyGets, 1);
+    assert.match(ownedCard.textContent!, /Previous/);
+    assert.match(ownedCard.textContent!, /New/);
+    assert.match(ownedCard.textContent!, /Initial QA register/);
+    assert.match(ownedCard.textContent!, /Verified QA register/);
 
     const exportButton = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("Export CSV"));
     await React.act(async () => exportButton!.click());
@@ -292,7 +320,7 @@ test("full KPI panel saves an owned edit, refreshes coverage, and exports the re
   }
 });
 
-test("read-only KPI panel omits create and edit controls", async () => {
+test("anonymous and non-member panels keep public KPI demo visible without fetching audit history", async () => {
   const React = await import("react");
   const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { KPIAttributionPanel }] = await Promise.all([
     import("react-dom/client"),
@@ -301,10 +329,75 @@ test("read-only KPI panel omits create and edit controls", async () => {
     import("../client/src/components/KPIAttributionPanel"),
   ]);
   const originalFetch = globalThis.fetch;
+  try {
+    for (const access of [
+      { name: "anonymous", value: capabilities(null, false) },
+      { name: "authenticated outsider", value: capabilities(null, true) },
+    ]) {
+      let historyGets = 0;
+      globalThis.fetch = async (url) => {
+        if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
+        if (String(url) === "/api/auth/capabilities") return Response.json(access.value);
+        if (String(url) === "/api/kpis") {
+          return Response.json(response([ownedInitial, businessContext], false, false, true));
+        }
+        if (String(url).endsWith("/history")) {
+          historyGets++;
+          return Response.json({ history: [] });
+        }
+        throw new Error(`Unexpected fetch: ${String(url)}`);
+      };
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      const root = createRoot(document.getElementById("root")!);
+      await React.act(async () => root.render(
+        React.createElement(QueryClientProvider, { client: queryClient },
+          React.createElement(CompanyConfigProvider, null, React.createElement(KPIAttributionPanel))),
+      ));
+      await waitFor(React, () => document.body.textContent?.includes("Company revenue context") === true,
+        `${access.name} public KPI demo did not load`);
+      const ownedCard = document.querySelector('[data-testid="kpi-status-owned-kpi"]')!.closest(".border-l-4")!;
+      await React.act(async () => (ownedCard.querySelector('button[aria-expanded="false"]') as HTMLButtonElement).click());
+      await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+      assert.equal(historyGets, 0, `${access.name} must not fetch history`);
+      assert.equal(document.querySelector('[data-testid="kpi-history-owned-kpi"]'), null,
+        `${access.name} must not render history`);
+      await React.act(async () => root.unmount());
+      queryClient.clear();
+      document.body.innerHTML = "<div id='root'></div>";
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("read-only tenant viewer sees audit history but omits create and edit controls", async () => {
+  const React = await import("react");
+  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { KPIAttributionPanel }] = await Promise.all([
+    import("react-dom/client"),
+    import("@tanstack/react-query"),
+    import("../client/src/lib/company-config-context"),
+    import("../client/src/components/KPIAttributionPanel"),
+  ]);
+  const originalFetch = globalThis.fetch;
+  let historyGets = 0;
   globalThis.fetch = async (url) => {
     if (String(url) === "/api/white-label/active") return Response.json(activeCompany);
     if (String(url) === "/api/auth/capabilities") return Response.json(capabilities("viewer"));
-    if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext], false));
+    if (String(url) === "/api/kpis") return Response.json(response([ownedInitial, businessContext], false, false, true));
+    if (String(url) === "/api/kpis/owned-kpi/history") {
+      historyGets++;
+      return Response.json({ history: [{
+        id: "history-created",
+        configId: "tenant-a",
+        kpiId: "owned-kpi",
+        changeKind: "created",
+        before: null,
+        after: ownedInitial,
+        actorId: "editor-user",
+        changeReason: "Initial project KPI recorded",
+        createdAt: "2025-12-01T12:00:00.000Z",
+      }] });
+    }
     throw new Error(`Unexpected fetch: ${String(url)}`);
   };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -318,6 +411,13 @@ test("read-only KPI panel omits create and edit controls", async () => {
     assert.equal(document.body.textContent?.includes("Add project KPI"), false);
     assert.equal(document.body.textContent?.includes("Edit project KPI"), false);
     assert.ok(document.body.textContent?.includes("Export CSV"), "read-only users retain export access");
+    const ownedCard = document.querySelector('[data-testid="kpi-status-owned-kpi"]')!.closest(".border-l-4")!;
+    await React.act(async () => (ownedCard.querySelector('button[aria-expanded="false"]') as HTMLButtonElement).click());
+    await waitFor(React, () => document.body.textContent?.includes("Initial project KPI recorded") === true,
+      "viewer audit history did not load");
+    assert.equal(historyGets, 1);
+    assert.match(ownedCard.textContent!, /New/);
+    assert.match(ownedCard.textContent!, /Unavailable — this is the initial recorded version/);
   } finally {
     await React.act(async () => root.unmount());
     queryClient.clear();
