@@ -50,6 +50,66 @@ const capability = (configId: string, role: "admin" | "editor" | "viewer" | null
   configId,
 });
 
+test("wizard gate preserves unsaved files and draft without a job id across access loss", async () => {
+  const React = await import("react");
+  globals.React = React;
+  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { EditAccessGate }] = await Promise.all([
+    import("react-dom/client"), import("@tanstack/react-query"),
+    import("../client/src/lib/company-config-context"), import("../client/src/components/AuthAccessNotice"),
+  ]);
+  dom.window.history.replaceState({}, "", "/white-label");
+  document.body.innerHTML = "<div id='root'></div>";
+  let allowed = true;
+  let mounts = 0;
+  const calls: string[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    assert.equal(init?.method || "GET", "GET");
+    calls.push(String(input));
+    if (String(input) === "/api/white-label/active") return Response.json(company("tenant-a"));
+    if (String(input) === "/api/auth/capabilities") return Response.json({
+      ...capability("tenant-a", allowed ? "admin" : null), canManagePlatform: allowed,
+    });
+    throw new Error(`Unexpected request: ${input}`);
+  };
+  function Draft() {
+    const [draft] = React.useState(() => {
+      mounts++;
+      return { name: "Unsaved company", file: new File(["report"], "annual.pdf"), jobId: null };
+    });
+    return React.createElement("div", { "data-testid": "preserved-draft" }, `${draft.name}: ${draft.file.name}`);
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const root = createRoot(document.getElementById("root")!);
+  try {
+    await React.act(async () => root.render(
+      React.createElement(QueryClientProvider, { client },
+        React.createElement(CompanyConfigProvider, null,
+          React.createElement(EditAccessGate, { platform: true, children: React.createElement(Draft) }))),
+    ));
+    await waitFor(React, () => mounts === 1, "wizard was not admitted");
+    const draft = document.querySelector("[data-testid='preserved-draft']")!;
+    allowed = false;
+    await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities"] }); });
+    await waitFor(React, () => !!document.querySelector("[data-testid='edit-access-gate']"), "gate did not close");
+    assert.equal(draft.parentElement?.hidden, true, "mutations must be inaccessible while access is lost");
+    assert.ok(document.querySelector("[data-testid='edit-access-gate']"));
+    assert.equal(document.querySelector("a[href='/api/login']")?.getAttribute("target"), "_blank");
+    allowed = true;
+    const reconnect = Array.from(document.querySelectorAll("button")).find(button => button.textContent === "Reconnect access")!;
+    await React.act(async () => { reconnect.click(); await new Promise(resolve => setTimeout(resolve, 50)); });
+    await waitFor(React, () => !draft.parentElement?.hidden, "access did not recover");
+    assert.equal(mounts, 1, "draft and File objects must never be remounted");
+    assert.equal(document.querySelector("[data-testid='preserved-draft']"), draft);
+    assert.ok(calls.every(url => ["/api/white-label/active", "/api/auth/capabilities"].includes(url)));
+  } finally {
+    await React.act(async () => root.unmount());
+    client.clear();
+    globalThis.fetch = originalFetch;
+    dom.window.history.replaceState({}, "", "/dashboard");
+  }
+});
+
 async function waitFor(React: typeof import("react"), predicate: () => boolean, message: string) {
   for (let attempt = 0; attempt < 80; attempt++) {
     if (predicate()) return;

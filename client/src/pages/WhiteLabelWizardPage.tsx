@@ -1,4 +1,7 @@
 import { tenantFetch } from "@/lib/queryClient";
+import { documentAnalysisOptions } from "@/lib/documentAnalysisPolling";
+import { isDocumentAnalysisAccessError } from "@/lib/documentUpload";
+import { DocumentAnalysisRecovery } from "@/components/DocumentAnalysisRecovery";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { RouteBreadcrumb } from "@/components/RouteBreadcrumb";
@@ -332,16 +335,9 @@ export default function WhiteLabelWizardPage() {
     },
   });
 
-  const { data: documentAnalysisData } = useQuery({
-    queryKey: ["/api/white-label/document-analysis", configId],
-    queryFn: () => getWhiteLabelDocumentAnalysis(configId!),
-    enabled: !!configId,
-    refetchInterval: query => {
-      const status = query.state.data?.job?.status;
-      return status === "queued" || status === "running" ? 1500 : false;
-    },
-    retry: 1,
-  });
+  const documentStatus = useQuery(documentAnalysisOptions(configId));
+  const documentAnalysisData = documentStatus.data;
+  const documentAccessRequired = isDocumentAnalysisAccessError(documentStatus.error);
   const documentAnalysisJob = documentAnalysisData?.job || null;
   const documentAnalysisActive = documentAnalysisJob?.status === "queued" || documentAnalysisJob?.status === "running";
 
@@ -566,7 +562,7 @@ export default function WhiteLabelWizardPage() {
   };
 
   const handleUploadAndContinue = async () => {
-    if (uploadSubmissionRef.current || documentAnalysisActive) return;
+    if (uploadSubmissionRef.current || documentAnalysisActive || documentAccessRequired) return;
     if (uploadedFiles.length > 0) {
       uploadSubmissionRef.current = true;
       try {
@@ -717,8 +713,10 @@ export default function WhiteLabelWizardPage() {
               onBack={() => setStep(1)}
               isUploading={uploadMutation.isPending}
               error={uploadMutation.error?.message}
-              analysisJob={documentAnalysisJob}
-              analysisActive={documentAnalysisActive}
+              analysisJob={documentAccessRequired ? null : documentAnalysisJob}
+              analysisActive={documentAnalysisActive || documentAccessRequired}
+              accessRequired={documentAccessRequired}
+              recovery={<DocumentAnalysisRecovery error={documentStatus.error} reconnecting={documentStatus.isFetching} onReconnect={() => { void documentStatus.refetch(); }} />}
               isRetrying={retryDocumentMutation.isPending}
               retryError={retryDocumentMutation.error?.message}
               onRetry={() => retryDocumentMutation.mutate()}
@@ -1230,16 +1228,11 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<string>("");
   const [result, setResult] = useState<{ totalFileCount?: number; groundedFacts?: any; reapplyResult?: any } | null>(null);
-  const { data: analysisData } = useQuery({
-    queryKey: ["/api/white-label/document-analysis", configId],
-    queryFn: () => getWhiteLabelDocumentAnalysis(configId),
-    refetchInterval: query => {
-      const status = query.state.data?.job?.status;
-      return status === "queued" || status === "running" ? 1500 : false;
-    },
-  });
+  const documentStatus = useQuery(documentAnalysisOptions(configId));
+  const analysisData = documentStatus.data;
+  const accessRequired = isDocumentAnalysisAccessError(documentStatus.error);
   const analysisJob = analysisData?.job || null;
-  const analyzing = analysisJob?.status === "queued" || analysisJob?.status === "running";
+  const analyzing = accessRequired || analysisJob?.status === "queued" || analysisJob?.status === "running";
 
   useEffect(() => {
     if (analysisJob?.status !== "completed" || !analysisJob.result) return;
@@ -1266,7 +1259,7 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
   };
 
   const handleUpload = async () => {
-    if (staged.length === 0 || analyzing || uploading) return;
+    if (staged.length === 0 || analyzing || uploading || accessRequired) return;
     setUploading(true);
     setProgress(`Uploading ${staged.length} file(s)…`);
     setResult(null);
@@ -1361,7 +1354,8 @@ function DocumentsManagerModal({ configId, companyName, onClose }: { configId: s
             </div>
           )}
 
-          {analysisJob && (
+          <DocumentAnalysisRecovery error={documentStatus.error} reconnecting={documentStatus.isFetching} onReconnect={() => { void documentStatus.refetch(); }} />
+          {analysisJob && !accessRequired && (
             <div className={`text-sm rounded-lg px-3 py-3 ${analysisJob.status === "failed" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-800"}`} data-testid="text-document-analysis-modal">
               <div>{analysisJob.phase} — {analysisJob.progressPercent}%</div>
               {analysisJob.errorMessage && <div className="mt-1">{analysisJob.errorMessage}</div>}
@@ -1767,7 +1761,7 @@ function Step2DocumentUpload({
   uploadedFiles, onUpload, onRemove, onNext, onBack, isUploading,
   researchPolling, researchProgress, researchPercent, researchFindings,
   quotaRetryAt, quotaCountdown, quotaCheckCount, configId, error, hasResearch,
-  analysisJob, analysisActive, isRetrying, retryError, onRetry,
+  analysisJob, analysisActive, isRetrying, retryError, onRetry, recovery, accessRequired,
 }: {
   uploadedFiles: File[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -1781,6 +1775,8 @@ function Step2DocumentUpload({
   isRetrying: boolean;
   retryError?: string;
   onRetry: () => void;
+  recovery?: React.ReactNode;
+  accessRequired?: boolean;
   hasResearch: boolean;
   researchPolling?: boolean;
   researchProgress?: string | null;
@@ -1982,6 +1978,7 @@ function Step2DocumentUpload({
           )}
 
           {error && <p role="alert" className="p-3 rounded-lg bg-red-50 text-red-700">{error}</p>}
+          {recovery}
           {analysisJob && (
             <div
               className={`border rounded-xl p-4 ${analysisJob.status === "failed" ? "bg-red-50 border-red-200" : analysisJob.status === "completed" ? "bg-green-50 border-green-200" : "bg-blue-50 border-blue-200"}`}
@@ -2027,7 +2024,7 @@ function Step2DocumentUpload({
               data-testid="button-step2-next"
             >
               {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {isUploading ? "Saving report..." : analysisActive ? "Analysing saved documents..." : researchPolling ? "Research running — files can be selected above" : (uploadedFiles.length > 0 ? "Upload & Analyse Report" : "Continue to Review")}
+              {accessRequired ? "Access required — status checks paused" : isUploading ? "Saving report..." : analysisActive ? "Analysing saved documents..." : researchPolling ? "Research running — files can be selected above" : (uploadedFiles.length > 0 ? "Upload & Analyse Report" : "Continue to Review")}
               {!researchPolling && <ArrowRight className="w-4 h-4" />}
             </button>
           </div>

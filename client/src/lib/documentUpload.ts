@@ -11,6 +11,17 @@ export interface DocumentAnalysisStatusResponse {
   job: PublicDocumentAnalysisJob | null;
 }
 
+export class DocumentAnalysisAccessError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+    this.name = "DocumentAnalysisAccessError";
+  }
+}
+
+export function isDocumentAnalysisAccessError(error: unknown): error is DocumentAnalysisAccessError {
+  return error instanceof DocumentAnalysisAccessError && (error.status === 401 || error.status === 403);
+}
+
 async function readError(res: Response, fallback: string) {
   const data = await res.json().catch(() => ({}));
   return data.error || data.message || fallback;
@@ -36,7 +47,7 @@ export async function uploadWhiteLabelDocuments(
 
 export async function getWhiteLabelDocumentAnalysis(configId: string): Promise<DocumentAnalysisStatusResponse> {
   const res = await tenantFetch(`/api/white-label/document-analysis/${encodeURIComponent(configId)}`);
-  if (!res.ok) throw new Error(await readError(res, "Could not check document analysis status."));
+  if (!res.ok) throw new DocumentAnalysisAccessError(res.status, await readError(res, "Could not check document analysis status."));
   return res.json();
 }
 

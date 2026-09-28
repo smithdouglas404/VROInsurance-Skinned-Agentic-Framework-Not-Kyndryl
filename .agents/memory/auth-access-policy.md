@@ -40,3 +40,17 @@ sign-in and administration flow worked.
 authentication status, then its platform capability. Do not treat a missing
 callback or a redirect loop as proof of an iframe-cookie cause. Stop further
 auth changes when the user confirms access works unless another defect is verified.
+
+Treat renewal failures separately from revoked credentials; serialize refresh
+token rotation for a session and preserve the last verified subject when an OIDC
+refresh legitimately omits a new ID token.
+
+**Why:** Long-running document jobs outlive short-lived access tokens. The
+installed openid-client permits a refresh response without ID-token claims;
+treating that valid response or a transient provider failure as logout can hide
+the eventual job result behind repeated unauthorized status polls.
+
+**How to apply:** Test expiry during concurrent polling and persistence failures,
+not only initial sign-in. Reconnecting must read the existing job, never restart
+billable analysis. The current single-process coordination assumption must be
+revisited before adding server replicas.
