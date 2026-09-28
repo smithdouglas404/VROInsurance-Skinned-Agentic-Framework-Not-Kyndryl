@@ -15,6 +15,9 @@ for (const key of [
   globals[key] = (dom.window as unknown as Record<string, unknown>)[key];
 }
 globals.IS_REACT_ACT_ENVIRONMENT = true;
+globals.addEventListener = dom.window.addEventListener.bind(dom.window);
+globals.removeEventListener = dom.window.removeEventListener.bind(dom.window);
+globals.dispatchEvent = dom.window.dispatchEvent.bind(dom.window);
 globals.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 dom.window.matchMedia = () => ({
   matches: false, media: "", onchange: null,
@@ -115,6 +118,50 @@ test("access notice fails closed for loading, anonymous, viewer, and errors, the
       client.clear();
       globalThis.fetch = originalFetch;
     }
+  }
+});
+
+test("platform pages use the platform gate, not the tenant view-only banner", async () => {
+  const React = await import("react");
+  globals.React = React;
+  const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { AuthAccessNotice, EditAccessGate }] = await Promise.all([
+    import("react-dom/client"),
+    import("@tanstack/react-query"),
+    import("../client/src/lib/company-config-context"),
+    import("../client/src/components/AuthAccessNotice"),
+  ]);
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const platformAdmin of [true, false]) {
+      dom.window.history.replaceState(null, "", "/white-label");
+      document.body.innerHTML = "<div id='root'></div>";
+      globalThis.fetch = async input => {
+        if (String(input) === "/api/white-label/active") return Response.json(company("tenant-a"));
+        if (String(input) === "/api/auth/capabilities") return Response.json({
+          ...capability("tenant-a", "viewer"), canManagePlatform: platformAdmin,
+        });
+        throw new Error(`Unexpected request ${input}`);
+      };
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      const root = createRoot(document.getElementById("root")!);
+      try {
+        await React.act(async () => root.render(React.createElement(QueryClientProvider, { client },
+          React.createElement(CompanyConfigProvider, null,
+            React.createElement(AuthAccessNotice),
+            React.createElement(EditAccessGate, { platform: true, children: React.createElement("button", { "data-testid": "wizard-action" }, "Build company") })))));
+        await waitFor(React, () => platformAdmin
+          ? !!document.querySelector("[data-testid='wizard-action']")
+          : document.body.textContent!.includes("separate platform administrator access"), "platform gate did not settle");
+        assert.equal(document.querySelector("[data-testid='auth-access-notice']"), null);
+        assert.equal(!!document.querySelector("[data-testid='wizard-action']"), platformAdmin);
+      } finally {
+        await React.act(async () => root.unmount());
+        client.clear();
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    dom.window.history.replaceState(null, "", "/dashboard");
   }
 });
 

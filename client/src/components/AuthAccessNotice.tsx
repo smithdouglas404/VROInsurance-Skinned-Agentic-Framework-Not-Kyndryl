@@ -2,9 +2,16 @@ import type { ReactNode } from "react";
 import { LockKeyhole, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCapabilities } from "@/hooks/use-capabilities";
+import { useLocation } from "wouter";
 
 export function AuthAccessNotice() {
   const capabilities = useCapabilities();
+  const [location] = useLocation();
+  // These routes have their own platform-access gate. Tenant-edit status is
+  // unrelated and must not contradict an authorized administrator's access.
+  const platformPage = ["/white-label", "/white-label/new", "/select", "/mcp-config", "/admin/ai-cost-settings"]
+    .includes(location.split("?")[0].replace(/\/+$/, ""));
+  if (platformPage) return null;
   if (!capabilities.isLoading && capabilities.canEdit) return null;
 
   const message = capabilities.isLoading
