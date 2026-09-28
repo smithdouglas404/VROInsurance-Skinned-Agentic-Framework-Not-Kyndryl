@@ -52,6 +52,18 @@ on its normal query lifecycle.
 
 ## Runtime requirements and behavior
 
+### Operator-controlled platform recovery
+
+If a verified owner's global role was never provisioned, the deployment operator
+can set `PLATFORM_ADMIN_RECOVERY_USER_ID` to that account's exact registered OIDC
+user ID. The account must still sign in normally and exist in `users`. The value
+is deployment configuration, never an email address, request header, or first-login
+rule. An existing `user_roles` row always takes precedence, including an explicit
+demotion. This grants platform administration only, not tenant editing, and does
+not modify database records. Remove the variable to remove this fallback.
+
+### Authentication runtime
+
 The pre-existing `users`, `sessions`, and `tenant_user_roles` database tables must
 exist. Runtime auth uses the existing `DATABASE_URL`, `SESSION_SECRET`, and
 `REPL_ID` configuration. Do not put their values in source files or logs.

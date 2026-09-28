@@ -105,3 +105,6 @@ timeoutMs = 120000
 
 [userenv.development]
 AI_PROVIDER = "replit"
+
+[userenv.production]
+PLATFORM_ADMIN_RECOVERY_USER_ID = "42899166"

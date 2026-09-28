@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { createAccessPolicy, authenticatedUserId, rolePermissions, PERMISSIONS, type Role } from "./accessPolicy";
+import { resolvePlatformRole } from "./platformAdminRecovery";
 
 export { authenticatedUserId, PERMISSIONS, type Role };
 export type AuthenticatedRequest = Request;
@@ -24,10 +25,16 @@ export const accessPolicy = createAccessPolicy({
 
 export async function getUserRole(userId: string): Promise<{ role: Role | null; permissions: string[] }> {
   const { db } = await import("./db");
-  const { userRoles } = await import("@shared/schema");
+  const { userRoles, users } = await import("@shared/schema");
   const { eq } = await import("drizzle-orm");
   const [row] = await db.select().from(userRoles).where(eq(userRoles.userId, userId)).limit(1);
-  const role = validRole(row?.role);
+  const recoveryUserId = process.env.PLATFORM_ADMIN_RECOVERY_USER_ID;
+  let registeredUserId: string | null = null;
+  if (!row && recoveryUserId?.trim() === userId) {
+    const [registered] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
+    registeredUserId = registered?.id ?? null;
+  }
+  const role = resolvePlatformRole(userId, row, registeredUserId, recoveryUserId);
   return { role, permissions: rolePermissions(role) };
 }
 
