@@ -28,3 +28,15 @@ unintended dual grants despite individually passing role checks.
 **How to apply:** Any future access-policy change needs a real UI request test
 with its tenant header plus registered-route tests for each intended role.
 Platform management reads must use the same authority as platform writes.
+
+Diagnose authentication and authorization separately before promising access is
+restored.
+
+**Why:** A valid administrator grant cannot repair an unauthenticated browser
+session. Local permission tests alone did not establish that the user's complete
+sign-in and administration flow worked.
+
+**How to apply:** Check the affected environment and the actual session's
+authentication status, then its platform capability. Do not treat a missing
+callback or a redirect loop as proof of an iframe-cookie cause. Stop further
+auth changes when the user confirms access works unless another defect is verified.
