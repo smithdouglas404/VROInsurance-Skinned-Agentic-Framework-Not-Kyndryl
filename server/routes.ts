@@ -59,6 +59,7 @@ function getStreamingAnthropic() {
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, enforceApiWriteAccess, authenticatedUserId, requireTenantContext } from "./roleMiddleware";
+import { publicClientManagementRateLimit } from "./publicClientManagementRateLimit";
 import { registerKpiRoutes } from "./kpiRoutes";
 import { ensureKpiEntrySchema } from "./kpiEntrySchema";
 import { JiraClient, createJiraClientFromAdapter } from "./jiraClient";
@@ -331,6 +332,7 @@ export async function registerRoutes(
   });
   // Fail closed for every feature router, including routes without local guards.
   app.use("/api", enforceApiWriteAccess);
+  app.use("/api/white-label", publicClientManagementRateLimit);
   // MCP includes non-/api JSON-RPC writes and must be registered after sessions.
   registerMCPServer(app);
 
@@ -8081,7 +8083,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/search-company", isAuthenticated, requirePlatformAdmin(), async (req, res) => {
+  app.post("/api/white-label/search-company", requirePlatformAdmin(), async (req, res) => {
     try {
       const { query } = req.body;
       if (!query || typeof query !== "string" || query.trim().length < 2) {
@@ -8230,7 +8232,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/research", isAuthenticated, async (req, res) => {
+  app.post("/api/white-label/research", async (req, res) => {
     try {
       const { companyName } = req.body;
       if (!companyName) {
@@ -8282,7 +8284,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/research-jobs", isAuthenticated, async (req, res) => {
+  app.post("/api/white-label/research-jobs", async (req, res) => {
     const { companyName } = req.body;
     if (!companyName || typeof companyName !== "string" || companyName.trim().length < 2) {
       return res.status(400).json({ error: "companyName is required (min 2 chars)" });
@@ -8326,7 +8328,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.post("/api/white-label/rerun-research", isAuthenticated, async (req, res) => {
+  app.post("/api/white-label/rerun-research", async (req, res) => {
     const { companyName } = req.body;
     if (!companyName || typeof companyName !== "string" || companyName.trim().length < 2) {
       return res.status(400).json({ error: "companyName required (min 2 chars)" });
@@ -8413,7 +8415,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     });
   }
 
-  app.get("/api/white-label/research-jobs/:jobId", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/research-jobs/:jobId", async (req, res) => {
     try {
       const { getJobStatus } = await import("./researchJobProcessor");
       const job = await getJobStatus(req.params.jobId);
@@ -8435,7 +8437,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Lightweight quota status for the global "research auto-paused" banner.
-  app.get("/api/research/quota-status", isAuthenticated, async (_req, res) => {
+  app.get("/api/research/quota-status", publicClientManagementRateLimit, async (_req, res) => {
     try {
       const { isQuotaExhausted, getQuotaExhaustedAt } = await import("./perplexityClient");
       const { MAX_QUOTA_CHECKS } = await import("./researchJobProcessor");
@@ -8842,7 +8844,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/white-label/audit/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/audit/:id", async (req, res) => {
     try {
       const { getDataQualityAudit } = await import("./whiteLabelWizard");
       const audit = await getDataQualityAudit(req.params.id);
@@ -8878,7 +8880,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/white-label/audit/:id/agent-history", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/audit/:id/agent-history", async (req, res) => {
     try {
       const { getAgentRunSummary } = await import("./dataQualityAgent");
       const summary = await getAgentRunSummary(req.params.id);
@@ -8958,7 +8960,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Pre-apply validation endpoint — check if config has critical data quality issues
-  app.get("/api/white-label/validate/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/validate/:id", async (req, res) => {
     try {
       const { validateConfigBeforeApply } = await import("./whiteLabelWizard");
       const validation = await validateConfigBeforeApply(req.params.id);
@@ -8969,7 +8971,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // Human review queue endpoint — get items that need admin attention
-  app.get("/api/white-label/review-queue/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/review-queue/:id", async (req, res) => {
     try {
       const { getReviewQueue } = await import("./whiteLabelWizard");
       const queue = await getReviewQueue(req.params.id);
@@ -8979,7 +8981,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
   });
 
-  app.get("/api/white-label/config/:id", isAuthenticated, async (req, res) => {
+  app.get("/api/white-label/config/:id", async (req, res) => {
     try {
       const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, req.params.id));
       if (configs.length === 0) return res.status(404).json({ error: "Config not found" });

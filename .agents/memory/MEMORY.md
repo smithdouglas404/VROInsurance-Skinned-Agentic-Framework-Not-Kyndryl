@@ -29,5 +29,5 @@
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.
 - [Return scenario policy](return-scenario-policy.md) — preserve historical baseline comparisons; local demo exploration never grants tenant-scoped persistence permission.
 - [Business outcome traceability](business-outcome-traceability.md) — reconcile headlines to project operating inputs; no random variation, inferred realized money, or mixing customer units.
-- [Public demo access policy](auth-access-policy.md) — keep verified app sessions separate from short-lived OIDC bearer tokens; never auto-grant tenant or platform authority.
+- [Access policy](auth-access-policy.md) — public white-label management is a scoped exception; unrelated tenant and platform authority remains restricted.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.

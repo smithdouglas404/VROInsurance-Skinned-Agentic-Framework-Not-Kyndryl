@@ -56,3 +56,15 @@ roles on every protected request. If provider API calls are added later, refresh
 their access token independently; never discard the verified app identity just
 because that bearer token expires. Reconnecting to a document job must remain
 read-only.
+
+White-label client management is explicitly public, including anonymous AI
+research and document-analysis starts protected by per-IP rate limits. This is
+a scoped product exception; unrelated platform-administration and tenant APIs
+must retain their existing authorization.
+
+**Why:** The owner explicitly chose to remove the white-label sign-in gate and
+accepted public dashboard changes and AI usage subject to request limits.
+
+**How to apply:** Keep the exception limited to client-dashboard workflows.
+The current rate-limit counters are process-local, so use shared storage before
+scaling the service to multiple server processes.

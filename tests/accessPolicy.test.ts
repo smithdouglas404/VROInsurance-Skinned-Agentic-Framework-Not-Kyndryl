@@ -52,6 +52,15 @@ async function fixture(t: TestContext) {
   app.get("/api/admin/legacy-role-guard", policy.requireRoles("admin"), (_req, res) => {
     res.status(200).json({ ok: true });
   });
+  app.get("/api/white-label/admin-guard-probe", policy.requireRoles("admin"), (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+  app.post("/api/white-label/platform-guard-probe", policy.requirePlatformAdmin, (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
+  app.get("/api/admin/role-guard-probe", policy.requirePlatformAdmin, (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
   app.all("/api/*", (req, res) => res.status(200).json({
     ok: true, method: req.method, path: req.path,
   }));
@@ -144,44 +153,42 @@ test("platform administration is separate from per-tenant administration", async
     "platform status must not imply membership in the selected tenant");
 });
 
-test("only exact white-label catalog reads are public", async t => {
+test("all white-label management is public while unrelated platform administration stays protected", async t => {
   const { request } = await fixture(t);
   for (const path of [
-    "/api/white-label/active", "/api/white-label/configs", "/api/white-label/favicon",
-  ]) {
-    for (const method of ["GET", "HEAD", "OPTIONS"]) {
-      assert.equal((await request(method, path, {
-        identity: "anonymous", tenant: null,
-      })).status, 200, `${method} ${path}`);
-    }
-  }
-  for (const path of [
-    "/api/white-label/research-queue", "/api/white-label/config/company-a",
-    "/api/white-label/configs/company-a", "/api/white-label/active/extra",
+    "/api/white-label/active",
+    "/api/white-label/configs",
+    "/api/white-label/favicon",
+    "/api/white-label/research-queue",
+    "/api/white-label/config/company-a",
+    "/api/white-label/uploaded-files/company-a",
+    "/api/white-label/admin-guard-probe",
   ]) {
     assert.equal((await request("GET", path, {
       identity: "anonymous", tenant: null,
-    })).status, 401, path);
-    assert.equal((await request("GET", path, { identity: "admin-a" })).status, 403, path);
-    assert.equal((await request("GET", path, {
-      identity: "platform-admin", tenant: null,
     })).status, 200, path);
   }
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-    assert.equal((await request(method, "/api/white-label/company", { identity: "admin-a" })).status, 403, method);
-    assert.equal((await request(method, "/api/white-label/company", {
-      identity: "platform-admin", tenant: null,
+    assert.equal((await request(method, "/api/white-label/platform-guard-probe", {
+      identity: "anonymous", tenant: null,
     })).status, 200, method);
   }
+
+  assert.equal((await request("POST", "/api/admin/role-guard-probe", {
+    identity: "anonymous", tenant: null,
+  })).status, 401, "public white-label access must not expose MCP administration");
+  assert.equal((await request("POST", "/api/admin/role-guard-probe", {
+    identity: "platform-admin", tenant: null,
+  })).status, 200);
 });
 
 test("route classifier is case-insensitive and ignores query strings, not caller headers", () => {
   const classify = (method: string, originalUrl: string) =>
     routeAccessPolicy({ method, originalUrl, path: originalUrl.split("?")[0] } as any);
   assert.equal(classify("GET", "/API/InTeGrAtIoNs?role=viewer"), "platform-admin");
-  assert.equal(classify("GET", "/api/white-label/config/acme?role=admin"), "platform-admin");
-  assert.equal(classify("GET", "/api/white-label/configs?role=admin"), "public");
-  assert.equal(classify("POST", "/api/white-label/configs"), "platform-admin");
+  assert.equal(classify("GET", "/api/white-label/config/acme?role=admin"), "public-client-management");
+  assert.equal(classify("GET", "/api/white-label/configs?role=admin"), "public-client-management");
+  assert.equal(classify("POST", "/api/white-label/configs"), "public-client-management");
   assert.equal(classify("POST", "/api/ordinary?role=platform-admin"), "tenant-editor");
   assert.equal(classify("GET", "/API/KPIS/some-id/HISTORY?role=admin"), "tenant-member");
   assert.equal(classify("POST", "/mcp?role=platform-admin"), "platform-admin");

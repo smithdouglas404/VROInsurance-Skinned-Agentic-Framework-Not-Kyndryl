@@ -59,7 +59,7 @@ function Router() {
       <Route path="/"><Redirect to="/home" /></Route>
       <Route path="/home" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
-      <Route path="/white-label/new"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
+      <Route path="/white-label/new" component={WhiteLabelWizardPage} />
       <Route path="/dashboard/pmo" component={Dashboard} />
       <Route path="/dashboard/tmo" component={TMODashboard} />
       <Route path="/dashboard/finops" component={FinOpsDashboard} />
@@ -97,8 +97,8 @@ function Router() {
       <Route path="/admin/widget-gallery"><EditAccessGate admin title="Widget administration"><AdminWidgetGalleryPage /></EditAccessGate></Route>
       <Route path="/admin/ai-cost-settings"><EditAccessGate platform title="AI cost administration"><AdminAICostSettingsPage /></EditAccessGate></Route>
       <Route path="/dashboard/composed/:layoutId" component={ComposedDashboardPage} />
-      <Route path="/white-label"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
-      <Route path="/select"><EditAccessGate platform title="White-label administration"><WhiteLabelWizardPage /></EditAccessGate></Route>
+      <Route path="/white-label" component={WhiteLabelWizardPage} />
+      <Route path="/select" component={WhiteLabelWizardPage} />
       <Route component={NotFound} />
     </Switch>
   );

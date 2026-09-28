@@ -37,10 +37,17 @@ export interface AccessDependencies {
   platformRole(userId: string): Promise<Role | null>;
 }
 
-type RouteAccess = "public" | "platform-admin" | "tenant-admin" | "tenant-member" | "tenant-editor";
+type RouteAccess =
+  | "public"
+  | "public-client-management"
+  | "platform-admin"
+  | "tenant-admin"
+  | "tenant-member"
+  | "tenant-editor";
 
-/** Management reads and writes share the same authority. Keep this map before
- * the generic safe-read rule so configuration endpoints never become demo data.
+/** Route policy runs before the generic safe-read rule so management surfaces
+ * remain explicit: white-label is a public client-management exception, while
+ * unrelated platform and tenant administration keep their role checks.
  */
 export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | "path">): RouteAccess {
   const path = (req.originalUrl || req.path).split("?")[0].replace(/\/+$/, "").toLowerCase();
@@ -50,10 +57,7 @@ export function routeAccessPolicy(req: Pick<Request, "method" | "originalUrl" | 
     return "platform-admin";
   }
   if (/^\/api\/white-label(?:\/|$)/.test(path)) {
-    if (safe && ["/api/white-label/active", "/api/white-label/configs", "/api/white-label/favicon"].includes(path)) {
-      return "public";
-    }
-    return "platform-admin";
+    return "public-client-management";
   }
   // Prior evidence, correction reasons and actor identities are internal audit
   // content, unlike the latest KPI facts intentionally visible in public demos.
@@ -100,6 +104,9 @@ export function createAccessPolicy(deps: AccessDependencies) {
 
   function requireRoles(...roles: Role[]): RequestHandler {
     return async (req, res, next) => {
+      // White-label management is intentionally public; the remaining platform
+      // and tenant APIs retain their existing role checks.
+      if (routeAccessPolicy(req) === "public-client-management") return next();
       // A local legacy role guard cannot impose a second tenant role on an
       // operation classified as platform administration by the shared map.
       if (routeAccessPolicy(req) === "platform-admin") return requirePlatformAdmin(req, res, next);
@@ -128,6 +135,10 @@ export function createAccessPolicy(deps: AccessDependencies) {
   }
 
   const requirePlatformAdmin: RequestHandler = async (req, res, next) => {
+    if (routeAccessPolicy(req) === "public-client-management") {
+      next();
+      return;
+    }
     const userId = authenticatedUserId(req);
     if (!userId) return void res.status(401).json({ error: "Sign in required" });
     try {
@@ -145,6 +156,7 @@ export function createAccessPolicy(deps: AccessDependencies) {
   const member = requireRoles("admin", "editor", "viewer");
   const writeBoundary: RequestHandler = (req, res, next) => {
     switch (routeAccessPolicy(req)) {
+      case "public-client-management": return next();
       case "platform-admin": return requirePlatformAdmin(req, res, next);
       case "tenant-admin": return admin(req, res, next);
       case "tenant-member": return member(req, res, next);
