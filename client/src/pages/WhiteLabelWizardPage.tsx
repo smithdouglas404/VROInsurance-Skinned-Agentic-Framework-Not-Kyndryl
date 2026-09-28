@@ -585,6 +585,10 @@ export default function WhiteLabelWizardPage() {
   const handleSelectExisting = (config: WhiteLabelConfig) => {
     if (config.id === "default") {
       setLocation("/home");
+    } else if (config.status !== "applied") {
+      setCompanyName(config.companyName);
+      setConfigId(config.id);
+      setStep(2);
     } else if (config.id === activeConfigId) {
       setLocation("/home");
     } else {
@@ -801,7 +805,9 @@ function Step0SelectCompany({
   }, [configs, searchQuery]);
 
   const appliedConfigs = filtered.filter(c => c.status === "applied");
-  const draftConfigs = filtered.filter(c => c.status !== "applied");
+  const draftConfigs = filtered
+    .filter(c => c.status !== "applied")
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
   const activeConfigId = useMemo(() => {
     const applied = configs.filter(c => c.status === "applied" && c.appliedAt);
@@ -882,6 +888,31 @@ function Step0SelectCompany({
         </div>
       ) : (
         <div className="space-y-6">
+          {draftConfigs.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-amber-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                Saved drafts — resume setup ({draftConfigs.length})
+              </h3>
+              <div className="grid gap-3">
+                {draftConfigs.map(config => (
+                  <CompanyCard
+                    key={config.id}
+                    config={config}
+                    isActive={false}
+                    isCurrentlyActive={false}
+                    isSwitching={false}
+                    isDeleting={isDeletingId === config.id}
+                    onSelect={() => onSelect(config)}
+                    onDelete={(e) => onDelete(e, config.id, config.companyName)}
+                    onReresearch={onReresearch ? (e) => onReresearch(e, config.id, config.companyName) : undefined}
+                    isReresearching={reresearchingId === config.id}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           {appliedConfigs.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
@@ -895,31 +926,6 @@ function Step0SelectCompany({
                     config={config}
                     isActive={true}
                     isCurrentlyActive={config.id === activeConfigId}
-                    isSwitching={isSwitching && switchingId === config.id}
-                    isDeleting={isDeletingId === config.id}
-                    onSelect={() => onSelect(config)}
-                    onDelete={(e) => onDelete(e, config.id, config.companyName)}
-                    onReresearch={onReresearch ? (e) => onReresearch(e, config.id, config.companyName) : undefined}
-                    isReresearching={reresearchingId === config.id}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {draftConfigs.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                <Brain className="w-4 h-4 text-purple-500" />
-                Researched / In Progress ({draftConfigs.length})
-              </h3>
-              <div className="grid gap-3">
-                {draftConfigs.map(config => (
-                  <CompanyCard
-                    key={config.id}
-                    config={config}
-                    isActive={false}
-                    isCurrentlyActive={false}
                     isSwitching={isSwitching && switchingId === config.id}
                     isDeleting={isDeletingId === config.id}
                     onSelect={() => onSelect(config)}
@@ -1204,8 +1210,17 @@ function CompanyCard({
               </>
             ) : (
               <>
-                <Rocket className="w-4 h-4" />
-                Activate & Demo
+                {config.status === "needs-review" ? (
+                  <>
+                    <FileText className="w-4 h-4" />
+                    Resume setup
+                  </>
+                ) : (
+                  <>
+                    <Rocket className="w-4 h-4" />
+                    Continue setup
+                  </>
+                )}
               </>
             )}
           </button>
