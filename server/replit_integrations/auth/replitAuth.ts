@@ -14,6 +14,7 @@ type AuthenticatedUser = {
   claims?: Record<string, unknown>;
   access_token?: string;
   refresh_token?: string;
+  // Local verified login-session lifetime, bounded by the server-side session cookie.
   expires_at?: number;
   // Set only after a verified token endpoint response, not from request data.
   token_expiry_verified?: true;
@@ -98,6 +99,10 @@ function tokenClaims(
   return tokens.claims() as Record<string, unknown> | undefined;
 }
 
+export function verifiedLoginSessionExpiresAt(nowMs = Date.now()): number {
+  return Math.floor(nowMs / 1000) + SESSION_TTL / 1000;
+}
+
 function validateClaims(claims: Record<string, unknown> | undefined): asserts claims is Record<string, unknown> & {
   sub: string;
   exp: number;
@@ -133,18 +138,27 @@ function updateUserSession(
     throw new InvalidAuthentication("OIDC refresh has no verified identity");
   }
   const now = Math.floor(Date.now() / 1000);
-  const expiresAt = typeof tokens.expires_in === "number" &&
+  const accessTokenExpiresAt = typeof tokens.expires_in === "number" &&
     Number.isFinite(tokens.expires_in) && tokens.expires_in > 0
     ? now + Math.floor(tokens.expires_in)
     : claims?.exp;
-  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= now) {
+  if (
+    typeof accessTokenExpiresAt !== "number" ||
+    !Number.isFinite(accessTokenExpiresAt) ||
+    accessTokenExpiresAt <= now
+  ) {
     throw new InvalidAuthentication("OIDC response has no usable token lifetime");
   }
   if (claims) user.claims = claims;
   user.access_token = tokens.access_token;
   // Some providers rotate refresh tokens and some omit it on refresh.
   user.refresh_token = tokens.refresh_token ?? user.refresh_token;
-  user.expires_at = expiresAt;
+  // OAuth access tokens can expire seconds after login in Replit preview and
+  // production. This app uses the OIDC response to establish identity, but
+  // makes no provider API calls with that access token. Keep the verified
+  // server-side session alive for its configured cookie lifetime instead of
+  // logging the user out when an unrelated bearer token expires.
+  user.expires_at = verifiedLoginSessionExpiresAt();
   user.token_expiry_verified = true;
 }
 

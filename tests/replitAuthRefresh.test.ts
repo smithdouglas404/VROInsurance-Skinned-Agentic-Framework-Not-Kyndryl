@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as client from "openid-client";
-import { createAuthenticationMiddleware } from "../server/replit_integrations/auth/replitAuth";
+import {
+  createAuthenticationMiddleware,
+  verifiedLoginSessionExpiresAt,
+} from "../server/replit_integrations/auth/replitAuth";
 
 const now = 2_000_000_000;
 const originalUser = () => ({
@@ -63,8 +66,38 @@ function harness() {
     get destroyed() { return destroyed; },
     failSave(value: boolean) { failSave = value; },
     failReload(value: boolean) { failReload = value; },
+    setStored(user: any) { stored = structuredClone(user); },
   };
 }
+
+test("verified login stays authenticated for the server session lifetime after its access token expires", async t => {
+  let currentMs = now * 1000;
+  t.mock.method(Date, "now", () => currentMs);
+  const h = harness();
+  h.setStored({
+    claims: { sub: "verified-user", exp: now + 5 },
+    expires_at: verifiedLoginSessionExpiresAt(currentMs),
+    access_token: "short-lived-access",
+    refresh_token: "refresh-token",
+    token_expiry_verified: true,
+  });
+  currentMs += 60_000;
+
+  let refreshCalls = 0;
+  const auth = createAuthenticationMiddleware({
+    refresh: async () => {
+      refreshCalls++;
+      throw new Error("The app does not need the expired bearer token");
+    },
+  });
+  const request = h.request();
+  await auth.isAuthenticated(request.req, request.res, request.next);
+
+  assert.equal(request.result.next, 1);
+  assert.equal(request.result.status, 0);
+  assert.equal(refreshCalls, 0);
+  assert.equal(h.destroyed, 0);
+});
 
 test("refresh accepts absent ID token, preserves verified subject, and rotates once for concurrent/late stale polls", async t => {
   t.mock.method(Date, "now", () => now * 1000);
@@ -82,7 +115,7 @@ test("refresh accepts absent ID token, preserves verified subject, and rotates o
   assert.equal(calls, 1);
   assert.equal(h.saves, 1);
   assert.equal(h.stored.refresh_token, "rotated-refresh");
-  assert.equal(h.stored.expires_at, now + 600);
+  assert.equal(h.stored.expires_at, verifiedLoginSessionExpiresAt(now * 1000));
   assert.equal(h.stored.claims.exp, now - 10);
   assert.equal(h.stored.claims.sub, "verified-user");
   for (const r of [...requests, stale]) {
@@ -95,7 +128,7 @@ test("refresh accepts absent ID token, preserves verified subject, and rotates o
   assert.equal(calls, 1);
 });
 
-test("refresh with ID token uses access lifetime and keeps omitted refresh token", async t => {
+test("refresh with ID token validates access lifetime and keeps omitted refresh token", async t => {
   t.mock.method(Date, "now", () => now * 1000);
   const h = harness();
   const auth = createAuthenticationMiddleware({ refresh: async () =>
@@ -104,10 +137,10 @@ test("refresh with ID token uses access lifetime and keeps omitted refresh token
   await auth.isAuthenticated(r.req, r.res, r.next);
   assert.equal(r.result.next, 1);
   assert.equal(h.stored.refresh_token, "old-refresh");
-  assert.equal(h.stored.expires_at, now + 600);
+  assert.equal(h.stored.expires_at, verifiedLoginSessionExpiresAt(now * 1000));
 });
 
-test("only fresh verified ID claims can supply a fallback lifetime", async t => {
+test("only fresh verified ID claims can supply a fallback access-token lifetime", async t => {
   t.mock.method(Date, "now", () => now * 1000);
   const h = harness();
   const auth = createAuthenticationMiddleware({ refresh: async () =>
@@ -115,7 +148,7 @@ test("only fresh verified ID claims can supply a fallback lifetime", async t => 
   const r = h.request();
   await auth.isAuthenticated(r.req, r.res, r.next);
   assert.equal(r.result.next, 1);
-  assert.equal(h.stored.expires_at, now + 90);
+  assert.equal(h.stored.expires_at, verifiedLoginSessionExpiresAt(now * 1000));
 });
 
 test("a failed rotated-token save is retried by concurrent polls without a second grant", async t => {

@@ -41,16 +41,18 @@ authentication status, then its platform capability. Do not treat a missing
 callback or a redirect loop as proof of an iframe-cookie cause. Stop further
 auth changes when the user confirms access works unless another defect is verified.
 
-Treat renewal failures separately from revoked credentials; serialize refresh
-token rotation for a session and preserve the last verified subject when an OIDC
-refresh legitimately omits a new ID token.
+Keep the verified app session lifetime separate from OIDC access-token expiry.
+This app uses OIDC tokens to establish identity, not to make provider API calls,
+so a valid signed server-side session should last for its configured cookie
+lifetime even after the bearer token expires.
 
-**Why:** Long-running document jobs outlive short-lived access tokens. The
-installed openid-client permits a refresh response without ID-token claims;
-treating that valid response or a transient provider failure as logout can hide
-the eventual job result behind repeated unauthorized status polls.
+**Why:** Runtime logs showed successful OIDC sign-in followed seconds later by
+401s when the short-lived access token expired. Tying app access to bearer-token
+renewal turned an unrelated token expiry into repeated logout.
 
-**How to apply:** Test expiry during concurrent polling and persistence failures,
-not only initial sign-in. Reconnecting must read the existing job, never restart
-billable analysis. The current single-process coordination assumption must be
-revisited before adding server replicas.
+**How to apply:** Validate OIDC claims at sign-in, then bound app identity by the
+httpOnly server-side session lifetime and continue checking tenant/platform
+roles on every protected request. If provider API calls are added later, refresh
+their access token independently; never discard the verified app identity just
+because that bearer token expires. Reconnecting to a document job must remain
+read-only.
