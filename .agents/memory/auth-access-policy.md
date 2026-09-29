@@ -3,19 +3,19 @@ name: Public demo with authenticated editing
 description: Preserve public demo exploration without silently granting tenant or platform authority.
 ---
 
-Keep public demo browsing and local scenario exploration separate from authority
-to persist changes. Re-enabling sign-in was an explicit access-control change,
-not a reason to turn the demonstration into a private-data portal.
+Keep public demo behavior separate from identity-bound persistence and privileged
+authority. Restore legacy routes that were public before auth when explicitly
+requested, without treating the synthetic demo role as a real identity.
 
-**Why:** Earlier customization and scenario work intentionally deferred auth
-restoration. The later access-control work authorized restoring the existing
-identity provider while preserving demo browsing. Those older notes are not a
-reason to reintroduce anonymous writes.
+**Why:** The owner asked to restore pre-auth behavior without rolling back later
+features. That authorizes public access only for legacy demo flows; personal
+layouts, saved return scenarios, audit history, tenant administration, and
+platform administration remain identity- or role-protected.
 
-**How to apply:** Never infer membership from successful sign-in or a legacy
-global role. Do not grant the first visitor administrator privileges. Tenant
-editing and platform administration remain separate grants, and public PM
-inquiries remain stateless without tenant edit access.
+**How to apply:** Check which flows were public before auth. Keep those usable
+for guests, but never infer real identity or membership from the legacy role.
+Protect identity-bound writes and privileged APIs; keep tenant editing and
+platform administration as separate grants, and public PM inquiries stateless.
 
 Verify positive browser write paths against the registered server routes, not
 only denial cases or isolated permission helpers.

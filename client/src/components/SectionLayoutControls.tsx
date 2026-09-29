@@ -132,7 +132,7 @@ function SectionLayoutDialog({
         )}
         {!layout.isAuthLoading && !layout.isAuthenticated && (
           <p className="rounded-md border bg-muted/40 p-3 text-sm">
-            This is the available layout. Sign in to create and save a personal view.
+            Personal views cannot be saved in this public demo.
           </p>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}

@@ -1481,7 +1481,7 @@ function Step1CompanyInput({
         body: JSON.stringify({ query: q }),
       });
       if (!res.ok) {
-        if (res.status === 401) throw new Error("Session expired — please reload the page and log in again.");
+        if (res.status === 401) throw new Error("The request was not authorized. Reload the page and try again.");
         if (res.status === 429) throw new Error("Too many searches — please wait a moment and try again.");
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Search failed");

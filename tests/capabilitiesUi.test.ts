@@ -50,7 +50,7 @@ const capability = (configId: string, role: "admin" | "editor" | "viewer" | null
   configId,
 });
 
-test("wizard gate preserves unsaved files and draft without a job id across access loss", async () => {
+test("public white-label editing keeps an unsaved draft available", async () => {
   const React = await import("react");
   globals.React = React;
   const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { EditAccessGate }] = await Promise.all([
@@ -91,16 +91,11 @@ test("wizard gate preserves unsaved files and draft without a job id across acce
     const draft = document.querySelector("[data-testid='preserved-draft']")!;
     allowed = false;
     await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities"] }); });
-    await waitFor(React, () => !!document.querySelector("[data-testid='edit-access-gate']"), "gate did not close");
-    assert.equal(draft.parentElement?.hidden, true, "mutations must be inaccessible while access is lost");
-    assert.ok(document.querySelector("[data-testid='edit-access-gate']"));
-    assert.equal(document.querySelector("a[href='/api/login']")?.getAttribute("target"), "_blank");
-    allowed = true;
-    const reconnect = Array.from(document.querySelectorAll("button")).find(button => button.textContent === "Reconnect access")!;
-    await React.act(async () => { reconnect.click(); await new Promise(resolve => setTimeout(resolve, 50)); });
-    await waitFor(React, () => !draft.parentElement?.hidden, "access did not recover");
+    await waitFor(React, () => !draft.parentElement?.hidden, "public editor was hidden");
     assert.equal(mounts, 1, "draft and File objects must never be remounted");
     assert.equal(document.querySelector("[data-testid='preserved-draft']"), draft);
+    assert.equal(document.querySelector("[data-testid='edit-access-gate']"), null);
+    assert.equal(document.querySelector("a[href='/api/login']"), null);
     assert.ok(calls.every(url => ["/api/white-label/active", "/api/auth/capabilities"].includes(url)));
   } finally {
     await React.act(async () => root.unmount());
@@ -118,7 +113,7 @@ async function waitFor(React: typeof import("react"), predicate: () => boolean, 
   assert.fail(message);
 }
 
-test("access notice fails closed for loading, anonymous, viewer, and errors, then hides for editors", async () => {
+test("legacy access notice never presents a sign-in prompt", async () => {
   const React = await import("react");
   globals.React = React;
   const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { AuthAccessNotice }] = await Promise.all([
@@ -152,27 +147,14 @@ test("access notice fails closed for loading, anonymous, viewer, and errors, the
           React.createElement(CompanyConfigProvider, null, React.createElement(AuthAccessNotice))),
       ));
       if (scenario === "loading") {
-        assert.match(document.body.textContent!, /Checking edit access/);
-        assert.equal(document.querySelector("[data-testid='link-sign-in']"), null);
         await React.act(async () => resolveActive!(Response.json(company("tenant-a"))));
-      } else if (scenario === "editor") {
-        await waitFor(React, () => document.querySelector("[data-testid='auth-access-notice']") === null, "editor notice remained visible");
-      } else {
-        await waitFor(
-          React,
-          () => scenario === "viewer"
-            ? document.body.textContent?.includes("view-only access") === true
-            : !!document.querySelector("[data-testid='link-sign-in']"),
-          `${scenario} final notice missing`,
-        );
-        assert.equal(document.body.textContent?.includes("Add project KPI"), false);
-        if (scenario === "viewer") {
-          assert.match(document.body.textContent!, /view-only access/);
-          assert.equal(document.querySelector("[data-testid='link-sign-in']"), null);
-        } else {
-          assert.ok(document.querySelector("[data-testid='link-sign-in']"), `${scenario} should offer sign in`);
-        }
       }
+      await waitFor(
+        React,
+        () => document.querySelector("[data-testid='auth-access-notice']") === null,
+        `${scenario} rendered an access notice`,
+      );
+      assert.equal(document.querySelector("[data-testid='link-sign-in']"), null);
     } finally {
       await React.act(async () => root.unmount());
       client.clear();
@@ -181,7 +163,7 @@ test("access notice fails closed for loading, anonymous, viewer, and errors, the
   }
 });
 
-test("platform pages use the platform gate, not the tenant view-only banner", async () => {
+test("legacy gate wrapper does not add a global login barrier", async () => {
   const React = await import("react");
   globals.React = React;
   const [{ createRoot }, { QueryClient, QueryClientProvider }, { CompanyConfigProvider }, { AuthAccessNotice, EditAccessGate }] = await Promise.all([
@@ -209,11 +191,10 @@ test("platform pages use the platform gate, not the tenant view-only banner", as
           React.createElement(CompanyConfigProvider, null,
             React.createElement(AuthAccessNotice),
             React.createElement(EditAccessGate, { platform: true, children: React.createElement("button", { "data-testid": "wizard-action" }, "Build company") })))));
-        await waitFor(React, () => platformAdmin
-          ? !!document.querySelector("[data-testid='wizard-action']")
-          : document.body.textContent!.includes("separate platform administrator access"), "platform gate did not settle");
+        await waitFor(React, () => !!document.querySelector("[data-testid='wizard-action']"), "public wizard action did not render");
         assert.equal(document.querySelector("[data-testid='auth-access-notice']"), null);
-        assert.equal(!!document.querySelector("[data-testid='wizard-action']"), platformAdmin);
+        assert.equal(!!document.querySelector("[data-testid='wizard-action']"), true);
+        assert.equal(document.querySelector("[data-testid='edit-access-gate']"), null);
       } finally {
         await React.act(async () => root.unmount());
         client.clear();
@@ -225,7 +206,7 @@ test("platform pages use the platform gate, not the tenant view-only banner", as
   }
 });
 
-test("capabilities close immediately on tenant switch and after a failed refetch", async () => {
+test("capabilities stay permissive through fetch errors and tenant changes", async () => {
   document.body.innerHTML = "<div id='root'></div>";
   const React = await import("react");
   globals.React = React;
@@ -254,7 +235,12 @@ test("capabilities close immediately on tenant switch and after a failed refetch
   };
   function Probe() {
     const access = useCapabilities();
-    return React.createElement("div", { "data-testid": "can-edit" }, String(access.canEdit));
+    return React.createElement(React.Fragment, null,
+      React.createElement("div", { "data-testid": "can-edit" }, String(access.canEdit)),
+      React.createElement("div", { "data-testid": "is-authenticated" }, String(access.isAuthenticated)),
+      React.createElement("div", { "data-testid": "role" }, String(access.role)),
+      React.createElement("div", { "data-testid": "can-admin" }, String(access.canAdmin)),
+      React.createElement("div", { "data-testid": "can-platform" }, String(access.canManagePlatform)));
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const root = createRoot(document.getElementById("root")!);
@@ -265,10 +251,14 @@ test("capabilities close immediately on tenant switch and after a failed refetch
           React.createElement(React.Fragment, null, React.createElement(AuthAccessNotice), React.createElement(Probe)))),
     ));
     await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "editor capability did not load");
+    assert.equal(document.querySelector("[data-testid='is-authenticated']")?.textContent, "false");
+    assert.equal(document.querySelector("[data-testid='role']")?.textContent, "null");
+    assert.equal(document.querySelector("[data-testid='can-admin']")?.textContent, "false");
+    assert.equal(document.querySelector("[data-testid='can-platform']")?.textContent, "false");
 
     failA = true;
     await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities", "tenant-a"] }); });
-    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "false", "failed refetch retained edit access");
+    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "failed refetch closed public edit access");
 
     failA = false;
     await React.act(async () => { await client.refetchQueries({ queryKey: ["/api/auth/capabilities", "tenant-a"] }); });
@@ -277,11 +267,10 @@ test("capabilities close immediately on tenant switch and after a failed refetch
     tenant = "tenant-b";
     await React.act(async () => { await client.invalidateQueries({ queryKey: ["/api/white-label/active"] }); });
     await waitFor(React, () => !!resolveTenantB, "new tenant capability request did not start");
-    assert.equal(document.querySelector("[data-testid='can-edit']")?.textContent, "false", "previous tenant permission leaked during switch");
+    assert.equal(document.querySelector("[data-testid='can-edit']")?.textContent, "true", "public edit access closed during tenant switch");
     await React.act(async () => resolveTenantB!(Response.json(capability("tenant-b", "viewer"))));
-    await waitFor(React, () => document.body.textContent?.includes("view-only access") === true, "viewer capability did not settle");
-    assert.equal(document.querySelector("[data-testid='can-edit']")?.textContent, "false");
-    assert.match(document.body.textContent!, /view-only access/);
+    await waitFor(React, () => document.querySelector("[data-testid='can-edit']")?.textContent === "true", "public capability did not settle");
+    assert.equal(document.querySelector("[data-testid='auth-access-notice']"), null);
   } finally {
     await React.act(async () => root.unmount());
     client.clear();

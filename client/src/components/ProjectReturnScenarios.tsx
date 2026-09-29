@@ -115,7 +115,7 @@ export function ProjectReturnScenarios({ project, baselineModel }: Props) {
         {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4"><Input aria-label="Scenario name" disabled={save.isPending} maxLength={80} placeholder="Name this illustrative version" className="max-w-sm" value={name} onChange={e => setName(e.target.value)} />
           <Button disabled={!capabilities.canEdit || !scenariosQuery.data?.canSave || !name.trim() || !!validation.message || save.isPending} onClick={() => draft && capabilities.canEdit && save.mutate({ assumptions: structuredClone(draft), name: name.trim(), tenantId: config.id, projectId: project.id })}><BookmarkPlus className="mr-1 h-4 w-4" />{save.isPending ? "Saving…" : "Save immutable version"}</Button>
-          {(!capabilities.canEdit || (scenariosQuery.data && !scenariosQuery.data.canSave)) && <span className="text-xs text-slate-500">Sign in with project edit permission to save an immutable version. Local exploration remains available.</span>}
+          {(!capabilities.canEdit || (scenariosQuery.data && !scenariosQuery.data.canSave)) && <span className="text-xs text-slate-500">Saving is unavailable in this public demo. Local exploration remains available.</span>}
           {savedNotice && <span className="text-xs font-medium text-emerald-700">{savedNotice}</span>}
         </div>
       </>}

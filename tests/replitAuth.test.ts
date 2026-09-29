@@ -8,6 +8,7 @@ import {
   populateAuthentication,
 } from "../server/replit_integrations/auth/replitAuth";
 import { registerAuthRoutes } from "../server/replit_integrations/auth/routes";
+import { authenticatedUserId, requireEditor, requirePlatformAdmin } from "../server/roleMiddleware";
 
 type MiddlewareResult = {
   nextCalled: boolean;
@@ -72,18 +73,38 @@ function authenticatedRequest(subject: string, expiresAt: number) {
   };
 }
 
-test("isAuthenticated accepts only a current Passport identity", async () => {
-  const expiry = Math.floor(Date.now() / 1000) + 60;
-  const result = await runMiddleware(
-    isAuthenticated,
-    authenticatedRequest("user-123", expiry),
-  );
+test("feature-route auth middleware preserves anonymous demo access", async () => {
+  const result = await runMiddleware(isAuthenticated, {});
   assert.equal(result.nextCalled, true);
   assert.equal(result.status, undefined);
   assert.equal(result.sessionDestroyed, false);
 });
 
-test("isAuthenticated safely denies absent, synthetic, malformed, and stale identities", async () => {
+test("legacy editor access remains public while platform administration rejects anonymous users", async () => {
+  const request: Record<string, unknown> = {};
+  let nextCalled = false;
+  await requireEditor()(request as any, {} as any, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+  assert.deepEqual((request as any).user, {
+    id: "anonymous",
+    role: "admin",
+    permissions: [
+      "manage_users", "manage_settings", "manage_integrations", "sync_data",
+      "export_data", "view_reports", "edit_projects", "delete_projects",
+    ],
+  });
+  assert.equal(authenticatedUserId(request as any), null, "demo role must not become a real identity");
+
+  const platform = await runMiddleware(requirePlatformAdmin(), {
+    method: "POST",
+    originalUrl: "/api/admin/ai-cost-settings",
+    path: "/api/admin/ai-cost-settings",
+  });
+  assert.equal(platform.nextCalled, false);
+  assert.equal(platform.status, 401);
+});
+
+test("feature-route auth middleware does not block absent, synthetic, malformed, or stale identities", async () => {
   const now = Math.floor(Date.now() / 1000);
   const cases = [
     {},
@@ -98,9 +119,9 @@ test("isAuthenticated safely denies absent, synthetic, malformed, and stale iden
 
   for (const request of cases) {
     const result = await runMiddleware(isAuthenticated, request);
-    assert.equal(result.nextCalled, false);
-    assert.equal(result.status, 401);
-    assert.deepEqual(result.body, { message: "Unauthorized" });
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.status, undefined);
+    assert.equal(result.body, undefined);
   }
 });
 
@@ -116,7 +137,7 @@ test("optional auth population clears stale identity but preserves public reads"
   assert.equal(result.cookieCleared, true);
 });
 
-test("/api/auth/user never returns a synthetic anonymous user", async (t: TestContext) => {
+test("/api/auth/user returns the legacy anonymous demo identity", async (t: TestContext) => {
   const app = express();
   const expiry = Math.floor(Date.now() / 1000) + 60;
   app.use((req, _res, next) => {
@@ -139,6 +160,12 @@ test("/api/auth/user never returns a synthetic anonymous user", async (t: TestCo
   const port = (server.address() as AddressInfo).port;
   const response = await fetch(`http://127.0.0.1:${port}/api/auth/user`);
 
-  assert.equal(response.status, 401);
-  assert.deepEqual(await response.json(), { message: "Unauthorized" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    id: "anonymous",
+    email: "admin@dashboard.local",
+    firstName: "Admin",
+    lastName: "User",
+    profileImageUrl: null,
+  });
 });

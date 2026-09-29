@@ -412,9 +412,13 @@ const isAuthenticated: RequestHandler = async (req, res, next) => {
 return { populateAuthentication, isAuthenticated };
 }
 
-export const { populateAuthentication, isAuthenticated } = createAuthenticationMiddleware({
+export const { populateAuthentication } = createAuthenticationMiddleware({
   refresh: async (refreshToken) => client.refreshTokenGrant(await getOidcConfig(), refreshToken),
 });
+
+// Keep the OIDC/session machinery available, but preserve the pre-auth
+// application's anonymous demo semantics for feature routes.
+export const isAuthenticated: RequestHandler = (_req, _res, next) => next();
 
 export async function setupAuth(app: Express) {
   app.set("trust proxy", 1);

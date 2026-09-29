@@ -532,7 +532,7 @@ export function KPIAttributionPanel() {
           <AlertDescription>
             {capabilities.isAuthenticated
               ? "Your tenant role can view KPI coverage but cannot create or edit project KPIs."
-              : "Sign in with tenant editor access to create or edit project KPIs."}
+              : "Project KPI editing is temporarily unavailable for this tenant."}
           </AlertDescription>
         </Alert>
       )}

@@ -73,10 +73,20 @@ export function useCapabilities() {
     ? query.data!
     : CLOSED_CAPABILITIES;
   return {
+    // The pre-auth demo intentionally exposed editing controls to guests.
+    // Keep the capability query available for newer callers, but do not let
+    // its closed-by-default state turn the legacy public UI read-only.
     ...capabilities,
-    isLoading: !isConfigResolved || query.isLoading,
-    isError: hasRequestError,
-    error: query.error,
+    isAuthenticated: false,
+    role: null,
+    canEdit: true,
+    canAdmin: false,
+    canManagePlatform: false,
+    permissions: [],
+    configId: config.id,
+    isLoading: false,
+    isError: false,
+    error: null,
     refetch: query.refetch,
   };
 }

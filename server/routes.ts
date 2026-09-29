@@ -58,7 +58,7 @@ function getStreamingAnthropic() {
 }
 import { generateExecutiveInsights, refreshInsights, clearInsightsCache, computeAtRiskEpicBudget } from "./executiveInsights";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, enforceApiWriteAccess, authenticatedUserId, requireTenantContext } from "./roleMiddleware";
+import { accessPolicy, requireAdmin, requireEditor, requireRole, requirePlatformAdmin, getTenantCapabilities, authenticatedUserId } from "./roleMiddleware";
 import { publicClientManagementRateLimit } from "./publicClientManagementRateLimit";
 import { registerKpiRoutes } from "./kpiRoutes";
 import { ensureKpiEntrySchema } from "./kpiEntrySchema";
@@ -330,8 +330,6 @@ export async function registerRoutes(
       res.status(503).json({ error: "Unable to verify permissions" });
     }
   });
-  // Fail closed for every feature router, including routes without local guards.
-  app.use("/api", enforceApiWriteAccess);
   app.use("/api/white-label", publicClientManagementRateLimit);
   // MCP includes non-/api JSON-RPC writes and must be registered after sessions.
   registerMCPServer(app);
@@ -1119,14 +1117,14 @@ export async function registerRoutes(
       .optional(),
   });
 
-  app.post('/api/agent/widget', requireTenantContext, async (req, res) => {
+  app.post('/api/agent/widget', isAuthenticated, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId: string = res.locals.composeConfigId;
+      const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({
@@ -1153,14 +1151,14 @@ export async function registerRoutes(
   });
 
   // Hero of the redesigned Command Center: streamObject + insightSpecSchema.
-  app.post('/api/agent/insight', requireTenantContext, async (req, res) => {
+  app.post('/api/agent/insight', isAuthenticated, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId: string = res.locals.composeConfigId;
+      const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({
@@ -1191,14 +1189,14 @@ export async function registerRoutes(
   // Multi-block surface (streamUI replacement for non-RSC). The model picks
   // components from `componentSpecSchema`'s allow-list; the client renders
   // them via `<AgentSurface>`. See `componentSpecSchema` in agentTools.ts.
-  app.post('/api/agent/ui', requireTenantContext, async (req, res) => {
+  app.post('/api/agent/ui', isAuthenticated, async (req, res) => {
     try {
       const parsed = agentObjectBodySchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: parsed.error.errors[0].message });
       }
       const { prompt, context } = parsed.data;
-      const cfgId: string = res.locals.composeConfigId;
+      const cfgId = await getRequestConfigId(req);
       const portfolioContext = await buildPortfolioContextString(cfgId, { mode: context?.mode });
       const anthropic = getStreamingAnthropic();
       const result = streamObject({
@@ -1339,6 +1337,9 @@ export async function registerRoutes(
     { message: 'At least one of name, spec, pinned, or isDefaultTemplate must be provided.' },
   );
 
+  // Named and personal layouts remain identity-scoped even though the legacy
+  // demo's ordinary project edits are public.
+  app.use("/api/layouts", accessPolicy.writeBoundary);
   app.get('/api/layouts', isAuthenticated, async (req, res) => {
     try {
       const userId = getRequestUserId(req as unknown as AuthedRequest, res);
@@ -3750,7 +3751,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   await ensureKpiEntrySchema();
   registerKpiRoutes(app, {
     storage, getRequestConfigId, requireEditor: requireEditor(),
-    requireHistoryReader: requireRole("admin", "editor", "viewer"),
+    requireHistoryReader: accessPolicy.requireRoles("admin", "editor", "viewer"),
   });
 
   // Seed OKRs and KPIs endpoint

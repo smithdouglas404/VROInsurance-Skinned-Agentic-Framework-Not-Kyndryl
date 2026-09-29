@@ -30,6 +30,9 @@ test("recovery opens platform administration only for an authenticated account, 
     platformRole: async id => resolvePlatformRole(id, undefined, id, "owner-1"),
   });
   const request = (id: string, authenticated: boolean) => ({
+    method: "GET",
+    originalUrl: "/api/admin/access-test",
+    path: "/api/admin/access-test",
     isAuthenticated: () => authenticated,
     user: { claims: { sub: id, exp: Math.floor(Date.now() / 1000) + 3600 } },
   } as any);

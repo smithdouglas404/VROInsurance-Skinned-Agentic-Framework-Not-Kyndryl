@@ -165,7 +165,7 @@ export function CompanySectionPolicy({
         headers: { 'x-config-id': configId },
       });
       if (response.status === 401 || response.status === 403) {
-        throw new Error('Sign in as an admin to manage this company policy.');
+        throw new Error('Company policy management is unavailable in this public demo.');
       }
       if (!response.ok) throw new Error(`Failed to load company policy (${response.status})`);
       return response.json();
@@ -198,7 +198,7 @@ export function CompanySectionPolicy({
       });
       if (response.status === 401 || response.status === 403) {
         const body = await response.json().catch(() => null) as { error?: string; message?: string } | null;
-        throw new Error(body?.error || body?.message || 'Sign in as an admin to save this company policy.');
+        throw new Error(body?.error || body?.message || 'Company policy management is unavailable in this public demo.');
       }
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -260,7 +260,7 @@ export function CompanySectionPolicy({
         )}
         {!canAdmin && (
           <p role="alert" className="text-sm text-red-600">
-            Sign in as an admin to manage this company policy.
+            Company policy management is unavailable in this public demo.
           </p>
         )}
         {displayedDefinitions.map((widget) => {
