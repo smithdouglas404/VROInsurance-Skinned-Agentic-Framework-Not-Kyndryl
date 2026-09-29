@@ -41,7 +41,7 @@ export interface AgentDivision {
   level?: string;
   parentId?: string | null;
   profit2024: number | null;
-  profitProvenance?: { status: "unverified"; disclosure: string };
+  profitProvenance?: { status: "verified"; disclosure: string; source: string } | { status: "unverified"; disclosure: string };
   color: string;
   ceo: string;
   kpis: { id: string; name: string; value: string; unit: string; target: string; trend: string; category: string }[];
@@ -980,7 +980,7 @@ export function getObjectivesFromDivisions(mode: DataMode, data: AgentDashboardD
       division: d.name,
       ceo: d.ceo,
       profit: d.profit2024 || 0,
-      profitProvenance: { status: "unverified", disclosure: "Recorded profit fields, potentially including historical estimates; not substantiated reported actuals." },
+      profitProvenance: d.profitProvenance ?? { status: "unverified", disclosure: "Recorded profit fields, potentially including historical estimates; not substantiated reported actuals." },
       projects: data.projects.filter(p => p.division === d.name)
     }))
   );

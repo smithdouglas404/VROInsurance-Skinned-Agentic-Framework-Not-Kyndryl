@@ -123,6 +123,18 @@ test("ambiguous stored profits and climate values are preserved but explicitly u
   assert.equal(annotated.profitProvenance.status, "unverified");
   assert.match(annotated.profitProvenance.disclosure, /cannot be distinguished/);
   assert.deepEqual(row, { profit2023: 42, profit2024: 72 });
+  const citedSegment = discloseRecordedProfits({
+    profit2024: 875,
+    description: "FY2024 adjusted operating income before income taxes. Source: Prudential Financial, Inc. 2025 Annual Report, printed p.18.",
+  });
+  assert.equal(citedSegment.profitProvenance.status, "verified");
+  assert.match(citedSegment.profitProvenance.disclosure, /non-GAAP/);
+  assert.match(citedSegment.profitProvenance.source, /printed p\.18/);
+  const incompleteCitation = discloseRecordedProfits({
+    profit2024: 875,
+    description: "Prudential Financial, Inc. 2025 Annual Report, printed p.18.",
+  });
+  assert.equal(incompleteCitation.profitProvenance.status, "unverified");
   const climate = discloseRecordedClimate({ value: 0, source: "Example Sustainability Report" });
   assert.equal(climate.value, 0);
   assert.equal(climate.source, "Example Sustainability Report");

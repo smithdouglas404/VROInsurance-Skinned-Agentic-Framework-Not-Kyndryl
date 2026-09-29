@@ -57,8 +57,8 @@ interface ResearchResult {
   fiscalYear: string;
   brandColors: { primary: string; secondary: string; accent: string };
   divisions: Array<{
-    id: string; name: string; head: string; revenue: string; revenueLastYear?: string; yoyChange?: string; description: string; color: string;
-    kpis?: Array<{ name: string; value2023?: string; value2024: string; target2025?: string; unit: string; trend: string; status: string; source?: string }>;
+    id: string; name: string; head?: string; revenue?: string; revenueLastYear?: string; yoyChange?: string; description: string; color: string;
+    kpis?: Array<{ name: string; value2023?: string; value2024?: string; value2025?: string; target2025?: string; unit?: string; trend?: string; status?: string; source?: string }>;
     okrs?: Array<{ objective: string; keyResults: string[]; owner: string; dueDate?: string; sourceQuote?: string }>;
     risks?: Array<{ type: string; level: string; description: string; mitigation: string }>;
   }>;
@@ -2230,11 +2230,11 @@ function Step3AIResearch({
                       <div className="flex items-center justify-between">
                         <h4 className="font-semibold text-slate-900 text-lg" data-testid={`text-division-${i}`}>{div.name}</h4>
                         <div className="text-right">
-                          <span className="text-sm text-slate-900 font-medium">{div.revenue}</span>
+                          {div.revenue && <span className="text-sm text-slate-900 font-medium">{div.revenue}</span>}
                           {div.yoyChange && <span className={`ml-2 text-xs ${div.yoyChange.startsWith('+') ? 'text-green-400' : 'text-red-400'}`}>{div.yoyChange}</span>}
                         </div>
                       </div>
-                      <p className="text-sm text-slate-500 mt-0.5">Head: {div.head}</p>
+                      {div.head && <p className="text-sm text-slate-500 mt-0.5">Head: {div.head}</p>}
                       <p className="text-xs text-slate-400 mt-1">{div.description}</p>
                     </div>
                   </div>
@@ -2248,20 +2248,21 @@ function Step3AIResearch({
                         {div.kpis.map((kpi, ki) => (
                           <div key={ki} className="bg-white border border-slate-200 rounded-lg p-2.5">
                             <p className="text-xs text-slate-500 truncate">{kpi.name}</p>
-                            <div className="flex items-baseline gap-2 mt-1">
-                              <span className="text-sm font-semibold text-slate-900">{kpi.value2024}</span>
-                              {kpi.target2025 && <span className="text-xs text-blue-400">target: {kpi.target2025}</span>}
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1">
+                              {kpi.value2024 && <span className="text-sm font-semibold text-slate-900">FY2024: {kpi.value2024}</span>}
+                              {kpi.value2025 && <span className="text-xs font-semibold text-slate-700">FY2025 actual: {kpi.value2025}</span>}
+                              {kpi.target2025 && <span className="text-xs text-blue-600">FY2025 target: {kpi.target2025}</span>}
                             </div>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className={`text-xs px-1.5 py-0.5 rounded ${
-                                kpi.status === 'on-track' ? 'bg-green-500/20 text-green-400' :
-                                kpi.status === 'at-risk' ? 'bg-yellow-500/20 text-yellow-400' :
-                                'bg-red-500/20 text-red-400'
-                              }`}>{kpi.status}</span>
-                              <span className="text-xs text-slate-500">{kpi.unit}</span>
-                              {kpi.source && (kpi.source.includes("SEC") || kpi.source.includes("EDGAR") || kpi.source.includes("10-K") || kpi.source.includes("20-F")) && (
-                                <span className="text-[9px] px-1 py-0.5 bg-emerald-500/10 text-emerald-400 rounded font-medium">SEC</span>
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
+                              {kpi.status && (
+                                <span className={`text-xs px-1.5 py-0.5 rounded ${
+                                  kpi.status === 'on-track' ? 'bg-green-100 text-green-700' :
+                                  kpi.status === 'at-risk' ? 'bg-yellow-100 text-yellow-700' :
+                                  'bg-red-100 text-red-700'
+                                }`}>{kpi.status}</span>
                               )}
+                              {kpi.unit && <span className="text-xs text-slate-500">{kpi.unit}</span>}
+                              {kpi.source && <span className="basis-full text-[9px] leading-snug text-slate-500">{kpi.source}</span>}
                             </div>
                           </div>
                         ))}

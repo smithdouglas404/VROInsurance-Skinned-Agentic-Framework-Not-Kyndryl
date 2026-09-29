@@ -536,7 +536,11 @@ function DashboardContent() {
                             {hasFinancialData(segment.profit2024) ? (
                               <>
                                 <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
-                                <p className="text-[10px] text-amber-700">Unverified recorded profit</p>
+                                <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                                  {segment.profitProvenance?.status === "verified"
+                                    ? "FY2024 adjusted operating income · sourced"
+                                    : "Unverified recorded profit"}
+                                </p>
                                 {hasFinancialData(segment.changePercent) ? (
                                   <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
                                     {formatPercent(segment.changePercent)}
@@ -579,7 +583,11 @@ function DashboardContent() {
                                 {hasFinancialData(div.profit2024) && (
                                   <div className="text-right">
                                     <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(div.profit2024)}</p>
-                                    <p className="text-[10px] text-amber-700">Unverified recorded profit</p>
+                                    <p className={`text-[10px] ${div.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                                      {div.profitProvenance?.status === "verified"
+                                        ? "FY2024 adjusted operating income · sourced"
+                                        : "Unverified recorded profit"}
+                                    </p>
                                     {hasFinancialData(div.changePercent) && (
                                       <Badge variant={(div.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs">
                                         {formatPercent(div.changePercent)}
@@ -608,7 +616,14 @@ function DashboardContent() {
                                   >
                                     <p className="text-xs font-medium">{seg.name}</p>
                                     {hasFinancialData(seg.profit2024) ? (
-                                      <p className="text-sm font-bold mt-0.5" style={{ color: seg.color || div.color || '#333' }}>{formatFinancial(seg.profit2024)} <span className="text-[10px] font-normal text-amber-700">Unverified recorded profit</span></p>
+                                      <p className="text-sm font-bold mt-0.5" style={{ color: seg.color || div.color || '#333' }}>
+                                        {formatFinancial(seg.profit2024)}{" "}
+                                        <span className={`text-[10px] font-normal ${seg.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                                          {seg.profitProvenance?.status === "verified"
+                                            ? "FY2024 adjusted operating income · sourced"
+                                            : "Unverified recorded profit"}
+                                        </span>
+                                      </p>
                                     ) : (
                                       <p className="text-xs text-muted-foreground mt-0.5">View</p>
                                     )}

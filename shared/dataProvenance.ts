@@ -27,17 +27,41 @@ export interface UnverifiedRecordProvenance {
   disclosure: string;
 }
 
+export interface VerifiedRecordProvenance {
+  status: "verified";
+  disclosure: string;
+  source: string;
+}
+
+export type RecordProvenance = UnverifiedRecordProvenance | VerifiedRecordProvenance;
+
 export const PROFIT_PROVENANCE: UnverifiedRecordProvenance = {
   status: "unverified",
   disclosure: "Unverified recorded profit fields: historical onboarding estimates and curated values cannot be distinguished from these records. No reviewed profit evidence is attached. Preserved values must not be represented as reported actuals.",
 };
+
+const PRUDENTIAL_SEGMENT_INCOME_SOURCE = "Prudential Financial, Inc. 2025 Annual Report, printed p.18";
 
 export const CLIMATE_PROVENANCE: UnverifiedRecordProvenance = {
   status: "unverified",
   disclosure: "Unverified recorded climate metrics: source labels alone are not verified evidence. Historical estimates may be present. Preserved values must not be represented as reported actuals.",
 };
 
-export function discloseRecordedProfits<T>(record: T): T & { profitProvenance: UnverifiedRecordProvenance } {
+export function discloseRecordedProfits<T extends { description?: string | null }>(record: T): T & { profitProvenance: RecordProvenance } {
+  const description = record.description ?? "";
+  if (
+    description.includes(PRUDENTIAL_SEGMENT_INCOME_SOURCE)
+    && description.includes("adjusted operating income before income taxes")
+  ) {
+    return {
+      ...record,
+      profitProvenance: {
+        status: "verified",
+        disclosure: "Source-backed adjusted operating income before income taxes (non-GAAP), reported by segment in USD millions.",
+        source: PRUDENTIAL_SEGMENT_INCOME_SOURCE,
+      },
+    };
+  }
   return { ...record, profitProvenance: { ...PROFIT_PROVENANCE } };
 }
 

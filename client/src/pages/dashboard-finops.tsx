@@ -472,7 +472,11 @@ export default function FinOpsDashboard() {
                         >
                           <p className="text-sm font-medium text-gray-500">{segment.name}</p>
                           <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(segment.profit2024)}</FitText>
-                          <p className="text-[10px] text-amber-700">Unverified recorded profit</p>
+                          <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
+                            {segment.profitProvenance?.status === "verified"
+                              ? "FY2024 adjusted operating income · sourced"
+                              : "Unverified recorded profit"}
+                          </p>
                           {hasFinancialData(segment.changePercent) ? (
                             <div className="flex items-center gap-1 mt-1">
                               {(segment.changePercent ?? 0) >= 0 ? (

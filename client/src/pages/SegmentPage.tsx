@@ -275,6 +275,9 @@ export default function SegmentPage() {
   // Fetch division from database API (needs div-* format)
   const { data: fullDivisionData, isLoading: isLoadingDivision, isError: isDivisionError, error: divisionError } = useFullDivision(divisionId);
   const division = fullDivisionData?.division;
+  const hasSourceBackedPrudentialIncome = division?.profitProvenance?.status === "verified";
+  const divisionCurrentPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2024" : currentPeriodLabel;
+  const divisionPriorPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2023" : priorPeriodLabel;
   const divisionKpis = fullDivisionData?.kpis || [];
   const divisionOkrs = fullDivisionData?.okrs || [];
   const divisionRisks = fullDivisionData?.risks || [];
@@ -444,14 +447,14 @@ export default function SegmentPage() {
   const kpiChartData = divisionKpis.slice(0, 4).map(kpi => ({
     name: kpi.name.length > 15 ? kpi.name.slice(0, 15) + "..." : kpi.name,
     [priorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
-    [currentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
+    [divisionCurrentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
     "Target": reportedMetricNumericValue(kpi.target2025, kpi.unit)
   }));
 
   const hasFinancials = division.profit2024 != null || division.profit2023 != null;
   const profitTrend = hasFinancials ? [
-    { year: priorPeriodLabel, profit: division.profit2023 },
-    { year: currentPeriodLabel, profit: division.profit2024 },
+    { year: divisionPriorPeriodLabel, profit: division.profit2023 },
+    { year: divisionCurrentPeriodLabel, profit: division.profit2024 },
   ] : [];
 
   return (
@@ -487,7 +490,11 @@ export default function SegmentPage() {
               <p className="text-gray-600 mt-1">{division.ceo}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-gray-500">Operating Profit {currentPeriodLabel} — unverified record</p>
+              <p className="text-sm text-gray-500">
+                {hasSourceBackedPrudentialIncome
+                  ? "Adjusted operating income before income taxes (non-GAAP), FY2024"
+                  : `Operating Profit ${currentPeriodLabel} — unverified record`}
+              </p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
                 {formatFinancial(division.profit2024)}
               </p>
@@ -753,7 +760,12 @@ export default function SegmentPage() {
                     ...(divisionKpis.length > 0 ? [{ source: `${division.name} KPI Tracking`, reference: `${divisionKpis.length} KPIs monitored — performance metrics, targets, and trend analysis` }] : []),
                     ...(divisionOkrs.length > 0 ? [{ source: `${division.name} OKR Framework`, reference: `${divisionOkrs.length} strategic objectives with key results tracking` }] : []),
                     ...(segmentProjects.length > 0 ? [{ source: `${division.name} Project Portfolio`, reference: `${segmentProjects.length} active projects — status, milestones, and resource data` }] : []),
-                    ...(division.description ? [{ source: "Recorded division description — source document unverified", reference: division.description }] : []),
+                    ...(division.description ? [{
+                      source: hasSourceBackedPrudentialIncome
+                        ? "Prudential 2025 Annual Report, printed p.18"
+                        : "Recorded division description — source document unverified",
+                      reference: division.description,
+                    }] : []),
                   ];
               return dynamicSources.length > 0 ? (
               <Card className="bg-slate-50 border-slate-200">
@@ -956,7 +968,7 @@ export default function SegmentPage() {
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: '10px' }} />
                         <Bar dataKey={priorPeriodLabel} fill="var(--color-neutral-grey500)" name={priorPeriodLabel} />
-                        <Bar dataKey={currentPeriodLabel} fill="#059669" name={currentPeriodLabel} />
+                        <Bar dataKey={divisionCurrentPeriodLabel} fill="#059669" name={divisionCurrentPeriodLabel} />
                         <Bar dataKey="Target" fill="#10b981" name="Target" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -1051,7 +1063,7 @@ export default function SegmentPage() {
                               <Progress value={disclosed && hasTarget && progressPercent !== null ? Math.min(100, progressPercent) : 0} className="h-2" />
                             </div>
                             <div className="flex justify-between text-[10px] text-gray-400">
-                              <span>{currentPeriodLabel}: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
+                              <span>{divisionCurrentPeriodLabel}: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
                               <span>Target: {hasTarget ? formatKpiValue(kpi.target2025, kpi.unit) : 'No target'}</span>
                             </div>
                           </div>

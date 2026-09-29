@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { pgTable, text, varchar, timestamp, integer, real, boolean, jsonb, serial, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import type { UnverifiedRecordProvenance } from "./dataProvenance";
+import type { RecordProvenance, UnverifiedRecordProvenance } from "./dataProvenance";
 
 export * from "./models/auth";
 
@@ -76,7 +76,7 @@ export const insertDivisionSchema = createInsertSchema(divisions).omit({
 });
 
 export type InsertDivision = z.infer<typeof insertDivisionSchema>;
-export type Division = typeof divisions.$inferSelect & { profitProvenance?: UnverifiedRecordProvenance };
+export type Division = typeof divisions.$inferSelect & { profitProvenance?: RecordProvenance };
 
 // Division KPIs - Key Performance Indicators by division
 export const divisionKpis = pgTable("division_kpis", {

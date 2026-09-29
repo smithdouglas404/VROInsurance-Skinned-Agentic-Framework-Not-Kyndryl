@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { discloseLegacyKpi } from "@shared/dataProvenance";
+import type { RecordProvenance } from "@shared/dataProvenance";
 
 export interface Division {
   id: string;
@@ -8,6 +9,7 @@ export interface Division {
   ceo: string | null;
   profit2023: number | null;
   profit2024: number | null;
+  profitProvenance?: RecordProvenance;
   changePercent: number | null;
   description: string | null;
   color: string | null;
