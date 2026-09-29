@@ -79,3 +79,16 @@ public landing experience to remain usable without signing in.
 **How to apply:** Do not add a sitewide or home-page sign-in button by default.
 Keep role checks on protected APIs and provide sign-in only in the specific
 protected workflow that needs it.
+
+Every client must have its own tenant, and client data must remain separated
+across tenant boundaries. This applies to dashboards, research results, uploaded
+documents, derived records, and background jobs—not only the main portfolio rows.
+
+**Why:** The owner explicitly requires a separate tenant and data boundary for
+each client; cross-client disclosure or writes are not acceptable.
+
+**How to apply:** Resolve and validate the target tenant before each read, write,
+or background operation. Scope queries and mutations by that tenant, preserve
+the tenant identifier through async jobs, and treat active-dashboard selection
+as separate from tenant ownership. Report any active-dashboard change caused by
+an apply; it must never imply that client data has been merged.
