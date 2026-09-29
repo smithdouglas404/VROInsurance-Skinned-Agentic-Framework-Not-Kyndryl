@@ -108,8 +108,40 @@ export function validateTenantOnboardingSnapshot(snapshot: TenantOnboardingSnaps
 }
 
 /**
- * Read-only, tenant-scoped completion gate for white-label onboarding.
- * Throws one bounded aggregate error and never mutates tenant data.
+ * Activation only requires usable tenant identity and safe tenant-local links.
+ * Density and optional source coverage remain visible through the full
+ * completeness audit, but do not prevent a partially populated company from
+ * appearing in the app.
+ */
+export function validateTenantActivationSnapshot(snapshot: TenantOnboardingSnapshot): string[] {
+  const problems: string[] = [];
+  if (!snapshot.configExists) problems.push("white-label config does not exist");
+  if (snapshot.divisionCount < 1) problems.push(`divisions: ${snapshot.divisionCount}, require >=1`);
+  if (snapshot.projectCount < 1) problems.push(`projects: ${snapshot.projectCount}, require >=1`);
+
+  problems.push(...snapshot.corporateProblems.filter((problem) =>
+    /company overview rows:|white-label config company_name|company overview company_name/i.test(problem)
+  ));
+
+  const tenantBoundaryIssue = (problem: string) =>
+    /cross-tenant|mismatched|same-division hierarchy chain/i.test(problem);
+  for (const entityProblems of [
+    snapshot.leafDivisionProblems,
+    snapshot.projectProblems,
+    snapshot.featureProblems,
+    snapshot.storyProblems,
+    snapshot.hierarchyProblems,
+  ]) {
+    problems.push(...entityProblems.filter(tenantBoundaryIssue));
+  }
+
+  return [...new Set(problems)];
+}
+
+/**
+ * Read-only, tenant-scoped activation gate for white-label onboarding.
+ * Full density findings are logged as non-blocking warnings; broken tenant
+ * identity or cross-tenant links still block activation.
  */
 export async function assertTenantOnboardingComplete(configId: string): Promise<void> {
   if (!configId?.trim()) throw new Error("Onboarding completeness failed: configId is required");
@@ -279,10 +311,12 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
       FROM program_increments pi LEFT JOIN arts a ON a.id=pi.art_id AND a.config_id=${configId} WHERE pi.config_id=${configId}
        UNION ALL
        SELECT 'intervention', i.id, concat_ws('; ', CASE
-         WHEN p.id IS NULL AND coalesce(i.description,'') NOT LIKE '[scope:company]%'
-           AND coalesce(i.description,'') NOT LIKE '[scope:portfolio]%'
-           AND coalesce(i.description,'') NOT LIKE '[scope:unassigned; reason:insufficient-context]%'
-         THEN 'project missing/cross-tenant without explicit company or portfolio scope' END)
+          WHEN i.project_id IS NOT NULL AND p.id IS NULL
+            THEN 'project reference missing or cross-tenant'
+          WHEN i.project_id IS NULL AND coalesce(i.description,'') NOT LIKE '[scope:company]%'
+            AND coalesce(i.description,'') NOT LIKE '[scope:portfolio]%'
+            AND coalesce(i.description,'') NOT LIKE '[scope:unassigned; reason:insufficient-context]%'
+            THEN 'unassigned intervention lacks explicit scope' END)
        FROM interventions i
        LEFT JOIN projects p ON p.id=i.project_id AND p.config_id=${configId}
        WHERE i.config_id=${configId}
@@ -360,12 +394,20 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
     },
     hierarchyProblems: hierarchyRows.filter(nonempty).map((r) => `${r.kind} ${r.id}: ${r.problem}`),
   };
-  const problems = validateTenantOnboardingSnapshot(snapshot);
-  if (problems.length) {
-    const shown = problems.slice(0, 40);
-    const remainder = problems.length - shown.length;
+  const completenessFindings = validateTenantOnboardingSnapshot(snapshot);
+  if (completenessFindings.length) {
+    console.warn(
+      `[Onboarding] Activating ${configId} with ${completenessFindings.length} non-blocking completeness finding(s): ` +
+      completenessFindings.slice(0, 8).join(" | "),
+    );
+  }
+
+  const activationProblems = validateTenantActivationSnapshot(snapshot);
+  if (activationProblems.length) {
+    const shown = activationProblems.slice(0, 40);
+    const remainder = activationProblems.length - shown.length;
     throw new Error(
-      `Onboarding completeness failed for config ${configId}: ${problems.length} problem(s): ` +
+      `Onboarding activation safety failed for config ${configId}: ${activationProblems.length} problem(s): ` +
       shown.join(" | ") +
       (remainder > 0 ? ` | … ${remainder} more` : ""),
     );

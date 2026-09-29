@@ -3372,6 +3372,9 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(projectsTable).where(cfgFilter(projectsTable));
   await tx.delete(sprints).where(cfgFilter(sprints));
   await tx.delete(programIncrements).where(cfgFilter(programIncrements));
+  // Capabilities reference epics, so remove the child rows first during
+  // re-apply. Both deletes remain scoped to this configId.
+  await tx.delete(capabilities).where(cfgFilter(capabilities));
   await tx.delete(epics).where(cfgFilter(epics));
   await tx.delete(teams).where(cfgFilter(teams));
   await tx.delete(arts).where(cfgFilter(arts));
@@ -3389,7 +3392,6 @@ async function purgeConfigData(tx: any, configId: string): Promise<void> {
   await tx.delete(alerts).where(cfgFilter(alerts));
   await tx.delete(benchmarks).where(cfgFilter(benchmarks));
   await tx.delete(risks).where(cfgFilter(risks));
-  await tx.delete(capabilities).where(cfgFilter(capabilities));
   await tx.delete(researchJobs).where(cfgFilter(researchJobs));
   // Uploaded source documents are inputs, not derived dashboard data. Keep
   // them across apply/re-apply so grounded extraction can be run again.

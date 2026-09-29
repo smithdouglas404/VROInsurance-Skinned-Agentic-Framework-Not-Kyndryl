@@ -323,18 +323,22 @@ These are real wizard behaviours that the operator should expect — they are no
 
 ---
 
-## 12. Completeness bar (definition of done — DENSITY, not just existence)
+## 12. Completeness bar (full-onboarding quality target — DENSITY, not just existence)
 
 > **Why this section exists.** The §7 acceptance checks only verify that every
 > table has *at least one* row (every division has ≥1 KPI/OKR/risk, every project
 > has a division). That lets a tenant "pass" while still being half-empty compared
-> to the flagship demos. **A new tenant is not done until it matches the DENSITY of
-> the reference tenants.** This is non-negotiable: every current and future company
-> must be brought to these levels.
+> to the flagship demos. This section defines when a tenant is **fully onboarded**;
+> it is not a prerequisite for making a safely-scoped, partially populated tenant
+> visible in the app. Activation still requires a valid company identity and
+> tenant-local data links. Missing density is reported as a quality gap, not a reason
+> to keep the entire company hidden.
 
 ### Automatic enforcement (you no longer hand-backfill)
 
-**This bar is now enforced automatically on every apply.**
+**The deterministic depth fill runs automatically on every apply.** The full density
+audit remains the quality target; activation is allowed with partial coverage when
+the tenant identity and cross-tenant link checks pass.
 `ensureTenantDensity(configId)` (`server/whiteLabelDensity.ts`) runs as the final,
 non-blocking step of `enrichWhiteLabelData()` — the single apply-time entry point
 shared by the wizard apply (Phase Final), every re-apply, and the doc-grounding
@@ -473,6 +477,6 @@ UNION ALL SELECT 'division_kpis',       (SELECT count(*) FROM division_kpis     
 ORDER BY t;
 ```
 
-An onboarding (or a remediation of an existing tenant) is **done** only when every
-row of this audit meets its rule. If a tenant falls short, the fix is to re-run the
-seed depth — not to lower the bar.
+An onboarding is **fully complete** only when every row of this audit meets its
+rule. A tenant may be activated before then; show the measured gaps honestly and do
+not invent company-reported facts to fill them.

@@ -11,7 +11,10 @@ export default function Home() {
   const config = useCompanyConfig();
 
   const heroImage = config.heroImageUrl || defaultHeroImage;
-  const tagline = config.tagline || "Enterprise Portfolio Agentic Framework";
+  const configuredTagline = config.tagline?.trim();
+  const tagline = configuredTagline && !/^(?:<\s*unknown\s*>|unknown|n\/a|tbd|to be determined)$/i.test(configuredTagline)
+    ? configuredTagline
+    : "Enterprise Portfolio Agentic Framework";
   const primaryColor = 'var(--color-brand-primary)';
   const accentColor = 'var(--color-brand-accent)';
 
