@@ -243,7 +243,9 @@ async function seedDashboardMetrics(): Promise<void> {
   const cfgId = await getActiveConfigId();
   const allMetrics = [...DASHBOARD_METRICS.vro, ...DASHBOARD_METRICS.pmo];
   for (const m of allMetrics) {
-    const existing = await db.select().from(vroMetrics).where(and(eq(vroMetrics.configId, cfgId), eq(vroMetrics.metricKey, m.metricKey))).limit(1);
+    // metric_key is globally unique in the persisted table; including configId
+    // here misses a row owned by another tenant and makes the insert fail.
+    const existing = await db.select().from(vroMetrics).where(eq(vroMetrics.metricKey, m.metricKey)).limit(1);
     if (existing.length === 0) {
       await db.insert(vroMetrics).values({
         metricKey: m.metricKey,
@@ -256,7 +258,7 @@ async function seedDashboardMetrics(): Promise<void> {
         category: m.category,
         sortOrder: m.sortOrder,
         isActive: true,
-      });
+      }).onConflictDoNothing();
     }
   }
 }

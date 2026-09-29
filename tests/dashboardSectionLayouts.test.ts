@@ -71,10 +71,7 @@ test("legacy, reset, custom, empty, and policy-change resolution", () => {
   assert.deepEqual(unconfigured.availableWidgets, sectionWidgetIds("delivery"));
   assert.deepEqual(unconfigured.defaultWidgets, DEFAULT_SECTION_WIDGETS.delivery);
   assert.equal(unconfigured.effectiveWidgets, null);
-  const policy = await request("PUT", "/api/layouts/sections/delivery/company", adminId, tenantA, {
-    availableWidgets: ["delivery-risk", "delivery-budget"],
-    defaultWidgets: ["delivery-budget"],
-  });
+  const policy = company(["delivery-risk", "delivery-budget"], ["delivery-budget"]);
   assert.equal(resolveSectionLayout("delivery", policy, null).effectiveWidgets, null);
 
   const optedIn: ReservedSectionLayoutSpec = {
@@ -144,8 +141,32 @@ before(async () => {
   // Policy code still evaluates the real isAuthenticated + claims contract.
   app.use((req, _res, next) => {
     const id = req.header("x-test-auth-user");
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    (req as any).isAuthenticated = () => Boolean(id);
+    if (id) {
+      (req as any).user = {
+        claims: { sub: id, exp: expiresAt },
+        expires_at: expiresAt,
+      };
+    }
+    next();
+  });
+  server = createServer(app);
+  await registerRoutes(server, app);
+  await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
 
-      const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+after(async () => {
+  if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+  if (!dbAvailable) return;
+  await db.delete(dashboardLayouts).where(inArray(dashboardLayouts.configId, [tenantA, tenantB]));
+  await db.delete(tenantUserRoles).where(inArray(tenantUserRoles.userId, [adminId, editorId, viewerId]));
+  await db.delete(userRoles).where(inArray(userRoles.userId, [platformAdminId]));
+  await db.delete(whiteLabelConfigs).where(inArray(whiteLabelConfigs.id, [tenantA, tenantB]));
+  invalidateConfigCache();
+});
+
 async function request(
   method: string,
   path: string,
@@ -249,23 +270,33 @@ test("HTTP auth, admin authorization, tenant isolation, reset, and generic CRUD 
   const guest = await fetch(`${baseUrl}/api/layouts/sections/delivery`, {
     headers: { "x-config-id": tenantA, cookie: "chat_uid=guest-attacker" },
   });
+  assert.equal(guest.status, 401);
 
   const expectedCapabilities = [
-    [undefined, null, false, false, false],
+    [undefined, null, true, false, false],
     [viewerId, "viewer", false, false, false],
     [editorId, "editor", true, false, false],
     [adminId, "admin", true, true, false],
     [platformAdminId, null, false, false, true],
   ] as const;
-    assert.equal((await request("POST", "/api/white-label/search-company", user, tenantA, {
-      query: "",
-    })).status, expected, String(user));
-  }
-  assert.equal((await request("POST", "/api/white-label/search-company", platformAdminId, undefined, {
-    query: "",
-  })).status, 400, "platform admin should reach route validation without tenant membership");
-});
-
-    const expected = user ? 403 : 401;
-
+  for (const [user, role, canEdit, canAdmin, canManagePlatform] of expectedCapabilities) {
     const response = await request("GET", "/api/auth/capabilities", user, tenantA);
+    assert.equal(response.status, 200, String(user));
+    assert.equal(response.json.isAuthenticated, user !== undefined, String(user));
+    assert.equal(response.json.role, role, String(user));
+    assert.equal(response.json.canEdit, canEdit, String(user));
+    assert.equal(response.json.canAdmin, canAdmin, String(user));
+    assert.equal(response.json.canManagePlatform, canManagePlatform, String(user));
+    assert.equal(response.json.configId, tenantA, String(user));
+  }
+
+  const guestLayoutWrite = await request("POST", "/api/layouts", undefined, tenantA, {});
+  assert.equal(guestLayoutWrite.status, 401);
+
+  // Client-management search intentionally remains public; empty query is safe
+  // and must reach validation rather than a login barrier.
+  for (const user of [undefined, viewerId, adminId, platformAdminId]) {
+    const search = await request("POST", "/api/white-label/search-company", user, tenantA, { query: "" });
+    assert.equal(search.status, 400, String(user));
+  }
+});

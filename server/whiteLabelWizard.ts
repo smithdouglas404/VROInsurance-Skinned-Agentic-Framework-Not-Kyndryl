@@ -4090,7 +4090,14 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
           const featLead = proj.features?.[0]?.name ? `${scopedDivisionName || ''} Feature Lead`.trim() : "Project Manager";
           return [owner, divLabel, featLead];
         })()),
-        epicId: matchedArt ? `${configId}-epic-${proj.id}` : null,
+        // Only link to an epic that will actually be inserted from grounded
+        // research data. Otherwise the onboarding completeness pass creates a
+        // project-owned epic; a speculative ID fails tenant-reference checks.
+        epicId: matchedArt && research.epicsData?.some(
+          (epic) => `${configId}-${epic.id}` === `${configId}-epic-${proj.id}`,
+        )
+          ? `${configId}-epic-${proj.id}`
+          : null,
         epicName: proj.features?.[0]?.name || `${proj.name} Epic`,
         businessUnitId: scopedDivisionId,
         aiRecommendation: projStatus === "at-risk" ? `Consider reallocating resources to accelerate ${proj.name}. Current trajectory suggests timeline risk.`
