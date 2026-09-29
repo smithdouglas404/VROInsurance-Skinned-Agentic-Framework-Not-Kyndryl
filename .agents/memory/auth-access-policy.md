@@ -68,3 +68,14 @@ accepted public dashboard changes and AI usage subject to request limits.
 **How to apply:** Keep the exception limited to client-dashboard workflows.
 The current rate-limit counters are process-local, so use shared storage before
 scaling the service to multiple server processes.
+
+Keep the public home page free of a generic sign-in call-to-action. Public
+browsing should not imply that an account is required; retain authorization for
+protected editing and administration at those actions.
+
+**Why:** The owner did not request a home-page login entry point and expects the
+public landing experience to remain usable without signing in.
+
+**How to apply:** Do not add a sitewide or home-page sign-in button by default.
+Keep role checks on protected APIs and provide sign-in only in the specific
+protected workflow that needs it.
