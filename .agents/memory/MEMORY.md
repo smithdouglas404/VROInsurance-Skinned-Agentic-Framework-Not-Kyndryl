@@ -23,7 +23,7 @@
 - [Delivery budget scope](delivery-budget-scope.md) — mixed project budget units require per-project ratios until currency and scale are reconciled; label averages explicitly.
 - [Browser verification](browser-verification.md) — activate tabs with real pointer events and wait for query-backed content, not just mounted containers.
 - [Publish verification](publish-verification.md) — a successful data copy can coexist with a startup crash; type-check production builds and verify data separately from live app health.
-- [Document analysis recovery](document-analysis-recovery.md) — checkpoint paid scan results; reconnect only polls, while ambiguous server interruption requires explicit retry.
+- [Document analysis recovery](document-analysis-recovery.md) — checkpoint paid outputs, bind reuse to the exact document snapshot, and keep server-exit retries explicit.
 - [Chat evidence disclosure](chat-evidence-disclosure.md) — keep successful tool traces optional and collapsed, but progress and errors visible outside the disclosure.
 - [Segment strategy evidence](segment-strategy-evidence.md) — replace Pacific Life overviews with evidence-backed strategy, retaining KPIs and periods without duplicating the old block.
 - [Opt-in dashboard customization](dashboard-customization.md) — company defaults must not rearrange untouched demos; demo access is not authentication for personal or admin saves.

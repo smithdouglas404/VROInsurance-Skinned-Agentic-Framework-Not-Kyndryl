@@ -50,8 +50,9 @@ function createIpRateLimiter({ limit, windowMs, message, now = Date.now }: IpRat
 function isBillableAiRequest(req: Request): boolean {
   if (req.method !== "POST") return false;
   const path = (req.originalUrl || req.path).split("?")[0].replace(/\/+$/, "").toLowerCase();
+  // A document retry resumes an authenticated, immutable job snapshot; it is
+  // not a new public research request and should not consume another AI-start slot.
   return /^\/api\/white-label\/(?:search-company|research|research-jobs|rerun-research|upload-documents)$/.test(path) ||
-    /^\/api\/white-label\/document-analysis\/[^/]+\/retry$/.test(path) ||
     /^\/api\/white-label\/extract-grounded\/[^/]+$/.test(path);
 }
 

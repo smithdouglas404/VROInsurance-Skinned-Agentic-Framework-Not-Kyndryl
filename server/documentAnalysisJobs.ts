@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { analyzeUploadedDocuments, applyWhiteLabel } from "./whiteLabelWizard";
 import {
   carryOverDeckFacts,
+  documentSnapshotHash,
   extractGroundedFacts,
   getGroundedFacts,
   saveGroundedFacts,
@@ -89,6 +90,40 @@ function fingerprint(docs: Array<{ id?: string; filename: string; text: string }
     triggerReapply,
     documents: docs.map(d => ({ id: d.id || null, filename: d.filename, text: d.text })),
   })).digest("hex");
+}
+
+function sameDocumentSnapshot(
+  first: Array<{ filename: string; text: string }>,
+  second: Array<{ filename: string; text: string }>,
+): boolean {
+  return first.length === second.length &&
+    documentSnapshotHash(first) === documentSnapshotHash(second);
+}
+
+function groundedFactsMatchSnapshot(
+  facts: any,
+  docs: Array<{ filename: string; text: string }>,
+  currentUploads: Array<{ filename: string; uploaded_at: Date | string }>,
+): boolean {
+  if (!facts || !Array.isArray(facts.documents) || typeof facts.extractedAt !== "string") return false;
+  const names = (values: string[]) => [...values].sort();
+  if (JSON.stringify(names(facts.documents)) !== JSON.stringify(names(docs.map(doc => doc.filename)))) {
+    return false;
+  }
+  const currentSnapshotHash = documentSnapshotHash(docs);
+  if (typeof facts.documentSnapshotHash === "string") {
+    return facts.documentSnapshotHash === currentSnapshotHash;
+  }
+
+  // Older grounded-facts rows predate content hashes. Normal upload/replacement
+  // routes always advance uploaded_at, so the matching file list plus a fresh
+  // extraction timestamp is the compatibility check for those existing rows.
+  const extractedAt = Date.parse(facts.extractedAt);
+  const uploadTimes = currentUploads.map(doc =>
+    Date.parse(doc.uploaded_at instanceof Date ? doc.uploaded_at.toISOString() : String(doc.uploaded_at)),
+  );
+  if (!Number.isFinite(extractedAt) || uploadTimes.some(value => !Number.isFinite(value))) return false;
+  return extractedAt >= Math.max(...uploadTimes);
 }
 
 async function proposedFingerprint(client: PoolClient, configId: string,
@@ -377,27 +412,82 @@ async function runClaimedJob(row: DbJob): Promise<void> {
   const config = configResult.rows[0];
   if (!config) throw new Error("Company setup was deleted.");
   const filesResult = await pool.query(
-    "SELECT filename,text FROM uploaded_document_files WHERE config_id=$1 ORDER BY uploaded_at,id",
+    "SELECT filename,text,uploaded_at FROM uploaded_document_files WHERE config_id=$1 ORDER BY uploaded_at,id",
     [row.config_id],
   );
+  const currentUploads = filesResult.rows as Array<{
+    filename: string;
+    text: string;
+    uploaded_at: Date | string;
+  }>;
   // A job owns an immutable source snapshot. Explicit retry must never analyze
   // a later upload (or silently omit a source deleted outside guarded routes).
   const docs = payload.sourceDocuments
-    || filesResult.rows as Array<{ filename: string; text: string }>;
+    || currentUploads;
 
+  if (!cp.groundedFacts) {
+    await patchJob(row.id, { phase: "extracting-grounded-facts", progress: 10 });
+    const previous = await dependencies.getGroundedFacts(row.config_id);
+    const snapshotIsCurrent = sameDocumentSnapshot(docs, currentUploads);
+    if (previous && snapshotIsCurrent && groundedFactsMatchSnapshot(previous, docs, currentUploads)) {
+      const snapshotHash = documentSnapshotHash(docs);
+      cp.groundedFacts = { ...previous, documentSnapshotHash: snapshotHash };
+      // Upgrade legacy rows without repeating extraction; subsequent retries
+      // can then require an exact content-hash match.
+      cp.groundingSaved = previous.documentSnapshotHash === snapshotHash;
+      console.log(`[DocumentAnalysis] Reusing grounded facts for the unchanged ${docs.length}-document snapshot`);
+      await patchJob(row.id, { checkpoints: cp, progress: 65 });
+    } else {
+      cp.groundWindows ||= {};
+      // documentGrounding's optional checkpoint contract is intentionally
+      // duck-typed until older deployments have picked up that third argument.
+      // Each save is a jsonb_set update rather than a read/replace write, so
+      // concurrently settled extraction windows cannot overwrite one another.
+      const groundingOptions = {
+        loadCheckpoint: async (key: string) => cp.groundWindows?.[key],
+        saveCheckpoint: async (key: string, value: unknown) => {
+          cp.groundWindows[key] = value;
+          await pool.query(`UPDATE document_analysis_jobs SET checkpoints =
+            jsonb_set(checkpoints, ARRAY['groundWindows',$2]::text[], $3::jsonb, true),
+            updated_at=now() WHERE id=$1`, [row.id, key, JSON.stringify(value)]);
+        },
+        onProgress: async (completed: number, total: number) => {
+          await patchJob(row.id, {
+            phase: "extracting-grounded-facts",
+            progress: 10 + Math.floor((total ? completed / total : 1) * 50),
+          });
+        },
+      };
+      cp.groundedFacts = await dependencies.extractGroundedFacts(
+        config.company_name, docs, groundingOptions,
+      );
+      dependencies.carryOverDeckFacts(previous, cp.groundedFacts);
+      // Persist the expensive extraction before its DB save. A retry can safely
+      // repeat only saveGroundedFacts if that write was the point of failure.
+      await patchJob(row.id, { checkpoints: cp, progress: 65 });
+    }
+  }
+  if (!cp.groundingSaved) {
+    await patchJob(row.id, { phase: "saving-grounded-facts", progress: 68 });
+    await dependencies.saveGroundedFacts(row.config_id, cp.groundedFacts);
+    cp.groundingSaved = true;
+    await patchJob(row.id, { checkpoints: cp });
+  }
   if (!cp.analysis) {
-    await patchJob(row.id, { phase: "analyzing", progress: 10 });
+    await patchJob(row.id, { phase: "analyzing", progress: 74 });
     const existing = JSON.parse(config.ai_research_data || "{}");
-    cp.analysis = await dependencies.analyzeUploadedDocuments(config.company_name, existing, docs);
+    cp.analysis = await dependencies.analyzeUploadedDocuments(
+      config.company_name, existing, docs, cp.groundedFacts,
+    );
     if (!cp.analysis.updatedResearch || !Array.isArray(cp.analysis.updatedResearch.divisions)
       || !Array.isArray(cp.analysis.updatedResearch.projects)) {
       throw new Error("The report analysis did not return a complete company structure.");
     }
     cp.analysis.updatedResearch.companyName = config.company_name;
-    await patchJob(row.id, { checkpoints: cp, progress: 35 });
+    await patchJob(row.id, { checkpoints: cp, progress: 82 });
   }
   if (!cp.researchSaved) {
-    await patchJob(row.id, { phase: "saving-research", progress: 40 });
+    await patchJob(row.id, { phase: "saving-research", progress: 84 });
     await pool.query(`UPDATE white_label_configs SET ai_research_data=$2,
       status=CASE WHEN status='document-draft' THEN 'researched' ELSE status END,
       uploaded_documents=$3, updated_at=now() WHERE id=$1`, [
@@ -407,45 +497,8 @@ async function runClaimedJob(row: DbJob): Promise<void> {
     cp.researchSaved = true;
     await patchJob(row.id, { checkpoints: cp });
   }
-  if (!cp.groundedFacts) {
-    await patchJob(row.id, { phase: "extracting-grounded-facts", progress: 50 });
-    const previous = await dependencies.getGroundedFacts(row.config_id);
-    cp.groundWindows ||= {};
-    // documentGrounding's optional checkpoint contract is intentionally
-    // duck-typed until older deployments have picked up that third argument.
-    // Each save is a jsonb_set update rather than a read/replace write, so
-    // concurrently settled extraction windows cannot overwrite one another.
-    const groundingOptions = {
-      loadCheckpoint: async (key: string) => cp.groundWindows?.[key],
-      saveCheckpoint: async (key: string, value: unknown) => {
-        cp.groundWindows[key] = value;
-        await pool.query(`UPDATE document_analysis_jobs SET checkpoints =
-          jsonb_set(checkpoints, ARRAY['groundWindows',$2]::text[], $3::jsonb, true),
-          updated_at=now() WHERE id=$1`, [row.id, key, JSON.stringify(value)]);
-      },
-      onProgress: async (completed: number, total: number) => {
-        await patchJob(row.id, {
-          phase: "extracting-grounded-facts",
-          progress: 50 + Math.floor((total ? completed / total : 1) * 15),
-        });
-      },
-    };
-    cp.groundedFacts = await dependencies.extractGroundedFacts(
-      config.company_name, docs, groundingOptions,
-    );
-    dependencies.carryOverDeckFacts(previous, cp.groundedFacts);
-    // Persist the expensive extraction before its DB save. A retry can safely
-    // repeat only saveGroundedFacts if that write was the point of failure.
-    await patchJob(row.id, { checkpoints: cp, progress: 65 });
-  }
-  if (!cp.groundingSaved) {
-    await patchJob(row.id, { phase: "saving-grounded-facts", progress: 70 });
-    await dependencies.saveGroundedFacts(row.config_id, cp.groundedFacts);
-    cp.groundingSaved = true;
-    await patchJob(row.id, { checkpoints: cp });
-  }
   if (!cp.qbrComplete) {
-    await patchJob(row.id, { phase: "refreshing-qbr", progress: 78 });
+    await patchJob(row.id, { phase: "refreshing-qbr", progress: 88 });
     for (const doc of payload.newlyParsed) {
       if (!doc.slides?.length || !dependencies.isQbrStyleDeck(doc.filename, doc.text)) continue;
       try {
@@ -460,7 +513,7 @@ async function runClaimedJob(row: DbJob): Promise<void> {
     await patchJob(row.id, { checkpoints: cp });
   }
   if (!cp.reapplyComplete) {
-    await patchJob(row.id, { phase: "reapplying", progress: 90 });
+    await patchJob(row.id, { phase: "reapplying", progress: 94 });
     if (config.applied_at && payload.triggerReapply) {
       try {
         cp.reapplyResult = await safeAutoReapply(row.config_id);

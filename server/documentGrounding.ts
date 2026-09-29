@@ -2,6 +2,7 @@ import { generateObject } from "ai";
 import { getAnthropic } from "./aiModels";
 import { z } from "zod";
 import { db } from "./db";
+import { createHash } from "node:crypto";
 import {
   whiteLabelConfigs,
   policies,
@@ -25,6 +26,7 @@ export interface GroundedFacts {
   source: string;
   extractedAt: string;
   documents: string[];
+  documentSnapshotHash?: string;
   executives: Array<{
     title: string;
     name: string;
@@ -430,6 +432,13 @@ const GroupSegmentSchema = z.object({
   initiatives: z.array(InitiativeSchema),
 });
 
+export function documentSnapshotHash(documents: Array<{ filename: string; text: string }>): string {
+  const signatures = documents
+    .map(document => `${document.filename}\0${createHash("sha256").update(document.text).digest("hex")}`)
+    .sort();
+  return createHash("sha256").update(signatures.join("\n")).digest("hex");
+}
+
 export async function extractGroundedFacts(
   companyName: string,
   documentTexts: Array<{ filename: string; text: string }>,
@@ -603,6 +612,7 @@ Only extract facts EXPLICITLY stated in THIS window of the document. If this win
     source: documentTexts.map((d) => d.filename).join(", "),
     extractedAt: new Date().toISOString(),
     documents: documentTexts.map((d) => d.filename),
+    documentSnapshotHash: documentSnapshotHash(documentTexts),
     executives: profile.executives,
     companyFacts: profile.companyFacts,
     financialKpis: financial.financialKpis,

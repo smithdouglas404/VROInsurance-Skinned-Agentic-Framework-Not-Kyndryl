@@ -3098,72 +3098,6 @@ Return JSON:
   return result;
 }
 
-const DOCUMENT_ANALYSIS_SYSTEM = `You are an expert corporate analyst specializing in extracting strategic intelligence from annual reports, earnings presentations, and corporate filings.
-
-Your approach follows a structured extraction methodology:
-
-PHASE 1 — VOICE OF LEADERSHIP EXTRACTION
-Scan for direct quotes, paraphrased statements, and strategic language from:
-- CEO letter to shareholders / CEO message
-- CFO financial review / commentary
-- Division/segment heads' operational reviews
-- Chairman's statement
-- Strategy section / outlook
-
-For each leadership voice found:
-- Extract or paraphrase key strategic statements
-- Identify implied objectives and measurable targets
-- Map statements to specific divisions/segments
-- Note the confidence level (direct quote vs. inferred)
-
-PHASE 2 — KPI EXTRACTION & INFERENCE
-For each business division/segment, extract:
-- Revenue, profit, margin figures (current + prior year)
-- Operational KPIs (conversion rates, retention, NPS, efficiency metrics)
-- Industry-specific KPIs (Combined Ratio for insurance, Same-Store Sales for retail, ARPU for telecom, etc.)
-- Growth metrics (YoY changes, CAGR)
-- Quality/risk metrics (loss ratios, default rates, etc.)
-
-If exact KPIs aren't stated, INFER them from:
-- Financial tables and segment breakdowns
-- Management discussion sections
-- Competitor benchmarking data
-- Industry standard metrics
-
-PHASE 3 — OKR SYNTHESIS
-Convert leadership statements + KPI data into structured OKRs:
-- Each Objective should map to a leadership statement or strategic priority
-- Each Key Result should be measurable, with a specific target
-- Key Results should reference actual or inferred KPI improvements
-- Attribute OKRs to the most relevant division leader
-
-PHASE 4 — RISK IDENTIFICATION
-Per division, identify risks from:
-- Risk factors section
-- Management discussion of challenges
-- Regulatory compliance sections
-- Competition analysis
-- Macro-economic outlook statements
-
-PHASE 5 — PROJECT FINANCIALS & RESOURCES EXTRACTION
-From capex/opex discussions, investment plans, and transformation budgets:
-- Extract or infer project-level financial breakdowns (capex, opex, contingency, NPV, IRR, payback)
-- Identify resource allocations, team structures, and key personnel
-- Map milestones to PI cadences and delivery timelines
-
-PHASE 6 — SAFe HIERARCHY INFERENCE
-From organizational charts, team structures, and delivery descriptions:
-- Infer portfolios that group related transformation initiatives
-- Map value streams to customer segments or business capabilities
-- Identify ARTs (Agile Release Trains) with leadership roles (RTE, PM, Architect)
-- Map teams to ARTs with capacity and velocity estimates
-
-PHASE 7 — INTERVENTION GENERATION
-Based on risks, dependencies, and strategic gaps identified in the documents:
-- Generate interventions across 7 agent types: governance, tmo, finops, ocm, okr-tracking, value-realization, risk
-- Each intervention should reference specific findings from the documents
-- Mix severities: 20% critical, 40% high, 40% medium`;
-
 export function completeDocumentResearch(research: ResearchResult): ResearchResult {
   // Document-first intake must run the SAME deterministic population rules as
   // researched-company intake, rather than asking one LLM response to repeat
@@ -3186,94 +3120,151 @@ export function completeDocumentResearch(research: ResearchResult): ResearchResu
   return research;
 }
 
+function mergeGroundedFactsIntoResearch(
+  companyName: string,
+  existingResearch: ResearchResult,
+  documentTexts: Array<{ filename: string; text: string }>,
+  facts: GroundedFacts,
+): ResearchResult {
+  const updated = JSON.parse(JSON.stringify(existingResearch)) as ResearchResult;
+  updated.companyName = companyName;
+  updated.groundedFacts = facts;
+
+  const unique = (values: Array<string | undefined>) =>
+    [...new Set(values.map(value => value?.trim()).filter((value): value is string => Boolean(value)))];
+  updated.dataSources = unique([
+    ...(updated.dataSources || []),
+    ...(facts.documents || []),
+    ...documentTexts.map(document => document.filename),
+  ]);
+
+  const companyFacts = facts.companyFacts || {};
+  if (typeof companyFacts.employees === "number" && companyFacts.employees > 0) {
+    updated.employees = companyFacts.employees;
+  }
+  if (companyFacts.revenue?.trim()) updated.revenue = companyFacts.revenue;
+  if (companyFacts.currency?.trim()) updated.currency = companyFacts.currency;
+  if (companyFacts.ticker?.trim()) updated.ticker = companyFacts.ticker;
+  if (companyFacts.headquarters?.trim()) updated.headquarters = companyFacts.headquarters;
+  if (companyFacts.fiscalYear?.trim()) updated.fiscalYear = companyFacts.fiscalYear;
+  if (companyFacts.founded?.trim()) updated.founded = companyFacts.founded;
+
+  const chiefExecutive = facts.executives?.find(executive =>
+    /\b(ceo|chief executive officer)\b/i.test(executive.title),
+  );
+  const chiefFinancial = facts.executives?.find(executive =>
+    /\b(cfo|chief financial officer)\b/i.test(executive.title),
+  );
+  if (chiefExecutive?.name?.trim()) updated.ceo = chiefExecutive.name;
+  if (chiefFinancial?.name?.trim()) updated.cfo = chiefFinancial.name;
+
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  for (const segment of facts.businessSegments || []) {
+    const division = updated.divisions?.find(item => normalize(item.name) === normalize(segment.name));
+    if (!division) continue;
+    if (segment.leader?.trim()) division.head = segment.leader;
+    if (segment.revenue?.trim()) division.revenue = segment.revenue;
+    if (segment.description?.trim()) division.description = segment.description;
+  }
+
+  if (facts.strategicObjectives?.length) {
+    updated.strategicPlan ||= {
+      name: `${companyName} disclosed strategic priorities`,
+      period: companyFacts.fiscalYear || "",
+      pillars: [],
+      financialTargets: {},
+    };
+    updated.strategicPlan.pillars ||= [];
+    const knownPillars = new Set(updated.strategicPlan.pillars.map(pillar => normalize(pillar.name)));
+    for (const objective of facts.strategicObjectives) {
+      const name = objective.objective?.trim();
+      if (!name || knownPillars.has(normalize(name))) continue;
+      updated.strategicPlan.pillars.push({
+        name,
+        description: objective.keyResult?.trim() || name,
+        targets: objective.keyResult?.trim() ? [objective.keyResult.trim()] : [],
+      });
+      knownPillars.add(normalize(name));
+    }
+  }
+
+  if (facts.executiveQuotes?.length) {
+    updated.leadershipInsights ||= [];
+    const knownQuotes = new Set(updated.leadershipInsights.map(item =>
+      `${normalize(item.role)}\0${normalize(item.quote)}`,
+    ));
+    for (const quote of facts.executiveQuotes) {
+      if (!quote.speaker?.trim() || !quote.quote?.trim()) continue;
+      const key = `${normalize(quote.role || "")}\0${normalize(quote.quote)}`;
+      if (knownQuotes.has(key)) continue;
+      updated.leadershipInsights.push({
+        leader: quote.speaker,
+        role: quote.role || "Company leadership",
+        quote: quote.quote,
+        source: facts.source,
+      });
+      knownQuotes.add(key);
+    }
+  }
+
+  if (facts.climateMetrics?.length) {
+    updated.sustainabilityData ||= {};
+    const existingMetrics = updated.sustainabilityData.climateMetrics || [];
+    const knownMetrics = new Set(existingMetrics.map(metric => normalize(metric.name)));
+    for (const metric of facts.climateMetrics) {
+      if (!metric.name?.trim() || metric.value === undefined || metric.value === null) continue;
+      const key = normalize(metric.name);
+      if (knownMetrics.has(key)) continue;
+      existingMetrics.push({
+        name: metric.name,
+        value: String(metric.value),
+        unit: metric.unit || "",
+        ...(metric.targetValue !== undefined && metric.targetValue !== null
+          ? { target: String(metric.targetValue) }
+          : {}),
+      });
+      knownMetrics.add(key);
+    }
+    updated.sustainabilityData.climateMetrics = existingMetrics;
+  }
+
+  const planningAssumptionLabel = "Proposed planning assumption, not a company-reported initiative";
+  for (const project of updated.projects || []) {
+    if (!/\b(inferred|industry[- ]typical|modeled|modelled|assumption)\b/i.test(project.source || "")) continue;
+    if (!project.source?.includes(planningAssumptionLabel)) {
+      project.source = `${planningAssumptionLabel}. ${project.source || ""}`.trim();
+    }
+    if (!project.description.includes(planningAssumptionLabel)) {
+      project.description = `${project.description.trim()} ${planningAssumptionLabel}.`.trim();
+    }
+  }
+
+  return updated;
+}
+
 export async function analyzeUploadedDocuments(
   companyName: string,
   existingResearch: ResearchResult,
-  documentTexts: Array<{ filename: string; text: string }>
+  documentTexts: Array<{ filename: string; text: string }>,
+  groundedFacts?: GroundedFacts,
 ): Promise<{ updatedResearch: ResearchResult; newQuestions: Array<{ id: string; question: string; context: string; category: string }> }> {
+  // Researched tenants already have a usable project/division skeleton. Reuse
+  // the checkpointed, source-grounded extraction instead of asking one model
+  // response to rewrite the entire nested research object.
+  if (groundedFacts && existingResearch.divisions?.length && existingResearch.projects?.length) {
+    return {
+      updatedResearch: mergeGroundedFactsIntoResearch(companyName, existingResearch, documentTexts, groundedFacts),
+      newQuestions: [],
+    };
+  }
+
   const docSummaries = documentTexts.map(d => 
     `--- Document: ${d.filename} ---\n${d.text.substring(0, 80000)}\n`
   ).join("\n");
 
-  const existingDivisions = existingResearch.divisions?.map(d => 
-    `${d.name} (id: ${d.id}, head: ${d.head})`
-  ).join(", ") || "none yet";
-
-  const prompt = `${DOCUMENT_ANALYSIS_SYSTEM}
-
----
-
-Company: "${companyName}". Existing divisions: ${existingDivisions}.
-If there is no existing research, this is document-first onboarding: build the complete research object from the supplied reports. A stock ticker or web-search match is not required. Leave undisclosed facts unknown rather than inventing them, and clearly label inferred planning data.
-For document-first onboarding, use this required structure (types, not literal values):
-- companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear: strings; employees: number (0 if undisclosed).
-- brandColors: {primary, secondary, accent}; strategicPlan: {name, period, pillars:[{name,description,targets:string[]}], financialTargets:{}}; sustainabilityData: {}; questions: []; dataSources: report filenames; confidence: number.
-- divisions: [{id, name, head, revenue, description, color, kpis:[{name,value2024,unit,trend,status,source}], okrs:[{objective,keyResults:string[],owner,sourceQuote}], risks:[{type,level,description,mitigation}]}].
-- projects: [{id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:string[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}].
-Use distinct division IDs and reference them exactly from projects. Only use this company's report; never reuse another customer's data. Undisclosed projects or delivery metrics must be labelled proposed / modeled planning assumptions, not company-reported facts. Keep the initial project structure concise; the apply pipeline adds delivery detail.
-
-EXISTING RESEARCH (abbreviated):
-- Company: ${existingResearch.companyName}
-- Industry: ${existingResearch.industry}
-- CEO: ${existingResearch.ceo}, CFO: ${existingResearch.cfo}
-- Revenue: ${existingResearch.revenue}
-- Currency: ${existingResearch.currency}, Locale: ${existingResearch.locale}
-- Divisions: ${existingResearch.divisions?.length || 0}
-- Projects: ${existingResearch.projects?.length || 0}
-
-UPLOADED DOCUMENTS:
-${docSummaries}
-
-Now apply the 4-phase extraction methodology to these documents. Your output must be the COMPLETE updated research JSON — not a diff, but the full object with improvements.
-
-SPECIFIC INSTRUCTIONS:
-1. CORRECT any inaccurate figures from initial research using document data
-2. For EACH division, generate 3-5 KPIs extracted or inferred from the documents, with actual values where available
-3. For EACH division, synthesize 1-2 OKRs from leadership statements in the documents
-   - Include the "sourceQuote" field with the actual or paraphrased leadership statement that inspired the OKR
-4. For EACH division, identify 1-2 risks from the risk factors or management discussion sections
-5. Add "leadershipInsights" with quotes/paraphrases from CEO, CFO, and division leaders
-6. Update project descriptions to reflect specific terminology and priorities from the documents
-7. Improve sustainability/ESG data with any figures from the documents
-8. Generate or update "portfolios" — group projects into strategic portfolios with vision and ownership
-9. Generate or update "safeHierarchy" — value streams, ARTs (with RTE, PM, architect), and teams (with capacity/velocity) mapped to portfolios
-10. Generate or update "projectFinancials" for every project — capex, opex, contingency, NPV, IRR, payback months using data from the documents or industry-standard ratios
-11. Generate or update "projectResources" — 2-4 resources per project with realistic roles, allocations, team assignments, and cost rates
-12. Generate or update "projectMilestones" — 2-4 milestones per project with PI-aligned dates and deliverables
-13. Generate or update "interventions" across 7 agent types: governance, tmo, finops, ocm, okr-tracking, value-realization, risk — referencing specific findings from the documents
-
-Return a JSON object with:
-{
-  "updatedResearch": {
-    ... COMPLETE research object with same structure as before, but enhanced with document data ...
-    (Must include full divisions array with kpis, okrs, risks per division)
-    (Must include leadershipInsights array)
-    (Must include portfolios, safeHierarchy, projectFinancials, projectResources, projectMilestones, interventions)
-  },
-  "newQuestions": [
-    {
-      "id": "q-doc-1",
-      "question": "Based on the documents, we'd like clarification on...",
-      "context": "We found X in the annual report but need more detail on...",
-      "category": "strategic|financial|operational|technical"
-    }
-  ]
-}
-
-Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and risks arrays populated.`;
-
-  // Full-report generation can exceed ordinary HTTP header timeouts. Stream
-  // the provider response and validate the completed object before saving it.
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 600000);
 
-  // The document-analysis prompt asks the model to return a *complete*
-  // updated research object, whose shape mirrors the ResearchResult
-  // interface (dozens of nested arrays). Encoding that full structure as a
-  // Zod schema would be brittle and constrain the model unnecessarily, so
-  // we use a permissive shape that requires only the two top-level keys
-  // and trusts the prompt for the inner detail — matching the previous
-  // free-form `JSON.parse` behaviour.
   const docAnalysisSchema = z.object({
     updatedResearch: z.record(z.string(), z.any()),
     newQuestions: z.array(z.object({
@@ -3284,10 +3275,9 @@ Return ONLY valid JSON, no markdown. Ensure every division has kpis, okrs, and r
     })).optional(),
   });
 
-  const documentFirst = !existingResearch.divisions?.length;
-  const requestPrompt = documentFirst ? `Extract a compact onboarding research object for "${companyName}" from ONLY the report below.
+  const requestPrompt = `Extract a compact onboarding research object for "${companyName}" from ONLY the supplied reports.
 Return updatedResearch and newQuestions. Keep the entire response under 6000 tokens.
-The existing apply/enrichment pipeline creates full delivery depth, financial rows, resources, milestones, interventions and operational data AFTER this extraction. Do not generate those large collections here.
+Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure.
 Required updatedResearch keys:
 companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number, 0 if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
 strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:{}} and sustainabilityData {}.
@@ -3295,8 +3285,15 @@ divisions: each actual report business segment as {id,name,head,revenue,descript
 projects: at most 12 concise projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}.
 Include only ONE feature with ONE story per project here; downstream population expands them. Use exact division IDs. Omit safeHierarchy, portfolios, interventions, projectResources, projectMilestones and projectFinancials; the existing fallback rules build them. Use planning status and future dates for proposed projects.
 Never invent company-reported executives, financial figures or claims. Any inferred project and planning budget must explicitly say "Proposed planning assumption, not a company-reported initiative". Copy disclosed facts accurately; undisclosed text fields may be empty. Keep name "${companyName}".
+If existing divisions and projects are already present, preserve their IDs and only update fields supported by the reports.
+Existing structure: ${JSON.stringify({
+    companyName: existingResearch.companyName,
+    industry: existingResearch.industry,
+    divisions: existingResearch.divisions?.map(({ id, name, head }) => ({ id, name, head })),
+    projects: existingResearch.projects?.map(({ id, name, divisionId, source }) => ({ id, name, divisionId, source })),
+  })}
 REPORT:
-${docSummaries}` : prompt;
+${docSummaries}`;
 
   try {
     const docResult = streamObject({
@@ -3306,7 +3303,7 @@ ${docSummaries}` : prompt;
       // outputFormat forbids additionalProperties schemas; tool JSON supports
       // them while the SDK still validates the returned object locally.
       providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
-      maxOutputTokens: 32000,
+      maxOutputTokens: 8000,
       maxRetries: 0,
       abortSignal: docAbort.signal,
       prompt: requestPrompt,

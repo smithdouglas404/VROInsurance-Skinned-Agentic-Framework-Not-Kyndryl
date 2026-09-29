@@ -18,6 +18,7 @@ test("public white-label management rate-limits AI starts without blocking norma
     now: () => 10_000,
   }));
   app.all("/api/white-label/:path", (_req, res) => res.json({ ok: true }));
+  app.use("/api/white-label", (_req, res) => res.json({ ok: true }));
 
   const server = createServer(app);
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -30,6 +31,10 @@ test("public white-label management rate-limits AI starts without blocking norma
   const researchOne = await request("/api/white-label/research-jobs", "POST", "192.0.2.10");
   const researchTwo = await request("/api/white-label/upload-documents", "POST", "192.0.2.10");
   const researchThree = await request("/api/white-label/research", "POST", "192.0.2.10");
+  const retry = await request("/api/white-label/document-analysis/config-id/retry", "POST", "192.0.2.30");
+  const afterRetryOne = await request("/api/white-label/research", "POST", "192.0.2.30");
+  const afterRetryTwo = await request("/api/white-label/research-jobs", "POST", "192.0.2.30");
+  const afterRetryThree = await request("/api/white-label/upload-documents", "POST", "192.0.2.30");
   const editOne = await request("/api/white-label/configs", "PATCH", "192.0.2.20");
   const editTwo = await request("/api/white-label/configs", "DELETE", "192.0.2.20");
   const editThree = await request("/api/white-label/configs", "PATCH", "192.0.2.20");
@@ -39,6 +44,10 @@ test("public white-label management rate-limits AI starts without blocking norma
   assert.equal(researchTwo.status, 200);
   assert.equal(researchThree.status, 429);
   assert.ok(Number(researchThree.headers.get("retry-after")) > 0);
+  assert.equal(retry.status, 200);
+  assert.equal(afterRetryOne.status, 200);
+  assert.equal(afterRetryTwo.status, 200);
+  assert.equal(afterRetryThree.status, 429);
   assert.equal(editOne.status, 200);
   assert.equal(editTwo.status, 200);
   assert.equal(editThree.status, 200);

@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 // This intentionally uses injected implementations: it validates queue
 // durability/checkpoint behavior without ever invoking a paid provider.
 import { pool } from "../server/db";
+import { documentSnapshotHash } from "../server/documentGrounding";
+import { analyzeUploadedDocuments } from "../server/whiteLabelWizard";
 import {
   bootstrapDocumentAnalysisJobs,
   getDocumentAnalysisJob,
@@ -55,6 +57,189 @@ test("duplicate concurrent submits coalesce and worker does not repeat analysis"
   await runDocumentAnalysisWorkerOnceForTests();
   assert.equal(calls, 1);
   assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
+test("reuses grounded facts only for the unchanged uploaded-document snapshot", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  const facts = {
+    source: "a.pdf",
+    extractedAt: new Date(Date.now() + 5_000).toISOString(),
+    documents: ["a.pdf"],
+    documentSnapshotHash: documentSnapshotHash([{ filename: "a.pdf", text: "source" }]),
+    executives: [],
+    companyFacts: {},
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+  } as any;
+  let extractionCalls = 0;
+  let analysisCalls = 0;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async (_company, _research, _docs, suppliedFacts) => {
+      analysisCalls++;
+      assert.deepEqual(suppliedFacts, facts);
+      return { updatedResearch: { divisions: [], projects: [] }, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => {
+      extractionCalls++;
+      throw new Error("should use the matching stored snapshot");
+    },
+    getGroundedFacts: async () => facts,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => {
+      throw new Error("matching stored facts are already persisted");
+    },
+  });
+  await submitDocumentAnalysis(id, [{ filename: "a.pdf", text: "source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+
+  assert.equal(extractionCalls, 0);
+  assert.equal(analysisCalls, 1);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
+test("upgrades legacy grounded facts to a content hash without rescanning", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  const legacyFacts = {
+    source: "a.pdf",
+    extractedAt: new Date(Date.now() + 5_000).toISOString(),
+    documents: ["a.pdf"],
+    executives: [],
+    companyFacts: {},
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+  } as any;
+  const expectedHash = documentSnapshotHash([{ filename: "a.pdf", text: "source" }]);
+  let extractionCalls = 0;
+  let savedHash: string | undefined;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async (_company, _research, _docs, suppliedFacts) => {
+      assert.equal(suppliedFacts.documentSnapshotHash, expectedHash);
+      return { updatedResearch: { divisions: [], projects: [] }, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => {
+      extractionCalls++;
+      throw new Error("legacy facts should be reused");
+    },
+    getGroundedFacts: async () => legacyFacts,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async (_configId, facts) => {
+      savedHash = facts.documentSnapshotHash;
+    },
+  });
+  await submitDocumentAnalysis(id, [{ filename: "a.pdf", text: "source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+
+  assert.equal(extractionCalls, 0);
+  assert.equal(savedHash, expectedHash);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
+test("does not reuse grounded facts when uploaded content changes under the same filename", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  const staleFacts = {
+    source: "a.pdf",
+    extractedAt: new Date(Date.now() + 5_000).toISOString(),
+    documents: ["a.pdf"],
+    documentSnapshotHash: documentSnapshotHash([{ filename: "a.pdf", text: "old source" }]),
+    executives: [],
+    companyFacts: {},
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+  } as any;
+  const refreshedFacts = {
+    ...staleFacts,
+    documentSnapshotHash: documentSnapshotHash([{ filename: "a.pdf", text: "new source" }]),
+  };
+  let extractionCalls = 0;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async (_company, _research, _docs, suppliedFacts) => {
+      assert.deepEqual(suppliedFacts, refreshedFacts);
+      return { updatedResearch: { divisions: [], projects: [] }, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => {
+      extractionCalls++;
+      return refreshedFacts;
+    },
+    getGroundedFacts: async () => staleFacts,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => undefined,
+  });
+  await submitDocumentAnalysis(id, [{ filename: "a.pdf", text: "new source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+
+  assert.equal(extractionCalls, 1);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
+test("merges checkpointed report facts into existing research without a full-response model call", async () => {
+  const facts = {
+    source: "annual-report.pdf",
+    extractedAt: new Date().toISOString(),
+    documents: ["annual-report.pdf"],
+    executives: [{ title: "Chief Executive Officer", name: "A. Executive" }],
+    companyFacts: { revenue: "$10 billion", fiscalYear: "2025" },
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+    businessSegments: [{ name: "PGIM", leader: "B. Leader", revenue: "$2 billion" }],
+    strategicObjectives: [{ objective: "Improve customer outcomes" }],
+  } as any;
+  const research = {
+    companyName: "Example Co",
+    ceo: "Old CEO",
+    revenue: "$9 billion",
+    divisions: [{ id: "pgim", name: "PGIM", head: "", revenue: "", description: "Existing" }],
+    projects: [{
+      id: "planned-project",
+      name: "Planned project",
+      description: "Planning placeholder",
+      source: "Inferred from strategy",
+      divisionId: "pgim",
+    }],
+    strategicPlan: { name: "Existing plan", period: "2024", pillars: [], financialTargets: {} },
+    dataSources: [],
+  } as any;
+
+  const result = await analyzeUploadedDocuments(
+    "Example Co",
+    research,
+    [{ filename: "annual-report.pdf", text: "report text" }],
+    facts,
+  );
+
+  assert.equal(result.updatedResearch.ceo, "A. Executive");
+  assert.equal(result.updatedResearch.revenue, "$10 billion");
+  assert.equal(result.updatedResearch.divisions[0].id, "pgim");
+  assert.equal(result.updatedResearch.divisions[0].head, "B. Leader");
+  assert.equal(result.updatedResearch.strategicPlan.pillars[0].name, "Improve customer outcomes");
+  assert.match(result.updatedResearch.projects[0].source, /Proposed planning assumption, not a company-reported initiative/);
+  assert.deepEqual(result.newQuestions, []);
 });
 
 test("grounding failure is retryable and reuses completed analysis checkpoint", { skip: !canUseDb }, async () => {
@@ -119,6 +304,24 @@ test("provider timeout failure is visible and retryable", { skip: !canUseDb }, a
     analyzeUploadedDocuments: async () => {
       throw new Error("provider deadline exceeded");
     },
+    extractGroundedFacts: async () => ({
+      source: "timeout.pdf",
+      extractedAt: new Date().toISOString(),
+      documents: ["timeout.pdf"],
+      executives: [],
+      companyFacts: {},
+      financialKpis: [],
+      climateMetrics: [],
+      policies: [],
+      capabilities: [],
+      challenges: [],
+      externalInfluences: [],
+      enterpriseRisks: [],
+      executiveQuotes: [],
+    } as any),
+    getGroundedFacts: async () => null as any,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => undefined,
   });
   const id = await config();
   await submitDocumentAnalysis(id, [{ filename: "timeout.pdf", text: "source", fileSize: 6 }]);

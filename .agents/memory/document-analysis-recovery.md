@@ -14,3 +14,9 @@ Do not automatically replay an AI phase interrupted by a server process exit. Re
 **Why:** the database cannot prove whether a provider completed a call whose result was never saved. Exactly-once billing cannot be guaranteed across that interruption without provider-supported idempotency.
 
 **How to apply:** distinguish a browser disconnect (work continues, reconnect only polls) from server interruption (reuse saved checkpoints, acknowledge ambiguous unfinished work). Never classify a job owned by another live worker as interrupted.
+
+Bind saved grounding facts to the exact uploaded content, not just filenames. Store a content snapshot hash on new facts; for legacy rows, reuse only when filenames match and extraction is newer than every guarded upload, then persist the computed hash during reuse.
+
+**Why:** replacing a report under the same filename must invalidate old facts, while older successfully extracted facts should not be needlessly scanned again when the upload history proves they are still current.
+
+**How to apply:** compare the immutable job snapshot with current uploads before cache reuse, prefer a content hash, and use upload timestamps only as a compatibility bridge for pre-hash rows.
