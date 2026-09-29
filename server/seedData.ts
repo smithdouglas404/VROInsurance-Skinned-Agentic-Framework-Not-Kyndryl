@@ -19,7 +19,7 @@ export async function seedAllData() {
       .where(eq(whiteLabelConfigs.status, "applied"))
       .limit(1);
     if (appliedConfigs.length > 0) {
-      console.log(`[seedAllData] Skipping seed — applied config exists: "${appliedConfigs[0].companyName}" (${appliedConfigs[0].id}). Dashboard data is managed by applyWhiteLabel().`);
+      console.log("[seedAllData] Skipping legacy demo seed because an applied tenant exists. Dashboard data is managed by applyWhiteLabel().");
       return;
     }
     await seedDivisions();
