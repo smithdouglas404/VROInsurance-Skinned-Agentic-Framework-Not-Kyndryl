@@ -4,6 +4,7 @@ import { db } from "./db";
 import { researchJobs, whiteLabelConfigs } from "@shared/schema";
 import { eq, sql, and, or, desc } from "drizzle-orm";
 import { researchCompany, applyWhiteLabel, deleteWhiteLabelConfig, validateResearchDataPreApply } from "./whiteLabelWizard";
+import { researchCompanyNamesMatch } from "./researchCompanyIdentity";
 import { QuotaExhaustedError, checkQuotaAvailability, resetQuotaFlag } from "./perplexityClient";
 
 const QUEUE_NAME = "research-jobs";
@@ -128,18 +129,57 @@ async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: s
     updatedAt: new Date(),
   }).where(eq(researchJobs.id, dbJobId));
 
-  const existingConfig = await db.select({ id: whiteLabelConfigs.id, companyName: whiteLabelConfigs.companyName })
-    .from(whiteLabelConfigs)
-    .where(sql`LOWER(${whiteLabelConfigs.companyName}) = LOWER(${companyName.trim()})`);
+  const existingConfigs = await db.select({
+    id: whiteLabelConfigs.id,
+    companyName: whiteLabelConfigs.companyName,
+    status: whiteLabelConfigs.status,
+  }).from(whiteLabelConfigs);
+  const exactMatch = existingConfigs.find(config =>
+    config.companyName.trim().toLowerCase() === companyName.trim().toLowerCase()
+  );
+  const existingConfig = exactMatch ?? existingConfigs.find(config =>
+    researchCompanyNamesMatch(config.companyName, companyName)
+  );
 
-  if (existingConfig.length > 0) {
-    const msg = `"${existingConfig[0].companyName}" already has a config (${existingConfig[0].id.slice(0, 8)}). Skipping duplicate research.`;
-    console.log(`[Redis Queue] ${msg}`);
+  if (existingConfig) {
+    let resultSummary = `"${existingConfig.companyName}" already has a config (${existingConfig.id.slice(0, 8)}). Skipping duplicate research.`;
+    let progressMessage = resultSummary;
+
+    if (["incomplete", "researched", "enriching"].includes(existingConfig.status || "")) {
+      const savedConfigs = await db.select({ aiResearchData: whiteLabelConfigs.aiResearchData })
+        .from(whiteLabelConfigs)
+        .where(eq(whiteLabelConfigs.id, existingConfig.id))
+        .limit(1);
+      const savedResearch = savedConfigs[0]?.aiResearchData
+        ? JSON.parse(savedConfigs[0].aiResearchData)
+        : null;
+
+      if (savedResearch) {
+        const validation = validateResearchDataPreApply(savedResearch);
+        if (validation.canApply) {
+          await updateJobProgress(dbJobId, `Resuming apply for "${existingConfig.companyName}"...`, 92);
+          const result = await applyWhiteLabel(existingConfig.id);
+          resultSummary = result.summary;
+          progressMessage = "Complete!";
+          console.log(`[Redis Queue] Resumed apply for "${existingConfig.companyName}" (${existingConfig.id})`);
+        } else {
+          resultSummary = `Existing configuration needs review: ${validation.summary}`;
+          progressMessage = "Existing configuration needs review; skipping duplicate research.";
+        }
+      } else {
+        resultSummary = `Existing configuration "${existingConfig.companyName}" has no saved research data and needs review.`;
+        progressMessage = "Existing configuration needs review; skipping duplicate research.";
+      }
+    }
+
+    console.log(`[Redis Queue] ${resultSummary}`);
     await db.update(researchJobs).set({
       status: "completed",
-      progress: msg,
+      progress: progressMessage,
       progressPercent: 100,
-      configId: existingConfig[0].id,
+      configId: existingConfig.id,
+      resultSummary,
+      errorMessage: null,
       completedAt: new Date(),
       updatedAt: new Date(),
     }).where(eq(researchJobs.id, dbJobId));

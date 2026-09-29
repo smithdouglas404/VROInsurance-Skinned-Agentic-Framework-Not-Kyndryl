@@ -20,6 +20,7 @@ import { generateObject, streamObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
 import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
+import { mapTenantProjectDependency } from "./tenantProjectReferences";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
 import { researchFromDnb, buildDnbContext, type DnbCompanyData } from "./dnbClient";
@@ -4238,14 +4239,15 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
     for (const proj of research.projects) {
       if (proj.dependsOn && proj.dependsOn.length > 0) {
         for (const depId of proj.dependsOn) {
-          if (projectIdMap[depId]) {
+          const scopedDependency = mapTenantProjectDependency(projectIdMap, proj.id, depId);
+          if (scopedDependency) {
             await tx.insert(dependencies).values({
               configId,
-              projectId: proj.id,
+              projectId: scopedDependency.projectId,
               name: `Depends on ${depId}`,
               dependencyType: "blocks",
               status: "green",
-              targetProjectId: projectIdMap[depId],
+              targetProjectId: scopedDependency.targetProjectId,
               description: `${proj.name} depends on completion of ${depId}`,
               impactIfDelayed: `Delay in ${depId} will block ${proj.name} delivery timeline`,
             }).onConflictDoNothing();
