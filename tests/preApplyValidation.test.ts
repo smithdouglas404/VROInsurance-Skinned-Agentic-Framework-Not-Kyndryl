@@ -100,7 +100,7 @@ test('validateResearchDataPreApply: missing/zero revenue blocks apply', () => {
   // Note: the zero-detection regex matches whichever currency symbol is
   // currently active server-side ($/£/¥ are always covered). EUR-only
   // tenants exercise that path through `getServerCurrencySymbol()`.
-  for (const revenue of ['', '0', '$0', '£0', '0.00', 'N/A', 'TBD']) {
+  for (const revenue of ['', '0', '$0', '£0', '0.00', 'N/A', 'TBD', '<UNKNOWN>']) {
     const result = validateResearchDataPreApply(baseResearch({ revenue }));
     assert.equal(result.canApply, false, `revenue=${revenue} should have blocked`);
     assert.ok(result.criticalIssues.some(i => i.field === 'revenue'),

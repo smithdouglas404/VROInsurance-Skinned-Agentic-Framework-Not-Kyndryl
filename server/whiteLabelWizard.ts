@@ -5881,6 +5881,7 @@ export interface PreApplyValidationResult {
 }
 
 const GARBAGE_PATTERNS = [
+  /^<\s*unknown\s*>$/i,
   /^(tbd|t\.b\.d\.|n\/a|na|not available|not found|unknown|pending|to be determined|placeholder)$/i,
   /^(xxx|tbc|not disclosed|undisclosed|null|none|not reported|not specified|data not available)$/i,
   /^(0|0\.0+|0+|\$?0(\.0+)?|${cs()}0|£0)$/,
