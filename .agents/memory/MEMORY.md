@@ -31,4 +31,4 @@
 - [Business outcome traceability](business-outcome-traceability.md) — reconcile headlines to project operating inputs; no random variation, inferred realized money, or mixing customer units.
 - [Access policy](auth-access-policy.md) — public white-label access stays narrow; client data is tenant-scoped and unrelated admin authority remains restricted.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
-- [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); keep consolidated totals out of division fields.
+- [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.

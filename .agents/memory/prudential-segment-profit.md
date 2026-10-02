@@ -9,6 +9,12 @@ For Prudential, the 2025 Annual Report's segment table defines segment performan
 
 **How to apply:** When mapping the report's segment table, keep each segment row separate and attach the metric label, period, USD-million unit, annual-report page, and non-GAAP basis in visible source context.
 
+The five business-segment figures exclude Corporate and Other, whose result is reported separately and can be materially negative. The report's total segment adjusted operating income includes that separate line; reconciling items then bridge the adjusted measure to GAAP pre-tax income.
+
+**Why:** A sum of the five segment cards can exceed total segment adjusted operating income without any segment value being wrong, and adjusted operating income is not GAAP income.
+
+**How to apply:** Include Corporate and Other when reconciling segment totals, and keep the separate adjusted-to-GAAP reconciliation visible.
+
 Do not put FY2025 reported amounts in a 2025 target field. If the current schema has no structured FY2025 actual field, keep those amounts explicitly labeled as actuals in sourced descriptions or research snapshots and leave target fields empty.
 
 **Why:** A reported result is not a plan or target; storing it as a target would misstate the evidence and its period.
