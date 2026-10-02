@@ -92,3 +92,14 @@ or background operation. Scope queries and mutations by that tenant, preserve
 the tenant identifier through async jobs, and treat active-dashboard selection
 as separate from tenant ownership. Report any active-dashboard change caused by
 an apply; it must never imply that client data has been merged.
+
+For the ongoing Prudential data restoration, make changes only in the active
+Prudential development tenant. Do not write production data or modify other
+tenants.
+
+**Why:** The owner explicitly restricted this restoration to the development
+tenant and prohibited changes to production or other clients.
+
+**How to apply:** Resolve the active company and environment before each
+Prudential operation; use development-scoped reads and writes only, and stop if
+the active tenant is ambiguous.

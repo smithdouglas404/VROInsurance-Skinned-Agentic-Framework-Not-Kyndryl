@@ -71,6 +71,9 @@ export interface CanonicalKeyResult {
   // others store text targets like "Q4 2027". Defaults to '' when missing.
   target: number | string;
   unit: string;
+  // Source and disclosure metadata must survive startup/seed normalization.
+  source?: string;
+  progressReported?: boolean;
 }
 
 // Accepts any of the historical shapes (string[], object[], stringified JSON,
@@ -96,6 +99,12 @@ export function toCanonicalKeyResults(input: unknown): CanonicalKeyResult[] {
     };
     if (typeof (kr as any).id === 'string' && (kr as any).id.length > 0) {
       out.id = (kr as any).id;
+    }
+    if (typeof (kr as any).source === 'string') {
+      out.source = (kr as any).source;
+    }
+    if (typeof (kr as any).progressReported === 'boolean') {
+      out.progressReported = (kr as any).progressReported;
     }
     return out;
   });

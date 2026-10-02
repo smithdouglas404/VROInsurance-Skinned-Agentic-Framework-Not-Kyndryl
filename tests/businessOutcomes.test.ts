@@ -57,6 +57,27 @@ test("VRO presentation colors never become benefit targets", () => {
   }
 });
 
+test("onboarding-generated benefit placeholders are not presented as realized outcomes", () => {
+  const card = aggregateBusinessOutcomes({
+    configId: "tenant-a",
+    metrics: [{
+      id: "benefit-placeholder",
+      metricKey: "benefit_realization",
+      label: "Benefit Realization",
+      value: "54",
+      unit: "%",
+      source: "White-label onboarding for Prudential Financial, Inc.",
+    }],
+    businessCases: [],
+    okrs: [],
+    kpis: [],
+  }).cards[0];
+
+  assert.equal(card.value, "Not recorded");
+  assert.equal(card.detail, "No source-backed, dated benefit-realization actual is recorded.");
+  assert.deepEqual(card.rows, []);
+});
+
 test("does not sum or combine incompatible expected ROI units", () => {
   const card = aggregateBusinessOutcomes({
     configId: "tenant-a", metrics: [], okrs: [], kpis: [],

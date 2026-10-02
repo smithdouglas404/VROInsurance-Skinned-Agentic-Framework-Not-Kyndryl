@@ -14,6 +14,7 @@ type MetricRecord = {
   value?: string | null;
   unit?: string | null;
   color?: string | null;
+  source?: string | null;
   targetValue?: string | null;
 };
 
@@ -113,7 +114,10 @@ function benefitsCard(metrics: MetricRecord[]): BusinessOutcomeCard {
   const explicit = candidates
     .map((metric) => ({ metric, current: numeric(metric.value), target: strictNumeric(metric.targetValue) }))
     .filter((entry): entry is { metric: MetricRecord; current: number; target: number | null } =>
-      entry.current !== null)
+      entry.current !== null &&
+      // White-label onboarding metrics are generated defaults, not company-
+      // reported performance, even when their labels resemble real outcomes.
+      !/white-label onboarding/i.test(entry.metric.source || ""))
     .sort((a, b) => {
       const aExact = /^benefit[\s_-]*(realization|realisation)([\s_-]*(percent|percentage|rate))?$/i
         .test(a.metric.metricKey || "") ? 1 : 0;
@@ -125,8 +129,8 @@ function benefitsCard(metrics: MetricRecord[]): BusinessOutcomeCard {
   if (!explicit) {
     return {
       id: "business-benefits", title: "Benefits Realization", value: "Not recorded",
-      valueLabel: "realized benefits", breakdown: [],
-      detail: "No explicit benefit-realization percentage is saved.",
+      valueLabel: "", breakdown: [],
+      detail: "No source-backed, dated benefit-realization actual is recorded.",
       actionLabel: "View benefit details", rows: [],
     };
   }
@@ -147,7 +151,7 @@ function benefitsCard(metrics: MetricRecord[]): BusinessOutcomeCard {
       label: "Target", value: valueWithUnit(explicit.target, unit),
       tone: status === "on-track" ? "positive" : "warning",
     }],
-    detail: "Saved explicit benefit-realization performance.",
+    detail: "Saved numeric benefit-realization value; its target or reporting period may be missing.",
     actionLabel: "View benefit details", rows: [row],
   };
 }
@@ -204,7 +208,7 @@ function returnCard(cases: BusinessCaseRecord[]): BusinessOutcomeCard {
     ],
     detail: parsed.length
       ? compatible
-        ? "Median of saved business-case expected ROI values."
+        ? "Median of saved business-case expected ROI estimates; this is not a realized return."
         : "Saved expected ROI values use incompatible units and are shown individually."
       : "No parseable expected ROI is saved on business cases.",
     actionLabel: "View return details", rows,

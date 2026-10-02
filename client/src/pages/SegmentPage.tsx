@@ -32,6 +32,7 @@ import { ProjectStatusBadge, getProjectStatusStyles } from '@/components/Project
 import { SegmentProjectIndex, SegmentProjectStatusTiles, projectCardId } from '@/components/segment/SegmentProjectIndex';
 import { getProjectStatus, summarizeProjectStatuses } from '@shared/projectStatus';
 import { averageExpectedRoi, formatRoiPercent, parseRoiPercent } from '@shared/projectRoi';
+import { parseSegmentKeyResults as parseKeyResults, type ParsedKeyResult } from "@/lib/segmentKeyResults";
 
 function cs() { return getActiveCurrencySymbol(); }
 
@@ -188,56 +189,6 @@ function resolveSegmentKey(id: string): string {
   const tailMatch = id.match(/(seg-[a-z0-9-]+|div-[a-z0-9-]+)$/i);
   if (tailMatch) return tailMatch[1];
   return id;
-}
-
-// Helper to parse keyResults JSON string
-interface ParsedKeyResult {
-  result: string;
-  progress: number;
-  target: number;
-  unit: string;
-}
-
-// Deterministic pseudo-random progress in a realistic 35–88% range, seeded by KR text
-// so the same KR always shows the same number on every render / for every viewer.
-function realisticProgressFor(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) {
-    hash = ((hash << 5) - hash) + text.charCodeAt(i);
-    hash |= 0;
-  }
-  const absHash = Math.abs(hash);
-  return 35 + (absHash % 54); // 35..88
-}
-
-function parseKeyResults(keyResults: string | null): ParsedKeyResult[] {
-  if (!keyResults) return [];
-  try {
-    const parsed = JSON.parse(keyResults);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((item: any) => {
-      if (typeof item === 'string') {
-        const progress = realisticProgressFor(item);
-        return { result: item, progress, target: 100, unit: '%' };
-      }
-      const result = item.result || item.description || item.name || '';
-      let progress = typeof item.progress === 'number' ? item.progress : parseFloat(item.progress) || 0;
-      const target = typeof item.target === 'number' ? item.target : parseFloat(item.target) || 100;
-      // If a numeric object came in but progress is missing/zero, synthesize a realistic value
-      // anchored on the KR text so the progress bar is meaningful instead of flat-zero.
-      if (!progress && result) {
-        progress = Math.round((realisticProgressFor(result) / 100) * target);
-      }
-      return {
-        result,
-        progress,
-        target,
-        unit: item.unit || '%'
-      };
-    });
-  } catch {
-    return [];
-  }
 }
 
 export default function SegmentPage() {
@@ -452,6 +403,17 @@ export default function SegmentPage() {
   }));
 
   const hasFinancials = division.profit2024 != null || division.profit2023 != null;
+  const lossChangeAmount = division.profit2023 != null && division.profit2024 != null &&
+    division.profit2023 < 0 && division.profit2024 < 0
+    ? Math.abs(division.profit2024) - Math.abs(division.profit2023)
+    : null;
+  const lossChangeLabel = lossChangeAmount === null
+    ? null
+    : lossChangeAmount > 0
+      ? `Loss widened by ${formatFinancial(lossChangeAmount)} YoY`
+      : lossChangeAmount < 0
+        ? `Loss narrowed by ${formatFinancial(Math.abs(lossChangeAmount))} YoY`
+        : 'Loss unchanged YoY';
   const profitTrend = hasFinancials ? [
     { year: divisionPriorPeriodLabel, profit: division.profit2023 },
     { year: divisionCurrentPeriodLabel, profit: division.profit2024 },
@@ -477,7 +439,15 @@ export default function SegmentPage() {
                 <h1 className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-division-name">
                   {division.name}
                 </h1>
-                {hasFinancialData(division.changePercent) ? (
+                {lossChangeLabel ? (
+                  <Badge
+                    variant={lossChangeAmount !== null && lossChangeAmount > 0 ? "destructive" : "default"}
+                    className="text-sm"
+                    data-testid="badge-loss-change"
+                  >
+                    {lossChangeLabel}
+                  </Badge>
+                ) : hasFinancialData(division.changePercent) ? (
                   <Badge 
                     variant={(division.changePercent ?? 0) >= 0 ? "default" : "destructive"}
                     className="text-sm"
@@ -843,8 +813,12 @@ export default function SegmentPage() {
                   const okrColors = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981'];
                   const okrColor = okrColors[i % okrColors.length];
                   const keyResults = parseKeyResults(okr.keyResults);
-                  const overallProgress = Math.round(
-                    keyResults.reduce((sum: number, kr: ParsedKeyResult) => {
+                  const measuredKeyResults = keyResults.filter(
+                    (kr) => kr.progress !== null && kr.target !== null && kr.target > 0,
+                  );
+                  const overallProgress = measuredKeyResults.length > 0
+                    ? Math.round(
+                      measuredKeyResults.reduce((sum: number, kr: ParsedKeyResult) => {
                       // Detect reduction metrics (where current > target means we haven't reached goal yet)
                       // E.g., "Reduce outage duration" where current=18, target=5 (lower is better)
                       const resultText = (kr.result || '').toLowerCase();
@@ -853,17 +827,18 @@ export default function SegmentPage() {
                                                 resultText.includes('lower');
                       
                       let progress: number;
-                      if (isReductionMetric && kr.progress > kr.target) {
-                        const baseline = kr.progress * 2;
-                        const reduction = baseline - kr.progress;
-                        const targetReduction = baseline - kr.target;
+                      if (isReductionMetric && kr.progress! > kr.target!) {
+                        const baseline = kr.progress! * 2;
+                        const reduction = baseline - kr.progress!;
+                        const targetReduction = baseline - kr.target!;
                         progress = Math.min(100, (reduction / targetReduction) * 100);
                       } else {
-                        progress = Math.min(100, (kr.progress / kr.target) * 100);
+                        progress = Math.min(100, (kr.progress! / kr.target!) * 100);
                       }
                       return sum + progress;
-                    }, 0) / (keyResults.length || 1)
-                  );
+                      }, 0) / measuredKeyResults.length,
+                    )
+                    : null;
                   const linkedKpiCount = divisionKpis.filter((_, ki) => ki % divisionOkrs.length === i).length;
                   
                   return (
@@ -884,6 +859,7 @@ export default function SegmentPage() {
                                 OKR {i + 1}
                               </Badge>
                               <div className={`w-2.5 h-2.5 rounded-full ${
+                                overallProgress === null ? 'bg-slate-300' :
                                 overallProgress >= 80 ? 'bg-green-500' : 
                                 overallProgress >= 50 ? 'bg-amber-500' : 'bg-red-500'
                               }`} />
@@ -899,10 +875,12 @@ export default function SegmentPage() {
                             </CardDescription>
                           </div>
                           <div className="text-right">
-                            <div className="text-2xl font-bold" style={{ color: okrColor }}>
-                              {overallProgress}%
+                            <div className="text-2xl font-bold" style={{ color: overallProgress === null ? '#64748b' : okrColor }}>
+                              {overallProgress === null ? '—' : `${overallProgress}%`}
                             </div>
-                            <span className="text-xs text-gray-500">overall</span>
+                            <span className="text-xs text-gray-500">
+                              {overallProgress === null ? 'progress not reported' : 'overall'}
+                            </span>
                           </div>
                         </div>
                       </CardHeader>
@@ -914,15 +892,16 @@ export default function SegmentPage() {
                                                       resultText.includes('decrease') ||
                                                       resultText.includes('lower');
                             
-                            let krProgress: number;
-                            if (isReductionMetric && kr.progress > kr.target) {
+                            const hasProgress = kr.progress !== null && kr.target !== null && kr.target > 0;
+                            let krProgress: number | null = null;
+                            if (hasProgress && isReductionMetric && kr.progress! > kr.target!) {
                               // For reduction metrics: show inverse progress
-                              const baseline = kr.progress * 2;
-                              const reduction = baseline - kr.progress;
-                              const targetReduction = baseline - kr.target;
+                              const baseline = kr.progress! * 2;
+                              const reduction = baseline - kr.progress!;
+                              const targetReduction = baseline - kr.target!;
                               krProgress = Math.round(Math.min(100, (reduction / targetReduction) * 100));
-                            } else {
-                              krProgress = Math.round(Math.min(100, (kr.progress / kr.target) * 100));
+                            } else if (hasProgress) {
+                              krProgress = Math.round(Math.min(100, (kr.progress! / kr.target!) * 100));
                             }
                             
                             return (
@@ -930,13 +909,16 @@ export default function SegmentPage() {
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-sm font-medium">{kr.result || 'Key Result'}</span>
                                   <Badge 
-                                    variant={krProgress >= 80 ? "default" : krProgress >= 50 ? "secondary" : "destructive"}
+                                    variant={krProgress === null ? "outline" : krProgress >= 80 ? "default" : krProgress >= 50 ? "secondary" : "destructive"}
                                     className="text-xs"
                                   >
-                                    {kr.progress}/{kr.target} {kr.unit}
+                                    {krProgress === null ? 'Progress not reported' : `${kr.progress}/${kr.target} ${kr.unit}`}
                                   </Badge>
                                 </div>
-                                <Progress value={krProgress} className="h-2" />
+                                {krProgress === null
+                                  ? <p className="text-xs text-slate-500">No measured progress is available in the cited source.</p>
+                                  : <Progress value={krProgress} className="h-2" />}
+                                {kr.source && <p className="text-[10px] text-slate-500 mt-2">{kr.source}</p>}
                               </div>
                             );
                           })}

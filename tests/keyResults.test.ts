@@ -231,6 +231,27 @@ test('toCanonicalKeyResults: stringified JSON object array round-trips losslessl
   ]);
 });
 
+test('toCanonicalKeyResults: preserves source and explicit unreported-progress metadata', () => {
+  const source = 'Prudential Strategy Update, August 2026, slide 11';
+  const out = toCanonicalKeyResults([{
+    result: 'Expand private-market channels',
+    progress: 0,
+    target: '',
+    unit: '',
+    source,
+    progressReported: false,
+  }]);
+
+  assert.deepEqual(out, [{
+    result: 'Expand private-market channels',
+    progress: 0,
+    target: '',
+    unit: '',
+    source,
+    progressReported: false,
+  }]);
+});
+
 test('toCanonicalKeyResults: plain text → canonical objects with empty defaults', () => {
   const out = toCanonicalKeyResults('KR1; KR2');
   assert.deepEqual(out, [
