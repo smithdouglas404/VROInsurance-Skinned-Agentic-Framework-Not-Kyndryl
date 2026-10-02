@@ -9524,10 +9524,14 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
       const cfgId = await getRequestConfigId(req);
       const incident = await storage.getIncident(req.params.id, cfgId);
       if (!incident) return res.status(404).json({ error: "Incident not found" });
-      const messages = await storage.getAgentMessages(`incident:${incident.id}`, cfgId);
+      const [messages, allDeploys, svc, allSops] = await Promise.all([
+        storage.getAgentMessages(`incident:${incident.id}`, cfgId),
+        storage.getDeployGates(cfgId),
+        incident.serviceId ? storage.getService(incident.serviceId, cfgId) : Promise.resolve(undefined),
+        storage.getSops(cfgId),
+      ]);
 
       // Evidence pack: last 5 deploys (same service), related risks, related governance items
-      const allDeploys = await storage.getDeployGates(cfgId);
       const recentDeploys = allDeploys
         .filter(d => incident.serviceId ? d.serviceId === incident.serviceId : true)
         .slice(0, 5)
@@ -9540,8 +9544,24 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
           projectId: d.projectId,
         }));
 
-      const svc = incident.serviceId ? await storage.getService(incident.serviceId, cfgId) : undefined;
       const projectId = svc?.projectId ?? recentDeploys[0]?.projectId ?? null;
+      const affectedProject = projectId ? await storage.getProject(projectId, cfgId) : undefined;
+
+      // Stored blast-radius data is optional. When absent, derive a modeled
+      // estimate from this tenant's current service graph without persisting it
+      // as an observed incident fact.
+      let incidentForResponse = incident;
+      if (!incident.blastRadius && incident.serviceId) {
+        const [{ computeBlastRadius }, allServices, allDependencies] = await Promise.all([
+          import("./observabilityAgent"),
+          storage.getServices(cfgId),
+          storage.getServiceDependencies(cfgId),
+        ]);
+        incidentForResponse = {
+          ...incident,
+          blastRadius: computeBlastRadius(incident.serviceId, allServices, allDependencies) as unknown as Record<string, unknown>,
+        };
+      }
 
       // Tenant-scoped reads: filter by both projectId and cfgId so we can never
       // leak a colliding-projectId row from another tenant.
@@ -9568,18 +9588,24 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
             .limit(5))
             .map(p => ({ id: p.id, name: p.name, category: p.kind }))
         : [];
-      const allSops = await storage.getSops(cfgId);
       const relatedSops = allSops
-        .filter(s => s.category === 'incident-response' || s.regulator === 'DORA')
+        .filter(s => {
+          const category = (s.category ?? "").trim().toLowerCase().replace(/[_-]+/g, " ");
+          const regulators = (s.regulator ?? "").split(/[;,]/).map(value => value.trim().toLowerCase());
+          return category === "incident response"
+            || category === "incident management"
+            || regulators.some(regulator => regulator === "dora" || regulator.startsWith("dora "));
+        })
         .slice(0, 5)
         .map(s => ({ id: s.id, code: s.code, title: s.title, regulator: s.regulator }));
 
       const evidence = {
+        project: affectedProject ? { id: affectedProject.id, name: affectedProject.name } : null,
         deploys: recentDeploys,
         risks: relatedRisks,
         governance: { policies: relatedPolicies, sops: relatedSops },
       };
-      res.json({ incident, messages, evidence });
+      res.json({ incident: incidentForResponse, messages, evidence });
     } catch (e) {
       console.error("Get incident error:", e);
       res.status(500).json({ error: "Failed to get incident" });

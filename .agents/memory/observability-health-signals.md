@@ -73,3 +73,17 @@ historical-utilization language made the model appear to use actual monitoring.
 **How to apply:** preserve source disclosure in resource-allocation summaries,
 heatmaps, recommendations and page-level framing. Never force a positive savings
 number or a more varied status mix merely to make the demonstration look real.
+
+## Incident blast radius is a modeled view, not a stored incident fact
+
+When an incident has no stored blast-radius payload, derive it at read time from
+the same tenant's current services and dependencies, and preserve the modeled
+provenance in the response. Do not write that calculation back as an observed
+incident outcome.
+
+**Why:** topology describes potential propagation, not verified outage impact;
+persisting a derived graph estimate would make it look like an observed fact.
+
+**How to apply:** incident details may compute and display service/hop exposure,
+but keep user counts and financial impact unavailable unless measured evidence
+is supplied.

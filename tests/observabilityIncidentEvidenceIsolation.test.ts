@@ -9,7 +9,7 @@ import { inArray } from 'drizzle-orm';
 import { db } from '../server/db.ts';
 import {
   whiteLabelConfigs, projects, services as servicesTable,
-  incidents, risks, policies, policyProjectLinks,
+  incidents, risks, policies, policyProjectLinks, sops,
 } from '../shared/schema.ts';
 import { invalidateConfigCache } from '../server/storage.ts';
 import { registerRoutes } from '../server/routes.ts';
@@ -29,6 +29,8 @@ const riskA = `inc-iso-risk-a-${tag}`;
 const riskB = `inc-iso-risk-b-${tag}`;
 const policyA = `inc-iso-policy-a-${tag}`;
 const policyB = `inc-iso-policy-b-${tag}`;
+const sopA = `inc-iso-sop-a-${tag}`;
+const sopB = `inc-iso-sop-b-${tag}`;
 
 let httpServer: HttpServer | undefined;
 let baseUrl = '';
@@ -66,6 +68,10 @@ before(async () => {
     { policyId: policyA, projectId: sharedProjectId },
     { policyId: policyB, projectId: sharedProjectId },
   ]);
+  await db.insert(sops).values([
+    { id: sopA, code: `SOP-A-${tag}`, title: `Incident Management A ${tag}`, category: 'Incident Management', regulator: 'NAIC, SEC', summary: 'Test-only incident response guidance.', triggers: [], steps: [], configId: cfgA },
+    { id: sopB, code: `SOP-B-${tag}`, title: `Incident Management B ${tag}`, category: 'incident-response', regulator: 'DORA', summary: 'Test-only cross-tenant SOP.', triggers: [], steps: [], configId: cfgB },
+  ]);
   invalidateConfigCache();
 
   const app = express();
@@ -82,6 +88,7 @@ after(async () => {
   if (!dbAvailable) return;
   await db.delete(policyProjectLinks).where(inArray(policyProjectLinks.policyId, [policyA, policyB]));
   await db.delete(policies).where(inArray(policies.id, [policyA, policyB]));
+  await db.delete(sops).where(inArray(sops.id, [sopA, sopB]));
   await db.delete(risks).where(inArray(risks.id, [riskA, riskB]));
   await db.delete(incidents).where(inArray(incidents.id, [incA]));
   await db.delete(servicesTable).where(inArray(servicesTable.id, [svcA, svcB]));
@@ -98,10 +105,16 @@ test('GET /api/observability/incidents/:id evidence pack does not leak risks/pol
   assert.equal(r.status, 200);
   const body = await r.json();
   assert.ok(body.evidence, 'evidence pack must be present');
+  assert.equal(body.incident.blastRadius?.rootServiceId, svcA, 'missing stored blast radius must be computed from the tenant service graph');
+  assert.equal(body.incident.blastRadius?.provenance?.kind, 'modeled', 'computed blast radius must remain labeled as modeled');
+  assert.deepEqual(body.evidence.project, { id: sharedProjectId, name: `Shared P ${tag}` }, 'incident evidence must expose the project linked through its service');
   const riskIds = body.evidence.risks.map((x: { id: string }) => x.id);
   const policyIds = body.evidence.governance.policies.map((x: { id: string }) => x.id);
+  const sopIds = body.evidence.governance.sops.map((x: { id: string }) => x.id);
   assert.ok(riskIds.includes(riskA), `tenant A risk ${riskA} must be included`);
   assert.ok(!riskIds.includes(riskB), `tenant B risk ${riskB} must NOT leak`);
   assert.ok(policyIds.includes(policyA), `tenant A policy ${policyA} must be included`);
   assert.ok(!policyIds.includes(policyB), `tenant B policy ${policyB} must NOT leak`);
+  assert.ok(sopIds.includes(sopA), `Incident Management category SOP ${sopA} must be included`);
+  assert.ok(!sopIds.includes(sopB), `tenant B SOP ${sopB} must NOT leak`);
 });

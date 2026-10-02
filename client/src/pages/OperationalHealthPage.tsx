@@ -1109,6 +1109,7 @@ function RegulatoryClocks({ startedAt, severity }: { startedAt: string | Date | 
 
 // ───── Bridge / RACI / Evidence pack ───────────────────────────────────────
 interface IncidentEvidence {
+  project: { id: string; name: string } | null;
   deploys: Array<{ id: string; changeRef: string | null; decision: string; riskScore: number; createdAt: string | Date | null; projectId: string }>;
   risks: Array<{ id: string; title: string; severity: string | null; status: string | null }>;
   governance: {
@@ -1155,6 +1156,20 @@ function BridgePack({ incident, blast, evidence, onBridgeStarted }: { incident: 
       <div>
         <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold mb-1">Evidence pack</div>
         <div className="text-[11px] text-slate-600 space-y-2" data-testid="evidence-pack">
+          <div data-testid="evidence-project">
+            <div className="font-semibold text-slate-700">Related project</div>
+            {evidence?.project ? (
+              <Link
+                href={`/project/${evidence.project.id}`}
+                className="text-cyan-700 hover:underline"
+                data-testid={`evidence-project-${evidence.project.id}`}
+              >
+                {evidence.project.name}
+              </Link>
+            ) : (
+              <div className="text-slate-400 italic">No project linked through this incident's service.</div>
+            )}
+          </div>
           <div data-testid="evidence-affected">
             <div className="font-semibold text-slate-700">Potential downstream services · modeled</div>
             {top3.length === 0 && <div className="text-slate-400 italic">No downstream impact computed yet.</div>}
