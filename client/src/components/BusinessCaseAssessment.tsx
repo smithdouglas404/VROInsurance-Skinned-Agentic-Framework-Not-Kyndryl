@@ -763,7 +763,7 @@ export function BusinessCaseAssessment() {
                         </div>
                         <div className="flex items-center gap-1">
                           <TrendingUp size={12} className="text-green-600 shrink-0" />
-                          <span>{bc.expectedRoi} ROI</span>
+                          <span>ROI planning estimate: {bc.expectedRoi}</span>
                         </div>
                         <div className="flex items-center gap-1">
                           <BarChart3 size={12} className="text-blue-600 shrink-0" />
@@ -771,7 +771,7 @@ export function BusinessCaseAssessment() {
                         </div>
                         <div className="flex items-center gap-1">
                           <Clock size={12} className="text-muted-foreground shrink-0" />
-                          <span>{bc.paybackPeriod}</span>
+                          <span>Payback planning estimate: {bc.paybackPeriod}</span>
                         </div>
                       </div>
 
@@ -871,6 +871,9 @@ export function BusinessCaseAssessment() {
                           <span className="mx-1">|</span>
                           Strategic Alignment: <span className="font-medium text-foreground">{selectedCase.strategicAlignment}%</span>
                         </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          ROI and payback are planning estimates, not realized outcomes.
+                        </p>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => setSelectedCase(null)} data-testid="button-close-detail">x</Button>
                     </div>
@@ -920,7 +923,7 @@ export function BusinessCaseAssessment() {
                           </div>
                           <div className="bg-amber-50 rounded-lg p-3 text-center">
                             <div className="text-lg font-bold text-amber-700">{selectedCase.paybackPeriod}</div>
-                            <div className="text-xs text-amber-600">Payback Period</div>
+                            <div className="text-xs text-amber-600">Payback planning estimate</div>
                           </div>
                         </div>
 

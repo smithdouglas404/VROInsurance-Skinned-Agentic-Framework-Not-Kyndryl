@@ -28,6 +28,15 @@ as such. Customer-service interactions are not unique customers; only sum
 compatible measures. Goal progress must expose baseline/current/target inputs,
 retaining genuinely equal results instead of forcing every percentage to differ.
 
+Keep owner-approved business-case ROI and payback visible when they are clearly
+labeled as planning estimates, separate from realized outcomes.
+
+**Why:** the owner chose to preserve these estimates rather than hide them while
+source-backed actual return records are unavailable.
+
+**How to apply:** put the estimate label beside each ROI and payback value, and
+never present either as a realized result.
+
 Separate a comparison reference from a period-specific performance target.
 Annual full-run-rate potential is not a Year 1 actuals target, and 0% ROI is
 break-even, not the company's required investment return. Preserve signed goal
