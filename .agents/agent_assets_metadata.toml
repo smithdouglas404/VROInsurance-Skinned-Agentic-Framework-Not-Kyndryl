@@ -70,3 +70,17 @@ mtime_ms = 1791082692036
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7a5792e6-a724-4a08-b196-2c72fd749509/5304bfb8-80ed-4ec7-9003-334a434aabbc"
 storage_version_token = "1791082692700549"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "Mws8-14MhM7PNMWmeQVEj"
+uri = "file://research/prudential-sustainability-esg.md"
+type = "text"
+title = "Prudential Sustainability & ESG Research"
+description = "Deep-tier report on 2025 disclosures with 26 linked sources, metric boundaries, assurance notes, workforce findings, and data gaps."
+logical_id = "69c1a09a-0713-46ea-9ed9-c2ef3de84faa"
+content_hash = "sha256:8582d1aada4ac90d63c2d7b9404f2ae6d674dd08d1175f6b0a03aeda31d7fc01"
+size = 48065
+mtime_ms = 1791084293157
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/69c1a09a-0713-46ea-9ed9-c2ef3de84faa/9444f8b7-7857-4673-8777-9f7158ecb93f"
+storage_version_token = "1791084325134807"
+content_type = "text/markdown"

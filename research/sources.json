@@ -1,0 +1,336 @@
+{
+  "researchDate": "2026-10-03",
+  "deduplicatedBy": "URL",
+  "sources": [
+    {
+      "key": "prudential-2025-sustainability-report",
+      "title": "Prudential 2025 Sustainability Report",
+      "url": "https://prudential.scene7.com/is/content/prudential/2025-Sustainability-Report?$scene7DefaultPreset$",
+      "publicationDate": "July 2026; company announcement dated July 23, 2026",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/operations-03-2025-report.md",
+      "status": "usable",
+      "notes": "Primary company disclosure for calendar-year 2025; operational-emissions subset has limited assurance."
+    },
+    {
+      "key": "prudential-2025-climate-report",
+      "title": "2025 Climate-Related Risks and Opportunities Summary Report",
+      "url": "https://prudential.scene7.com/is/content/prudential/Prudential-2025-Climate-Related-Risks-and-Opportunities-Summary-Reportv2",
+      "publicationDate": "July 2026",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/products-02-climate-report.md",
+      "status": "usable",
+      "notes": "Primary company disclosure; includes ERM CVS limited-assurance statement for selected emissions information."
+    },
+    {
+      "key": "prudential-2025-sustainability-release",
+      "title": "Prudential Financial publishes 2025 Sustainability Report",
+      "url": "https://news.prudential.com/us-en/latest-news/prudential-news/2026/q3/Prudential-Financial-publishes-2025-Sustainability-Report",
+      "publicationDate": "2026-07-23",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/governance-01-prudential-2025-sustainability-announcement.md",
+      "status": "usable",
+      "notes": "Company release confirms report publication and names the related climate summary."
+    },
+    {
+      "key": "prudential-sustainability-hub",
+      "title": "Sustainability | Prudential Financial",
+      "url": "https://www.prudential.com/sustainability",
+      "publicationDate": "Undated; accessed 2026-10-03",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/governance-03-prudential-sustainability-hub.md",
+      "status": "usable",
+      "notes": "Current disclosure index; not independent corroboration of company figures."
+    },
+    {
+      "key": "prudential-sustainability-hub-legacy-route",
+      "title": "Sustainability | Prudential Financial",
+      "url": "https://www.prudential.com/links/about/sustainability",
+      "publicationDate": "Undated; accessed 2026-10-03",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/operations-02-sustainability.md",
+      "status": "usable-duplicate-content",
+      "notes": "Alternate URL with substantially the same current disclosure-hub content; not counted as separate corroboration."
+    },
+    {
+      "key": "prudential-2026-proxy",
+      "title": "Prudential Financial, Inc. 2026 Proxy Statement",
+      "url": "https://www.sec.gov/Archives/edgar/data/1137774/000110465926035162/tm2524217-6_def14a.htm",
+      "publicationDate": "2026",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/proxy-2026.md",
+      "status": "usable",
+      "notes": "SEC-filed; used for board and committee oversight context, not operational emissions values."
+    },
+    {
+      "key": "prudential-2025-form-10k",
+      "title": "Prudential Financial, Inc. 2025 Form 10-K",
+      "url": "https://www.sec.gov/Archives/edgar/data/1137774/000113777426000048/pru-20251231.htm",
+      "publicationDate": "Filed 2026-03-06",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/gapfill-emissions-01.md",
+      "status": "usable",
+      "notes": "SEC-filed annual report; used for issuer identity and financial-reporting context."
+    },
+    {
+      "key": "prudential-2024-form-10k",
+      "title": "Prudential Financial, Inc. 2024 Form 10-K / Annual Report",
+      "url": "https://www.sec.gov/Archives/edgar/data/1137774/000110465925028763/tm2429652d4_ars.pdf",
+      "publicationDate": "Filed 2025-03-26",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/social-03-prudential-2024-sec-annual-report.md",
+      "status": "usable",
+      "notes": "Prior-year SEC filing; used only for historical reporting context."
+    },
+    {
+      "key": "prudential-sec-filings-page",
+      "title": "SEC Filings | Prudential Financial, Inc.",
+      "url": "https://investor.prudential.com/financials/sec-filings/default.aspx",
+      "publicationDate": "Undated; accessed 2026-10-03",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/sec-filings-page.md",
+      "status": "usable-metadata",
+      "notes": "Issuer filing index; useful for filing dates and links, not standalone ESG evidence."
+    },
+    {
+      "key": "prudential-2024-annual-report-index",
+      "title": "Prudential Financial, Inc. 2024 Annual Report archive",
+      "url": "http://www3.prudential.com/annualreport/report2025/annual/HTML1/default.htm",
+      "publicationDate": "2025; fiscal year ended 2024",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/annual-report-index-2024.md",
+      "status": "usable-metadata",
+      "notes": "Navigation page confirming the prior annual-report archive; not used for ESG metrics."
+    },
+    {
+      "key": "prudential-2025-annual-report-page-0075",
+      "title": "Prudential Financial, Inc. 2025 Annual Report, page 0075",
+      "url": "http://www3.prudential.com/annualreport/report2026/annual/HTML1/prudential-ar2025_0075.htm",
+      "publicationDate": "2026",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/gapfill-portfolio-01.md",
+      "status": "navigation-only",
+      "notes": "Fetched extraction contains navigation material rather than usable evidence for this report."
+    },
+    {
+      "key": "prudential-2025-annual-report-page-0090",
+      "title": "Prudential Financial, Inc. 2025 Annual Report, page 0090",
+      "url": "http://www3.prudential.com/annualreport/report2026/annual/HTML1/prudential-ar2025_0090.htm",
+      "publicationDate": "2026",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/gapfill-portfolio-02.md",
+      "status": "navigation-only",
+      "notes": "Fetched extraction contains navigation material rather than usable evidence for this report."
+    },
+    {
+      "key": "prudential-2023-sustainability-release",
+      "title": "Prudential Financial releases 2023 Sustainability Report",
+      "url": "https://investor.prudential.com/news/detail/182/prudential-financial-releases-2023-sustainability-report",
+      "publicationDate": "2024-07-02",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/history-prudential-2023-release.md",
+      "status": "usable",
+      "notes": "Historical report-inventory and prior-year context only."
+    },
+    {
+      "key": "prudential-2024-sustainability-release",
+      "title": "Prudential Financial releases 2024 Sustainability Report",
+      "url": "https://news.prudential.com/us-en/latest-news/prudential-news/2025/q3/prudential-financial-releases-2024-sustainability-report",
+      "publicationDate": "2025-07-09",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/history-prudential-2024-release-correct.md",
+      "status": "usable",
+      "notes": "Correct official release for the 2024 Sustainability Report; historical context only."
+    },
+    {
+      "key": "prudential-2024-release-mismatched",
+      "title": "Newsroom page returned for an attempted 2024 Sustainability Report URL",
+      "url": "https://news.prudential.com/latest-news/prudential-news/prudential-news-details/2025/Prudential-Financial-releases-2024-Sustainability-Report/default.aspx",
+      "publicationDate": "2025 URL; fetched page was unrelated",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/history-prudential-2024-release.md",
+      "status": "mismatched-page",
+      "notes": "Resolved to an unrelated 2026 retirement-pulse item; not relied upon."
+    },
+    {
+      "key": "ifrs-s2",
+      "title": "IFRS S2 Climate-related Disclosures",
+      "url": "https://www.ifrs.org/issued-standards/ifrs-sustainability-standards-navigator/ifrs-s2-climate-related-disclosures",
+      "publicationDate": "Issued 2023; effective 2024",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/ifrs-s2.md",
+      "status": "usable",
+      "notes": "Authoritative disclosure framework context; does not verify Prudential-specific data."
+    },
+    {
+      "key": "prudential-2024-climate-report-inaccessible",
+      "title": "Prudential 2024 Climate-Related Risks and Opportunities Summary Report",
+      "url": "https://s204.q4cdn.com/830623074/files/doc_downloads/2025/Prudential-s-2024-Climate-Related-Risks-and-Opportunities-Summary-Report.pdf",
+      "publicationDate": "2025",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/investments-01-climate-risk-analysis.md",
+      "status": "failed-403",
+      "notes": "Access denied; not relied upon."
+    },
+    {
+      "key": "pcaf-part-a-2025",
+      "title": "PCAF Global GHG Accounting and Reporting Standard, Part A: Financed Emissions, Version 3",
+      "url": "https://carbonaccountingfinancials.com/files/standard-launch-2025/PCAF-PartA-2025-V3.pdf",
+      "publicationDate": "2025",
+      "tier": 2,
+      "savedEvidencePath": "research/sources/investments-01-pcaf-standard.md",
+      "status": "usable",
+      "notes": "Industry accounting standard; used to distinguish portfolio financed emissions from operational Scope 3."
+    },
+    {
+      "key": "investor-update-2q25",
+      "title": "Prudential 2Q25 Investor Update",
+      "url": "https://s203.q4cdn.com/245412310/files/doc_financials/2025/q2/B/508_2Q25-Prudential-Investor-Update.pdf",
+      "publicationDate": "2025 Q2",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/investor-update-2q25.md",
+      "status": "usable",
+      "notes": "Historical investor presentation; used to trace legacy operational-target framing, not current-boundary comparison."
+    },
+    {
+      "key": "naic-climate-survey-2025-notice",
+      "title": "Climate Risk Disclosure Survey Notice, Reporting Year 2025",
+      "url": "https://www.insurance.ca.gov/0250-insurers/0300-insurers/0100-applications/ClimateSurvey/upload/Climate-Risk-Disclosure-Survey-Notice-RY-2025.pdf",
+      "publicationDate": "2025",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/naic-2025-survey-notice.md",
+      "status": "usable",
+      "notes": "State insurance-regulator notice describing the insurer climate-risk disclosure survey."
+    },
+    {
+      "key": "naic-climate-survey",
+      "title": "Climate Risk Disclosure Survey",
+      "url": "https://www.insurance.ca.gov/0250-insurers/0300-insurers/0100-applications/ClimateSurvey/",
+      "publicationDate": "Undated; accessed 2026-10-03",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/naic-climate-risk-survey.md",
+      "status": "usable",
+      "notes": "California Department of Insurance survey archive and methodology context."
+    },
+    {
+      "key": "prudential-investor-news",
+      "title": "News | Prudential Financial, Inc.",
+      "url": "https://investor.prudential.com/news",
+      "publicationDate": "Continuously updated; accessed 2026-10-03",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/news-prudential-investor-latest.md",
+      "status": "usable",
+      "notes": "Pre-draft news check; latest listed company item was dated September 18, 2026."
+    },
+    {
+      "key": "ghg-protocol-corporate-standard-revised",
+      "title": "The Greenhouse Gas Protocol: A Corporate Accounting and Reporting Standard, Revised Edition",
+      "url": "https://ghgprotocol.org/sites/default/files/ghgp/standards/ghg-protocol-revised.pdf",
+      "publicationDate": "2004 revised edition",
+      "tier": 2,
+      "savedEvidencePath": "research/sources/gapfill-emissions-02.md",
+      "status": "usable",
+      "notes": "Accounting-method context for organizational boundaries."
+    },
+    {
+      "key": "ghg-scope2-guidance",
+      "title": "GHG Protocol Scope 2 Guidance",
+      "url": "https://ghgprotocol.org/sites/default/files/2023-03/Scope%202%20Guidance.pdf",
+      "publicationDate": "2015",
+      "tier": 2,
+      "savedEvidencePath": "research/sources/ghg-scope2-guidance.md",
+      "status": "usable",
+      "notes": "Explains location-based and market-based Scope 2 methods."
+    },
+    {
+      "key": "ghg-scope3-standard",
+      "title": "Corporate Value Chain (Scope 3) Accounting and Reporting Standard",
+      "url": "https://ghgprotocol.org/sites/default/files/ghgp/standards/Corporate-Value-Chain-Accounting-Reporing-Standard_041613_2.pdf",
+      "publicationDate": "2011",
+      "tier": 2,
+      "savedEvidencePath": "research/sources/ghg-scope3-standard.md",
+      "status": "usable",
+      "notes": "Scope 3 category and value-chain accounting context."
+    },
+    {
+      "key": "prudential-cio-responsible-investing-policy",
+      "title": "Chief Investment Office Responsible Investing Policy",
+      "url": "https://prudential.scene7.com/is/content/prudential/2023_CIO-Responsible-Investing-Policy_Final",
+      "publicationDate": "Undated; filename includes 2023; linked from current sustainability hub",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/cio-responsible-investing-policy-2023.md",
+      "status": "usable",
+      "notes": "General Account policy; says Scope 3 financed emissions may be evaluated where quality data exists, not that a quantified portfolio inventory is published."
+    },
+    {
+      "key": "tcfd-recommendations",
+      "title": "Recommendations of the Task Force on Climate-related Financial Disclosures",
+      "url": "https://www.fsb.org/2017/06/recommendations-of-the-task-force-on-climate-related-financial-disclosures-2/",
+      "publicationDate": "2017-06",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/tcfd-recommendations.md",
+      "status": "usable",
+      "notes": "Foundational governance/strategy/risk/metrics disclosure framework; historical, not a current Prudential performance source."
+    },
+    {
+      "key": "bls-jolts-total-separations-2025",
+      "title": "JOLTS Table 20: Annual Average Total Separations Rates by Industry and Region",
+      "url": "https://www.bls.gov/news.release/jolts.t20.htm",
+      "publicationDate": "2026 annual table; contains 2025 data",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/bls-jolts-total-separations-annual-average.md",
+      "status": "usable",
+      "notes": "Finance and insurance 2025 annual-average monthly rate is 2.1%; this is not directly interchangeable with an annual employee-turnover percentage."
+    },
+    {
+      "key": "bls-jolts-quits-2025",
+      "title": "JOLTS Table 22: Annual Average Quits Rates by Industry and Region",
+      "url": "https://www.bls.gov/news.release/jolts.t22.htm",
+      "publicationDate": "2026 annual table; contains 2025 data",
+      "tier": 1,
+      "savedEvidencePath": "research/sources/bls-jolts-quits-annual-average.md",
+      "status": "usable",
+      "notes": "Finance and insurance 2025 annual-average monthly rate is 1.3%; preserve the BLS measurement basis."
+    },
+    {
+      "key": "pgim-esg-page",
+      "title": "Sustainability | PGIM",
+      "url": "https://www.pgim.com/esg",
+      "publicationDate": "Undated; accessed 2026-10-03",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/pgim-esg-page.md",
+      "status": "usable",
+      "notes": "PGIM investment-management disclosure; distinguish client mandates from Prudential General Account."
+    },
+    {
+      "key": "pgim-esg-investment-policy",
+      "title": "PGIM ESG Investment Policy Statement",
+      "url": "https://www.pgim.com/content/dam/pgim/us/en/pgim-center/active/documents/esg-investment-policy/PGIM%20ESG%20Investment%20Policy%20Statement.pdf",
+      "publicationDate": "Date not verified in extracted header",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/pgim-esg-policy.md",
+      "status": "usable",
+      "notes": "Applies to PGIM investment-management activities and client mandates; not a proxy for General Account holdings."
+    },
+    {
+      "key": "prudential-green-bond-report-inaccessible",
+      "title": "Prudential Green Bond Report",
+      "url": "https://s204.q4cdn.com/830623074/files/doc_downloads/documents/2025-Prudential-Green-Bond-Report-FINAL-ADA.pdf",
+      "publicationDate": "2025",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/products-02-green-bond-report.md",
+      "status": "failed-403",
+      "notes": "Access denied; not relied upon."
+    },
+    {
+      "key": "prudential-2023-sustainability-pdf-inaccessible",
+      "title": "Prudential 2023 Sustainability Report PDF",
+      "url": "https://s204.q4cdn.com/830623074/files/doc_downloads/Prudential-2023-Sustainability-Report.pdf",
+      "publicationDate": "2024",
+      "tier": 3,
+      "savedEvidencePath": "research/sources/products-03-2023-sustainability-report.md",
+      "status": "failed-403",
+      "notes": "Access denied; use the separate 2023 report announcement only for historical context."
+    }
+  ]
+}
