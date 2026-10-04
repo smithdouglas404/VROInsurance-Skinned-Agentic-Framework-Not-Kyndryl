@@ -77,6 +77,19 @@ export interface GroundedFacts {
     tagline?: string;
     competitors?: string[];
   };
+  sustainabilityReporting?: {
+    period?: string;
+    frameworks?: string[];
+    basis?: string;
+    materiality?: string;
+    targetPresentation?: string;
+    thirdPartyAssetTreatment?: string;
+    assurance?: string;
+    integrationFramework?: string;
+    integrationFocusAreas?: string[];
+    sensitiveBusinessControls?: string;
+    sources?: string[];
+  };
   financialKpis: GroundedFinancialKpi[];
   // These lists contain the reviewed subset chosen for onboarding/application.
   // Keep the original extraction above intact for provenance and later review.
@@ -309,6 +322,11 @@ export function resolveGroundedKpiDivisionId(
   return root.id;
 }
 
+export function groundedKpiDivisionKey(divisionId: string, name: string): string {
+  const normalizedName = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return `${divisionId}\0${normalizedName}`;
+}
+
 /**
  * Carry deck-derived facts (qbrDeck + markers) from a previous grounded_facts
  * blob onto a freshly re-extracted one. Document re-grounding rebuilds the
@@ -519,6 +537,19 @@ const InitiativeSchema = z.object({
 const GroundedFactsSchema = z.object({
   executives: z.array(ExecutiveSchema),
   companyFacts: CompanyFactsSchema,
+  sustainabilityReporting: z.object({
+    period: z.string().optional(),
+    frameworks: z.array(z.string()).optional(),
+    basis: z.string().optional(),
+    materiality: z.string().optional(),
+    targetPresentation: z.string().optional(),
+    thirdPartyAssetTreatment: z.string().optional(),
+    assurance: z.string().optional(),
+    integrationFramework: z.string().optional(),
+    integrationFocusAreas: z.array(z.string()).optional(),
+    sensitiveBusinessControls: z.string().optional(),
+    sources: z.array(z.string()).optional(),
+  }).optional(),
   financialKpis: z.array(FinKpiSchema),
   reviewedFinancialKpis: z.array(FinKpiSchema).optional(),
   businessSegments: z.array(z.object({
@@ -567,6 +598,7 @@ const ExtractedKpiSchema = z.object({
   targetPeriod: z.string(),
   unit: z.string(),
   category: z.string(),
+  divisionName: z.string(),
   sourceQuote: z.string(),
 });
 const ExtractedClimateSchema = z.object({
@@ -1003,7 +1035,7 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
       `- executives: title (e.g. "CEO"), name, since (year), sourceQuote. Include the FULL leadership team — group officers AND business/segment leaders (e.g. "President, North America").\n- employees, revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear, regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic. Quotes must be verbatim.\n- For companyFacts that are not explicitly stated in this window, use an empty string; competitors must be an empty array if none are named.`,
       { executives: [], employees: "", revenue: "", currency: "", ticker: "", headquarters: "", founded: "", fiscalYear: "", regulatoryBody: "", tagline: "", competitors: [], executiveQuotes: [] }),
     scanGroup("financial", GroupFinancialSchema,
-      `- financialKpis: name, currentValue, currentPeriod, priorValue, priorPeriod, targetValue, targetPeriod, unit, category, sourceQuote. Capture reported metrics including revenue, net income, combined ratio, ROE, EPS, book value, AUM, margins and growth rates. Keep the exact reported periods and never relabel an actual as a target.\n- climateMetrics: category, name, value, unit, description, targetValue, targetYear, baseYear. Numeric values go in the string fields without changing their units; use empty strings when absent.`,
+       `- financialKpis: name, currentValue, currentPeriod, priorValue, priorPeriod, targetValue, targetPeriod, unit, category, divisionName, sourceQuote. Capture reported metrics including revenue, net income, combined ratio, ROE, EPS, book value, AUM, margins and growth rates. If a metric belongs to a specifically named segment, put its exact reported segment name in divisionName; otherwise use an empty string. Keep the exact reported periods and never relabel an actual as a target.\n- climateMetrics: category, name, value, unit, description, targetValue, targetYear, baseYear. Numeric values go in the string fields without changing their units; use empty strings when absent.`,
       { financialKpis: [], climateMetrics: [] }),
     scanGroup("strategy", GroupStrategySchema,
       `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner, status\n- challenges: title, problem, solution, mechanism, metrics, themes. Use empty strings for unreported attributes.`,
@@ -1056,7 +1088,7 @@ Only extract facts EXPLICITLY stated in THIS text. For any required string field
       value2024: actualForYear(2024),
       value2023: actualForYear(2023),
       target2025: targetYear === 2025 ? targetValue : undefined,
-      ...cleanFields({ unit: row.unit, category: row.category, sourceQuote }),
+       ...cleanFields({ unit: row.unit, category: row.category, divisionName: row.divisionName, sourceQuote }),
     }];
   });
   const climateMetrics = financial.climateMetrics.flatMap(row => {
@@ -1364,10 +1396,9 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   }
 
   // FINANCIAL KPIs scanned from the report → division_kpis (the documented KPI
-  // source of truth). Attached to the company/root division, deduped by name
-  // against what already exists so we never duplicate seeded KPIs, sourced as
-  // 'grounded-10k', and re-runs first wipe their own prior grounded rows so the
-  // mapping is idempotent. No fabrication: only KPIs explicitly stated are added.
+  // source of truth). Route segment facts to their named division when possible,
+  // dedupe within that division, and keep identical metric names valid across
+  // different segments. Re-runs first wipe their own prior grounded rows.
   const finKpis = (facts.reviewedFinancialKpis ?? facts.financialKpis) || [];
   if (finKpis.length > 0) {
     const divRows = await db
@@ -1375,44 +1406,28 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
       .from(divisions)
       .where(eq(divisions.configId, configId));
     if (divRows.length > 0) {
-      // Consolidated company-level KPIs belong on a corporate-style root when one
-      // exists; otherwise the first parentless division. KPIs whose name mentions a
-      // specific division are attached to that division instead of the root, so a
-      // multi-root hierarchy doesn't pile every scanned KPI on one arbitrary segment.
-      const roots = divRows.filter((d) => !d.parentId);
-      const rootDiv =
-        roots.find((d) => /corporate|group|holdings|consolidated/i.test(d.name || "")) ||
-        roots[0] || divRows[0];
-      const divisionForKpi = (kpiName: string): string => {
-        const n = (kpiName || "").toLowerCase();
-        let best: { id: string; len: number } | null = null;
-        for (const d of divRows) {
-          const dn = (d.name || "").trim().toLowerCase();
-          if (dn.length >= 3 && n.includes(dn) && (!best || dn.length > best.len)) {
-            best = { id: d.id, len: dn.length };
-          }
-        }
-        return best?.id || rootDiv.id;
-      };
       await db.delete(divisionKpis).where(and(
         eq(divisionKpis.configId, configId),
         eq(divisionKpis.source, "grounded-10k"),
       ));
       const existing = await db
-        .select({ name: divisionKpis.name })
+        .select({ name: divisionKpis.name, divisionId: divisionKpis.divisionId })
         .from(divisionKpis)
         .where(eq(divisionKpis.configId, configId));
-      const seen = new Set(existing.map((r) => (r.name || "").trim().toLowerCase()));
+      const seen = new Set(existing.map((r) =>
+        groundedKpiDivisionKey(r.divisionId, r.name || ""),
+      ));
       for (let i = 0; i < finKpis.length; i++) {
         const k = finKpis[i];
-        const key = (k.name || "").trim().toLowerCase();
+        const divisionId = resolveGroundedKpiDivisionId(k, divRows);
+        const key = groundedKpiDivisionKey(divisionId || "", k.name || "");
         const periodSlots = resolveGroundedFinancialKpiSlots(k);
-        if (!key || seen.has(key)
+        if (!k.name?.trim() || !divisionId || seen.has(key)
           || (!periodSlots.value2023 && !periodSlots.value2024 && !periodSlots.target2025)) continue;
         seen.add(key);
         await db.insert(divisionKpis).values({
           id: `${configId}-grounded-kpi-${i + 1}`,
-          divisionId: divisionForKpi(k.name || ""),
+          divisionId,
           name: k.name,
           value2023: periodSlots.value2023,
           value2024: periodSlots.value2024,

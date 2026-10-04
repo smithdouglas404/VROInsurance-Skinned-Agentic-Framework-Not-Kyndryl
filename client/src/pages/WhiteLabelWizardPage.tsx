@@ -58,7 +58,21 @@ interface ResearchResult {
   brandColors: { primary: string; secondary: string; accent: string };
   divisions: Array<{
     id: string; name: string; head?: string; revenue?: string; revenueLastYear?: string; yoyChange?: string; description: string; color: string;
-    kpis?: Array<{ name: string; value2023?: string; value2024?: string; value2025?: string; target2025?: string; unit?: string; trend?: string; status?: string; source?: string }>;
+    kpis?: Array<{
+      name: string;
+      value2023?: string;
+      value2024?: string;
+      value2025?: string;
+      currentValue?: string;
+      currentPeriod?: string;
+      priorValue?: string;
+      priorPeriod?: string;
+      target2025?: string;
+      unit?: string;
+      trend?: string;
+      status?: string;
+      source?: string;
+    }>;
     okrs?: Array<{ objective: string; keyResults: string[]; owner: string; dueDate?: string; sourceQuote?: string }>;
     risks?: Array<{ type: string; level: string; description: string; mitigation: string }>;
   }>;
@@ -2249,8 +2263,16 @@ function Step3AIResearch({
                           <div key={ki} className="bg-white border border-slate-200 rounded-lg p-2.5">
                             <p className="text-xs text-slate-500 truncate">{kpi.name}</p>
                             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1">
-                              {kpi.value2024 && <span className="text-sm font-semibold text-slate-900">FY2024: {kpi.value2024}</span>}
-                              {kpi.value2025 && <span className="text-xs font-semibold text-slate-700">FY2025 actual: {kpi.value2025}</span>}
+                              {(kpi.priorValue || (kpi.value2025 ? kpi.value2024 : kpi.value2023)) && (
+                                <span className="text-sm font-semibold text-slate-900">
+                                  {kpi.priorPeriod ? `FY${kpi.priorPeriod}` : kpi.value2025 ? "FY2024" : "FY2023"}: {kpi.priorValue || (kpi.value2025 ? kpi.value2024 : kpi.value2023)}
+                                </span>
+                              )}
+                              {(kpi.currentValue || kpi.value2025 || kpi.value2024) && (
+                                <span className="text-xs font-semibold text-slate-700">
+                                  {kpi.currentPeriod ? `FY${kpi.currentPeriod}` : kpi.value2025 ? "FY2025" : "FY2024"} actual: {kpi.currentValue || kpi.value2025 || kpi.value2024}
+                                </span>
+                              )}
                               {kpi.target2025 && <span className="text-xs text-blue-600">FY2025 target: {kpi.target2025}</span>}
                             </div>
                             <div className="flex flex-wrap items-center gap-2 mt-1">

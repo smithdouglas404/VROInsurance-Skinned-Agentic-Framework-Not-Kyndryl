@@ -61,6 +61,10 @@ Keep document-first AI extraction compact, then run the existing deterministic r
 **How to apply:** Reuse the same generation functions for both intake paths, cache their output before apply, and audit actual final table counts rather than relying on the apply success flag or its initial-generation summary.
 
 ## Completion is a field-and-relationship contract, not a successful job or row count
+Saved-draft preparation must also be checked against the full onboarding breadth/depth contract, including AI-assisted gap review and explicitly labeled modeled delivery data. Correcting reported financial facts alone does not complete onboarding.
+**Why:** The user reiterated that project floors, OKRs/KPIs, business cases, AIOps severity scenarios, governance and working drilldowns are part of client onboarding, not optional follow-up work.
+**How to apply:** Audit draft coverage separately from materialized dashboard coverage. A restriction against changing/reapplying the live tenant permits preparing the draft, but does not permit claiming live drilldowns were fixed or verified.
+
 Reported prior values and targets must never be estimated from current observations while retaining an annual-report citation. Missing observations mean “Not disclosed”; explicitly modeled delivery measures are a separate category. Preserve currency magnitude and qualifiers (for example “more than”, “nearly”, and “Top 10”) through display and comparison.
 **Why:** The Pacific Life source review exposed fabricated 92%/110% comparatives, fractional state/rank counts, and a genuine $967B observation displayed without its billion scale. Filled fields alone do not establish accuracy.
 **How to apply:** Validate source facts separately from completeness, including years, metric scope, and units. Reconcile both cached research and materialized rows so refresh/reapply cannot restore rejected values.

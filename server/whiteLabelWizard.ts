@@ -83,10 +83,15 @@ export interface DivisionData {
     name: string;
     value2023?: string;
     value2024: string;
+    value2025?: string;
+    currentValue?: string;
+    currentPeriod?: string;
+    priorValue?: string;
+    priorPeriod?: string;
     target2025?: string;
     unit: string;
     trend: "up" | "down" | "stable";
-    status: "on-track" | "at-risk" | "delayed";
+    status?: "on-track" | "at-risk" | "delayed";
     source?: string;
   }>;
   okrs: Array<{
@@ -140,6 +145,19 @@ export interface ResearchResult {
     esgRating?: string;
     carbonTargets?: string[];
     climateMetrics?: Array<{ name: string; value: string; unit: string; target?: string }>;
+    reportingDisclosure?: {
+      period?: string;
+      frameworks?: string[];
+      basis?: string;
+      materiality?: string;
+      targetPresentation?: string;
+      thirdPartyAssetTreatment?: string;
+      assurance?: string;
+      integrationFramework?: string;
+      integrationFocusAreas?: string[];
+      sensitiveBusinessControls?: string;
+      sources?: string[];
+    };
     climateDirector?: string | null;
     percentile?: string | null;
     msciRating?: string | null;
@@ -3238,6 +3256,13 @@ function mergeGroundedFactsIntoResearch(
       knownMetrics.add(key);
     }
     updated.sustainabilityData.climateMetrics = existingMetrics;
+  }
+
+  if (facts.sustainabilityReporting) {
+    updated.sustainabilityData ||= {};
+    updated.sustainabilityData.reportingDisclosure = {
+      ...facts.sustainabilityReporting,
+    };
   }
 
   const planningAssumptionLabel = "Proposed planning assumption, not a company-reported initiative";

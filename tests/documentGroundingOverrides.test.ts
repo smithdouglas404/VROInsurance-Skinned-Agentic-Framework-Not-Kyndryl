@@ -17,6 +17,8 @@ import assert from 'node:assert/strict';
 
 import {
   findExecutiveByRole,
+  groundedKpiDivisionKey,
+  resolveGroundedKpiDivisionId,
   resolveGroundedFinancialKpiSlots,
 } from '../server/documentGrounding.ts';
 
@@ -194,4 +196,33 @@ test('financial KPI mapping leaves unsupported current fiscal years blank instea
     value2024: null,
     target2025: null,
   });
+});
+
+test('grounded KPI routing prefers the exact reported segment and otherwise matches a segment named in the KPI', () => {
+  const divisions = [
+    { id: 'DIV-PC', name: 'Property-Casualty', parentId: null },
+    { id: 'DIV-PC-GSC', name: 'Germany, Austria and Switzerland', parentId: 'DIV-PC' },
+    { id: 'DIV-LH', name: 'Life/Health', parentId: null },
+    { id: 'DIV-CO', name: 'Corporate and Other', parentId: null },
+  ];
+
+  assert.equal(resolveGroundedKpiDivisionId({
+    name: 'Operating profit',
+    divisionName: 'Germany, Austria and Switzerland',
+  }, divisions), 'DIV-PC-GSC');
+  assert.equal(resolveGroundedKpiDivisionId({
+    name: 'Operating profit - Property-Casualty',
+    divisionName: '',
+  }, divisions), 'DIV-PC');
+});
+
+test('grounded KPI deduplication is scoped to division, so identical metric labels can coexist across segments', () => {
+  assert.equal(
+    groundedKpiDivisionKey('DIV-PC', 'Operating profit'),
+    groundedKpiDivisionKey('DIV-PC', 'Operating-Profit'),
+  );
+  assert.notEqual(
+    groundedKpiDivisionKey('DIV-PC', 'Operating profit'),
+    groundedKpiDivisionKey('DIV-LH', 'Operating profit'),
+  );
 });
