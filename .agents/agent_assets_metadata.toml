@@ -6,45 +6,67 @@ id = "Z1ReL2zh83KfxLtbKEQlL"
 uri = "file://.local/tasks/datacollection.md"
 type = "text"
 title = "Data Collection Template — with Wizard Logic, Sources & Code Flow"
+logical_id = "1ae3db46-76da-4c64-821a-75137d4f460d"
 
 [[outputs]]
 id = "DOgteKIQofKVMpD5bhwUh"
 uri = "file://skinnedspec.md"
 type = "text"
 title = "Skinned Dashboard Wizard — Complete Technical Specification"
+logical_id = "b692e10d-b041-4f27-951e-33f487fb8e4f"
 
 [[outputs]]
 id = "xv-fva1lu48YcRnLGDplc"
 uri = "file://docs/research-pipeline-reference.md"
 type = "text"
 title = "Research Pipeline Reference — All 15 Prompts & Response Formats"
+logical_id = "2a0e9588-91ca-45c4-a850-e1d1c5544f02"
 
 [[outputs]]
 id = "9B6S51UD1CGMVP-BHLuk9"
 uri = "file:///tmp/comparison_table.md"
 type = "text"
 title = "Research Re-Run Comparison: Old vs New"
+logical_id = "c6da7916-9c1d-49ae-b666-be930ea19ad0"
 
 [[outputs]]
 id = "JV2eI0JOr2HxTRjJMwJK6"
 uri = "file://docs/agent-first-architecture.md"
 type = "text"
 title = "Agent-First Dashboard Architecture"
+logical_id = "443d175e-3b7f-414f-b805-c64496042dfa"
 
 [[outputs]]
 id = "yHrpwex6aCIPa0-qz2OBX"
 uri = "file://docs/wtw-sample-prt-engine.md"
 type = "text"
 title = "WTW Sample Project — PRT Origination Engine"
+logical_id = "c972929f-7f68-4bdd-8afb-ccfa56a78a87"
 
 [[outputs]]
 id = "quS_AV__iGTXZNO3UagKd"
 uri = "file://docs/AIOPS_GUIDE.md"
 type = "text"
 title = "AIOps Area — How It Works & How To Read It"
+logical_id = "aab16e37-6ec3-4481-ab6d-7b7ebfe26343"
 
 [[outputs]]
 id = "1YEzCsW1Nrieewut2Hrro"
 uri = "file://docs/ONTOLOGY.md"
 type = "text"
 title = "Full ontology reference"
+logical_id = "e9a0a691-a62b-4fbd-9c40-26453a399e12"
+
+[[outputs]]
+id = "_zYWBEyCUGaG-z3LxwO-2"
+uri = "file://research/notes.md"
+type = "text"
+title = "Research Notes: Prudential Financial Sustainability & ESG"
+description = "Scope, source checklist, and running findings for the ESG research."
+logical_id = "7a5792e6-a724-4a08-b196-2c72fd749509"
+content_hash = "sha256:7b8a0fc6e8a9cd71b34ce2f9586f613f8418616d67590ae0df3dff81bb6da303"
+size = 2409
+mtime_ms = 1791082692036
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:59015c2c-2299-4885-8cfc-986b8a613e99/7a5792e6-a724-4a08-b196-2c72fd749509/5304bfb8-80ed-4ec7-9003-334a434aabbc"
+storage_version_token = "1791082692700549"
+content_type = "text/markdown"
