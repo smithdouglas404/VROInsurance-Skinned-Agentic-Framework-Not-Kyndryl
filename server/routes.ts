@@ -8571,7 +8571,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
   app.post("/api/white-label/document-analysis/:configId/retry", requireRole('admin', 'editor'), async (req, res) => {
     try {
-      const job = await retryDocumentAnalysis(req.params.configId);
+      const job = await retryDocumentAnalysis(req.params.configId, {
+        maxGroundingWindows: req.body?.maxGroundingWindows,
+      });
       res.status(202).json({ job });
     } catch (error: any) {
       res.status(error.statusCode || error.status || 500).json({ error: error.message });

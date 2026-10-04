@@ -303,7 +303,16 @@ export async function getDocumentAnalysisJob(configId: string): Promise<PublicDo
   return found.rows[0] ? publicJob(found.rows[0]) : null;
 }
 
-export async function retryDocumentAnalysis(configId: string): Promise<PublicDocumentAnalysisJob> {
+export async function retryDocumentAnalysis(
+  configId: string,
+  options: { maxGroundingWindows?: number } = {},
+): Promise<PublicDocumentAnalysisJob> {
+  if (options.maxGroundingWindows !== undefined
+    && (!Number.isInteger(options.maxGroundingWindows)
+      || options.maxGroundingWindows < 1
+      || options.maxGroundingWindows > 100)) {
+    throw Object.assign(new Error("Grounding window limit must be an integer from 1 to 100."), { status: 400 });
+  }
   await bootstrapDocumentAnalysisJobs();
   const client = await pool.connect();
   try {
@@ -332,9 +341,11 @@ export async function retryDocumentAnalysis(configId: string): Promise<PublicDoc
     const updated = await client.query(`
       UPDATE document_analysis_jobs SET status='queued', phase='queued',
         progress_percent=0, error_message=NULL, retryable=false,
+        payload=CASE WHEN $2::integer IS NULL THEN payload
+          ELSE jsonb_set(payload, '{maxGroundingWindows}', to_jsonb($2::integer), true) END,
         attempt=attempt+1, updated_at=now()
       WHERE id=$1 RETURNING *
-    `, [found.rows[0].id]);
+    `, [found.rows[0].id, options.maxGroundingWindows ?? null]);
     await client.query("COMMIT");
     return publicJob(updated.rows[0]);
   } catch (error) {
@@ -406,6 +417,7 @@ async function runClaimedJob(row: DbJob): Promise<void> {
     newlyParsed: ParsedAnalysisDocument[];
     triggerReapply: boolean;
     sourceDocuments?: Array<{ filename: string; text: string }>;
+    maxGroundingWindows?: number;
   };
   const cp = { ...(row.checkpoints || {}) };
   const configResult = await pool.query("SELECT * FROM white_label_configs WHERE id=$1", [row.config_id]);
@@ -448,7 +460,13 @@ async function runClaimedJob(row: DbJob): Promise<void> {
         saveCheckpoint: async (key: string, value: unknown) => {
           cp.groundWindows[key] = value;
           await pool.query(`UPDATE document_analysis_jobs SET checkpoints =
-            jsonb_set(checkpoints, ARRAY['groundWindows',$2]::text[], $3::jsonb, true),
+            jsonb_set(
+              COALESCE(checkpoints, '{}'::jsonb),
+              '{groundWindows}',
+              COALESCE(checkpoints->'groundWindows', '{}'::jsonb)
+                || jsonb_build_object($2::text, $3::jsonb),
+              true
+            ),
             updated_at=now() WHERE id=$1`, [row.id, key, JSON.stringify(value)]);
         },
         onProgress: async (completed: number, total: number) => {
@@ -459,7 +477,10 @@ async function runClaimedJob(row: DbJob): Promise<void> {
         },
       };
       cp.groundedFacts = await dependencies.extractGroundedFacts(
-        config.company_name, docs, groundingOptions,
+        config.company_name,
+        docs,
+        groundingOptions,
+        payload.maxGroundingWindows ? { maxWindows: payload.maxGroundingWindows } : undefined,
       );
       dependencies.carryOverDeckFacts(previous, cp.groundedFacts);
       // Persist the expensive extraction before its DB save. A retry can safely

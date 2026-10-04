@@ -8,9 +8,10 @@
 //     streaming into a single chunk and drops app-defined tool calls, which
 //     makes live dashboard agents flaky.
 //   - 'whitelabel' — the white-label onboarding pipeline (wizard extraction,
-//     document grounding, project generation). This honors AI_PROVIDER so it
-//     can run through the local `claude` subscription (zero API cost) when
-//     AI_PROVIDER=cli, since onboarding is the expensive, bulk AI consumer.
+//     document grounding, project generation). WHITELABEL_AI_PROVIDER can opt
+//     into direct Anthropic without changing the live tenant surface. Without
+//     that override, AI_PROVIDER=cli selects the local subscription; other
+//     configurations retain the managed gateway.
 //
 // White-label enrichment passes that call antChat() directly (value-stream
 // naming, observability generation, realism) are unaffected here — they always
@@ -25,6 +26,8 @@ import { createCliModel } from './cliModel';
 export type AiSurface = 'tenant' | 'whitelabel';
 
 let _gateway: ReturnType<typeof createAnthropic> | null = null;
+let _directAnthropic: ReturnType<typeof createAnthropic> | null = null;
+let reportedWhiteLabelProvider: string | undefined;
 function gateway() {
   if (!_gateway) {
     _gateway = createAnthropic({
@@ -40,15 +43,33 @@ function gateway() {
  * onboarding surface. Tenant-facing AI always uses the paid gateway, even when
  * AI_PROVIDER=cli, so the live dashboard stays reliable.
  */
-function useCli(surface: AiSurface): boolean {
-  if (surface !== 'whitelabel') return false;
-  return resolveAntAgentConfig().provider === 'cli';
+export function resolveWhiteLabelProvider(env: Record<string, string | undefined> = process.env): 'cli' | 'anthropic' | 'replit' {
+  const explicit = env.WHITELABEL_AI_PROVIDER?.trim().toLowerCase();
+  if (explicit) {
+    if (explicit === 'cli' || explicit === 'anthropic' || explicit === 'replit') return explicit;
+    throw new Error('WHITELABEL_AI_PROVIDER must be cli, anthropic, or replit.');
+  }
+  return resolveAntAgentConfig(env).provider === 'cli' ? 'cli' : 'replit';
+}
+
+function directAnthropic() {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error('Direct Anthropic onboarding requires ANTHROPIC_API_KEY; refusing a silent gateway fallback.');
+  }
+  if (!_directAnthropic) _directAnthropic = createAnthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  return _directAnthropic;
 }
 
 /** Resolve the AI-SDK model for a logical model id and surface. */
 export function getModel(modelId: string, surface: AiSurface = 'tenant'): LanguageModelV3 {
-  if (useCli(surface)) {
-    return createCliModel(modelId);
+  if (surface === 'whitelabel') {
+    const provider = resolveWhiteLabelProvider();
+    if (reportedWhiteLabelProvider !== provider) {
+      console.info(`[AI routing] onboarding provider: ${provider}; live tenant provider remains replit`);
+      reportedWhiteLabelProvider = provider;
+    }
+    if (provider === 'cli') return createCliModel(modelId);
+    if (provider === 'anthropic') return directAnthropic()(modelId);
   }
   return gateway()(modelId);
 }

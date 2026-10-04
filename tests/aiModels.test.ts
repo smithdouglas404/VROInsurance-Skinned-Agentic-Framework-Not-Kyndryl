@@ -1,6 +1,30 @@
-import { test } from 'node:test';
+import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getModel, getAnthropic } from '../server/aiModels';
+import { getModel, getAnthropic, resolveWhiteLabelProvider } from '../server/aiModels';
+
+let savedOverride: string | undefined;
+beforeEach(() => {
+  savedOverride = process.env.WHITELABEL_AI_PROVIDER;
+  delete process.env.WHITELABEL_AI_PROVIDER;
+});
+afterEach(() => {
+  if (savedOverride === undefined) delete process.env.WHITELABEL_AI_PROVIDER;
+  else process.env.WHITELABEL_AI_PROVIDER = savedOverride;
+});
+
+test('direct Anthropic onboarding is explicit and does not silently alter the existing default', () => {
+  assert.equal(resolveWhiteLabelProvider({ AI_PROVIDER: 'replit', WHITELABEL_AI_PROVIDER: 'anthropic' }), 'anthropic');
+  assert.equal(resolveWhiteLabelProvider({ AI_PROVIDER: 'cli', WHITELABEL_AI_PROVIDER: 'anthropic' }), 'anthropic');
+  assert.equal(resolveWhiteLabelProvider({ AI_PROVIDER: 'anthropic' }), 'replit');
+  assert.equal(resolveWhiteLabelProvider({ AI_PROVIDER: 'cli' }), 'cli');
+  assert.throws(() => resolveWhiteLabelProvider({ WHITELABEL_AI_PROVIDER: 'invalid' }), /must be/);
+});
+
+test('the onboarding override is not consulted by the live tenant surface', () => {
+  process.env.WHITELABEL_AI_PROVIDER = 'invalid';
+  assert.doesNotThrow(() => getModel('claude-sonnet-4-5', 'tenant'));
+  assert.throws(() => getModel('claude-sonnet-4-5', 'whitelabel'), /must be/);
+});
 
 test("AI_PROVIDER=cli routes the 'whitelabel' surface to the CLI-backed model", () => {
   const prev = process.env.AI_PROVIDER;

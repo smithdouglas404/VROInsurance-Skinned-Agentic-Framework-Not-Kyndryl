@@ -1,5 +1,5 @@
 import { generateObject } from "ai";
-import { getAnthropic } from "./aiModels";
+import { getAnthropic, resolveWhiteLabelProvider } from "./aiModels";
 import { z } from "zod";
 import { db } from "./db";
 import { createHash } from "node:crypto";
@@ -19,6 +19,7 @@ import {
   projects as projectsTable,
 } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
+import { createGroundingProviderQueue, groundingRetryDelayMs, isGroundingRateLimit, shouldSplitGroundingWindow } from "./groundingProviderRecovery";
 
 export const anthropic = getAnthropic("whitelabel");
 
@@ -47,6 +48,13 @@ export interface GroundedFacts {
   };
   financialKpis: Array<{
     name: string;
+    currentValue?: string;
+    currentPeriod?: string;
+    priorValue?: string;
+    priorPeriod?: string;
+    targetValue?: string;
+    targetPeriod?: string;
+    value2025?: string;
     value2024?: string;
     value2023?: string;
     target2025?: string;
@@ -288,7 +296,7 @@ CRITICAL RULES:
 8. For enterprise risks: Extract from the risk factors section with the company's own categorization (strategic, operational, financial, compliance, etc.).
 9. For executive quotes: Capture verbatim statements from the CEO/CFO letter or leadership messages.
 
-If a field cannot be confidently extracted from the documents, OMIT it entirely. Empty arrays are acceptable. Never fabricate.`;
+Every string field in the output schema is required. If the document does not state a value, return an empty string for that field; return an empty array when a category has no supported rows. Omit a row if its identifying value is absent. Never fabricate, estimate, or use a placeholder as a fact.`;
 
 // Schema enforced by the AI SDK so Claude returns directly-usable structured
 // data. Item-level fields use `.optional()` (rather than `.min(1)`) so that
@@ -403,34 +411,188 @@ const GroundedFactsSchema = z.object({
   executiveQuotes: z.array(QuoteSchema),
 });
 
-// Extraction is split into small grouped schemas run SEQUENTIALLY (one section
-// at a time — see extractGroundedFacts). The full schema above is too
-// large/complex for the provider's structured-output (json tool) mode and fails
-// wholesale ("response did not match schema"); smaller schemas succeed reliably
-// and let one group fail without losing the others.
+// Anthropic's JSON-tool schema rejects dense optional/nullable object schemas.
+// Keep provider-facing fields required and flat where possible; the normalizer
+// below converts blank strings back to omitted domain fields after validation.
+const ExtractedExecutiveSchema = z.object({
+  title: z.string(),
+  name: z.string(),
+  since: z.string(),
+  sourceQuote: z.string(),
+});
+const ExtractedQuoteSchema = z.object({
+  speaker: z.string(),
+  role: z.string(),
+  quote: z.string(),
+  topic: z.string(),
+});
+const ExtractedKpiSchema = z.object({
+  name: z.string(),
+  currentValue: z.string(),
+  currentPeriod: z.string(),
+  priorValue: z.string(),
+  priorPeriod: z.string(),
+  targetValue: z.string(),
+  targetPeriod: z.string(),
+  unit: z.string(),
+  category: z.string(),
+  sourceQuote: z.string(),
+});
+const ExtractedClimateSchema = z.object({
+  category: z.string(),
+  name: z.string(),
+  value: z.string(),
+  unit: z.string(),
+  description: z.string(),
+  targetValue: z.string(),
+  targetYear: z.string(),
+  baseYear: z.string(),
+});
+const ExtractedPolicySchema = z.object({
+  name: z.string(),
+  provider: z.string(),
+  description: z.string(),
+  sourceText: z.string(),
+});
+const ExtractedCapabilitySchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  owner: z.string(),
+  type: z.string(),
+  status: z.string(),
+});
+const ExtractedChallengeSchema = z.object({
+  title: z.string(),
+  problem: z.string(),
+  solution: z.string(),
+  mechanism: z.string(),
+  metrics: z.string(),
+  themes: z.string(),
+});
+const ExtractedExternalInfluenceSchema = z.object({
+  type: z.string(),
+  name: z.string(),
+  description: z.string(),
+  impact: z.string(),
+});
+const ExtractedEnterpriseRiskSchema = z.object({
+  category: z.string(),
+  name: z.string(),
+  description: z.string(),
+  severity: z.string(),
+  trend: z.string(),
+});
+const ExtractedSegmentSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  revenue: z.string(),
+  leader: z.string(),
+});
+const ExtractedObjectiveSchema = z.object({
+  objective: z.string(),
+  keyResult: z.string(),
+  owner: z.string(),
+  metric: z.string(),
+});
+const ExtractedInitiativeSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  status: z.string(),
+  owner: z.string(),
+});
+
 const GroupProfileSchema = z.object({
-  executives: z.array(ExecutiveSchema),
-  companyFacts: CompanyFactsSchema,
-  executiveQuotes: z.array(QuoteSchema),
+  executives: z.array(ExtractedExecutiveSchema),
+  employees: z.string(),
+  revenue: z.string(),
+  currency: z.string(),
+  ticker: z.string(),
+  headquarters: z.string(),
+  founded: z.string(),
+  fiscalYear: z.string(),
+  regulatoryBody: z.string(),
+  tagline: z.string(),
+  competitors: z.array(z.string()),
+  executiveQuotes: z.array(ExtractedQuoteSchema),
 });
 const GroupFinancialSchema = z.object({
-  financialKpis: z.array(FinKpiSchema),
-  climateMetrics: z.array(ClimateSchema),
+  financialKpis: z.array(ExtractedKpiSchema),
+  climateMetrics: z.array(ExtractedClimateSchema),
 });
 export const GroupStrategySchema = z.object({
-  policies: z.array(PolicySchema),
-  capabilities: z.array(CapabilitySchema),
-  challenges: z.array(ChallengeSchema),
+  policies: z.array(ExtractedPolicySchema),
+  capabilities: z.array(ExtractedCapabilitySchema),
+  challenges: z.array(ExtractedChallengeSchema),
 });
 const GroupRiskSchema = z.object({
-  externalInfluences: z.array(ExtInfSchema),
-  enterpriseRisks: z.array(EntRiskSchema),
+  externalInfluences: z.array(ExtractedExternalInfluenceSchema),
+  enterpriseRisks: z.array(ExtractedEnterpriseRiskSchema),
 });
 const GroupSegmentSchema = z.object({
-  businessSegments: z.array(SegmentSchema),
-  strategicObjectives: z.array(ObjectiveSchema),
-  initiatives: z.array(InitiativeSchema),
+  businessSegments: z.array(ExtractedSegmentSchema),
+  strategicObjectives: z.array(ExtractedObjectiveSchema),
+  initiatives: z.array(ExtractedInitiativeSchema),
 });
+
+export function splitGroundingText(text: string, overlap = 2000): [string, string] | null {
+  if (text.length < 2) return null;
+  const midpoint = Math.floor(text.length / 2);
+  const minBoundary = Math.floor(text.length * 0.35);
+  const maxBoundary = Math.ceil(text.length * 0.65);
+  const candidates = [
+    text.lastIndexOf("\n", midpoint),
+    text.indexOf("\n", midpoint),
+    text.lastIndexOf(" ", midpoint),
+    text.indexOf(" ", midpoint),
+  ].filter(index => index >= minBoundary && index <= maxBoundary);
+  const splitAt = candidates.sort((a, b) =>
+    Math.abs(a - midpoint) - Math.abs(b - midpoint),
+  )[0] ?? midpoint;
+  const safeOverlap = Math.max(0, Math.min(overlap, Math.floor(text.length / 8)));
+  const left = text.slice(0, Math.min(text.length, splitAt + safeOverlap));
+  const right = text.slice(Math.max(0, splitAt - safeOverlap));
+  return left && right ? [left, right] : null;
+}
+
+type GroundingChunk = {
+  filename: string;
+  text: string;
+  idx: number;
+  total: number;
+  partLabel?: string;
+};
+
+function cleanGroundedString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (!text || /^(unknown|n\/?a|na|none|null|—|-|not\s+(specified|disclosed|available|stated|provided|listed|reported|identified|named))$/i.test(text)) {
+    return undefined;
+  }
+  return text;
+}
+
+function parseGroundedNumber(value: unknown): number | undefined {
+  const text = cleanGroundedString(value)?.replace(/,/g, "");
+  if (!text) return undefined;
+  const match = text.match(/-?(?:\d+(?:\.\d+)?|\.\d+)/);
+  if (!match) return undefined;
+  const number = Number(match[0]);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function parseGroundedYear(value: unknown): number | undefined {
+  const match = cleanGroundedString(value)?.match(/\b(?:19|20)\d{2}\b/);
+  return match ? Number(match[0]) : undefined;
+}
+
+function cleanFields<T extends Record<string, unknown>>(row: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(row).flatMap(([key, value]) => {
+      const cleaned = cleanGroundedString(value);
+      return cleaned === undefined ? [] : [[key, cleaned]];
+    }),
+  ) as Partial<T>;
+}
 
 export function documentSnapshotHash(documents: Array<{ filename: string; text: string }>): string {
   const signatures = documents
@@ -443,16 +605,15 @@ export async function extractGroundedFacts(
   companyName: string,
   documentTexts: Array<{ filename: string; text: string }>,
   checkpoints?: import("./groundingCheckpoints").GroundingCheckpoints,
+  options: { maxWindows?: number } = {},
 ): Promise<GroundedFacts> {
   if (!documentTexts.length) {
     throw new Error("No documents provided for grounding extraction");
   }
 
-  // Split the FULL report into overlapping windows and scan EVERY window for
-  // EVERY group — executives, KPIs, segments, governance and risk sections sit
-  // deep in a 10-K, so a single front slice (the old behaviour) silently missed
-  // most of them. Overlap keeps facts that straddle a window boundary intact.
-  // Capped so a pathologically long filing can't fan out into unbounded AI cost.
+  // Split the report into overlapping windows. The normal wizard budget is
+  // deliberately bounded; an explicitly requested per-job limit can cover a
+  // known complete report without increasing work for unrelated tenants.
   const CHUNK_SIZE = 80000;
   const CHUNK_OVERLAP = 8000;
   const MAX_TOTAL_CHUNKS = 6;
@@ -466,22 +627,28 @@ export async function extractGroundedFacts(
     }
     return out;
   }
-  const chunks: Array<{ filename: string; text: string; idx: number; total: number }> = [];
+  const chunks: GroundingChunk[] = [];
   for (const d of documentTexts) {
     const parts = chunkText(d.text);
     for (let i = 0; i < parts.length; i++) {
       chunks.push({ filename: d.filename, text: parts[i], idx: i + 1, total: parts.length });
     }
   }
-  const scanChunks = chunks.slice(0, MAX_TOTAL_CHUNKS);
+  if (options.maxWindows !== undefined
+    && (!Number.isInteger(options.maxWindows) || options.maxWindows < 1 || options.maxWindows > 100)) {
+    throw new Error("Grounding window limit must be an integer from 1 to 100.");
+  }
+  const maxWindows = options.maxWindows ?? MAX_TOTAL_CHUNKS;
+  const scanChunks = chunks.slice(0, maxWindows);
   const { checkpointGroundingWindow, settleGroundingGroups } = await import("./groundingCheckpoints");
   let completedWindows = 0;
-  console.log(`[grounding] scanning ${scanChunks.length} window(s) across ${documentTexts.length} document(s) for ${companyName}`);
+  console.log(`[grounding] scanning ${scanChunks.length}/${chunks.length} window(s) across ${documentTexts.length} document(s) for ${companyName}`);
 
   // Dedupe key for a row: lower-cased value of its first identifying string
   // field (name/title/speaker/objective/category) so the same fact found in two
   // overlapping windows is merged, not duplicated.
   function rowKey(row: any): string {
+    if (typeof row === "string") return `value:${row.trim().toLowerCase()}`;
     for (const f of ["name", "title", "speaker", "objective", "category"]) {
       if (typeof row?.[f] === "string" && row[f].trim()) return `${f}:${row[f].trim().toLowerCase()}`;
     }
@@ -495,10 +662,21 @@ export async function extractGroundedFacts(
       const nv = (next as any)[key];
       if (Array.isArray(nv)) {
         const arr = ((acc as any)[key] ||= []) as any[];
-        const seen = new Set(arr.map(rowKey));
+        const seen = new Map(arr.map(row => [rowKey(row), row]));
         for (const row of nv) {
           const k = rowKey(row);
-          if (!seen.has(k)) { arr.push(row); seen.add(k); }
+          if (!seen.has(k)) {
+            arr.push(row);
+            seen.set(k, row);
+            continue;
+          }
+          const prior = seen.get(k);
+          if (!prior || typeof prior !== "object" || !row || typeof row !== "object") continue;
+          for (const [field, value] of Object.entries(row || {})) {
+            if (cleanGroundedString(prior[field]) === undefined && cleanGroundedString(value) !== undefined) {
+              prior[field] = value;
+            }
+          }
         }
       } else if (nv && typeof nv === "object") {
         const cur = ((acc as any)[key] ||= {}) as Record<string, any>;
@@ -508,59 +686,85 @@ export async function extractGroundedFacts(
             (Array.isArray(cur[f]) && cur[f].length === 0);
           if (empty && fv !== undefined && fv !== null && fv !== "") cur[f] = fv;
         }
+      } else if (typeof nv === "string"
+        && cleanGroundedString((acc as any)[key]) === undefined
+        && cleanGroundedString(nv) !== undefined) {
+        (acc as any)[key] = nv;
       }
     }
     return acc;
   }
 
-  // Run one small group against ONE window, with its own retry. Small schemas
-  // validate reliably under the provider's structured-output mode where the full
-  // schema does not; a failed window returns its empty shape so the scan continues.
+  // Run one group against one window. SDK retries are disabled because the
+  // explicit retry below has a different prompt/schema-recovery strategy and a
+  // bounded deadline.
+  // The managed gateway stays strictly sequential. Direct Anthropic has its
+  // own customer API limits, so keep parallelism deliberately small and bounded.
+  const maxConcurrentCalls = resolveWhiteLabelProvider() === "anthropic" ? 2 : 1;
+  const withSerializedProviderCall = createGroundingProviderQueue({ maxConcurrentRequests: maxConcurrentCalls });
   async function runGroupOnChunk<T extends z.ZodTypeAny>(
     label: string,
     schema: T,
     guidance: string,
-    empty: z.infer<T>,
-    chunk: { filename: string; text: string; idx: number; total: number },
+    chunk: GroundingChunk,
   ): Promise<z.infer<T>> {
+    const windowLabel = `window ${chunk.idx} of ${chunk.total}${chunk.partLabel ? `, subwindow ${chunk.partLabel}` : ""}`;
     const prompt = `COMPANY: ${companyName}
 
-DOCUMENT: ${chunk.filename} (window ${chunk.idx} of ${chunk.total})
+DOCUMENT: ${chunk.filename} (${windowLabel})
 ${chunk.text}
 
 Extract authoritative facts using the structured schema. Field guidance:
 ${guidance}
 
-Only extract facts EXPLICITLY stated in THIS window of the document. If this window has no extractable facts for a field, return an empty array.`;
+Only extract facts EXPLICITLY stated in THIS text. For any required string field with no disclosed value, return an empty string. Omit a row if its identifying fact is absent. If a category has no supported facts, return an empty array. Never guess or estimate.`;
     let lastErr: any = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), 120000);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const requestStartedAt = Date.now();
       try {
-        const res = await generateObject({
-          model: anthropic("claude-sonnet-4-5"),
-          schema,
-          system: EXTRACTION_SYSTEM_PROMPT,
-          prompt,
-          maxOutputTokens: 16000,
-          abortSignal: abort.signal,
-          providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
+        console.log(`[grounding] group "${label}" ${windowLabel} attempt ${attempt} started`);
+        const res = await withSerializedProviderCall(async () => {
+          const abort = new AbortController();
+          const timer = setTimeout(() => abort.abort(), 120000);
+          try {
+            return await generateObject({
+              model: anthropic("claude-sonnet-4-5"),
+              schema,
+              system: EXTRACTION_SYSTEM_PROMPT,
+              prompt,
+              maxOutputTokens: 16000,
+              maxRetries: 0,
+              abortSignal: abort.signal,
+              providerOptions: { anthropic: { structuredOutputMode: 'jsonTool' } },
+            });
+          } finally {
+            clearTimeout(timer);
+          }
         });
-        clearTimeout(timer);
-        console.log(`[grounding] group "${label}" window ${chunk.idx}/${chunk.total} ok`);
+        console.log(`[grounding] group "${label}" ${windowLabel} ok in ${Date.now() - requestStartedAt}ms`);
         return res.object;
       } catch (err: any) {
-        clearTimeout(timer);
-        abort.abort();
         lastErr = err;
-        console.warn(`[grounding] group "${label}" window ${chunk.idx}/${chunk.total} attempt ${attempt}/2 failed: ${err.message}`);
+        console.warn(`[grounding] group "${label}" ${windowLabel} attempt ${attempt} failed after ${Date.now() - requestStartedAt}ms: ${err.message}`);
+        const rateLimited = isGroundingRateLimit(err);
+        if (rateLimited && attempt < 3) {
+          const waitMs = groundingRetryDelayMs(err, attempt);
+          console.warn(`[grounding] rate limited; shared provider cooldown before retrying ${label} ${windowLabel} (at least ${waitMs}ms)`);
+          // The shared queue also delays OTHER categories, not just this retry.
+          continue;
+        } else if (shouldSplitGroundingWindow(err)) {
+          // Repeating an oversized structured prompt wastes another paid call.
+          // Delegate immediately to the overlapping, checkpointed subwindows.
+          break;
+        } else if (!rateLimited && attempt < 2) {
+          continue;
+        } else {
+          break;
+        }
       }
     }
-    console.error(`[grounding] group "${label}" window ${chunk.idx}/${chunk.total} gave up: ${lastErr?.message || "unknown error"}`);
-    if (checkpoints) {
-      throw new Error(`Report grounding failed for ${label}, ${chunk.filename} window ${chunk.idx}: ${lastErr?.message || "unknown error"}. Completed scans are saved; retry to continue.`);
-    }
-    return empty;
+    console.error(`[grounding] group "${label}" ${windowLabel} gave up: ${lastErr?.message || "unknown error"}`);
+    throw new Error(`Report grounding failed for ${label}, ${chunk.filename} ${windowLabel}: ${lastErr?.message || "unknown error"}`);
   }
 
   // Scan a group across ALL windows SEQUENTIALLY (one window at a time so we never
@@ -572,60 +776,242 @@ Only extract facts EXPLICITLY stated in THIS window of the document. If this win
     empty: z.infer<T>,
   ): Promise<z.infer<T>> {
     let acc: any = structuredClone(empty);
-    for (const [chunkIndex, chunk] of scanChunks.entries()) {
-      const res = await checkpointGroundingWindow(
-        checkpoints,
-        `${label}:${chunkIndex}`,
-        () => runGroupOnChunk(label, schema, guidance, empty, chunk),
-        value => schema.parse(value),
-      );
-      completedWindows += 1;
-      await checkpoints?.onProgress?.(completedWindows, scanChunks.length * 5);
-      acc = mergeGroup(acc, res);
+    async function scanChunk(
+      chunk: GroundingChunk,
+      checkpointKey: string,
+      depth = 0,
+    ): Promise<z.infer<T>> {
+      async function splitChunk(cause?: unknown): Promise<z.infer<T>> {
+        if (depth >= 5 || chunk.text.length < 6000) {
+          if (cause) throw cause;
+          throw new Error(`Cannot split ${label} ${chunk.filename} below the configured grounding limits.`);
+        }
+        const parts = splitGroundingText(chunk.text);
+        if (!parts) {
+          if (cause) throw cause;
+          throw new Error(`Cannot split ${label} ${chunk.filename} at this text boundary.`);
+        }
+        if (cause) {
+          console.warn(`[grounding] splitting ${label} ${chunk.filename} ${chunk.partLabel ? `subwindow ${chunk.partLabel}` : `window ${chunk.idx}`} after schema failure or timeout`);
+        } else {
+          console.log(`[grounding] pre-splitting large ${label} ${chunk.filename} ${chunk.partLabel ? `subwindow ${chunk.partLabel}` : `window ${chunk.idx}`} (${chunk.text.length} chars)`);
+        }
+        const [leftText, rightText] = parts;
+        const leftLabel = `${chunk.partLabel || ""}a`;
+        const rightLabel = `${chunk.partLabel || ""}b`;
+        const [leftOutcome, rightOutcome] = await Promise.allSettled([
+          scanChunk(
+            { ...chunk, text: leftText, partLabel: leftLabel },
+            `${checkpointKey}:split${depth + 1}:0`,
+            depth + 1,
+          ),
+          scanChunk(
+            { ...chunk, text: rightText, partLabel: rightLabel },
+            `${checkpointKey}:split${depth + 1}:1`,
+            depth + 1,
+          ),
+        ]);
+        if (leftOutcome.status === "rejected") throw leftOutcome.reason;
+        if (rightOutcome.status === "rejected") throw rightOutcome.reason;
+        const combined = mergeGroup(structuredClone(empty), leftOutcome.value);
+        mergeGroup(combined, rightOutcome.value);
+        await checkpoints?.saveCheckpoint(checkpointKey, combined);
+        return combined;
+      }
+
+      if (maxConcurrentCalls > 1 && chunk.text.length > 25000) {
+        // Reuse a completed root before splitting. If it is missing, divide
+        // oversized direct-provider inputs up front instead of spending two
+        // minutes on a request that the server will abort.
+        const existing = await checkpoints?.loadCheckpoint?.(checkpointKey);
+        if (existing !== undefined) {
+          try {
+            return schema.parse(existing);
+          } catch (error) {
+            if (!(error instanceof z.ZodError)) throw error;
+          }
+        }
+        return splitChunk();
+      }
+      try {
+        return await checkpointGroundingWindow(
+          checkpoints,
+          checkpointKey,
+          () => runGroupOnChunk(label, schema, guidance, chunk),
+          value => schema.parse(value),
+        );
+      } catch (error: any) {
+        const recoverableWindowFailure = error instanceof z.ZodError || shouldSplitGroundingWindow(error);
+        if (!recoverableWindowFailure) throw error;
+        return splitChunk(error);
+      }
+    }
+    for (let batchStart = 0; batchStart < scanChunks.length; batchStart += maxConcurrentCalls) {
+      const batch = scanChunks.slice(batchStart, batchStart + maxConcurrentCalls);
+      const outcomes = await Promise.allSettled(batch.map((chunk, offset) =>
+        scanChunk(chunk, `${label}:v2:${batchStart + offset}`)));
+      // Settle every launched window before surfacing any error. Successfully
+      // completed siblings already wrote their own checkpoints and can be reused.
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected") throw outcome.reason;
+      }
+      for (const outcome of outcomes) {
+        if (outcome.status !== "fulfilled") continue;
+        completedWindows += 1;
+        await checkpoints?.onProgress?.(completedWindows, scanChunks.length * 5);
+        acc = mergeGroup(acc, outcome.value);
+      }
     }
     return acc;
   }
 
-  // The 5 groups are scanned CONCURRENTLY (each still walks its windows
-  // sequentially internally), so peak in-flight calls = 5 (one per group) — a
-  // tiny memory footprint but ~5x less wall-clock than scanning groups one after
-  // another. A 10-K's 30 windows-worth of calls otherwise runs ~1h sequentially.
+  // Category loops run together under the same bounded provider queue. A
+  // rate-limit response pauses new requests across every category.
   const [profile, financial, strategy, risk, segments] = await settleGroundingGroups([
     scanGroup("profile", GroupProfileSchema,
-      `- executives: title (e.g. "CEO"), name, since (year), sourceQuote. Include the FULL leadership team — group officers AND business/segment leaders (e.g. "President, North America").\n- companyFacts: employees (integer), revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear (e.g. FY2024), regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic`,
-      { executives: [], companyFacts: {}, executiveQuotes: [] }),
+      `- executives: title (e.g. "CEO"), name, since (year), sourceQuote. Include the FULL leadership team — group officers AND business/segment leaders (e.g. "President, North America").\n- employees, revenue, currency (ISO), ticker (exchange.symbol), headquarters, founded (year), fiscalYear, regulatoryBody, tagline, competitors\n- executiveQuotes: speaker, role, quote, topic. Quotes must be verbatim.\n- For companyFacts that are not explicitly stated in this window, use an empty string; competitors must be an empty array if none are named.`,
+      { executives: [], employees: "", revenue: "", currency: "", ticker: "", headquarters: "", founded: "", fiscalYear: "", regulatoryBody: "", tagline: "", competitors: [], executiveQuotes: [] }),
     scanGroup("financial", GroupFinancialSchema,
-      `- financialKpis: name, value2024, value2023, target2025, unit, category, sourceQuote. Capture revenue, net income, combined ratio, ROE, EPS, book value, AUM, margins, growth rates and any other reported performance metrics.\n- climateMetrics: category (e.g. "operational"), name (e.g. "Scope 1+2 Emissions"), value (number), unit, description, targetValue (number), targetYear (integer), baseYear (integer)`,
+      `- financialKpis: name, currentValue, currentPeriod, priorValue, priorPeriod, targetValue, targetPeriod, unit, category, sourceQuote. Capture reported metrics including revenue, net income, combined ratio, ROE, EPS, book value, AUM, margins and growth rates. Keep the exact reported periods and never relabel an actual as a target.\n- climateMetrics: category, name, value, unit, description, targetValue, targetYear, baseYear. Numeric values go in the string fields without changing their units; use empty strings when absent.`,
       { financialKpis: [], climateMetrics: [] }),
     scanGroup("strategy", GroupStrategySchema,
-      `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner\n- challenges: title, problem, solution, mechanism, metrics`,
+      `- policies: regulatory frameworks the company is subject to (name, provider, description)\n- capabilities: name, description, type (e.g. "business" or "enabler"), owner, status\n- challenges: title, problem, solution, mechanism, metrics, themes. Use empty strings for unreported attributes.`,
       { policies: [], capabilities: [], challenges: [] }),
     scanGroup("risk", GroupRiskSchema,
-      `- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact\n- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening")`,
+      `- externalInfluences: type ("regulatory"|"market"|"technology"), name, description, impact\n- enterpriseRisks: category, name, description, severity ("low"|"medium"|"high"), trend ("improving"|"stable"|"worsening"). Use empty strings when severity or trend is not disclosed.`,
       { externalInfluences: [], enterpriseRisks: [] }),
     scanGroup("segments", GroupSegmentSchema,
-      `- businessSegments: the company's reportable operating segments / business divisions (name, description, revenue with units, leader if named). Use the segment names EXACTLY as reported.\n- strategicObjectives: stated strategic goals / OKRs (objective, keyResult, owner, metric).\n- initiatives: named strategic programs, transformation projects or investments (name, description, status, owner).`,
+      `- businessSegments: the company's reportable operating segments / business divisions (name, description, revenue with units, leader if named). Use the segment names EXACTLY as reported.\n- strategicObjectives: stated strategic goals / OKRs (objective, keyResult, owner, metric).\n- initiatives: named strategic programs, transformation projects or investments (name, description, status, owner). Use empty strings for unreported attributes.`,
       { businessSegments: [], strategicObjectives: [], initiatives: [] }),
   ]);
+
+  const profileExecutives = profile.executives.flatMap(row => {
+    const title = cleanGroundedString(row.title);
+    const name = cleanGroundedString(row.name);
+    if (!title || !name) return [];
+    return [{ title, name, ...cleanFields({ since: row.since, sourceQuote: row.sourceQuote }) }];
+  });
+  const companyFacts: GroundedFacts["companyFacts"] = {};
+  const employeeCount = parseGroundedNumber(profile.employees);
+  if (employeeCount !== undefined && Number.isInteger(employeeCount) && employeeCount > 0) companyFacts.employees = employeeCount;
+  for (const key of ["revenue", "currency", "ticker", "headquarters", "founded", "fiscalYear", "regulatoryBody", "tagline"] as const) {
+    const value = cleanGroundedString(profile[key]);
+    if (value) companyFacts[key] = value;
+  }
+  const competitors = profile.competitors.map(cleanGroundedString).filter((value): value is string => Boolean(value));
+  if (competitors.length) companyFacts.competitors = competitors;
+
+  const financialKpis = financial.financialKpis.flatMap(row => {
+    const name = cleanGroundedString(row.name);
+    if (!name) return [];
+    const currentValue = cleanGroundedString(row.currentValue);
+    const currentPeriod = cleanGroundedString(row.currentPeriod);
+    const priorValue = cleanGroundedString(row.priorValue);
+    const priorPeriod = cleanGroundedString(row.priorPeriod);
+    const targetValue = cleanGroundedString(row.targetValue);
+    const targetPeriod = cleanGroundedString(row.targetPeriod);
+    const sourceQuote = cleanGroundedString(row.sourceQuote);
+    if (!currentValue && !priorValue && !targetValue) return [];
+    const currentYear = parseGroundedYear(currentPeriod);
+    const priorYear = parseGroundedYear(priorPeriod);
+    const targetYear = parseGroundedYear(targetPeriod);
+    const actualForYear = (year: number) =>
+      (currentYear === year ? currentValue : undefined) ||
+      (priorYear === year ? priorValue : undefined);
+    return [{
+      name,
+      currentValue, currentPeriod, priorValue, priorPeriod, targetValue, targetPeriod,
+      value2025: actualForYear(2025),
+      value2024: actualForYear(2024),
+      value2023: actualForYear(2023),
+      target2025: targetYear === 2025 ? targetValue : undefined,
+      ...cleanFields({ unit: row.unit, category: row.category, sourceQuote }),
+    }];
+  });
+  const climateMetrics = financial.climateMetrics.flatMap(row => {
+    const category = cleanGroundedString(row.category);
+    const name = cleanGroundedString(row.name);
+    if (!category || !name) return [];
+    return [{
+      category,
+      name,
+      value: parseGroundedNumber(row.value),
+      targetValue: parseGroundedNumber(row.targetValue),
+      targetYear: parseGroundedYear(row.targetYear),
+      baseYear: parseGroundedYear(row.baseYear),
+      ...cleanFields({ unit: row.unit, description: row.description }),
+    }];
+  });
+  const policies = strategy.policies.flatMap(row => {
+    const name = cleanGroundedString(row.name);
+    return name ? [{ name, ...cleanFields({ provider: row.provider, description: row.description, sourceText: row.sourceText }) }] : [];
+  });
+  const capabilities = strategy.capabilities.flatMap(row => {
+    const name = cleanGroundedString(row.name);
+    return name ? [{ name, ...cleanFields({ description: row.description, owner: row.owner, type: row.type, status: row.status }) }] : [];
+  });
+  const challenges = strategy.challenges.flatMap(row => {
+    const title = cleanGroundedString(row.title);
+    const problem = cleanGroundedString(row.problem);
+    if (!title || !problem) return [];
+    return [{ title, problem, solution: cleanGroundedString(row.solution) || "", ...cleanFields({ mechanism: row.mechanism, metrics: row.metrics, themes: row.themes }) }];
+  });
+  const externalInfluences = risk.externalInfluences.flatMap(row => {
+    const type = cleanGroundedString(row.type)?.toLowerCase();
+    const name = cleanGroundedString(row.name);
+    const description = cleanGroundedString(row.description);
+    if (!name || !description || !["regulatory", "market", "technology"].includes(type || "")) return [];
+    return [{ type: type as "regulatory" | "market" | "technology", name, description, ...cleanFields({ impact: row.impact }) }];
+  });
+  const enterpriseRisks = risk.enterpriseRisks.flatMap(row => {
+    const category = cleanGroundedString(row.category);
+    const name = cleanGroundedString(row.name);
+    const description = cleanGroundedString(row.description);
+    if (!category || !name || !description) return [];
+    const severity = cleanGroundedString(row.severity)?.toLowerCase();
+    const trend = cleanGroundedString(row.trend)?.toLowerCase();
+    return [{
+      category, name, description,
+      severity: ["low", "medium", "high"].includes(severity || "") ? severity as "low" | "medium" | "high" : undefined,
+      trend: ["improving", "stable", "worsening"].includes(trend || "") ? trend as "improving" | "stable" | "worsening" : undefined,
+    }];
+  });
+  const executiveQuotes = profile.executiveQuotes.flatMap(row => {
+    const quote = cleanGroundedString(row.quote);
+    if (!quote) return [];
+    return [{ quote, speaker: cleanGroundedString(row.speaker) || "", role: cleanGroundedString(row.role) || "", ...cleanFields({ topic: row.topic }) }];
+  });
+  const businessSegments = segments.businessSegments.flatMap(row => {
+    const name = cleanGroundedString(row.name);
+    return name ? [{ name, ...cleanFields({ description: row.description, revenue: row.revenue, leader: row.leader }) }] : [];
+  });
+  const strategicObjectives = segments.strategicObjectives.flatMap(row => {
+    const objective = cleanGroundedString(row.objective);
+    return objective ? [{ objective, ...cleanFields({ keyResult: row.keyResult, owner: row.owner, metric: row.metric }) }] : [];
+  });
+  const initiatives = segments.initiatives.flatMap(row => {
+    const name = cleanGroundedString(row.name);
+    return name ? [{ name, ...cleanFields({ description: row.description, status: row.status, owner: row.owner }) }] : [];
+  });
 
   const facts: GroundedFacts = {
     source: documentTexts.map((d) => d.filename).join(", "),
     extractedAt: new Date().toISOString(),
     documents: documentTexts.map((d) => d.filename),
     documentSnapshotHash: documentSnapshotHash(documentTexts),
-    executives: profile.executives,
-    companyFacts: profile.companyFacts,
-    financialKpis: financial.financialKpis,
-    climateMetrics: financial.climateMetrics,
-    policies: strategy.policies,
-    capabilities: strategy.capabilities,
-    challenges: strategy.challenges,
-    externalInfluences: risk.externalInfluences,
-    enterpriseRisks: risk.enterpriseRisks,
-    executiveQuotes: profile.executiveQuotes,
-    businessSegments: segments.businessSegments,
-    strategicObjectives: segments.strategicObjectives,
-    initiatives: segments.initiatives,
+    executives: profileExecutives,
+    companyFacts,
+    financialKpis,
+    climateMetrics,
+    policies,
+    capabilities,
+    challenges,
+    externalInfluences,
+    enterpriseRisks,
+    executiveQuotes,
+    businessSegments,
+    strategicObjectives,
+    initiatives,
   };
 
   const totalExtracted =
@@ -883,7 +1269,7 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
       for (let i = 0; i < finKpis.length; i++) {
         const k = finKpis[i];
         const key = (k.name || "").trim().toLowerCase();
-        if (!key || seen.has(key)) continue;
+        if (!key || seen.has(key) || (!k.value2023 && !k.value2024 && !k.target2025)) continue;
         seen.add(key);
         await db.insert(divisionKpis).values({
           id: `${configId}-grounded-kpi-${i + 1}`,

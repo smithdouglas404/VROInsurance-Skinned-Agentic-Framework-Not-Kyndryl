@@ -1,6 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkpointGroundingWindow, settleGroundingGroups, type GroundingCheckpoints } from "../server/groundingCheckpoints";
+import { splitGroundingText } from "../server/documentGrounding";
+
+test("schema recovery splits long windows with an overlapping boundary", () => {
+  const source = Array.from({ length: 30000 }, (_, index) => `line-${index}\n`).join("");
+  const parts = splitGroundingText(source);
+  assert.ok(parts);
+  const [left, right] = parts!;
+  assert.ok(left.length > source.length / 2);
+  assert.ok(right.length > source.length / 2);
+  assert.equal(left.slice(-4000), right.slice(0, 4000));
+  assert.equal(left, source.slice(0, left.length));
+  assert.equal(right, source.slice(source.length - right.length));
+});
 
 test("grounding retry reuses saved windows, including valid empty results", async () => {
   const saved = new Map<string, unknown>();

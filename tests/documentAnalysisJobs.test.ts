@@ -59,6 +59,61 @@ test("duplicate concurrent submits coalesce and worker does not repeat analysis"
   assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
 });
 
+test("grounding checkpoints survive failure and are reused on retry", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  const key = "profile:v2:0";
+  let providerCalls = 0;
+  let receivedMaxWindows: number | undefined;
+  const facts = {
+    source: "a.pdf",
+    extractedAt: new Date().toISOString(),
+    documents: ["a.pdf"],
+    executives: [],
+    companyFacts: {},
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+  } as any;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async () => ({
+      updatedResearch: { divisions: [], projects: [] },
+      newQuestions: [],
+    }),
+    extractGroundedFacts: async (_company, _docs, checkpoints, options) => {
+      receivedMaxWindows = options?.maxWindows;
+      const saved = await checkpoints?.loadCheckpoint(key);
+      if (saved !== undefined) return facts;
+      providerCalls++;
+      await checkpoints?.saveCheckpoint(key, { completed: true });
+      throw new Error("simulated later-window schema failure");
+    },
+    getGroundedFacts: async () => null as any,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => undefined,
+  });
+
+  await submitDocumentAnalysis(id, [{ filename: "a.pdf", text: "source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "failed");
+  const saved = await pool.query(
+    "SELECT checkpoints->'groundWindows'->$2::text AS saved FROM document_analysis_jobs WHERE config_id=$1",
+    [id, key],
+  );
+  assert.deepEqual(saved.rows[0]?.saved, { completed: true });
+
+  await retryDocumentAnalysis(id, { maxGroundingWindows: 22 });
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal(providerCalls, 1);
+  assert.equal(receivedMaxWindows, 22);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
 test("reuses grounded facts only for the unchanged uploaded-document snapshot", { skip: !canUseDb }, async () => {
   await bootstrapDocumentAnalysisJobs();
   const id = await config();

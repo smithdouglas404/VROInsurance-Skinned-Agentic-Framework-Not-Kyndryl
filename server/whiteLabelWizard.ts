@@ -3261,6 +3261,19 @@ export async function analyzeUploadedDocuments(
   const docSummaries = documentTexts.map(d => 
     `--- Document: ${d.filename} ---\n${d.text.substring(0, 80000)}\n`
   ).join("\n");
+  const groundedEvidence = groundedFacts ? JSON.stringify({
+    companyFacts: groundedFacts.companyFacts,
+    executives: groundedFacts.executives.slice(0, 30),
+    financialKpis: groundedFacts.financialKpis.slice(0, 80),
+    climateMetrics: groundedFacts.climateMetrics.slice(0, 50),
+    businessSegments: groundedFacts.businessSegments?.slice(0, 30),
+    strategicObjectives: groundedFacts.strategicObjectives?.slice(0, 30),
+    initiatives: groundedFacts.initiatives?.slice(0, 40),
+    enterpriseRisks: groundedFacts.enterpriseRisks.slice(0, 30),
+    policies: groundedFacts.policies.slice(0, 30),
+    capabilities: groundedFacts.capabilities.slice(0, 30),
+    challenges: groundedFacts.challenges.slice(0, 30),
+  }) : "";
 
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 600000);
@@ -3279,9 +3292,9 @@ export async function analyzeUploadedDocuments(
 Return updatedResearch and newQuestions. Keep the entire response under 6000 tokens.
 Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure.
 Required updatedResearch keys:
-companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number, 0 if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
+companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number or null if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
 strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:{}} and sustainabilityData {}.
-divisions: each actual report business segment as {id,name,head,revenue,description,color,kpis:[{name,value2024,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,sourceQuote}],risks:[{type,level,description,mitigation}]}.
+  divisions: each actual report business segment as {id,name,head,revenue,description,color,kpis:[{name,value2023,value2024,target2025,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,sourceQuote}],risks:[{type,level,description,mitigation}]}. Populate each legacy period field only with a value explicitly reported for that exact period; never put a 2025 actual into value2024 or a target into an actual field.
 projects: at most 12 concise projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}.
 Include only ONE feature with ONE story per project here; downstream population expands them. Use exact division IDs. Omit safeHierarchy, portfolios, interventions, projectResources, projectMilestones and projectFinancials; the existing fallback rules build them. Use planning status and future dates for proposed projects.
 Never invent company-reported executives, financial figures or claims. Any inferred project and planning budget must explicitly say "Proposed planning assumption, not a company-reported initiative". Copy disclosed facts accurately; undisclosed text fields may be empty. Keep name "${companyName}".
@@ -3292,7 +3305,10 @@ Existing structure: ${JSON.stringify({
     divisions: existingResearch.divisions?.map(({ id, name, head }) => ({ id, name, head })),
     projects: existingResearch.projects?.map(({ id, name, divisionId, source }) => ({ id, name, divisionId, source })),
   })}
-REPORT:
+VERIFIED FACTS EXTRACTED ACROSS THE REPORT WINDOWS (use as source evidence; retain the exact reporting periods):
+${groundedEvidence || "(No grounded facts supplied.)"}
+
+REPORT EXCERPTS:
 ${docSummaries}`;
 
   try {

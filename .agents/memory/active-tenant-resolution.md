@@ -35,6 +35,10 @@ Onboarding may rebuild only its explicit target config; do not deduplicate other
 **Why:** Prefix-based cleanup in apply could delete a distinct customer's data even though the new run was intended to be isolated.
 **How to apply:** Keep deletion an explicit, separately authorized operation. Compare other tenants' project/division identifiers before and after sensitive onboarding operations.
 
+New-company onboarding must use that company's own tenant, never the currently active customer's tenant.
+**Why:** The user explicitly requires Allianz to be isolated from existing customers; active selection is not permission to reuse another customer's data scope.
+**How to apply:** Keep source documents, analysis jobs, and applied dashboard rows on the new company's explicit config ID, and verify tenant-local relationships after apply.
+
 ## Client hydration must not select a placeholder tenant
 Wait for the company configuration to resolve before issuing tenant-keyed AI requests, and send the same explicit tenant identifier used in the query cache key.
 **Why:** a transient `default` client configuration replaced a correctly resolved company during hydration, causing the executive panel to disappear and initiate AI generation for the wrong tenant.

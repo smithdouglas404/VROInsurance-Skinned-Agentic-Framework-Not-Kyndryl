@@ -20,3 +20,21 @@ Bind saved grounding facts to the exact uploaded content, not just filenames. St
 **Why:** replacing a report under the same filename must invalidate old facts, while older successfully extracted facts should not be needlessly scanned again when the upload history proves they are still current.
 
 **How to apply:** compare the immutable job snapshot with current uploads before cache reuse, prefer a content hash, and use upload timestamps only as a compatibility bridge for pre-hash rows.
+
+For PostgreSQL checkpoint merges that pass a dynamic key to `jsonb_build_object`, explicitly cast the bind parameter to `text` (and the value to `jsonb`).
+
+**Why:** the variadic JSON builder cannot infer an untyped key parameter and fails with `could not determine data type of parameter`; the job then fails before its checkpoint is durable.
+
+**How to apply:** exercise the real database write in retry tests and assert the saved nested JSON, not only that the provider result was produced.
+
+Full-report grounding must serialize provider calls within a job and back off on rate limits; checkpoint successful group/window results so the slower retry does not rescan completed work.
+
+**Why:** launching all extraction groups together exceeded the provider's request limit on large reports, while serialized retries proceeded without repeating saved windows.
+
+**How to apply:** keep each job's provider-call queue bounded to one request at a time, honor `Retry-After` when supplied, use a bounded fallback delay, and never reduce the requested window coverage just to mask rate limiting.
+
+Rate-limit cooldown must cover every queued category; oversized schema failures and timeouts should immediately use smaller overlapping windows rather than repeating the same large request.
+
+**Why:** A short per-category delay let other categories keep hitting the same limit. A strategy scan then failed on timeout after an earlier schema error while the all-settled job continued displaying progress for healthy categories.
+
+**How to apply:** share cooldown through the serialized provider queue, retain all saved windows, and inspect category-level failures before reporting a running job as error-free. Wait for healthy categories to settle before restarting and explicitly retrying failed work.

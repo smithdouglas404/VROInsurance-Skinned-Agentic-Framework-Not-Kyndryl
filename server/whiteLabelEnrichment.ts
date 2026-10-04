@@ -247,9 +247,40 @@ Extract the company's regulatory policies, strategic capabilities, and key busin
         prompt,
         maxOutputTokens: 4000,
       });
-      const policies = object.policies ?? [];
-      const capabilities = object.capabilities ?? [];
-      const challenges = object.challenges ?? [];
+      const policies = (object.policies ?? []).flatMap(row => {
+        const name = row.name.trim();
+        if (!name) return [];
+        return [{
+          name,
+          ...(row.provider.trim() ? { provider: row.provider.trim() } : {}),
+          ...(row.description.trim() ? { description: row.description.trim() } : {}),
+          ...(row.sourceText.trim() ? { sourceText: row.sourceText.trim() } : {}),
+        }];
+      });
+      const capabilities = (object.capabilities ?? []).flatMap(row => {
+        const name = row.name.trim();
+        if (!name) return [];
+        return [{
+          name,
+          ...(row.description.trim() ? { description: row.description.trim() } : {}),
+          ...(row.owner.trim() ? { owner: row.owner.trim() } : {}),
+          ...(row.type.trim() ? { type: row.type.trim() } : {}),
+          ...(row.status.trim() ? { status: row.status.trim() } : {}),
+        }];
+      });
+      const challenges = (object.challenges ?? []).flatMap(row => {
+        const title = row.title.trim();
+        const problem = row.problem.trim();
+        if (!title || !problem) return [];
+        return [{
+          title,
+          problem,
+          solution: row.solution.trim(),
+          ...(row.mechanism.trim() ? { mechanism: row.mechanism.trim() } : {}),
+          ...(row.metrics.trim() ? { metrics: row.metrics.trim() } : {}),
+          ...(row.themes.trim() ? { themes: row.themes.trim() } : {}),
+        }];
+      });
       console.log(
         `[StrategyResearch] ${companyName}: ${policies.length} policies, ${capabilities.length} capabilities, ${challenges.length} challenges (source=${source}, model=${model})`,
       );
