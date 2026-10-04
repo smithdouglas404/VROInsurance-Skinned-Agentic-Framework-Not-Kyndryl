@@ -110,6 +110,10 @@ export interface APIProject {
   taskDoneCount?: number;
   resourceCount: number;
   dependencyCount: number;
+  projectDependencyCount?: number;
+  externalFactorCount?: number;
+  unresolvedDependencyCount?: number;
+  dependencyRecordCount?: number;
   okrObjective?: string;
   okrKeyResult?: string;
   okrProgress?: number;

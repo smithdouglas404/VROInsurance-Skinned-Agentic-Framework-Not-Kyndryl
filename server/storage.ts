@@ -462,7 +462,7 @@ export interface IStorage {
   createResource(resource: InsertResource): Promise<Resource>;
   getMilestones(projectId: string, configId?: string): Promise<Milestone[]>;
   createMilestone(milestone: InsertMilestone): Promise<Milestone>;
-  getDependencies(projectId: string): Promise<Dependency[]>;
+  getDependencies(projectId: string, configId?: string): Promise<Dependency[]>;
   getAllDependencies(): Promise<Dependency[]>;
   createDependency(dependency: InsertDependency): Promise<Dependency>;
   getProjectFinancials(projectId: string): Promise<ProjectFinancials | undefined>;
@@ -1990,8 +1990,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getDependencies(projectId: string): Promise<Dependency[]> {
-    const cfgId = await getActiveConfigId();
+  async getDependencies(projectId: string, configId?: string): Promise<Dependency[]> {
+    const cfgId = configId ?? await getActiveConfigId();
     const [outgoing, incoming] = await Promise.all([
       db.select().from(dependencies).where(and(eq(dependencies.projectId, projectId), eq(dependencies.configId, cfgId))),
       db.select().from(dependencies).where(and(eq(dependencies.targetProjectId, projectId), eq(dependencies.configId, cfgId))),
@@ -2063,7 +2063,7 @@ export class DatabaseStorage implements IStorage {
       this.getTasksByProject(projectId, configId),
       this.getResources(projectId, configId),
       this.getMilestones(projectId, configId),
-      this.getDependencies(projectId),
+      this.getDependencies(projectId, configId),
       this.getProjectFinancials(projectId),
       this.getRisks(projectId, configId),
       this.getBusinessCases(configId),

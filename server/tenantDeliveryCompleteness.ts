@@ -34,6 +34,7 @@ import {
   scopedDivisionDeliveryIds,
 } from "./deliverySafetyModels";
 import { buildModeledDivisionPlanningOkr, formatKeyResult, parseKeyResults, serializeKeyResults } from "./keyResults";
+import { findProjectEpicNameUpdates } from "./projectEpicIdentity";
 
 type Counts = Record<string, number>;
 
@@ -83,6 +84,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
   return db.transaction(async (tx) => {
     const result: Counts = {
       projectsUpdated: 0,
+      projectEpicNamesReconciled: 0,
       epicsInserted: 0,
       epicsUpdated: 0,
       capabilitiesUpdated: 0,
@@ -378,6 +380,9 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
 
     const epicRows = [...epicRowsInitial];
     const epicById = new Map(epicRows.map((row) => [row.id, row]));
+    const epicNameUpdates = new Map(
+      findProjectEpicNameUpdates(configId, projectRows, epicRows).map(update => [update.projectId, update]),
+    );
 
     // One project-owned epic. Existing valid links win; stable modeled epics fill
     // only the projects lacking one.
@@ -461,7 +466,13 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       put("currentPi", project.currentPi, pi?.name ?? epic.targetPi ?? "Next planning increment");
       put("totalPis", project.totalPis, String(numberFor(`${project.id}:pis`, 4, 7)));
       put("epicId", project.epicId, epic.id);
-      put("epicName", project.epicName, epic.name);
+       const epicNameUpdate = epicNameUpdates.get(project.id);
+       if (epicNameUpdate && epicNameUpdate.epicId === project.epicId) {
+         projectSet.epicName = epicNameUpdate.epicName;
+         result.projectEpicNamesReconciled++;
+       } else {
+         put("epicName", project.epicName, epic.name);
+       }
       put("epicProgress", project.epicProgress, String(progress));
       put("aiRecommendation", project.aiRecommendation, `Modeled delivery recommendation: keep ${project.name} focused on the highest-value accepted scope and review flow evidence at each increment.`);
       put("timelineElapsed", project.timelineElapsed, elapsed);

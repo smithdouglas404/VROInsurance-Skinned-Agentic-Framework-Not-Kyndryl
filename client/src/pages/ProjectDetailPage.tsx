@@ -224,6 +224,8 @@ export default function ProjectDetailPage() {
         id: d.id,
         sourceProjectId: d.sourceProjectId || d.projectId,
         targetProjectId: d.targetProjectId,
+        targetProjectName: d.targetProjectName,
+        dependencyScope: d.dependencyScope,
         name: d.name || d.targetProjectName || 'Unknown Dependency',
         type: d.dependencyType || d.type || 'related',
         health: d.status || d.health || 'green',
@@ -231,6 +233,10 @@ export default function ProjectDetailPage() {
         impactIfDelayed: d.impactIfDelayed || '',
         financialImpact: d.financialImpact
       })),
+      dependencyCount: fullProject.dependencyCount ?? 0,
+      projectDependencyCount: fullProject.projectDependencyCount ?? fullProject.dependencyCount ?? 0,
+      externalFactorCount: fullProject.externalFactorCount ?? 0,
+      unresolvedDependencyCount: fullProject.unresolvedDependencyCount ?? 0,
       riskFlags: (fullProject.risks || []).map((r: any) => r.description || r.name),
       aiRecommendations: [
         `Expected ROI: ${returnModel ? `${formatRoiPercent(returnModel.roiPercent)} (illustrative ${returnModel.horizonYears}-year model)` : p.expectedRoi}`,
@@ -1151,15 +1157,15 @@ export default function ProjectDetailPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Link2 className="h-5 w-5 text-purple-600" />
-                  Cross-Project Dependencies ({project.dependencies.length})
+                  Cross-Project Dependencies ({project.projectDependencyCount ?? project.dependencies.filter((dep: any) => dep.dependencyScope === 'project').length})
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {project.dependencies.length === 0 ? (
+                {project.dependencies.filter((dep: any) => dep.dependencyScope === 'project').length === 0 ? (
                   <p className="text-gray-500 text-center py-8">No cross-project dependencies defined.</p>
                 ) : (
                   <div className="space-y-4">
-                    {project.dependencies.map(dep => {
+                    {project.dependencies.filter((dep: any) => dep.dependencyScope === 'project').map(dep => {
                       const targetProject = getProjectById(dep.targetProjectId);
                       return (
                         <div 
@@ -1179,7 +1185,7 @@ export default function ProjectDetailPage() {
                               'bg-red-500'
                             }`} />
                             <Badge variant="outline" className={`text-xs uppercase ${dep.type === 'blocked-by' ? 'border-orange-300 text-orange-700' : ''}`}>{dep.type.replace('-', ' ')}</Badge>
-                            <span className="font-semibold">{targetProject?.name || dep.name?.replace('[Incoming] ', '') || dep.targetProjectId || 'External Dependency'}</span>
+                            <span className="font-semibold">{targetProject?.name || dep.targetProjectName || dep.name?.replace('[Incoming] ', '') || dep.targetProjectId || 'Project Dependency'}</span>
                           </div>
                           <div className="text-xs text-gray-500 mb-2 flex items-center gap-1">
                             {dep.type === 'blocked-by' ? (
@@ -1209,6 +1215,20 @@ export default function ProjectDetailPage() {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+                {(project.externalFactorCount > 0 || project.unresolvedDependencyCount > 0) && (
+                  <div className="mt-5 space-y-2 border-t pt-4">
+                    {project.externalFactorCount > 0 && (
+                      <p className="text-sm text-gray-600">
+                        {project.externalFactorCount} external market, technology, or regulatory factor{project.externalFactorCount === 1 ? '' : 's'}; these are not project-to-project links.
+                      </p>
+                    )}
+                    {project.unresolvedDependencyCount > 0 && (
+                      <p className="text-sm text-amber-700">
+                        {project.unresolvedDependencyCount} dependency target{project.unresolvedDependencyCount === 1 ? '' : 's'} could not be matched to a project in this portfolio.
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>

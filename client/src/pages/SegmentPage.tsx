@@ -1462,10 +1462,14 @@ export default function SegmentPage() {
                         <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 mb-4">
                           <div className="flex items-center gap-2 mb-2">
                             <Link2 className="h-4 w-4 text-gray-600" />
-                            <p className="text-sm font-medium text-gray-700">Cross-Project Dependencies ({project.dependencies.length})</p>
+                            <p className="text-sm font-medium text-gray-700">
+                              Cross-Project Dependencies ({project.projectDependencyCount ?? project.dependencies.filter((dep: any) => dep.dependencyScope === 'project').length})
+                            </p>
                           </div>
                           <div className="space-y-2">
-                            {project.dependencies.slice(0, 2).map((dep, depIdx) => (
+                            {project.dependencies
+                              .filter((dep: any) => dep.dependencyScope === 'project')
+                              .slice(0, 2).map((dep, depIdx) => (
                               <div 
                                 key={depIdx} 
                                 className="flex items-center gap-2 p-2 bg-white rounded border cursor-pointer hover:bg-gray-50 transition-colors"
@@ -1483,7 +1487,7 @@ export default function SegmentPage() {
                                       {dep.type === 'blocks' ? 'Blocks' : dep.type === 'blocked-by' ? 'Blocked by' : 'Related to'}
                                     </span>
                                     <ArrowRight className="h-3 w-3 text-gray-400" />
-                                    <span className="text-sm font-medium text-gray-800 truncate">{dep.projectName}</span>
+                                    <span className="text-sm font-medium text-gray-800 truncate">{dep.projectName || dep.targetProjectName || dep.name}</span>
                                   </div>
                                 </div>
                                 <Badge 
@@ -1498,8 +1502,18 @@ export default function SegmentPage() {
                                 </Badge>
                               </div>
                             ))}
-                            {project.dependencies.length > 2 && (
-                              <p className="text-xs text-gray-500 text-center">+{project.dependencies.length - 2} more dependencies</p>
+                            {(project.projectDependencyCount ?? 0) > 2 && (
+                              <p className="text-xs text-gray-500 text-center">+{(project.projectDependencyCount ?? 0) - 2} more project links</p>
+                            )}
+                            {(project.externalFactorCount ?? 0) > 0 && (
+                              <p className="text-xs text-gray-500">
+                                {project.externalFactorCount} external factors are tracked separately and do not count as project links.
+                              </p>
+                            )}
+                            {(project.unresolvedDependencyCount ?? 0) > 0 && (
+                              <p className="text-xs text-amber-700">
+                                {project.unresolvedDependencyCount} target{project.unresolvedDependencyCount === 1 ? '' : 's'} could not be matched to a project.
+                              </p>
                             )}
                           </div>
                         </div>

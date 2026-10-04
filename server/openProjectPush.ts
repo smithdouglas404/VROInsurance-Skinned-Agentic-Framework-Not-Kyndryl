@@ -382,7 +382,7 @@ export async function pushProjectsToOpenProject(adapterId: string, openProjectPr
       const [features, milestones, deps, resources, risks] = await Promise.all([
         storage.getFeatures(p.id),
         storage.getMilestones(p.id),
-        storage.getDependencies(p.id),
+        storage.getDependencies(p.id, p.configId ?? undefined),
         storage.getResources(p.id),
         storage.getRisks(p.id),
       ]);

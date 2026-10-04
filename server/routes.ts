@@ -34,6 +34,8 @@ import { buildAgentTools, widgetSpecSchema, insightSpecSchema, componentSpecSche
 import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { storage, getActiveConfigId, getRequestConfigId, getExplicitRequestConfigId, getServerCurrencySymbol } from './storage';
+import { classifyDependencyTarget, summarizeProjectDependencies } from "./dependencySummary";
+import { isSourceLinkedTenantMetric } from "./metricEvidence";
 import {
   companySectionLayoutBodySchema,
   dashboardSectionSchema,
@@ -2186,7 +2188,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       if (!fullProject) {
         return res.status(404).json({ error: "Project not found" });
       }
-      res.json(fullProject);
+      const scopedProjects = await storage.getProjects(cfgId);
+      const projectNames = new Map(scopedProjects.map(project => [project.id, project.name]));
+      const projectIds = new Set(projectNames.keys());
+      const dependencies = fullProject.dependencies.map(dependency => ({
+        ...dependency,
+        dependencyScope: classifyDependencyTarget(dependency.targetProjectId, projectIds),
+        targetProjectName: dependency.targetProjectId ? projectNames.get(dependency.targetProjectId) : undefined,
+      }));
+      res.json({
+        ...fullProject,
+        ...summarizeProjectDependencies(fullProject.dependencies, projectIds),
+        dependencies,
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch full project" });
     }
@@ -2571,7 +2585,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           storage.getStoriesByProject(p.id, cfgId),
           storage.getTasksByProject(p.id, cfgId),
           storage.getResources(p.id, cfgId),
-          storage.getDependencies(p.id),
+          storage.getDependencies(p.id, cfgId),
           storage.getMilestones(p.id, cfgId),
           storage.getRisks(p.id, cfgId)
         ]);
@@ -2587,8 +2601,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         // Enrich dependencies with target project name
         const enrichedDeps = deps.map(dep => ({
           ...dep,
+          dependencyScope: classifyDependencyTarget(dep.targetProjectId, new Set(projectNameMap.keys())),
           targetProjectName: dep.targetProjectId ? projectNameMap.get(dep.targetProjectId) || dep.name : dep.name
         }));
+        const dependencySummary = summarizeProjectDependencies(deps, new Set(projectNameMap.keys()));
         
         // Get SAFe hierarchy details
         const portfolio = p.portfolioId ? portfolioMap.get(p.portfolioId) : null;
@@ -2661,7 +2677,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           taskCount: tsks.length,
           taskDoneCount: tsks.filter((t: any) => t.status === 'done').length,
           resourceCount: ress.length,
-          dependencyCount: deps.length,
+          ...dependencySummary,
           riskCount: risks.length,
           alerts: projectAlerts,
           interventions: projectInterventions,
@@ -2684,24 +2700,34 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { divisionId } = req.params;
       const allProjects = await storage.getProjects(cfgId);
       const filtered = allProjects.filter(p => p.divisionId === divisionId);
+      const projectNameMap = new Map(allProjects.map(project => [project.id, project.name]));
+      const projectIds = new Set(projectNameMap.keys());
       const allAlerts = await storage.getAlerts(undefined, undefined, cfgId);
       const allInterventions = await storage.getInterventions(undefined, cfgId);
       
       const enrichedList = await Promise.all(filtered.map(async (p) => {
         const [feats, strs, tsks, ress, deps, mils, risks] = await Promise.all([
-          storage.getFeatures(p.id),
-          storage.getStoriesByProject(p.id),
-          storage.getTasksByProject(p.id),
-          storage.getResources(p.id),
-          storage.getDependencies(p.id),
-          storage.getMilestones(p.id),
-          storage.getRisks(p.id)
+          storage.getFeatures(p.id, cfgId),
+          storage.getStoriesByProject(p.id, cfgId),
+          storage.getTasksByProject(p.id, cfgId),
+          storage.getResources(p.id, cfgId),
+          storage.getDependencies(p.id, cfgId),
+          storage.getMilestones(p.id, cfgId),
+          storage.getRisks(p.id, cfgId)
         ]);
         const projectAlerts = allAlerts.filter(a => a.sourceEntityId === p.id);
         const projectInterventions = allInterventions.filter(i => i.projectId === p.id);
         const upcomingMilestones = mils
           .filter(m => m.status !== 'completed')
           .sort((a, b) => new Date(a.targetDate || 0).getTime() - new Date(b.targetDate || 0).getTime());
+        const dependencies = deps.map(dep => ({
+          ...dep,
+          dependencyScope: classifyDependencyTarget(dep.targetProjectId, projectIds),
+          targetProjectName: dep.targetProjectId ? projectNameMap.get(dep.targetProjectId) : undefined,
+          projectName: dep.targetProjectId ? projectNameMap.get(dep.targetProjectId) || dep.name : dep.name,
+          type: dep.dependencyType || "related",
+          health: dep.status,
+        }));
         return {
           ...p,
           featureCount: feats.length,
@@ -2711,11 +2737,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           taskCount: tsks.length,
           taskDoneCount: tsks.filter((t: any) => t.status === 'done').length,
           resourceCount: ress.length,
-          dependencyCount: deps.length,
+          ...summarizeProjectDependencies(deps, projectIds),
           riskCount: risks.length,
           alerts: projectAlerts,
           interventions: projectInterventions,
-          dependencies: deps,
+          dependencies,
           risks,
           milestones: mils,
           nextMilestone: upcomingMilestones[0]?.name || '',
@@ -7065,14 +7091,19 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgId = await getRequestConfigId(req);
       // getVroMetrics takes category first; undefined requests every category.
       const allMetrics = await storage.getVroMetrics(undefined, cfgId);
-      const dashVro = allMetrics.filter(m => m.category === 'dashboard-vro');
-      const dashPmo = allMetrics.filter(m => m.category === 'dashboard-pmo');
+      const verifiedMetrics = allMetrics.filter(metric => isSourceLinkedTenantMetric(metric, cfgId));
+      const dashVro = verifiedMetrics.filter(m => m.category === 'dashboard-vro');
+      const dashPmo = verifiedMetrics.filter(m => m.category === 'dashboard-pmo');
+      const numericValue = (value: string): number | null => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
       res.json({
         vro: dashVro.map(m => ({
           id: m.metricKey,
           name: m.label,
-          currentValue: parseFloat(m.value) || 0,
-          targetValue: parseFloat(m.color || '0') || 0,
+          currentValue: numericValue(m.value),
+          targetValue: null,
           unit: m.unit || '',
           source: m.source || '',
           lastUpdated: m.updatedAt,
@@ -7080,8 +7111,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         pmo: dashPmo.map(m => ({
           id: m.metricKey,
           name: m.label,
-          currentValue: parseFloat(m.value) || 0,
-          targetValue: parseFloat(m.color || '0') || 0,
+          currentValue: numericValue(m.value),
+          targetValue: null,
           unit: m.unit || '',
           source: m.source || '',
           lastUpdated: m.updatedAt,
@@ -7098,10 +7129,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // VRO METRICS API - Database-driven VRO performance metrics
   // ============================================================================
 
-  app.get("/api/vro-metrics", async (_req, res) => {
+  app.get("/api/vro-metrics", async (req, res) => {
     try {
-      const metrics = await storage.getVroMetrics();
-      res.json(metrics);
+      const cfgId = await getRequestConfigId(req);
+      const metrics = await storage.getVroMetrics(undefined, cfgId);
+      res.json(metrics.filter(metric => isSourceLinkedTenantMetric(metric, cfgId)));
     } catch (error: any) {
       console.error("Get VRO metrics error:", error);
       res.status(500).json({ error: "Failed to get VRO metrics" });
