@@ -743,7 +743,7 @@ RULES:
 2. Each division MUST have 3-5 KPIs with realistic values — USE INDUSTRY-SPECIFIC KPIS (see rules above)
 3. Each division MUST have 1-2 OKRs inferred from what leadership would prioritize
 4. Each division MUST have 1-2 risks with specific mitigations
-5. Generate at least 21 transformation projects across divisions with dependencies (40%+ should have dependsOn)
+5. Generate at least 21 transformation projects across the portfolio from source-backed and explicitly labeled inferred tiers; do not pad divisions to a fixed count, and ensure 40%+ have dependencies
 6. Each project needs 2-4 features, each with 2-3 stories
 7. Use realistic budget figures in the company's actual currency
 8. Mix project statuses: 60% active, 20% at-risk, 10% delayed, 10% completed
@@ -1045,7 +1045,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         })),
       });
     }
-    return padProjectsToMinPerDivision(projects, divisions, currency, industry);
+    return projects;
   }
 
   const projMeta: Array<{id: string; divisionId: string; type: string; name: string; priority: string}> = [];
@@ -1075,6 +1075,7 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
       endDate: endDate.toISOString().split("T")[0],
       dependsOn: depMap.get(meta.id) || [],
       type: meta.type,
+      source: "industry-typical",
       features: t.features.map((fname, fi) => ({
         name: fname,
         description: `${fname} for ${t.name}`,
@@ -1084,68 +1085,6 @@ function generateProjects(divisions: DivisionData[], currency: string, industry:
         stories: generateStoriesWithTasks(fname, t.name, fi, (t as any).type),
       })),
     });
-  }
-  return padProjectsToMinPerDivision(projects, divisions, currency, industry);
-}
-
-// Guarantee every division/segment has at least `minPerDivision` projects. Research
-// extraction often leaves thin divisions with 1-2 projects; this tops them up using
-// real industry templates (with full features/stories/tasks) so no segment looks empty.
-function padProjectsToMinPerDivision(
-  projects: ResearchResult["projects"],
-  divisions: DivisionData[],
-  currency: string,
-  industry: string,
-  minPerDivision = 3,
-): ResearchResult["projects"] {
-  if (!divisions || divisions.length === 0) return projects;
-  const currUnit = currency === "EUR" ? `${cs()}m` : currency === "GBP" ? "£m" : "$m";
-  const templates = matchIndustryTemplates(industry);
-  if (!templates || templates.length === 0) return projects;
-  const statuses = ["active", "active", "active", "at-risk", "delayed"];
-  const priorities = ["critical", "high", "high", "medium"];
-  const existingIds = new Set(projects.map(p => p.id));
-  let tIdx = 0;
-  for (const div of divisions) {
-    let count = projects.filter(p => p.divisionId === div.id).length;
-    let idx = count;
-    while (count < minPerDivision) {
-      const t = templates[tIdx % templates.length];
-      tIdx++;
-      idx++;
-      const baseId = slugify(`${div.name}-${t.name}`);
-      let projId = baseId;
-      let n = 1;
-      while (existingIds.has(projId)) projId = `${baseId}-${n++}`;
-      existingIds.add(projId);
-      const { startDate, endDate } = projectDatesForStatus(statuses[idx % statuses.length]);
-      const budget = (4 + ((idx * 3.5) % 18)).toFixed(1);
-      const feats = t.features && t.features.length ? t.features : ["Phase 1 Implementation", "Integration & Testing"];
-      projects.push({
-        id: projId,
-        name: `${t.name} — ${div.name}`,
-        description: t.desc || `${t.name} initiative for ${div.name}.`,
-        divisionId: div.id,
-        status: statuses[idx % statuses.length],
-        priority: (t as any).priority || priorities[idx % priorities.length],
-        budgetTotal: budget,
-        budgetUnit: currUnit,
-        startDate: startDate.toISOString().split("T")[0],
-        endDate: endDate.toISOString().split("T")[0],
-        dependsOn: [],
-        type: (t as any).type || "business",
-        source: "inferred",
-        features: feats.map((fname, fi) => ({
-          name: fname,
-          description: `${fname} for ${t.name}`,
-          storyPoints: String(8 + ((fi * 5) % 13)),
-          wsjfScore: String(15 + ((fi * 7) % 25)),
-          targetPi: `PI ${25 + Math.floor(fi / 2)}.${(fi % 4) + 1}`,
-          stories: generateStoriesWithTasks(fname, t.name, fi, (t as any).type),
-        })),
-      });
-      count++;
-    }
   }
   return projects;
 }
@@ -2746,7 +2685,8 @@ Known divisions: ${divNamesForQ9}
 Company revenue: ${facts.revenue}
 
 Rules:
-- Every division must have at least 1 project assigned to it
+- Do not require a project in every division or add projects solely to cover a division
+- Assign each project to its best-fitting division when available; keep the source tier explicit
 - **70% of projects must be BUSINESS projects** (product launches, market expansion, distribution, customer experience, regulatory compliance, operational efficiency, M&A integration, sustainability, workforce) — spread across the business segments
 - **30% of projects should be TECHNOLOGY projects** (IT modernization, AI/ML, cloud, digital platforms)
 - Budget should be proportional to company revenue (typically 0.05%-0.5% of revenue per project)
@@ -4104,16 +4044,18 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
 
       const projIdx = research.projects.indexOf(proj);
       const safeArts = research.safeHierarchy?.arts || [];
-      const safeVs = research.safeHierarchy?.valueStreams || [];
       const safeTeams = research.safeHierarchy?.teams || [];
       const matchedArt = safeArts[projIdx % Math.max(1, safeArts.length)];
-      const matchedVs = safeVs[projIdx % Math.max(1, safeVs.length)];
       const matchedTeam = safeTeams[projIdx % Math.max(1, safeTeams.length)];
       const matchedPortfolio = research.portfolios?.[projIdx % Math.max(1, research.portfolios?.length || 1)];
 
       const currentPiNum = Math.floor(25 + progressPct / 25);
       const currentPiQ = ((projIdx % 4) + 1);
       const totalPis = 4 + Math.floor(hashNorm * 4);
+      const projectSourceLabel = (proj.source || "not provided")
+        .replace(/[;\r\n]/g, " ")
+        .trim()
+        .slice(0, 160) || "not provided";
 
       const projectValues = {
         id: projectId,
@@ -4128,7 +4070,7 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
         budgetSpent: budgetSpent,
         startDate: startD,
         endDate: endD,
-        aiInsight: `Modeled simulation — not reported actuals. Delivery, dates, budget spent, velocity, progress and ROI are deterministic onboarding assumptions for ${research.companyName}; validate before decisions.`,
+        aiInsight: `Modeled simulation — not reported actuals. Project source label: ${projectSourceLabel}; delivery assumptions for dates, budget spent, velocity, progress and ROI are deterministic onboarding planning data for ${research.companyName}; validate before decisions.`,
         scopeDelivered,
         scopeTotal,
         scopeUnit: "features",
@@ -4160,7 +4102,10 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
           `${budgetSpent}/${proj.budgetTotal} budget consumed`,
         ]),
         portfolioId: matchedPortfolio ? `${configId}-${matchedPortfolio.id}` : null,
-        valueStreamId: matchedVs ? `${configId}-${matchedVs.id}` : null,
+        // No project-to-stream evidence is extracted by this pipeline. Keep the
+        // direct association empty; completeness can still attach modeled ART/team
+        // delivery records without inflating value-stream project counts.
+        valueStreamId: null,
         artId: matchedArt ? `${configId}-${matchedArt.id}` : null,
         teamId: matchedTeam ? `${configId}-${matchedTeam.id}` : null,
         okrObjective: `Drive ${proj.name} to successful completion`,

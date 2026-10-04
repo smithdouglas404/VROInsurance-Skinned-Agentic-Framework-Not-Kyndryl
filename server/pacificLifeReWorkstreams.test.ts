@@ -60,14 +60,13 @@ test("transaction notional remains source context and is never a project budget"
     !("budget" in project)));
 });
 
-test("enrichment runs before generic project floor, realism, and density", () => {
+test("enrichment keeps curated workstreams before realism and density without adding a generic project floor", () => {
   const source = readFileSync(new URL("./whiteLabelEnrichment.ts", import.meta.url), "utf8");
   const reWorkstreams = source.indexOf("ensurePacificLifeReWorkstreams(configId)");
-  const projectFloor = source.indexOf("ensureSegmentProjectFloor(configId)");
   const realism = source.indexOf("ensureProjectRealism(configId)", reWorkstreams);
   const density = source.indexOf("ensureTenantDensity(configId", reWorkstreams);
   assert.ok(reWorkstreams > -1);
-  assert.ok(reWorkstreams < projectFloor);
   assert.ok(reWorkstreams < realism);
   assert.ok(reWorkstreams < density);
+  assert.equal(source.includes("ensureSegmentProjectFloor"), false);
 });

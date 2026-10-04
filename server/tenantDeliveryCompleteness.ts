@@ -337,21 +337,25 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
         .sort((a, b) => a.id.localeCompare(b.id))[0];
       const division = divisionRows.find((row) => row.id === project.divisionId);
       const scopedDivisionKey = project.divisionId?.replace(`${configId}-`, "");
-      // The canonical division stream is authoritative for its portfolio. This
-      // prevents a stale divisions.portfolio_id from dragging a whole division
-      // onto an unrelated fallback chain during a later completeness replay.
+      // The canonical division stream is a fallback for internal SAFe delivery
+      // structure only. It must not replace a project's direct stream link or
+      // be written back as a reported project-to-stream association.
       const divisionStream = valueStreamRows.find(row =>
         row.id === `${configId}-vs-${scopedDivisionKey}` && Boolean(row.portfolioId));
+      const projectStream = valueStreamById.get(project.valueStreamId ?? "");
       const portfolioId =
+        projectStream?.portfolioId ??
         divisionStream?.portfolioId ??
         project.portfolioId ??
         division?.portfolioId ??
-        sibling?.portfolioId ??
+        portfolioRows[0]?.id ??
         null;
+      const projectValueStreamId =
+        projectStream?.portfolioId === portfolioId ? project.valueStreamId : null;
       const valueStreamId =
-        divisionStream?.id ??
-        (valueStreamById.get(project.valueStreamId ?? "")?.portfolioId === portfolioId ? project.valueStreamId : null) ??
+        projectValueStreamId ??
         (valueStreamById.get(sibling?.valueStreamId ?? "")?.portfolioId === portfolioId ? sibling?.valueStreamId : null) ??
+        (divisionStream?.portfolioId === portfolioId ? divisionStream.id : null) ??
         valueStreamRows.find((row) => row.portfolioId === portfolioId)?.id ??
         null;
       const artId =
@@ -375,7 +379,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       ) {
         throw new Error(`Inconsistent SAFe hierarchy blocked for project ${project.id}`);
       }
-      return { portfolioId, valueStreamId, artId, teamId };
+      return { portfolioId, valueStreamId, projectValueStreamId, artId, teamId };
     };
 
     const epicRows = [...epicRowsInitial];
@@ -400,7 +404,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
           const inserted = {
             id: stableId,
             portfolioId: hierarchy.portfolioId,
-            valueStreamId: hierarchy.valueStreamId,
+            valueStreamId: hierarchy.projectValueStreamId,
             name: `${project.name} Delivery Epic`,
             description: modeledDescription(project.name, "deliver the project's measurable outcomes"),
             type: "business",
@@ -450,7 +454,6 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       const projectSet: Partial<typeof projects.$inferInsert> = {};
       // Reconcile existing same-tenant mismatches too, not only empty links.
       if (project.portfolioId !== hierarchy.portfolioId) projectSet.portfolioId = hierarchy.portfolioId;
-      if (project.valueStreamId !== hierarchy.valueStreamId) projectSet.valueStreamId = hierarchy.valueStreamId;
       if (project.artId !== hierarchy.artId) projectSet.artId = hierarchy.artId;
       if (project.teamId !== hierarchy.teamId) projectSet.teamId = hierarchy.teamId;
       const put = <K extends keyof typeof projectSet>(key: K, current: unknown, value: (typeof projectSet)[K]) => {
@@ -458,7 +461,6 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       };
       put("businessUnitId", project.businessUnitId, project.divisionId);
       put("portfolioId", project.portfolioId, hierarchy.portfolioId);
-      put("valueStreamId", project.valueStreamId, hierarchy.valueStreamId);
       put("artId", project.artId, hierarchy.artId);
       put("teamId", project.teamId, hierarchy.teamId);
       put("artName", project.artName, artById.get(hierarchy.artId)?.name ?? "Delivery ART");
@@ -506,7 +508,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (project) {
         const hierarchy = completeHierarchy(project);
         if (epic.portfolioId !== hierarchy.portfolioId) set.portfolioId = hierarchy.portfolioId;
-        if (epic.valueStreamId !== hierarchy.valueStreamId) set.valueStreamId = hierarchy.valueStreamId;
+        if (epic.valueStreamId !== hierarchy.projectValueStreamId) set.valueStreamId = hierarchy.projectValueStreamId;
       }
       if (blank(epic.description)) set.description = modeledDescription(epic.name, "coordinate the associated portfolio outcome");
       if (blank(epic.owner)) set.owner = "Portfolio Product Management";

@@ -8,7 +8,7 @@ description: Durable principles + non-obvious traps for making a NEW company com
 ## Read the spec docs BEFORE changing wizard behavior
 The intended behavior is written down; do not reinvent it from assumptions (the user repeatedly flagged "incomplete" when changes were made on guesses). Authoritative sources:
 - `attached_assets/datacollection_*.md` — intake template (project portfolio fields, 12–25 projects; the `(1)_*` variant also has the wizard flow + "still hardcoded" gap table).
-- `docs/research-pipeline-reference.md` — 3-tier project generation (real → inferred → industry-typical; every division ≥1 project; budget ∝ revenue).
+- `docs/research-pipeline-reference.md` — 3-tier project generation (real → inferred → industry-typical; no per-division minimum; budget ∝ revenue).
 - `docs/WHITE_LABEL_ONBOARDING_PROMPT.md` — mandatory fields per table; "complete" = DQ audit ≥80 and zero critical; use the **actual current date** for today/as-of, never a baked-in year.
 
 ## Principle: never leave a table empty just because a document was missing
@@ -62,7 +62,7 @@ Keep document-first AI extraction compact, then run the existing deterministic r
 
 ## Completion is a field-and-relationship contract, not a successful job or row count
 Saved-draft preparation must also be checked against the full onboarding breadth/depth contract, including AI-assisted gap review and explicitly labeled modeled delivery data. Correcting reported financial facts alone does not complete onboarding.
-**Why:** The user reiterated that project floors, OKRs/KPIs, business cases, AIOps severity scenarios, governance and working drilldowns are part of client onboarding, not optional follow-up work.
+**Why:** The user reiterated that project depth, OKRs/KPIs, business cases, AIOps severity scenarios, governance and working drilldowns are part of client onboarding, not optional follow-up work.
 **How to apply:** Audit draft coverage separately from materialized dashboard coverage. A restriction against changing/reapplying the live tenant permits preparing the draft, but does not permit claiming live drilldowns were fixed or verified.
 
 Reported prior values and targets must never be estimated from current observations while retaining an annual-report citation. Missing observations mean “Not disclosed”; explicitly modeled delivery measures are a separate category. Preserve currency magnitude and qualifiers (for example “more than”, “nearly”, and “Top 10”) through display and comparison.
@@ -102,7 +102,7 @@ The user expects 30+ projects in the portfolio, not merely a small per-division 
 **How to apply:** Distinguish total portfolio coverage from per-stream counts when auditing or explaining project volume. Keep actual division ownership discoverable independently of thematic names; thematic groupings can span divisions and must not imply exclusive ownership. Do not infer a request for 30+ projects per stream from the overall portfolio requirement.
 
 ## Deterministic depth fill is automatic, but does not guarantee full density
-The wizard runs deterministic per-project depth and per-leaf project floors during apply, but this does not guarantee every §12 absolute count or source-coverage target. A partial tenant can be activated after the safety checks; the full audit must still disclose remaining gaps.
+The wizard runs deterministic per-project depth fill during apply, but does not add projects to satisfy a per-division floor. A partial tenant can be activated after safety checks; the full audit must still disclose remaining gaps.
 **Why:** deterministic depth fill cannot manufacture source-backed company facts or scale every portfolio to flagship volume. Treating its presence as proof of full completion caused inaccurate completion claims.
 **How to apply:**
 - Keep it CREDIT-FREE: generate content deterministically (seeded hashes for stable, idempotent rows). The ONLY AI touch is one executive-insight generation, gated to fire solely when the tenant being filled is the ACTIVE config (so re-applying a background tenant spends nothing).
@@ -117,15 +117,13 @@ Every applied project must finish with positive, bounded, internally consistent 
 **Why:** A credit-free import skipped AI realism, leaving missing financial rows and deliverable totals; older deterministic floor seeds also repeated names and values. A non-blocking final repair would still allow the broken tenant to be marked successfully applied.
 **How to apply:** Keep this as the final deterministic completeness gate after all replay paths that can restore projects. Bound all retained percentages and totals, reconcile spent/delivered against their totals, and audit zero counts plus duplicate names before declaring a tenant complete.
 
-## Projects-per-segment FLOOR is also enforced automatically (`ensureSegmentProjectFloor`)
+## Curated depth-fill replay
 **Curated depth-fill replay:** purge on re-apply deletes business_cases, vro_metrics, alerts and rebuilds value_streams — any curated depth data in those tables is lost unless cached in grounded_facts under `depthFill` and replayed by `ensureDepthFillReplay` (called from `enrichWhiteLabelData`, no-op without the key). Observability tables (services/deps/incidents/gates) are NOT purged and survive. Also: AIOps business-case derivation resolves through `business_cases.linked_projects` → `services.project_id`; leave those unset and cases fall back to portfolio/LLM instead of real incident/gate signals. `BusinessCaseAssessment` expects `investment_breakdown` rows shaped `{category,capex,opex,year1..3}`, and `incidents.assigned_agents` is a Postgres text[] (array literal, not JSON). Extra tenant VRO business metrics use key `dash-<cfg>-biz-<slug>` (flagship 18 = 12 canonical + 6 of these).
 
-A separate pass guarantees every OPERATING (leaf) division anchors ≥3 projects, generating the deficit as deterministic, currency-aware, *industry-typical* transformation initiatives (labelled as such; not fabricated company facts) + exactly one `project_financials` row each. Runs in `enrichWhiteLabelData` BEFORE realism and BEFORE the depth fill, so the new projects pick up realistic numbers AND full feature/story/resource/milestone/intervention depth.
-**Why:** the user explicitly asked for "at least 3 projects per segment" so every company reads as a full portfolio, not a few thin segments.
-**How to apply:**
-- **Leaf detection is the crux, and the hierarchy shape is NOT consistent across tenants.** A "leaf" = a division that is NOT a parent of any other division (pure helper `leafDivisionIds`, unit-tested). Skip segment/container rows — projects anchor on leaves. The `level` column ("segment"/"division") is NOT a reliable signal: WTW has `segment` rows as containers with `division`/`function` children (children are leaves), but **AXA is inverted** — its `division` rows are the parents and its `segment` rows are the leaves. Use the parent/child graph, never the `level` label.
-- Deterministic ids `${divisionId}-segproj-${idx}` + `ON CONFLICT DO NOTHING` (idempotent, re-run adds 0); per-`config_id`; budget unit = tenant currency symbol. Gate off via `SKIP_DENSITY_FILL=1` / `SKIP_STRATEGY_RESEARCH=1`.
-- This DOES add net-new projects (to reach the per-segment floor) — the one exception to "density invents no projects". It still does NOT chase a flagship's ABSOLUTE count (40–64); that needs curated, research-grounded seeds. Validated live on a thin EUR tenant: 2 leaves at 1 project → +4 (3 each), € currency correct, re-run +0.
+## Project counts and value-stream links must not be padded
+Preserve projects produced by extraction/research, including inferred and industry-typical rows with their evidence labels, but do not add projects to reach a per-division minimum. Keep research-supplied project source labels distinct from modeled delivery metrics, and treat those labels as unverified unless independently reviewed. Do not assign a project's direct `value_stream_id` merely because it has a division. Completeness may create modeled streams/ARTs/teams for internal delivery records, but must leave the project's direct stream link unset unless one was explicitly provided.
+**Why:** the user asked to stop three-per-division padding and the completeness fallback that made modeled division projects count as linked value-stream work. Those relationships made generated counts look source-reported. Existing tenant rows must remain unchanged unless the user explicitly requests re-apply.
+**How to apply:** remove count-floor project generators and their apply hooks, preserve extracted/inferred rows and provenance, disclose source labels separately from modeled delivery telemetry, and keep internal delivery hierarchy links separate from direct project-to-stream associations. Stream project counts should use only the direct stored project link.
 
 ## Domain rule: a value stream is a FLOW OF VALUE, never an org segment/geography
 The wizard seeds `value_streams` 1:1 from `divisions`, so each stream inherits a segment/geography/org-unit NAME (e.g. "North America Commercial P&C Insurance"). That is org structure, not a value stream. A value stream names a flow that delivers value end-to-end — operational (e.g. Quote-to-Bind, Claims Intake-to-Settlement, Policy Servicing & Renewals) or development (e.g. Core Platform Modernization, Digital Customer Experience). The fix renames in place (keeps the seeded ids so ART/epic/project FKs stay intact) via AI grounded in industry + each stream's OWN projects, classifying each as operational vs development.

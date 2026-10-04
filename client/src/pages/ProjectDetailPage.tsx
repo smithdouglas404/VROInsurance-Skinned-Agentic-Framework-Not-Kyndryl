@@ -1,6 +1,6 @@
 import { tenantFetch } from '@/lib/queryClient';
 import { getActiveCurrencySymbol } from '../lib/utils';
-import { isOnboardingSimulation } from '@shared/dataProvenance';
+import { getProjectSourceLabel, isOnboardingSimulation } from '@shared/dataProvenance';
 import { formatMoney } from '../lib/formatters';
 import { buildProjectRoi, formatRoiPercent } from "@shared/projectRoi";
 import { formatRecordedBudget, normalizeProjectBudget, parseBudgetNumber } from "@shared/projectBudget";
@@ -473,6 +473,10 @@ export default function ProjectDetailPage() {
     }
   };
 
+  const projectSourceLabel = getProjectSourceLabel({
+    aiInsight: fullProject?.project?.aiInsight,
+  });
+
   return (
     <>
     <DrillDownDrawer
@@ -486,7 +490,7 @@ export default function ProjectDetailPage() {
       <RouteBreadcrumb labelOverrides={{ [params.id || '']: project.name }} />
       <p className="border-y border-amber-200 bg-amber-50 px-4 py-3 text-sm" data-testid="project-model-disclosure">
         {isOnboardingSimulation({ aiInsight: fullProject?.project?.aiInsight })
-          ? "Onboarding simulation: delivery, schedule, budget spent, progress and ROI were modeled, not reported actuals. Validate against source records before decisions."
+          ? `Onboarding simulation: delivery, schedule, budget spent, progress and ROI were modeled, not reported actuals. ${projectSourceLabel && projectSourceLabel !== "not provided" ? `Project source label: ${projectSourceLabel} (not independently verified during import).` : "No project source label was captured; treat the project origin as unverified."} Validate against source records before decisions.`
           : "Delivery, schedule and ROI may include onboarding simulation assumptions. Modeled values are not reported actuals; validate against source records before decisions."}
         {" "}Scenario returns are not realized returns.
       </p>

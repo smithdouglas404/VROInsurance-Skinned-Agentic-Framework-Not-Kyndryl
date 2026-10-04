@@ -41,15 +41,6 @@ import { getActiveConfigId, getCurrencySymbolForCode } from "./storage";
 import { projectDatesForStatus } from "./whiteLabelEnrichment";
 
 // ---------------------------------------------------------------------------
-// Portfolio breadth target: every OPERATING (leaf) division must anchor at
-// least this many projects. Top-level segments and other container divisions
-// (those that are a parent of another division) are skipped — in the flagship
-// data model projects attach to the leaf operating units, not the segment
-// containers, and each leaf already sits at ~3–5 projects.
-// ---------------------------------------------------------------------------
-export const PROJECTS_PER_DIVISION_FLOOR = 3;
-
-// ---------------------------------------------------------------------------
 // Density targets (§12 bar). `min` is the floor below which we backfill; when a
 // project is below the floor we top it up to `target` (the mid-band).
 // ---------------------------------------------------------------------------
@@ -106,20 +97,6 @@ export interface CompleteProjectMetricsResult {
   npv: number;
   irr: number;
   paybackMonths: number;
-}
-
-/**
- * Pure: given a tenant's divisions, return the ids of the LEAF operating units —
- * divisions that are NOT a parent of any other division. Projects anchor here,
- * not on the segment/container rows. A flat company (no parent links) returns
- * every division as a leaf. Unit-tested.
- */
-export function leafDivisionIds(
-  divs: { id: string; parentId: string | null }[],
-): Set<string> {
-  const parents = new Set<string>();
-  for (const d of divs) if (d.parentId) parents.add(d.parentId);
-  return new Set(divs.filter((d) => !parents.has(d.id)).map((d) => d.id));
 }
 
 // ---------------------------------------------------------------------------
@@ -398,11 +375,8 @@ const PRIORITY = ["high", "medium", "medium", "low"] as const;
 const themeOf = (name: string): string => name.split(" ").slice(0, 3).join(" ").trim() || name;
 const teamOf = (name: string): string => `${name.split(" ").slice(0, 2).join(" ")} Team`;
 
-// Industry-typical transformation initiatives used to bring an operating
-// division up to the project floor. Templated against the division name and
-// labelled in the description so they read as plausible portfolio work (never
-// fabricated company-specific facts). Distinct theme per index so a division
-// that needs several does not get duplicates.
+// Legacy modeled initiative templates used only to normalize projects created
+// by the retired per-division floor. This pool does not create project rows.
 const INITIATIVE_POOL = [
   {
     suffix: "Digital Transformation Program",
@@ -975,11 +949,6 @@ export async function ensureTenantDensity(
   return result;
 }
 
-export interface ProjectFloorResult {
-  projects: number;
-  divisionsTopUp: number;
-}
-
 /**
  * Ensure every project has complete non-zero delivery and financial metrics.
  * Values are explicitly modeled portfolio telemetry: deterministic, varied by
@@ -1050,9 +1019,9 @@ export async function ensureProjectDataCompleteness(
         usedGeneratedNames.add(generatedProjectCopy.name.toLowerCase());
         generatedProjectsRenamed++;
       }
-      // Generated floor projects contain modeled telemetry by definition. Rebuild
-      // their metrics from the stable project id so legacy repeated seed values do
-      // not survive remediation. Curated/researched projects preserve good values.
+      // Legacy floor-seed projects contain modeled telemetry by definition.
+      // Rebuild from stable project ids so repeated seed values do not survive
+      // remediation. Curated/researched projects preserve good values.
       const modeled = completeProjectMetrics(
         generatedMatch
           ? {
@@ -1128,126 +1097,4 @@ export async function ensureProjectDataCompleteness(
 
     return { projectsUpdated, financialsUpserted, generatedProjectsRenamed };
   });
-}
-
-/**
- * Ensure every OPERATING (leaf) division anchors at least
- * `PROJECTS_PER_DIVISION_FLOOR` projects, generating the deficit as
- * deterministic, currency-aware, industry-typical transformation initiatives.
- *
- * Runs BEFORE the realism + depth passes so the generated projects pick up
- * realistic numbers and full feature/story/resource/milestone depth like any
- * other project. Credit-free, idempotent (deterministic ids + ON CONFLICT DO
- * NOTHING), multi-tenant safe, gated off in tests/CI. Container/segment rows
- * (a parent of another division) are skipped — projects anchor on leaves.
- */
-export async function ensureSegmentProjectFloor(
-  configId: string,
-  floor: number = PROJECTS_PER_DIVISION_FLOOR,
-): Promise<ProjectFloorResult> {
-  const empty: ProjectFloorResult = { projects: 0, divisionsTopUp: 0 };
-  if (process.env.SKIP_DENSITY_FILL === "1" || process.env.SKIP_STRATEGY_RESEARCH === "1") {
-    return empty;
-  }
-
-  const divs = await db
-    .select({ id: divisionsTable.id, name: divisionsTable.name, parentId: divisionsTable.parentId })
-    .from(divisionsTable)
-    .where(eq(divisionsTable.configId, configId));
-  if (!divs.length) return empty;
-
-  const leaves = leafDivisionIds(divs);
-
-  const cfg = await db
-    .select({ currency: whiteLabelConfigs.currency, industry: whiteLabelConfigs.industry })
-    .from(whiteLabelConfigs)
-    .where(eq(whiteLabelConfigs.id, configId));
-  const sym = getCurrencySymbolForCode(cfg[0]?.currency ?? "USD");
-  const initiativePool = /insurance|insurer|property.*casualty/i.test(cfg[0]?.industry ?? "")
-    ? INSURANCE_INITIATIVE_POOL
-    : INITIATIVE_POOL;
-
-  // Existing project counts per division.
-  const projRows = await db
-    .select({ divisionId: projectsTable.divisionId, c: sql<number>`count(*)::int` })
-    .from(projectsTable)
-    .where(eq(projectsTable.configId, configId))
-    .groupBy(projectsTable.divisionId);
-  const projByDiv = new Map<string, number>();
-  for (const r of projRows) if (r.divisionId) projByDiv.set(r.divisionId, Number(r.c));
-
-  const result: ProjectFloorResult = { ...empty };
-
-  for (const d of [...divs].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (!leaves.has(d.id)) continue; // skip segment/container divisions
-    const have = projByDiv.get(d.id) ?? 0;
-    const add = densityTopUp(have, floor, floor);
-    if (add <= 0) continue;
-    result.divisionsTopUp++;
-
-    for (let i = 0; i < add; i++) {
-      const idx = have + i;
-      const divisionOffset = hashStr(`${d.id}:initiative-offset`) % initiativePool.length;
-      const tmpl = initiativePool[(divisionOffset + idx) % initiativePool.length];
-      const seed = `${d.id}:proj:${idx}`;
-      const status = tmpl.status;
-      const projectId = `${d.id}-segproj-${idx}`;
-      const { startDate, endDate } = projectDatesForStatus(status);
-      const budgetTotal = numFrom(seed, 8, 60);
-      const progress = statusProgressFraction(status);
-      const budgetSpent = Math.round(budgetTotal * progress);
-      const expectedRoi = numFrom(`${seed}:roi`, 15, 45);
-      const scopeTotal = numFrom(`${seed}:scope`, 60, 220);
-      const scopeDelivered = Math.round(scopeTotal * progress);
-
-      await db
-        .insert(projectsTable)
-        .values({
-          id: projectId,
-          name: `${themeOf(d.name)} ${tmpl.suffix}`,
-          description: `${tmpl.objective} for ${d.name}. Modeled portfolio initiative; financial and delivery values are planning telemetry, not reported company results.`,
-          status,
-          divisionId: d.id,
-          priority: pick(PROJ_PRIORITY, seed),
-          startDate,
-          endDate,
-          safeStage: safeStageFor(status),
-          expectedRoi: `${expectedRoi}%`,
-          budgetTotal: String(budgetTotal),
-          budgetSpent: String(budgetSpent),
-          budgetUnit: `${sym}m`,
-          okrObjective: tmpl.objective,
-          okrKeyResult: tmpl.outcome,
-          okrProgress: Math.round(progress * 100),
-          scopeTotal,
-          scopeDelivered,
-          scopeUnit: "story points",
-          keyOutcomes: tmpl.outcome,
-          configId,
-        })
-        .onConflictDoNothing();
-
-      // Exactly one financials row per project (the §12 bar).
-      await db
-        .insert(projectFinancialsTable)
-        .values({
-          projectId,
-          capitalex: String(Math.round(budgetTotal * 0.6)),
-          opex: String(Math.round(budgetTotal * 0.4)),
-          contingency: String(Math.max(1, Math.round(budgetTotal * 0.1))),
-          npv: String(Math.round(budgetTotal * (expectedRoi / 100))),
-          irr: `${numFrom(`${seed}:irr`, 9, 22)}%`,
-          paybackMonths: String(numFrom(`${seed}:pb`, 12, 36)),
-          configId,
-        })
-        .onConflictDoNothing();
-
-      result.projects++;
-    }
-  }
-
-  console.log(
-    `[Density] tenant ${configId.substring(0, 8)} project floor (>=${floor}/leaf division): +${result.projects} projects across ${result.divisionsTopUp} divisions`,
-  );
-  return result;
 }

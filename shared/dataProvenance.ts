@@ -106,6 +106,18 @@ export function isOnboardingSimulation(project: { aiInsight?: string | null }): 
   );
 }
 
+/** Reads the research-supplied project source label from an explicit onboarding marker. */
+export function getProjectSourceLabel(project: { aiInsight?: string | null }): string | null {
+  const insight = project.aiInsight ?? "";
+  const marker = "Project source label: ";
+  const start = insight.indexOf(marker);
+  if (start < 0) return null;
+  const valueStart = start + marker.length;
+  const end = insight.indexOf("; delivery assumptions", valueStart);
+  if (end < 0) return null;
+  return insight.slice(valueStart, end).trim() || null;
+}
+
 /**
  * Project rows do not have a dedicated source column. Treat explicit planning
  * markers as modeled; otherwise keep the row visible but do not imply that it

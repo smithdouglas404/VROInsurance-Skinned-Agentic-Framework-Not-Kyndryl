@@ -912,21 +912,6 @@ export async function enrichWhiteLabelData(
     console.error(`[DateCurrency] re-anchor skipped (non-blocking): ${e.message}`);
   }
 
-  // 2b) Portfolio breadth — ensure every operating (leaf) division anchors at
-  //     least the project floor, generating the deficit as deterministic
-  //     industry-typical initiatives. Runs BEFORE realism + density so the new
-  //     projects pick up realistic numbers and full depth. Credit-free,
-  //     idempotent, non-blocking.
-  let projectsAdded = 0;
-  try {
-    const { ensureSegmentProjectFloor } = await import("./whiteLabelDensity");
-    const floor = await ensureSegmentProjectFloor(configId);
-    projectsAdded = floor.projects;
-  } catch (e: any) {
-    // Non-blocking: project-floor failures must never break the apply.
-    console.error(`[Density] project floor skipped (non-blocking): ${e.message}`);
-  }
-
   let projectsEnriched = 0;
   if (!skipAi) {
     try {
@@ -1117,11 +1102,11 @@ export async function enrichWhiteLabelData(
     };
   }
 
-  // Reconcile against the FINAL project set, including late segment-floor and
-  // curated additions. These share the wizard's telemetry contract.
+  // Reconcile against the FINAL project set, including curated additions.
+  // These share the wizard's telemetry contract.
   const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
   const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId);
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion },
+    inserted: { ...grounded.inserted, datesReanchored, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion },
   };
 }

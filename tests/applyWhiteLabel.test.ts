@@ -83,6 +83,7 @@ import {
   type ResearchResult,
   type DivisionData,
 } from '../server/whiteLabelWizard.ts';
+import { ensureTenantDeliveryCompleteness } from '../server/tenantDeliveryCompleteness.ts';
 
 // ---------------------------------------------------------------------------
 // Typed helpers
@@ -443,7 +444,23 @@ test('applyWhiteLabel: repairs missing, empty and stale SAFe hierarchies from cu
         assert.ok(artRows.some(a => a.id === team.artId), 'team points to a current ART');
       }
       const projectRows = await db.select().from(projectsTable).where(eq(projectsTable.configId, configId));
+      assert.equal(projectRows.length, r.projects.length,
+        'apply must not add projects solely to meet a per-division minimum');
       assert.ok(projectRows[0].artName, 'hierarchy exists before projects are seeded');
+      assert.equal(projectRows[0].valueStreamId, null,
+        'a modeled division delivery stream must not be materialized as a direct project stream link');
+      assert.ok(projectRows[0].artId && projectRows[0].teamId,
+        'modeled ART/team delivery mapping remains available without a project stream association');
+      if (scenario.name === 'empty') {
+        const explicitStreamId = `${configId}-vs-${projectRows[0].divisionId!.replace(`${configId}-`, '')}`;
+        await db.update(projectsTable).set({ valueStreamId: explicitStreamId })
+          .where(eq(projectsTable.id, projectRows[0].id));
+        await ensureTenantDeliveryCompleteness(configId);
+        const [reconciledProject] = await db.select().from(projectsTable)
+          .where(eq(projectsTable.id, projectRows[0].id));
+        assert.equal(reconciledProject.valueStreamId, explicitStreamId,
+          'completeness must preserve an existing direct project-to-stream association');
+      }
       const [stored] = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
       const saved: ResearchResult = JSON.parse(stored.aiResearchData!);
       assert.deepEqual(saved.safeHierarchy!.valueStreams.map(v => `${configId}-${v.id}`).sort(), expectedIds);

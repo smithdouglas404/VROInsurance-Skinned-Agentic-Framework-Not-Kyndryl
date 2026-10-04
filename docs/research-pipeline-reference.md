@@ -440,7 +440,7 @@ All Grok calls share this **base context prefix**:
 > **TIER 3 — INDUSTRY-TYPICAL** (fill remaining slots — company-branded names, not generic)
 >
 > Known divisions: {divisionNames}. Company revenue: {revenue}.
-> Rules: Every division ≥1 project. Budget proportional to revenue. 2-3 features each. Source field required.
+> Rules: Do not require a project for every division or add projects solely to cover one. Use the best-fitting division when available; retain the source tier for inferred and industry-typical projects. Budget proportional to revenue. 2-3 features each. Source field required.
 
 **Expected JSON Response:**
 ```json
