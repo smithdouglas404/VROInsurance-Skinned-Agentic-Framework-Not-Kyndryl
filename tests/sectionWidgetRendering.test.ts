@@ -161,7 +161,7 @@ test("value-stream budgets exclude unknown scales, disclose coverage, and respec
   const client = cache();
   const budgetSummary = aggregateProjectBudgets([
     { id: "unknown-scale", budgetTotal: 553, budgetUnit: "USD" },
-    { id: "usd", budgetTotal: 2, budgetUnit: "$M" },
+    { id: "usd", budgetTotal: 434, budgetUnit: "$M" },
     { id: "eur", budgetTotal: 300, budgetUnit: "EUR K" },
   ], "total");
   const themeBudgetSummary = aggregateProjectBudgets([
@@ -169,13 +169,13 @@ test("value-stream budgets exclude unknown scales, disclose coverage, and respec
   ], "total");
   const vs = { ...stream, stats: { ...stream.stats, budgetSummary, themeBudgetSummary } };
   const division = render(client, React.createElement(StreamCard, { vs, grouping: "division" }));
-  assert.match(division, /USD 2,000,000 \(1\/3 records\)/);
-  assert.match(division, /EUR 300,000 \(1\/3 records\)/);
+  assert.match(division, /\$434M \(1\/3 records\)/);
+  assert.match(division, /€300K \(1\/3 records\)/);
   assert.match(division, /1 records excluded or incomplete \(unknown units or amounts\)/);
   assert.doesNotMatch(division, /\$553|553\.0M/);
   const theme = render(client, React.createElement(StreamCard, { vs, grouping: "theme" }));
   assert.match(theme, /Not recorded; 1 records excluded/);
-  assert.doesNotMatch(theme, /USD 2,000,000/);
+  assert.doesNotMatch(theme, /\$434M/);
   const legacy = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
   assert.match(legacy, /Not recorded/);
   assert.doesNotMatch(legacy, /\$4\.0M/);
