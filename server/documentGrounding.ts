@@ -37,6 +37,7 @@ export interface GroundedFinancialKpi {
   target2025?: string;
   unit?: string;
   category?: string;
+  divisionName?: string;
   sourceQuote?: string;
 }
 
@@ -61,7 +62,11 @@ export interface GroundedFacts {
   companyFacts: {
     employees?: number;
     revenue?: string;
+    revenueLastYear?: string;
     totalBusinessVolume?: string;
+    totalBusinessVolumeLastYear?: string;
+    operatingProfit?: string;
+    operatingProfitLastYear?: string;
     revenueBasis?: string;
     currency?: string;
     ticker?: string;
@@ -247,18 +252,23 @@ export function resolveGroundedFinancialKpiSlots(kpi: GroundedFinancialKpi): {
     || clean(kpi.value2025),
   );
 
+  const currentFallback = currentYear !== null
+    ? valueForYear(currentYear)
+    : clean(kpi.currentPeriod)
+      ? null
+      : clean(kpi.value2025) || clean(kpi.value2024) || clean(kpi.value2023);
+  const priorFallback = priorYear !== null
+    ? valueForYear(priorYear)
+    : currentYear !== null
+      ? valueForYear(currentYear - 1)
+      : clean(kpi.priorPeriod) || clean(kpi.currentPeriod)
+        ? null
+        : clean(kpi.value2024) || clean(kpi.value2023);
   const current = hasPeriodEvidence
-    ? clean(kpi.currentValue)
-      || valueForYear(currentYear)
-      || clean(kpi.value2025)
-      || clean(kpi.value2024)
-      || clean(kpi.value2023)
+    ? clean(kpi.currentValue) || currentFallback
     : clean(kpi.value2024);
   const prior = hasPeriodEvidence
-    ? clean(kpi.priorValue)
-      || valueForYear(priorYear)
-      || (currentYear ? valueForYear(currentYear - 1) : null)
-      || (currentYear ? null : clean(kpi.value2024) || clean(kpi.value2023))
+    ? clean(kpi.priorValue) || priorFallback
     : clean(kpi.value2023);
 
   return {
@@ -266,6 +276,37 @@ export function resolveGroundedFinancialKpiSlots(kpi: GroundedFinancialKpi): {
     value2024: current,
     target2025: clean(kpi.targetValue) || clean(kpi.target2025),
   };
+}
+
+export function resolveGroundedKpiDivisionId(
+  kpi: Pick<GroundedFinancialKpi, "name" | "divisionName">,
+  divisionRows: Array<{ id: string; name: string; parentId?: string | null }>,
+): string | null {
+  if (!divisionRows.length) return null;
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  if (kpi.divisionName) {
+    const requested = normalize(kpi.divisionName);
+    const exact = divisionRows.find(row => normalize(row.name) === requested);
+    if (exact) return exact.id;
+  }
+
+  const name = normalize(kpi.name || "");
+  let best: { id: string; length: number } | null = null;
+  for (const row of divisionRows) {
+    const divisionName = normalize(row.name || "");
+    if (divisionName.length >= 3 && name.includes(divisionName)
+      && (!best || divisionName.length > best.length)) {
+      best = { id: row.id, length: divisionName.length };
+    }
+  }
+  if (best) return best.id;
+
+  const roots = divisionRows.filter(row => !row.parentId);
+  const root = roots.find(row => /corporate|group|holdings|consolidated/i.test(row.name || ""))
+    || roots[0]
+    || divisionRows[0];
+  return root.id;
 }
 
 /**
@@ -374,7 +415,11 @@ const ExecutiveSchema = z.object({
 const CompanyFactsSchema = z.object({
   employees: z.number().int().positive().optional(),
   revenue: z.string().optional(),
+  revenueLastYear: z.string().optional(),
   totalBusinessVolume: z.string().optional(),
+  totalBusinessVolumeLastYear: z.string().optional(),
+  operatingProfit: z.string().optional(),
+  operatingProfitLastYear: z.string().optional(),
   revenueBasis: z.string().optional(),
   currency: z.string().optional(),
   ticker: z.string().optional(),
@@ -399,6 +444,7 @@ const FinKpiSchema = z.object({
   target2025: z.string().optional(),
   unit: z.string().optional(),
   category: z.string().optional(),
+  divisionName: z.string().optional(),
   sourceQuote: z.string().optional(),
 });
 const ClimateSchema = z.object({
@@ -1233,6 +1279,12 @@ export async function overrideConfigWithGroundedFacts(configId: string): Promise
       if (cro?.name && !isPlaceholderName(cro.name)) research.cro = cro.name;
       if (cf.employees) research.employees = cf.employees;
       if (cf.revenue) research.revenue = cf.revenue;
+      if (cf.revenueLastYear) research.revenueLastYear = cf.revenueLastYear;
+      if (cf.totalBusinessVolume) research.totalBusinessVolume = cf.totalBusinessVolume;
+      if (cf.totalBusinessVolumeLastYear) research.totalBusinessVolumeLastYear = cf.totalBusinessVolumeLastYear;
+      if (cf.operatingProfit) research.operatingProfit = cf.operatingProfit;
+      if (cf.operatingProfitLastYear) research.operatingProfitLastYear = cf.operatingProfitLastYear;
+      if (cf.revenueBasis) research.revenueBasis = cf.revenueBasis;
       if (cf.currency) research.currency = cf.currency;
       if (cf.ticker) research.ticker = cf.ticker;
       if (cf.headquarters) research.headquarters = cf.headquarters;

@@ -116,6 +116,8 @@ export interface ResearchResult {
   employees: number;
   revenue: string;
   revenueLastYear?: string;
+  operatingProfit?: string;
+  operatingProfitLastYear?: string;
   revenueBasis?: string;
   totalBusinessVolume?: string;
   totalBusinessVolumeLastYear?: string;
@@ -3147,7 +3149,11 @@ function mergeGroundedFactsIntoResearch(
     updated.employees = companyFacts.employees;
   }
   if (companyFacts.revenue?.trim()) updated.revenue = companyFacts.revenue;
+  if (companyFacts.revenueLastYear?.trim()) updated.revenueLastYear = companyFacts.revenueLastYear;
   if (companyFacts.totalBusinessVolume?.trim()) updated.totalBusinessVolume = companyFacts.totalBusinessVolume;
+  if (companyFacts.totalBusinessVolumeLastYear?.trim()) updated.totalBusinessVolumeLastYear = companyFacts.totalBusinessVolumeLastYear;
+  if (companyFacts.operatingProfit?.trim()) updated.operatingProfit = companyFacts.operatingProfit;
+  if (companyFacts.operatingProfitLastYear?.trim()) updated.operatingProfitLastYear = companyFacts.operatingProfitLastYear;
   if (companyFacts.revenueBasis?.trim()) updated.revenueBasis = companyFacts.revenueBasis;
   if (companyFacts.currency?.trim()) updated.currency = companyFacts.currency;
   if (companyFacts.ticker?.trim()) updated.ticker = companyFacts.ticker;
@@ -3872,9 +3878,6 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
     await purgeConfigData(tx, configId);
     console.log(`[ApplyWhiteLabel] Config data purged. Inserting fresh data for "${research.companyName}"...`);
 
-    const revenueNum = parseFloat((research.revenue || "0").replace(/[^0-9.]/g, "")) || 0;
-    const revMultiplier = research.revenue?.toLowerCase().includes("billion") || research.revenue?.includes("B") ? 1000 : 1;
-    const revenueInM = revenueNum * revMultiplier;
     await tx.insert(companyOverview).values({
       configId,
       companyName: research.companyName,
@@ -3885,10 +3888,13 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
       source: `${research.edgarData ? 'SEC EDGAR + ' : ''}AI Research - ${research.dataSources?.join(", ") || "Public data"}`,
       sustainalyticsRating: research.sustainabilityData?.esgRating || null,
       yearsOfHistory: research.founded ? (new Date().getFullYear() - parseInt(research.founded)) : null,
-      adjustedOperatingProfitValue: revenueInM > 0 ? Math.round(revenueInM * 0.08) : null,
-      adjustedOperatingProfitYear: parseInt(String(research.fiscalYear || "2024").replace(/\D/g, ""), 10) || 2024,
-      assetsUnderManagementValue: revenueInM > 0 ? Math.round(revenueInM * 3.5) : null,
-      proprietaryAssetsValue: revenueInM > 0 ? Math.round(revenueInM * 2.2) : null,
+      // Do not synthesize operating profit or asset values from revenue
+      // multiples. These fields stay empty unless a source-grounded value is
+      // explicitly modeled and mapped into the company overview.
+      adjustedOperatingProfitValue: null,
+      adjustedOperatingProfitYear: null,
+      assetsUnderManagementValue: null,
+      proprietaryAssetsValue: null,
       climateDirector: research.sustainabilityData?.climateDirector || null,
       sustainalyticsPercentile: research.sustainabilityData?.percentile ? parseInt(String(research.sustainabilityData.percentile).replace(/\D/g, ""), 10) || null : null,
       msciRating: research.sustainabilityData?.msciRating || null,

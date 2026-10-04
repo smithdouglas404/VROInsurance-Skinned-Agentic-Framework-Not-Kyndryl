@@ -182,3 +182,16 @@ test('financial KPI mapping preserves legacy exact-year slots and missing prior 
     target2025: null,
   });
 });
+
+test('financial KPI mapping leaves unsupported current fiscal years blank instead of mislabeling an older value', () => {
+  assert.deepEqual(resolveGroundedFinancialKpiSlots({
+    name: 'FY2026 KPI',
+    currentPeriod: '2026',
+    priorPeriod: '2025',
+    value2025: '900',
+  }), {
+    value2023: '900',
+    value2024: null,
+    target2025: null,
+  });
+});
