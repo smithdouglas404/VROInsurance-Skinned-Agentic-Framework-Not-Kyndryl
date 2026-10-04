@@ -14,6 +14,7 @@
 - [OpenProject sync constraints](openproject-sync.md) — enabled WP types are per-project & admin-UI-only (API PATCH is a silent no-op); pushes need request timeouts + idempotent resumable bursts.
 - [Placeholder names + KPI source](placeholder-and-kpi-source.md) — filter executive placeholders; project KPI entry must not hide division context or duplicate curated business disclosures.
 - [Value-stream health bands](value-stream-health-bands.md) — health color must be calibrated to real predictability range (~60–80%), not textbook 80–100; over-strict bands force every stream red.
+- [Prudential project status spread](project-status-mix.md) — keep current development project statuses varied and grounded in delivery indicators, not priority or arbitrary color tweaks.
 - [Blast-radius connectivity](blast-radius-connectivity.md) — sparse AI dep lists leave isolated services → weak blast radius; floor must bridge to the existing component (not just de-isolate); edge dir = foundational(upstream)→consumer(downstream).
 - [Intervention card text sources](intervention-card-text-sources.md) — cards show MOST-RECENT interventions = the background simulator's, not density builders; fix BOTH generator (embed project) AND back-fill, or it's invisible.
 - [AI narrative grounding](ai-narrative-grounding.md) — every number in exec-insight/Ask-PM/impact narrative must be a figure printed in the context; never prompt for "specific numbers" or give numeric examples; express "leakage" as budget-at-risk.

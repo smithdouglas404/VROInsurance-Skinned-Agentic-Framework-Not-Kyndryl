@@ -64,6 +64,7 @@ interface APIProject {
   description: string;
   status: "green" | "amber" | "red" | "active" | "at-risk" | "delayed" | "completed" | "critical";
   businessUnitId: string;
+  divisionId?: string | null;
   startDate: string;
   endDate: string;
   priority: "critical" | "high" | "medium" | "low";
@@ -90,6 +91,7 @@ function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     id: p.id,
     name: p.name,
     bu: p.businessUnitId,
+    divisionId: p.divisionId || undefined,
     description: p.description,
     expectedROI: p.expectedRoi,
     roiValue: parseInt(p.roiValue) || 0,
