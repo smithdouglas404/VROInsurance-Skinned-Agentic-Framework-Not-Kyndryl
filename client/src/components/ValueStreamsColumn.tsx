@@ -33,6 +33,7 @@ interface StreamProject {
   evidenceStatus?: "modeled" | "unverified";
   evidenceLabel?: string;
   isModeledPlanningExample?: boolean;
+  streamAssociationEvidence?: "verified" | "modeled" | "unverified";
 }
 
 type Grouping = "division" | "theme";
@@ -169,6 +170,27 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
             >
               {p.evidenceLabel ?? ((p.evidenceStatus === "modeled" || p.isModeledPlanningExample) ? "Modeled" : "Unverified")}
             </span>
+            <span
+              className={cn(
+                "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
+                p.streamAssociationEvidence === "verified"
+                  ? "text-emerald-800 bg-emerald-50 border-emerald-200"
+                  : p.streamAssociationEvidence === "modeled"
+                    ? "text-indigo-800 bg-indigo-50 border-indigo-200"
+                    : "text-slate-700 bg-slate-50 border-slate-300",
+              )}
+              title={p.streamAssociationEvidence === "verified"
+                ? "A source-backed project-to-value-stream association is recorded."
+                : p.streamAssociationEvidence === "modeled"
+                  ? "This project appears through a modeled thematic match, not a reported value-stream association."
+                  : "No source evidence confirms this project-to-value-stream association."}
+            >
+              {p.streamAssociationEvidence === "verified"
+                ? "Link verified"
+                : p.streamAssociationEvidence === "modeled"
+                  ? "Modeled match"
+                  : "Link unverified"}
+            </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge
@@ -197,7 +219,12 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
     project.evidenceStatus === "modeled" || project.isModeledPlanningExample).length;
   const unverifiedProjectCount = groupedProjects.filter(project =>
     project.evidenceStatus !== "modeled" && !project.isModeledPlanningExample).length;
-  const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
+  const verifiedAssociationCount = groupedProjects.filter(project =>
+    project.streamAssociationEvidence === "verified").length;
+  const modeledAssociationCount = groupedProjects.filter(project =>
+    project.streamAssociationEvidence === "modeled").length;
+  const unverifiedAssociationCount = groupedProjects.filter(project =>
+    project.streamAssociationEvidence !== "verified" && project.streamAssociationEvidence !== "modeled").length;
   const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
   const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
 
@@ -205,9 +232,9 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
             <FolderKanban className="h-2.5 w-2.5" />
-            Projects
+            Verified links
           </div>
-          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{projectCount}</p>
+          <p className="text-sm font-bold text-slate-800" data-testid={`vs-project-count-${vs.id}`}>{verifiedAssociationCount}</p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
           <div className="flex items-center justify-center gap-1 text-[9px] uppercase tracking-wide text-slate-500">
@@ -276,6 +303,16 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           {unverifiedProjectCount > 0 && (
             <p className="text-[10px] text-slate-600" data-testid={`vs-unverified-projects-${vs.id}`}>
               {unverifiedProjectCount} linked projects have no reviewed source evidence attached.
+            </p>
+          )}
+          {modeledAssociationCount > 0 && (
+            <p className="text-[10px] text-indigo-800" data-testid={`vs-modeled-associations-${vs.id}`}>
+              {modeledAssociationCount} projects appear here through modeled theme matching, not reported stream associations.
+            </p>
+          )}
+          {unverifiedAssociationCount > 0 && (
+            <p className="text-[10px] text-slate-700" data-testid={`vs-unverified-associations-${vs.id}`}>
+              {unverifiedAssociationCount} linked project {unverifiedAssociationCount === 1 ? "row has" : "rows have"} no source evidence for this value-stream association.
             </p>
           )}
           {vs.owner && (
@@ -363,7 +400,7 @@ export function ValueStreamsColumn() {
         <SectionLayoutControls section="value-streams" />
       </div>
       <p className="text-[10px] leading-snug text-slate-600" data-testid="value-stream-evidence-note">
-        Counts reflect project-to-stream records, not confirmed company-reported initiatives. Modeled and unverified records remain visible with labels.
+        Verified links count only source-supported project-to-stream associations. Modeled and unverified rows remain visible with separate project and association labels.
         {grouping === "theme" && " Theme grouping is a modeled keyword match."}
       </p>
 

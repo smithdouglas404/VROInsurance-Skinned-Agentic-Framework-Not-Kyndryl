@@ -360,8 +360,10 @@ project's division attribution does not establish its value-stream assignment:
 leave `projects.value_stream_id` unset unless the project has an explicit
 association. Modeled SAFe ART/team links may still support delivery planning, but
 must not be written back as direct project-to-stream links or included in stream
-project counts. A stream count of zero therefore means no direct project links
-were recorded; it does not mean the division has no projects. Keep the research-
+project counts. Count only source-verified project-to-stream associations;
+direct stored links without link-specific evidence remain visible but unverified.
+A stream count of zero means no association has been source-verified, not that the
+division has no projects. Keep the research-
 supplied project source label separate from the modeled delivery-metrics disclosure,
 and identify the source label as unverified unless it was independently reviewed.
 

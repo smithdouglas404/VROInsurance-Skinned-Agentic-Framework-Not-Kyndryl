@@ -6984,7 +6984,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const storedThemeMap = facts?.valueStreamThemeMap;
       const themeMap = storedThemeMap ? applyThemeMap(streams, projects, storedThemeMap) : null;
       const divisionNames = new Map(divisions.map(division => [division.id, division.name]));
-      const projectSummary = (p: typeof projects[number]) => {
+      const projectSummary = (
+        p: typeof projects[number],
+        streamAssociationEvidence: "modeled" | "unverified" = "unverified",
+      ) => {
         const evidenceStatus = classifyProjectEvidence(p);
         return {
           id: p.id, name: p.name, status: p.status || 'unknown',
@@ -6992,6 +6995,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           divisionName: p.divisionId ? divisionNames.get(p.divisionId) ?? null : null,
           evidenceStatus,
           evidenceLabel: evidenceStatus === "modeled" ? "Modeled" : "Unverified",
+          streamAssociationEvidence,
           // Kept for existing clients; new UI uses evidenceStatus directly.
           isModeledPlanningExample: evidenceStatus === "modeled",
         };
@@ -7078,9 +7082,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           },
           impactedMetrics: { vro: vroMetrics, pmo: pmoMetrics },
           projects: {
-            division: streamProjects.map(projectSummary),
+            division: streamProjects.map(project => projectSummary(project, "unverified")),
             // No stored thematic mapping → theme view mirrors the division view.
-            theme: themeMap ? (themeMap.get(vs.id) || []).map(projectSummary) : streamProjects.map(projectSummary),
+            theme: themeMap
+              ? (themeMap.get(vs.id) || []).map(project => projectSummary(project, "modeled"))
+              : streamProjects.map(project => projectSummary(project, "unverified")),
           },
         };
       });
@@ -7093,7 +7099,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({
         valueStreams: sortedAll,
         timestamp: new Date().toISOString(),
-        source: 'Project counts use stored project-to-stream links. Project provenance is labeled per row; thematic grouping is a modeled keyword match.',
+        source: 'Linked project rows remain available for modeled delivery analysis. Source-verified value-stream associations are counted separately; direct links without relationship evidence are unverified, and thematic grouping is modeled.',
       });
     } catch (error: any) {
       console.error("Get value-streams dashboard error:", error);

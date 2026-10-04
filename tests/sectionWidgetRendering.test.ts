@@ -47,7 +47,7 @@ function cache() {
     })),
     timestamp: "2026-01-01",
   });
-  client.setQueryData(["value-streams-dashboard", tenant, "group-predictability-v2"], { valueStreams: [stream], timestamp: "2026-01-01", source: "Recorded source" });
+  client.setQueryData(["value-streams-dashboard", tenant, "group-predictability-v3-scopes"], { valueStreams: [stream], timestamp: "2026-01-01", source: "Recorded source" });
   client.setQueryData(["delivery-quick-projects", tenant], [
     { id: "project-a", configId: tenant, name: "Project A", status: "active", budgetTotal: "100", budgetSpent: "25" },
   ]);
@@ -151,9 +151,29 @@ test("value-stream default is unchanged; summary/driver reorder and hide retain 
   assert.ok(driversOnly.includes("Existing stream"));
   assert.ok(driversOnly.includes('aria-expanded="false"'));
   const theme = renderCard(["stream-summary"], "theme");
-  assert.match(theme, /data-testid="vs-project-count-stream-a">1<\/p>/);
+  assert.match(theme, /data-testid="vs-project-count-stream-a">0<\/p>/);
+  assert.match(theme, /1 linked project row has no source evidence for this value-stream association/);
+  const verified = { ...stream, projects: { ...stream.projects, division: [
+    { id: "project-a", name: "Project A", status: "active", streamAssociationEvidence: "verified" as const },
+  ] } };
+  assert.match(render(client, React.createElement(StreamCard, { vs: verified, grouping: "division", widgets: ["stream-summary"] })),
+    /data-testid="vs-project-count-stream-a">1<\/p>/);
   assert.ok(!theme.includes("vs-drivers-stream-a"));
   assert.ok(renderCard([]).includes("value-stream-stream-a"));
+  client.clear();
+});
+
+test("unsupported value-stream associations stay visible without inflating verified-link counts", () => {
+  const client = cache();
+  const html = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
+  assert.match(html, /Verified links/);
+  assert.match(html, /data-testid="vs-project-count-stream-a">0<\/p>/);
+  assert.match(html, /1 linked project row has no source evidence for this value-stream association/);
+  const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
+  const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));
+  assert.match(endpoint, /streamAssociationEvidence,\s*\/\/ Kept for existing clients/);
+  assert.match(endpoint, /project => projectSummary\(project, "unverified"\)/);
+  assert.match(endpoint, /project => projectSummary\(project, "modeled"\)/);
   client.clear();
 });
 
@@ -222,6 +242,7 @@ test("customized stream keeps project drilldowns and updates links for the selec
     await React.act(async () => card.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
     assert.equal(card.getAttribute("aria-expanded"), "true");
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]')?.getAttribute("href"), "/project/project-a");
+    assert.match(container.textContent ?? "", /Link unverified/);
     await React.act(async () => root.render(show("theme")));
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-b"]')?.getAttribute("href"), "/project/project-b");
     assert.equal(container.querySelector('[data-testid="vs-project-link-project-a"]'), null);
