@@ -6,6 +6,7 @@ import { Layers, Loader2, AlertCircle, CheckCircle2, AlertTriangle, XCircle, Use
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatBudgetAggregate, type aggregateProjectBudgets } from "@shared/projectBudget";
+import { valueStreamDivisionLabel } from "@shared/valueStreamScope";
 import { OpsHealthChip } from "@/components/aiops/AiopsCrossPageCards";
 import { ProjectStatusBadge } from "@/components/ProjectStatusBadge";
 import { useCompanyConfig, useCompanyConfigResolved } from "@/lib/company-config-context";
@@ -27,6 +28,9 @@ interface StreamProject {
   id: string;
   name: string;
   status: string;
+  divisionId?: string | null;
+  divisionName?: string | null;
+  isModeledPlanningExample?: boolean;
 }
 
 type Grouping = "division" | "theme";
@@ -149,6 +153,15 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
+            {p.isModeledPlanningExample && (
+              <span
+                className="text-[9px] font-semibold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 shrink-0"
+                title="Generated planning example; not a filing-sourced project"
+                aria-label="Modeled planning example, not filing-sourced"
+              >
+                Modeled
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge
@@ -172,6 +185,8 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const primaryMetrics = allMetrics.filter(m => m.role === "primary");
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
+  const divisionLabel = valueStreamDivisionLabel(groupedProjects);
+  const modeledProjectCount = groupedProjects.filter(project => project.isModeledPlanningExample).length;
   const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
   const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
   const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
@@ -238,6 +253,16 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
             <h4 className="text-sm font-semibold truncate">{vs.name}</h4>
             <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 shrink-0 transition-transform", expanded && "rotate-180")} />
           </div>
+          {divisionLabel && (
+            <p className="text-[11px] font-medium text-slate-600 break-words" data-testid={`vs-division-scope-${vs.id}`}>
+              {divisionLabel}
+            </p>
+          )}
+          {modeledProjectCount > 0 && (
+            <p className="text-[10px] text-amber-800" data-testid={`vs-modeled-projects-${vs.id}`}>
+              {modeledProjectCount} of {groupedProjects.length} projects are generated planning examples, not filing-sourced.
+            </p>
+          )}
           {vs.owner && (
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
               <User className="h-2.5 w-2.5" />
@@ -279,7 +304,7 @@ export function ValueStreamsColumn() {
   const { widgets } = useSectionLayout("value-streams");
   const [grouping, setGrouping] = useState<Grouping>("division");
   const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
-    queryKey: ["value-streams-dashboard", config.id, "group-predictability-v2"],
+    queryKey: ["value-streams-dashboard", config.id, "group-predictability-v3-scopes"],
     enabled: resolved,
     queryFn: async () => {
       const r = await tenantFetch("/api/value-streams/dashboard", { headers: { "x-config-id": config.id } });

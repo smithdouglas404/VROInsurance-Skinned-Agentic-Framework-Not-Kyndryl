@@ -98,8 +98,8 @@ The user reiterated that near-realistic synthetic project data must not be left 
 
 ## Portfolio breadth must be visible
 The user expects 30+ projects in the portfolio, not merely a small per-division floor.
-**Why:** Small counts on individual value-stream cards made the portfolio appear to contain only a few projects, even when the overall population met the expectation.
-**How to apply:** Distinguish total portfolio coverage from per-stream counts when auditing or explaining project volume. Do not infer a request for 30+ projects per stream from the overall portfolio requirement.
+**Why:** Small counts on individual value-stream cards made the portfolio appear to contain only a few projects, even when the overall population met the expectation. Thematic stream names also concealed Asia Pacific Property-Casualty ownership, making populated projects appear missing.
+**How to apply:** Distinguish total portfolio coverage from per-stream counts when auditing or explaining project volume. Keep actual division ownership discoverable independently of thematic names; thematic groupings can span divisions and must not imply exclusive ownership. Do not infer a request for 30+ projects per stream from the overall portfolio requirement.
 
 ## Deterministic depth fill is automatic, but does not guarantee full density
 The wizard runs deterministic per-project depth and per-leaf project floors during apply, but this does not guarantee every §12 absolute count or source-coverage target. A partial tenant can be activated after the safety checks; the full audit must still disclose remaining gaps.

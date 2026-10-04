@@ -6945,10 +6945,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const { computeStreamDrivers } = await import("./valueStreamDrivers");
       const { applyThemeMap } = await import("./valueStreamThemes");
       const { getGroundedFacts } = await import("./documentGrounding");
-      const [streams, projects, facts] = await Promise.all([
+      const [streams, projects, facts, divisions] = await Promise.all([
         storage.getValueStreams(undefined, cfgId),
         storage.getProjects(cfgId),
         getGroundedFacts(cfgId).catch(() => null),
+        storage.getDivisions(cfgId),
       ]);
 
       // Thematic grouping is served ONLY from the tenant's STORED mapping in
@@ -6956,7 +6957,13 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       // Tenants without a stored mapping fall back to the division grouping.
       const storedThemeMap = facts?.valueStreamThemeMap;
       const themeMap = storedThemeMap ? applyThemeMap(streams, projects, storedThemeMap) : null;
-      const projectSummary = (p: any) => ({ id: p.id, name: p.name, status: p.status || 'unknown' });
+      const divisionNames = new Map(divisions.map(division => [division.id, division.name]));
+      const projectSummary = (p: typeof projects[number]) => ({
+        id: p.id, name: p.name, status: p.status || 'unknown',
+        divisionId: p.divisionId,
+        divisionName: p.divisionId ? divisionNames.get(p.divisionId) ?? null : null,
+        isModeledPlanningExample: p.description?.includes("Modeled portfolio initiative;") ?? false,
+      });
 
       const num = (v: any): number | null => {
         if (v === null || v === undefined || v === '') return null;
