@@ -6,7 +6,19 @@ let wss: WebSocketServer | null = null;
 const clients = new Set<WebSocket>();
 
 export function setupWebSocket(server: Server) {
-  wss = new WebSocketServer({ server, path: '/ws' });
+  // Share the HTTP server with Vite's HMR socket. A path-bound WebSocketServer
+  // attached with `{ server, path }` rejects upgrades for every other path,
+  // including Vite's `/vite-hmr`, before Vite can handle them.
+  wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+    if (pathname !== '/ws' || !wss) return;
+
+    wss.handleUpgrade(request, socket, head, (client) => {
+      wss?.emit('connection', client, request);
+    });
+  });
 
   wss.on('connection', (ws) => {
     clients.add(ws);

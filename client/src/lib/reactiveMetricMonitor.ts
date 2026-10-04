@@ -1,6 +1,4 @@
-import { emitAgentIntervention, NewIntervention } from './commandCenterBridge';
-import { executeAction, ActionType } from './agentActionEngine';
-import { notifyAction } from './backgroundAgentMonitor';
+import type { ActionType } from './agentActionEngine';
 import { decideBreachAlert, type BreachLevel } from './breachAlertPolicy';
 
 export interface MetricThreshold {
@@ -67,7 +65,7 @@ export function updateMetricValue(metricId: string, newValue: number): MetricCha
   return event;
 }
 
-async function evaluateThreshold(event: MetricChangeEvent): Promise<void> {
+function evaluateThreshold(event: MetricChangeEvent): void {
   const threshold = metricThresholds.get(event.metricId);
   if (!threshold) return;
   
@@ -114,94 +112,16 @@ async function evaluateThreshold(event: MetricChangeEvent): Promise<void> {
   lastAlertAt.set(stateKey, Date.now());
   console.log(`[ReactiveMonitor] THRESHOLD BREACH: ${threshold.metricName} = ${event.currentValue} (${breachLevel})`);
 
-  const intervention = await createInterventionFromBreach(threshold, event, breachLevel);
-
-  if (threshold.autonomousAction && !threshold.autonomousAction.requiresApproval) {
-    await executeAutonomousAction(threshold, event, intervention);
+  // Values entering this client monitor come from the synthetic demo simulator.
+  // Keep the alert/action preview in memory only; real metric alerts are handled
+  // by server/reactiveMetricWatcher from persisted project metrics.
+  if (threshold.autonomousAction) {
+    autonomousActionsLog.push({
+      timestamp: new Date(),
+      action: `${threshold.autonomousAction.actionType} on ${threshold.metricName}`,
+      result: 'Not executed: simulated metric values are local-only.',
+    });
   }
-}
-
-async function createInterventionFromBreach(
-  threshold: MetricThreshold, 
-  event: MetricChangeEvent,
-  breachLevel: 'warning' | 'critical'
-): Promise<NewIntervention> {
-  const changeDirection = event.currentValue < event.previousValue ? 'decreased' : 'increased';
-  const changePct = Math.abs(((event.currentValue - event.previousValue) / Math.max(event.previousValue, 0.01)) * 100).toFixed(1);
-  
-  // Format value display based on whether it's a percentage or index
-  const displayValue = threshold.isPercentage 
-    ? `${(event.currentValue * 100).toFixed(1)}%`
-    : event.currentValue.toFixed(2);
-  
-  const intervention: NewIntervention = {
-    type: threshold.interventionType,
-    severity: breachLevel === 'critical' ? 'critical' : 'high',
-    title: `${threshold.metricName} ${breachLevel.toUpperCase()} Alert`,
-    description: `${threshold.metricName} has ${changeDirection} to ${displayValue} (${changePct}% change). ${breachLevel === 'critical' ? 'Immediate action required.' : 'Monitoring closely.'}`,
-    projectId: threshold.projectId,
-    projectName: threshold.projectName,
-    confidence: breachLevel === 'critical' ? 95 : 82,
-    suggestedAction: threshold.autonomousAction?.description || 'Review metric and take corrective action.',
-    impact: breachLevel === 'critical' 
-      ? 'Critical threshold breach may impact project delivery and stakeholder commitments.'
-      : 'Warning threshold indicates potential risk if trend continues.',
-    agentSource: threshold.agentOwner
-  };
-  
-  try {
-    const result = await emitAgentIntervention(intervention);
-    console.log(`[ReactiveMonitor] Intervention created:`, result);
-  } catch (error) {
-    console.error('[ReactiveMonitor] Failed to emit intervention:', error);
-  }
-  
-  return intervention;
-}
-
-async function executeAutonomousAction(
-  threshold: MetricThreshold,
-  event: MetricChangeEvent,
-  intervention: NewIntervention
-): Promise<void> {
-  const action = threshold.autonomousAction!;
-  
-  console.log(`[ReactiveMonitor] EXECUTING AUTONOMOUS ACTION: ${action.actionType}`);
-  
-  executeAction(
-    threshold.agentOwner as any,
-    action.actionType,
-    'metric',
-    threshold.metricId,
-    threshold.metricName,
-    action.description,
-    90
-  );
-  
-  notifyAction(
-    threshold.agentOwner as any,
-    action.actionType,
-    `${threshold.projectName}: ${threshold.metricName}`
-  );
-  
-  autonomousActionsLog.push({
-    timestamp: new Date(),
-    action: `${action.actionType} on ${threshold.metricName}`,
-    result: 'Executed automatically due to threshold breach'
-  });
-  
-  await emitAgentIntervention({
-    type: threshold.interventionType,
-    severity: 'medium',
-    title: `Autonomous Action Executed: ${action.actionType}`,
-    description: `Agent ${threshold.agentOwner} automatically executed "${action.description}" in response to ${threshold.metricName} breach.`,
-    projectId: threshold.projectId,
-    projectName: threshold.projectName,
-    confidence: 95,
-    suggestedAction: 'Action completed automatically - no further action needed.',
-    impact: 'Proactive intervention to prevent further degradation.',
-    agentSource: threshold.agentOwner
-  });
 }
 
 export function initializeDefaultThresholds(): void {

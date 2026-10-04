@@ -1,5 +1,5 @@
 import { storage, getActiveConfigId } from "./storage";
-import type { InsertAgentActivityLog, InsertIntervention } from "@shared/schema";
+import type { InsertAgentActivityLog } from "@shared/schema";
 import { db } from "./db";
 import { vroMetrics, enterpriseRisks, climateMetrics } from "@shared/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -193,36 +193,6 @@ function generateWorkflowActivity(): InsertAgentActivityLog {
   };
 }
 
-const INTERVENTION_TYPES: string[] = ['budget', 'timeline', 'resource', 'quality', 'dependency'];
-const SELF_APPROVED_ACTIONS = [
-  { action: 'Recalibrated Combined Ratio forecast model', impact: 'Improved forecast accuracy by 0.3pp — projecting within target range' },
-  { action: 'Automated regulatory reporting data extraction', impact: 'Reduced reporting preparation time from 5 days to 8 hours' },
-  { action: 'Rebalanced claims handler capacity across divisions', impact: 'Reduced average claims settlement time by 1.2 days' },
-  { action: 'Updated solvency capital requirement parameters', impact: 'Optimized capital buffer calculation — significant capital efficiency gain identified' },
-  { action: 'Triggered automated contract renewal reminder', impact: 'Ensured timely placement of program renewal 90 days ahead' },
-  { action: 'Sent Combined Ratio improvement milestone to Steering Committee', impact: 'Combined Ratio reached target — ahead of quarterly goal' },
-  { action: 'Generated quarterly supervisory report draft', impact: 'Pre-populated 85% of regulatory submission fields from automated data feeds' },
-  { action: 'Coordinated cross-division loss ratio review', impact: 'Identified reserve strengthening need in bodily injury claims segment' },
-  { action: 'Validated IFRS 17 CSM amortization calculations', impact: 'Confirmed CSM release aligned with services rendered pattern' },
-  { action: 'Automated ICT incident classification', impact: 'Reduced incident triage time by 65% across group entities' },
-  { action: 'Initiated proactive reserve adequacy review', impact: 'Reserves adequate at 95th percentile confidence level' },
-  { action: 'Pre-emptively escalated partner integration timeline risk', impact: 'Product onboarding accelerated by 3 weeks' },
-  { action: 'Updated ESG/climate disclosure data', impact: 'ESG reporting aligned with current regulatory requirements ahead of deadline' },
-  { action: 'Shared risk model recalibration results', impact: 'Updated risk factors following latest event data integration' },
-  { action: 'Notified leadership of digital adoption milestone', impact: 'Digital channel adoption rate trending above target trajectory' },
-];
-
-const PENDING_ALERTS = [
-  { title: 'Combined Ratio Drift', description: 'Combined Ratio trending above target. Pricing adequacy review recommended.', severity: 'high', type: 'budget' },
-  { title: 'Regulatory Filing Deadline', description: 'Quarterly supervisory filing due in 3 weeks. Data validation 72% complete.', severity: 'critical', type: 'timeline' },
-  { title: 'Claims Reserve Adequacy Warning', description: 'Bodily injury reserves trending below 90th percentile confidence. Actuarial review triggered.', severity: 'high', type: 'quality' },
-  { title: 'Capital Buffer Erosion', description: 'Solvency ratio declining. Capital recalculation in progress.', severity: 'high', type: 'budget' },
-  { title: 'Contract Renewal Risk', description: 'Program renewal approaching deadline. Market conditions hardening — early placement recommended.', severity: 'medium', type: 'risk' },
-  { title: 'Compliance Gap Detected', description: 'Third-party risk assessment 62% complete. Deadline at risk without acceleration.', severity: 'critical', type: 'quality' },
-  { title: 'Risk Exposure Concentration', description: 'Geographic exposure exceeding aggregate limit. Rebalancing needed.', severity: 'high', type: 'risk' },
-  { title: 'OKR Quarterly Target Drift', description: 'Key Results showing variance from target trajectory. Corrective action recommended.', severity: 'medium', type: 'quality' },
-];
-
 const DASHBOARD_METRICS = {
   vro: [
     { metricKey: 'dash-strategic-roi', label: 'Strategic ROI', value: '66', unit: '%', target: '85', source: 'VRO Analytics', category: 'dashboard-vro', sortOrder: 10, minVal: 55, maxVal: 88, bias: 0.6 },
@@ -299,8 +269,6 @@ async function updateDashboardMetrics(): Promise<void> {
 
 let simulationInterval: NodeJS.Timeout | null = null;
 let isRunning = false;
-let selfApprovedCounter = 0;
-let pendingAlertCounter = 0;
 let riskRotationCounter = 0;
 
 async function rotateEnterpriseRisks(): Promise<void> {
@@ -369,81 +337,6 @@ async function rotateEnterpriseRisks(): Promise<void> {
 
   } catch (error) {
     console.error('[AgentSimulation] Error rotating enterprise risks:', error);
-  }
-}
-
-async function maybeCreatePendingAlert(): Promise<void> {
-  pendingAlertCounter++;
-  if (pendingAlertCounter % 8 !== 0) return; // Create pending alert every ~96 seconds
-  
-  const agent = pickRandom(AGENTS);
-  const cfgId = await getActiveConfigId();
-  const ownedProjects = await storage.getProjects(cfgId);
-  if (!ownedProjects.length) return;
-  const projectRow = pickRandom(ownedProjects);
-  const project = projectRow.name;
-  const alertTemplate = pickRandom(PENDING_ALERTS);
-  
-  const intervention: InsertIntervention = {
-    type: alertTemplate.type,
-    severity: alertTemplate.severity as 'critical' | 'high' | 'medium' | 'low',
-    title: `[Simulation] ${alertTemplate.title} — ${project}`,
-    description: `Modeled planning scenario, not a reported incident: ${alertTemplate.description} Project: ${project}.`,
-    ...simulationProjectReference(projectRow),
-    confidence: String((0.75 + Math.random() * 0.2).toFixed(2)),
-    suggestedAction: `Review "${alertTemplate.title}" on ${project} and assign an owner to resolve the ${alertTemplate.type} signal`,
-    impact: `Potential impact to ${project} delivery`,
-    status: 'pending',
-    agentSource: agent.name,
-    isAutonomous: 'true',
-    selfApproved: 'false',
-    triggerSource: 'metric_breach',
-    configId: cfgId,
-  };
-  
-  try {
-    await storage.scoped(cfgId).createIntervention(intervention);
-  } catch (error) {
-    console.error('[AgentSimulation] Error creating pending alert:', error);
-  }
-}
-
-async function maybeCreateSelfApprovedIntervention(): Promise<void> {
-  selfApprovedCounter++;
-  if (selfApprovedCounter % 5 !== 0) return; // Create one every 5 cycles (every minute)
-  
-  const fullAutonomyAgents = AGENTS.filter(a => a.autonomy === 'full');
-  const agent = pickRandom(fullAutonomyAgents);
-  const cfgId2 = await getActiveConfigId();
-  const ownedProjects = await storage.getProjects(cfgId2);
-  if (!ownedProjects.length) return;
-  const projectRow = pickRandom(ownedProjects);
-  const project = projectRow.name;
-  const actionTemplate = pickRandom(SELF_APPROVED_ACTIONS);
-  const interventionType = pickRandom(INTERVENTION_TYPES);
-  
-  const intervention: InsertIntervention = {
-    type: interventionType,
-    severity: 'low',
-    title: `[Simulation — Agent Self Approved] ${actionTemplate.action} — ${project}`,
-    description: `Modeled planning scenario, not an action performed at the company: ${agent.name} simulated this action on ${project}.`,
-    ...simulationProjectReference(projectRow),
-    confidence: String((0.88 + Math.random() * 0.1).toFixed(2)),
-    suggestedAction: `${actionTemplate.action} on ${project}`,
-    impact: `${actionTemplate.impact} — ${project}`,
-    status: 'approved',
-    agentSource: agent.name,
-    isAutonomous: 'true',
-    selfApproved: 'true',
-    triggerSource: 'agent_detection',
-    approvedBy: `${agent.name} (Autonomous)`,
-    configId: cfgId2,
-  };
-  
-  try {
-    await storage.scoped(cfgId2).createIntervention(intervention);
-  } catch (error) {
-    console.error('[AgentSimulation] Error creating self-approved intervention:', error);
   }
 }
 
@@ -528,8 +421,6 @@ export async function startAgentSimulation(intervalMs: number = 12000): Promise<
       const activity = generateWorkflowActivity();
       await storage.createAgentActivityLog(activity);
       
-      await maybeCreateSelfApprovedIntervention();
-      await maybeCreatePendingAlert();
       await updateDashboardMetrics();
       await rotateEnterpriseRisks();
       await driftClimateMetrics();

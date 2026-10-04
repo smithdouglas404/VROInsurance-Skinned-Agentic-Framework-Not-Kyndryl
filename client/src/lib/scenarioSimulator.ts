@@ -273,7 +273,9 @@ export function triggerScenario(scenario: SimulatedScenario): void {
     scenario.id,
     scenario.title,
     `${scenario.description}. Action: ${scenario.agentAction}. Impact: ${scenario.impact}`,
-    scenario.severity === 'critical' ? 0.95 : scenario.severity === 'high' ? 0.85 : 0.75
+    scenario.severity === 'critical' ? 0.95 : scenario.severity === 'high' ? 0.85 : 0.75,
+    undefined,
+    { persistToTenant: false }
   );
   
   scenarioListeners.forEach(listener => listener(scenario));
