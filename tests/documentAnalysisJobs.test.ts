@@ -114,6 +114,66 @@ test("grounding checkpoints survive failure and are reused on retry", { skip: !c
   assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
 });
 
+test("retry after report-synthesis parse failure reuses saved grounded facts", { skip: !canUseDb }, async () => {
+  await bootstrapDocumentAnalysisJobs();
+  const id = await config();
+  const facts = {
+    source: "a.pdf",
+    extractedAt: new Date().toISOString(),
+    documents: ["a.pdf"],
+    executives: [],
+    companyFacts: {},
+    financialKpis: [],
+    climateMetrics: [],
+    policies: [],
+    capabilities: [],
+    challenges: [],
+    externalInfluences: [],
+    enterpriseRisks: [],
+    executiveQuotes: [],
+  } as any;
+  let extractionCalls = 0;
+  let analysisCalls = 0;
+  let factSaveCalls = 0;
+  setDocumentAnalysisDependenciesForTests({
+    analyzeUploadedDocuments: async () => {
+      analysisCalls++;
+      if (analysisCalls === 1) {
+        throw new Error("No object generated: could not parse the response.");
+      }
+      return { updatedResearch: { divisions: [], projects: [] }, newQuestions: [] };
+    },
+    extractGroundedFacts: async () => {
+      extractionCalls++;
+      return facts;
+    },
+    getGroundedFacts: async () => null as any,
+    carryOverDeckFacts: () => undefined,
+    saveGroundedFacts: async () => {
+      factSaveCalls++;
+    },
+  });
+
+  await submitDocumentAnalysis(id, [{ filename: "a.pdf", text: "source", fileSize: 1 }]);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "failed");
+
+  const failed = await pool.query(
+    "SELECT checkpoints FROM document_analysis_jobs WHERE config_id=$1",
+    [id],
+  );
+  assert.equal(failed.rows[0]?.checkpoints?.groundedFacts?.source, "a.pdf");
+  assert.equal(failed.rows[0]?.checkpoints?.groundingSaved, true);
+  assert.equal(failed.rows[0]?.checkpoints?.analysis, undefined);
+
+  await retryDocumentAnalysis(id);
+  await runDocumentAnalysisWorkerOnceForTests();
+  assert.equal(extractionCalls, 1);
+  assert.equal(factSaveCalls, 1);
+  assert.equal(analysisCalls, 2);
+  assert.equal((await getDocumentAnalysisJob(id))?.status, "completed");
+});
+
 test("reuses grounded facts only for the unchanged uploaded-document snapshot", { skip: !canUseDb }, async () => {
   await bootstrapDocumentAnalysisJobs();
   const id = await config();

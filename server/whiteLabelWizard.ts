@@ -115,6 +115,10 @@ export interface ResearchResult {
   founded?: string;
   employees: number;
   revenue: string;
+  revenueLastYear?: string;
+  revenueBasis?: string;
+  totalBusinessVolume?: string;
+  totalBusinessVolumeLastYear?: string;
   currency: string;
   locale: string;
   fiscalYear: string;
@@ -3143,6 +3147,8 @@ function mergeGroundedFactsIntoResearch(
     updated.employees = companyFacts.employees;
   }
   if (companyFacts.revenue?.trim()) updated.revenue = companyFacts.revenue;
+  if (companyFacts.totalBusinessVolume?.trim()) updated.totalBusinessVolume = companyFacts.totalBusinessVolume;
+  if (companyFacts.revenueBasis?.trim()) updated.revenueBasis = companyFacts.revenueBasis;
   if (companyFacts.currency?.trim()) updated.currency = companyFacts.currency;
   if (companyFacts.ticker?.trim()) updated.ticker = companyFacts.ticker;
   if (companyFacts.headquarters?.trim()) updated.headquarters = companyFacts.headquarters;
@@ -3159,7 +3165,7 @@ function mergeGroundedFactsIntoResearch(
   if (chiefFinancial?.name?.trim()) updated.cfo = chiefFinancial.name;
 
   const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  for (const segment of facts.businessSegments || []) {
+  for (const segment of facts.reviewedBusinessSegments || facts.businessSegments || []) {
     const division = updated.divisions?.find(item => normalize(item.name) === normalize(segment.name));
     if (!division) continue;
     if (segment.leader?.trim()) division.head = segment.leader;
@@ -3258,44 +3264,44 @@ export async function analyzeUploadedDocuments(
     };
   }
 
-  const docSummaries = documentTexts.map(d => 
-    `--- Document: ${d.filename} ---\n${d.text.substring(0, 80000)}\n`
+  const docSummaries = documentTexts.map(d =>
+    `--- Document: ${d.filename} ---\n${d.text.substring(0, 40000)}\n`
   ).join("\n");
   const groundedEvidence = groundedFacts ? JSON.stringify({
     companyFacts: groundedFacts.companyFacts,
-    executives: groundedFacts.executives.slice(0, 30),
-    financialKpis: groundedFacts.financialKpis.slice(0, 80),
-    climateMetrics: groundedFacts.climateMetrics.slice(0, 50),
-    businessSegments: groundedFacts.businessSegments?.slice(0, 30),
-    strategicObjectives: groundedFacts.strategicObjectives?.slice(0, 30),
-    initiatives: groundedFacts.initiatives?.slice(0, 40),
-    enterpriseRisks: groundedFacts.enterpriseRisks.slice(0, 30),
-    policies: groundedFacts.policies.slice(0, 30),
-    capabilities: groundedFacts.capabilities.slice(0, 30),
-    challenges: groundedFacts.challenges.slice(0, 30),
+    executives: groundedFacts.executives.slice(0, 20),
+    financialKpis: (groundedFacts.reviewedFinancialKpis || groundedFacts.financialKpis).slice(0, 40),
+    climateMetrics: groundedFacts.climateMetrics.slice(0, 24),
+    businessSegments: (groundedFacts.reviewedBusinessSegments || groundedFacts.businessSegments)?.slice(0, 15),
+    strategicObjectives: groundedFacts.strategicObjectives?.slice(0, 15),
+    initiatives: groundedFacts.initiatives?.slice(0, 15),
+    enterpriseRisks: groundedFacts.enterpriseRisks.slice(0, 15),
+    policies: groundedFacts.policies.slice(0, 15),
+    capabilities: groundedFacts.capabilities.slice(0, 10),
+    challenges: groundedFacts.challenges.slice(0, 10),
   }) : "";
 
   const docAbort = new AbortController();
   const docTimer = setTimeout(() => docAbort.abort(), 600000);
 
   const docAnalysisSchema = z.object({
+    // ResearchResult deliberately has evolving, open-ended fields. Keep the
+    // outer envelope typed while leaving its payload flexible; prompt limits
+    // bound the output without rejecting valid report-specific fields.
     updatedResearch: z.record(z.string(), z.any()),
-    newQuestions: z.array(z.object({
-      id: z.string().optional(),
-      question: z.string().optional(),
-      context: z.string().optional(),
-      category: z.string().optional(),
-    })).optional(),
-  });
+    newQuestions: z.array(z.any()).optional(),
+  }).strict();
 
   const requestPrompt = `Extract a compact onboarding research object for "${companyName}" from ONLY the supplied reports.
-Return updatedResearch and newQuestions. Keep the entire response under 6000 tokens.
-Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure.
+Return exactly one complete JSON object with updatedResearch and newQuestions; no Markdown or surrounding explanation. Target 4500 tokens and stay below the 12000-token output limit.
+Build a concise onboarding snapshot, not an exhaustive transcription. Use the existing company research as a starting point, and do not rewrite large collections that are not needed for the document-backed onboarding structure. Respect the explicit item limits below, keep descriptions/quotes/source notes under 180 characters, and do not repeat report text.
 Required updatedResearch keys:
 companyName, industry, headquarters, ceo, cfo, revenue, currency, locale, fiscalYear (strings); employees (number or null if not disclosed); brandColors {primary,secondary,accent}; dataSources (report filenames); confidence (number); questions ([]).
-strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:{}} and sustainabilityData {}.
-  divisions: each actual report business segment as {id,name,head,revenue,description,color,kpis:[{name,value2023,value2024,target2025,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,sourceQuote}],risks:[{type,level,description,mitigation}]}. Populate each legacy period field only with a value explicitly reported for that exact period; never put a 2025 actual into value2024 or a target into an actual field.
-projects: at most 12 concise projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints}]}]}.
+Keep financial definitions distinct: total business volume is not revenue, and PVNBP/AUM are not revenue. Preserve explicit report caveats about net revenue.
+strategicPlan {name,period,pillars:[{name,description,targets:string[]}],financialTargets:[{name,value}]} with at most 5 pillars and 6 financial targets; sustainabilityData has at most 6 climate metrics.
+divisions: include named business segments and their named reportable child segments where the report presents both; exclude consolidation/total rows, and do not turn products, objectives, or initiatives into extra divisions. Preserve the stated hierarchy. Use no more than 15 divisions total. For each division return {id,name,head,revenue,revenueLastYear,yoyChange,description,color,parentId,level,kpis:[{name,value2023,value2024,target2025,unit,trend,status,source}],okrs:[{objective,keyResults:string[],owner,dueDate,sourceQuote}],risks:[{type,level,description,mitigation}]}; maximum 3 KPIs, 1 OKR, and 1 risk per division.
+KPI period fields are display slots, not literal years: value2023 is the prior-period actual and value2024 is the current-period actual; the UI labels them from fiscalYear. For a FY2025 report, map FY2024 actuals to value2023 and FY2025 actuals to value2024. Use target2025 only for an explicitly reported target, never for an actual.
+projects: at most 4 concise, report-grounded projects, anchored to those divisions, as {id,name,description,divisionId,status,priority,budgetTotal,budgetUnit,startDate,endDate,dependsOn:[],type,source,features:[{name,description,storyPoints,stories:[{name,description,storyPoints,acceptanceCriteria:[]}]}]}.
 Include only ONE feature with ONE story per project here; downstream population expands them. Use exact division IDs. Omit safeHierarchy, portfolios, interventions, projectResources, projectMilestones and projectFinancials; the existing fallback rules build them. Use planning status and future dates for proposed projects.
 Never invent company-reported executives, financial figures or claims. Any inferred project and planning budget must explicitly say "Proposed planning assumption, not a company-reported initiative". Copy disclosed facts accurately; undisclosed text fields may be empty. Keep name "${companyName}".
 If existing divisions and projects are already present, preserve their IDs and only update fields supported by the reports.
@@ -3319,7 +3325,7 @@ ${docSummaries}`;
       // outputFormat forbids additionalProperties schemas; tool JSON supports
       // them while the SDK still validates the returned object locally.
       providerOptions: { anthropic: { structuredOutputMode: "jsonTool" } },
-      maxOutputTokens: 8000,
+      maxOutputTokens: 12000,
       maxRetries: 0,
       abortSignal: docAbort.signal,
       prompt: requestPrompt,
@@ -3337,9 +3343,26 @@ ${docSummaries}`;
     }
     const object = await completedObject;
     clearTimeout(docTimer);
+    const rawFinancialTargets = object.updatedResearch?.strategicPlan?.financialTargets;
+    const financialTargets = Array.isArray(rawFinancialTargets)
+      ? Object.fromEntries(rawFinancialTargets
+        .filter((target: any) => target && typeof target.name === "string" && target.name.trim())
+        .slice(0, 6)
+        .map((target: any) => [target.name.trim(), String(target.value ?? "")]))
+      : rawFinancialTargets && typeof rawFinancialTargets === "object"
+        ? Object.fromEntries(Object.entries(rawFinancialTargets).slice(0, 6))
+        : existingResearch.strategicPlan?.financialTargets || {};
+    const updatedResearch = {
+      ...existingResearch,
+      ...object.updatedResearch,
+      strategicPlan: {
+        ...object.updatedResearch.strategicPlan,
+        financialTargets,
+      },
+    } as unknown as ResearchResult;
     return {
-      updatedResearch: completeDocumentResearch(object.updatedResearch as ResearchResult),
-      newQuestions: (object.newQuestions ?? []) as Array<{
+      updatedResearch: completeDocumentResearch(updatedResearch),
+      newQuestions: (Array.isArray(object.newQuestions) ? object.newQuestions : []) as Array<{
         id: string; question: string; context: string; category: string;
       }>,
     };
@@ -3347,6 +3370,27 @@ ${docSummaries}`;
     clearTimeout(docTimer);
     const timedOut = docAbort.signal.aborted;
     docAbort.abort();
+    const diagnostic = {
+      errorName: typeof err?.name === "string" ? err.name : "unknown",
+      causeName: typeof err?.cause?.name === "string" ? err.cause.name : undefined,
+      finishReason: typeof err?.finishReason === "string"
+        ? err.finishReason
+        : typeof err?.cause?.finishReason === "string" ? err.cause.finishReason : undefined,
+      schemaIssuePaths: Array.isArray(err?.cause?.issues)
+        ? err.cause.issues.slice(0, 12).map((issue: any) => ({
+          path: Array.isArray(issue.path) ? issue.path.map(String).join(".") : "",
+          code: typeof issue.code === "string" ? issue.code : undefined,
+        }))
+        : undefined,
+      usage: err?.usage && typeof err.usage === "object"
+        ? {
+          inputTokens: err.usage.inputTokens,
+          outputTokens: err.usage.outputTokens,
+          totalTokens: err.usage.totalTokens,
+        }
+        : undefined,
+    };
+    console.error(`[DocumentAnalysis] ${companyName}: synthesis request failed`, JSON.stringify(diagnostic));
     if (timedOut) {
       throw new Error("Document analysis reached its 10-minute limit. Your uploaded document is saved. Please retry the analysis.");
     }

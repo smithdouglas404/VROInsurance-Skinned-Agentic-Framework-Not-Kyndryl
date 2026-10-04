@@ -23,6 +23,30 @@ import { createGroundingProviderQueue, groundingRetryDelayMs, isGroundingRateLim
 
 export const anthropic = getAnthropic("whitelabel");
 
+export interface GroundedFinancialKpi {
+  name: string;
+  currentValue?: string;
+  currentPeriod?: string;
+  priorValue?: string;
+  priorPeriod?: string;
+  targetValue?: string;
+  targetPeriod?: string;
+  value2025?: string;
+  value2024?: string;
+  value2023?: string;
+  target2025?: string;
+  unit?: string;
+  category?: string;
+  sourceQuote?: string;
+}
+
+export interface GroundedBusinessSegment {
+  name: string;
+  description?: string;
+  revenue?: string;
+  leader?: string;
+}
+
 export interface GroundedFacts {
   source: string;
   extractedAt: string;
@@ -37,6 +61,8 @@ export interface GroundedFacts {
   companyFacts: {
     employees?: number;
     revenue?: string;
+    totalBusinessVolume?: string;
+    revenueBasis?: string;
     currency?: string;
     ticker?: string;
     headquarters?: string;
@@ -46,22 +72,10 @@ export interface GroundedFacts {
     tagline?: string;
     competitors?: string[];
   };
-  financialKpis: Array<{
-    name: string;
-    currentValue?: string;
-    currentPeriod?: string;
-    priorValue?: string;
-    priorPeriod?: string;
-    targetValue?: string;
-    targetPeriod?: string;
-    value2025?: string;
-    value2024?: string;
-    value2023?: string;
-    target2025?: string;
-    unit?: string;
-    category?: string;
-    sourceQuote?: string;
-  }>;
+  financialKpis: GroundedFinancialKpi[];
+  // These lists contain the reviewed subset chosen for onboarding/application.
+  // Keep the original extraction above intact for provenance and later review.
+  reviewedFinancialKpis?: GroundedFinancialKpi[];
   climateMetrics: Array<{
     category: string;
     name: string;
@@ -115,12 +129,8 @@ export interface GroundedFacts {
   // Reportable operating segments / business divisions scanned from the full
   // annual report (name as reported, optional revenue + leader). Optional so
   // grounded_facts written before this field existed still parse.
-  businessSegments?: Array<{
-    name: string;
-    description?: string;
-    revenue?: string;
-    leader?: string;
-  }>;
+  businessSegments?: GroundedBusinessSegment[];
+  reviewedBusinessSegments?: GroundedBusinessSegment[];
   // Stated strategic goals / OKRs scanned from the report.
   strategicObjectives?: Array<{
     objective: string;
@@ -203,6 +213,59 @@ export interface GroundedFacts {
   // Cleared by the next successful refresh.
   qbrDeckStale?: boolean;
   qbrDeckStaleReason?: string;
+}
+
+/**
+ * The dashboard's legacy value2023/value2024 properties are position slots:
+ * the UI labels them as the prior/current years from the tenant fiscal year.
+ * Exact report years therefore come from currentPeriod/priorPeriod, not from
+ * the property suffix. Keep targets isolated from reported actuals.
+ */
+export function resolveGroundedFinancialKpiSlots(kpi: GroundedFinancialKpi): {
+  value2023: string | null;
+  value2024: string | null;
+  target2025: string | null;
+} {
+  const clean = (value?: string): string | null =>
+    typeof value === "string" && value.trim() ? value.trim() : null;
+  const yearFrom = (period?: string): number | null => {
+    const match = period?.match(/\b(?:19|20)\d{2}\b/);
+    return match ? Number(match[0]) : null;
+  };
+  const valueForYear = (year: number | null): string | null => {
+    if (year === 2023) return clean(kpi.value2023);
+    if (year === 2024) return clean(kpi.value2024);
+    if (year === 2025) return clean(kpi.value2025);
+    return null;
+  };
+
+  const currentYear = yearFrom(kpi.currentPeriod);
+  const priorYear = yearFrom(kpi.priorPeriod);
+  const hasPeriodEvidence = Boolean(
+    clean(kpi.currentValue) || clean(kpi.currentPeriod)
+    || clean(kpi.priorValue) || clean(kpi.priorPeriod)
+    || clean(kpi.value2025),
+  );
+
+  const current = hasPeriodEvidence
+    ? clean(kpi.currentValue)
+      || valueForYear(currentYear)
+      || clean(kpi.value2025)
+      || clean(kpi.value2024)
+      || clean(kpi.value2023)
+    : clean(kpi.value2024);
+  const prior = hasPeriodEvidence
+    ? clean(kpi.priorValue)
+      || valueForYear(priorYear)
+      || (currentYear ? valueForYear(currentYear - 1) : null)
+      || (currentYear ? null : clean(kpi.value2024) || clean(kpi.value2023))
+    : clean(kpi.value2023);
+
+  return {
+    value2023: prior,
+    value2024: current,
+    target2025: clean(kpi.targetValue) || clean(kpi.target2025),
+  };
 }
 
 /**
@@ -311,6 +374,8 @@ const ExecutiveSchema = z.object({
 const CompanyFactsSchema = z.object({
   employees: z.number().int().positive().optional(),
   revenue: z.string().optional(),
+  totalBusinessVolume: z.string().optional(),
+  revenueBasis: z.string().optional(),
   currency: z.string().optional(),
   ticker: z.string().optional(),
   headquarters: z.string().optional(),
@@ -322,6 +387,13 @@ const CompanyFactsSchema = z.object({
 });
 const FinKpiSchema = z.object({
   name: z.string(),
+  currentValue: z.string().optional(),
+  currentPeriod: z.string().optional(),
+  priorValue: z.string().optional(),
+  priorPeriod: z.string().optional(),
+  targetValue: z.string().optional(),
+  targetPeriod: z.string().optional(),
+  value2025: z.string().optional(),
   value2024: z.string().optional(),
   value2023: z.string().optional(),
   target2025: z.string().optional(),
@@ -402,6 +474,19 @@ const GroundedFactsSchema = z.object({
   executives: z.array(ExecutiveSchema),
   companyFacts: CompanyFactsSchema,
   financialKpis: z.array(FinKpiSchema),
+  reviewedFinancialKpis: z.array(FinKpiSchema).optional(),
+  businessSegments: z.array(z.object({
+    name: z.string(),
+    description: z.string().optional(),
+    revenue: z.string().optional(),
+    leader: z.string().optional(),
+  })).optional(),
+  reviewedBusinessSegments: z.array(z.object({
+    name: z.string(),
+    description: z.string().optional(),
+    revenue: z.string().optional(),
+    leader: z.string().optional(),
+  })).optional(),
   climateMetrics: z.array(ClimateSchema),
   policies: z.array(PolicySchema),
   capabilities: z.array(CapabilitySchema),
@@ -1231,7 +1316,7 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
   // against what already exists so we never duplicate seeded KPIs, sourced as
   // 'grounded-10k', and re-runs first wipe their own prior grounded rows so the
   // mapping is idempotent. No fabrication: only KPIs explicitly stated are added.
-  const finKpis = facts.financialKpis || [];
+  const finKpis = (facts.reviewedFinancialKpis ?? facts.financialKpis) || [];
   if (finKpis.length > 0) {
     const divRows = await db
       .select({ id: divisions.id, name: divisions.name, parentId: divisions.parentId })
@@ -1269,15 +1354,17 @@ export async function applyGroundedFactsToDashboard(configId: string): Promise<{
       for (let i = 0; i < finKpis.length; i++) {
         const k = finKpis[i];
         const key = (k.name || "").trim().toLowerCase();
-        if (!key || seen.has(key) || (!k.value2023 && !k.value2024 && !k.target2025)) continue;
+        const periodSlots = resolveGroundedFinancialKpiSlots(k);
+        if (!key || seen.has(key)
+          || (!periodSlots.value2023 && !periodSlots.value2024 && !periodSlots.target2025)) continue;
         seen.add(key);
         await db.insert(divisionKpis).values({
           id: `${configId}-grounded-kpi-${i + 1}`,
           divisionId: divisionForKpi(k.name || ""),
           name: k.name,
-          value2023: k.value2023 || null,
-          value2024: k.value2024 || null,
-          target2025: k.target2025 || null,
+          value2023: periodSlots.value2023,
+          value2024: periodSlots.value2024,
+          target2025: periodSlots.target2025,
           unit: k.unit || null,
           trend: "stable",
           status: "on-track",

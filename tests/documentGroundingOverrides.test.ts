@@ -15,7 +15,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { findExecutiveByRole } from '../server/documentGrounding.ts';
+import {
+  findExecutiveByRole,
+  resolveGroundedFinancialKpiSlots,
+} from '../server/documentGrounding.ts';
 
 type Exec = { title: string; name: string };
 
@@ -115,4 +118,67 @@ test('findExecutiveByRole: works with extra fields on executive entries', () => 
   ];
   const cfo = findExecutiveByRole(execs, 'cfo');
   assert.deepEqual(cfo, execs[0], 'must return the full original entry');
+});
+
+test('financial KPI mapping uses report periods for dynamic prior/current display slots', () => {
+  const slots = resolveGroundedFinancialKpiSlots({
+    name: 'Total revenues',
+    currentValue: '113,235',
+    currentPeriod: '2025',
+    priorValue: '108,001',
+    priorPeriod: '2024',
+    value2025: '113,235',
+    value2024: '108,001',
+    targetValue: '110,000',
+    targetPeriod: '2025',
+    unit: 'EUR mn',
+  });
+
+  assert.deepEqual(slots, {
+    value2023: '108,001',
+    value2024: '113,235',
+    target2025: '110,000',
+  });
+});
+
+test('financial KPI mapping keeps an actual separate from a same-year target', () => {
+  const slots = resolveGroundedFinancialKpiSlots({
+    name: 'Operating profit',
+    currentValue: '8,992',
+    currentPeriod: '2025',
+    priorValue: '7,898',
+    priorPeriod: '2024',
+    targetValue: '8,000',
+    targetPeriod: '2025',
+    unit: 'EUR mn',
+  });
+
+  assert.deepEqual(slots, {
+    value2023: '7,898',
+    value2024: '8,992',
+    target2025: '8,000',
+  });
+});
+
+test('financial KPI mapping preserves legacy exact-year slots and missing prior values', () => {
+  assert.deepEqual(resolveGroundedFinancialKpiSlots({
+    name: 'Legacy KPI',
+    value2023: '10',
+    value2024: '12',
+    target2025: '15',
+  }), {
+    value2023: '10',
+    value2024: '12',
+    target2025: '15',
+  });
+
+  assert.deepEqual(resolveGroundedFinancialKpiSlots({
+    name: 'Current-only KPI',
+    currentValue: '84.7',
+    currentPeriod: '2025',
+  }), {
+    value2023: null,
+    value2024: '84.7',
+    target2025: null,
+  });
 });
