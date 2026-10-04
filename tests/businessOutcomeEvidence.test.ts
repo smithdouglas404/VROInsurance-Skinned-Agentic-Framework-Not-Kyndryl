@@ -101,6 +101,59 @@ test("missing goal inputs stay missing even when recorded progress supplies a pr
   assert.equal(row?.comparison?.period, "Target period not recorded");
 });
 
+test("draft planning controls are visible as proposed measures but do not score as reported goal progress", () => {
+  const card = getGoalEvidenceCard([{
+    id: "planning-only",
+    objective: "Proposed planning objective: Improve service",
+    configId: "tenant-planning",
+    dataSource: "Draft planning OKR. Key-result baseline and target are modeled planning controls, not Allianz-reported results or approved targets.",
+    keyResults: [{
+      id: "planning-kr",
+      metricName: "Source-backed milestones with an accountable owner",
+      baselineValue: "0",
+      currentValue: "0",
+      targetValue: "100",
+      unit: "%",
+      dataSource: "Draft planning OKR. Key-result baseline and target are modeled planning controls, not Allianz-reported results or approved targets.",
+    }],
+  }], "tenant-planning");
+
+  assert.equal(card.value, "Not recorded");
+  assert.equal(card.valueLabel, "reported progress unavailable");
+  assert.equal(card.breakdown.find((item) => item.label === "Objectives included")?.value, "0");
+  assert.equal(card.breakdown.find((item) => item.label === "Draft planning objectives")?.value, "1");
+  assert.match(card.detail, /not reported results or approved targets/);
+  assert.equal(card.rows[0].value, "Planning only — progress not reported");
+  assert.equal(card.rows[0].children?.[0].value, "Planning only — progress not reported");
+  assert.equal(card.rows[0].children?.[0].comparison?.current, "Not reported");
+  assert.equal(card.rows[0].children?.[0].comparison?.target, "100% (proposed; approval not recorded)");
+  assert.equal(card.rows[0].children?.[0].comparison?.varianceTone, "neutral");
+  assert.doesNotMatch(JSON.stringify(card), /-100 pp adverse/);
+});
+
+test("real goal evidence still scores when modeled planning controls are also present", () => {
+  const card = getGoalEvidenceCard([{
+    id: "mixed",
+    configId: "tenant-mixed",
+    keyResults: [
+      { id: "reported", baselineValue: "0", currentValue: "5", targetValue: "10", dataSource: "Quarterly service report" },
+      {
+        id: "proposed",
+        baselineValue: "0",
+        currentValue: "0",
+        targetValue: "100",
+        unit: "%",
+        dataSource: "Draft planning OKR. Key-result baseline and target are modeled planning controls, not Allianz-reported results or approved targets.",
+      },
+    ],
+  }], "tenant-mixed");
+
+  assert.equal(card.value, "50%");
+  assert.equal(card.rows[0].value, "50%");
+  assert.deepEqual(card.rows[0].children?.map((row) => row.value), ["50%", "Planning only — progress not reported"]);
+  assert.equal(card.rows[0].children?.[0].source?.label, "Quarterly service report");
+});
+
 test("identical progress is retained only when the recorded inputs genuinely produce it and sources stay scoped", () => {
   const card = getGoalEvidenceCard([{
     id: "same",

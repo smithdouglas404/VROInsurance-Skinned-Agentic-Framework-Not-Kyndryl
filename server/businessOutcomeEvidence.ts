@@ -51,6 +51,11 @@ type Result = {
   source: EvidenceSource;
 };
 
+function isModeledPlanningControl(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): boolean {
+  return /modeled planning controls, not .*reported results or approved targets/i
+    .test(`${kr.dataSource || ""} ${okr.dataSource || ""}`);
+}
+
 const numberFrom = (value: unknown): number | null => {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value).trim().replace(/,/g, "").replace(/\s*(?:%|percent(?:age)?)\s*$/i, "");
@@ -133,6 +138,17 @@ function keyResultComparison(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr) {
   const baseline = numberFrom(kr.baselineValue);
   const current = numberFrom(kr.currentValue);
   const target = numberFrom(kr.targetValue);
+  if (isModeledPlanningControl(kr, okr)) {
+    return {
+      period: recordedPeriod(kr, okr),
+      baseline: baseline === null ? "Not recorded" : `${display(baseline, kr.unit)} (modeled planning control)`,
+      target: target === null ? "Not recorded" : `${display(target, kr.unit)} (proposed; approval not recorded)`,
+      current: "Not reported",
+      variance: "Unavailable — modeled controls are not reported results or approved targets",
+      varianceTone: "neutral" as const,
+      note: "Stored values are planning controls; they do not establish current performance or target approval.",
+    };
+  }
   const complete = baseline !== null && current !== null && target !== null;
   const direction = kr.improvementDirection === "lower" ? "lower" : "higher";
   const variance = complete
@@ -170,6 +186,21 @@ function keyResultResult(kr: GoalEvidenceKeyResult, okr: GoalEvidenceOkr): Resul
     { label: "Current", value: display(current, kr.unit) },
     { label: "Target", value: display(target, kr.unit) },
   ];
+
+  if (isModeledPlanningControl(kr, okr)) {
+    return {
+      percent: null,
+      source,
+      calculation: {
+        formula: "Not scored: modeled planning controls are not reported progress or approved targets",
+        inputs: [
+          { label: "Modeled planning baseline", value: display(baseline, kr.unit) },
+          { label: "Stored current value (planning placeholder, not an actual)", value: display(current, kr.unit) },
+          { label: "Proposed target (approval not recorded)", value: display(target, kr.unit) },
+        ],
+      },
+    };
+  }
 
   if (baseline !== null && current !== null && target !== null) {
     const raw = baseline === target ? (current === target ? 100 : 0) : ((current - baseline) / (target - baseline)) * 100;
@@ -223,12 +254,15 @@ export function getGoalEvidenceCard(
 ): BusinessOutcomeCard {
   const scopedOkrs = okrs.filter((okr) => okr.configId == null || okr.configId === configId);
   const objectiveResults = scopedOkrs.map((okr) => {
+    const hasModeledControls = (okr.keyResults || []).some((kr) => isModeledPlanningControl(kr, okr));
     const children: BusinessOutcomeRow[] = (okr.keyResults || []).map((kr) => {
       const result = keyResultResult(kr, okr);
       return {
         id: kr.id,
         title: kr.metricName || kr.description || "Key result",
-        value: result.percent === null ? "Excluded — missing evidence" : percent(result.percent),
+        value: result.percent === null
+          ? isModeledPlanningControl(kr, okr) ? "Planning only — progress not reported" : "Excluded — missing evidence"
+          : percent(result.percent),
         valueTone: result.percent === null ? "neutral" : result.percent >= 100 ? "positive" : "negative",
         target: result.percent === null ? undefined : "100%",
         comparison: keyResultComparison(kr, okr),
@@ -243,8 +277,13 @@ export function getGoalEvidenceCard(
     });
     const objectivePercent = eligible.length ? round(mean(eligible)) : null;
     const calculation: BusinessOutcomeCalculation = objectivePercent === null ? {
-      formula: "Excluded: objective has no eligible key-result evidence",
-      inputs: [{ label: "Eligible key results", value: "0" }],
+      formula: hasModeledControls
+        ? "Not scored: objective contains modeled planning controls, not reported progress"
+        : "Excluded: objective has no eligible key-result evidence",
+      inputs: [
+        { label: "Eligible key results", value: "0" },
+        ...(hasModeledControls ? [{ label: "Modeled planning controls", value: "Excluded from progress score" }] : []),
+      ],
     } : {
       formula: "Equal mean of eligible key-result percentages",
       substitution: `(${eligible.map((value) => `${compact(value)}%`).join(" + ")}) ÷ ${eligible.length} = ${percent(objectivePercent)}`,
@@ -259,21 +298,31 @@ export function getGoalEvidenceCard(
       row: {
         id: okr.id,
         title: okr.objective || "Strategic objective",
-        value: objectivePercent === null ? "Excluded — no eligible key results" : percent(objectivePercent),
+        value: objectivePercent === null
+          ? hasModeledControls ? "Planning only — progress not reported" : "Excluded — no eligible key results"
+          : percent(objectivePercent),
         valueTone: objectivePercent === null ? "neutral" as const : objectivePercent >= 100 ? "positive" as const : "negative" as const,
         target: objectivePercent === null ? undefined : "100%",
         comparison: {
           ...progressComparison(objectivePercent),
           period: recordedPeriod(okr),
+          ...(objectivePercent === null && hasModeledControls ? {
+            variance: "Unavailable — this draft objective has modeled controls, not reported progress",
+            note: "Modeled baselines and targets are planning controls; current performance and target approval are not recorded.",
+          } : {}),
         },
         href: `/dashboard/okr?configId=${encodeURIComponent(configId)}&okr=${encodeURIComponent(okr.id)}`,
         calculation,
         children,
         source,
       },
+      hasModeledControls,
     };
   });
   const eligibleObjectives = objectiveResults.flatMap(({ percent: value }) => value === null ? [] : [value]);
+  const modeledObjectiveCount = objectiveResults.filter(({ hasModeledControls }) => hasModeledControls).length;
+  const missingEvidenceObjectiveCount = objectiveResults.filter(({ percent: value, hasModeledControls }) =>
+    value === null && !hasModeledControls).length;
   const aggregate = eligibleObjectives.length ? round(mean(eligibleObjectives)) : null;
   const aggregatePeriods = [...new Set(scopedOkrs.flatMap((okr) => {
     const value = periodValue(okr);
@@ -281,8 +330,13 @@ export function getGoalEvidenceCard(
   }))];
   const calculation: BusinessOutcomeCalculation = aggregate === null ? {
     formula: "Equal mean of eligible objective percentages",
-    substitution: "No eligible objectives",
-    inputs: [{ label: "Eligible objectives", value: "0" }],
+    substitution: modeledObjectiveCount
+      ? "No reported objective progress; modeled planning controls are excluded"
+      : "No eligible objectives",
+    inputs: [
+      { label: "Eligible objectives", value: "0" },
+      ...(modeledObjectiveCount ? [{ label: "Draft planning objectives", value: String(modeledObjectiveCount) }] : []),
+    ],
   } : {
     formula: "Equal mean of eligible objective percentages",
     substitution: `(${eligibleObjectives.map((value) => `${compact(value)}%`).join(" + ")}) ÷ ${eligibleObjectives.length} = ${percent(aggregate)}`,
@@ -296,12 +350,24 @@ export function getGoalEvidenceCard(
     id: "business-goals",
     title: "Strategic Goal Progress",
     value: aggregate === null ? "Not recorded" : percent(aggregate),
-    valueLabel: "evidence-based objective progress scale",
+    valueLabel: aggregate === null ? "reported progress unavailable" : "evidence-based objective progress scale",
     breakdown: [
       { label: "Objectives included", value: String(eligibleObjectives.length), tone: "neutral" },
       { label: "Objectives excluded", value: String(objectiveResults.length - eligibleObjectives.length), tone: "neutral" },
+      ...(modeledObjectiveCount ? [{
+        label: "Draft planning objectives",
+        value: String(modeledObjectiveCount),
+        tone: "neutral" as const,
+      }] : []),
+      ...(missingEvidenceObjectiveCount ? [{
+        label: "Objectives missing evidence",
+        value: String(missingEvidenceObjectiveCount),
+        tone: "neutral" as const,
+      }] : []),
     ],
-    detail: "Each objective equally weights its eligible key results; the headline equally weights eligible objectives.",
+    detail: aggregate === null && modeledObjectiveCount
+      ? `No reported progress is available. ${modeledObjectiveCount} draft planning objective${modeledObjectiveCount === 1 ? "" : "s"} contain modeled controls, not reported results or approved targets.`
+      : `Each objective equally weights its eligible key results; the headline equally weights eligible objectives.${modeledObjectiveCount ? ` ${modeledObjectiveCount} objective${modeledObjectiveCount === 1 ? "" : "s"} also contain modeled controls excluded from the reported-progress score.` : ""}`,
     actionLabel: "View goal evidence",
     rows: objectiveResults.map(({ row }) => row),
     calculation,
@@ -310,6 +376,10 @@ export function getGoalEvidenceCard(
       period: aggregatePeriods.length && scopedOkrs.every((okr) => periodValue(okr) !== null)
         ? aggregatePeriods.join(", ")
         : "Target period not recorded for all objectives",
+      ...(aggregate === null && modeledObjectiveCount ? {
+        variance: "Unavailable — draft planning controls do not establish reported progress",
+        note: "Current performance and approval of proposed targets have not been recorded.",
+      } : {}),
     },
   };
 }

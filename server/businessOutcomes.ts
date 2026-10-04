@@ -56,6 +56,7 @@ type KpiRecord = {
   improvementDirection?: "higher" | "lower" | null;
   reportingPeriod?: string | null;
   dataSourceDate?: string | null;
+  dataSource?: string | null;
 };
 
 export interface BusinessOutcomeInputs {
@@ -219,6 +220,7 @@ const customerPattern = /customer|client|retention|churn|nps|csat|satisfaction|l
 const serviceTimingPattern = /(?:customer|client|service).*(?:response time|resolution time|cycle time|turnaround)|(?:response time|resolution time|cycle time|turnaround).*(?:customer|client|service)/i;
 const nonOutcomePattern = /liabilit|assets?|revenue|premium|sales|market share|capital/i;
 const lowerPattern = /churn|attrition|complaint|response time|resolution time|cycle time|turnaround|wait time/i;
+const modeledDeliverySourcePattern = /modeled synthetic delivery planning records\s*[-—]\s*not reported actuals/i;
 
 type CustomerResult = {
   id: string;
@@ -259,7 +261,9 @@ const recordedValueWithUnit = (recorded: string, parsed: number, unit?: string |
 };
 
 function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutcomeCard {
-  const fromKpis: CustomerResult[] = kpis.flatMap((kpi) => {
+  const modeledDeliveryKpis = kpis.filter((kpi) => modeledDeliverySourcePattern.test(kpi.dataSource || ""));
+  const eligibleKpis = kpis.filter((kpi) => !modeledDeliverySourcePattern.test(kpi.dataSource || ""));
+  const fromKpis: CustomerResult[] = eligibleKpis.flatMap((kpi) => {
     const context = `${kpi.name || ""} ${kpi.description || ""} ${kpi.category || ""}`;
     if (!(customerPattern.test(context) || serviceTimingPattern.test(context)) || nonOutcomePattern.test(kpi.name || "")) return [];
     const current = numeric(kpi.currentValue);
@@ -325,6 +329,9 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
   const headlineResult = primary || scaledMonetary;
   const showPrimary = targeted.length === 0 && headlineResult !== undefined;
   const periods = [...new Set(relevant.flatMap((item) => item.period ? [item.period] : []))];
+  const excludedModeledDetail = modeledDeliveryKpis.length
+    ? ` ${modeledDeliveryKpis.length} modeled project-delivery KPI${modeledDeliveryKpis.length === 1 ? " is" : "s are"} excluded because milestone completion is not a customer outcome.`
+    : "";
   return {
     id: "business-customer-impact", title: "Customer Impact",
     value: targeted.length
@@ -341,14 +348,19 @@ function customerCard(kpis: KpiRecord[], metrics: MetricRecord[]): BusinessOutco
           : "customer outcomes",
     breakdown: [
       { label: "Measured customer KPIs", value: String(relevant.length), tone: "neutral" },
+      ...(modeledDeliveryKpis.length ? [{
+        label: "Modeled delivery KPIs excluded",
+        value: String(modeledDeliveryKpis.length),
+        tone: "neutral" as const,
+      }] : []),
       ...(targeted.length ? [{
         label: "Below target", value: String(targeted.length - onTrack),
         tone: targeted.length === onTrack ? "positive" as const : "warning" as const,
       }] : []),
     ],
     detail: relevant.length
-      ? `Direction-aware saved customer, retention, satisfaction, and service outcome KPIs${periods.length ? ` for ${periods.join(", ")}` : ""}.`
-      : "No numeric customer outcome KPI is saved.",
+      ? `Direction-aware saved customer, retention, satisfaction, and service outcome KPIs${periods.length ? ` for ${periods.join(", ")}` : ""}.${excludedModeledDetail}`
+      : `No numeric customer outcome KPI is saved.${excludedModeledDetail}`,
     actionLabel: "View customer details", rows,
   };
 }

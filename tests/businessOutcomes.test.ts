@@ -122,6 +122,39 @@ test("customer result is direction-aware and never averages unlike units", () =>
   assert.equal(card.rows.some((row) => row.id === "financial"), false);
 });
 
+test("modeled milestone completion is excluded from customer impact, without hiding real customer KPIs", () => {
+  const modeled = {
+    id: "modeled-milestone",
+    name: "Milestone completion (modeled)",
+    description: "Synthetic planning KPI calculated from modeled project milestones.",
+    category: "Customer",
+    currentValue: "50",
+    targetValue: "100",
+    unit: "%",
+    dataSource: "Modeled synthetic delivery planning records — not reported actuals.",
+  };
+  const onlyModeled = aggregateBusinessOutcomes({
+    configId: "tenant-a", metrics: [], businessCases: [], okrs: [], kpis: [modeled],
+  }).cards[3];
+  assert.equal(onlyModeled.value, "Not recorded");
+  assert.equal(onlyModeled.valueLabel, "customer outcomes");
+  assert.equal(onlyModeled.breakdown.find((item) => item.label === "Measured customer KPIs")?.value, "0");
+  assert.equal(onlyModeled.breakdown.find((item) => item.label === "Modeled delivery KPIs excluded")?.value, "1");
+  assert.deepEqual(onlyModeled.rows, []);
+  assert.match(onlyModeled.detail, /milestone completion is not a customer outcome/);
+
+  const withActual = aggregateBusinessOutcomes({
+    configId: "tenant-a", metrics: [], businessCases: [], okrs: [],
+    kpis: [
+      modeled,
+      { id: "nps", name: "Customer satisfaction", currentValue: "82", targetValue: "80", unit: "points" },
+    ],
+  }).cards[3];
+  assert.equal(withActual.value, "1/1");
+  assert.deepEqual(withActual.rows.map((row) => row.id), ["nps"]);
+  assert.equal(withActual.breakdown.find((item) => item.label === "Modeled delivery KPIs excluded")?.value, "1");
+});
+
 test("customer headline has stable outcome priority across KPI and VRO inputs", () => {
   const card = aggregateBusinessOutcomes({
     configId: "tenant-a",
