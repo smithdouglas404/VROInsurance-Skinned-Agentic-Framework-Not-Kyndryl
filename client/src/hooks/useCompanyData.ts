@@ -9,6 +9,7 @@ export interface Division {
   ceo: string | null;
   profit2023: number | null;
   profit2024: number | null;
+  profit2025: number | null;
   profitProvenance?: RecordProvenance;
   changePercent: number | null;
   description: string | null;

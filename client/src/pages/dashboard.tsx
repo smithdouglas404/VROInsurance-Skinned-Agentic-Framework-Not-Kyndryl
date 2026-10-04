@@ -33,6 +33,7 @@ import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultL
 import { useDivisions } from "@/hooks/useCompanyData";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
+import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { colors } from "@/lib/designTokens";
 import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
@@ -533,23 +534,37 @@ function DashboardContent() {
                             <ChevronRight className="h-4 w-4 text-gray-400 group-hover:text-gray-600 transition-colors flex-shrink-0 mt-0.5" />
                           </div>
                           <div className="mt-auto pt-2">
-                            {hasFinancialData(segment.profit2024) ? (
+                            {(() => {
+                              const profit = resolveDivisionProfitPeriods({
+                                profit2023: segment.profit2023,
+                                profit2024: segment.profit2024,
+                                profit2025: segment.profit2025,
+                                changePercent: segment.changePercent,
+                                useFY2025Actual: segment.profitProvenance?.status === "verified",
+                              });
+                              return hasFinancialData(profit.currentProfit) ? (
                               <>
-                                <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(segment.profit2024)}</p>
+                                <p className="text-lg font-bold leading-tight" style={{ color: segment.color || '#333' }}>{formatFinancial(profit.currentProfit)}</p>
                                 <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                   {segment.profitProvenance?.status === "verified"
-                                    ? "FY2024 adjusted operating income · sourced"
+                                    ? `FY${profit.currentYear} adjusted operating income · sourced`
                                     : "Unverified recorded profit"}
                                 </p>
-                                {hasFinancialData(segment.changePercent) ? (
-                                  <Badge variant={(segment.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
-                                    {formatPercent(segment.changePercent)}
+                                {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
+                                  <p className="text-[10px] text-gray-500">
+                                    FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. 18
+                                  </p>
+                                )}
+                                {hasFinancialData(profit.changePercent) ? (
+                                  <Badge variant={(profit.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs mt-1">
+                                    {formatPercent(profit.changePercent)}
                                   </Badge>
                                 ) : null}
                               </>
                             ) : (
                               <p className="text-sm font-medium" style={{ color: segment.color || '#333' }}>View Details</p>
-                            )}
+                              );
+                            })()}
                           </div>
                         </div>
                       ))}
@@ -561,6 +576,13 @@ function DashboardContent() {
                   <div className="space-y-4">
                     {topLevel.map((div: any) => {
                       const childSegments = childDivisions.filter((s: any) => s.parentId === div.id);
+                      const divProfit = resolveDivisionProfitPeriods({
+                        profit2023: div.profit2023,
+                        profit2024: div.profit2024,
+                        profit2025: div.profit2025,
+                        changePercent: div.changePercent,
+                        useFY2025Actual: div.profitProvenance?.status === "verified",
+                      });
                       return (
                         <div key={div.id} className="rounded-lg border bg-white overflow-hidden" data-testid={`division-group-${div.id}`}>
                           <div 
@@ -580,17 +602,22 @@ function DashboardContent() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
-                                {hasFinancialData(div.profit2024) && (
+                                {hasFinancialData(divProfit.currentProfit) && (
                                   <div className="text-right">
-                                    <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(div.profit2024)}</p>
+                                    <p className="text-lg font-bold" style={{ color: div.color || '#333' }}>{formatFinancial(divProfit.currentProfit)}</p>
                                     <p className={`text-[10px] ${div.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                       {div.profitProvenance?.status === "verified"
-                                        ? "FY2024 adjusted operating income · sourced"
+                                        ? `FY${divProfit.currentYear} adjusted operating income · sourced`
                                         : "Unverified recorded profit"}
                                     </p>
-                                    {hasFinancialData(div.changePercent) && (
-                                      <Badge variant={(div.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs">
-                                        {formatPercent(div.changePercent)}
+                                    {div.profitProvenance?.status === "verified" && divProfit.priorProfit != null && (
+                                      <p className="text-[10px] text-gray-500">
+                                        FY{divProfit.priorYear}: {formatFinancial(divProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                      </p>
+                                    )}
+                                    {hasFinancialData(divProfit.changePercent) && (
+                                      <Badge variant={(divProfit.changePercent ?? 0) >= 0 ? "default" : "destructive"} className="text-xs">
+                                        {formatPercent(divProfit.changePercent)}
                                       </Badge>
                                     )}
                                   </div>
@@ -603,8 +630,15 @@ function DashboardContent() {
                           {childSegments.length > 0 && (
                             <div className="border-t bg-gray-50/50 p-3">
                               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                                {childSegments.map((seg: any) => (
-                                  <div
+                                {childSegments.map((seg: any) => {
+                                  const segProfit = resolveDivisionProfitPeriods({
+                                    profit2023: seg.profit2023,
+                                    profit2024: seg.profit2024,
+                                    profit2025: seg.profit2025,
+                                    changePercent: seg.changePercent,
+                                    useFY2025Actual: seg.profitProvenance?.status === "verified",
+                                  });
+                                  return <div
                                     key={seg.id}
                                     className="p-2 rounded border bg-white hover:shadow-sm transition-all cursor-pointer"
                                     style={{ borderLeftColor: seg.color || div.color || '#666', borderLeftWidth: '3px' }}
@@ -615,20 +649,25 @@ function DashboardContent() {
                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleDrillDown("segment", seg.id); } }}
                                   >
                                     <p className="text-xs font-medium">{seg.name}</p>
-                                    {hasFinancialData(seg.profit2024) ? (
+                                    {hasFinancialData(segProfit.currentProfit) ? (
                                       <p className="text-sm font-bold mt-0.5" style={{ color: seg.color || div.color || '#333' }}>
-                                        {formatFinancial(seg.profit2024)}{" "}
+                                        {formatFinancial(segProfit.currentProfit)}{" "}
                                         <span className={`text-[10px] font-normal ${seg.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                                           {seg.profitProvenance?.status === "verified"
-                                            ? "FY2024 adjusted operating income · sourced"
+                                            ? `FY${segProfit.currentYear} adjusted operating income · sourced`
                                             : "Unverified recorded profit"}
                                         </span>
+                                        {seg.profitProvenance?.status === "verified" && segProfit.priorProfit != null && (
+                                          <span className="block text-[10px] font-normal text-gray-500">
+                                            FY{segProfit.priorYear}: {formatFinancial(segProfit.priorProfit)} · 2025 Annual Report, p. 18
+                                          </span>
+                                        )}
                                       </p>
                                     ) : (
                                       <p className="text-xs text-muted-foreground mt-0.5">View</p>
                                     )}
-                                  </div>
-                                ))}
+                                  </div>;
+                                })}
                               </div>
                             </div>
                           )}

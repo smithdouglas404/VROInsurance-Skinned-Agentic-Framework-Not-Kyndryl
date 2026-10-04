@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoi } from "@/lib/formatters";
+import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
@@ -227,8 +228,23 @@ export default function SegmentPage() {
   const { data: fullDivisionData, isLoading: isLoadingDivision, isError: isDivisionError, error: divisionError } = useFullDivision(divisionId);
   const division = fullDivisionData?.division;
   const hasSourceBackedPrudentialIncome = division?.profitProvenance?.status === "verified";
-  const divisionCurrentPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2024" : currentPeriodLabel;
-  const divisionPriorPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2023" : priorPeriodLabel;
+  const divisionProfitPeriods = division
+    ? resolveDivisionProfitPeriods({
+        profit2023: division.profit2023,
+        profit2024: division.profit2024,
+        profit2025: division.profit2025,
+        changePercent: division.changePercent,
+        useFY2025Actual: hasSourceBackedPrudentialIncome,
+      })
+    : null;
+  const divisionCurrentPeriodLabel = hasSourceBackedPrudentialIncome
+    ? `FY${divisionProfitPeriods?.currentYear ?? 2024}`
+    : currentPeriodLabel;
+  const divisionPriorPeriodLabel = hasSourceBackedPrudentialIncome
+    ? `FY${divisionProfitPeriods?.priorYear ?? 2023}`
+    : priorPeriodLabel;
+  const kpiPriorPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2023" : priorPeriodLabel;
+  const kpiCurrentPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2024" : currentPeriodLabel;
   const divisionKpis = fullDivisionData?.kpis || [];
   const divisionOkrs = fullDivisionData?.okrs || [];
   const divisionRisks = fullDivisionData?.risks || [];
@@ -397,15 +413,15 @@ export default function SegmentPage() {
   
   const kpiChartData = divisionKpis.slice(0, 4).map(kpi => ({
     name: kpi.name.length > 15 ? kpi.name.slice(0, 15) + "..." : kpi.name,
-    [priorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
-    [divisionCurrentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
+    [kpiPriorPeriodLabel]: reportedMetricNumericValue(kpi.value2023, kpi.unit),
+    [kpiCurrentPeriodLabel]: reportedMetricNumericValue(kpi.value2024, kpi.unit),
     "Target": reportedMetricNumericValue(kpi.target2025, kpi.unit)
   }));
 
-  const hasFinancials = division.profit2024 != null || division.profit2023 != null;
-  const lossChangeAmount = division.profit2023 != null && division.profit2024 != null &&
-    division.profit2023 < 0 && division.profit2024 < 0
-    ? Math.abs(division.profit2024) - Math.abs(division.profit2023)
+  const hasFinancials = divisionProfitPeriods?.currentProfit != null || divisionProfitPeriods?.priorProfit != null;
+  const lossChangeAmount = divisionProfitPeriods?.priorProfit != null && divisionProfitPeriods.currentProfit != null &&
+    divisionProfitPeriods.priorProfit < 0 && divisionProfitPeriods.currentProfit < 0
+    ? Math.abs(divisionProfitPeriods.currentProfit) - Math.abs(divisionProfitPeriods.priorProfit)
     : null;
   const lossChangeLabel = lossChangeAmount === null
     ? null
@@ -415,8 +431,8 @@ export default function SegmentPage() {
         ? `Loss narrowed by ${formatFinancial(Math.abs(lossChangeAmount))} YoY`
         : 'Loss unchanged YoY';
   const profitTrend = hasFinancials ? [
-    { year: divisionPriorPeriodLabel, profit: division.profit2023 },
-    { year: divisionCurrentPeriodLabel, profit: division.profit2024 },
+    { year: divisionPriorPeriodLabel, profit: divisionProfitPeriods?.priorProfit ?? null },
+    { year: divisionCurrentPeriodLabel, profit: divisionProfitPeriods?.currentProfit ?? null },
   ] : [];
 
   return (
@@ -447,13 +463,13 @@ export default function SegmentPage() {
                   >
                     {lossChangeLabel}
                   </Badge>
-                ) : hasFinancialData(division.changePercent) ? (
+                ) : hasFinancialData(divisionProfitPeriods?.changePercent) ? (
                   <Badge 
-                    variant={(division.changePercent ?? 0) >= 0 ? "default" : "destructive"}
+                    variant={(divisionProfitPeriods?.changePercent ?? 0) >= 0 ? "default" : "destructive"}
                     className="text-sm"
                     data-testid="badge-change-percent"
                   >
-                    {formatPercent(division.changePercent)} YoY
+                    {formatPercent(divisionProfitPeriods?.changePercent)} YoY
                   </Badge>
                 ) : null}
               </div>
@@ -462,12 +478,17 @@ export default function SegmentPage() {
             <div className="text-right">
               <p className="text-sm text-gray-500">
                 {hasSourceBackedPrudentialIncome
-                  ? "Adjusted operating income before income taxes (non-GAAP), FY2024"
+                  ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`
                   : `Operating Profit ${currentPeriodLabel} — unverified record`}
               </p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
-                {formatFinancial(division.profit2024)}
+                {formatFinancial(divisionProfitPeriods?.currentProfit)}
               </p>
+              {hasSourceBackedPrudentialIncome && divisionProfitPeriods?.priorProfit != null && (
+                <p className="text-xs text-gray-500">
+                  {divisionPriorPeriodLabel}: {formatFinancial(divisionProfitPeriods.priorProfit)} · Source: 2025 Annual Report, printed p. 18
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -493,7 +514,21 @@ export default function SegmentPage() {
                 <FitTextGroup>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {divisionKpis.map((kpi, i) => {
-                      const disclosed = hasKpiValue(kpi.value2024);
+                      const nameLower = kpi.name.toLowerCase();
+                      const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
+                        && division.profit2025 != null
+                        && nameLower.includes("adjusted operating income before income taxes");
+                      const displayedKpiValue = isVerifiedFY2025Profit
+                        ? String(division.profit2025)
+                        : kpi.value2024;
+                      const displayedKpiTrend = isVerifiedFY2025Profit && division.profit2024 != null
+                        ? division.profit2025! > division.profit2024
+                          ? "up"
+                          : division.profit2025! < division.profit2024
+                            ? "down"
+                            : "stable"
+                        : kpi.trend;
+                      const disclosed = isVerifiedFY2025Profit || hasKpiValue(kpi.value2024);
                       const hasTarget = hasKpiValue(kpi.target2025);
                       const rawStatus = (kpi.status || '').toLowerCase();
                       const isReportedOnly = disclosed && !hasTarget;
@@ -503,7 +538,6 @@ export default function SegmentPage() {
                       const iconBg = !disclosed || isReportedOnly ? 'bg-gray-50' : isGood ? 'bg-emerald-50' : isWarn ? 'bg-amber-50' : 'bg-rose-50';
 
                       // Pick icon based on KPI name keywords
-                      const nameLower = kpi.name.toLowerCase();
                       const KpiIcon = nameLower.includes('revenue') || nameLower.includes('profit') || nameLower.includes('income')
                         ? DollarSign
                         : nameLower.includes('ratio') || nameLower.includes('margin') || nameLower.includes('%')
@@ -526,12 +560,17 @@ export default function SegmentPage() {
                                 maxFontSize={26}
                                 style={{ color: division.color || '#1f2937' }}
                               >
-                                {formatKpiValue(kpi.value2024, kpi.unit)}
+                                {formatKpiValue(displayedKpiValue, kpi.unit)}
                               </FitText>
+                              {isVerifiedFY2025Profit && (
+                                <p className="text-[10px] text-emerald-700 mt-0.5">
+                                  FY2025 actual · 2025 Annual Report, printed p. 18
+                                </p>
+                              )}
                               <div className="flex items-center gap-1.5 mt-2" data-testid={`kpi-trend-${i}`}>
-                                {disclosed && kpi.trend === "up" ? (
+                                {disclosed && displayedKpiTrend === "up" ? (
                                   <TrendingUp className={`h-3.5 w-3.5 ${toneColor}`} />
-                                ) : disclosed && kpi.trend === "down" ? (
+                                ) : disclosed && displayedKpiTrend === "down" ? (
                                   <TrendingDown className={`h-3.5 w-3.5 ${toneColor}`} />
                                 ) : null}
                                 <span className={`text-xs font-medium ${toneColor}`}>
@@ -544,7 +583,11 @@ export default function SegmentPage() {
                             </div>
                           </div>
                           {kpi.source && (
-                            <p className="text-[10px] text-gray-400 mt-3 pt-2 border-t border-gray-100 truncate">{kpi.source}</p>
+                            <p className="text-[10px] text-gray-400 mt-3 pt-2 border-t border-gray-100 truncate">
+                              {isVerifiedFY2025Profit
+                                ? "Source: Prudential Financial, Inc. 2025 Annual Report, printed p. 18 (non-GAAP; USD millions)."
+                                : kpi.source}
+                            </p>
                           )}
                         </DashboardSurface>
                       );
@@ -949,8 +992,8 @@ export default function SegmentPage() {
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip />
                         <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        <Bar dataKey={priorPeriodLabel} fill="var(--color-neutral-grey500)" name={priorPeriodLabel} />
-                        <Bar dataKey={divisionCurrentPeriodLabel} fill="#059669" name={divisionCurrentPeriodLabel} />
+                        <Bar dataKey={kpiPriorPeriodLabel} fill="var(--color-neutral-grey500)" name={kpiPriorPeriodLabel} />
+                        <Bar dataKey={kpiCurrentPeriodLabel} fill="#059669" name={kpiCurrentPeriodLabel} />
                         <Bar dataKey="Target" fill="#10b981" name="Target" />
                       </BarChart>
                     </ResponsiveContainer>
@@ -965,18 +1008,31 @@ export default function SegmentPage() {
                     const linkedOkr = divisionOkrs[linkedOkrIndex];
                     const okrColor = okrColors[linkedOkrIndex % okrColors.length];
                     
-                    const disclosed = hasKpiValue(kpi.value2024);
-                    const value2024 = reportedMetricNumericValue(kpi.value2024, kpi.unit);
-                    const value2023 = reportedMetricNumericValue(kpi.value2023, kpi.unit);
+                    const isVerifiedFY2025Profit = hasSourceBackedPrudentialIncome
+                      && division.profit2025 != null
+                      && kpi.name.toLowerCase().includes("adjusted operating income before income taxes");
+                    const displayedCurrentPeriodLabel = isVerifiedFY2025Profit ? divisionCurrentPeriodLabel : kpiCurrentPeriodLabel;
+                    const displayedPriorPeriodLabel = isVerifiedFY2025Profit ? divisionPriorPeriodLabel : kpiPriorPeriodLabel;
+                    const disclosed = isVerifiedFY2025Profit || hasKpiValue(kpi.value2024);
+                    const priorReportedValue = reportedMetricNumericValue(kpi.value2024, kpi.unit);
+                    const value2024 = isVerifiedFY2025Profit
+                      ? division.profit2025
+                      : reportedMetricNumericValue(kpi.value2024, kpi.unit);
+                    const value2023 = isVerifiedFY2025Profit
+                      ? priorReportedValue
+                      : reportedMetricNumericValue(kpi.value2023, kpi.unit);
                     const target2025 = reportedMetricNumericValue(kpi.target2025, kpi.unit);
                     const hasTarget = hasKpiValue(kpi.target2025) && target2025 !== null;
-                    const hasPrior = hasKpiValue(kpi.value2023) && value2023 !== null;
+                    const hasPrior = (isVerifiedFY2025Profit ? hasKpiValue(kpi.value2024) : hasKpiValue(kpi.value2023))
+                      && value2023 !== null;
                     const progressPercent = value2024 !== null && target2025 !== null && target2025 > 0
                       ? Math.round((value2024 / target2025) * 100)
                       : null;
-                    const variance = value2024 !== null && value2023 !== null && value2023 > 0
-                      ? Math.round(((value2024 - value2023) / value2023) * 100)
-                      : null;
+                    const variance = isVerifiedFY2025Profit
+                      ? divisionProfitPeriods?.changePercent ?? null
+                      : value2024 !== null && value2023 !== null && value2023 > 0
+                        ? Math.round(((value2024 - value2023) / value2023) * 100)
+                        : null;
                     
                     return (
                       <Card 
@@ -1018,7 +1074,7 @@ export default function SegmentPage() {
                             </div>
                             <div className="text-right">
                               <div className="text-xl font-bold" style={{ color: okrColor }}>
-                                {formatKpiValue(kpi.value2024, kpi.unit)}
+                                {formatKpiValue(isVerifiedFY2025Profit ? String(division.profit2025) : kpi.value2024, kpi.unit)}
                               </div>
                               {disclosed && hasPrior && variance !== null && (
                               <div className="flex items-center gap-1 justify-end">
@@ -1045,14 +1101,18 @@ export default function SegmentPage() {
                               <Progress value={disclosed && hasTarget && progressPercent !== null ? Math.min(100, progressPercent) : 0} className="h-2" />
                             </div>
                             <div className="flex justify-between text-[10px] text-gray-400">
-                              <span>{divisionCurrentPeriodLabel}: {formatKpiValue(kpi.value2024, kpi.unit)}</span>
+                              <span>{displayedCurrentPeriodLabel}: {formatKpiValue(isVerifiedFY2025Profit ? String(division.profit2025) : kpi.value2024, kpi.unit)}</span>
                               <span>Target: {hasTarget ? formatKpiValue(kpi.target2025, kpi.unit) : 'No target'}</span>
                             </div>
                           </div>
                           {kpi.source && (
                             <div className="flex items-center gap-1 mt-2 pt-2 border-t border-gray-100">
                               <FileText className="h-3 w-3 text-gray-300 flex-shrink-0" />
-                              <span className="text-[9px] text-gray-400 italic truncate" data-testid={`kpi-source-${i}`}>{kpi.source}</span>
+                              <span className="text-[9px] text-gray-400 italic truncate" data-testid={`kpi-source-${i}`}>
+                                {isVerifiedFY2025Profit
+                                  ? "Source: Prudential Financial, Inc. 2025 Annual Report, printed p. 18 (non-GAAP; USD millions)."
+                                  : kpi.source}
+                              </span>
                             </div>
                           )}
                         </CardContent>

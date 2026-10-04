@@ -59,6 +59,7 @@ export const divisions = pgTable("divisions", {
   ceo: text("ceo"),
   profit2023: integer("profit_2023"), // in millions
   profit2024: integer("profit_2024"), // in millions
+  profit2025: integer("profit_2025"), // reported actual, in millions
   changePercent: real("change_percent"),
   description: text("description"),
   color: text("color"), // Brand color hex

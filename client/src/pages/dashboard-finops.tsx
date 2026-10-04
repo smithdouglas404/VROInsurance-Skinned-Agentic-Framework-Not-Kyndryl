@@ -24,6 +24,7 @@ import { CrossAgentActivityFeed } from '@/components/CrossAgentActivityFeed';
 import { DrillDownDrawer } from '@/components/DrillDownDrawer';
 import { useSegments } from '@/hooks/useCompanyData';
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from '@/lib/formatters';
+import { resolveDivisionProfitPeriods } from '@shared/divisionProfitPeriods';
 import { useSimulation } from '@/contexts/SimulationContext';
 import { useAgentData } from '@/hooks/useAgentData';
 import { 
@@ -464,28 +465,40 @@ export default function FinOpsDashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {divisions.map((segment) => (
-                      <Link key={segment.id} href={`/segment/${segment.id}`}>
+                    {divisions.map((segment) => {
+                      const profit = resolveDivisionProfitPeriods({
+                        profit2023: segment.profit2023,
+                        profit2024: segment.profit2024,
+                        profit2025: segment.profit2025,
+                        changePercent: segment.changePercent,
+                        useFY2025Actual: segment.profitProvenance?.status === "verified",
+                      });
+                      return <Link key={segment.id} href={`/segment/${segment.id}`}>
                         <div 
                           className="p-4 rounded-lg border hover:shadow-md transition-all cursor-pointer"
                           style={{ borderLeftColor: segment.color, borderLeftWidth: '4px' }}
                         >
                           <p className="text-sm font-medium text-gray-500">{segment.name}</p>
-                          <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(segment.profit2024)}</FitText>
+                          <FitText className="font-bold" style={{ color: segment.color }} maxFontSize={24}>{formatFinancial(profit.currentProfit)}</FitText>
                           <p className={`text-[10px] ${segment.profitProvenance?.status === "verified" ? "text-emerald-700" : "text-amber-700"}`}>
                             {segment.profitProvenance?.status === "verified"
-                              ? "FY2024 adjusted operating income · sourced"
+                              ? `FY${profit.currentYear} adjusted operating income · sourced`
                               : "Unverified recorded profit"}
                           </p>
-                          {hasFinancialData(segment.changePercent) ? (
+                          {segment.profitProvenance?.status === "verified" && profit.priorProfit != null && (
+                            <p className="text-[10px] text-gray-500">
+                              FY{profit.priorYear}: {formatFinancial(profit.priorProfit)} · 2025 Annual Report, p. 18
+                            </p>
+                          )}
+                          {hasFinancialData(profit.changePercent) ? (
                             <div className="flex items-center gap-1 mt-1">
-                              {(segment.changePercent ?? 0) >= 0 ? (
+                              {(profit.changePercent ?? 0) >= 0 ? (
                                 <ArrowUpRight className="h-4 w-4 text-green-500" />
                               ) : (
                                 <ArrowDownRight className="h-4 w-4 text-red-500" />
                               )}
-                              <span className={`text-sm font-medium ${(segment.changePercent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {formatPercent(segment.changePercent)}
+                              <span className={`text-sm font-medium ${(profit.changePercent ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {formatPercent(profit.changePercent)}
                               </span>
                             </div>
                           ) : (
@@ -493,8 +506,8 @@ export default function FinOpsDashboard() {
                           )}
                           <p className="text-xs text-gray-400 mt-1">{segment.ceo}</p>
                         </div>
-                      </Link>
-                    ))}
+                      </Link>;
+                    })}
                   </div>
                 </CardContent>
               </Card>

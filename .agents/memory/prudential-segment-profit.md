@@ -15,11 +15,11 @@ The five business-segment figures exclude Corporate and Other, whose result is r
 
 **How to apply:** Include Corporate and Other when reconciling segment totals, and keep the separate adjusted-to-GAAP reconciliation visible.
 
-Do not put FY2025 reported amounts in a 2025 target field. If the current schema has no structured FY2025 actual field, keep those amounts explicitly labeled as actuals in sourced descriptions or research snapshots and leave target fields empty.
+Keep FY2025 reported amounts in a period-specific actual field, never in a 2025 target. Preserve FY2023/FY2024 history, and limit the Prudential update to the active development tenant; do not alter production or other tenants.
 
-**Why:** A reported result is not a plan or target; storing it as a target would misstate the evidence and its period.
+**Why:** A reported result is not a plan or target, and changing another tenant would exceed the explicitly requested scope.
 
-**How to apply:** Preserve the report period and source with each amount. If a dedicated period-specific actual field is introduced later, move the values there without reusing target fields.
+**How to apply:** Re-resolve the active development tenant before writes; retain prior years and keep the report period, source, and non-GAAP basis with each amount.
 
 The 2025 Annual Report lists Jacques Chappuis as Head of Global Asset Management and George P. Waldeck as Head of U.S. Businesses, but does not name a separate head for each reportable segment.
 
