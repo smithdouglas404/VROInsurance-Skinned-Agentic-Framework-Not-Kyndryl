@@ -17,6 +17,7 @@ import { useCompanyConfig } from "@/lib/company-config-context";
 import { AIAgentRecommendation } from "@/components/AIAgentRecommendation";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData, formatValueWithUnit, formatRoi } from "@/lib/formatters";
 import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
+import { hasExplicitUndisclosedOperatingProfitDisclosure } from "@shared/dataProvenance";
 import { getSafeStages, getStageLabel, type EnrichedProject, getProjectFeatureCount, getProjectStoryCount, getProjectTaskCount } from "@/lib/projects";
 import { useEnrichedProjects } from "@/hooks/useProjects";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
@@ -42,7 +43,7 @@ function hasKpiValue(value: string | number | null | undefined): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'number') return !isNaN(value);
   const t = value.trim().toLowerCase();
-  return t !== '' && t !== 'not found' && t !== 'not disclosed' && t !== 'n/a';
+  return t !== '' && t !== 'not found' && t !== 'not disclosed' && t !== 'n/a' && t !== '—' && t !== '-';
 }
 
 function formatKpiValue(value: string | number | null, unit: string | null): string {
@@ -227,27 +228,46 @@ export default function SegmentPage() {
   // Fetch division from database API (needs div-* format)
   const { data: fullDivisionData, isLoading: isLoadingDivision, isError: isDivisionError, error: divisionError } = useFullDivision(divisionId);
   const division = fullDivisionData?.division;
-  const hasSourceBackedPrudentialIncome = division?.profitProvenance?.status === "verified";
+  const hasSourceBackedProfit = division?.profitProvenance?.status === "verified";
+  const profitProvenance = division?.profitProvenance;
+  const profitProvenanceSource = profitProvenance?.status === "verified"
+    ? profitProvenance.source
+    : "";
+  const hasSourceBackedPrudentialIncome = profitProvenanceSource.startsWith("Prudential Financial");
+  const hasSourceBackedAllianzProfit = profitProvenanceSource.startsWith("Allianz Group Annual Report 2025");
   const divisionProfitPeriods = division
     ? resolveDivisionProfitPeriods({
         profit2023: division.profit2023,
         profit2024: division.profit2024,
         profit2025: division.profit2025,
         changePercent: division.changePercent,
-        useFY2025Actual: hasSourceBackedPrudentialIncome,
+        useFY2025Actual: hasSourceBackedProfit,
       })
     : null;
-  const divisionCurrentPeriodLabel = hasSourceBackedPrudentialIncome
+  const divisionCurrentPeriodLabel = hasSourceBackedProfit
     ? `FY${divisionProfitPeriods?.currentYear ?? 2024}`
     : currentPeriodLabel;
-  const divisionPriorPeriodLabel = hasSourceBackedPrudentialIncome
+  const divisionPriorPeriodLabel = hasSourceBackedProfit
     ? `FY${divisionProfitPeriods?.priorYear ?? 2023}`
     : priorPeriodLabel;
-  const kpiPriorPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2023" : priorPeriodLabel;
-  const kpiCurrentPeriodLabel = hasSourceBackedPrudentialIncome ? "FY2024" : currentPeriodLabel;
+  const kpiPriorPeriodLabel = hasSourceBackedPrudentialIncome
+    ? "FY2023"
+    : hasSourceBackedAllianzProfit
+      ? divisionPriorPeriodLabel
+      : priorPeriodLabel;
+  const kpiCurrentPeriodLabel = hasSourceBackedPrudentialIncome
+    ? "FY2024"
+    : hasSourceBackedAllianzProfit
+      ? divisionCurrentPeriodLabel
+      : currentPeriodLabel;
   const divisionKpis = fullDivisionData?.kpis || [];
+  const hasExplicitProfitGap = divisionKpis.some(hasExplicitUndisclosedOperatingProfitDisclosure);
   const divisionOkrs = fullDivisionData?.okrs || [];
   const divisionRisks = fullDivisionData?.risks || [];
+  const divisionRiskAssessmentGaps = divisionRisks.filter((risk: any) =>
+    String(risk.level ?? "").toLowerCase() === "not-assessed"
+    || String(risk.type ?? "").toLowerCase() === "division risk assessment disclosure",
+  );
   
   // Fetch all enriched projects (properly mapped with safe/deliverables/etc)
   const { data: enrichedProjects = [], isLoading: isLoadingProjects } = useEnrichedProjects();
@@ -479,14 +499,18 @@ export default function SegmentPage() {
               <p className="text-sm text-gray-500">
                 {hasSourceBackedPrudentialIncome
                   ? `Adjusted operating income before income taxes (non-GAAP), ${divisionCurrentPeriodLabel}`
-                  : `Operating Profit ${currentPeriodLabel} — unverified record`}
+                  : hasSourceBackedAllianzProfit
+                    ? `Operating profit (loss), ${divisionCurrentPeriodLabel} — reported actual`
+                    : hasExplicitProfitGap
+                      ? `Operating Profit ${currentPeriodLabel} — not reported in reviewed sources`
+                      : `Operating Profit ${currentPeriodLabel} — unverified record`}
               </p>
               <p className="text-2xl font-bold" style={{ color: division.color || '#666' }} data-testid="text-profit">
                 {formatFinancial(divisionProfitPeriods?.currentProfit)}
               </p>
-              {hasSourceBackedPrudentialIncome && divisionProfitPeriods?.priorProfit != null && (
+              {hasSourceBackedProfit && divisionProfitPeriods?.priorProfit != null && (
                 <p className="text-xs text-gray-500">
-                  {divisionPriorPeriodLabel}: {formatFinancial(divisionProfitPeriods.priorProfit)} · Source: 2025 Annual Report, printed p. 18
+                  {divisionPriorPeriodLabel}: {formatFinancial(divisionProfitPeriods.priorProfit)} · Source: {profitProvenanceSource}
                 </p>
               )}
             </div>
@@ -505,6 +529,16 @@ export default function SegmentPage() {
 
           <TabsContent value="overview" className="space-y-6">
             <div className="space-y-6">
+              {divisionRiskAssessmentGaps.map((risk: any, index: number) => (
+                <Alert key={risk.id ?? index} data-testid="risk-assessment-gap">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Division risk assessment not reported</AlertTitle>
+                  <AlertDescription>
+                    <p>{risk.description}</p>
+                    {risk.mitigation && <p className="mt-1">{risk.mitigation}</p>}
+                  </AlertDescription>
+                </Alert>
+              ))}
               <SegmentStrategyOverview divisionId={division.id} fallback={(forStrategyDetail) => <div className="space-y-4">
                 <div>
                   {!forStrategyDetail && <h2 className="text-lg font-semibold text-gray-900 mb-1">Reportable Segment Overview</h2>}
@@ -770,7 +804,7 @@ export default function SegmentPage() {
               const dynamicSources: { source: string; reference: string }[] = hardcodedSources.length > 0
                 ? hardcodedSources
                 : [
-                    ...(divisionKpis.length > 0 ? [{ source: `${division.name} KPI Tracking`, reference: `${divisionKpis.length} KPIs monitored — performance metrics, targets, and trend analysis` }] : []),
+                    ...(divisionKpis.length > 0 ? [{ source: `${division.name} KPI Tracking`, reference: `${divisionKpis.length} KPI records — reported measures, targets when published, and explicit data gaps` }] : []),
                     ...(divisionOkrs.length > 0 ? [{ source: `${division.name} OKR Framework`, reference: `${divisionOkrs.length} strategic objectives with key results tracking` }] : []),
                     ...(segmentProjects.length > 0 ? [{ source: `${division.name} Project Portfolio`, reference: `${segmentProjects.length} active projects — status, milestones, and resource data` }] : []),
                     ...(division.description ? [{
@@ -847,7 +881,7 @@ export default function SegmentPage() {
                       Strategic Objectives (OKRs)
                     </CardTitle>
                     <CardDescription className="text-blue-700">
-                      {divisionOkrs.length} objectives driving {divisionKpis.length} measurable KPIs
+                      {divisionOkrs.length} objectives linked to {divisionKpis.length} KPI records
                     </CardDescription>
                   </CardHeader>
                 </Card>

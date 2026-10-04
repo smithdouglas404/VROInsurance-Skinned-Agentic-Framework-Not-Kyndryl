@@ -2309,6 +2309,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               target: k.target2025 ?? '',
               trend: k.trend ?? 'stable',
               category: k.status ?? 'on-track',
+              source: k.source,
             })),
             // Endpoint contract: each OKR carries an array of KR objects with
             // a populated `result` string (and progress/target/unit metadata).
@@ -4800,6 +4801,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
               unit: k.unit,
               trend: k.trend,
               status: k.status,
+              source: k.source,
             })),
             // Endpoint contract: each OKR's `keyResults` is `string[]` for
             // BOTH plain-text rows and JSON object-array rows. Locked in by
@@ -4850,6 +4852,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           unit: k.unit,
           trend: k.trend,
           status: k.status,
+          source: k.source,
         })),
         // Same endpoint contract as /api/segments — `keyResults: string[]`
         // for both KR storage shapes. Locked in by tests/keyResults.test.ts.

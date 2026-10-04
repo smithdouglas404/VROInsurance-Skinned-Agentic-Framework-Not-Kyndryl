@@ -389,16 +389,19 @@ export function getGovernanceItemsFromRiskData(mode: DataMode, data: AgentDashbo
 
 export function getRiskMetricsFromDivisions(mode: DataMode, data: AgentDashboardData) {
   const allDivRisks = data.divisions.flatMap(d => d.risks);
+  const unassessedRisks = allDivRisks.filter(r => r.level.toLowerCase() === 'not-assessed');
+  const assessedDivRisks = allDivRisks.filter(r => r.level.toLowerCase() !== 'not-assessed');
   const allProjectRisks = data.risks;
-  const combinedCount = allDivRisks.length + allProjectRisks.length;
-  const highRisks = allDivRisks.filter(r => r.level === 'high').length + allProjectRisks.filter(r => r.severity === 'high' || r.severity === 'critical').length;
-  const mediumRisks = allDivRisks.filter(r => r.level === 'medium').length + allProjectRisks.filter(r => r.severity === 'medium').length;
+  const combinedCount = assessedDivRisks.length + allProjectRisks.length;
+  const highRisks = assessedDivRisks.filter(r => r.level.toLowerCase() === 'high').length + allProjectRisks.filter(r => r.severity === 'high' || r.severity === 'critical').length;
+  const mediumRisks = assessedDivRisks.filter(r => r.level.toLowerCase() === 'medium').length + allProjectRisks.filter(r => r.severity === 'medium').length;
   const lowRisks = combinedCount - highRisks - mediumRisks;
 
   const baseCompliance = 100 - (highRisks * 3 + mediumRisks * 1);
 
   return {
     total: combinedCount,
+    unassessed: unassessedRisks.length,
     high: highRisks,
     medium: mediumRisks,
     low: lowRisks,

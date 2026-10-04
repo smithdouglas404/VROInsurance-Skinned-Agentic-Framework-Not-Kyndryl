@@ -41,6 +41,8 @@ export const PROFIT_PROVENANCE: UnverifiedRecordProvenance = {
 };
 
 const PRUDENTIAL_SEGMENT_INCOME_SOURCE = "Prudential Financial, Inc. 2025 Annual Report, printed p.18";
+export const ALLIANZ_FY2025_PROFIT_SOURCE_MARKER =
+  "Verified Allianz FY2025 segment operating-profit source: FY2024/FY2025 reportable-segment results.";
 
 export const CLIMATE_PROVENANCE: UnverifiedRecordProvenance = {
   status: "unverified",
@@ -62,7 +64,34 @@ export function discloseRecordedProfits<T extends { description?: string | null 
       },
     };
   }
+  if (description.includes(ALLIANZ_FY2025_PROFIT_SOURCE_MARKER)) {
+    return {
+      ...record,
+      profitProvenance: {
+        status: "verified",
+        disclosure: "Source-backed operating profit (loss), reported in EUR millions for FY2024 and FY2025.",
+        source: "Allianz Group Annual Report 2025 and FY2025 Financial Supplement, reportable-segment results",
+      },
+    };
+  }
   return { ...record, profitProvenance: { ...PROFIT_PROVENANCE } };
+}
+
+export function hasExplicitUndisclosedOperatingProfitDisclosure(kpi: {
+  name?: string | null;
+  status?: string | null;
+  source?: string | null;
+  value2023?: string | number | null;
+  value2024?: string | number | null;
+}): boolean {
+  const source = (kpi.source ?? "").toLowerCase();
+  const unavailable = (value: string | number | null | undefined) =>
+    value === "—" || value === "-";
+  return (kpi.name ?? "").toLowerCase().includes("operating profit")
+    && (kpi.status ?? "").toLowerCase() === "not-disclosed"
+    && unavailable(kpi.value2023)
+    && unavailable(kpi.value2024)
+    && /no separately attributed .*row|no separate .*row/.test(source);
 }
 
 export function discloseRecordedClimate<T>(record: T): T & { provenance: UnverifiedRecordProvenance } {

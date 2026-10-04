@@ -10,6 +10,7 @@ import {
   programIncrements, sprints, vroMetrics, notifications, agentTaskQueue, agentActivityLog,
   risks, capabilities, researchJobs, uploadedDocumentFiles, businessCases,
 } from "@shared/schema";
+import { hasExplicitUndisclosedOperatingProfitDisclosure } from "@shared/dataProvenance";
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
 import { serializeKeyResults, parseKeyResults, formatKeyResult, buildModeledDivisionPlanningOkr } from './keyResults';
@@ -5725,7 +5726,9 @@ function makeIssueId(cat: string, entity: string, field: string): string {
 // pure noise. Only expect a forward target on a KPI that is NOT such a row.
 export function kpiTargetIsExpected(kpi: { source?: string | null }): boolean {
   const src = (kpi.source || "").trim().toLowerCase();
-  return src !== "grounded-10k";
+  return src !== "grounded-10k"
+    && !src.includes("allianz group annual report 2025")
+    && !src.includes("allianz fy2025 financial supplement");
 }
 
 export async function runDataQualityAudit(configId: string): Promise<DataQualityAudit> {
@@ -5775,18 +5778,26 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
   check("company", "warning", "industry", companyName, config.industry, `Industry classification is missing`, `Confirm the industry for ${companyName}`);
   check("company", "info", "ticker", companyName, config.ticker, `Stock ticker is not set`, `Research the stock ticker for ${companyName}, if publicly traded`);
 
+  const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
+  const divisionsWithDisclosedProfitGap = new Set(
+    kpiRows.filter(hasExplicitUndisclosedOperatingProfitDisclosure).map(kpi => kpi.divisionId),
+  );
   const divRows = await db.select().from(divisions).where(eq(divisions.configId, configId));
   for (const div of divRows) {
     check("division", "critical", "name", div.name, div.name, `Division has no name`, `Provide a proper name for this division`, div.id);
     totalChecks++;
     if (div.profit2024 === null || div.profit2024 === undefined || div.profit2024 === 0) {
-      issues.push({
-        id: makeIssueId("division", div.name, "profit2024"),
-        category: "division", severity: "critical", field: "profit2024", entityName: div.name, entityId: div.id,
-        currentValue: div.profit2024 === null || div.profit2024 === undefined ? "(empty)" : String(div.profit2024),
-        description: `${div.name} has no revenue/profit data`,
-        suggestedAction: `Research the revenue or profit for the ${div.name} division (in $M)`,
-      });
+      if (divisionsWithDisclosedProfitGap.has(div.id)) {
+        passedChecks++;
+      } else {
+        issues.push({
+          id: makeIssueId("division", div.name, "profit2024"),
+          category: "division", severity: "critical", field: "profit2024", entityName: div.name, entityId: div.id,
+          currentValue: div.profit2024 === null || div.profit2024 === undefined ? "(empty)" : String(div.profit2024),
+          description: `${div.name} has no revenue/profit data`,
+          suggestedAction: `Research the revenue or profit for the ${div.name} division (in $M)`,
+        });
+      }
     } else { passedChecks++; }
     check("division", "warning", "ceo", div.name, div.ceo, `${div.name} has no division head assigned`, `Research who leads the ${div.name} division`, div.id);
     check("division", "warning", "description", div.name, div.description, `${div.name} has no description`, `Add a description for the ${div.name} division`, div.id);
@@ -5829,7 +5840,6 @@ export async function runDataQualityAudit(configId: string): Promise<DataQuality
     check("financial", "info", "npv", projName, fin.npv, `${projName} has no NPV calculated`, `Calculate the NPV for "${projName}"`, fin.id);
   }
 
-  const kpiRows = await db.select().from(divisionKpis).where(eq(divisionKpis.configId, configId));
   if (kpiRows.length === 0) {
     totalChecks++;
     issues.push({

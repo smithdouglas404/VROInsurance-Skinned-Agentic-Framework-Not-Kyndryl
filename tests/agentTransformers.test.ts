@@ -179,6 +179,22 @@ test('getRiskMetricsFromDivisions: high+medium+low === total', () => {
   }
 });
 
+test('getRiskMetricsFromDivisions: unassessed divisions are not counted as low-risk findings', () => {
+  const data = makeData();
+  const baseline = getRiskMetricsFromDivisions('VRO', data);
+  data.divisions[0].risks.push({
+    type: 'Division risk assessment disclosure',
+    level: 'not-assessed',
+    description: 'No division-specific assessment was located.',
+    mitigation: 'Request an owner review.',
+  });
+
+  const metrics = getRiskMetricsFromDivisions('VRO', data);
+  assert.equal(metrics.total, baseline.total);
+  assert.equal(metrics.low, baseline.low);
+  assert.equal(metrics.unassessed, 1);
+});
+
 test('getRiskMetricsFromDivisions: complianceScore stays in [0,100]', () => {
   const data = makeData();
   for (const mode of ['VRO', 'PMO'] as const) {
