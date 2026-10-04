@@ -136,6 +136,18 @@ export function useDivision(id: string) {
   });
 }
 
+export function useDivisionKpis(id: string) {
+  return useQuery<DivisionKpi[]>({
+    queryKey: ["/api/divisions", id, "kpis"],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/divisions/${encodeURIComponent(id)}/kpis`);
+      const rows: DivisionKpi[] = await response.json();
+      return rows.map(discloseLegacyKpi);
+    },
+    enabled: !!id,
+  });
+}
+
 export function useFullDivision(id: string) {
   return useQuery<FullDivision>({
     queryKey: ["/api/divisions", id, "full"],

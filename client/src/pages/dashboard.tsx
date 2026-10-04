@@ -30,10 +30,11 @@ import { AgentCommandCenterRedesigned } from "@/components/agent-first/AgentComm
 import { AgentSidebar } from "@/components/AgentSidebar";
 import { CrossAgentCollaboration } from "@/components/CrossAgentCollaboration";
 import { Scenario, scenarios as defaultScenarios, lgAnnualReportData as defaultLgAnnualReportData } from "@/lib/scenarios";
-import { useDivisions } from "@/hooks/useCompanyData";
+import { useDivisionKpis, useDivisions } from "@/hooks/useCompanyData";
 import { useDemoMode, useToggleDemoMode } from "@/hooks/useAppConfig";
 import { formatMoney, formatFinancial, formatPercent, hasFinancialData } from "@/lib/formatters";
 import { resolveDivisionProfitPeriods } from "@shared/divisionProfitPeriods";
+import { getReportedAustraliaProfitSubset } from "@shared/divisionFinancialDisclosure";
 import { colors } from "@/lib/designTokens";
 import { Leaf, Shield, Sparkles, Building, ChevronRight, Bot } from "lucide-react";
 import { DrillDownDrawer } from "@/components/DrillDownDrawer";
@@ -177,6 +178,9 @@ function DashboardContent() {
   
   // Fetch divisions from API (DB-backed)
   const { data: divisions = [], isLoading: divisionsLoading } = useDivisions();
+  const apacPropertyCasualty = divisions.find((division) => division.name === "Asia Pacific (Property-Casualty)");
+  const { data: apacDivisionKpis = [] } = useDivisionKpis(apacPropertyCasualty?.id ?? "");
+  const australiaProfitSubset = getReportedAustraliaProfitSubset(apacDivisionKpis);
   const { data: aiAlerts = [] } = useAIAlerts();
   const { data: dashboardEnrichedProjects = [] } = useEnrichedProjects();
   const { data: climateData } = useClimateData();
@@ -559,7 +563,46 @@ function DashboardContent() {
                                   </Badge>
                                 ) : null}
                               </>
-                            ) : (
+                              ) : segment.name === "Asia Pacific (Property-Casualty)" ? (
+                                <>
+                                  <p className="text-sm font-medium" style={{ color: segment.color || '#333' }}>
+                                    APAC-wide adjusted operating income not separately reported
+                                  </p>
+                                  {australiaProfitSubset ? (
+                                    <div className="mt-1 rounded bg-slate-50 px-2 py-1.5">
+                                      <p className="text-base font-bold leading-tight" style={{ color: segment.color || '#333' }}>
+                                        {formatFinancial(australiaProfitSubset.currentProfit)}
+                                      </p>
+                                      <p className="text-[10px] text-emerald-700">
+                                        FY{australiaProfitSubset.currentYear} operating profit · Australia only
+                                      </p>
+                                      <p className="text-[10px] text-gray-600">
+                                        FY{australiaProfitSubset.priorYear}: {formatFinancial(australiaProfitSubset.priorProfit)} · not an APAC total
+                                      </p>
+                                      {australiaProfitSubset.sourceUrl ? (
+                                        <a
+                                          href={australiaProfitSubset.sourceUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="text-[10px] text-blue-700 underline underline-offset-2"
+                                          title={australiaProfitSubset.source}
+                                          onClick={(event) => event.stopPropagation()}
+                                          onKeyDown={(event) => event.stopPropagation()}
+                                        >
+                                          FY2025 Financial Supplement · Australia row
+                                        </a>
+                                      ) : (
+                                        <p className="text-[10px] text-gray-500" title={australiaProfitSubset.source}>
+                                          FY2025 Financial Supplement · Australia row
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <p className="text-[10px] text-gray-500">No separately scoped Australia figure is available.</p>
+                                  )}
+                                  <p className="mt-1 text-xs font-medium" style={{ color: segment.color || '#333' }}>View Details</p>
+                                </>
+                              ) : (
                               <p className="text-sm font-medium" style={{ color: segment.color || '#333' }}>View Details</p>
                               );
                             })()}
