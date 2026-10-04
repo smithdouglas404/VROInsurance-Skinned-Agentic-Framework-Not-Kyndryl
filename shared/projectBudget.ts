@@ -104,9 +104,23 @@ export function aggregateAtRiskEpicBudgets(epics: { id?: string; status?: unknow
   return { amount: budgetSummary.totalBudget, count: atRisk.length, budgetSummary };
 }
 
-export function formatBudgetAggregate(aggregate: ReturnType<typeof aggregateProjectBudgets>, field: "total" | "spent" = "total"): string {
+export function formatBudgetAggregate(
+  aggregate: ReturnType<typeof aggregateProjectBudgets>,
+  field: "total" | "spent" = "total",
+  options: { compactCurrency?: boolean } = {},
+): string {
   const groups = Object.entries(aggregate.byCurrency).map(([currency, values]) =>
-    `${currency} ${values[field] === null ? "not recorded" : values[field]!.toLocaleString("en-US", { maximumFractionDigits: 2 })} (${values[field === "total" ? "totalCount" : "spentCount"]}/${aggregate.totalRecords} records)`);
+    `${values[field] === null
+      ? `${currency} not recorded`
+      : options.compactCurrency
+        ? `${new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency,
+          notation: "compact",
+          maximumFractionDigits: 1,
+          minimumFractionDigits: 0,
+        }).format(values[field]!)}`
+        : `${currency} ${values[field]!.toLocaleString("en-US", { maximumFractionDigits: 2 })}`} (${values[field === "total" ? "totalCount" : "spentCount"]}/${aggregate.totalRecords} records)`);
   return `${groups.join("; ") || "Not recorded"}${aggregate.excluded.length ? `; ${aggregate.excluded.length} records excluded or incomplete (unknown units or amounts)` : ""}`;
 }
 

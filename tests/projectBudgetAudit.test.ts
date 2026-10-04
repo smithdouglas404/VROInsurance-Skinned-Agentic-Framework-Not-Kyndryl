@@ -33,6 +33,20 @@ test("explicit scales normalize; different currencies are grouped, never convert
   assert.equal(summary.totalBudget, null);
 });
 
+test("value-stream budget formatting compacts normalized USD without changing stored amounts or currency", () => {
+  const summary = aggregateProjectBudgets([
+    { budgetTotal: "434", budgetSpent: "120", budgetUnit: "USD millions" },
+    { budgetTotal: "2", budgetSpent: "1", budgetUnit: "million EUR" },
+  ]);
+
+  assert.equal(formatBudgetAggregate(summary), "USD 434,000,000 (1/2 records); EUR 2,000,000 (1/2 records)");
+  assert.equal(
+    formatBudgetAggregate(summary, "total", { compactCurrency: true }),
+    "$434M (1/2 records); €2M (1/2 records)",
+  );
+  assert.equal(summary.byCurrency.USD.total, 434_000_000);
+});
+
 test("missing spending is not zero; zero and incomplete pair coverage are explicit", () => {
   const summary = aggregateProjectBudgets([
     { id: "missing", budgetTotal: "4", budgetSpent: null, budgetUnit: "$m" },

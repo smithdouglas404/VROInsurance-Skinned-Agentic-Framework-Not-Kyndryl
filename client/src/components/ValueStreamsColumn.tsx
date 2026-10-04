@@ -190,7 +190,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
             Budget
           </div>
           <p className="text-xs leading-snug break-words font-semibold text-slate-800" data-testid={`vs-budget-${vs.id}`}>
-            {budgetSummary ? formatBudgetAggregate(budgetSummary) : "Not recorded"}
+            {budgetSummary ? formatBudgetAggregate(budgetSummary, "total", { compactCurrency: true }) : "Not recorded"}
           </p>
         </div>
         <div className="p-1.5 rounded bg-slate-50 border border-slate-200">
