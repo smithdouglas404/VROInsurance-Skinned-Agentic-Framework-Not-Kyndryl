@@ -9,6 +9,7 @@ import { db } from "./db";
 import {
   whiteLabelConfigs,
   divisions,
+  divisionOkrs,
   projects,
   portfolios,
   valueStreams,
@@ -22,7 +23,17 @@ import {
   tasks,
   sprints,
   dependencies,
+  risks,
+  projectMetrics,
+  interventions,
 } from "@shared/schema";
+import {
+  buildModeledProjectPredictabilityMetric,
+  buildPendingProjectRisk,
+  labelInterventionScopeGap,
+  scopedDivisionDeliveryIds,
+} from "./deliverySafetyModels";
+import { buildModeledDivisionPlanningOkr, formatKeyResult, parseKeyResults, serializeKeyResults } from "./keyResults";
 
 type Counts = Record<string, number>;
 
@@ -82,6 +93,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       tasksInserted: 0,
       tasksUpdated: 0,
       dependenciesRepaired: 0,
+      divisionOkrsNormalized: 0,
     };
 
     const configRows = await tx
@@ -108,6 +120,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       taskRows,
       sprintRowsInitial,
       dependencyRows,
+      riskRowsInitial,
     ] = await Promise.all([
       tx.select().from(divisions).where(eq(divisions.configId, configId)),
       tx.select().from(projects).where(eq(projects.configId, configId)),
@@ -123,6 +136,7 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       tx.select().from(tasks).where(eq(tasks.configId, configId)),
       tx.select().from(sprints).where(eq(sprints.configId, configId)),
       tx.select().from(dependencies).where(eq(dependencies.configId, configId)),
+      tx.select().from(risks).where(eq(risks.configId, configId)),
     ]);
 
     const divisionIds = new Set(divisionRows.map((row) => row.id));
@@ -161,6 +175,9 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (row.epicId) rejectForeign("capabilities", row.id, "epic_id", row.epicId, epicIdsInitial);
       if (row.valueStreamId) rejectForeign("capabilities", row.id, "value_stream_id", row.valueStreamId, valueStreamIds);
     }
+    for (const row of riskRowsInitial) {
+      if (row.projectId) rejectForeign("risks", row.id, "project_id", row.projectId, projectIds);
+    }
     for (const row of featureRows) rejectForeign("features", row.id, "project_id", row.projectId, projectIds);
     for (const row of storyRows) {
       rejectForeign("stories", row.id, "feature_id", row.featureId, featureIds);
@@ -190,6 +207,91 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
     const featureById = new Map(featureRows.map((row) => [row.id, row]));
     const projectById = new Map(projectRows.map((row) => [row.id, row]));
     const now = new Date();
+
+    // Projects may legitimately be anchored to a parent division when the
+    // source report does not identify a child segment. Keep that attribution;
+    // add the exact tenant-scoped SAFe chain the validator expects instead of
+    // silently moving the project into an unrelated child division.
+    const projectDivisionIds = [...new Set(projectRows.map((row) => row.divisionId).filter((id): id is string => Boolean(id)))].sort();
+    for (const divisionId of projectDivisionIds) {
+      const ids = scopedDivisionDeliveryIds(configId, divisionId);
+      const existingStream = valueStreamById.get(ids.valueStreamId);
+      if (existingStream?.portfolioId && portfolioIds.has(existingStream.portfolioId)) continue;
+      if (existingStream?.portfolioId && !portfolioIds.has(existingStream.portfolioId)) {
+        throw new Error(`Foreign-tenant portfolio reference blocked: value_streams.portfolio_id on ${existingStream.id}`);
+      }
+
+      const division = divisionRows.find((row) => row.id === divisionId);
+      const project = projectRows.find((row) => row.divisionId === divisionId);
+      const portfolioId = [
+        project?.portfolioId,
+        division?.portfolioId,
+        portfolioRows[0]?.id,
+      ].find((id): id is string => Boolean(id && portfolioIds.has(id)));
+      if (!portfolioId) {
+        throw new Error(`No tenant portfolio available for project division ${divisionId}`);
+      }
+
+      const streamValues = {
+        id: ids.valueStreamId,
+        configId,
+        portfolioId,
+        name: `Modeled division delivery stream — ${division?.name ?? divisionId}`,
+        description: `Tenant-scoped planning stream for projects attributed to ${division?.name ?? divisionId}. The source did not identify a separate value-stream name.`,
+        type: "operational",
+        owner: "Owner to confirm",
+      };
+      const [stream] = existingStream
+        ? await tx.update(valueStreams).set({ portfolioId, description: streamValues.description })
+            .where(and(eq(valueStreams.id, ids.valueStreamId), eq(valueStreams.configId, configId))).returning()
+        : await tx.insert(valueStreams).values(streamValues).onConflictDoNothing().returning();
+      if (!stream || stream.configId !== configId || stream.portfolioId !== portfolioId) {
+        throw new Error(`Tenant-scoped value stream could not be safely reconciled for division ${divisionId}`);
+      }
+      if (!valueStreamById.has(stream.id)) valueStreamRows.push(stream);
+      valueStreamById.set(stream.id, stream);
+      valueStreamIds.add(stream.id);
+
+      let art = artById.get(ids.artId);
+      if (!art) {
+        const [inserted] = await tx.insert(arts).values({
+          id: ids.artId,
+          configId,
+          valueStreamId: stream.id,
+          portfolioId,
+          name: `Modeled delivery ART — ${division?.name ?? divisionId}`,
+          description: "Planning hierarchy for projects assigned to this division; ART ownership and capacity need confirmation.",
+          status: "active",
+        }).onConflictDoNothing().returning();
+        art = inserted ?? (await tx.select().from(arts).where(and(eq(arts.id, ids.artId), eq(arts.configId, configId))))[0];
+      }
+      if (!art || art.configId !== configId || art.valueStreamId !== stream.id || art.portfolioId !== portfolioId) {
+        throw new Error(`Tenant-scoped ART could not be safely reconciled for division ${divisionId}`);
+      }
+      if (!artById.has(art.id)) artRows.push(art);
+      artById.set(art.id, art);
+      artIds.add(art.id);
+
+      let team = teamById.get(ids.teamId);
+      if (!team) {
+        const [inserted] = await tx.insert(teams).values({
+          id: ids.teamId,
+          configId,
+          artId: art.id,
+          name: `Modeled delivery team — ${division?.name ?? divisionId}`,
+          description: "Planning hierarchy link; team membership and ownership require confirmation.",
+          type: "feature",
+          status: "active",
+        }).onConflictDoNothing().returning();
+        team = inserted ?? (await tx.select().from(teams).where(and(eq(teams.id, ids.teamId), eq(teams.configId, configId))))[0];
+      }
+      if (!team || team.configId !== configId || team.artId !== art.id) {
+        throw new Error(`Tenant-scoped team could not be safely reconciled for division ${divisionId}`);
+      }
+      if (!teamById.has(team.id)) teamRows.push(team);
+      teamById.set(team.id, team);
+      teamIds.add(team.id);
+    }
 
     // Research can return fewer increments than trains. Give every train a
     // valid planning window before assigning its projects, teams and sprints.
@@ -390,6 +492,11 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       const roi = asNumber(project?.expectedRoi, numberFor(`${epic.id}:roi`, 12, 30));
       const progress = asNumber(epic.progress, progressFor(project?.status, epic.id));
       const set: Partial<typeof epics.$inferInsert> = {};
+      if (project) {
+        const hierarchy = completeHierarchy(project);
+        if (epic.portfolioId !== hierarchy.portfolioId) set.portfolioId = hierarchy.portfolioId;
+        if (epic.valueStreamId !== hierarchy.valueStreamId) set.valueStreamId = hierarchy.valueStreamId;
+      }
       if (blank(epic.description)) set.description = modeledDescription(epic.name, "coordinate the associated portfolio outcome");
       if (blank(epic.owner)) set.owner = "Portfolio Product Management";
       if (blank(epic.hypothesis)) set.hypothesis = `If ${epic.name} is delivered in validated increments, then value can be tested sooner while limiting implementation risk.`;
@@ -405,6 +512,90 @@ export async function ensureTenantDeliveryCompleteness(configId: string): Promis
       if (Object.keys(set).length) {
         await tx.update(epics).set(set).where(and(eq(epics.id, epic.id), eq(epics.configId, configId)));
         result.epicsUpdated++;
+      }
+    }
+
+    const projectRiskIds = new Set(
+      riskRowsInitial
+        .filter((risk) =>
+          !blank(risk.name) &&
+          !blank(risk.probability) &&
+          !blank(risk.impact) &&
+          !blank(risk.status) &&
+          !blank(risk.mitigation) &&
+          !blank(risk.owner)
+        )
+        .map((risk) => risk.projectId),
+    );
+    const riskStatuses = new Set(["active", "at-risk", "delayed", "planning", "in-progress", "implementing"]);
+    for (const project of projectRows) {
+      if (!riskStatuses.has((project.status ?? "").toLowerCase()) || projectRiskIds.has(project.id)) continue;
+      const pendingRisk = buildPendingProjectRisk(configId, project.id, project.name);
+      const [inserted] = await tx.insert(risks).values(pendingRisk).onConflictDoNothing().returning();
+      if (inserted) {
+        riskRowsInitial.push(inserted);
+        projectRiskIds.add(project.id);
+        result.risksInserted = (result.risksInserted ?? 0) + 1;
+      }
+    }
+
+    const existingProjectMetrics = await tx
+      .select({ projectId: projectMetrics.projectId })
+      .from(projectMetrics)
+      .where(eq(projectMetrics.configId, configId));
+    const metricProjectIds = new Set(existingProjectMetrics.map((row) => row.projectId));
+    for (const project of projectRows) {
+      if (metricProjectIds.has(project.id)) continue;
+      const metric = buildModeledProjectPredictabilityMetric(
+        configId,
+        project.id,
+        project.name,
+        progressFor(project.status, `${project.id}:modeled-predictability`),
+      );
+      const [inserted] = await tx.insert(projectMetrics).values(metric).onConflictDoNothing().returning();
+      if (inserted) {
+        metricProjectIds.add(project.id);
+        result.projectMetricsInserted = (result.projectMetricsInserted ?? 0) + 1;
+      }
+    }
+
+    const divisionOkrRows = await tx.select().from(divisionOkrs).where(eq(divisionOkrs.configId, configId));
+    const divisionNames = new Map(divisionRows.map((division) => [division.id, division.name]));
+    for (const okr of divisionOkrRows) {
+      const hasGeneratedPlaceholder = parseKeyResults(okr.keyResults)
+        .some((item) => /\btarget\s+tbd\b/i.test(formatKeyResult(item)));
+      if (!hasGeneratedPlaceholder) continue;
+
+      const divisionName = divisionNames.get(okr.divisionId);
+      if (!divisionName) {
+        throw new Error(`Cannot normalize division OKR ${okr.id}: its division is outside tenant ${configId}`);
+      }
+      const plan = buildModeledDivisionPlanningOkr(divisionName);
+      const generatedObjective = /^Accelerate .+ transformation and operational excellence$/i
+        .test(okr.objective.trim());
+      const genericOwner = !okr.owner || /^(division head|business unit lead|division sponsor to confirm)$/i
+        .test(okr.owner.trim());
+      await tx.update(divisionOkrs).set({
+        objective: generatedObjective ? plan.objective : okr.objective,
+        keyResults: serializeKeyResults(plan.keyResults),
+        owner: genericOwner ? plan.owner : okr.owner,
+        dueDate: generatedObjective ? null : okr.dueDate,
+      }).where(and(eq(divisionOkrs.id, okr.id), eq(divisionOkrs.configId, configId)));
+      result.divisionOkrsNormalized = (result.divisionOkrsNormalized ?? 0) + 1;
+    }
+
+    const interventionRows = await tx.select().from(interventions).where(eq(interventions.configId, configId));
+    for (const intervention of interventionRows) {
+      if (intervention.projectId) {
+        rejectForeign("interventions", intervention.id, "project_id", intervention.projectId, projectIds);
+        continue;
+      }
+      const description = labelInterventionScopeGap(intervention.description);
+      if (description !== intervention.description) {
+        await tx.update(interventions)
+          .set({ description })
+          .where(and(eq(interventions.id, intervention.id), eq(interventions.configId, configId)));
+        result.interventionsScopeLabeled = (result.interventionsScopeLabeled ?? 0) + 1;
       }
     }
 

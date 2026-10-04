@@ -76,6 +76,42 @@ export interface CanonicalKeyResult {
   progressReported?: boolean;
 }
 
+export function buildModeledDivisionPlanningOkr(divisionName: string) {
+  const source =
+    "Modeled planning control only—not a reported business outcome. Current progress is unmeasured, not zero; proposed targets require division-sponsor approval.";
+  return {
+    objective: `Proposed planning objective: establish evidence-backed priorities for ${divisionName} without inferring reported performance.`,
+    owner: "Division sponsor to confirm",
+    dueDate: null,
+    keyResults: [
+      {
+        result: `Modeled planning measure: validate at least 3 source-backed KPIs for ${divisionName}; proposed target requires approval.`,
+        progress: 0,
+        progressReported: false,
+        target: 3,
+        unit: "KPIs",
+        source,
+      },
+      {
+        result: `Modeled planning measure: complete one documented, sponsor-reviewed risk assessment for ${divisionName}; proposed target requires approval.`,
+        progress: 0,
+        progressReported: false,
+        target: 1,
+        unit: "risk review",
+        source,
+      },
+      {
+        result: `Modeled planning measure: complete four evidence-backed quarterly strategy reviews for ${divisionName}; proposed target requires approval.`,
+        progress: 0,
+        progressReported: false,
+        target: 4,
+        unit: "reviews per year",
+        source,
+      },
+    ],
+  };
+}
+
 // Accepts any of the historical shapes (string[], object[], stringified JSON,
 // plain semicolon/newline text, null/undefined) and returns canonical objects.
 // Missing fields are defaulted (progress=0, target='', unit=''). This is the

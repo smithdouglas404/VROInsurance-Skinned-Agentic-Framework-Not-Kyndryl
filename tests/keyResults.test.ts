@@ -17,8 +17,10 @@ import {
   mapOkrForDashboard,
   toCanonicalKeyResults,
   serializeKeyResults,
+  buildModeledDivisionPlanningOkr,
   type OkrRow,
 } from '../server/keyResults.ts';
+import { parseSegmentKeyResults } from '../client/src/lib/segmentKeyResults.ts';
 
 // ---------------------------------------------------------------------------
 // parseKeyResults & formatKeyResult — building blocks
@@ -81,6 +83,24 @@ test('formatKeyResult: never returns "[object Object]" for unknown shapes', () =
   const out = formatKeyResult({ foo: 'bar' });
   assert.notEqual(out, '[object Object]');
   assert.equal(out, '{"foo":"bar"}');
+});
+
+test('modeled division OKRs disclose unmeasured status in the dashboard and preserve proposed targets', () => {
+  const plan = buildModeledDivisionPlanningOkr('Asia Pacific Property-Casualty');
+  const roundTripped = parseSegmentKeyResults(serializeKeyResults(plan.keyResults));
+
+  assert.match(plan.objective, /^Proposed planning objective:/);
+  assert.equal(plan.owner, 'Division sponsor to confirm');
+  assert.equal(plan.dueDate, null);
+  assert.equal(roundTripped.length, 3);
+  assert.deepEqual(roundTripped.map((kr) => kr.target), [3, 1, 4]);
+  for (const kr of roundTripped) {
+    assert.equal(kr.progress, null, 'an unmeasured modeled zero must not display as actual progress');
+    assert.match(kr.result, /Modeled planning measure/);
+    assert.match(kr.source || '', /not a reported business outcome/i);
+    assert.match(kr.source || '', /require division-sponsor approval/i);
+  }
+  assert.ok(!roundTripped.some((kr) => /target\s+tbd/i.test(kr.result)));
 });
 
 // ---------------------------------------------------------------------------

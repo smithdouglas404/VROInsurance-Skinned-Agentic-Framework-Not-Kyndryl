@@ -12,7 +12,7 @@ import {
 } from "@shared/schema";
 import { eq, sql, like, and } from "drizzle-orm";
 import { invalidateConfigCache, getServerCurrencySymbol, getCurrencySymbolForCode } from './storage';
-import { serializeKeyResults, parseKeyResults, formatKeyResult } from './keyResults';
+import { serializeKeyResults, parseKeyResults, formatKeyResult, buildModeledDivisionPlanningOkr } from './keyResults';
 import { z } from "zod";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import type { XaiProvider } from "@ai-sdk/xai";
@@ -4007,17 +4007,14 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
           okrCount++;
         }
       } else {
+        const proposedPlan = buildModeledDivisionPlanningOkr(div.name);
         await tx.insert(divisionOkrs).values({
           configId,
           divisionId: scopedDivId,
-          objective: `Accelerate ${div.name} transformation and operational excellence`,
-          keyResults: serializeKeyResults([
-            `Improve ${div.name} operating margin by target TBD`,
-            `Achieve ${div.name} digital adoption rate of target TBD`,
-            `Reduce ${div.name} operational risk incidents by target TBD`,
-          ]),
-          owner: div.head || "Division Head",
-          dueDate: "2025-12-31",
+          objective: proposedPlan.objective,
+          keyResults: serializeKeyResults(proposedPlan.keyResults),
+          owner: div.head || proposedPlan.owner,
+          dueDate: proposedPlan.dueDate,
         });
         okrCount++;
       }

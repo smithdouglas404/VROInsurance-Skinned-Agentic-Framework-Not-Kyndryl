@@ -33,3 +33,4 @@
 - [Access policy](auth-access-policy.md) — public white-label access stays narrow; client data is tenant-scoped and unrelated admin authority remains restricted.
 - [KPI approval evidence](kpi-approval-evidence.md) — a target edit audit is not independent sponsor approval; never reconstruct missing historical evidence or actors.
 - [Prudential segment profit](prudential-segment-profit.md) — use segment adjusted operating income before taxes (non-GAAP); reconcile Corporate and Other before comparing segment totals.
+- [Modeled planning progress](modeled-planning-progress.md) — proposed targets need explicit provenance; unmeasured progress must not render as an actual zero.

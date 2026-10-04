@@ -4,6 +4,7 @@ import { whiteLabelConfigs, uploadedDocumentFiles } from "@shared/schema";
 import { mkdir, writeFile } from "node:fs/promises";
 import { analyzeUploadedDocuments, applyWhiteLabel, completeDocumentResearch } from "./whiteLabelWizard";
 import { extractGroundedFacts, saveGroundedFacts, getGroundedFacts, overrideConfigWithGroundedFacts } from "./documentGrounding";
+import { buildGroundedPlanningCompanyOkrs } from "./companyPlanningOkrs";
 
 // Operator recovery path, not the public wizard job queue. Runs inside the
 // existing server, with explicit tenant identity and paid-output checkpoints.
@@ -78,12 +79,10 @@ export async function runSavedDocumentOnboarding(configId: string, expectedCompa
     research = completeDocumentResearch(JSON.parse(current.aiResearchData || "{}"));
     const grounded = await getGroundedFacts(configId);
     if (!research.companyOkrs?.length && grounded?.strategicObjectives?.length) {
-      research.companyOkrs = grounded.strategicObjectives.map(o => ({
-        objective: o.objective, owner: o.owner || research.ceo, priority: "high",
-        fiscalYear: research.fiscalYear, dataSource: "Uploaded annual report",
-        keyResults: o.keyResult ? [{ description: o.keyResult, metricName: o.metric || o.keyResult,
-          currentValue: "", targetValue: "", unit: "", dataSource: "Uploaded annual report" }] : [],
-      }));
+      research.companyOkrs = buildGroundedPlanningCompanyOkrs(
+        grounded.strategicObjectives,
+        research.fiscalYear || "",
+      );
     }
     await db.update(whiteLabelConfigs).set({ aiResearchData: JSON.stringify(research), updatedAt: new Date() })
       .where(eq(whiteLabelConfigs.id, configId));
