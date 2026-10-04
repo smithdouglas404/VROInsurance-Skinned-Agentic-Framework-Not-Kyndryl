@@ -3,10 +3,10 @@ name: Prudential project status spread
 description: Standing guidance for delivery statuses in the active Prudential development portfolio.
 ---
 
-# Prudential project status spread
+# Prudential portfolio coverage
 
-**Rule:** Keep the active Prudential development portfolio from presenting every project as on track. Use the existing delivery indicators to support at-risk statuses, preserve completed and delayed lifecycle states, and do not change metrics or priority just to create visual variety. Restrict portfolio data edits to the active Prudential development tenant.
+**Rule:** Every segment in the active Prudential development portfolio must have at least three projects. Keep project statuses varied based on existing delivery indicators; preserve completed and delayed lifecycle states, and do not change metrics or priority just to create visual variety. Restrict portfolio data edits to the active Prudential development tenant.
 
-**Why:** The user explicitly said the projects cannot all be on track; low predictability, low flow efficiency, and limited milestone completion already distinguish some development projects from healthier work.
+**Why:** The user set both a minimum of three projects per segment and the expectation that the portfolio not show every project as on track. Existing delivery indicators provide evidence for at-risk statuses.
 
-**How to apply:** Before future per-tenant data edits, revalidate the active development config. Match status labels to recorded delivery evidence, and do not alter production or other tenants.
+**How to apply:** Before future per-tenant data edits, revalidate the active development config and count projects within each segment individually. If a segment falls below three, address that gap without modifying production or other tenants. Match status labels to recorded delivery evidence.
