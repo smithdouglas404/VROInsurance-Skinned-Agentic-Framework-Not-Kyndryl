@@ -241,7 +241,13 @@ export function recordMemory(
     memoryStore = memoryStore.slice(0, 500);
   }
   
-  if (memoryType === 'action' && targetType && targetId && targetName) {
+  if (
+    memoryType === 'action' &&
+    targetType &&
+    targetId &&
+    targetName &&
+    options.persistToTenant !== false
+  ) {
     const actionType: ActionType = confidence >= 0.85 ? 'investigate' : 'notify';
     executeAction(
       agentId,
@@ -388,17 +394,6 @@ function runContinuousAgentActivity(): void {
   
   if (rand < 0.5) {
     const vroAction = VRO_MICRO_ACTIONS[Math.floor(Math.random() * VRO_MICRO_ACTIONS.length)];
-    executeAction(
-      'integrated-management',
-      vroAction.action as ActionType,
-      'metric',
-      vroAction.target,
-      vroAction.name,
-      vroAction.reason,
-      70 + Math.floor(Math.random() * 25)
-    );
-    notifyAction('integrated-management', vroAction.action, vroAction.name);
-    
     recordMemory('integrated-management', 'action', 'metric', vroAction.target, vroAction.name, vroAction.reason, 0.8, undefined, { persistToTenant: false });
     
     if (Math.random() < 0.3) {
@@ -421,17 +416,6 @@ function runContinuousAgentActivity(): void {
     const pmoAction = PMO_MICRO_ACTIONS[Math.floor(Math.random() * PMO_MICRO_ACTIONS.length)];
     
     const randomProject = EXPANDED_PMO_PROJECTS[Math.floor(Math.random() * EXPANDED_PMO_PROJECTS.length)];
-    
-    executeAction(
-      'integrated-management',
-      pmoAction.action as ActionType,
-      'project',
-      randomProject.id,
-      randomProject.name,
-      `${pmoAction.reason} for ${randomProject.name}`,
-      70 + Math.floor(Math.random() * 25)
-    );
-    notifyAction('integrated-management', pmoAction.action, randomProject.name);
     
     recordMemory('integrated-management', 'action', 'project', randomProject.id, randomProject.name, pmoAction.reason, 0.8, undefined, { persistToTenant: false });
     

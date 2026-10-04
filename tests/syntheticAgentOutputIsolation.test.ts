@@ -34,6 +34,16 @@ test('background agent demos keep generated memories and patterns local-only', (
     3,
     'both pattern persistence branches and the memory writer must honor the option',
   );
+  assert.match(
+    orchestrator,
+    /memoryType === 'action'[\s\S]*?options\.persistToTenant !== false/,
+    'local-only action memories must not invoke the action engine',
+  );
+  assert.doesNotMatch(
+    continuousActivity,
+    /executeAction\(|notifyAction\(/,
+    'random background activity must not execute actions or issue action notifications',
+  );
   assert.doesNotMatch(
     orchestrator,
     /maybeEmitAgentIntervention|emitAgentIntervention/,
@@ -52,6 +62,21 @@ test('background demo simulation never persists random interventions', () => {
     serverSimulation,
     /\.createIntervention\(/,
     'simulated alerts and self-approved actions must not become tenant records',
+  );
+  assert.doesNotMatch(
+    readSource('../server/index.ts'),
+    /startAgentSimulation/,
+    'the server must not start the tenant-mutating demo simulator automatically',
+  );
+  assert.doesNotMatch(
+    readSource('../client/src/lib/backgroundAgentMonitor.ts'),
+    /scenarioInterval|scheduleNextScenario/,
+    'the monitor must not schedule fake scenarios with legacy project IDs',
+  );
+  assert.doesNotMatch(
+    readSource('../client/src/pages/dashboard.tsx'),
+    /startBackgroundMonitor\(/,
+    'the dashboard must not auto-run demo metric breaches and actions',
   );
 });
 

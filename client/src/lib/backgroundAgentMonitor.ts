@@ -114,7 +114,6 @@ const AGENT_REACTIONS: AgentReaction[] = [
 ];
 
 let monitorInterval: NodeJS.Timeout | null = null;
-let scenarioInterval: NodeJS.Timeout | null = null;
 let isRunning = false;
 let lastChecks: Record<string, { value: number; timestamp: Date }> = {};
 let actionNotificationCallback: ((agentName: string, action: string, target: string, severity: 'critical' | 'warning' | 'info') => void) | null = null;
@@ -131,7 +130,6 @@ const ACTION_SEVERITY: Record<string, 'critical' | 'warning' | 'info'> = {
   'accelerate': 'warning'
 };
 
-const DEMO_SCENARIOS = ['budget-breach', 'critical-project', 'value-at-risk'];
 const AGENT_DISPLAY_NAMES: Record<AgentType, string> = {
   'integrated-management': 'Integrated Management Agent',
   tmo: 'TMO Agent',
@@ -168,26 +166,6 @@ export function notifyAction(agentId: AgentType, actionType: string, targetName:
   }
 }
 
-function getRandomInterval(): number {
-  const minMs = 2 * 60 * 1000;  // 2 minutes
-  const maxMs = 4 * 60 * 1000;  // 4 minutes
-  return minMs + Math.random() * (maxMs - minMs);
-}
-
-function scheduleNextScenario(): void {
-  if (!isRunning) return;
-  
-  const delay = getRandomInterval();
-  scenarioInterval = setTimeout(() => {
-    if (!isRunning) return;
-    
-    const randomScenario = DEMO_SCENARIOS[Math.floor(Math.random() * DEMO_SCENARIOS.length)];
-    triggerDemoScenario(randomScenario);
-    
-    scheduleNextScenario();
-  }, delay);
-}
-
 export function startBackgroundMonitor(intervalMs: number = 10000): void {
   if (isRunning) return;
   
@@ -195,18 +173,12 @@ export function startBackgroundMonitor(intervalMs: number = 10000): void {
   runMonitorCycle();
   
   monitorInterval = setInterval(runMonitorCycle, intervalMs);
-  
-  scheduleNextScenario();
 }
 
 export function stopBackgroundMonitor(): void {
   if (monitorInterval) {
     clearInterval(monitorInterval);
     monitorInterval = null;
-  }
-  if (scenarioInterval) {
-    clearTimeout(scenarioInterval);
-    scenarioInterval = null;
   }
   isRunning = false;
 }

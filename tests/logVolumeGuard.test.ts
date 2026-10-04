@@ -61,8 +61,6 @@ test('agent simulator tick path has no per-tick logging', () => {
 
   // Also guard the per-tick helper functions the tick calls.
   const helpers = [
-    'async function maybeCreateSelfApprovedIntervention',
-    'async function maybeCreatePendingAlert',
     'async function updateDashboardMetrics',
     'async function rotateEnterpriseRisks',
     'async function driftClimateMetrics',

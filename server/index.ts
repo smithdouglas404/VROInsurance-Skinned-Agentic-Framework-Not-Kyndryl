@@ -2,7 +2,6 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { startAgentSimulation } from "./agentSimulation";
 import { startSyncScheduler } from "./syncScheduler";
 import { storage, warmCurrencyCache, bootstrapStorage } from "./storage";
 import { setupWebSocket } from "./websocket";
@@ -148,11 +147,6 @@ app.use((req, res, next) => {
         startLogVolumeWatchdog();
       }).catch(err => {
         console.error("Failed to start log volume watchdog:", err);
-      });
-      
-      // Start continuous agent simulation (generates activity every 12 seconds)
-      startAgentSimulation(12000).catch(err => {
-        console.error("Failed to start agent simulation:", err);
       });
       
       // Start MCP sync scheduler for cron-based sync jobs

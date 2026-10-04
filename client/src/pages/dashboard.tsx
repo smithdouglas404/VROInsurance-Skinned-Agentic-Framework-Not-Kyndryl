@@ -42,7 +42,7 @@ import { SimulationProvider } from "@/components/SimulationProvider";
 import { useSimulation } from "@/lib/liveSimulationEngine";
 import { Switch } from "@/components/ui/switch";
 import { GitBranch, BookOpen, Compass } from "lucide-react";
-import { startBackgroundMonitor, stopBackgroundMonitor, setActionNotificationCallback } from "@/lib/backgroundAgentMonitor";
+import { setActionNotificationCallback } from "@/lib/backgroundAgentMonitor";
 import { startOrchestrator, stopOrchestrator } from "@/lib/agentOrchestrator";
 import { toast } from "sonner";
 import { ActionAuditTimeline } from "@/components/ActionAuditTimeline";
@@ -234,7 +234,7 @@ function DashboardContent() {
     }
   }, []);
   
-  // Start background agent monitor, orchestrator, and scenario simulation with toast notifications
+  // Start the orchestrator and local-only scenario simulation with toast notifications
   // Only show toast notifications for critical agent messages
   useEffect(() => {
     setActionNotificationCallback((agentName, action, target, severity) => {
@@ -245,11 +245,9 @@ function DashboardContent() {
         });
       }
     });
-    startBackgroundMonitor(15000);
     startOrchestrator(5000, 45000);
     const stopScenarios = startScenarioSimulation(240000);
     return () => {
-      stopBackgroundMonitor();
       stopOrchestrator();
       stopScenarios();
     };
