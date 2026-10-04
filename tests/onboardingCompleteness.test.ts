@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  summarizeTenantOnboardingQuality,
   validateTenantActivationSnapshot,
   validateTenantOnboardingSnapshot,
   type TenantOnboardingSnapshot,
@@ -24,6 +25,25 @@ const completeSnapshot = (): TenantOnboardingSnapshot => ({
   interventionCount: 100,
   hierarchyCounts: { portfolios: 1, valueStreams: 3, arts: 3, teams: 6 },
   hierarchyProblems: [],
+});
+
+test("full-onboarding warnings are not returned as a full pass", () => {
+  const incomplete = summarizeTenantOnboardingQuality([
+    "company OKRs: 0, require >=5",
+    "company OKRs: 0, require >=5",
+    "leaf division PC-GSC: projects=1, require >=3",
+  ]);
+  assert.deepEqual(incomplete, {
+    fullOnboardingComplete: false,
+    fullOnboardingFindings: [
+      "company OKRs: 0, require >=5",
+      "leaf division PC-GSC: projects=1, require >=3",
+    ],
+  });
+  assert.deepEqual(summarizeTenantOnboardingQuality([]), {
+    fullOnboardingComplete: true,
+    fullOnboardingFindings: [],
+  });
 });
 
 test("onboarding completeness accepts a snapshot at every hard floor", () => {

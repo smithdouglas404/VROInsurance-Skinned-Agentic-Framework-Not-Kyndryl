@@ -3829,7 +3829,12 @@ export function validateImportPayload(
   return { ok: true, companyName };
 }
 
-export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolean }): Promise<{ success: boolean; summary: string }> {
+export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolean }): Promise<{
+  success: boolean;
+  summary: string;
+  fullOnboardingComplete: boolean;
+  fullOnboardingFindings: string[];
+}> {
   const configs = await db.select().from(whiteLabelConfigs).where(eq(whiteLabelConfigs.id, configId));
   if (configs.length === 0) throw new Error("Config not found");
 
@@ -5562,9 +5567,13 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
     throw new Error(`Onboarding is incomplete; required enrichment failed: ${groundErr.message}`);
   }
 
+  let onboardingQuality: { fullOnboardingComplete: boolean; fullOnboardingFindings: string[] } = {
+    fullOnboardingComplete: false,
+    fullOnboardingFindings: ["Full-onboarding quality check did not complete."],
+  };
   try {
     const { assertTenantOnboardingComplete } = await import("./onboardingCompleteness");
-    await assertTenantOnboardingComplete(configId);
+    onboardingQuality = await assertTenantOnboardingComplete(configId);
   } catch (error: any) {
     await db.update(whiteLabelConfigs).set({ status: "incomplete", updatedAt: new Date() })
       .where(eq(whiteLabelConfigs.id, configId));
@@ -5582,7 +5591,8 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
 
   const applyResult = {
     success: true,
-    summary: `Successfully applied white-label configuration for ${research.companyName}.${groundingOverrides.length > 0 ? ` Grounded overrides: ${groundingOverrides.join(", ")}.` : ""}${groundingSummary ? ` Grounded data: ${groundingSummary}.` : ""} Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.`,
+    ...onboardingQuality,
+    summary: `Successfully applied white-label configuration for ${research.companyName}.${groundingOverrides.length > 0 ? ` Grounded overrides: ${groundingOverrides.join(", ")}.` : ""}${groundingSummary ? ` Grounded data: ${groundingSummary}.` : ""} Created ${research.divisions.length} divisions, ${kpiCount} KPIs, ${okrCount} division OKRs, ${riskCount} division risks, ${research.projects.length} projects with features/stories/${taskCount} tasks, ${portfolioCount} portfolios, ${vsCount} value streams, ${artTotal} ARTs, ${teamTotal} teams, ${epicTotal} epics, ${piTotal} PIs, ${finCount} project financials, ${resCount} resources, ${msCount} milestones, ${intvCount} interventions, ${richAlertTotal} rich alerts, ${compBenchTotal} competitor benchmarks, ${research.companyOkrs?.length || 0} company OKRs, ${research.governanceData ? "governance data" : "no governance data"}, ${research.ocmData ? "OCM data" : "no OCM data"}, VRO metrics, notifications, agent task queue, and agent activity logs.${onboardingQuality.fullOnboardingComplete ? " Full-onboarding quality checks passed." : ` ACTIVATED WITH ${onboardingQuality.fullOnboardingFindings.length} FULL-ONBOARDING GAP(S): ${onboardingQuality.fullOnboardingFindings.slice(0, 5).join(" | ")}${onboardingQuality.fullOnboardingFindings.length > 5 ? " | …" : ""}`}`,
   };
 
   try {

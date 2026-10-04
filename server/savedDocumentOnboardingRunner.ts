@@ -32,9 +32,9 @@ export async function runSavedDocumentOnboarding(configId: string, expectedCompa
       const { enrichWhiteLabelData } = await import("./whiteLabelEnrichment");
       const result = await enrichWhiteLabelData(configId, { skipAi: true });
       const { assertTenantOnboardingComplete } = await import("./onboardingCompleteness");
-      await assertTenantOnboardingComplete(configId);
-      state.summary = JSON.stringify(result.inserted);
-      stage("completed");
+      const quality = await assertTenantOnboardingComplete(configId);
+      state.summary = JSON.stringify({ enrichment: result.inserted, ...quality });
+      stage(quality.fullOnboardingComplete ? "completed" : "activated-with-full-onboarding-gaps");
       state.status = "completed";
       return;
     }
@@ -91,13 +91,18 @@ export async function runSavedDocumentOnboarding(configId: string, expectedCompa
     try {
       const result = await applyWhiteLabel(configId);
       if (!result.success) throw new Error(result.summary);
-      state.summary = result.summary;
+      state.summary = JSON.stringify({
+        applySummary: result.summary,
+        fullOnboardingComplete: result.fullOnboardingComplete,
+        fullOnboardingFindings: result.fullOnboardingFindings,
+      });
+        if (!result.fullOnboardingComplete) stage("activated-with-full-onboarding-gaps");
     } finally {
       // Preserve this run's source documents even on failed apply. A separate
       // general source-retention change can remove this legacy recovery guard.
       await db.insert(uploadedDocumentFiles).values(files).onConflictDoNothing();
     }
-    stage("completed");
+    if (state.stage !== "activated-with-full-onboarding-gaps") stage("completed");
     state.status = "completed";
   } catch (error: any) {
     state.status = "failed";

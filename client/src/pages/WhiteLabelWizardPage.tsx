@@ -490,7 +490,12 @@ export default function WhiteLabelWizardPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/white-label/configs"] });
 
-      return res.json();
+      const data = await res.json();
+      if (data.fullOnboardingComplete === false) {
+        const gapCount = Array.isArray(data.fullOnboardingFindings) ? data.fullOnboardingFindings.length : 0;
+        setApplyStatus(`Dashboard activated; ${gapCount} full-onboarding gap(s) need review.`);
+      }
+      return data;
     },
   });
 

@@ -23,6 +23,17 @@ export interface TenantOnboardingSnapshot {
   hierarchyProblems: string[];
 }
 
+export interface TenantOnboardingQualityResult {
+  fullOnboardingComplete: boolean;
+  fullOnboardingFindings: string[];
+}
+
+/** Keep partial activation distinct from passing the full-onboarding quality bar. */
+export function summarizeTenantOnboardingQuality(findings: string[]): TenantOnboardingQualityResult {
+  const fullOnboardingFindings = [...new Set(findings)];
+  return { fullOnboardingComplete: fullOnboardingFindings.length === 0, fullOnboardingFindings };
+}
+
 const rowArray = (result: unknown): Record<string, any>[] =>
   Array.isArray(result) ? result : ((result as { rows?: Record<string, any>[] }).rows ?? []);
 const count = (value: unknown): number => Number(value ?? 0);
@@ -143,7 +154,7 @@ export function validateTenantActivationSnapshot(snapshot: TenantOnboardingSnaps
  * Full density findings are logged as non-blocking warnings; broken tenant
  * identity or cross-tenant links still block activation.
  */
-export async function assertTenantOnboardingComplete(configId: string): Promise<void> {
+export async function assertTenantOnboardingComplete(configId: string): Promise<TenantOnboardingQualityResult> {
   if (!configId?.trim()) throw new Error("Onboarding completeness failed: configId is required");
 
   const [
@@ -412,4 +423,6 @@ export async function assertTenantOnboardingComplete(configId: string): Promise<
       (remainder > 0 ? ` | … ${remainder} more` : ""),
     );
   }
+
+  return summarizeTenantOnboardingQuality(completenessFindings);
 }

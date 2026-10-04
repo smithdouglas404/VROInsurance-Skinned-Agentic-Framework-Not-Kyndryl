@@ -160,7 +160,9 @@ async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: s
           await updateJobProgress(dbJobId, `Resuming apply for "${existingConfig.companyName}"...`, 92);
           const result = await applyWhiteLabel(existingConfig.id);
           resultSummary = result.summary;
-          progressMessage = "Complete!";
+          progressMessage = result.fullOnboardingComplete
+            ? "Complete — full-onboarding checks passed."
+            : `Applied; ${result.fullOnboardingFindings.length} full-onboarding gap(s) need review.`;
           console.log(`[Redis Queue] Resumed apply for "${existingConfig.companyName}" (${existingConfig.id})`);
         } else {
           resultSummary = `Existing configuration needs review: ${validation.summary}`;
@@ -233,7 +235,12 @@ async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: s
 
   console.log(`[Redis Queue] Config saved: ${config.id}. Status: ${validation.canApply ? "researched" : "needs-review"}`);
 
-  let result: { success: boolean; summary: string };
+  let result: {
+    success: boolean;
+    summary: string;
+    fullOnboardingComplete?: boolean;
+    fullOnboardingFindings?: string[];
+  };
   if (validation.canApply) {
     await updateJobProgress(dbJobId, "Applying data to dashboard...", 92);
     result = await applyWhiteLabel(config.id);
@@ -242,13 +249,21 @@ async function processResearchJob(bullJob: Job<{ dbJobId: string; companyName: s
     result = {
       success: false,
       summary: `Research saved but needs review: ${validation.criticalIssues.length} critical issue(s). ${validation.summary}`,
+      fullOnboardingComplete: false,
+      fullOnboardingFindings: validation.criticalIssues.map(issue =>
+        `${issue.entity}.${issue.field}: ${issue.reason} (current: ${issue.currentValue})`
+      ),
     };
     console.log(`[Redis Queue] "${companyName}" saved but NOT applied — ${validation.criticalIssues.length} critical issues need review`);
   }
 
   await db.update(researchJobs).set({
     status: "completed",
-    progress: "Complete!",
+    progress: result.success
+      ? result.fullOnboardingComplete
+        ? "Complete — full-onboarding checks passed."
+        : `Applied; ${(result.fullOnboardingFindings || []).length} full-onboarding gap(s) need review.`
+      : "Research needs review; not applied.",
     progressPercent: 100,
     configId: config.id,
     resultSummary: result.summary,
