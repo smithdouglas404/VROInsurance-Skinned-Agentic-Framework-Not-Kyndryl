@@ -30,6 +30,8 @@ interface StreamProject {
   status: string;
   divisionId?: string | null;
   divisionName?: string | null;
+  evidenceStatus?: "modeled" | "unverified";
+  evidenceLabel?: string;
   isModeledPlanningExample?: boolean;
 }
 
@@ -43,6 +45,7 @@ interface ValueStreamCard {
   description: string | null;
   valueProposition: string | null;
   health: "green" | "amber" | "red";
+  signalEvidenceStatus?: "modeled" | "unverified" | "mixed" | "not_assessed";
   stats: {
     projectCount: number;
     budgetSummary?: ReturnType<typeof aggregateProjectBudgets>;
@@ -153,15 +156,19 @@ function StreamProjectList({ streamId, projects }: { streamId: string; projects:
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] text-slate-700 truncate group-hover:text-slate-900">{p.name}</span>
-            {p.isModeledPlanningExample && (
-              <span
-                className="text-[9px] font-semibold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 shrink-0"
-                title="Generated planning example; not a filing-sourced project"
-                aria-label="Modeled planning example, not filing-sourced"
-              >
-                Modeled
-              </span>
-            )}
+            <span
+              className={cn(
+                "text-[9px] font-semibold uppercase tracking-wide rounded px-1 py-0.5 shrink-0 border",
+                (p.evidenceStatus === "modeled" || p.isModeledPlanningExample)
+                  ? "text-amber-800 bg-amber-50 border-amber-200"
+                  : "text-slate-700 bg-slate-50 border-slate-300",
+              )}
+              title={(p.evidenceStatus === "modeled" || p.isModeledPlanningExample)
+                ? "Explicitly marked as a modeled planning example; not a company-reported project."
+                : "No reviewed source evidence is attached to this project record."}
+            >
+              {p.evidenceLabel ?? ((p.evidenceStatus === "modeled" || p.isModeledPlanningExample) ? "Modeled" : "Unverified")}
+            </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <ProjectStatusBadge
@@ -186,7 +193,10 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const divisionLabel = valueStreamDivisionLabel(groupedProjects);
-  const modeledProjectCount = groupedProjects.filter(project => project.isModeledPlanningExample).length;
+  const modeledProjectCount = groupedProjects.filter(project =>
+    project.evidenceStatus === "modeled" || project.isModeledPlanningExample).length;
+  const unverifiedProjectCount = groupedProjects.filter(project =>
+    project.evidenceStatus !== "modeled" && !project.isModeledPlanningExample).length;
   const projectCount = vs.projects ? groupedProjects.length : vs.stats.projectCount;
   const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
   const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
@@ -221,7 +231,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const drivers = <div className="space-y-1" key="stream-drivers" data-testid={`vs-drivers-${vs.id}`}>
         <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-500 flex items-center gap-1">
           Key Drivers
-          <span className="text-slate-400 normal-case font-normal">— metrics impacting this stream</span>
+          <span className="text-slate-400 normal-case font-normal">— computed from linked project records</span>
         </p>
         <div className="space-y-1">
           {primaryMetrics.map(m => <MetricChip key={m.id} m={m} />)}
@@ -260,7 +270,12 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           )}
           {modeledProjectCount > 0 && (
             <p className="text-[10px] text-amber-800" data-testid={`vs-modeled-projects-${vs.id}`}>
-              {modeledProjectCount} of {groupedProjects.length} projects are generated planning examples, not filing-sourced.
+              {modeledProjectCount} of {groupedProjects.length} linked projects are modeled planning examples, not reported actuals.
+            </p>
+          )}
+          {unverifiedProjectCount > 0 && (
+            <p className="text-[10px] text-slate-600" data-testid={`vs-unverified-projects-${vs.id}`}>
+              {unverifiedProjectCount} linked projects have no reviewed source evidence attached.
             </p>
           )}
           {vs.owner && (
@@ -274,7 +289,13 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           <OpsHealthChip valueStreamId={vs.id} name={vs.name} />
           <Badge variant="outline" className={cn("text-[10px] capitalize gap-1", h.chip)}>
             {h.icon}
-            {h.label}
+            {vs.signalEvidenceStatus === "modeled"
+              ? `Modeled signal · ${h.label}`
+              : vs.signalEvidenceStatus === "mixed"
+                ? `Mixed evidence · ${h.label}`
+                : vs.signalEvidenceStatus === "not_assessed"
+                  ? "Unassessed"
+                  : `Unverified signal · ${h.label}`}
           </Badge>
         </div>
       </div>
@@ -319,8 +340,8 @@ export function ValueStreamsColumn() {
       <div className="flex items-center gap-2 pb-2 border-b border-emerald-200">
         <Layers className="h-4 w-4 text-emerald-600" />
         <h3 className="text-sm font-semibold text-emerald-800">Value Streams</h3>
-        <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
-          Annual Report
+        <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700 border-slate-300">
+          Stored project links
         </Badge>
         <div className="ml-auto flex items-center rounded-md border border-emerald-200 overflow-hidden">
           {(["division", "theme"] as Grouping[]).map(g => (
@@ -341,6 +362,10 @@ export function ValueStreamsColumn() {
         </div>
         <SectionLayoutControls section="value-streams" />
       </div>
+      <p className="text-[10px] leading-snug text-slate-600" data-testid="value-stream-evidence-note">
+        Counts reflect project-to-stream records, not confirmed company-reported initiatives. Modeled and unverified records remain visible with labels.
+        {grouping === "theme" && " Theme grouping is a modeled keyword match."}
+      </p>
 
       {isLoading && (
         <div className="py-8 text-center">

@@ -105,3 +105,22 @@ export function isOnboardingSimulation(project: { aiInsight?: string | null }): 
     project.aiInsight.startsWith("Modeled simulation — not reported actuals.")
   );
 }
+
+/**
+ * Project rows do not have a dedicated source column. Treat explicit planning
+ * markers as modeled; otherwise keep the row visible but do not imply that it
+ * has reviewed source evidence.
+ */
+export function classifyProjectEvidence(project: {
+  description?: string | null;
+  aiInsight?: string | null;
+}): "modeled" | "unverified" {
+  const description = project.description ?? "";
+  const aiInsight = project.aiInsight ?? "";
+  const explicitlyModeled =
+    description.includes("Modeled portfolio initiative;") ||
+    description.includes("Proposed planning assumption, not a company-reported initiative.") ||
+    isOnboardingSimulation({ aiInsight }) ||
+    aiInsight.startsWith("Modeled delivery insight:");
+  return explicitlyModeled ? "modeled" : "unverified";
+}

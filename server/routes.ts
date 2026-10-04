@@ -35,7 +35,8 @@ import { layoutComposeRunner } from "./layoutCompose";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { storage, getActiveConfigId, getRequestConfigId, getExplicitRequestConfigId, getServerCurrencySymbol } from './storage';
 import { classifyDependencyTarget, summarizeProjectDependencies } from "./dependencySummary";
-import { isSourceLinkedTenantMetric } from "./metricEvidence";
+import { discloseTenantMetricEvidence } from "./metricEvidence";
+import { classifyProjectEvidence } from "@shared/dataProvenance";
 import {
   companySectionLayoutBodySchema,
   dashboardSectionSchema,
@@ -6961,9 +6962,8 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   // ============================================================================
 
   // ============================================================================
-  // VALUE STREAMS DASHBOARD - Top 3-5 strategic streams + impacted VRO/PMO metrics
-  // Sourced from value_streams table (which is populated from authoritative
-  // company filings, e.g. AXA 2024 Annual Report segment structure).
+  // VALUE STREAMS DASHBOARD - all tenant streams, their stored project links,
+  // and explicitly disclosed project/metric evidence status.
   // ============================================================================
   app.get("/api/value-streams/dashboard", async (req, res) => {
     try {
@@ -6984,12 +6984,18 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const storedThemeMap = facts?.valueStreamThemeMap;
       const themeMap = storedThemeMap ? applyThemeMap(streams, projects, storedThemeMap) : null;
       const divisionNames = new Map(divisions.map(division => [division.id, division.name]));
-      const projectSummary = (p: typeof projects[number]) => ({
-        id: p.id, name: p.name, status: p.status || 'unknown',
-        divisionId: p.divisionId,
-        divisionName: p.divisionId ? divisionNames.get(p.divisionId) ?? null : null,
-        isModeledPlanningExample: p.description?.includes("Modeled portfolio initiative;") ?? false,
-      });
+      const projectSummary = (p: typeof projects[number]) => {
+        const evidenceStatus = classifyProjectEvidence(p);
+        return {
+          id: p.id, name: p.name, status: p.status || 'unknown',
+          divisionId: p.divisionId,
+          divisionName: p.divisionId ? divisionNames.get(p.divisionId) ?? null : null,
+          evidenceStatus,
+          evidenceLabel: evidenceStatus === "modeled" ? "Modeled" : "Unverified",
+          // Kept for existing clients; new UI uses evidenceStatus directly.
+          isModeledPlanningExample: evidenceStatus === "modeled",
+        };
+      };
 
       const num = (v: any): number | null => {
         if (v === null || v === undefined || v === '') return null;
@@ -7014,6 +7020,12 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
 
         const atRiskCount = streamProjects.filter(p => p.status === 'at-risk' || p.status === 'critical').length;
         const onTrackCount = streamProjects.filter(p => p.status === 'active' || p.status === 'on-track').length;
+        const evidenceStatuses = new Set(streamProjects.map(project => classifyProjectEvidence(project)));
+        const signalEvidenceStatus = projectCount === 0
+          ? "not_assessed"
+          : evidenceStatuses.size > 1
+            ? "mixed"
+            : evidenceStatuses.has("modeled") ? "modeled" : "unverified";
 
         // Health: realistic SAFe bands from predictability + on-track ratio + at-risk load.
         // SAFe PI predictability ≥80% is the "reliable" target; 60–80% needs attention;
@@ -7021,7 +7033,9 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
         // stream red because real predictability sits in the 60–80% range.
         let health: 'green' | 'amber' | 'red';
         const onTrackRatio = projectCount > 0 ? onTrackCount / projectCount : 1;
-        if ((avgPredictability !== null && avgPredictability < 60) || onTrackRatio < 0.5 || atRiskCount >= 4) {
+        if (projectCount === 0) {
+          health = 'amber';
+        } else if ((avgPredictability !== null && avgPredictability < 60) || onTrackRatio < 0.5 || atRiskCount >= 4) {
           health = 'red';
         } else if ((avgPredictability === null || avgPredictability >= 70) && onTrackRatio >= 0.7 && atRiskCount <= 1) {
           health = 'green';
@@ -7050,6 +7064,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
           leadTime: vs.leadTime,
           throughput: vs.throughput,
           health,
+          signalEvidenceStatus,
           stats: {
             projectCount,
             budgetSummary,
@@ -7078,7 +7093,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       res.json({
         valueStreams: sortedAll,
         timestamp: new Date().toISOString(),
-        source: 'value_streams table (sourced from company Annual Report segment structure)',
+        source: 'Project counts use stored project-to-stream links. Project provenance is labeled per row; thematic grouping is a modeled keyword match.',
       });
     } catch (error: any) {
       console.error("Get value-streams dashboard error:", error);
@@ -7091,32 +7106,26 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
       const cfgId = await getRequestConfigId(req);
       // getVroMetrics takes category first; undefined requests every category.
       const allMetrics = await storage.getVroMetrics(undefined, cfgId);
-      const verifiedMetrics = allMetrics.filter(metric => isSourceLinkedTenantMetric(metric, cfgId));
-      const dashVro = verifiedMetrics.filter(m => m.category === 'dashboard-vro');
-      const dashPmo = verifiedMetrics.filter(m => m.category === 'dashboard-pmo');
+      const dashVro = allMetrics.filter(m => m.category === 'dashboard-vro');
+      const dashPmo = allMetrics.filter(m => m.category === 'dashboard-pmo');
       const numericValue = (value: string): number | null => {
-        const parsed = Number(value);
+        if (!value.trim()) return null;
+        const parsed = Number(value.trim());
         return Number.isFinite(parsed) ? parsed : null;
       };
+      const mapDashboardMetric = (m: typeof allMetrics[number]) => ({
+        id: m.metricKey,
+        name: m.label,
+        currentValue: numericValue(m.value),
+        targetValue: null,
+        unit: m.unit || '',
+        source: m.source || '',
+        lastUpdated: m.updatedAt,
+        ...discloseTenantMetricEvidence(m, cfgId),
+      });
       res.json({
-        vro: dashVro.map(m => ({
-          id: m.metricKey,
-          name: m.label,
-          currentValue: numericValue(m.value),
-          targetValue: null,
-          unit: m.unit || '',
-          source: m.source || '',
-          lastUpdated: m.updatedAt,
-        })),
-        pmo: dashPmo.map(m => ({
-          id: m.metricKey,
-          name: m.label,
-          currentValue: numericValue(m.value),
-          targetValue: null,
-          unit: m.unit || '',
-          source: m.source || '',
-          lastUpdated: m.updatedAt,
-        })),
+        vro: dashVro.map(mapDashboardMetric),
+        pmo: dashPmo.map(mapDashboardMetric),
         timestamp: new Date().toISOString(),
       });
     } catch (error: any) {
@@ -7133,7 +7142,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     try {
       const cfgId = await getRequestConfigId(req);
       const metrics = await storage.getVroMetrics(undefined, cfgId);
-      res.json(metrics.filter(metric => isSourceLinkedTenantMetric(metric, cfgId)));
+      res.json(metrics.map(metric => ({
+        ...metric,
+        ...discloseTenantMetricEvidence(metric, cfgId),
+      })));
     } catch (error: any) {
       console.error("Get VRO metrics error:", error);
       res.status(500).json({ error: "Failed to get VRO metrics" });

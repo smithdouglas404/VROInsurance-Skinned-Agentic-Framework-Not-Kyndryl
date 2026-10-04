@@ -28,6 +28,17 @@ as such. Customer-service interactions are not unique customers; only sum
 compatible measures. Goal progress must expose baseline/current/target inputs,
 retaining genuinely equal results instead of forcing every percentage to differ.
 
+Keep unsupported or unscoped recorded values visible with concise evidence
+labels; do not hide them because their source, period, scope, or verification is
+missing. A source URL or title alone does not establish those facts.
+
+**Why:** the user explicitly rejected filtering unsupported values and asked to
+show them to viewers with honest qualification.
+
+**How to apply:** in dashboards and executive context, retain the stored value,
+label modeled/unverified/shared records, and say when period, scope, or target
+approval is not established. Do not substitute zero or invent a unit.
+
 Keep owner-approved business-case ROI and payback visible when they are clearly
 labeled as planning estimates, separate from realized outcomes.
 

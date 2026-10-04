@@ -1,7 +1,7 @@
 import { generateObject } from "ai";
 import { getAnthropic } from "./aiModels";
 import { z } from "zod";
-import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
+import { storage, getActiveConfigId } from './storage';
 import { buildReStrategyBrief } from "./pacificLifeReStrategyBrief";
 import { buildReExecutiveCards, toExecutiveEvidenceSource } from "./pacificLifeReExecutiveEvidence";
 import type { ReStrategyBrief } from "@shared/reStrategyBrief";
@@ -10,6 +10,8 @@ import { buildSegmentStrategyBrief } from "./pacificLifeSegmentStrategyBrief";
 import { cleanExecutiveText, summarizeExecutivePortfolio } from "./executiveNarrative";
 import { aggregateAtRiskEpicBudgets, aggregateProjectBudgets, formatBudgetAggregate, formatRecordedBudget } from "@shared/projectBudget";
 import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatus";
+import { discloseRecordedProfits, classifyProjectEvidence } from "@shared/dataProvenance";
+import { discloseTenantMetricEvidence } from "./metricEvidence";
 
 // Tenant scoping (Task #121): the insight generator runs as a scheduled
 // background job and as an on-demand request handler that aggregates a
@@ -17,8 +19,6 @@ import { getProjectStatus, summarizeProjectStatuses } from "@shared/projectStatu
 // below resolves to the *globally* active white-label config — when called
 // from a request handler that needs a different tenant, refactor to thread a
 // configId argument in.
-
-function cs() { return getServerCurrencySymbol(); }
 
 // Budget at risk is recorded estimated cost for amber/red epics, not realized
 // loss. Aggregate only explicit currency/scale metadata; expose exclusions and
@@ -313,7 +313,7 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
   ]);
 
   const divisionResults = await Promise.all(
-    divisions.slice(0, 7).map(async (div) => {
+    divisions.map(async (div) => {
       const [kpis, risks] = await Promise.all([
         storage.getDivisionKpis(div.id),
         storage.getDivisionRisks(div.id)
@@ -331,6 +331,8 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
   );
 
   const projectStatuses = summarizeProjectStatuses(projects);
+  const modeledProjectCount = projects.filter(project => classifyProjectEvidence(project) === "modeled").length;
+  const unverifiedProjectCount = projects.length - modeledProjectCount;
 
   // Real portfolio financials computed the same way as the /api/portfolio/metrics
   // endpoint and the dashboard cards — so any figure the model cites here is
@@ -350,13 +352,26 @@ export async function buildExecutiveContext(configId: string): Promise<string> {
 
   const vroOnly = vroMetrics.filter(m => m.category === 'vro' || m.category === 'dashboard-vro');
   const pmoOnly = vroMetrics.filter(m => m.category === 'dashboard-pmo');
+  const displayStoredValue = (value: unknown) =>
+    value === null || value === undefined || value === "" ? "not recorded" : String(value);
+  const metricContext = (metric: typeof vroMetrics[number]) => {
+    const evidence = discloseTenantMetricEvidence(metric, configId);
+    return `  • ${metric.label}: ${metric.value}${metric.unit ? ` ${metric.unit}` : ''} [${evidence.evidenceLabel}; ${evidence.scopeLabel}; source: ${metric.source || "not recorded"}; ${evidence.evidenceNote}]`;
+  };
+  const segmentFinancialContext = (division: typeof divisions[number]) => {
+    const disclosed = discloseRecordedProfits(division);
+    if (disclosed.profitProvenance.status === "verified") {
+      return `  • ${division.name}: source-backed operating profit (loss), EUR millions — FY2024 ${displayStoredValue(division.profit2024)}; FY2025 ${displayStoredValue(division.profit2025)}. Source: ${disclosed.profitProvenance.source}.`;
+    }
+    return `  • ${division.name}: unverified stored profit-related fields (do not present as reported actuals; units and source are not established here) — profit2023 ${displayStoredValue(division.profit2023)}; profit2024 ${displayStoredValue(division.profit2024)}; profit2025 ${displayStoredValue(division.profit2025)}; changePercent ${displayStoredValue(division.changePercent)}.`;
+  };
 
   const context = `
 ${companyName} — ENTERPRISE TRANSFORMATION PORTFOLIO EXECUTIVE SUMMARY
 ====================================================================
-Data Source: PostgreSQL Database (Real-time) | Financial Source: ${dataSource}
+DATA SOURCE: Current tenant database snapshot | Recorded source label: ${dataSource} (attribution only; date, scope, and verification vary)
 
-GROUP FINANCIAL HIGHLIGHTS (from database):
+GROUP FINANCIAL HIGHLIGHTS (stored database values; source, reporting period, and entity scope are not independently verified here):
 - Adjusted operating result: ${formatRecordedBudget(companyData?.adjustedOperatingProfitValue, companyData?.adjustedOperatingProfitUnit)}
 - Assets under management / recorded asset measure: ${formatRecordedBudget(companyData?.assetsUnderManagementValue, companyData?.assetsUnderManagementUnit)}
 - Proprietary assets / recorded measure: ${formatRecordedBudget(companyData?.proprietaryAssetsValue, companyData?.proprietaryAssetsUnit)}
@@ -366,27 +381,32 @@ GROUP FINANCIAL HIGHLIGHTS (from database):
 
 PORTFOLIO OVERVIEW:
 - Recorded epic budgets: ${formatBudgetAggregate(epicBudget)} across ${epics.length} epics
-- Active Projects: ${projects.length} across ${divisions.length} divisions
-- Project Health: ${projectStatuses.green} Green | ${projectStatuses.amber} Amber | ${projectStatuses.red} Red | ${projectStatuses.neutral} Neutral/Unassessed
+- Stored project records: ${projects.length} across ${divisions.length} divisions (${modeledProjectCount} modeled; ${unverifiedProjectCount} unverified). Modeled records are planning examples, not company-reported initiatives.
+- Project status distribution (stored status values; not independently validated): ${projectStatuses.green} Green | ${projectStatuses.amber} Amber | ${projectStatuses.red} Red | ${projectStatuses.neutral} Neutral/Unassessed
 - Health definition: ${projectStatuses.healthDefinition}
 
-PORTFOLIO FINANCIALS (recorded database values; unknown scales and mixed currencies are excluded, never guessed):
+PORTFOLIO FINANCIALS (stored database values; evidence varies, unknown scales and mixed currencies are excluded, never guessed; modeled budgets are not actual spend):
 - Project Budget (allocated): ${formatBudgetAggregate(projectBudget, "total")}
 - Project Budget (spent): ${formatBudgetAggregate(projectBudget, "spent")}
 - Comparable-record budget utilization: ${projectBudget.utilizationPct != null ? `${projectBudget.utilizationPct.toFixed(1)}%` : 'N/A — not all records have one explicit currency, scale, total, and spent amount'}
 - Budget at risk (recorded budgets of at-risk/red epics; do not infer missing units): ${formatBudgetAggregate(atRiskEpicBudget)} across ${atRiskEpics.length} epics
 
-VRO METRICS (Value Realization — business value delivery):
-${vroOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
+VRO METRICS (Value Realization — retain modeled and unsupported records, but never present them as reported actuals):
+${vroOnly.map(metricContext).join('\n')}
 
-PMO METRICS (Delivery Execution — schedule, resources, throughput):
-${pmoOnly.map(m => `  • ${m.label}: ${m.value}${m.unit ? ' ' + m.unit : ''}`).join('\n')}
+PMO METRICS (Delivery Execution — retain modeled and unsupported records, but never present them as reported actuals):
+${pmoOnly.map(metricContext).join('\n')}
 
 STRATEGIC THEMES (${strategicThemes.length}):
 ${strategicThemes.map(t => `  • ${t.name}: Budget ${t.budgetAllocation || 'N/A'} | Status: ${(t.status || 'active').toUpperCase()}`).join('\n')}
 
 VALUE STREAMS (${valueStreams.length}):
-${valueStreams.map(vs => `  • ${vs.name}: Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'} | Status: ${vs.status || 'active'}`).join('\n')}
+${valueStreams.map(vs => {
+  const linkedProjects = projects.filter(project => project.valueStreamId === vs.id);
+  const modeled = linkedProjects.filter(project => classifyProjectEvidence(project) === "modeled").length;
+  const unverified = linkedProjects.length - modeled;
+  return `  • ${vs.name}: ${linkedProjects.length} stored project links (${modeled} modeled; ${unverified} unverified) | Type: ${vs.type || 'operational'} | Owner: ${vs.owner || 'TBD'} | Status: ${vs.status || 'active'}; counts are assignments, not reported initiative totals.`;
+}).join('\n')}
 
 PORTFOLIO EPICS STATUS:
 - Total: ${epics.length} | On Track: ${epics.filter(e => e.status === 'on-track' || e.status === 'green').length} | At Risk: ${atRiskEpics.length}
@@ -395,16 +415,12 @@ ${atRiskEpics.slice(0, 5).map(e => `  ⚠️ ${e.name}: recorded budget ${e.esti
 AGILE RELEASE TRAINS (${arts.length}):
 ${arts.map(art => `  • ${art.name}: ${art.teamCount || 0} teams | Velocity: ${art.velocity || 0} pts`).join('\n')}
 
-BUSINESS SEGMENTS (unverified database fields; no reviewed profit evidence attached; historical estimates may be present — do not present as reported actuals):
-${divisions.slice(0, 7).map(d => {
-  const divProfit = d.profit2024 || 0;
-  const formatted = divProfit >= 1000 ? `${cs()}${(divProfit/1000).toFixed(1)}B` : `${cs()}${divProfit}M`;
-  return `  • ${d.name}: ${formatted} premiums/profit | ${(d.changePercent || 0) >= 0 ? '+' : ''}${d.changePercent || 0}% YoY`;
-}).join('\n')}
+BUSINESS SEGMENT PROFIT FIELDS (show stored values with their evidence status; missing values are not zero):
+${divisions.map(segmentFinancialContext).join('\n')}
 
-DIVISION KPIs (from database — includes combined ratios, premiums, solvency, loss ratios):
+DIVISION KPIs (all stored database fields; source labels and targets are not independently verified here):
 ${allDivisionKpis.map(d => 
-  `  ${d.divisionName}:\n${d.kpis.slice(0, 5).map(k => `    - ${k.name}: ${k.value2024 || 'N/A'} ${k.unit || ''} (Target: ${k.target2025 || 'N/A'})`).join('\n')}`
+  `  ${d.divisionName}:\n${d.kpis.map(k => `    - ${k.name}: ${displayStoredValue(k.value2024)} ${k.unit || ''} [stored, evidence unverified] (stored target: ${displayStoredValue(k.target2025)}; approval/source unverified; source label: ${k.source || "not recorded"})`).join('\n')}`
 ).join('\n')}
 
 RISK REGISTER:
@@ -412,7 +428,7 @@ RISK REGISTER:
 ${criticalRisks.slice(0, 5).map(r => `  🔴 ${r.type}: ${r.description || 'No description'} | Mitigation: ${r.mitigation || 'Pending'}`).join('\n')}
 
 ACTIVE PROJECTS (use these exact IDs for linkedProjectId):
-${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'}`).join('\n')}
+${projects.map(p => `  • ID: "${p.id}" — ${p.name} | Division: ${p.divisionId || 'N/A'} | Status: ${p.status || 'active'} | Evidence: ${classifyProjectEvidence(p)}`).join('\n')}
 
 REVIEWED SEGMENT STRATEGY EVIDENCE:
 ${segmentBriefs.length ? segmentBriefs.map(brief => [
@@ -526,12 +542,11 @@ async function doGenerateInsights(configId: string): Promise<ExecutiveInsight> {
   const companyOverview = await storage.getCompanyOverview(configId);
   const companyName = companyOverview?.companyName || "the company";
 
-  const currencySymbol = cs();
   const systemPrompt = `You are the Enterprise Transformation Intelligence Agent for ${companyName}.
 
 All company financials, division data, KPIs, strategic themes, and project details are provided in the context below — sourced directly from the PostgreSQL database. Use ONLY the data provided. Do not invent or assume any financial figures not present in the context.
 
-CRITICAL CURRENCY RULE: This company uses the "${currencySymbol}" currency symbol. You MUST use "${currencySymbol}" for ALL monetary values in your response. Never use €, $, £ or any other currency symbol — only "${currencySymbol}". For example: "${currencySymbol}439M", "${currencySymbol}1.34B", "${currencySymbol}65M".
+EVIDENCE AND UNIT RULES: This context includes source-backed facts, modeled planning values, and unverified stored records. Preserve each evidence label and never present modeled/unverified values as reported actuals. Preserve a reported figure's original currency, period, measurement basis, and geographic scope exactly; do not convert currencies or add a company currency symbol to unitless or unverified fields. Do not call a stored target approved unless the context explicitly says it is approved.
 
 Your role is to provide executive-level insights that are:
 1. ACTIONABLE - Every insight should lead to a clear decision or action
@@ -539,7 +554,7 @@ Your role is to provide executive-level insights that are:
 3. EVIDENCE-BASED - Reference specific projects, epics, or metrics from the data provided
 4. STRATEGIC - Focus on portfolio-level outcomes tied to strategic plan targets
 5. INDUSTRY-FOCUSED - Use appropriate industry terminology for ${companyName}'s business
-6. CURRENCY - Every monetary value must use the "${currencySymbol}" symbol.`;
+6. UNITS - Keep the source's explicit units and scope; when currency or scale is missing, say so rather than guessing.`;
 
   const userPrompt = `Based on this portfolio data sourced from the database, generate an executive insight report:
 

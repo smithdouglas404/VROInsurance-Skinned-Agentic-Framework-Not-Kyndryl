@@ -19,11 +19,15 @@ import { SectionLayoutControls } from "@/components/SectionLayoutControls";
 interface DashboardMetric {
   id: string;
   name: string;
-  currentValue: number;
-  targetValue: number;
+  currentValue: number | null;
+  targetValue: number | null;
   unit: string;
   source: string;
   lastUpdated: string;
+  evidenceStatus: "modeled" | "unverified";
+  evidenceLabel: string;
+  evidenceNote: string;
+  scopeLabel: string;
 }
 
 interface DashboardMetricsResponse {
@@ -54,11 +58,14 @@ function MetricCard({
   domain: 'VRO' | 'PMO';
   onClick?: () => void;
 }) {
-  const progress = metric.targetValue > 0 ? Math.min(100, (metric.currentValue / metric.targetValue) * 100) : 0;
-  const isOnTrack = progress >= 90;
-  const hasChanged = prevValue !== undefined && prevValue !== metric.currentValue;
-  const delta = prevValue !== undefined ? metric.currentValue - prevValue : 0;
+  const progress = metric.currentValue !== null && metric.targetValue !== null && metric.targetValue > 0
+    ? Math.min(100, (metric.currentValue / metric.targetValue) * 100)
+    : null;
+  const isOnTrack = progress !== null && progress >= 90;
+  const hasChanged = metric.currentValue !== null && prevValue !== undefined && prevValue !== metric.currentValue;
+  const delta = prevValue !== undefined && metric.currentValue !== null ? metric.currentValue - prevValue : 0;
   const trend = prevValue !== undefined 
+    && metric.currentValue !== null
     ? (metric.currentValue > prevValue ? 'up' : metric.currentValue < prevValue ? 'down' : 'stable')
     : 'stable';
   const TrendIcon = trend === 'up' ? TrendingUp : trend === 'down' ? TrendingDown : Activity;
@@ -85,10 +92,14 @@ function MetricCard({
   
   const [isPulsing, setIsPulsing] = useState(false);
   const [showChange, setShowChange] = useState(false);
-  const [displayValue, setDisplayValue] = useState(metric.currentValue);
+  const [displayValue, setDisplayValue] = useState<number | null>(metric.currentValue);
   const animatingRef = useRef(false);
 
   useEffect(() => {
+    if (metric.currentValue === null) {
+      setDisplayValue(null);
+      return;
+    }
     if (hasChanged) {
       setIsPulsing(true);
       setShowChange(true);
@@ -169,15 +180,29 @@ function MetricCard({
 
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium text-gray-700 truncate pr-2">{metric.name}</span>
-        <motion.div
-          animate={isPulsing ? { rotate: [0, 15, -15, 0] } : {}}
-          transition={{ duration: 0.5 }}
-        >
-          <TrendIcon className={cn(
-            "h-4 w-4 flex-shrink-0",
-            trend === 'up' ? 'text-green-500' : trend === 'down' ? 'text-orange-500' : 'text-gray-400'
-          )} />
-        </motion.div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Badge
+            variant="outline"
+            className={cn(
+              "text-[9px] px-1.5 py-0",
+              metric.evidenceStatus === "modeled"
+                ? "bg-amber-50 text-amber-800 border-amber-200"
+                : "bg-slate-50 text-slate-700 border-slate-300",
+            )}
+            title={`${metric.evidenceNote} ${metric.scopeLabel}.`}
+          >
+            {metric.evidenceLabel}
+          </Badge>
+          <motion.div
+            animate={isPulsing ? { rotate: [0, 15, -15, 0] } : {}}
+            transition={{ duration: 0.5 }}
+          >
+            <TrendIcon className={cn(
+              "h-4 w-4 flex-shrink-0",
+              trend === 'up' ? 'text-green-500' : trend === 'down' ? 'text-orange-500' : 'text-gray-400'
+            )} />
+          </motion.div>
+        </div>
       </div>
       
       <div className="flex items-baseline gap-1 mb-2">
@@ -193,26 +218,25 @@ function MetricCard({
           } : {}}
           transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          {displayValue}
+          {displayValue ?? "—"}
         </motion.span>
         <span className="text-sm text-gray-500">{metric.unit}</span>
       </div>
       
-      <Progress 
-        value={progress} 
-        className="h-1.5 mb-1.5" 
-      />
+      {progress !== null && <Progress value={progress} className="h-1.5 mb-1.5" />}
       
       <div className="flex justify-between items-center">
         <span className="text-[10px] text-gray-500">
-          Target: {metric.targetValue}{metric.unit}
+          {metric.targetValue === null ? "Target not recorded" : `Target: ${metric.targetValue}${metric.unit}`}
         </span>
-        <span className={cn(
-          "text-[10px] font-medium",
-          isOnTrack ? 'text-green-600' : progress >= 70 ? 'text-amber-600' : 'text-red-600'
-        )}>
-          {Math.round(progress)}%
-        </span>
+        {progress !== null && (
+          <span className={cn(
+            "text-[10px] font-medium",
+            isOnTrack ? 'text-green-600' : progress >= 70 ? 'text-amber-600' : 'text-red-600'
+          )}>
+            {Math.round(progress)}%
+          </span>
+        )}
       </div>
       
       {metric.source && (
@@ -220,6 +244,7 @@ function MetricCard({
           <span className={cn("text-[10px] font-medium", domainColors.accent)}>{metric.source}</span>
         </div>
       )}
+      <p className="mt-1 text-[9px] leading-snug text-gray-500">{metric.scopeLabel}; target, period, and measurement scope are not verified.</p>
     </motion.div>
   );
 }
@@ -265,7 +290,7 @@ export function UnifiedMetricsSection({ onDrillDown }: UnifiedMetricsSectionProp
 
     const newMap: Record<string, number> = {};
     for (const m of allMetrics) {
-      newMap[m.id] = m.currentValue;
+      if (m.currentValue !== null) newMap[m.id] = m.currentValue;
     }
     prevMetricsRef.current = newMap;
   }, [data]);
