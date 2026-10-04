@@ -28,7 +28,7 @@ test("all four recorded outcomes show same-period negative variances with origin
   const records = [
     record(),
     record({ kind: "customer", unit: "interactions", actual: 75 }),
-    record({ kind: "roi", subjectId: "portfolio", unit: "%", baseline: 0, target: 10, actual: 6 }),
+    record({ kind: "roi", subjectId: "portfolio", unit: "%", baseline: 0, target: 10, targetApproved: true, targetApprovalReference: "Investment committee minutes 14", actual: 6 }),
     record({ kind: "goal", subjectId: "kr-a", unit: "days", direction: "lower", baseline: 10, target: 5, actual: 12 }),
   ];
   const snapshot = JSON.stringify(base);
@@ -36,7 +36,7 @@ test("all four recorded outcomes show same-period negative variances with origin
   assert.deepEqual(result.cards.map((c) => c.value), ["$80", "6%", "-40%", "75 interactions"]);
   assert.ok(result.cards.every((c) => c.comparison?.varianceTone === "negative"));
   assert.match(result.cards[0].comparison!.variance, /-\$20/);
-  assert.match(result.cards[1].comparison!.target, /10% required return/);
+  assert.match(result.cards[1].comparison!.target, /10% approved required return/);
   assert.match(result.cards[2].rows[0].comparison!.variance, /-7 days/);
   assert.match(result.cards[0].rows[0].children![0].title, /original reference/);
   assert.equal(JSON.stringify(base), snapshot);
@@ -65,13 +65,51 @@ test("tenants and date ranges never mix, latest chooses end date, and missing se
 });
 test("project ROI percentages are compared with hurdles but never averaged", () => {
   const result = applyRecordedOutcomeEvidence(base, [
-    record({ kind: "roi", unit: "%", actual: 6, target: 10 }),
-    record({ kind: "roi", unit: "%", subjectId: "project-b", actual: 30, target: 20 }),
+    record({ kind: "roi", unit: "%", actual: 6, target: 10, targetApproved: true, targetApprovalReference: "Board approval 1" }),
+    record({ kind: "roi", unit: "%", subjectId: "project-b", actual: 30, target: 20, targetApproved: true, targetApprovalReference: "Board approval 2" }),
   ]).cards[1];
   assert.equal(result.value, "2");
   assert.equal(result.valueLabel, "project return records");
   assert.equal(result.comparison!.current, "Portfolio actual not recorded");
-  assert.match(result.comparison!.variance, /1 project/);
+  assert.match(result.comparison!.variance, /1 of 2 project returns below/);
+});
+test("ROI targets need explicit approval and a reference; break-even is not a required return", () => {
+  const unapproved = record({ kind: "roi", unit: "%", target: 0, actual: 4 });
+  const { id, configId, createdBy, createdAt, updatedAt, subjectName, ...input } = unapproved;
+  const card = applyRecordedOutcomeEvidence(base, [unapproved]).cards[1];
+  assert.equal(card.rows[0].comparison?.target, "0% entered; not approved");
+  assert.match(card.rows[0].comparison!.variance, /hurdle not approved/);
+  assert.equal(card.rows[0].calculation?.substitution, "No approved required-return hurdle; no target variance is calculated");
+  assert.match(card.comparison?.variance ?? "", /no recorded actual \/ approved required-return pairs/);
+  assert.equal(outcomeRecordInputSchema.safeParse({
+    ...input, targetApproved: true, targetApprovalReference: "Approval minutes",
+  }).success, false);
+  assert.equal(outcomeRecordInputSchema.safeParse({
+    ...input, target: 12, targetApproved: true, targetApprovalReference: "Investment committee minutes",
+  }).success, true);
+  assert.equal(outcomeRecordInputSchema.safeParse({
+    ...input, target: 12, targetApproved: true,
+  }).success, false);
+});
+test("actual-only period totals remain visible and distinguish missing actuals from zero", () => {
+  const actualOnly = record({ target: null, actual: 0 });
+  const missing = record({ subjectId: "project-b", target: 100, actual: null });
+  const card = applyRecordedOutcomeEvidence(base, [actualOnly, missing]).cards[0];
+  assert.equal(card.value, "$0");
+  assert.equal(card.rows[0].value, "$0");
+  assert.equal(card.rows[1].value, "Not recorded");
+  assert.equal(card.comparison?.variance, "Not calculable — actual or target missing");
+  assert.match(card.comparison?.note ?? "", /1 of 2 records have an actual/);
+});
+test("same-period actuals show positive and negative variance without cross-period plans", () => {
+  const positive = record({ actual: 125, target: 100 });
+  const negative = record({ id: "record-b", subjectId: "project-b", actual: 75, target: 100 });
+  const positiveCard = applyRecordedOutcomeEvidence(base, [positive]).cards[0];
+  const negativeCard = applyRecordedOutcomeEvidence(base, [negative]).cards[0];
+  assert.equal(positiveCard.rows[0].comparison?.varianceTone, "positive");
+  assert.match(positiveCard.rows[0].comparison!.variance, /\+\$25 favorable/);
+  assert.equal(negativeCard.rows[0].comparison?.varianceTone, "negative");
+  assert.match(negativeCard.rows[0].comparison!.variance, /-\$25 unfavorable/);
 });
 test("goals preserve lower-better overachievement, use objective weighting, and exclude invalid baseline spans", () => {
   const result = applyRecordedOutcomeEvidence(base, [

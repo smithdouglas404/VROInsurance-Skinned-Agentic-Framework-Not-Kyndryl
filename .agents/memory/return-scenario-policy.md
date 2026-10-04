@@ -14,3 +14,9 @@ Allow local demo exploration, but fail closed for persistence unless an actual i
 **Why:** The application historically bypassed authentication for its demo; sign-in was subsequently restored as an explicit access-control change. A global or anonymous demo role still cannot establish permission to save a specific company's financial assumptions.
 
 **How to apply:** Authentication enablement and tenant-access administration require their own deliberate setup; an unavailable sign-in flow is not a reason to relax scenario write authorization.
+
+Only compare recorded ROI against a required-return hurdle when the tenant editor explicitly marks that target approved and supplies an approval reference. An unapproved number, including 0% break-even, is not a hurdle.
+
+**Why:** A numeric target alone does not establish that the company accepted it as its required investment return; treating break-even as a hurdle also overstates target attainment.
+
+**How to apply:** Keep unapproved target inputs visible as unapproved, exclude them from below-hurdle counts and variance calculations, and preserve missing hurdle/actual values as missing.

@@ -138,7 +138,7 @@ test("saved rows keep their subject, edit with units, and delete only after conf
   await act(async () => root.unmount());
 });
 
-test("editor shows validation and persistence errors and names the approved ROI target", { concurrency: false }, async () => {
+test("editor requires an explicit approved ROI target reference before comparison", { concurrency: false }, async () => {
   const root = createRoot(document.getElementById("root")!);
   await act(async () => root.render(h(OutcomeRecordsEditor, {
     configId: "tenant-a",
@@ -151,16 +151,20 @@ test("editor shows validation and persistence errors and names the approved ROI 
     onDelete: async () => undefined,
   })));
   await act(async () => (document.querySelector("button") as HTMLButtonElement).click());
-  assert.match(document.body.textContent ?? "", /Approved required ROI target \(%\)/);
+  assert.match(document.body.textContent ?? "", /ROI target \(%\)/);
   for (const [selector, value] of [
     ["#outcome-period-start", "2025-01-01"],
     ["#outcome-period-end", "2025-03-31"],
     ["#outcome-actual", "12"],
+    ["#outcome-target", "15"],
     ["#outcome-evidence", "Approval pack"],
   ]) await act(async () => change(document.querySelector(selector)!, value));
   await act(async () => (document.querySelector("form") as HTMLFormElement).dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
-  assert.match(document.querySelector("[role='alert']")?.textContent ?? "", /approved required ROI target/i);
-  await act(async () => change(document.querySelector("#outcome-target")!, "15"));
+  assert.match(document.querySelector("[role='alert']")?.textContent ?? "", /Server rejected stale evidence/);
+  await act(async () => (document.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
+  await act(async () => (document.querySelector("form") as HTMLFormElement).dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
+  assert.match(document.querySelector("[role='alert']")?.textContent ?? "", /approval reference/i);
+  await act(async () => change(document.querySelector("#outcome-roi-approval-reference")!, "Investment committee minutes 14"));
   await act(async () => (document.querySelector("form") as HTMLFormElement).dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })));
   assert.match(document.querySelector("[role='alert']")?.textContent ?? "", /Server rejected stale evidence/);
   await act(async () => root.unmount());

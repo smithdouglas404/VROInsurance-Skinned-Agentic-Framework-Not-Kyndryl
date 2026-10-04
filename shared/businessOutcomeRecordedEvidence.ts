@@ -16,14 +16,20 @@ export function recordedOutcomePeriods(records: OutcomeRecord[]): OutcomePeriod[
 
 function comparison(record: OutcomeRecord): BusinessOutcomeComparison {
   const direction = record.direction === "lower" ? -1 : 1;
-  const variance = record.actual === null || record.target === null ? null : (record.actual - record.target) * direction;
+  const targetIsComparable = record.kind !== "roi" || record.targetApproved === true;
+  const target = targetIsComparable ? record.target : null;
+  const variance = record.actual === null || target === null ? null : (record.actual - target) * direction;
   const movement = record.actual === null || record.baseline === null ? null : (record.actual - record.baseline) * direction;
   return {
     period: periodLabel(record),
     baseline: format(record.baseline, record.unit),
-    target: `${format(record.target, record.unit)}${record.kind === "roi" && record.target !== null ? " required return" : ""}`,
+    target: record.kind === "roi" && !record.targetApproved
+      ? record.target === null ? "Not recorded — no approved hurdle" : `${format(record.target, record.unit)} entered; not approved`
+      : `${format(target, record.unit)}${record.kind === "roi" && target !== null ? " approved required return" : ""}`,
     current: `${format(record.actual, record.unit)}${record.actual !== null ? " recorded actual" : ""}`,
-    variance: variance === null ? "Not calculable — actual or target not recorded"
+    variance: variance === null ? record.kind === "roi" && !record.targetApproved
+      ? "Not calculable — required return hurdle not approved"
+      : "Not calculable — actual or target not recorded"
       : `${signed(variance, record.unit)} ${variance < 0 ? "unfavorable" : variance > 0 ? "favorable" : "on target"} vs target`,
     varianceTone: variance === null ? "neutral" : tone(variance),
     note: [
@@ -35,23 +41,28 @@ function comparison(record: OutcomeRecord): BusinessOutcomeComparison {
 
 function recordRow(record: OutcomeRecord, original?: BusinessOutcomeRow): BusinessOutcomeRow {
   const compared = comparison(record);
-  const variance = record.actual === null || record.target === null ? null : (record.actual - record.target) * (record.direction === "lower" ? -1 : 1);
+  const target = record.kind === "roi" && !record.targetApproved ? null : record.target;
+  const variance = record.actual === null || target === null ? null : (record.actual - target) * (record.direction === "lower" ? -1 : 1);
   return {
     id: record.subjectId,
     title: record.subjectName || original?.title || (record.subjectId === "portfolio" ? "Portfolio return" : record.subjectId),
     value: format(record.actual, record.unit),
     valueTone: variance === null ? "neutral" : tone(variance),
-    target: record.target === null ? undefined : format(record.target, record.unit),
+    target: target === null ? undefined : format(target, record.unit),
     href: original?.href || (record.kind === "goal" ? "/dashboard/okr" : record.subjectId === "portfolio" ? undefined : `/project/${encodeURIComponent(record.subjectId)}`),
     comparison: compared,
     source: { label: record.evidence, ...(record.evidenceUrl ? { href: record.evidenceUrl } : {}) },
     calculation: {
       formula: record.direction === "lower" ? "Target − recorded actual = favorable-direction variance" : "Recorded actual − target = favorable-direction variance",
-      substitution: variance === null ? "Actual or target is not recorded"
-        : `${format(record.direction === "lower" ? record.target : record.actual, record.unit)} − ${format(record.direction === "lower" ? record.actual : record.target, record.unit)} = ${signed(variance, record.unit)}`,
+      substitution: variance === null ? record.kind === "roi" && !record.targetApproved
+        ? "No approved required-return hurdle; no target variance is calculated"
+        : "Actual or target is not recorded"
+        : `${format(record.direction === "lower" ? target : record.actual, record.unit)} − ${format(record.direction === "lower" ? record.actual : target, record.unit)} = ${signed(variance, record.unit)}`,
       inputs: [
         { label: "Baseline", value: format(record.baseline, record.unit) },
-        { label: "Period target", value: format(record.target, record.unit) },
+        { label: record.kind === "roi" && !record.targetApproved ? "Unapproved return target" : "Period target", value: format(record.target, record.unit) },
+        ...(record.kind === "roi" && record.targetApproved && record.targetApprovalReference
+          ? [{ label: "Approval reference", value: record.targetApprovalReference }] : []),
         { label: "Recorded actual", value: format(record.actual, record.unit) },
       ],
     },
@@ -61,36 +72,39 @@ function recordRow(record: OutcomeRecord, original?: BusinessOutcomeRow): Busine
 
 function totalCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: OutcomePeriod): BusinessOutcomeCard {
   const unit = records[0].unit;
-  const matched = records.filter((r) => r.actual !== null && r.target !== null && r.unit === unit);
+  const actualRecords = records.filter((r) => r.actual !== null && r.unit === unit);
+  const matched = actualRecords.filter((r) => r.target !== null);
   const baselineMatched = matched.filter((r) => r.baseline !== null);
-  const actual = matched.reduce((sum, r) => sum + r.actual!, 0);
+  const actual = actualRecords.reduce((sum, r) => sum + r.actual!, 0);
+  const matchedActual = matched.reduce((sum, r) => sum + r.actual!, 0);
   const target = matched.reduce((sum, r) => sum + r.target!, 0);
   const baseline = baselineMatched.reduce((sum, r) => sum + r.baseline!, 0);
-  const difference = actual - target;
+  const difference = matchedActual - target;
   const below = matched.filter((r) => r.actual! < r.target!).length;
   const completeBaseline = matched.length > 0 && baselineMatched.length === matched.length;
   return {
     ...card,
-    value: matched.length ? format(actual, unit) : "Comparison unavailable",
+    value: actualRecords.length ? format(actual, unit) : "Not recorded",
     valueLabel: unit === "USD" ? "recorded benefits · matched records" : "recorded service interactions · matched records",
     detail: `Recorded outcomes for ${periodLabel(period)}. Totals use only records with both actual and target in the same period and unit. Original assumptions remain in each project's reference details.`,
     comparison: {
       period: periodLabel(period),
       baseline: completeBaseline ? format(baseline, unit) : "Incomplete for matched records",
       target: matched.length ? format(target, unit) : "No matched actual / target records",
-      current: matched.length ? format(actual, unit) : "Not calculable",
+      current: actualRecords.length ? format(actual, unit) : "Not recorded",
       variance: matched.length ? `${signed(difference, unit)} vs period target` : "Not calculable — actual or target missing",
       varianceTone: matched.length ? tone(difference) : "neutral",
-      note: `${matched.length} of ${records.length} recorded project outcomes included; this is not an estimate for unreported projects.`,
+      note: `${actualRecords.length} of ${records.length} records have an actual; ${matched.length} have a same-period plan for variance comparison. Unreported projects are not estimated.`,
     },
     breakdown: [
       { label: "Matched records", value: `${matched.length}/${records.length}`, tone: "neutral" },
+      { label: "Actuals recorded", value: `${actualRecords.length}/${records.length}`, tone: "neutral" },
       { label: "Below target", value: String(below), tone: below ? "warning" : "neutral" },
       { label: "Incomplete records", value: String(records.length - matched.length), tone: "neutral" },
     ],
     calculation: {
-      formula: "Sum of same-period actuals − sum of their matched targets = period variance",
-      substitution: matched.length ? `${format(actual, unit)} − ${format(target, unit)} = ${signed(difference, unit)}` : "No comparable actual / target pairs",
+      formula: "Current total sums recorded actuals; variance compares only actuals with same-period targets",
+      substitution: matched.length ? `${format(matchedActual, unit)} matched actual − ${format(target, unit)} target = ${signed(difference, unit)}` : "No comparable actual / target pairs",
       inputs: matched.map((r) => ({ label: r.subjectName || card.rows.find((row) => row.id === r.subjectId)?.title || r.subjectId, value: `${format(r.actual, unit)} actual / ${format(r.target, unit)} target` })),
     },
     rows: records.map((r) => recordRow(r, card.rows.find((row) => row.id === r.subjectId))),
@@ -100,7 +114,8 @@ function totalCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: 
 function roiCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: OutcomePeriod): BusinessOutcomeCard {
   const portfolio = records.find((r) => r.subjectId === "portfolio");
   const projectRecords = records.filter((r) => r.subjectId !== "portfolio");
-  const below = projectRecords.filter((r) => r.actual !== null && r.target !== null && r.actual < r.target).length;
+  const comparable = projectRecords.filter((r) => r.targetApproved && r.actual !== null && r.target !== null);
+  const below = comparable.filter((r) => r.actual! < r.target!).length;
   return {
     ...card,
     value: portfolio ? format(portfolio.actual, "%") : String(projectRecords.length),
@@ -111,12 +126,15 @@ function roiCard(card: BusinessOutcomeCard, records: OutcomeRecord[], period: Ou
       baseline: "Project-specific recorded baselines",
       target: "Project-specific required returns",
       current: "Portfolio actual not recorded",
-      variance: `${below} project returns below their required target`,
+      variance: comparable.length
+        ? `${below} of ${comparable.length} project returns below their approved required return`
+        : "Not calculable — no recorded actual / approved required-return pairs",
       varianceTone: below ? "negative" : "neutral",
       note: "No portfolio ROI is inferred from project percentages or from a different forecast period.",
     },
     breakdown: [
       { label: "Project return records", value: String(projectRecords.length), tone: "neutral" },
+      { label: "Actuals with approved return", value: `${comparable.length}/${projectRecords.length}`, tone: "neutral" },
       { label: "Below required return", value: String(below), tone: below ? "warning" : "neutral" },
     ],
     calculation: portfolio ? recordRow(portfolio).calculation : {

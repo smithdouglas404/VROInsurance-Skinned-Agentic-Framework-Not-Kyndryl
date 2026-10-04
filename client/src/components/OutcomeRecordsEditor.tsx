@@ -29,6 +29,8 @@ type Draft = {
   baseline: string;
   target: string;
   actual: string;
+  targetApproved: boolean;
+  targetApprovalReference: string;
   evidence: string;
   evidenceUrl: string;
 };
@@ -40,6 +42,8 @@ const emptyDraft = (): Draft => ({
   baseline: "",
   target: "",
   actual: "",
+  targetApproved: false,
+  targetApprovalReference: "",
   evidence: "",
   evidenceUrl: "",
 });
@@ -54,6 +58,8 @@ function draftFromRecord(record: OutcomeRecord): Draft {
     baseline: record.baseline === null ? "" : String(record.baseline),
     target: record.target === null ? "" : String(record.target),
     actual: record.actual === null ? "" : String(record.actual),
+    targetApproved: record.targetApproved ?? false,
+    targetApprovalReference: record.targetApprovalReference ?? "",
     evidence: record.evidence,
     evidenceUrl: record.evidenceUrl ?? "",
   };
@@ -110,6 +116,9 @@ export function OutcomeRecordsEditor(props: EditorProps) {
       baseline: parseNullableNumber(draft.baseline),
       target: parseNullableNumber(draft.target),
       actual: parseNullableNumber(draft.actual),
+      targetApproved: subject.kind === "roi" && draft.targetApproved,
+      targetApprovalReference: subject.kind === "roi" && draft.targetApproved
+        ? draft.targetApprovalReference.trim() || null : null,
       unit: subject.unit,
       direction: subject.direction,
       evidence: draft.evidence,
@@ -118,10 +127,6 @@ export function OutcomeRecordsEditor(props: EditorProps) {
     const parsed = outcomeRecordInputSchema.safeParse(candidate);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the outcome values.");
-      return;
-    }
-    if (parsed.data.kind === "roi" && parsed.data.target === null) {
-      setError("Approved required ROI is required as the target.");
       return;
     }
     setSaving(true);
@@ -191,12 +196,42 @@ export function OutcomeRecordsEditor(props: EditorProps) {
                   {field === "actual"
                     ? `Current / actual${selectedSubject ? ` (${selectedSubject.unit})` : ""}`
                     : field === "target" && selectedSubject?.kind === "roi"
-                      ? `Approved required ROI target (${selectedSubject.unit})`
+                      ? `ROI target (${selectedSubject.unit})`
                       : `${field[0].toUpperCase()}${field.slice(1)}${selectedSubject ? ` (${selectedSubject.unit})` : ""}`}
                 </Label>
                 <Input id={`outcome-${field}`} type="number" step="any" value={draft[field]} onChange={(event) => setDraft((value) => ({ ...value, [field]: event.target.value }))} placeholder="Blank" />
               </div>)}
             </div>
+            {selectedSubject?.kind === "roi" && (
+              <div className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+                <label className="flex items-start gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={draft.targetApproved}
+                    onChange={(event) => setDraft((value) => ({
+                      ...value,
+                      targetApproved: event.target.checked,
+                      targetApprovalReference: event.target.checked ? value.targetApprovalReference : "",
+                    }))}
+                    className="mt-0.5"
+                  />
+                  <span>I confirm this ROI target is an approved required return (0% break-even is not a hurdle).</span>
+                </label>
+                {draft.targetApproved && (
+                  <div>
+                    <Label htmlFor="outcome-roi-approval-reference">Approval reference</Label>
+                    <textarea
+                      id="outcome-roi-approval-reference"
+                      className="mt-1 min-h-14 w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                      value={draft.targetApprovalReference}
+                      onChange={(event) => setDraft((value) => ({ ...value, targetApprovalReference: event.target.value }))}
+                      placeholder="Approval decision, meeting, document, or record ID"
+                      required
+                    />
+                  </div>
+                )}
+              </div>
+            )}
             <div><Label htmlFor="outcome-evidence">Evidence or assumption reference</Label><textarea id="outcome-evidence" className="mt-1 min-h-16 w-full rounded-md border border-input bg-white px-3 py-2 text-sm" value={draft.evidence} onChange={(event) => setDraft((value) => ({ ...value, evidence: event.target.value }))} required /></div>
             <div><Label htmlFor="outcome-evidence-url">Source URL (optional)</Label><Input id="outcome-evidence-url" type="url" placeholder="https://…" value={draft.evidenceUrl} onChange={(event) => setDraft((value) => ({ ...value, evidenceUrl: event.target.value }))} /></div>
             {error && <p className="text-xs font-medium text-red-700" role="alert">{error}</p>}

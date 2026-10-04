@@ -130,6 +130,41 @@ test("record edits and deletes remain scoped and preserve zero actuals", async (
     (error: any) => error.status === 404);
 });
 
+test("ROI hurdles can be entered unapproved but approval requires a non-break-even target and reference", async () => {
+  const repo = repository();
+  const proposed = await createOutcomeRecord(repo, {
+    configId: "tenant-a", userId: "user-a",
+    body: { ...valid, kind: "roi", unit: "%", target: 12, targetApproved: false, targetApprovalReference: null },
+  });
+  assert.equal(proposed.targetApproved, false);
+  const approved = await updateOutcomeRecord(repo, {
+    configId: "tenant-a", userId: "user-a", id: proposed.id,
+    body: {
+      ...valid, kind: "roi", unit: "%", target: 12,
+      targetApproved: true, targetApprovalReference: "Investment committee minutes 14",
+    },
+  });
+  assert.equal(approved.targetApproved, true);
+  assert.equal(approved.targetApprovalReference, "Investment committee minutes 14");
+  await assert.rejects(createOutcomeRecord(repo, {
+    configId: "tenant-a", userId: "user-a",
+    body: {
+      ...valid, kind: "roi", unit: "%", target: 0,
+      targetApproved: true, targetApprovalReference: "Break-even",
+    },
+  }), (error: any) => error instanceof OutcomeRecordHttpError && error.status === 400);
+});
+
+test("non-editors cannot edit saved outcome records", async () => {
+  const repo = repository();
+  const created = await createOutcomeRecord(repo, {
+    configId: "tenant-a", userId: "user-a", body: valid,
+  });
+  await assert.rejects(updateOutcomeRecord(repo, {
+    configId: "tenant-a", userId: "user-b", id: created.id, body: { ...valid, actual: 9 },
+  }), (error: any) => error instanceof OutcomeRecordHttpError && error.status === 403);
+});
+
 test("goal direction follows the saved baseline/target and foreign subjects cannot be written", async () => {
   const repo = repository();
   repo.listOkrs = async () => [{
