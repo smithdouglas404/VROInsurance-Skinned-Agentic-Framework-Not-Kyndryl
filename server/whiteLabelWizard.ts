@@ -21,6 +21,7 @@ import { generateObject, streamObject } from "ai";
 import { researchFromEdgar, buildEdgarContext, type EdgarCompanyData } from "./edgarClient";
 import type { GroundedFacts } from "./documentGrounding";
 import { projectDatesForStatus, remapDateToWindow, enrichWhiteLabelData } from "./whiteLabelEnrichment";
+import { buildProjectTelemetry } from "./projectTelemetryModel";
 import { mapTenantProjectDependency } from "./tenantProjectReferences";
 import { scrapeCompanyWebsite, buildWebsiteContext } from "./webScraper";
 import { researchFromFmp, buildFmpContext, type FmpCompanyData } from "./fmpClient";
@@ -4828,27 +4829,10 @@ export async function applyWhiteLabel(configId: string, opts?: { skipAi?: boolea
       const scopedProjectId = projectIdMap[proj.id];
       if (!scopedProjectId) continue;
 
-      const baseMetrics = [
-        { key: "spi", name: "Schedule Performance Index", value: (0.88 + Math.random() * 0.2).toFixed(2), threshold: "0.90", critical: "0.80", direction: "higher_is_better", unit: "decimal", agent: "planning" },
-        { key: "cpi", name: "Cost Performance Index", value: (0.85 + Math.random() * 0.2).toFixed(2), threshold: "0.90", critical: "0.80", direction: "higher_is_better", unit: "decimal", agent: "finops" },
-        { key: "change_adoption", name: "Change Adoption Rate", value: (55 + Math.random() * 30).toFixed(0), threshold: "60", critical: "40", direction: "higher_is_better", unit: "percentage", agent: "ocm" },
-        { key: "sprint_velocity", name: "Sprint Velocity", value: (25 + Math.random() * 20).toFixed(0), threshold: "20", critical: "15", direction: "higher_is_better", unit: "points", agent: "planning" },
-      ];
+      const baseMetrics = buildProjectTelemetry(configId, scopedProjectId, proj.name);
 
       for (const m of baseMetrics) {
-        await tx.insert(projectMetricsTable).values({
-          projectId: scopedProjectId,
-          projectName: proj.name,
-          metricKey: m.key,
-          metricName: m.name,
-          currentValue: m.value,
-          threshold: m.threshold,
-          criticalThreshold: m.critical,
-          direction: m.direction,
-          unit: m.unit,
-          agentOwner: m.agent,
-          configId,
-        }).onConflictDoNothing();
+        await tx.insert(projectMetricsTable).values(m).onConflictDoNothing();
         projectMetricCount++;
       }
     }

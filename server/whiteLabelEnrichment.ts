@@ -1117,7 +1117,11 @@ export async function enrichWhiteLabelData(
     };
   }
 
+  // Reconcile against the FINAL project set, including late segment-floor and
+  // curated additions. These share the wizard's telemetry contract.
+  const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
+  const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId);
   return {
-    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion },
+    inserted: { ...grounded.inserted, datesReanchored, projectsAdded, projectsEnriched, ...density, valueStreamsUpdated, servicesGenerated, healthSignals, valueStreamsRenamed, valueStreamThemesMapped, businessCaseRiskUpdated, qbrOkrsApplied, depthFillRestored, projectMetricsCompleted, projectFinancialsCompleted, generatedProjectsRenamed, executivesBackfilled, ...fieldCompletion, ...telemetryCompletion },
   };
 }

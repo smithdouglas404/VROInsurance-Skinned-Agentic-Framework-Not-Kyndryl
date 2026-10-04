@@ -1,5 +1,6 @@
 import { storage, getActiveConfigId, getServerCurrencySymbol } from './storage';
 import type { InsertIntervention, InsertProjectMetric, ProjectMetric } from "@shared/schema";
+import { isModeledProjectTelemetry } from "./projectTelemetryModel";
 
 // Tenant scoping (Task #121): this watcher is invoked from background timers
 // and metric-write hooks that have no Express request context, so all
@@ -266,6 +267,8 @@ export async function runPeriodicMetricCheck(): Promise<void> {
   const allMetrics = await storage.getAllProjectMetrics();
   
   for (const metric of allMetrics) {
+    // Static planning/demo coverage is display data, not an observed breach.
+    if (isModeledProjectTelemetry(metric)) continue;
     const config = THRESHOLD_CONFIGS.find(c => c.metricKey === metric.metricKey);
     if (!config) continue;
     

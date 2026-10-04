@@ -87,9 +87,19 @@ A tenant is only "fully populated" when it matches the DENSITY of the flagship t
 **How to apply:** after apply, run the §12 density audit and report gaps. Backfill source-backed or clearly labeled modeled data where appropriate, but do not block visibility solely because the audit is below the full target. Realism is NOT completeness — it adds no volume (can't turn 22 projects into 40); do not imply otherwise.
 
 ## Formal project KPIs are separate from delivery telemetry
-Every project needs a directly linked formal record in `kpis`; `project_metrics` rows do not satisfy that requirement. When no project-specific actual, baseline, or approved target is evidenced, create a clearly proposed KPI definition with those numeric fields unset. Keep project KPI rows project-scoped so they do not suppress division KPI fallback.
+Every project needs a directly linked formal record in `kpis`; `project_metrics` rows do not satisfy that requirement. For evidence-backed KPI records, missing actuals or approved targets remain undisclosed. For the near-realistic synthetic project portfolio, fill generated KPI scaffolds with explicitly modeled measurements from the existing generated delivery records; do not present them as reported actuals or sponsor-approved targets. Keep project KPI rows project-scoped so they do not suppress division KPI fallback.
 **Why:** the user explicitly corrected an earlier assumption that flat `kpis` were intentionally unused; delivery telemetry is not a formal, owner-approved KPI record.
-**How to apply:** seed one project-linked KPI per project, label it proposed/unmeasured, do not copy values from `project_metrics`, and verify division-level KPI fallback still appears in the dashboard.
+**How to apply:** seed one project-linked KPI per project, distinguish modeled snapshots from measured/approved evidence, do not copy unrelated telemetry into KPI actuals, and verify division-level KPI fallback still appears in the dashboard.
+
+## Use the existing project-creation rules for synthetic completeness
+The user reiterated that near-realistic synthetic project data must not be left blank and must follow the established project-generation business logic, not a parallel set of ad hoc formulas.
+**Why:** Treating modeled labels as a reason to leave generated measurement scaffolds empty ignored the intended populated demo portfolio.
+**How to apply:** Read the intake and pipeline rules first. Reconcile the final project set after late additions, reuse the established generation contracts, and keep corporate disclosures separate from modeled delivery data. Static synthetic initialization is allowed; random runtime drift must not persist or execute autonomous actions.
+
+## Portfolio breadth must be visible
+The user expects 30+ projects in the portfolio, not merely a small per-division floor.
+**Why:** Small counts on individual value-stream cards made the portfolio appear to contain only a few projects, even when the overall population met the expectation.
+**How to apply:** Distinguish total portfolio coverage from per-stream counts when auditing or explaining project volume. Do not infer a request for 30+ projects per stream from the overall portfolio requirement.
 
 ## Deterministic depth fill is automatic, but does not guarantee full density
 The wizard runs deterministic per-project depth and per-leaf project floors during apply, but this does not guarantee every §12 absolute count or source-coverage target. A partial tenant can be activated after the safety checks; the full audit must still disclose remaining gaps.

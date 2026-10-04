@@ -1,28 +1,10 @@
 ---
-name: Reactive metric alert flooding
-description: Why the dashboard spams SPI/CPI/OKR alerts and where the de-dup lives.
+name: Synthetic activity and observed metric alerts
+description: Distinguish populated synthetic planning data from random runtime automation and genuine telemetry.
 ---
 
-# Reactive metric alerts: two parallel systems
+Synthetic planning data is part of the populated demo portfolio, but random demo activity must not persist interventions, memories, patterns, or business-data drift, or execute autonomous actions. Local-only action memories must be local-only in behavior as well as storage.
 
-There are TWO independent reactive systems that both create `interventions`:
+**Why:** Independent client scenario and metric loops and a server simulator can produce plausible-looking output without any observed tenant event. Legacy fixture IDs caused correctly rejected ownership failures; loosening ownership validation would conceal the wrong data source.
 
-1. **Client demo simulator** — `client/src/lib/agentOrchestrator.ts` runs a loop
-   every 60s that picks a RANDOM metric and assigns a RANDOM value (0.6–1.0 for
-   perf indices, 5–30 for velocity), then calls `simulateMetricChange` →
-   `reactiveMetricMonitor.ts`. This is a *demo*, not real telemetry.
-2. **Server watcher** — `server/reactiveMetricWatcher.ts` (`runPeriodicMetricCheck`)
-   reads real `project_metrics` and already de-dups within a 5-min window.
-
-**Flood cause:** SPI warning band is `< 0.95` (critical `< 0.85`), so a random
-0.6–1.0 value breaches ~87% of the time. The client monitor originally emitted a
-fresh alert on EVERY breach tick (no cooldown), so SPI/CPI/OKR flooded.
-
-**Why:** thresholds are the standard SPI/CPI convention and are NOT the bug — the
-missing de-dup on the client path is.
-
-**How to apply:** de-dup for the client path is a pure policy in
-`client/src/lib/breachAlertPolicy.ts` (`decideBreachAlert`) — one alert per
-*incident* (first breach → recovery), re-firing only on a NEW severity high or
-after cooldown, keyed by `projectId::metricId`. If alerts still flood, check the
-demo loop cadence/value range in agentOrchestrator, not the thresholds.
+**How to apply:** Keep deterministic, labeled initialization separate from periodic random simulation. Exclude labeled modeled telemetry from automatic observed-breach checks. Preserve real telemetry handling, explicit user actions, and server tenant/project validation. Investigate all independent producers rather than adjusting standard SPI/CPI thresholds to hide generated breaches.
