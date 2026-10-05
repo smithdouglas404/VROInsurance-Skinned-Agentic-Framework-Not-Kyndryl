@@ -215,14 +215,6 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
   const supportingMetrics = allMetrics.filter(m => m.role === "supporting");
   const groupedProjects = vs.projects?.[grouping] ?? [];
   const divisionLabel = valueStreamDivisionLabel(groupedProjects);
-  const modeledProjectCount = groupedProjects.filter(project =>
-    project.evidenceStatus === "modeled" || project.isModeledPlanningExample).length;
-  const unverifiedProjectCount = groupedProjects.filter(project =>
-    project.evidenceStatus !== "modeled" && !project.isModeledPlanningExample).length;
-  const modeledAssociationCount = groupedProjects.filter(project =>
-    project.streamAssociationEvidence === "modeled").length;
-  const unverifiedAssociationCount = groupedProjects.filter(project =>
-    project.streamAssociationEvidence !== "verified" && project.streamAssociationEvidence !== "modeled").length;
   const budgetSummary = grouping === "theme" ? vs.stats.themeBudgetSummary : vs.stats.budgetSummary;
   const predictability = grouping === "theme" ? vs.stats.themeAvgPredictability ?? null : vs.stats.avgPredictability;
 
@@ -291,26 +283,6 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           {divisionLabel && (
             <p className="text-[11px] font-medium text-slate-600 break-words" data-testid={`vs-division-scope-${vs.id}`}>
               {divisionLabel}
-            </p>
-          )}
-          {modeledProjectCount > 0 && (
-            <p className="text-[10px] text-amber-800" data-testid={`vs-modeled-projects-${vs.id}`}>
-              {modeledProjectCount} of {groupedProjects.length} projects are modeled planning examples, not reported actuals.
-            </p>
-          )}
-          {unverifiedProjectCount > 0 && (
-            <p className="text-[10px] text-slate-600" data-testid={`vs-unverified-projects-${vs.id}`}>
-              {unverifiedProjectCount} linked projects have no reviewed source evidence attached.
-            </p>
-          )}
-          {modeledAssociationCount > 0 && (
-            <p className="text-[10px] text-indigo-800" data-testid={`vs-modeled-associations-${vs.id}`}>
-              {modeledAssociationCount} projects appear here through modeled theme matching, not reported stream associations.
-            </p>
-          )}
-          {unverifiedAssociationCount > 0 && (
-            <p className="text-[10px] text-slate-700" data-testid={`vs-unverified-associations-${vs.id}`}>
-              {unverifiedAssociationCount} stored project {unverifiedAssociationCount === 1 ? "assignment" : "assignments"}; source verification is not established.
             </p>
           )}
           {vs.owner && (
