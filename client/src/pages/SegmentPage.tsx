@@ -1509,7 +1509,7 @@ export default function SegmentPage() {
                           </div>
                           <div className="space-y-2">
                             {project.dependencies
-                              .filter((dep: any) => dep.dependencyScope === 'project')
+                              .filter((dep) => dep.dependencyScope === 'project')
                               .slice(0, 2).map((dep, depIdx) => (
                               <div 
                                 key={depIdx} 

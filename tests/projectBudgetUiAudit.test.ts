@@ -34,6 +34,56 @@ test("legacy enriched project mapping preserves absent budgets and neutral statu
   assert.equal(mapHealthStatus("blocked"), "red");
 });
 
+test("enriched project mapping preserves dependency scopes, labels, and summary counts", () => {
+  const project = mapAPIProjectToEnriched({
+    id: "project-a",
+    name: "Project A",
+    status: "active",
+    dependencyCount: 1,
+    projectDependencyCount: 1,
+    externalFactorCount: 1,
+    unresolvedDependencyCount: 1,
+    dependencyRecordCount: 3,
+    dependencies: [
+      {
+        id: "link",
+        targetProjectId: "project-b",
+        targetProjectName: "Project B",
+        dependencyType: "blocks",
+        dependencyScope: "project",
+        status: "blocked",
+      },
+      {
+        id: "external",
+        name: "Regulatory change",
+        dependencyScope: "external",
+        status: "active",
+      },
+      {
+        id: "unresolved",
+        targetProjectId: "missing-project",
+        name: "Unmatched project",
+        dependencyScope: "unresolved",
+        status: "planning",
+      },
+    ],
+  } as unknown as APIProject);
+
+  assert.equal(project.dependencyCount, 1);
+  assert.equal(project.projectDependencyCount, 1);
+  assert.equal(project.externalFactorCount, 1);
+  assert.equal(project.unresolvedDependencyCount, 1);
+  assert.equal(project.dependencyRecordCount, 3);
+  assert.deepEqual(project.dependencies.map((dependency) => dependency.dependencyScope), [
+    "project",
+    "external",
+    "unresolved",
+  ]);
+  assert.equal(project.dependencies[0].projectName, "Project B");
+  assert.equal(project.dependencies[0].targetProjectName, "Project B");
+  assert.equal(project.dependencies[0].health, "red");
+});
+
 test("agent UI budget categories preserve exclusions and do not invent forecasts or savings", () => {
   const data = {
     divisions: [{ id: "division", name: "Division", kpis: [], profit2024: 999, ceo: "Owner" }],

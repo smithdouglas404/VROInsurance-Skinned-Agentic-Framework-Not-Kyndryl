@@ -18,6 +18,8 @@ export interface ProjectDependency {
   type: "blocks" | "blocked-by" | "related";
   health: "green" | "yellow" | "red" | "neutral";
   description: string;
+  dependencyScope?: "project" | "external" | "unresolved";
+  targetProjectName?: string;
   impactIfDelayed?: string;
   financialImpact?: number;
   id?: string;
@@ -83,6 +85,11 @@ export interface EnrichedProject {
   featureCount?: number;
   storyCount?: number;
   taskCount?: number;
+  dependencyCount?: number;
+  projectDependencyCount?: number;
+  externalFactorCount?: number;
+  unresolvedDependencyCount?: number;
+  dependencyRecordCount?: number;
 }
 
 // ============================================================================

@@ -75,6 +75,24 @@ function computeDeliverables(p: APIProject): { completed: number; total: number 
   return { completed: 0, total: 0 };
 }
 
+export interface APIProjectDependency {
+  id?: string;
+  projectId?: string;
+  sourceProjectId?: string;
+  targetProjectId?: string | null;
+  projectName?: string;
+  targetProjectName?: string;
+  name?: string;
+  dependencyType?: string;
+  type?: string;
+  dependencyScope?: "project" | "external" | "unresolved";
+  status?: string;
+  health?: string;
+  description?: string | null;
+  impactIfDelayed?: string | null;
+  financialImpact?: number;
+}
+
 export interface APIProject {
   id: string;
   name: string;
@@ -125,7 +143,7 @@ export interface APIProject {
   deliverablesTotal?: number | string;
   alerts?: any[];
   interventions?: any[];
-  dependencies?: any[];
+  dependencies?: APIProjectDependency[];
   risks?: any[];
   milestones?: any[];
   nextMilestone?: string;
@@ -211,12 +229,18 @@ export function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
 
   // Map dependencies - matches ProjectDependency interface
   const dependencies = (p.dependencies || []).map(dep => ({
+    id: dep.id,
     projectId: dep.targetProjectId || dep.projectId || '',
-    projectName: dep.targetProjectName || dep.name,
-    type: mapDependencyType(dep.dependencyType),
-    health: mapHealthStatus(dep.status),
-    description: dep.description || `Dependency on ${dep.name}`,
-    impactIfDelayed: dep.impactIfDelayed
+    targetProjectId: dep.targetProjectId || undefined,
+    targetProjectName: dep.targetProjectName,
+    dependencyScope: dep.dependencyScope,
+    name: dep.name,
+    projectName: dep.projectName || dep.targetProjectName || dep.name || "Unknown Dependency",
+    type: mapDependencyType(dep.dependencyType || dep.type || ""),
+    health: mapHealthStatus(dep.status || dep.health),
+    description: dep.description || `Dependency on ${dep.name || dep.targetProjectName || "Unknown Dependency"}`,
+    impactIfDelayed: dep.impactIfDelayed || undefined,
+    financialImpact: dep.financialImpact,
   }));
 
   return {
@@ -265,6 +289,11 @@ export function mapAPIProjectToEnriched(p: APIProject): EnrichedProject {
     proactiveActions,
     trendData: [],
     dependencies,
+    dependencyCount: p.dependencyCount ?? p.projectDependencyCount ?? 0,
+    projectDependencyCount: p.projectDependencyCount ?? p.dependencyCount ?? 0,
+    externalFactorCount: p.externalFactorCount ?? 0,
+    unresolvedDependencyCount: p.unresolvedDependencyCount ?? 0,
+    dependencyRecordCount: p.dependencyRecordCount ?? 0,
     artName: p.artName || p.safeContext?.art?.name || '',
     portfolioTheme: p.portfolioTheme || p.safeContext?.portfolio?.strategicTheme || '',
     currentPI: parseInt(p.currentPi?.replace(/\D/g, "") || "0") || 0,
@@ -358,7 +387,12 @@ export interface FullProject {
   tasks: any[];
   resources: any[];
   milestones: any[];
-  dependencies: any[];
+  dependencies: APIProjectDependency[];
+  dependencyCount?: number;
+  projectDependencyCount?: number;
+  externalFactorCount?: number;
+  unresolvedDependencyCount?: number;
+  dependencyRecordCount?: number;
   risks: any[];
   financials: any;
 }
