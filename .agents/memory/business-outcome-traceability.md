@@ -130,3 +130,17 @@ too many on-track labels, including for planning work.
 by dashboard fallbacks. Keep explicit proposals and scenario estimates separate
 from actual delivery and portfolio-health counts. Do not rebalance statuses to
 make a chart look varied; preserve records until the owner approves changes.
+
+Before generating or reviewing a tenant portfolio, compare it with already
+reviewed, analogous workspaces in the same project. Use comparisons to catch
+repeated templates and poor status balance, not to copy another tenant's
+unverified numbers or treat a varied distribution as proof of realism.
+
+**Why:** The owner expects prior workspace examples to inform synthetic-data
+quality checks. Allianz was handled in isolation even though relevant
+Prudential guidance and sibling-portfolio patterns were available.
+
+**How to apply:** Compare project types, status mix, completion scaffolds, and
+source quality before filling data; then check the generated portfolio and its
+dashboard mappings. State which workspaces were compared and what their data
+can and cannot validate.
