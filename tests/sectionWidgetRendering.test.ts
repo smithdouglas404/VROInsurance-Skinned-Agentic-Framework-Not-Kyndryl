@@ -167,6 +167,8 @@ test("value-stream cards keep project counts and omit modeled/source-verificatio
   const client = cache();
   const html = render(client, React.createElement(StreamCard, { vs: stream, grouping: "division" }));
   assert.doesNotMatch(html, /Verified links/);
+  assert.match(html, /On Track/);
+  assert.doesNotMatch(html, /Modeled signal|Mixed evidence|Unverified signal/);
   assert.match(html, /data-testid="vs-project-count-stream-a">1<\/p>/);
   assert.doesNotMatch(html, /stored project assignment|source verification is not established|no reviewed source evidence attached|modeled theme matching/);
   const three = { ...stream, projects: { ...stream.projects, division: [
@@ -177,6 +179,12 @@ test("value-stream cards keep project counts and omit modeled/source-verificatio
   const modeledHtml = render(client, React.createElement(StreamCard, { vs: three, grouping: "division" }));
   assert.match(modeledHtml, /data-testid="vs-project-count-stream-a">3<\/p>/);
   assert.doesNotMatch(modeledHtml, /modeled planning examples|modeled theme matching|not reported actuals/);
+  const modeledSignalHtml = render(client, React.createElement(StreamCard, {
+    vs: { ...stream, signalEvidenceStatus: "modeled" as const },
+    grouping: "division",
+  }));
+  assert.match(modeledSignalHtml, /On Track/);
+  assert.doesNotMatch(modeledSignalHtml, /Modeled signal/);
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
   const endpoint = routes.slice(routes.indexOf('app.get("/api/value-streams/dashboard"'), routes.indexOf('// Return ALL streams'));
   assert.match(endpoint, /streamAssociationEvidence,\s*\/\/ Kept for existing clients/);

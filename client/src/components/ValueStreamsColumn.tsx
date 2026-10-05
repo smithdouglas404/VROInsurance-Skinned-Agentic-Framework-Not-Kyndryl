@@ -296,13 +296,7 @@ export function StreamCard({ vs, grouping, widgets = null }: { vs: ValueStreamCa
           <OpsHealthChip valueStreamId={vs.id} name={vs.name} />
           <Badge variant="outline" className={cn("text-[10px] capitalize gap-1", h.chip)}>
             {h.icon}
-            {vs.signalEvidenceStatus === "modeled"
-              ? `Modeled signal · ${h.label}`
-              : vs.signalEvidenceStatus === "mixed"
-                ? `Mixed evidence · ${h.label}`
-                : vs.signalEvidenceStatus === "not_assessed"
-                  ? "Unassessed"
-                  : `Unverified signal · ${h.label}`}
+            {h.label}
           </Badge>
         </div>
       </div>
@@ -347,9 +341,6 @@ export function ValueStreamsColumn() {
       <div className="flex items-center gap-2 pb-2 border-b border-emerald-200">
         <Layers className="h-4 w-4 text-emerald-600" />
         <h3 className="text-sm font-semibold text-emerald-800">Value Streams</h3>
-        <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700 border-slate-300">
-           Stored project assignments
-        </Badge>
         <div className="ml-auto flex items-center rounded-md border border-emerald-200 overflow-hidden">
           {(["division", "theme"] as Grouping[]).map(g => (
             <button
@@ -369,10 +360,6 @@ export function ValueStreamsColumn() {
         </div>
         <SectionLayoutControls section="value-streams" />
       </div>
-      <p className="text-[10px] leading-snug text-slate-600" data-testid="value-stream-evidence-note">
-        Project counts reflect stored assignments, not source verification. Modeled planning projects are labeled separately.
-        {grouping === "theme" && " Theme grouping uses the stored modeled mapping."}
-      </p>
 
       {isLoading && (
         <div className="py-8 text-center">
@@ -390,14 +377,9 @@ export function ValueStreamsColumn() {
       )}
 
       {data && data.valueStreams.length > 0 && (
-        <>
-          <div className="space-y-2.5">
-            {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} />)}
-          </div>
-          <p className="text-[9px] text-muted-foreground italic pt-1">
-            Source: {data.source}
-          </p>
-        </>
+        <div className="space-y-2.5">
+          {data.valueStreams.map(vs => <StreamCard key={vs.id} vs={vs} grouping={grouping} widgets={widgets} />)}
+        </div>
       )}
 
       {data && data.valueStreams.length === 0 && (
