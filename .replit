@@ -95,7 +95,7 @@ args = "SKIP_STRATEGY_RESEARCH=1 TSX_TSCONFIG_PATH=tsconfig.test.json node --imp
 
 [agent]
 mockupState = "FULLSTACK"
-integrations = ["javascript_anthropic:1.0.0", "javascript_log_in_with_replit:2.0.0", "javascript_anthropic_ai_integrations:2.0.0", "perplexity_v0:1.0.0", "javascript_xai:1.0.0", "javascript_gemini_ai_integrations:2.0.0"]
+integrations = ["javascript_anthropic:1.0.0", "javascript_log_in_with_replit:2.0.0", "javascript_anthropic_ai_integrations:2.0.0", "perplexity_v0:1.0.0", "javascript_xai:1.0.0", "javascript_gemini_ai_integrations:2.0.0", "javascript_openai_ai_integrations:2.0.0"]
 
 [postMerge]
 path = "scripts/post-merge.sh"

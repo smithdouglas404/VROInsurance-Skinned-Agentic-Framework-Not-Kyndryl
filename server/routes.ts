@@ -80,6 +80,7 @@ import {
   safeAutoReapply,
   submitDocumentAnalysis,
 } from "./documentAnalysisJobs";
+import { citedSourceUrls, hasManagedOpenAI, ManagedOpenAINotConfiguredError, openAIWebSearchFailureKind, searchWithManagedOpenAI } from "./openaiWebSearch";
 import { PDFParse } from "pdf-parse";
 import * as fs from "fs";
 import * as path from "path";
@@ -9126,7 +9127,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
   });
 
   // ============================================================
-  // PROJECT EXTERNAL FORCES (Real-world events via Perplexity)
+  // PROJECT EXTERNAL FORCES (Replit-managed OpenAI web search)
   // ============================================================
   type ExternalForce = {
     category: string;
@@ -9248,7 +9249,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     return null;
   }
 
-  function parseForcesFromText(content: string): { forces: ExternalForce[]; summary: string; parseError?: string } {
+  function parseForcesFromText(content: string, citedUrls: string[]): { forces: ExternalForce[]; summary: string; parseError?: string } {
     let summary = "";
     const forces: ExternalForce[] = [];
     const jsonStr = extractJsonObject(content);
@@ -9268,9 +9269,10 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
     }
     for (const f of parsed.forces) {
       if (!f || typeof f !== "object" || !f.headline) continue;
-      const sources = Array.isArray(f.sources)
-        ? f.sources.filter((x: any) => typeof x === "string" && x.length < 200).slice(0, 4)
-        : [];
+      const sources = citedSourceUrls(f.sources, citedUrls);
+      // Only show an event if its source exactly matches a URL returned by
+      // OpenAI web search. Unlinked claims are not presented as verified.
+      if (!sources.length) continue;
       forces.push({
         category: String(f.category || "Other").slice(0, 80),
         headline: String(f.headline).slice(0, 200),
@@ -9309,7 +9311,7 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
          }
        }
       if (!refresh && cached && Date.now() - cached.ts < ttl) {
-         const ready = Boolean(process.env.PERPLEXITY_API_KEY) && Date.now() >= externalForcesAuthFailureUntil;
+          const ready = hasManagedOpenAI() && Date.now() >= externalForcesAuthFailureUntil;
           return res.json({ ...cached.data, cached: true, liveStatus: ready ? "ready" : Date.now() < externalForcesAuthFailureUntil ? "authentication-failed" : "not-configured",
            ...(!ready ? { notice: "Showing the last successful scan. The live research connection needs attention." } : {}) });
       }
@@ -9333,11 +9335,11 @@ Format the response with clear sections: Strategic Value, Current Status, Key Ri
             mode: "unavailable", liveStatus, summary: msg, forces: [], citations: [], error: msg, notice: `${msg} No saved context or completed scan is available for this project.`,
          };
        };
-       if (!process.env.PERPLEXITY_API_KEY) {
-         return res.json(baseFallback("Live research is not configured. A research provider connection is required; retrying will not enable it.", "not-configured"));
+        if (!hasManagedOpenAI()) {
+          return res.json(baseFallback("Replit-managed OpenAI is not available in this environment yet; no live scan was run.", "not-configured"));
        }
        if (Date.now() < externalForcesAuthFailureUntil) {
-          return res.json(baseFallback("Perplexity rejected authentication. The research connection must be repaired; refreshing will not fix authentication.", "authentication-failed"));
+           return res.json(baseFallback("Replit-managed OpenAI rejected authentication. The connection must be repaired; refreshing will not fix authentication.", "authentication-failed"));
        }
        // Opening a project must not block on paid live research when reviewed
        // context or the last scan is already available. Refresh is explicit.
@@ -9378,7 +9380,7 @@ Cover ALL these categories that have at least one real, verifiable event in the 
 8. Industry-specific (e.g. for insurance: reinsurance pricing, large losses, peer M&A; for banking: rate cuts, fraud waves; etc.)
 9. Public sentiment / reputational (named campaigns, NGO actions, viral incidents)
 
-Return a single JSON object with this exact shape:
+       Return a single JSON object with this exact shape:
 {
   "summary": "2-3 sentence executive summary of the external risk picture for THIS programme right now",
   "forces": [
@@ -9389,18 +9391,12 @@ Return a single JSON object with this exact shape:
       "impact": "Concrete, programme-specific consequence: what could break, what cost increase, which milestone slips, which stakeholder is affected",
       "severity": "critical | high | medium | low | positive",
       "horizon": "e.g. 'Active now', 'Next 30 days', 'Q3 2026', 'Multi-year'",
-      "sources": ["one or two short source labels e.g. 'Reuters 2026-04-12', 'EBA press release']
+       "sources": ["one or two exact HTTP/HTTPS URLs returned by web search and directly supporting this event"]
     }
   ]
 }
 
 Return only supported forces; fewer than six or zero is acceptable. Prioritise events with the strongest, most specific link to this exact programme's industry, technology, and region. Distinguish proposed programme implications from reported company incidents. No generic platitudes.`;
-
-       const { askPerplexityDirect, isQuotaExhausted, QuotaExhaustedError, PerplexityAuthenticationError } = await import("./perplexityClient");
-
-      if (isQuotaExhausted()) {
-          return res.json(baseFallback("The live research provider has exhausted its quota.", "quota-exhausted"));
-      }
 
        const scan = (async (): Promise<ExternalForcesPayload> => {
        const unavailable = (message: string, status: ExternalForcesPayload["liveStatus"] = "temporarily-unavailable") => {
@@ -9409,31 +9405,35 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
          if (externalForcesFailures.size > FORCES_CACHE_MAX) externalForcesFailures.delete(externalForcesFailures.keys().next().value!);
          return payload;
        };
-      let result: { content: string; citations: string[] } | null = null;
+       let result: { content: string; citations: string[] } | null = null;
       try {
-         result = await askPerplexityDirect(userQuery, sysPrompt, { timeoutMs: 12000, maxRetries: 0, reportAuthErrors: true });
+          result = await searchWithManagedOpenAI(userQuery, sysPrompt);
       } catch (e: any) {
-         if (e instanceof PerplexityAuthenticationError) {
+          if (e instanceof ManagedOpenAINotConfiguredError) {
+            return unavailable("Replit-managed OpenAI is not available in this environment yet.", "not-configured");
+          }
+          const failureKind = openAIWebSearchFailureKind(e);
+          if (failureKind === "authentication") {
            externalForcesAuthFailureUntil = Date.now() + 10 * 60_000;
-           console.error(`[ExternalForces] Provider authentication rejected: HTTP ${e.statusCode}`);
-            return unavailable("Perplexity rejected authentication. The research connection must be repaired; refreshing will not fix authentication.", "authentication-failed");
+            console.error(`[ExternalForces] Provider authentication rejected: HTTP ${e.status}`);
+             return unavailable("Replit-managed OpenAI rejected authentication. The connection must be repaired; refreshing will not fix authentication.", "authentication-failed");
          }
-        if (e instanceof QuotaExhaustedError) {
-            return unavailable("The live research provider has exhausted its quota.", "quota-exhausted");
+         if (failureKind === "quota-exhausted") {
+             return unavailable("The Replit-managed OpenAI usage allowance is exhausted.", "quota-exhausted");
         }
-        console.error("[ExternalForces] Perplexity call failed", e?.message);
-          return unavailable("The live research provider could not complete the scan. Please try again later.");
+         console.error("[ExternalForces] OpenAI web search failed", e?.status ?? "no HTTP status");
+           return unavailable("The OpenAI web-search scan could not be completed. Please try again later.");
       }
 
-      if (!result?.content) {
-         return unavailable("The live provider did not return a result within this scan's time limit, or rejected the request. No new scan was completed.");
+       if (!result?.content || !result.citations.length) {
+          return unavailable("OpenAI web search did not return cited source material. No new scan was completed.");
       }
 
-      const { forces, summary, parseError } = parseForcesFromText(result.content);
-      const safeCitations = (result.citations || []).filter(isSafeUrl).slice(0, 20);
+       const safeCitations = (result.citations || []).filter(isSafeUrl).slice(0, 20);
+       const { forces, summary, parseError } = parseForcesFromText(result.content, safeCitations);
 
       if (parseError && forces.length === 0) {
-         return unavailable("The research provider returned an invalid response. The previous source context has been retained.");
+          return unavailable("OpenAI returned an invalid response. The previous source context has been retained.");
       }
 
       const payload: ExternalForcesPayload = {
@@ -9443,11 +9443,12 @@ Return only supported forces; fewer than six or zero is acceptable. Prioritise e
         industry,
         technology,
         region,
-        summary: summary || "External-force scan completed.",
+         summary: forces.length ? (summary || "External-force scan completed.") : "No current event met the scan’s project-specific citation threshold. This does not establish that no external forces exist.",
         forces,
         citations: safeCitations,
          mode: "live",
          liveStatus: "ready",
+         ...(forces.length ? {} : { notice: "No project-specific event with a matching source URL was returned. This is not evidence that no external forces exist." }),
       };
 
       externalForcesCache.set(cacheKey, { ts: Date.now(), data: payload });
