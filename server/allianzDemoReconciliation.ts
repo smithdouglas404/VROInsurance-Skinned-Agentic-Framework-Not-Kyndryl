@@ -27,8 +27,6 @@ const asDate = (value: Date | string | null | undefined): Date | null => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
-const demoProject = (id: string): boolean => !id.includes("-modeled-work-");
-
 function statusForWindow(
   startValue: Date | string | null,
   endValue: Date | string | null,
@@ -45,8 +43,8 @@ function statusForWindow(
 
 /**
  * Reconciles derived and explicitly synthetic Allianz demo data only.
- * Report-backed facts, authored financial assumptions, and the 22 proposed
- * work packages are intentionally preserved.
+ * Report-backed facts and authored financial assumptions are preserved.
+ * Synthetic work packages participate in delivery rollups.
  */
 export async function reconcileAllianzDemoData(configId: string) {
   if (configId !== ALLIANZ_DEMO_CONFIG_ID) {
@@ -89,7 +87,7 @@ export async function reconcileAllianzDemoData(configId: string) {
 
     const projectIds = new Set(projectRows.map((row) => row.id));
     const projectById = new Map(projectRows.map((row) => [row.id, row]));
-    const projectsInScope = projectRows.filter((row) => demoProject(row.id));
+    const projectsInScope = projectRows;
     const inScopeProjectIds = new Set(projectsInScope.map((row) => row.id));
     const epicById = new Map(epicRows.map((row) => [row.id, row]));
 
@@ -213,7 +211,7 @@ export async function reconcileAllianzDemoData(configId: string) {
       String(activeCount),
       `of ${projectsInScope.length} modeled projects`,
       "Active Projects",
-      "Modeled Allianz demo rollup — current project status counts; proposed work packages excluded.",
+      "Modeled Allianz demo rollup — current synthetic project status counts; not company-reported performance.",
     );
     await updateMetric(
       "biz-project-delivery",
@@ -225,9 +223,9 @@ export async function reconcileAllianzDemoData(configId: string) {
     await updateMetric(
       "features-in-flight",
       String(inFlightFeatureCount),
-      "in-flight features; proposed work packages excluded",
+      "in-flight synthetic features",
       "Features In-Flight",
-      "Modeled Allianz demo rollup — counts in-progress features linked to non-proposed projects.",
+      "Modeled Allianz demo rollup — counts in-progress features linked to synthetic projects.",
     );
     if (scopedDependencies.length) {
       await updateMetric(
@@ -235,7 +233,7 @@ export async function reconcileAllianzDemoData(configId: string) {
         `${greenDependencyCount}/${scopedDependencies.length}`,
         "green / all in-scope modeled dependencies",
         "Dependency Health",
-        "Modeled Allianz demo rollup — green dependency records divided by all dependencies on non-proposed projects.",
+        "Modeled Allianz demo rollup — green dependency records divided by all synthetic project dependencies.",
       );
     }
 
@@ -263,7 +261,7 @@ export async function reconcileAllianzDemoData(configId: string) {
         String(Math.round(velocities.reduce((sum, value) => sum + value, 0))),
         "modeled project points per sprint",
         "Portfolio Velocity (modeled)",
-        "Modeled Allianz demo rollup — sum of stored project velocity assumptions for non-proposed, non-planning projects.",
+        "Modeled Allianz demo rollup — sum of stored project velocity assumptions for non-planning projects.",
       );
     }
 

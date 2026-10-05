@@ -83,7 +83,7 @@ export async function reconcileAllianzAiopsCoverage(configId: string) {
     const activeIncidents = new Set(incidentRows.filter(i => i.status !== "resolved").map(i => i.serviceId));
     for (const service of serviceRows) {
       if (!/^(degraded|down)$/.test(service.status ?? "") || activeIncidents.has(service.id)) continue;
-      if (service.projectId?.includes("-modeled-work-")) continue;
+      if (projectById.get(service.projectId!)?.status === "planning") continue;
       const startedAt = new Date(Date.now() - (1 + aiopsHash(`${service.id}:age`) % 24) * 3600000);
       const down = service.status === "down";
       const symptom = down
@@ -112,8 +112,7 @@ export async function reconcileAllianzAiopsCoverage(configId: string) {
       if (projectId !== gate.projectId) counts.aiopsGateLinksRepaired++;
     }
     // A fixed cohort prevents each replay from selecting four more projects.
-    const candidates = projectRows.filter(p => !p.id.includes("-modeled-work-") &&
-      /^(active|at-risk|delayed)$/.test(p.status ?? ""))
+    const candidates = projectRows.filter(p => /^(active|at-risk|delayed)$/.test(p.status ?? ""))
       .sort((a, b) => aiopsHash(a.id) - aiopsHash(b.id)).slice(0, 4);
     const decisions = ["proceed", "hold", "block", "proceed"] as const;
     for (const [index, project] of candidates.entries()) {

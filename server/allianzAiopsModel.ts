@@ -59,13 +59,18 @@ function domainFor(name: string): { domain: string; label: string } {
 
 export function buildAllianzProjectService(
   configId: string,
-  project: Pick<Project, "id" | "name">,
+  project: Pick<Project, "id" | "name"> & Partial<Pick<Project, "status">>,
 ) {
   const suffix = aiopsHash(project.id).toString(36);
-  const proposed = project.id.includes("-modeled-work-");
+  const proposed = project.status === "planning" || (project.status == null && project.id.includes("-modeled-work-"));
   const domain = domainFor(project.name);
   const health = aiopsHash(`${project.id}:health`) % 100;
-  const status = proposed || health < 82 ? "healthy" : health < 99 ? "degraded" : "down";
+  const syntheticPackage = project.id.includes("-modeled-work-");
+  const status = proposed ? "healthy" : syntheticPackage && project.status != null
+    ? project.status === "at-risk" || project.status === "delayed"
+      ? project.id.endsWith("-catastrophe-claims-routing") ? "down" : "degraded"
+      : "healthy"
+    : health < 82 ? "healthy" : health < 99 ? "degraded" : "down";
   const region = /asia pacific/i.test(project.name) ? "asia-pacific"
     : /german|western.*southern/i.test(project.name) ? "europe"
     : /usa/i.test(project.name) ? "us" : "global";

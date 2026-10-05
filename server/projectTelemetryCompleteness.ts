@@ -35,9 +35,6 @@ export async function ensureProjectTelemetryCompleteness(configId: string) {
         if (inserted.length) projectTelemetryInserted++;
         existingKeys.add(key);
       }
-      // Synthetic telemetry illustrates the proposed operating scenario. It is
-      // not delivery progress: leave proposal KPIs and their 0-of-3 state alone.
-      if (isAllianzDemo && project.id.includes("-modeled-work-")) continue;
       const projectKpis = kpiRows.filter(row => row.projectId === project.id);
       const scaffoldRows = projectKpis.filter(row =>
         /planning scaffold only/i.test(row.dataSource ?? "") &&

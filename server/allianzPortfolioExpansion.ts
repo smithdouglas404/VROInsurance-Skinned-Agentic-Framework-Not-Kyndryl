@@ -31,7 +31,7 @@ export async function expandAllianzPortfolio(configId: string, now = new Date())
   if (process.env.REPLIT_DEPLOYMENT === "1" || process.env.NODE_ENV === "production") {
     throw new Error("This portfolio expansion is development-only; production promotion is a separate operation.");
   }
-  return db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     const [config] = await tx.select().from(whiteLabelConfigs)
       .where(eq(whiteLabelConfigs.id, configId)).for("update");
     if (!config || config.companyName.trim().toLowerCase() !== "allianz") {
@@ -255,4 +255,6 @@ export async function expandAllianzPortfolio(configId: string, now = new Date())
       preservedOriginalProjects: original.length, otherTenantContentUnchanged: true,
     };
   });
+  const { reconcileAllianzWorkPackageVariation } = await import("./allianzWorkPackageVariation");
+  return { ...result, ...await reconcileAllianzWorkPackageVariation(configId, now) };
 }

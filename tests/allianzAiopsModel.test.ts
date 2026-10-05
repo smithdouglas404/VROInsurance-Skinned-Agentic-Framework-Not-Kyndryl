@@ -21,6 +21,14 @@ test("proposed work packages receive telemetry targets without implying deployme
   assert.match(service.description, /does not indicate deployment or delivery completion/);
 });
 
+test("synthetic work-package service signals follow the varied delivery state", () => {
+  const service = buildAllianzProjectService("allianz-config", {
+    id: "allianz-modeled-work-claims", name: "Claims routing", status: "at-risk",
+  });
+  assert.equal(service.status, "degraded");
+  assert.doesNotMatch(service.description, /does not indicate deployment/);
+});
+
 test("existing catalog gaps have explicit domain-aligned project mappings", () => {
   assert.match(ALLIANZ_CATALOG_PROJECTS["premium-underwriting-api"], /underwriting/);
   assert.match(ALLIANZ_CATALOG_PROJECTS["lifeportal-online"], /Life\/Health/);

@@ -1118,6 +1118,11 @@ export async function enrichWhiteLabelData(
 
   // Reconcile against the FINAL project set, including curated additions.
   // These share the wizard's telemetry contract.
+  let workPackageVariation: Record<string, number> = {};
+  if (configId === "ce735bf9-0af1-4f6c-a5d6-2bc36204a9de") {
+    const { reconcileAllianzWorkPackageVariation } = await import("./allianzWorkPackageVariation");
+    workPackageVariation = await reconcileAllianzWorkPackageVariation(configId);
+  }
   const { ensureProjectTelemetryCompleteness } = await import("./projectTelemetryCompleteness");
   const telemetryCompletion = await ensureProjectTelemetryCompleteness(configId);
   let allianzDemoCompletion: Record<string, number> = {};
@@ -1125,6 +1130,7 @@ export async function enrichWhiteLabelData(
     const { reconcileAllianzDemoData } = await import("./allianzDemoReconciliation");
     const { reconcileAllianzAiopsCoverage } = await import("./allianzAiopsCoverage");
     allianzDemoCompletion = {
+      ...workPackageVariation,
       ...await reconcileAllianzDemoData(configId),
       ...await reconcileAllianzAiopsCoverage(configId),
     };
