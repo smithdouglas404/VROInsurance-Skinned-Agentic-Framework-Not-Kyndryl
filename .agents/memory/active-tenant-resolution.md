@@ -39,6 +39,11 @@ New-company onboarding must use that company's own tenant, never the currently a
 **Why:** The user explicitly requires Allianz to be isolated from existing customers; active selection is not permission to reuse another customer's data scope.
 **How to apply:** Keep source documents, analysis jobs, and applied dashboard rows on the new company's explicit config ID, and verify tenant-local relationships after apply.
 
+## Production promotion must preserve applied tenant data
+Promote only the intended company's complete tenant data; never overwrite the entire production database or relabel another company's records.
+**Why:** The user explicitly requires no data loss or cross-company contamination. Saved research is not necessarily a snapshot of the applied dashboard: later additions can exist only in the tenant's operational rows.
+**How to apply:** Compare saved research with applied records before selecting an import method. Reject a reconstruction that omits later additions. Creating an incomplete new production tenant is not deletion of the source tenant; explain these risks distinctly. Counts alone establish scope, not a complete content-isolation audit.
+
 ## Client hydration must not select a placeholder tenant
 Wait for the company configuration to resolve before issuing tenant-keyed AI requests, and send the same explicit tenant identifier used in the query cache key.
 **Why:** a transient `default` client configuration replaced a correctly resolved company during hydration, causing the executive panel to disappear and initiate AI generation for the wrong tenant.
